@@ -135,3 +135,122 @@ test('worker declarations in all launch languages support single-turn and multi-
     assert.equal(response.facts.areas?.length, 1)
   }
 })
+
+test('Albanian location prepositions are distinct from exclusions and a declaration is not a shipping country', async () => {
+  const al = { market: 'AL', currency: 'ALL', language: 'sq', timeZone: 'Europe/Tirane' }
+  const job = await ask('NEED','Në Tiranë më duhet pastrim banese nesër, 3000 lekë.',undefined,al)
+  assert.equal(job.status,'READY')
+  assert.deepEqual(job.facts.locations,['Tiranë'])
+  assert.equal(job.facts.services[0]?.id,code(81))
+  const work = await ask('WORKER','Ne Tirane ofroj lyerje muresh si individ, 12 km.',undefined,al)
+  assert.equal(work.status,'READY')
+  assert.deepEqual(work.facts.services.map(s => s.id),[code(5)])
+  const exclude = await ask('WORKER','Në Tiranë nuk ofroj lyerje muresh, vetëm shëtitje qensh si individ, 12 km.',work,al)
+  assert.deepEqual(exclude.facts.excludedServiceIds,[code(5)])
+  assert.deepEqual(exclude.facts.services.map(s => s.id),[code(290)])
+  const shipping = await ask('WORKER','Ofroj printim 3D online me postë si biznes.',undefined,al)
+  assert.equal(shipping.missing[0],'handoff')
+  assert.equal(shipping.facts.services[0]?.handoff?.shippingCountries,undefined)
+  const country = await ask('WORKER','Shqipëri.',shipping,al)
+  assert.deepEqual(country.facts.services[0]?.handoff?.shippingCountries,['AL'])
+})
+
+test('English dinar amounts after a time window are distinct from a telephone number', async () => {
+  const text = 'I need someone to paint the walls in Belgrade tomorrow from 9 to 12. 5000 dinars total.'
+  const job = await ask('NEED',text,undefined,{ language:'en' })
+  assert.equal(job.status,'READY')
+  assert.equal(job.facts.price?.minor,500000)
+  assert.equal(job.facts.services[0]?.id,code(5))
+  const withPhone = await ask('NEED',text + ' 061 000 0000',undefined,{ language:'en' })
+  assert.equal(withPhone.missing[0],'contact')
+})
+
+test('spoken quantities describe the work without silently setting crew size', async () => {
+  const boxes = await ask('NEED','Neko da prenese dve kutije od 25 kg iz Beograda do Novog Sada, sutra, 5000 din ukupno.')
+  assert.equal(boxes.missing[0],'people')
+  assert.equal(boxes.facts.people,undefined)
+  assert.match(boxes.facts.description!,/dve kutije/)
+  assert.match(boxes.facts.description!,/25 kg/)
+  const job = await ask('NEED','Sutra pomoć pri nošenju dva ormara u Beogradu, 2 sata, jedna osoba, 1500 din/h.')
+  assert.equal(job.status,'READY')
+  assert.match(job.facts.description!,/dva ormara/)
+  assert.equal(job.facts.people,1)
+  assert.equal(job.facts.durationMinutes,120)
+  const walk = await ask('NEED','Neko da mi izvede psa sutra od 9 do 10 u Novom Sadu, 1000 din.')
+  assert.equal(walk.facts.services[0]?.id,code(290))
+  const house = await ask('NEED','Stan od 50m2 treba očistiti u Nišu, sutra od 9 do 12, 4000 dinara.')
+  assert.equal(house.facts.services[0]?.id,code(81))
+  assert.match(house.facts.description!,/50m2/)
+})
+
+test('one hourly rate is per worker, while a single total covers the whole group', async () => {
+  const task = 'Pomoć pri nošenju stvari u Nišu, sutra, '
+  for (const [payment, basis] of [
+    ['1500 na sat po osobi','HOURLY'], ['1500 RSD/h po osobi','HOURLY'],
+    ['1500 dinara po satu i po osobi','HOURLY'], ['1500 za sve ljude','TOTAL'],
+    ['1500 za oboje','TOTAL'], ['1500 dinara za njih dvoje','TOTAL'],
+    ['1500 RSD po čoveku','PER_PERSON'], ['1500 svakome','PER_PERSON'],
+  ]) {
+    const job = await ask('NEED',task + 'dve osobe, 3 sata, ' + payment)
+    assert.equal(job.status,'READY',payment)
+    assert.equal(job.facts.people,2,payment)
+    assert.equal(job.facts.durationMinutes,180,payment)
+    assert.equal(job.facts.price?.minor,150000,payment)
+    assert.equal(job.facts.priceBasis,basis,payment)
+  }
+  const both = await ask('NEED',task + 'dve osobe, 3 sata, 1500 RSD po satu za sve ljude.')
+  assert.ok(both.missing.includes('priceBasis'))
+  assert.equal(both.facts.priceBasis,undefined)
+  for (const item of ['dvoje vrata','3 kg','dva ormara','5 kutija','kod nas tri sata','od 10 do 13']) {
+    const unknown = await ask('NEED',task + item + ', 5000 RSD ukupno.')
+    assert.equal(unknown.facts.people,undefined,item)
+    assert.ok(unknown.missing.includes('people'),item)
+  }
+})
+
+test('a trade prompts for scope in every language and cannot authorise work by itself', async () => {
+  const samples: [MarketCode,Language,string,string,number][] = [
+    ['RS','sr-Latn','Ja sam moler iz Kragujevca, privatno do 20 km.','Samo krečenje.',5],
+    ['RS','sr-Cyrl','Ја сам водоинсталатер у Нишу, приватно, 20 km.','Све.',28],
+    ['BA','bs','Krojačica sam u Sarajevu, privatno, 20 km.','Samo skraćivanje odjeće.',330],
+    ['HR','hr','Radim kao soboslikar u Zagrebu, privatno, 20 km.','Bojanje zidova.',5],
+    ['SI','sl','Sem vodovodar v Ljubljani, zasebno, 20 km.','Popravilo pipe.',29],
+    ['MK','mk','Јас сум молер во Скопје, приватно, 20 км.','Бојадисување ѕидови.',5],
+    ['AL','sq','Jam hidraulik në Tiranë, si individ, 20 km.','Riparim rubineti.',29],
+    ['RS','en','I am a house painter in Belgrade, as an individual, 20 km.','Wall painting.',5],
+  ]
+  let calls = 0
+  const transport = async () => { calls++; throw Error('offline') }
+  for (const [market,language,text,reply,id] of samples) {
+    const { currency,timeZone } = markets[market]
+    const input = { ...ctx,role:'WORKER' as const,market,language,currency,timeZone,text }
+    const first = await runInterview(input,transport)
+    assert.equal(first.status,'ASK',text)
+    assert.equal(first.missing[0],'specify',text)
+    assert.deepEqual(first.facts.services,[],text)
+    const history: InterviewInput['history'] = [{ role:'user',text },{ role:'assistant',text:first.reply }]
+    const result = await runInterview({ ...input,history,facts:first.facts,text:reply },transport)
+    assert.equal(result.facts.services[0]?.id,code(id),text)
+    assert.equal(result.facts.services[0]?.capacity,'PRIVATE')
+    assert.deepEqual(result.facts.areas,first.facts.areas)
+    assert.equal(result.facts.radiusKm,20)
+    if (id === 330) assert.equal(result.missing[0],'mode')
+    else assert.equal(result.status,'READY',text)
+  }
+  assert.equal(calls,0)
+})
+
+test('a bare yes or a different service never inherits permission for the suggested trade', async () => {
+  const text = 'Ja sam moler iz Kragujevca, privatno do 20 km.'
+  const first = await ask('WORKER',text)
+  const history: InterviewInput['history'] = [{ role:'user',text },{ role:'assistant',text:first.reply }]
+  assert.deepEqual((await ask('WORKER','Da.',first,{history})).facts.services,[])
+  assert.deepEqual((await ask('WORKER','Sve.',first)).facts.services,[])
+  const other = await ask('WORKER','Dizajn logotipa na daljinu.',first,{history})
+  assert.equal(other.facts.services[0]?.capacity,undefined)
+  assert.equal(other.missing[0],'capacity')
+  const broad = await ask('WORKER','Sve.',first,{history})
+  assert.equal(broad.facts.services[0]?.id,code(4))
+  const revision = await ask('WORKER','Samo krečenje, ali poslovno.',first,{history})
+  assert.equal(revision.facts.services[0]?.capacity,'BUSINESS')
+})

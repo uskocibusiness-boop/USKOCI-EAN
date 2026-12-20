@@ -1,4 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useIsFocused } from 'expo-router'
+import Animated, { FadeOut, useReducedMotion } from 'react-native-reanimated'
+import type { VisibleFrame } from './geometry.ts'
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native'
 import { InfoIcon } from 'phosphor-react-native'
 import { useT } from '@/i18n'
@@ -7,23 +10,39 @@ import { color, font, type } from '@/ui/theme'
 
 const sources = [
   ['© OpenStreetMap · ODbL', 'https://www.openstreetmap.org/copyright'],
-  ['© OpenMapTiles · CC BY', 'https://openmaptiles.org/docs/'],
+  ['© OpenMapTiles · CC BY', 'https://openmaptiles.org/'],
   ['OpenFreeMap', 'https://openfreemap.org/'],
 ] as const
 
-export function Credits({ left, bottom, width }: { left: number; bottom: number; width: number }) {
+export function Credits({ visible,browse }: {visible:VisibleFrame|null; browse:boolean}) {
+  const focused = useIsFocused()
+  const reduce = useReducedMotion()
+  const [compact, condense] = useState(false)
+  const shown = !!visible && focused
+  // The provider notice belongs to the map, never to the moving task sheet.
+  // Keep the source links accessible even after the full credit has faded.
+  useEffect(() => {
+    if (!browse || !shown || compact) return
+    const timer = setTimeout(() => condense(true),5200)
+    return () => clearTimeout(timer)
+  },[browse,shown,compact])
   const t = useT()
   const [open, setOpen] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
   const close = () => { setOpen(false); setFailed(null) }
+  if (!visible) return null
+  const {left,bottom,width,top} = visible
   return <>
     <Pressable accessibilityRole="button" accessibilityLabel={t('Izvori mape')}
       accessibilityHint="OpenStreetMap, OpenMapTiles, OpenFreeMap"
-      style={[styles.target, { left: left + 8, bottom: bottom + 2, maxWidth: Math.max(44, width - 76) }]}
+      style={[styles.target,{left:left+9,maxWidth:Math.max(44,width-76)},
+        browse ? {top:top+2,justifyContent:'center'} : {bottom:bottom+2}]}
       onPress={() => setOpen(true)} testID="map-credits">
-      <View style={styles.row}>
-        <Text style={styles.label} maxFontSizeMultiplier={1.25}>© OpenStreetMap · © OpenMapTiles</Text>
-        <InfoIcon color={color.secondary} size={14} />
+      <View style={[styles.row,browse && styles.corner]}>
+        {browse && <InfoIcon color={color.secondary} size={17} />}
+        {(!browse || !compact) && <Animated.Text exiting={reduce ? undefined : FadeOut.duration(135)}
+          style={styles.label} maxFontSizeMultiplier={1.25}>© OpenStreetMap · © OpenMapTiles</Animated.Text>}
+        {!browse && <InfoIcon color={color.secondary} size={14} />}
       </View>
     </Pressable>
     <Sheet visible={open} title={t('Izvori mape')} onClose={close}>
@@ -40,11 +59,12 @@ export function Credits({ left, bottom, width }: { left: number; bottom: number;
 }
 
 const styles = StyleSheet.create({
-  target: { position: 'absolute', minHeight: 44, justifyContent: 'flex-end', paddingBottom: 5 },
+  target: { position: 'absolute', minHeight: 46, minWidth:46, alignItems:'flex-start', justifyContent: 'flex-end', paddingBottom: 5 },
   row: {
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 3, gap: 4,
     borderRadius: 7, backgroundColor: 'rgba(255,255,255,0.91)',
   },
+  corner:{ borderRadius:16, padding:6, gap:5, paddingVertical:6, marginLeft:5 },
   label: { fontFamily: font.medium, fontSize: 11, lineHeight: 15, color: color.secondary, flexShrink: 1 },
   link: { minHeight: 48, justifyContent: 'center' },
 })

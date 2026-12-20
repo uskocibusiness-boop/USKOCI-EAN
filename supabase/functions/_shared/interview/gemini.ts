@@ -2,11 +2,11 @@ import { checkPublicText } from '../moderation/policy.ts'
 import { privacyReason, scrubPublicText } from '../moderation/privacy.ts'
 import { count, responsePayload, usageOf } from '../moderation/provider.ts'
 import { indexCatalog, lineage, selectCandidates, suggestService } from './catalog.ts'
-import { placeName, readModes } from './details.ts'
+import { placeName, readModes, readPeople } from './details.ts'
 import { isCurrencyCode, isLanguage } from '../region/markets.ts'
 import { parseMoney } from '../region/money.ts'
 import { localDateTime, localDayRange } from '../region/time.ts'
-import { numeric, readSchedule, timeIssue } from './schedule.ts'
+import { readSchedule, timeIssue } from './schedule.ts'
 import { clean, correction, isPlain, key, risk, validLabel } from './text.ts'
 import type { CatalogNode, GeminiRequest, GeminiTransport, InterviewFacts, InterviewInput, Usage } from './types.ts'
 import type { Selection } from './services.ts'
@@ -146,7 +146,9 @@ function modelSelection(input: InterviewInput, raw: unknown, candidates: Catalog
   assert(action === 'INCLUDE' || action === 'EXCLUDE' || action === 'REPLACE')
   if (action === 'REPLACE') assert(correction.test(key(input.text)))
   if (action === 'EXCLUDE') {
-    assert(/\b(?:osim|izuzev|bez|ne|necu|iskljuci|ukloni|izbaci|without|remove|except|not|exclude|razen|osven|pervec|jo)\b/.test(key(input.text)))
+    const intent = key(input.text.replace(/(?<!\p{L})në(?!\p{L})/giu,'in'))
+    assert(/\b(?:osim|izuzev|bez|necu|iskljuci|ukloni|izbaci|without|remove|except|not|exclude|razen|osven|pervec|jo|nuk)\b/.test(intent)
+      || (input.language !== 'sq' && /\bne\b/.test(intent)))
   }
   const modes = readModes(quote)
   if (ref != null) {
@@ -256,8 +258,10 @@ function decode(response: unknown, input: InterviewInput, candidates: CatalogNod
     only(value, ['value', 'quote'])
     assert(quoted(input.text, value.quote, 100) && count(value.value) && value.value > 0)
     assert(field === 'people' ? value.value <= 50 : value.value <= 525600)
-    const numbers = numeric(value.quote).match(/\d+/g)?.map(Number) ?? []
-    assert(numbers.includes(value.value) || (field === 'durationMinutes' && numbers.includes(value.value / 60)))
+    // A literal "3" can be a headcount, the time of day, a price or boxes.
+    // Enforce the unit in the quoted evidence before applying the value.
+    if (field === 'people') assert(readPeople(value.quote) === value.value)
+    else assert(readSchedule(value.quote, input).durationMinutes === value.value)
     delta[field] = value.value
   }
   if (decision === 'ASK') {

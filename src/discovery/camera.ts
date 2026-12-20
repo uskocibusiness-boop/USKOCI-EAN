@@ -1,5 +1,5 @@
-import { fitPoints, validPoint, type Frame } from '../map/geometry.ts'
-import type { MapCamera, MapPoint } from '../map/types.ts'
+import { fitPoints, project, validPoint, type Frame } from '../map/geometry.ts'
+import type { MapCamera, MapPoint, MapViewport } from '../map/types.ts'
 import { searchPlaces } from '../places/index.ts'
 import type { MarketCode } from '../region/index.ts'
 import { areaCenter, type Area, type SearchPage } from './filters.ts'
@@ -40,4 +40,23 @@ export function firstPinTargets(page: Pick<SearchPage, 'items' | 'pins'>): MapPo
   const visible = new Set(page.items.filter(job => job.mode === 'ON_SITE').map(job => job.id))
   const matches = pins.filter(pin => visible.has(pin.id))
   return (matches.length ? matches : pins).map(pointOf)
+}
+
+/** Bring one clipped marker above the sheet without changing the zoom.
+ * Do nothing if its icon and price already fit above the attribution.
+ */
+export function revealPin(view: MapViewport, pins: SearchPage['pins'], frame: Frame): MapCamera | null {
+  const pin = pins?.[0]
+  if (pins?.length !== 1 || !pin || pin.count !== 1 || !validPoint(pin) || frame.height < 100) return null
+  const { west, east, north, south } = view.bounds
+  const nw = project({ longitude: west, latitude: north })
+  const se = project({ longitude: east, latitude: south })
+  if (!(se.x > nw.x && se.y > nw.y)) return null
+  const p = project(pin)
+  const x = frame.width * (p.x - nw.x) / (se.x - nw.x)
+  const y = frame.height * (p.y - nw.y) / (se.y - nw.y)
+  const vertical = Math.min(65, frame.height / 2 - 1)
+  const side = Math.min(69, frame.width / 2 - 1)
+  if (x >= side && x <= frame.width - side && y >= vertical && y <= frame.height - vertical) return null
+  return { center: pointOf(pin), zoom: view.zoom }
 }

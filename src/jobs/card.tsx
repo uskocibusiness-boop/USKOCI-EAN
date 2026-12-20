@@ -33,14 +33,14 @@ export function Fact({ art, children, small = false }: { art: Subject; children:
   </View>
 }
 
-export function PriceLine({ price, minimum, small, offersLabel, suffix, reserve }: {
-  price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode; reserve?: boolean
+export function PriceLine({ price, minimum, small, offersLabel, suffix }: {
+  price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode
 }) {
   const { language, t } = useLocale()
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
   const basis = priceUnit(price.basis,t)
   return <Fact art="money" small={small}>
-    <View style={[s.flex, reserve && { minHeight: 43, alignContent: 'center' }]}>
+    <View style={s.flex}>
       <T tone={price.amount == null ? 'action' : 'price'} style={[{ flexShrink: 1 }, small && { fontSize: 17 }]}>{amount}</T>
       {basis ? <T tone={small ? 'small' : 'detail'} muted>{basis}</T> : null}
       {suffix}
@@ -82,8 +82,8 @@ export function Slots({ job }: { job: JobCardData }) {
   </View>
 }
 
-export function JobFacts({ job, compact, short, agreed, location, time, extra }: {
-  job: JobCardData; compact?: boolean; short?: boolean; agreed?: Price; location?: string; time?: string; extra?: ReactNode
+export function JobFacts({ job, compact, agreed, minimum, location, time, extra }: {
+  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; extra?: ReactNode
 }) {
   const { language, t } = useLocale()
   const distance = job.meters == null || job.mode === 'REMOTE' ? '' : job.meters < 1000 ?
@@ -91,7 +91,7 @@ export function JobFacts({ job, compact, short, agreed, location, time, extra }:
   const label = location ?? placeText(job,language,t)
   const date = time ?? scheduleLabel(job,language,t)
   return <View style={{ gap: compact ? 5 : 9 }}>
-    <PriceLine price={agreed ?? job} small={compact} reserve={compact && !short}
+    <PriceLine price={agreed ?? job} minimum={minimum} small={compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
       <T tone={compact ? 'detail' : 'body'} muted numberOfLines={compact ? 1 : undefined}>
@@ -121,13 +121,13 @@ export function JobFoot({ job, compact, own }: { job: JobCardData; compact?: boo
     detail={compact ? undefined : timeAgo(job.publishedAt,language,job.zone)} />
 }
 
-export const JobCard = memo(function JobCard({ job, selected, compact, own, onPress, onDismiss }: {
-  job: JobCardData; selected?: boolean; compact?: boolean; own?: boolean; onPress?: () => void; onDismiss?: () => void
+export const JobCard = memo(function JobCard({ job, selected, compact, align, own, onPress, onDismiss }: {
+  job: JobCardData; selected?: boolean; compact?: boolean; align?: boolean; own?: boolean; onPress?: () => void; onDismiss?: () => void
 }) {
   const t = useT()
   const { fontScale } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
-  const fixed = compact && !selected && fontScale <= 1.2
+  const fixed = compact && align && !selected && fontScale <= 1.2
   return <View style={[card, compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
     <Touch onPress={open} style={[s.body, compact && { gap: 10, padding: 15 }]} testID={'task-' + job.id}>
       <View style={{ gap: 7, paddingRight: onDismiss ? 38 : 0 }}>
@@ -137,7 +137,7 @@ export const JobCard = memo(function JobCard({ job, selected, compact, own, onPr
         <T tone="card" numberOfLines={compact && fontScale <= 1.4 ? 2 : 3}
           style={fixed ? { minHeight: Math.ceil(50*fontScale) } : undefined}>{job.title}</T>
       </View>
-      <JobFacts job={job} compact={compact} short={selected} />
+      <JobFacts job={job} compact={compact} />
       {!selected && <View style={{ gap: 10, marginTop: 'auto' }}>
         <Rule />
         <JobFoot job={job} compact={compact} own={own} />

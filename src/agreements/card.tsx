@@ -17,8 +17,8 @@ export function AgreementTag({ item }: {item:Agreement}) {
     (state==='AWAITING' && item.owner) || state==='PROBLEM' || state==='CANCEL_PENDING' ? 'amber' : 'green'}
     label={item.mayReview ? t('Ocenite saradnju') : agreementState(state,item.owner,t)} tick={state==='DONE'} />
 }
-export const AgreementCard = memo(function AgreementCard({ item, compact, sameJob }: {
-  item: Agreement; compact?:boolean; sameJob?:boolean
+export const AgreementCard = memo(function AgreementCard({ item, compact, align, sameJob }: {
+  item: Agreement; compact?:boolean; align?:boolean; sameJob?:boolean
 }) {
   const { t, language } = useLocale()
   const { fontScale } = useWindowDimensions()
@@ -32,7 +32,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, sameJo
       {(sameJob||status) && <AgreementTag item={item}/>}
     </View>
     {!sameJob && <T tone="card" numberOfLines={compact ? 2 : 3}
-      style={compact && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
+      style={compact && align && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
     <JobFacts job={item.task} compact={compact} agreed={item}/>
     <View style={{gap:11,marginTop:'auto'}}>
       <Rule />

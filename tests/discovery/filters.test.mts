@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, defaults, filterCount, fromRoute,
-  restoreFilters, roundedCenter, sameSaved, savedFilters, searchBody, toggleMode, validBounds,
+  restoreFilters, roundedCenter, sameSaved, sameSearch, savedFilters, searchBody, toggleMode, validBounds,
   validRadius, type Filters,
 } from '../../src/discovery/filters.ts'
 import { searchPlaces } from '../../src/places/index.ts'
@@ -101,4 +101,15 @@ test('switching to remote mid-edit cannot restore a malformed radius through the
   }
   const valid = chooseMode({ ...defaults, area: { kind: 'near', center: point, radiusKm: 15 } }, 'REMOTE')
   assert.equal(searchBody(chooseMode(valid, 'ALL')).radiusKm, 15)
+})
+
+test('the filter button refreshes an unchanged query and applies new sorting or location only on confirmation', () => {
+  assert.equal(sameSearch(defaults, { ...defaults, query: '  ' }), true)
+  assert.equal(sameSearch(defaults, { ...defaults, order: 'CLOSING' }), false)
+  const selected = chooseCity(defaults, city)
+  assert.equal(sameSearch(defaults, selected), false)
+  assert.equal(sameSearch(selected, { ...selected, order: 'NEAR' }), false)
+  const near = { ...defaults, order: 'NEAR' as const, area: { kind: 'near' as const, center: point, radiusKm: 10 } }
+  assert.equal(sameSearch(near, { ...near, area: { ...near.area, radiusKm: 12 } }), false)
+  assert.equal(sameSearch(near, { ...near, area: { ...near.area, center: { ...point, latitude: 44.1 } } }), false)
 })

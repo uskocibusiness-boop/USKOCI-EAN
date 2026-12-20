@@ -8,6 +8,7 @@ import { availableModes, indexCatalog } from './catalog.ts'
 import { placeName, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
 import { extract, timingHint, type ModelDelta } from './gemini.ts'
 import { message, type Message } from './messages.ts'
+import { tradeQuestion } from './trades.ts'
 import { readSchedule, timeIssue } from './schedule.ts'
 import { applySelections, localSelection, needsHandoff, reconcile } from './services.ts'
 import { clean, correction, fold, key, risk } from './text.ts'
@@ -280,6 +281,10 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const previous = missing(input, initial, index)
   if (!raw || !clean(raw, 8192)) return plainResult(input, initial, 'ASK', previous.length ? previous : ['clarify'])
   const local = turn(context, initial, index, previous)
+  if (local.pending[0] === 'specify' && !local.facts.services.length) {
+    const reply = tradeQuestion(context,index.names)
+    if (reply) return { ...plainResult(context,local.facts,'ASK',local.pending), reply }
+  }
   const uncertain = /(?:\b(?:mozda|ili|however|maybe|mozebi|ndoshta|mogoce)\b|\?)/.test(fold(raw))
   const useful = !confirmation.test(key(raw)) && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|ok|da|yes|ne|no|u redu|vazi|dobro|potvrdi)$/.test(key(raw))
   const needsModel = local.novel || uncertain || local.pending[0] === 'single'

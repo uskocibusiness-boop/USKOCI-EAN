@@ -50,30 +50,32 @@ const ConversationLine = memo(function ConversationLine({ item, context = false 
   </Touch>
 })
 
-export function Inbox({ taskId, starter }: { taskId?:string; starter?:ReactNode }) {
+export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:ReactNode; search?:{ open:boolean; value:string } }) {
   const t = useT()
   const [text,change] = useState('')
   const [unread,select] = useState(false)
   const { width,fontScale } = useWindowDimensions()
   const stack = width<365 || fontScale>1.2
-  const query = useTerm(text)
+  const term=search?.value ?? text
+  const query = useTerm(term)
   const result = usePages<Conversation>('messages.list',{taskId,unread,query:query||undefined},
     last => ({beforeAt:last.last?.at,beforeId:last.id}),{staleTime:15_000})
   const data = result.items
   const filtered = !!query || unread
-  const searching = query!==text.trim()
+  const searching = query!==term.trim()
   const empty = filtered ? t('Nema razgovora za ovaj izbor') : t('Još nema poruka')
   const explanation = query ? t('Proverite ime ili naslov zadatka.') :
     unread ? t('Pročitali ste sve poruke.') : taskId ? t('Razgovor možete započeti uz prijavu ili dogovor.') :
     t('Ovde ćete pronaći razgovore uz prijave i dogovore.')
   return <View style={{ flex:1 }}>
     {starter}
-    <View style={[s.tools,stack && {flexDirection:'column',alignItems:'stretch'}]}>
-      <View style={!stack && {flex:1}}><SearchBar text={text} change={change} limit={120}
-        testID="messages-search" hint={taskId ? t('Ime osobe') : t('Ime ili zadatak')} /></View>
+    {(!search || search.open || unread || data.some(item => item.unread>0) || result.hasNextPage) &&
+    <View style={[s.tools,(stack||!!search) && {flexDirection:'column',alignItems:'stretch'}]}>
+      {!search && <View style={!stack && {flex:1}}><SearchBar text={text} change={change} limit={120}
+        testID="messages-search" hint={taskId ? t('Ime osobe') : t('Ime ili zadatak')} /></View>}
       <Chip testID="unread-only" label={t('Nepročitane')} selected={unread}
-        style={stack ? {alignSelf:'flex-start'} : undefined} onPress={() => select(value => !value)}/>
-    </View>
+        style={stack||search ? {alignSelf:'flex-start'} : undefined} onPress={() => select(value => !value)}/>
+    </View>}
     {result.isPending || searching ? <ListLoading variant="messages" count={3} /> :
       result.isError && !result.isFetchNextPageError ? <Retry error={result.error} reload={() => void result.refetch()} /> :
       <Reveal style={{flex:1}}>
@@ -82,7 +84,7 @@ export function Inbox({ taskId, starter }: { taskId?:string; starter?:ReactNode 
           contentContainerStyle={s.list} onRefresh={() => void result.refetch()} refreshing={result.isRefetching}
           onEndReached={result.more} onEndReachedThreshold={.45} ItemSeparatorComponent={Rule}
           ListEmptyComponent={<Empty title={empty} detail={explanation} art={filtered ? undefined : 'chat'}
-            action={filtered ? t('Svi razgovori') : undefined} onPress={() => {change('');select(false)}} />}
+            action={filtered && !search?.value ? t('Svi razgovori') : undefined} onPress={() => {change('');select(false)}} />}
           ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
             <Retry error={result.error} reload={() => void result.fetchNextPage()} /> : undefined}
           renderItem={({item}) => <ConversationLine item={item} context={!!taskId}/>} />
@@ -92,8 +94,11 @@ export function Inbox({ taskId, starter }: { taskId?:string; starter?:ReactNode 
 
 export function Messages() {
   const t = useT()
-  return <Screen testID="messages" tab scroll={false} header={<MainHeader title={t('Poruke')}/>}>
-    <Inbox />
+  const [open,toggle]=useState(false)
+  const [value,onChange]=useState('')
+  return <Screen testID="messages" tab scroll={false} header={<MainHeader title={t('Poruke')}
+    search={{open,toggle,value,onChange,hint:t('Ime ili zadatak'),testID:'messages-search'}}/>}>
+    <Inbox search={{open,value}} />
   </Screen>
 }
 const s = StyleSheet.create({

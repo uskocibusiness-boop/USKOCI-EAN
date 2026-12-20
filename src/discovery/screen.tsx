@@ -14,7 +14,7 @@ import { Reveal } from '@/ui/loading'
 import { useMapTabs } from '@/ui/map-tabs'
 import { Screen } from '@/ui/page'
 import { card, color } from '@/ui/theme'
-import { areaCamera, firstPinTargets, initialCamera } from './camera.ts'
+import { areaCamera, firstPinTargets, initialCamera, revealPin } from './camera.ts'
 import { FilterEditor } from './editor.tsx'
 import { chooseArea, fromRoute, validBounds, type Filters, type RouteInput, type Scope } from './filters.ts'
 import { ResultsList } from './list.tsx'
@@ -23,10 +23,8 @@ import { tabOffset, tabSpace } from './navigation.ts'
 import { SelectedCard } from './peek.tsx'
 import { useResults, useSelected } from './queries.ts'
 import { corners, groupScope, heights, markerFor, pointOf, type Level } from './results.ts'
-import { SortSheet } from './sorting.tsx'
 import { Toolbar } from './toolbar.tsx'
 
-type Panel = 'search' | 'sort' | 'nearest'
 type Frame = { width: number; height: number }
 
 export function DiscoveryScreen() {
@@ -37,12 +35,13 @@ export function DiscoveryScreen() {
   const [filters, setFilters] = useState<Filters>(() => fromRoute(params).filters)
   const [selectedId, select] = useState<string | null>(() => fromRoute(params).selectedId)
   const [group, setGroup] = useState<Scope>()
-  const [panel, open] = useState<Panel>()
+  const [panel, open] = useState(false)
   const [level, setLevel] = useState<Level>(0)
   const [revision, reset] = useState(0)
   const [size, resize] = useState<Frame>({ width: 0, height: 0 })
   const [top, header] = useState(0)
-  const [summary, measure] = useState(72)
+  const [summary, measure] = useState(62)
+  const [firstCard, measureCard] = useState(258)
   const [peek, setPeek] = useState(0)
   const [command, setCommand] = useState<MapCommand>()
   const [moving, setMoving] = useState(false)
@@ -53,6 +52,7 @@ export function DiscoveryScreen() {
   const camera = useRef<MapViewport | null>(null)
   const [savedCamera, saveCamera] = useState<MapCamera>()
   const sequence = useRef(0)
+  const autoFrame = useRef(true)
   const fitRequest = useRef<Filters | null>(filters.area || selectedId ? null : filters)
   const centered = useRef<string | null>(null)
   const results = useResults(filters, group, focused)
@@ -66,7 +66,9 @@ export function DiscoveryScreen() {
   const { height: barHeight, hidden } = useMapTabs()
   const { safe, bar, extra } = tabSpace(insets.bottom, barHeight)
   const sheetHeight = size.height - safe
-  const stops = useMemo(() => heights(sheetHeight, top, summary), [sheetHeight, top, summary])
+  const cardHeight = items.length ? firstCard : 0
+  const stops = useMemo(() => heights(sheetHeight, top, summary, extra, cardHeight),
+    [sheetHeight, top, summary, extra, cardHeight])
   const full = remote || (level === 2 && !selectedId)
   const bottom = selectedId ? bar + (peek || Math.min(sheetHeight * .5, 290)) : safe + stops[level]
   const position = useSharedValue(-1)
@@ -103,7 +105,7 @@ export function DiscoveryScreen() {
   const dismiss = () => { select(null); setPeek(0); centered.current = null }
   const leaveGroup = () => { setGroup(undefined); reset(n => n + 1) }
   function apply(next: Filters, center = false, device?: MapPoint) {
-    open(undefined)
+    open(false)
     dismiss()
     leaveGroup()
     location.clear()
@@ -111,6 +113,7 @@ export function DiscoveryScreen() {
       next.forMe !== filters.forMe || next.query !== filters.query || next.market !== filters.market ||
       (remote && !savedCamera)
     ) ? next : null
+    if (fitRequest.current || center) autoFrame.current = true
     if (!remote && next.mode === 'REMOTE') {
       if (camera.current) saveCamera({ center: camera.current.center, zoom: camera.current.zoom })
       setReady(false)
@@ -132,6 +135,7 @@ export function DiscoveryScreen() {
     if (!focused || !(forMe || placeId || linkedId)) return
     const incoming = fromRoute({ forMe, placeId, selectedId: linkedId })
     const city = incoming.filters.area
+    autoFrame.current = true
     setGroup(undefined)
     fitRequest.current = city || incoming.selectedId ? null : incoming.filters
     setFilters(incoming.filters)
@@ -214,7 +218,14 @@ export function DiscoveryScreen() {
           onStatus={status => { setReady(status === 'ready'); if (status !== 'ready') setMoving(false) }}
           onMoving={active => { if (active) fitRequest.current = null; setMoving(active) }} onCamera={(viewport, reason) => {
             camera.current = viewport
-            if (reason === 'gesture' || reason === 'cluster') setDirty(validBounds(viewport.bounds))
+            if (reason === 'gesture' || reason === 'cluster') {
+              autoFrame.current = false
+              setDirty(validBounds(viewport.bounds))
+            } else if (reason === 'layout' && level === 1 && autoFrame.current && !fitRequest.current &&
+              !moving && !group && !selectedId && focused && (!filters.area || filters.area.kind === 'city')) {
+              const target = revealPin(viewport, first?.pins ?? null, { width: size.width, height: size.height - top - bottom })
+              if (target) move(target)
+            }
           }}
           onSelect={id => {
             if (selectedId !== id) { setPeek(0); centered.current = null; select(id) }
@@ -232,6 +243,7 @@ export function DiscoveryScreen() {
             <IconButton icon={CrosshairIcon} label={t('Moja lokacija')} disabled={location.busy || moving}
               testID="center-device" onPress={() => void location.locate(point => {
                 fitRequest.current = null
+                autoFrame.current = false
                 setMe(point)
                 setDirty(true)
                 move({ center: point, zoom: 14 })
@@ -239,19 +251,20 @@ export function DiscoveryScreen() {
           </Animated.View>
         </>}
         <ResultsList results={results} filters={filters} level={level} setLevel={setLevel} stops={stops}
-          safe={safe} extra={extra} position={position} measure={measure} hidden={!!selectedId} revision={revision} active={focused}
-          edit={() => open('search')} sort={() => open('sort')} exitGroup={group ? leaveGroup : undefined}
+          safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={focused}
+          edit={() => open(true)} exitGroup={group ? leaveGroup : undefined}
           clearMatch={() => apply({ ...filters, forMe: false })} />
         {selectedId && <SelectedCard job={job} waiting={results.result.isPending || lookup.isFetching}
           failed={lookup.isError || results.result.isError} height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
           measure={setPeek} retry={() => { if (first) void lookup.refetch(); else void results.result.refetch() }} />}
       </>}
-      <Toolbar filters={filters} full={full} selected={!!selectedId} apply={apply} search={() => open('search')} measure={header} />
+      <Toolbar filters={filters} full={full} selected={!!selectedId} apply={apply} search={() => open(true)} measure={header} />
     </View>
-    {panel === 'sort' && <SortSheet filters={filters} apply={apply} close={() => open(undefined)}
-      choosePlace={() => open('nearest')} />}
-    {(panel === 'search' || panel === 'nearest') && <FilterEditor initial={filters}
-      chooseNearest={panel === 'nearest'} close={() => open(undefined)} apply={apply} />}
+    {panel && <FilterEditor initial={filters} close={() => open(false)} apply={apply}
+      refreshing={results.result.isFetching} refresh={() => {
+        open(false)
+        void results.result.refetch({ cancelRefetch: false })
+      }} />}
   </Screen>
 }
 

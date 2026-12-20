@@ -38,6 +38,23 @@ test('an obvious request avoids the model entirely even when transport exists', 
   assert.equal(calls, 0)
 })
 
+test('a model quote needs the right unit for crew size and duration', async () => {
+  const text = 'Možda pomoć pri nošenju stvari u Nišu, 3 kutije, 2 sata, sutra, 5000 dinara ukupno.'
+  for (const quote of ['3 kutije','3','2 sata']) {
+    const response = await runInterview({ ...base,text }, async () => answer({
+      decision: 'ALLOW', people: { quote, value: Number(quote[0]) },
+    }))
+    assert.equal(response.source,'GEMINI')
+    assert.equal(response.status,'ASK')
+    assert.equal(response.facts.people,undefined,quote)
+    assert.equal(response.facts.durationMinutes,120)
+  }
+  const timing = await runInterview({ ...base,text:text.replace('2 sata','2 osobe') }, async () => answer({
+    decision: 'ALLOW', durationMinutes: { quote:'3 kutije',value:180 },
+  }))
+  assert.equal(timing.facts.durationMinutes,undefined)
+})
+
 test('only a small contextual catalogue, current data and recent sanitized history reach the transport', async () => {
   const request: InterviewInput = {
     ...base,

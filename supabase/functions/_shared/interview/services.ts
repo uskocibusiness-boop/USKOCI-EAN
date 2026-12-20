@@ -3,6 +3,7 @@ import {
 } from './catalog.ts'
 import { readCapacity, readHandoff, readModes } from './details.ts'
 import { removing } from './changes.ts'
+import { tradeReply } from './trades.ts'
 import { key, correction } from './text.ts'
 import type { Message } from './messages.ts'
 import type { CatalogNode, InterviewFacts, InterviewInput, Mode, ServicePlan } from './types.ts'
@@ -48,9 +49,17 @@ export function localSelection(
     if (proposed) return [{ service: proposed, clause: input.text, remove: true }]
   }
   const hits = findMentions(index, input.text, input.language)
+  const reply = tradeReply(input,index.names)
+  if (reply?.selected && !hits.length) {
+    const node = reply.selected
+    hits.push({node, phrase:node.label, negative:false, clause:input.text})
+  }
   if (hits.length) {
     return hits.map(hit => ({
-      service: { id: hit.node.id, label: hit.node.label, modes: defaultModes(hit.node, index, places) },
+      service: {
+        id: hit.node.id, label: hit.node.label, modes: defaultModes(hit.node, index, places),
+        ...(reply?.capacity && lineage(index,hit.node).includes(reply.broad) ? { capacity:reply.capacity } : {}),
+      },
       clause: hit.clause,
       remove: hit.negative,
     }))

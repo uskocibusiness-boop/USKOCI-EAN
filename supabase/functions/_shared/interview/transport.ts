@@ -1,7 +1,11 @@
 import type { GeminiTransport } from './types.ts'
 
 export function hostedModelEnabled(flag: string | undefined, origin: string | undefined): boolean {
-  if (flag !== 'enabled' || !origin) return false
+  return flag === 'enabled' && hostedProject(origin)
+}
+
+export function hostedProject(origin: string | undefined): boolean {
+  if (!origin) return false
   try {
     const url = new URL(origin)
     return url.protocol === 'https:' && /^[a-z0-9-]+\.supabase\.co$/.test(url.hostname)

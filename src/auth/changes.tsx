@@ -8,9 +8,9 @@ type Signal = { user_id: string; revision: number; topic: string; ref: string | 
 const groups: Record<string, string[]> = {
   account: ['account','tasks','work','agreements','messages','profile'],
   work: ['work','profile','tasks','drafts'],
-  tasks: ['tasks','applications','agreements','messages','drafts'],
+  tasks: ['tasks','applications','agreements','messages','drafts','questions'],
   agreements: ['agreements','messages','applications','schedule','tasks','profile'],
-  messages: ['messages','agreements'],
+  messages: ['messages'],
   schedule: ['schedule','agreements'],
   alerts: ['alerts'],
   support: ['support','tasks','applications','messages','profile','work','agreements','questions'],

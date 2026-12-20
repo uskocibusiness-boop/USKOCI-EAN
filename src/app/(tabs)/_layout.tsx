@@ -2,7 +2,7 @@ import { useState, type ComponentProps } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Tabs } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import { ChatCenteredDotsIcon, HandshakeIcon, HouseIcon, ListChecksIcon, type Icon } from 'phosphor-react-native'
+import { NavIcon } from '@/ui/nav-icon'
 import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { useT } from '@/i18n'
@@ -10,9 +10,6 @@ import Animated, { useAnimatedReaction, useAnimatedStyle, useReducedMotion } fro
 import { scheduleOnRN } from 'react-native-worklets'
 import { MapTabsProvider, useMapTabs } from '@/ui/map-tabs'
 
-const icons: Record<string, Icon> = {
-  index: HouseIcon, zadaci: ListChecksIcon, dogovori: HandshakeIcon, poruke: ChatCenteredDotsIcon,
-}
 type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0]
 
 function TabBar({ state, emitter, navigateToTab }: BarProps) {
@@ -40,7 +37,6 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
     <View style={s.tabs} accessibilityRole="tablist" onLayout={event => measure(event.nativeEvent.layout.height)}>
       {state.routes.map((route, i) => {
         const selected = state.index === i
-        const Mark = icons[route.name]
         const label = labels[route.name]
         const ink = selected ? color.green : color.secondary
         return <Touch key={route.key} style={s.tab} testID={'tab-' + route.name} accessibilityLabel={label}
@@ -49,9 +45,9 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
             if (!selected && !event.defaultPrevented) navigateToTab(route.key)
           }}>
-          <Mark size={24} color={ink} weight={selected ? 'bold' : 'regular'} />
+          <NavIcon name={route.name} selected={selected}/>
           <T tone={selected ? 'label' : 'small'} ink={ink} maxFontSizeMultiplier={1.35}
-            style={{ fontSize: width < 360 ? 11 : 13, textAlign: 'center' }}>{label}</T>
+            style={{ fontSize: width < 350 ? 12 : 13, textAlign: 'center' }}>{label}</T>
           <View style={[s.indicator, selected && { backgroundColor: ink }]} />
         </Touch>
       })}
@@ -72,6 +68,6 @@ const s = StyleSheet.create({
   overlay:{position:'absolute',bottom:0,left:0,right:0,zIndex:50},
   tabs: { marginHorizontal: 11, borderWidth: 1, borderColor: '#E5E9E6', borderRadius: 21, backgroundColor: color.paper,
     flexDirection: 'row', paddingHorizontal: 1 },
-  tab: { flex: 1, alignItems: 'center', minHeight: 69, paddingTop: 10, paddingBottom: 5, gap: 5 },
+  tab: { flex: 1, alignItems: 'center', minHeight: 69, paddingTop: 8, paddingBottom: 5, gap: 4 },
   indicator: { width: 19, height: 3, marginTop: 'auto', borderRadius: 3 },
 })

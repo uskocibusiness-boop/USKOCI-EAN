@@ -109,6 +109,7 @@ export const names: Readonly<Partial<Record<number, Names>>> = {
   3204509: { aliases: ['Baru', 'Bara'] },
   3203106: { aliases: ['Budvi', 'Budvu', 'Budve'] },
   3194494: { aliases: ['Nikšiću', 'Nikšića'] },
+  3193413: { aliases: ['Petrovcu na Moru', 'Petrovca na Moru'] },
   3197538: { aliases: ['Kotoru', 'Kotora'] },
   3188516: { labels: { sq: 'Ulqin' } },
   785842: {

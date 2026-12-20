@@ -22,6 +22,7 @@ export type JobCardData = JobTime & Price & {
   id: string
   version: number
   mine: boolean
+  restricted?: boolean
   owner: Person
   title: string
   market: MarketCode

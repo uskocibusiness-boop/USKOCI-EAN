@@ -7,7 +7,6 @@ import { usePages, useTerm } from '@/data/pages'
 import { Retry } from '@/account/shared'
 import { IconButton, Row } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet } from '@/ui/page'
-import { SearchBar } from '@/ui/search'
 import { SwitchTabs } from '@/ui/switch-tabs'
 import { MainHeader } from '@/ui/main-header'
 import { ListLoading, Reveal } from '@/ui/loading'
@@ -47,17 +46,19 @@ export function Agreements() {
   const t = useT()
   const [active,choose] = useState(view!=='previous')
   const [text,type] = useState('')
+  const [search,toggle] = useState(false)
   const [role,select] = useState<Role>()
   const [sheet,open] = useState(false)
   useEffect(() => choose(view!=='previous'),[view])
-  return <Screen tab testID="agreements" scroll={false} header={<MainHeader title={t('Dogovori')} />}>
+  return <Screen tab testID="agreements" scroll={false} header={<MainHeader title={t('Dogovori')}
+    search={{ open:search,toggle,value:text,onChange:type,hint:t('Ime ili zadatak'),testID:'agreements-search' }} />}>
     <View style={s.tools}>
-      <View style={{flex:1}}><SearchBar hint={t('Ime ili zadatak')} text={text} change={type} testID="agreements-search" /></View>
-      <IconButton testID="agreements-schedule" icon={CalendarBlankIcon} label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
-      <IconButton testID="agreements-role" icon={SlidersHorizontalIcon} label={t('Uloga u dogovoru')}
+      <View style={{flex:1}}><SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={choose}
+        prefix="agreements"/></View>
+      <IconButton testID="agreements-schedule" plain icon={CalendarBlankIcon} label={t('Moj raspored')} onPress={() => router.push('/raspored')} />
+      <IconButton testID="agreements-role" plain icon={SlidersHorizontalIcon} label={t('Uloga u dogovoru')}
         badge={role?1:0} onPress={() => open(true)} />
     </View>
-    <SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={choose} prefix="agreements"/>
     <AgreementList active={active} text={text} role={role} />
     <Sheet title={t('Uloga u dogovoru')} visible={sheet} onClose={() => open(false)}>
       {([undefined,'OWNER','WORKER'] as const).map(key => <Row key={key??'both'}
@@ -68,7 +69,7 @@ export function Agreements() {
   </Screen>
 }
 const s = StyleSheet.create({
-  tools:{ flexDirection:'row',alignItems:'center',gap:9,paddingHorizontal:19,paddingTop:6,paddingBottom:10,
+  tools:{ flexDirection:'row',alignItems:'center',gap:2,paddingHorizontal:12,paddingBottom:1,
     alignSelf:'center',width:'100%',maxWidth:760 },
   list:{ flexGrow:1,paddingHorizontal:19,paddingVertical:18,gap:14,maxWidth:760,width:'100%',alignSelf:'center' },
 })

@@ -32,7 +32,7 @@ export function routeFor(id: string, target: Destination): string | undefined {
     case 'REVIEW': return isUuid(agreementId) ? '/dogovor/' + agreementId + '?tab=overview' : undefined
     case 'REMINDER':
       if (agreementId == null) return '/raspored'
-      return isUuid(agreementId) ? '/dogovor/' + agreementId + '?tab=overview' : undefined
+      return isUuid(agreementId) ? '/raspored?agreementId=' + agreementId : undefined
     case 'SUPPORT': return isUuid(caseId) ? '/podrska/' + caseId : undefined
     case 'ACCOUNT': return '/profil'
   }

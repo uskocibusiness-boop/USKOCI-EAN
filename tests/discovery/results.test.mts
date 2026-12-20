@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { areaCamera, firstPinTargets, initialCamera } from '../../src/discovery/camera.ts'
+import { areaCamera, firstPinTargets, initialCamera, revealPin } from '../../src/discovery/camera.ts'
 import { defaults, searchBody, type Pin, type SearchPage } from '../../src/discovery/filters.ts'
 import { groupScope, heights, markerFor, nextClosing, nextLevel, uniqueItems } from '../../src/discovery/results.ts'
+import { nativeCamera, viewport, visibleFrame } from '../../src/map/geometry.ts'
 import { searchPlaces } from '../../src/places/index.ts'
 import type { JobCardData } from '../../src/jobs/models.ts'
 import type { Translator } from '../../src/i18n/index.tsx'
@@ -79,4 +80,31 @@ test('the first visible on-site cards set the frame once, with a public bucket f
   assert.deepEqual(firstPinTargets({ items, pins }), [{ latitude: 45.26, longitude: 19.84 }])
   assert.deepEqual(firstPinTargets({ items, pins: null }), [])
   assert.deepEqual(firstPinTargets({ items, pins: [{ ...pin, id: 'group', count: 327 }] }), [point])
+})
+
+test('the split fits the first card above the tabs, reserving space for a pin, price, credits and touch target', () => {
+  // Logical dimensions of the small 360×760 Android test device.
+  const bar = 71, summary = 72, card = 258
+  const [low, split, full] = heights(684, 127, summary, bar, card)
+  assert.equal(low, 72)
+  assert.ok(split - summary - bar - card >= 12)
+  assert.ok(full - split >= 140)
+  const long = heights(684, 127, summary, bar, 477)
+  assert.ok(long[2] - long[1] >= 140)
+})
+
+test('lifting a list only reframes a clipped single pin, preserving the previous zoom', () => {
+  const size = { width: 360, height: 708 }
+  const low = visibleFrame(size, { top: 127, bottom: 96 })!
+  const half = visibleFrame(size, { top: 127, bottom: 441 })!
+  const camera = nativeCamera({ center: point, zoom: 12.5 }, low)!
+  const cropped = viewport(camera, half)!
+  assert.equal(revealPin(viewport(camera, low)!, [pin], low), null)
+  const next = revealPin(cropped, [pin], half)
+  assert.deepEqual(next, { center: point, zoom: 12.5 })
+  const adjusted = viewport(nativeCamera(next!, half)!, half)!
+  assert.equal(revealPin(adjusted, [pin], half), null)
+  assert.equal(revealPin(cropped, [pin, { ...pin, id: id(2) }], half), null)
+  assert.equal(revealPin(cropped, [{ ...pin, count: 2 }], half), null)
+  assert.equal(revealPin(cropped, null, half), null)
 })

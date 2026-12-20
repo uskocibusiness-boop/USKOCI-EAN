@@ -14,6 +14,10 @@ const next = await read('questions.list', { taskId, before: page.at(-1).at })
 
 Čitanje vraća do 25 stavki od najnovije. Za sledeću stranicu prosledite originalni `at` poslednje stavke kada je prethodna stranica puna. Sačuvajte punu preciznost vremena. Svaka stavka sadrži `id, taskId, author, text, at, answer, answeredAt, canAnswer, mine`. `mine` se odnosi na autora pitanja. Pravi autor i dozvole dolaze iz proverene sesije.
 
+Na [detaljima zadatka](../src/questions/index.tsx) najpre se vide do tri pitanja. Komanda „Prikažite još“ otkriva narednih pet i po potrebi učitava sledeću stranicu. Odgovor se prikazuje ispod odgovarajućeg pitanja, uz autora i vreme. Zastavica uz pitanje i ona uz odgovor vode do odvojenih prijava podršci. Autor ne može da prijavi sopstveni tekst.
+
+[Unos](../src/questions/editor.tsx) proverava dužinu i očigledno neprimeren sadržaj pre slanja. Pri prekidu veze čuva se samo pokušaj slanja u privremenoj memoriji sesije. Ponovljeni zahtev koristi isti tekst, verziju i identifikator. Za ranije prihvaćen upis dobija se prethodna potvrda. Ako zahtev nije stigao, ponovni pokušaj može objaviti tekst samo pod prvobitnim uslovima. Posle odjave, uklanjanja iz privremene memorije ili ponovnog pokretanja aplikacije proveriti spisak pre novog unosa. [Testovi unosa](../tests/questions/public-ui.test.mts) proveravaju i da privatna polja posla ne ulaze u zahtev.
+
 ## Zaštite
 
 [Edge](../supabase/functions/questions/index.ts) obavlja [proveru javnog sadržaja](moderation.md) pre objave. Odgovor „Da“ se procenjuje zajedno sa pitanjem. Promena cene, osnove obračuna, broja ljudi, termina, mesta ili obima zahteva usklađivanje sa objavljenim uslovima. [Baza](../supabase/migrations/20261220073715_task_questions.sql) ponovo proverava sesiju, pravo pristupa, vidljivost, stanje i verziju posla, sadržaj i učestalost. Upis, potvrda zahteva i obaveštenje pripadaju jednoj transakciji. Delimičan izbor izvršilaca ostavlja pitanja dostupnim ako uslovi ostanu isti. Poziv za odgovor uvek zahteva aktuelnu verziju.

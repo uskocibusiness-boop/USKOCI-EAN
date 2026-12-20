@@ -91,6 +91,8 @@ test('local case forms are lookup hints, never new place IDs or street matches',
   assert.equal(searchPlaces('iz Novog Pazara')[0]?.name, 'Novi Pazar')
   assert.equal(searchPlaces('na Savskom vencu')[0]?.name, 'Savski venac')
   assert.equal(searchPlaces('u opštini Voždovac')[0]?.name, 'Voždovac')
+  assert.equal(searchPlaces('u Petrovcu na Moru')[0]?.id, 'gn:3193413')
+  assert.equal(searchPlaces('из Петровца на Мору')[0]?.id, 'gn:3193413')
   assert.deepEqual(searchPlaces('iz nepoznatog mesta'), [])
   assert.deepEqual(searchPlaces('u Kruševcu na adresi Primer 8'), [])
 })

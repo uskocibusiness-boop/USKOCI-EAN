@@ -1,0 +1,58 @@
+import type { Person } from '../account/models.ts'
+import type { Job } from '../jobs/models.ts'
+import { checkPublicText } from '../../supabase/functions/_shared/moderation/policy.ts'
+
+export type Question = {
+  id: string
+  taskId: string
+  author: Person
+  mine: boolean
+  text: string
+  at: string
+  answer: string | null
+  answeredAt: string | null
+  canAnswer: boolean
+}
+
+type Subject = Pick<Job,'id'|'version'|'mine'|'state'|'free'|'closesAt'>
+
+export type Submission = {
+  requestId: string
+  taskId: string
+  version: number
+  text: string
+  questionId?: string
+}
+
+export function writable(job: Subject, question?: Question, now = Date.now()) {
+  if (job.state !== 'OPEN' || job.free < 1 || (job.closesAt && !(Date.parse(job.closesAt) > now))) return false
+  return question ? job.mine && question.taskId === job.id && !question.mine && question.canAnswer
+    && question.answer === null : !job.mine
+}
+
+export const normalText = (value:string) => value.normalize('NFC').trim().replace(/\s+/gu,' ')
+export const limitFor = (questionId?:string) => questionId ? 1000 : 500
+
+/** Project a single intention. Even when a retry follows a version change,
+ * the old id can only be used with its original version and content. */
+export function prepare(
+  job: Subject, question: Question | undefined, value: string,
+  id: () => string, retry?: Submission,
+): { body: Submission } | { code: string } {
+  const text = normalText(value)
+  if (retry) {
+    if (job.id !== retry.taskId || question?.id !== retry.questionId || text !== retry.text) return { code:'REQUEST_REUSED' }
+    return { body:retry }
+  }
+  if (!writable(job,question)) return { code:'UNAVAILABLE' }
+  if (Array.from(text).length > limitFor(question?.id)) return { code:'INVALID_INPUT' }
+  const check = checkPublicText(text)
+  if (check.decision !== 'ALLOW') return { code:'PUBLIC_' + check.reason }
+  return { body:{ requestId:id(), taskId:job.id, version:job.version, text, ...(question ? {questionId:question.id} : {}) } }
+}
+
+export function receiptMatches(body: Submission, value: unknown) {
+  return !!value && typeof value === 'object' && 'id' in value && typeof value.id === 'string'
+    && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(value.id)
+    && (!body.questionId || body.questionId === value.id)
+}

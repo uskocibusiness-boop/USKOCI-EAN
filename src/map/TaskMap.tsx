@@ -245,7 +245,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
           <LinkButton label={t('Pokušajte ponovo')} onPress={retry} />
         </View>}
     </View>}
-    {visible && <Credits left={visible.left} bottom={visible.bottom} width={visible.width} />}
+    {status==='ready' && <Credits visible={visible} browse={options.mode==='browse'} />}
   </>
 }
 

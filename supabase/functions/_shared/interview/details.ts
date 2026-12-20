@@ -15,12 +15,14 @@ const denominations: Record<string, CurrencyCode> = {
 }
 const offers = /\b(?:ponud[aeu]|ponudama|ponude cenu|ponudb[aeo]|ponudi|ofert[ae]|offers?|quotes?|bids?)\b/
 const hour = /\b(?:po satu|po satu rada|po casu|na sat|za sat|satnica|po uri|na uro|na cas|po cas|per ore|per hour|hourly|an hour)\b|\/\s*(?:h|sat|cas|hour)\b/
-const person = /\b(?:po osobi|po coveku|po covjeku|po radniku|svakom|svakoj|svakome|za svakog|na osebo|po lice|per person|per worker|each)\b/
-const total = /\b(?:ukupno|ukupan (?:budzet|iznos)|ukupna (?:cena|cijena)|za sve|sve zajedno|sve skupa|skupaj|vkupno|gjithsej|total|altogether|in all)\b/
+const person = /\b(?:po osobi|po coveku|po covjeku|po radniku|po licu|svakom|svakoj|svakome|svako|za svakoga?|na osebo|po lice|per person|per worker|each)\b/
+const total = /\b(?:ukupno|ukupan (?:budzet|iznos)|ukupna (?:cena|cijena)|za (?:sve|oboje|obojicu|obe osobe|obje osobe|oba radnika|njih (?:dvoje|dvojicu|troje|cetvoro))|sve zajedno|sve skupa|skupaj|vkupno|gjithsej|total|altogether|in all|for (?:both|everyone|the whole team))\b/
 
 const labels = Object.keys(denominations).join('|')
 const amountPattern = '(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)*'
 const insteadOf = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
+const priceWithBasis = new RegExp('(?:^|[\\s,])(' + amountPattern + ')\\s*(?:' +
+  [hour,person,total].map(re => re.source).join('|') + ')')
 
 // In “tri umesto dve osobe”, the unit belongs to both numbers.
 function revisedQuantity(text: string): string {
@@ -38,12 +40,12 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
     if (currency !== 'BAM') return false
     return !/\b(?:udaljen|radijus|radijusu|krugu|okolina|radius|prevoz|ruta|put|kilomet)\w*\b/.test(flat.slice(Math.max(0, hit.index - 30), hit.index))
   })
-  const contextual = /\b(?:cena|cijena|budzet|placam|nudim|dajem|iznos|plata|price|budget|pay|paying|placilo|cmimi|plakam)\s*(?:je|od|is|:)?\s*(\d+(?:[.,]\d+)*)\b(?!\s*(?:osob\w*|ljudi|sati|sata|km|m2|m²|people|hours|dana))/.exec(flat)
+  const contextual = /\b(?:cena|cijena|budzet|placam|nudim|dajem|iznos|plata|price|budget|pay|paying|placilo|cmimi|plakam|satnica|svako|svakome?|svakoj|po osobi|po satu)\s*(?:je|od|is|:)?\s*(\d+(?:[.,]\d+)*)\b(?![.,]\d|\s*(?:osob\w*|ljudi|covje?k\w*|radnik\w*|majstor\w*|sat\w*|km|kg|m2|m²|komad\w*|kutij\w*|ormar\w*|stvari|boxes|items|pages|people|hours|workers|dana))/.exec(flat)
   const bare = facts.services.length && !facts.priceMode ? /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?$/.exec(flat) : null
   const wantsOffers = offers.test(flat) && !/\b(?:bez|necu|ne zelim|no|without|not)\s+(?:ponud\w*|offers?|quotes?)\b/.test(flat)
   const marker = flat.search(insteadOf)
   const picked = hits.length === 2 && marker > hits[0]!.index && marker < hits[1]!.index ? hits[0] : hits.at(-1)
-  const unitPrice = /(?:^|[\s,])(\d+(?:[.,]\d+)*)\s*(?:po (?:satu|osobi|radniku|coveku|covjeku|uri|licu)|svakom|svakoj|ukupno|za sve|skupaj|vkupno|gjithsej|total|each|per person|per hour|hourly)\b/.exec(flat)
+  const unitPrice = priceWithBasis.exec(flat)
   const amountText = picked ? picked[1] ?? picked[4] : contextual?.[1] ?? unitPrice?.[1] ?? bare?.[1]
   if (/\b(?:usd|gbp|chf|dolar\w*)\b|[$£]/.test(flat)) return 'currency'
   if (picked && denominations[picked[2] ?? picked[3]!] !== currency) return 'currency'
@@ -75,12 +77,14 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
 export function readPeople(text: string): number | undefined {
   const raw = revisedQuantity(numeric(text))
   const result = /\b(\d{1,4})\s*(?:ljudi|ljude|osob[aeu]|radnik\w*|majstor\w*|covek\w*|covjek\w*|ljud[ei]|oseb\w*|lugje|luge|lic[ae]|punetore?|persona|people|persons?|workers?|helpers?|movers?)\b/.exec(raw)
-    ?? /\b(?:broj ljudi|nas|potrebno ljudi|people|workers)\s*[:=]?\s*(\d{1,4})\b/.exec(raw)
+    ?? /\b(?:broj ljudi|tim od|ekipa od|potrebno ljudi|people|workers|team of)\s*[:=]?\s*(\d{1,4})\b(?![.,]\d|\s*(?:sat\w*|h|min\w*|kg|km|m2|m²|hours?|days?|dana|kutij\w*|boxes|rsd|eur|din\w*)\b)/.exec(raw)
   if (result) {
     const count = Number(result[1])
     return count >= 1 && count <= MAX_PEOPLE ? count : 0
   }
-  const countWords = /\b(dvoje|dvojica|dvojicu|dvojice|troje|trojica|trojicu|trojice|cetvoro|cetvorica|petoro|sestoro)\b/.exec(raw)
+  // Collectives also count children and sets of objects (“dvoje vrata”).
+  // Only treat them as a hiring quantity when the clause supports it.
+  const countWords = /\b(dvoje|dvojica|dvojicu|dvojice|troje|trojica|trojicu|trojice|cetvoro|cetvorica|petoro|sestoro)\b(?=\s*(?:$|[,;.!?]|(?:ljudi|osob\w*|radnik\w*|majstor\w*|da|za|u|na|po|od|iz|sutra|danas|treba\w*)\b))/.exec(raw)
   if (countWords) return ({ d: 2, t: 3, c: 4, p: 5, s: 6 } as Record<string, number>)[countWords[1]![0]!]
   return undefined
 }

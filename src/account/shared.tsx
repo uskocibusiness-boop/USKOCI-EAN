@@ -44,10 +44,12 @@ export function Section({ title, children }: { title: string; children: ReactNod
   </View>
 }
 
-export function Portrait({ name, avatarId, size = 82 }: { name: string; avatarId: string | null; size?: number }) {
+export function Portrait({ name, avatarId, size = 82, flat = false }: {
+  name: string; avatarId: string | null; size?: number; flat?:boolean
+}) {
   const t = useT()
   const fallback = <Avatar name={name} size={size} />
-  return <View style={[s.portrait, { borderRadius: size / 2 + 2 }]}>
+  return <View style={[flat ? {alignSelf:'center'} : s.portrait, { borderRadius: size / 2 + 2 }]}>
     {avatarId ? <MediaPhoto mediaId={avatarId} label={t('Fotografija profila')} fallback={fallback}
       style={{ width: size, height: size, borderRadius: size / 2 }} /> : fallback}
   </View>
@@ -57,6 +59,26 @@ export function Retry({ error, reload }: { error: unknown; reload: () => void })
   const t = useT()
   return <Empty title={t('Podaci nisu učitani')} detail={explain(t, error)}
     action={t('Pokušajte ponovo')} onPress={reload} />
+}
+
+// Remove cached pages immediately when visibility changes, including inactive
+// screens. Active observers refetch through their normal permission checks.
+export function useContactChange() {
+  const cache = useQueryClient()
+  const action = useCommand()
+  const save = async (op: 'account.block' | 'account.unblock', id: string) => {
+    const receipt = await action.run(op, { userId: id })
+    if (receipt?.id !== id) return false
+    void cache.resetQueries({
+      predicate: query => {
+        const key = String(query.queryKey[0])
+        return key === 'account.blocked' || key === 'work.person' ||
+          ['tasks', 'applications', 'agreements', 'messages', 'questions', 'alerts', 'schedule', 'home'].includes(key.split('.')[0])
+      },
+    })
+    return true
+  }
+  return { save, pending: action.pending, error: action.error, clear: action.clear }
 }
 
 export function useProfileChange() {
@@ -76,7 +98,7 @@ export function useProfileChange() {
     if (lock.current) return false
     lock.current = true
     try {
-      const receipt = await command.run(op, { ...body, version }, ['work.person', 'home'])
+      const receipt = await command.run(op, { ...body, version }, ['work.person', 'home.feed', 'tasks.search', 'tasks.mine', 'tasks.get'])
       if (!receipt || receipt.id !== account.userId) return false
       const next = receipt.version
       // Render only a confirmed update, and never replace a newer realtime revision.

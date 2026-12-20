@@ -36,7 +36,9 @@ export function revisePlaces(
 // fields have dedicated storage, and are not baked into public prose.
 const detailed = /\b(?:materijal\w*|boju|boja|bojom|boje|poludisperzij\w*|disperzij\w*|krec\w* boj\w*|podloga|sloj\w*|alat\w*|oprem\w*|zastit\w*|pomeriti|pokriti|merdevin\w*|ljestv\w*|povrsin\w*|tezine|tezina|visina|duzina|namestaj\w*|namjestaj\w*|ormar\w*|komod\w*|sprat\w*|lift\w*|montaz\w*|rastavljen\w*|sastavljen\w*|lomljiv\w*|usprav\w*|pakov\w*|ambalaz\w*|sopstven\w*|obezbed\w*|obezbijed\w*|obavezn\w*|vazno je|bitno je|napomena|potrebno je|ukljucuj\w*|format\w*|dimenzij\w*|vektor\w*|stil\w*|nijans\w*|prazan|namesten|namjesten|bezbedno|uslov\w*|materia\w*|tools?|provided|protect\w*|furniture|elevator|stairs|heavy|fragile|must|include\w*|paint|weight|equipment|size|require\w*|oprema|barv\w*|orodj\w*|material\w*|boi|alatki|ngjyr\w*|pesh\w*)\b/
 const privateOrTransient = /\b(?:adresa|ulica|ulaz|parking mesto broj|interfon|kontakt|zovem se|moje ime|name is|my address|iza zgrade|kraj skole|stanujem|ulici|broj stana|danas|sutra|prekosutra|petak|ponedeljak|utorak|sred[au]|cetvrtak|subot[au]|nedelj[au]|tomorrow|today|at noon|uplata|dolazak|termin|rok|cena|cijena|budzet|rsd|eur|evra|bam|mkd|all|dinara|placam|nudim|ponud\w*|ukupno|po osobi|po satu|people|radnika|osobe|ljudi|workers|umesto|umjesto|ipak|izmeni|promeni|ispravi)\b|[€$£]|\d:\d|\d[./-]\d{1,2}[./-]\d/
-const measurements = /(?:\b(?:do|oko|max|up to)\s+)?\b\d{1,5}(?:[.,]\d{1,2})?\s*(?:m²|m2|kvadrata|kvadrati|sob[aeu]|komada|komad|prozor[ae]|ormara|sprat[ae]|dogs?|rooms?|walls?|sqm|pages?|pasa|stranic[ae]|reci|reči|kutij[ae]|paket[ae]|kg|kilograma|boxes|kutii|metra|metara|palet[ae]|кутиј[ае]|кг|метри|соб[аи]|dhoma)(?![\p{L}\d])/giu
+const measurementUnit = /(?:m²|m2|kvadrata|kvadrati|sob[aeu]|komada|komad|prozor[ae]|ormara|ormar|sprat[ae]|sloj(?:a|eva)?|d[žz]ak(?:a|ova)?|kofer(?:a)?|dogs?|rooms?|walls?|sqm|pages?|pasa|stranic[ae]|reci|reči|kutij[ae]|paket[ae]?|kg|kilograma|boxes|kutii|metra|metara|palet[ae]|кутиј[ае]|кг|метри|соб[аи]|dhoma)(?![\p{L}\d])/u
+const measurements = new RegExp(/(?:\b(?:do|oko|max|up to)\s+)?\b\d{1,5}(?:[.,]\d{1,2})?\s*/.source + measurementUnit.source, 'giu')
+const spokenMeasurements = new RegExp(/\p{L}+\s+/u.source + measurementUnit.source, 'giu')
 const keywords = /\b(?:bez lifta|sa liftom|uspravno|lomljivo|nema lifta|zaštita nameštaja|zaštita namještaja|dnevnu sobu i hodnik|dnevna soba i hodnik|dnevna soba|spavaća soba|kuhinja i kupatilo|materijal obezbeđen|sopstveni alat|no elevator|keep upright|fragile|brez dvigala|pa ashensor)\b/giu
 
 export function describeScope(raw: string, title: string, existing?: string): string | undefined {
@@ -70,7 +72,7 @@ export function describeScope(raw: string, title: string, existing?: string): st
     } else {
       for (const amount of fragment.match(measurements) ?? []) insert(amount)
       // Keep the user's spelling and script when a quantity was spoken.
-      for (const pair of fragment.match(/[\p{L}]+\s+(?=sob[aeu]|sloj\w*|kutij\w*|paket\w*|rooms?|walls?|pages?|boxes|соб[аи]|кутиј[ае])[\p{L}]+/giu) ?? []) {
+      for (const pair of fragment.match(spokenMeasurements) ?? []) {
         if (/^\d+ /.test(numeric(pair))) insert(pair)
       }
       for (const detail of fragment.match(keywords) ?? []) insert(detail)

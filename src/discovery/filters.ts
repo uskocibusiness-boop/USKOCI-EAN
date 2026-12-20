@@ -198,6 +198,11 @@ export function searchBody(f: Filters, group?: Scope): SearchBody {
   }
 }
 
+// Refresh the current results if only whitespace or inactive settings changed.
+export function sameSearch(a: Filters, b: Filters) {
+  return JSON.stringify(searchBody(a)) === JSON.stringify(searchBody(b))
+}
+
 // Persist only approved filters. In particular, never serialize the screen
 // state, any phone coordinates, viewport, cursors or notification settings.
 export function savedFilters(f: Filters): Filters {

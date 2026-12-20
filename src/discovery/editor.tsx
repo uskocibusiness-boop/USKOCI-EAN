@@ -11,15 +11,16 @@ import { color } from '@/ui/theme'
 import { AreaEditor, areaLabel } from './area.tsx'
 import { Dates, when } from './calendar.tsx'
 import { PriceEditor, priceLabel } from './price.tsx'
-import { appliedOrder, chooseMode, defaults, sameSaved, validMinimum, validRadius, type Filters } from './filters.ts'
+import { appliedOrder, chooseMode, defaults, sameSaved, sameSearch, validMinimum, validRadius, type Filters } from './filters.ts'
 import { useSavedSearches } from './queries.ts'
-import { orderName } from './sorting.tsx'
+import { orderName, SortOptions } from './sorting.tsx'
 import { ModeChoice } from './toolbar.tsx'
 
-type Section = 'area' | 'mode' | 'day' | 'price' | 'saved'
+type Section = 'area' | 'mode' | 'day' | 'price' | 'order' | 'saved'
 type Props = {
   initial: Filters
-  chooseNearest: boolean
+  refresh: () => void
+  refreshing: boolean
   close: () => void
   apply: (filters: Filters, center: boolean, me?: MapPoint) => void
 }
@@ -34,23 +35,24 @@ function summary(f: Filters, language: Language, t: Translator) {
     .filter(Boolean).join(' · ')
 }
 
-export function FilterEditor({ initial, close, apply, chooseNearest }: Props) {
+export function FilterEditor({ initial, close, apply, refresh, refreshing }: Props) {
   const { t, language } = useLocale()
   const { width, fontScale } = useWindowDimensions()
   const compact = width < 390 || fontScale > 1.24
   const { account } = useAccount()
   const cache = useSavedSearches(account.userId)
   const [draft, change] = useState<Filters>(initial)
-  const [open, show] = useState<Section | null>(chooseNearest ? 'area' : null)
+  const [open, show] = useState<Section | null>(null)
   const [focus, move] = useState(false)
   const [point, locate] = useState<MapPoint>()
   const remote = draft.mode === 'REMOTE'
   const radius = !remote && draft.area && draft.area.kind !== 'bounds' ? draft.area.radiusKm : undefined
   const badRadius = radius !== undefined && !validRadius(radius)
   const badPrice = !validMinimum(draft)
-  const invalid = badRadius || badPrice
+  const missingArea = !remote && draft.order === 'NEAR' && !draft.area
+  const invalid = badRadius || badPrice || missingArea
+  const unchanged = !invalid && !focus && !point && sameSearch(initial, draft)
   const saved = !invalid && cache.saved?.some(item => sameSaved(item, draft))
-  const near = chooseNearest && !remote && !!draft.area
   const update = (next: Filters, center?: boolean) => {
     change(next)
     if (center) move(true)
@@ -63,15 +65,17 @@ export function FilterEditor({ initial, close, apply, chooseNearest }: Props) {
   }
   const reset = () => { change(defaults); move(false); locate(undefined); show(null) }
   const accept = () => {
-    const filters = { ...draft, query: draft.query.trim() }
-    apply(near ? { ...filters, order: 'NEAR' } : filters, focus && !remote, remote ? undefined : point)
+    if (invalid) return
+    if (unchanged) { refresh(); return }
+    apply({ ...draft, query: draft.query.trim() }, focus && !remote, remote ? undefined : point)
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
   return <Sheet title={t('Pretraga i filteri')} visible onClose={close} testID="task-filters"
     footer={<View style={[s.footer, compact && s.column]}>
       <LinkButton label={t('Obrišite izbor')} onPress={reset} style={s.clear} />
-      <Button label={t('Prikažite zadatke')} onPress={accept} style={!compact ? { flex: 1 } : undefined}
-        disabled={invalid} testID="filters-apply" />
+      <Button label={unchanged ? t('Osvežite zadatke') : t('Prikažite zadatke')} onPress={accept}
+        style={!compact ? { flex: 1 } : undefined} disabled={invalid} loading={unchanged && refreshing}
+        testID="filters-apply" />
     </View>}>
     <Field label={t('Šta tražite?')} value={draft.query} onChangeText={query => change({ ...draft, query })}
       placeholder={t('Naziv ili opis zadatka')} autoCorrect={false} maxLength={120} testID="filter-query"
@@ -80,6 +84,7 @@ export function FilterEditor({ initial, close, apply, chooseNearest }: Props) {
       {!remote && <>
         {section('area', t('Mesto'), draft.market && !draft.area ? marketName(draft.market, language) :
           areaLabel(draft.area, language, t))}
+        {missingArea && <Notice kind="info" text={t('Prvo izaberite mesto.')} />}
         {open === 'area' && <AreaEditor filters={draft} update={update} remotePoint={locate} />}
         {open !== 'area' && badRadius && <Notice text={t('Unesite broj od 1 do 500.')} />}
         <Rule />
@@ -96,6 +101,14 @@ export function FilterEditor({ initial, close, apply, chooseNearest }: Props) {
       {section('price', t('Cena'), priceLabel(draft, language, t))}
       {open === 'price' && <PriceEditor filters={draft} update={change} />}
       {open !== 'price' && badPrice && <Notice text={t('Proverite iznos.')} />}
+      <Rule />
+      {section('order', t('Redosled zadataka'), orderName(appliedOrder(draft), t))}
+      {open === 'order' && <View style={s.choices}>
+        <SortOptions filters={draft} choose={(order, needsArea) => {
+          change({ ...draft, order })
+          show(needsArea ? 'area' : null)
+        }} />
+      </View>}
       <Rule />
       {section('saved', t('Sačuvane pretrage'), cache.saved?.length ? String(cache.saved.length) : undefined)}
       {open === 'saved' && <>

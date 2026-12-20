@@ -157,7 +157,12 @@ begin
   perform pg_temp.resolve_case(reviewer,answer_notice,'RESOLVED');
   perform pg_temp.expect(private.read_questions(other,'questions.list',ref)#>>'{0,answer}'='Imam ja.','answer restored');
   ticket:=pg_temp.report(other,jsonb_build_object('questionId',qid));
-  perform pg_temp.resolve_case(issuer,ticket);
+  notice:=pg_temp.resolve_case(issuer,ticket);
+  perform pg_temp.appeal_measure(worker,notice);
+  perform pg_temp.resolve_case(reviewer,notice,'INSUFFICIENT');
+  data:=private.read_support(worker,'support.get',jsonb_build_object('caseId',notice));
+  perform pg_temp.expect(data#>>'{notice,active}'='true' and data->>'canAppeal'='false',
+    'unsuccessful challenge leaves the order active and cannot be repeated');
   perform pg_temp.expect(private.read_questions(other,'questions.list',ref)='[]','hidden question with dependent reply');
 
   app:=pg_temp.apply_for(worker,job);
@@ -172,6 +177,19 @@ begin
     and private.media_visible(issuer,photo),'only selected evidence');
   perform pg_temp.no_access(issuer,'media.get',jsonb_build_object('mediaId',other_photo));
   perform pg_temp.no_access(issuer,'messages.thread',jsonb_build_object('id',app));
+  insert into private.blocks(by_user,blocked_user) values(owner,issuer);
+  perform pg_temp.no_access(issuer,'support.get',jsonb_build_object('caseId',ticket));
+  perform pg_temp.no_access(issuer,'media.get',jsonb_build_object('mediaId',photo));
+  delete from private.blocks where by_user=owner and blocked_user=issuer;
+  update private.support_agents set granted_at=now()-interval '2 hours',expires_at=now()-interval '1 hour'
+    where user_id=issuer and scope='REPORT';
+  perform pg_temp.no_access(issuer,'support.get',jsonb_build_object('caseId',ticket));
+  perform pg_temp.no_access(issuer,'media.get',jsonb_build_object('mediaId',photo));
+  perform pg_temp.expect((select private.support_claimable(reviewer,c) from private.support_cases c where c.id=ticket),
+    'another active operator can continue an expired assignment');
+  update private.support_agents set granted_at=now(),expires_at=now()+interval '1 hour'
+    where user_id=issuer and scope='REPORT';
+  perform pg_temp.no_access(issuer,'media.get',jsonb_build_object('mediaId',photo));
   notice:=pg_temp.resolve_case(issuer,ticket);
   perform pg_temp.no_access(issuer,'media.get',jsonb_build_object('mediaId',photo));
   perform pg_temp.no_access(worker,'media.get',jsonb_build_object('mediaId',photo));

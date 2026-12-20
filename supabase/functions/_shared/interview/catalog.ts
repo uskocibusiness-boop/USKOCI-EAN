@@ -140,7 +140,7 @@ export function serviceMatches(
 }
 
 const negative = /\b(?:osim|izuzev|sem|bez|ne|necu|nemoj|nikako|izbaci(?:te)?|iskljuci(?:te)?|ukloni(?:te)?|obrisi(?:te)?|izbrisi(?:te)?|brisi|odstrani|fshi|hiq|trgni|delete|clear|izkljuci|razen|brez|osven|pervec|jo|except|without|exclude|remove|not|no|don t|do not|instead of|umesto|umjesto)\b/
-const reset = /\b(?:ali|nego|vec|ipak|but|instead|samo|only|tuku|ampak|por)\b/
+const reset = /\b(?:ali|nego|vec|ipak|but|instead|samo|only|tuku|ampak|por|vetem)\b/
 
 export function findMentions(index: Index, text: string, language?: string): Mention[] {
   const found: Mention[] = []
@@ -165,7 +165,7 @@ export function findMentions(index: Index, text: string, language?: string): Men
         && entry.words.every((word, j) => word === words[i + j]))
       if (!hit) continue
       const before = words.slice(end, i).join(' ')
-      if (reset.test(before) || /\b(?:nudim|radim|mogu|zelim|treba mi|dodaj|ubaci|and i offer|also do)\b/.test(before)) excluding = false
+      if (reset.test(before) || /\b(?:nudim|radim|mogu|zelim|treba mi|dodaj|ubaci|and i offer|also do|ofroj)\b/.test(before)) excluding = false
       const segment = before.replace(/\binstead of\b/g, 'umesto').split(reset).pop() ?? ''
       if (negative.test(segment) && !/\b(?:ne samo|not only)\b/.test(segment)) excluding = true
       const suffix = words.slice(i + hit.words.length).join(' ')

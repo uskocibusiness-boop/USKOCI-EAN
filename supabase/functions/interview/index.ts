@@ -1,6 +1,6 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
 import { runInterview, validFocus, type Catalog, type InterviewInput } from '../_shared/interview/index.ts'
-import { modelTransport } from '../_shared/interview/transport.ts'
+import { hostedProject, modelTransport } from '../_shared/interview/transport.ts'
 
 let cache: Catalog | undefined
 type Turn = InterviewInput & {
@@ -35,12 +35,13 @@ Deno.serve(async req => {
     try {
       if (!catalog) throw new Error('CATALOG_UNAVAILABLE')
       if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
+      const hosted = hostedProject(Deno.env.get('SUPABASE_URL'))
       result = await runInterview({
         role: started.role, text: started.text, market: started.market, language: started.language,
         timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
         history: started.history.flat(), catalog, focus: started.focus,
-      }, modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
-        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed))
+      }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
+        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed) : undefined)
     } catch {
       await step('fail').catch(() => {})
       throw new PublicFault('INTERVIEW_INTERRUPTED', 503)

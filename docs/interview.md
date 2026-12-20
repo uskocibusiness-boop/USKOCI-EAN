@@ -66,6 +66,10 @@ Prirodne ispravke rade i bez `focus`. Na primer, „Ipak u sredu umesto utorka�
 
 Razgovor prepoznaje nazive, padeže i pisma iz [zajedničkog spiska mesta](places.md) zasnovanog na podacima [GeoNames](https://www.geonames.org/) pod licencom [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tako „у Крушевцу“ i „na Savskom vencu“ daju odgovarajući naziv kao predlog. Redosled polazišta i odredišta ostaje očuvan. Naziv sam po sebi ne određuje državu, identifikator mesta ni koordinate. Korisnik proverava i potvrđuje tačnu lokaciju na mapi. Posebno proveriti istoimena mesta, poput Požege u Srbiji i Hrvatskoj, i nazive koji se koriste i kao obične reči.
 
+Samo zanimanje ne bira uslugu. Na primer, „Ja sam moler iz Kragujevca, privatno do 20 km“ vodi do izbora između svih molerskih radova i konkretne usluge. „Samo krečenje“ zadržava grad, radijus i izričito navedeno svojstvo. „Sve“ važi samo kao neposredni odgovor na odgovarajuće pitanje o obimu ponude. Samo „da“ ne uključuje celu oblast. Ovo lokalno usmeravanje trenutno pokriva molere, vodoinstalatere i krojače u osam jezičkih varijanti.
+
+Količina predmeta i trajanje posla ne određuju broj izvršilaca. I za podatak dobijen od modela proverava se da navod ima odgovarajuću jedinicu. Kod „dve osobe, tri sata, 1500 na sat po osobi“ osnovica je sat rada jedne osobe, a „1500 za oboje“ znači ukupno 1500. Satnica za celu grupu traži pojašnjenje pre potvrde.
+
 ## Katalog i istovremeni upisi
 
 [Migracija](../supabase/migrations/20261220062128_catalog.sql) sadrži jedan koren, 45 grupa, 323 početne usluge i 458 dodatnih naziva. Snimak se obnavlja pri promeni stabla. Ugrađeni `seedCatalog` pokriva izolovane lokalne probe. U aplikaciji proslediti živi snimak da bi tek prihvaćene usluge odmah bile dostupne. Za model se iz indeksa reči i izraza biraju do 28 redova. Brojevi redova u tom zahtevu nemaju trajno značenje.
@@ -75,6 +79,8 @@ Razgovor prepoznaje nazive, padeže i pisma iz [zajedničkog spiska mesta](place
 Profil s molerskim radovima obuhvata krečenje i njegove buduće podvrste. Izuzeće krečenja uklanja i te podvrste, a zadržava gletovanje. Za preporuku dodatno proveriti da izabrani profil zaista nudi traženi način rada, da pokriva lokaciju ili predaju i da je dostupan. Proširenje načina rada u katalogu ne proširuje samo od sebe profil.
 
 ## Poziv modelu
+
+U lokalnom Supabase okruženju Edge radi bez slanja teksta spoljnom modelu i bez rezervacije troška. Za udaljeni poziv potrebni su odgovarajući HTTPS host u Supabase oblaku, podešen `USKOCI_INTERVIEW_MODEL`, serverski ključ i odobrenje modela i budžeta u bazi.
 
 Transport dobija telo za Gemini `generateContent` i vraća neizmenjeni JSON odgovor. Edge bira model i pre poziva proverava rezervaciju. [Zajednički transport](../supabase/functions/_shared/interview/transport.ts) ograničava trajanje i dopušta samo jedan pokušaj. Samo izdvajanje činjenica nema pristup promenljivama okruženja. U jednom potezu može obraditi ispravke usluga, mesta, opisa, broja ljudi, trajanja, cene i kalendara. Prosleđuje ograničen izbor iz kataloga, sažete činjenice i najviše četiri kratka isečka iz istorije. Ne šalje identifikatore naloga ili usluga, stare adrese i potvrđene tačke.
 

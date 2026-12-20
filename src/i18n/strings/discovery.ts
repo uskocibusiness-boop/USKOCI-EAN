@@ -24,12 +24,6 @@ export const discovery = {
     sl: 'Prikažite celoten seznam', mk: 'Прикажете го целиот список', sq: 'Shfaqni të gjithë listën',
     en: 'Show full list',
   },
-  'Na mapi {n} · Na daljinu {remote}': {
-    'sr-Cyrl': 'На мапи {n} · На даљину {remote}', bs: 'Na karti {n} · Na daljinu {remote}',
-    hr: 'Na karti {n} · Na daljinu {remote}', sl: 'Na zemljevidu {n} · Na daljavo {remote}',
-    mk: 'На карта {n} · Од далечина {remote}', sq: 'Në hartë {n} · Në distancë {remote}',
-    en: 'On map {n} · Remote {remote}',
-  },
   'Redosled zadataka': {
     'sr-Cyrl': 'Редослед задатака', bs: 'Redoslijed zadataka', hr: 'Redoslijed zadataka',
     sl: 'Vrstni red nalog', mk: 'Редослед на задачите', sq: 'Renditja e detyrave', en: 'Task order',
