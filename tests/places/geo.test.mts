@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { parseGeo, processGeo } from '../../supabase/functions/_shared/places/geo.ts'
+import { GeoFault, type GeoTransport } from '../../supabase/functions/_shared/places/geo-provider.ts'
+
+const token = 'synthetic-unit-test-only'
+const search = {mode:'SEARCH',confirm:true,text:'Primer ulica 9, 21000 Novi Sad'}
+const reverse = {mode:'REVERSE',confirm:true,latitude:45.26,longitude:19.82}
+const account = {market:'RS',language:'sr-Latn'}
+const receipt = {resolutionId:'11111111-2222-4333-8444-555555555555',placeId:'gn:3194360'}
+const hit = {
+  place_id:'opaque-not-stable',lat:'45.2601',lon:'19.821',display_name:'Primer ulica 9, Detelinara, Novi Sad, Srbija',
+  address:{country_code:'rs',city:'Novi Sad',suburb:'Detelinara',road:'Primer ulica',house_number:'9'},
+}
+
+function harness(transport: GeoTransport, context: unknown = account, saved: unknown = receipt) {
+  const calls: Array<[string,Record<string,unknown>]> = []
+  const requests: Array<[URL,RequestInit]> = []
+  async function run(body: unknown, overrides?: { enabled?: string; token?: string; signal?: AbortSignal }) {
+    return processGeo(body,async (step,args) => {
+      calls.push([step,args])
+      return step === 'BEGIN' ? context : saved
+    },{
+      token,enabled:'enabled',...overrides,
+      transport:(url,init) => {
+        requests.push([url,init])
+        return transport(url,init)
+      },
+    })
+  }
+  return {calls,requests,run}
+}
+
+function fault(code: string) {
+  return (error: unknown) => {
+    assert.ok(error instanceof GeoFault)
+    assert.equal(error.code,code)
+    assert.equal(error.message,code)
+    assert.ok(!String(error.stack).includes(token))
+    return true
+  }
+}
+
+test('only the two explicitly confirmed forms are accepted before any network or quota request', async () => {
+  const once = harness(async () => Response.json([hit]))
+  for (const body of [
+    null,[],{}, {...search,confirm:'true'},{...search,confirm:false},{...search,confirm:undefined},
+    {...search,countryCode:'RS'},{...search,language:'hr'},{...reverse,placeId:'gn:3194360'},
+    {...reverse,market:'RS'},{...reverse,latitude:'45'},{...reverse,longitude:NaN},
+    {...reverse,latitude:-90.01},{...reverse,longitude:180.01},{...reverse,latitude:null},
+    ...['','  ','ab','a'.repeat(201),'Novi\nSad','ime@example.invalid','It\u200bem','<a>','123456',
+      'www.example.invalid','https://example.invalid/a','000-000-0000','Lozinka: tajna']
+      .map(text => ({...search,text})),
+  ]) {
+    assert.equal(parseGeo(body),null,JSON.stringify(body))
+    await assert.rejects(once.run(body),fault('INVALID_INPUT'))
+  }
+  for (const settings of [
+    {enabled:undefined},{enabled:'true'},{token:''},{token:undefined},{token:'unsafe\nkey'},
+    {token:'x'.repeat(4097)},{signal:AbortSignal.abort()},
+  ]) await assert.rejects(once.run(search,settings),fault('GEO_RETRY'))
+  assert.deepEqual(once.calls,[])
+  assert.deepEqual(once.requests,[])
+  assert.deepEqual(parseGeo({...search,text:'  Нова   Детелинара '}),{mode:'SEARCH',text:'Нова Детелинара'})
+  assert.deepEqual(parseGeo({...reverse,latitude:90,longitude:-180}),{mode:'REVERSE',latitude:90,longitude:-180})
+})
+
+test('permission, market and language are resolved before a provider gets any private information', async () => {
+  let outgoing = 0
+  const denial = new Error('simulated quota refusal')
+  await assert.rejects(processGeo(reverse,async () => { throw denial },{
+    enabled:'enabled',token,
+    transport:async () => { outgoing++; return Response.json(hit) },
+  }),err => err === denial)
+  assert.equal(outgoing,0)
+  for (const untrusted of [null,{}, {...account,market:'XK'},{...account,language:'sr&key=anything'}]) {
+    const ref = harness(async () => Response.json(hit),untrusted)
+    await assert.rejects(ref.run(reverse),fault('GEO_RETRY'))
+    assert.deepEqual(ref.calls,[['BEGIN',{mode:'REVERSE'}]])
+    assert.equal(ref.requests.length,0)
+  }
+})
+
+test('search sends a single restricted EU request and returns at most five private choices without provider IDs', async () => {
+  const other = {...hit,address:{...hit.address,country_code:'me'}}
+  const ref = harness(async () => Response.json([other,hit,{...hit,place_id:'second-provider-id'},
+    {...hit,lat:'46.1',lon:20.1,display_name:'Primer drugog rezultata'}, {...hit,lat:'0x23'}]))
+  const result = await ref.run(search)
+  assert.deepEqual(result,{candidates:[
+    {label:hit.display_name,latitude:45.2601,longitude:19.821},
+    {label:'Primer drugog rezultata',latitude:46.1,longitude:20.1},
+  ]})
+  assert.deepEqual(ref.calls,[['BEGIN',{mode:'SEARCH'}]])
+  assert.equal(ref.requests.length,1)
+  const [url,init] = ref.requests[0]!
+  assert.equal(url.origin,'https://eu1.locationiq.com')
+  assert.equal(url.pathname,'/v1/search')
+  assert.deepEqual(Object.fromEntries(url.searchParams),{
+    key:token,format:'json',addressdetails:'1','accept-language':'sr-Latn,sr',limit:'5',countrycodes:'rs',q:search.text,
+  })
+  assert.deepEqual(init.headers,{Accept:'application/json'})
+  assert.equal(init.method,'GET')
+  assert.equal(init.body,undefined)
+  assert.equal(init.redirect,'error')
+  assert.equal(init.cache,'no-store')
+  assert.equal(init.referrerPolicy,'no-referrer')
+  assert.equal(init.credentials,'omit')
+})
+
+test('a reverse result uses the original pin and structured locality, never a guessed neighborhood or street', async () => {
+  const ref = harness(async () => Response.json({...hit,address:{
+    ...hit.address,city:'Нови Сад',suburb:'Детелинара',neighbourhood:'Нова Детелинара',
+  }}))
+  const result = await ref.run(reverse)
+  const publicPlace = {latitude:45.26,longitude:19.82,city:'Нови Сад',area:'Нова Детелинара'}
+  assert.deepEqual(result,{...receipt,...publicPlace,label:hit.display_name})
+  assert.deepEqual(ref.calls,[
+    ['BEGIN',{mode:'REVERSE'}],
+    ['RESOLVE',{...publicPlace,market:'RS',placeId:'gn:3194360',territoryId:'gn:3194360'}],
+  ])
+  assert.equal(ref.requests.length,1)
+  const [url] = ref.requests[0]!
+  assert.equal(url.origin,'https://eu1.locationiq.com')
+  assert.equal(url.pathname,'/v1/reverse')
+  assert.deepEqual(Object.fromEntries(url.searchParams),{
+    key:token,format:'json',addressdetails:'1','accept-language':'sr-Latn,sr',lat:'45.26',lon:'19.82',zoom:'18',
+  })
+  for (const disallowed of ['Primer ulica',hit.place_id,hit.display_name,token,'country_code','house_number']) {
+    assert.ok(!JSON.stringify(ref.calls).includes(disallowed))
+  }
+})
+
+test('the village is preserved separately from its market anchor, and unconfirmed street data stays private', async () => {
+  const address = {country_code:'rs',city:'Grad Novi Sad',village:'Futog',suburb:'Futog',
+    neighbourhood:'Primer ulica',road:'Primer ulica',quarter:'Ulica Primera 21'}
+  const ref = harness(async () => Response.json({...hit,address}))
+  assert.deepEqual(await ref.run(reverse),{...receipt,latitude:45.26,longitude:19.82,label:hit.display_name,city:'Futog',area:null})
+  assert.deepEqual(ref.calls.at(-1),['RESOLVE',{
+    market:'RS',latitude:45.26,longitude:19.82,city:'Futog',area:null,placeId:null,territoryId:'rs:n:802883',
+  }])
+  const unknown = harness(async () => Response.json({...hit,address:{country_code:'rs',village:'Probno mesto'}}))
+  await unknown.run(reverse)
+  assert.equal(unknown.calls.at(-1)?.[1].territoryId,'country:RS')
+  assert.equal(unknown.calls.at(-1)?.[1].placeId,null)
+})
+
+test('foreign, empty or insufficiently structured responses are never stored or reused', async () => {
+  for (const payload of [
+    {...hit,address:{country_code:'rs',road:'Primer ulica',suburb:'Detelinara'}},
+    {...hit,address:{...hit.address,city:'Ulica Primera 25'}},
+    {...hit,address:{...hit.address,country_code:'xk'}},{...hit,address:{...hit.address,state:'Kosovo'}},
+    {...hit,address:{city:'Novi Sad'}},{...hit,display_name:'too\nmany lines'},
+    {...hit,display_name:token},{...hit,lat:'0xFF'},{...hit,lat:'e7'},{...hit,lon:181},
+    {...hit,lat:true},{...hit,lat:''},null,[],{},
+  ]) {
+    const ref = harness(async () => Response.json(payload))
+    await assert.rejects(ref.run(reverse),fault('GEO_UNRESOLVED'))
+    assert.equal(ref.calls.length,1)
+  }
+  await assert.rejects(harness(async () => Response.json([])).run(search),fault('GEO_UNRESOLVED'))
+  await assert.rejects(harness(async () => Response.json(Array(6).fill(hit))).run(search),fault('GEO_RETRY'))
+  for (const saved of [{...receipt,placeId:'gn:3186886'},{...receipt,resolutionId:'fake'},null]) {
+    const ref = harness(async () => Response.json(hit),account,saved)
+    await assert.rejects(ref.run(reverse),fault('GEO_RETRY'))
+  }
+})
+
+test('timeouts, provider errors, redirects, malformed and oversized bodies have bounded, non-sensitive outcomes', async () => {
+  const failures: Array<[GeoTransport,string]> = [
+    [async () => Response.json({error:'Unable to geocode'},{status:404}),'GEO_UNRESOLVED'],
+    [async () => Response.json({error:'wrong endpoint'},{status:404}),'GEO_RETRY'],
+    [async () => new Response(null,{status:429}),'RATE_LIMITED'],
+    [async () => new Response(token,{status:401}),'GEO_RETRY'],
+    [async () => Response.redirect('https://example.invalid'),'GEO_RETRY'],
+    [async () => Response.json(hit,{headers:{'Content-Length':'200000'}}),'GEO_RETRY'],
+    [async () => Response.json({...hit,unrelated:'x'.repeat(131_072)}),'GEO_RETRY'],
+    [async () => new Response('<html>'),'GEO_RETRY'],
+    [async () => new Response('{',{headers:{'Content-Type':'application/json'}}),'GEO_RETRY'],
+    [async () => new Response(new Uint8Array([255]),{headers:{'Content-Type':'application/json'}}),'GEO_RETRY'],
+    [async url => { throw Error('transport failed for ' + url.href) },'GEO_RETRY'],
+  ]
+  for (const [transport,code] of failures) {
+    const ref = harness(transport)
+    await assert.rejects(ref.run(reverse),fault(code))
+    assert.equal(ref.calls.length,1)
+    assert.equal(ref.requests.length,1)
+  }
+})
+
+test('cancelling during a pending response stream cancels the reader and prevents a resolution', async () => {
+  const controller = new AbortController()
+  let cancelled = false
+  const ref = harness(async () => new Response(new ReadableStream<Uint8Array>({
+    pull() { setTimeout(() => controller.abort(),5) },
+    cancel() { cancelled = true },
+  }),{headers:{'Content-Type':'application/json'}}))
+  await assert.rejects(ref.run(reverse,{signal:controller.signal}),fault('GEO_RETRY'))
+  assert.ok(cancelled)
+  assert.equal(ref.requests[0]?.[1].signal?.aborted,true)
+  assert.deepEqual(ref.calls,[['BEGIN',{mode:'REVERSE'}]])
+})

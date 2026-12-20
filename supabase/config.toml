@@ -86,3 +86,9 @@ verify_jwt = true
 
 [functions.maintenance]
 verify_jwt = true
+
+[functions.photo-review]
+verify_jwt = true
+
+[functions.geo]
+verify_jwt = true

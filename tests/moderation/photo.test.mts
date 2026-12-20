@@ -4,6 +4,7 @@ import {
   reviewPhoto, type PhotoInput, type PhotoRequest, type PhotoResult, type PhotoTransport,
 } from '../../supabase/functions/_shared/moderation/photo.ts'
 import { languages } from '../../supabase/functions/_shared/region/markets.ts'
+import { photoLabels, photoSubjects } from '../../supabase/functions/_shared/moderation/photo-labels.ts'
 import { photoLimit } from '../../supabase/functions/media/format.ts'
 
 // One synthetic grayscale baseline scan, with optional padding to exercise
@@ -37,6 +38,22 @@ const closed = (result: PhotoResult, reason = 'UNCONFIRMED') => {
   assert.equal(result.reason,reason)
   assert.ok(!('description' in result))
 }
+
+test('the client can render saved codes without loading the provider prompt or disclosing raw values', () => {
+  assert.equal(photoSubjects.length,14)
+  for (const language of languages) {
+    const denied = photoLabels(language,'CONTACT',null)
+    assert.ok(denied.reply && !denied.description)
+    assert.notEqual(photoLabels(language,'UNCONFIRMED',null,true).reply,
+      photoLabels(language,'UNCONFIRMED',null,false).reply)
+    for (const subject of photoSubjects) {
+      assert.ok(photoLabels(language,'OK',subject).description)
+      assert.equal(photoLabels(language,'PRIVATE_DATA',subject).description,undefined)
+    }
+  }
+  assert.throws(() => photoLabels('en','OK','injected' as never),/INVALID_PHOTO_STATUS/)
+  assert.throws(() => photoLabels('en','injected' as never),/INVALID_PHOTO_STATUS/)
+})
 
 test('only one verified JPEG and fixed instructions go to the supplied transport', async () => {
   const jpegBytes = jpeg(20,25_001)
