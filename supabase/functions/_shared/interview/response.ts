@@ -70,7 +70,14 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   if ('title' in patch) facts.title = publicField(patch.title,160)
   if ('description' in patch) facts.description = publicField(patch.description,4000)
   if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
-  if ('durationMinutes' in patch) facts.durationMinutes = positive(patch.durationMinutes)
+  if ('duration' in patch) {
+    fields(patch.duration,['minutes','quote'])
+    const {minutes,quote} = patch.duration
+    const value = positive(minutes)
+    // Validate provenance only. Gemini determines what the words mean.
+    const sources = [input.text,...(input.history??[]).slice(-8).filter(t=>t.role==='user').map(t=>t.text)]
+    if (typeof quote === 'string' && quote.trim() && sources.some(turn=>turn.includes(quote))) facts.durationMinutes = value
+  }
   if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
   if ('payment' in patch) {
     fields(patch.payment, ['mode','minor','basis'])
@@ -173,7 +180,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   patch: Record<string,unknown>, usage: Usage): InterviewResult {
   const need = input.role === 'NEED'
   fields(patch, ['reply','status','missing','services','places','clear',...(need
-    ? ['title','description','people','durationMinutes','payment','time']
+    ? ['title','description','people','duration','payment','time']
     : ['bio','radiusKm','excludedRefs'])])
   const {reply,status,missing = [],clear = []} = patch
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
@@ -187,8 +194,15 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       check(Array.isArray(patch.services) && patch.services.length <= (need ? 1 : 100))
       facts.services = patch.services.map(item=>serviceFromModel(index,input,item))
     }
-    if (need) needFields(input,facts,patch,clear)
-    else workerFields(index,input,facts,patch,clear)
+    if (need) {
+      // A field explicitly marked missing by Gemini is not a confirmed change.
+      // Never promote contradictory suggestions into defaults or change its reply.
+      const changes = {...patch}
+      if (missing.includes('time') || missing.includes('schedule')) delete changes.time
+      if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
+      if (missing.includes('payment') || missing.includes('price')) delete changes.payment
+      needFields(input,facts,changes,clear)
+    } else workerFields(index,input,facts,patch,clear)
     if (status === 'READY') {
       if (missing.length) throw Error('CONFLICTING_STATUS')
       try { ready(index,input,facts) } catch { throw Error('INCOMPLETE_FIELDS') }
