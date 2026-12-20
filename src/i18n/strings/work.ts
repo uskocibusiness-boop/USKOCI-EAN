@@ -115,4 +115,13 @@ export const work = {
     sq: 'Shërbimet tuaja do të jenë të dukshme dhe do të merrni sërish rekomandime.',
     en: 'Your services will be visible and you’ll get recommendations again.',
   },
+  'Za sledeću izmenu profila biće vam potreban nov nacrt.': {
+    'sr-Cyrl': 'За следећу измену профила биће вам потребан нов нацрт.',
+    bs: 'Nakon ove promjene za uređivanje profila treba pokrenuti novi nacrt.',
+    hr: 'Nakon ove promjene za uređivanje profila trebat će vam nova skica.',
+    sl: 'Po tej spremembi boste za urejanje profila potrebovali nov osnutek.',
+    mk: 'По оваа промена ќе ви треба нов нацрт за уредување на профилот.',
+    sq: 'Pas këtij ndryshimi, do t’ju duhet një draft i ri për të redaktuar profilin.',
+    en: 'After this change, you’ll need a new draft to edit your profile.',
+  },
 } satisfies FeatureStrings

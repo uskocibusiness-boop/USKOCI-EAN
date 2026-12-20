@@ -10,7 +10,7 @@ import { issue } from '@/jobs/problem'
 import { Button, Field, Notice, T } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { limitFor, normalText, prepare, receiptMatches, writable, type Question, type Submission } from './model'
+import { limitFor, normalText, prepare, receiptMatches, refreshTail, writable, type Question, type Submission } from './model'
 
 type Props = {
   job:Job
@@ -37,6 +37,11 @@ export function QuestionEditor({ job,question,version,visible,close }:Props) {
     (failure instanceof Failure && ['STALE','UNAVAILABLE','REQUEST_REUSED'].includes(failure.code)))
   const title = question ? t('Odgovorite na pitanje') : t('Postavite pitanje')
   const dismiss = () => { if (!lock.current) close() }
+  const refresh = () => {
+    void cache.invalidateQueries({ queryKey:['tasks.get',{ id:job.id }] })
+    if (refreshTail(job.questions,question?.id))
+      void cache.invalidateQueries({ queryKey:['questions.list',{ taskId:job.id }] })
+  }
   async function send() {
     if (!visible || lock.current || changed) return
     const intent = prepare(job,question,text,randomUUID,retry)
@@ -50,7 +55,7 @@ export function QuestionEditor({ job,question,version,visible,close }:Props) {
       const received = await invoke('questions',body)
       if (!receiptMatches(body,received)) throw new Failure('NETWORK',true)
       cache.removeQueries({ queryKey:key, exact:true })
-      void cache.invalidateQueries({ queryKey:['questions.list',{ taskId:job.id }] })
+      refresh()
       close(true)
     } catch (error) {
       if (!(error instanceof Failure) || error.uncertain || error.code === 'QUESTION_PENDING') remember(body)
@@ -58,8 +63,7 @@ export function QuestionEditor({ job,question,version,visible,close }:Props) {
         cache.removeQueries({ queryKey:key, exact:true })
         remember(undefined)
         if (['STALE','UNAVAILABLE','REQUEST_REUSED','DUPLICATE_QUESTION'].includes(error.code)) {
-          void cache.invalidateQueries({ queryKey:['questions.list',{ taskId:job.id }] })
-          void cache.invalidateQueries({ queryKey:['tasks.get',{ id:job.id }] })
+          refresh()
         }
       }
       fail(error)

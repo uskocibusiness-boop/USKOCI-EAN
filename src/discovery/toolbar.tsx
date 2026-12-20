@@ -8,9 +8,9 @@ import { T, Touch } from '@/ui/controls'
 import { card, color } from '@/ui/theme'
 import { when } from './calendar.tsx'
 import { priceLabel } from './price.tsx'
-import { chooseArea, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode } from './filters.ts'
+import { chooseArea, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode, type modeCounts } from './filters.ts'
 
-export function ModeChoice({ mode, onChange }: { mode: Mode; onChange: (mode: Mode) => void }) {
+export function ModeChoice({ mode, onChange, counts }: { mode: Mode; counts?:ReturnType<typeof modeCounts>; onChange: (mode: Mode) => void }) {
   const { t } = useLocale()
   const { width, fontScale } = useWindowDimensions()
   const stacked = width < 345 || fontScale > 1.28
@@ -18,14 +18,15 @@ export function ModeChoice({ mode, onChange }: { mode: Mode; onChange: (mode: Mo
     {(['ON_SITE', 'REMOTE'] as const).map(value => {
       const on = mode === value || mode === 'ALL'
       const label = value === 'ON_SITE' ? t('Na lokaciji') : t('Na daljinu')
-      return <Touch key={value} accessibilityLabel={label} accessibilityState={{ selected: on }}
+      const n = counts?.[value]
+      return <Touch key={value} accessibilityLabel={n == null ? label : label+' · '+n} accessibilityState={{ selected: on }}
         accessibilityHint={mode === value ? t('Bar jedan način rada ostaje uključen.') : t('Možete uključiti oba načina rada.')}
         testID={value === 'ON_SITE' ? 'mode-site' : 'mode-remote'}
         style={[s.mode, stacked && s.vertical, on && s.selected]}
         onPress={() => { if (mode !== value) onChange(toggleMode(mode, value)) }}>
         <View style={s.art}>
           <Art name={value === 'ON_SITE' ? 'map' : 'remote'} size={value === 'ON_SITE' ? 31 : 27} />
-          {on && <View style={s.check}><CheckIcon weight="bold" color={color.paper} size={10} /></View>}
+          {n != null ? <View style={[s.check,s.total]}><T tone="label" ink={color.paper} style={{fontSize:10,lineHeight:13}} maxFontSizeMultiplier={1.15}>{n>99?'99+':n}</T></View> : on && <View style={s.check}><CheckIcon weight="bold" color={color.paper} size={10} /></View>}
         </View>
         <T tone="detail" style={s.label}>{label}</T>
       </Touch>
@@ -46,7 +47,8 @@ function Capsule({ label, onPress, active, removable, testID }: {
   </Touch>
 }
 
-export function Toolbar({ filters, apply, search, selected, full, measure }: {
+export function Toolbar({ filters, counts, apply, search, selected, full, measure }: {
+  counts?:ReturnType<typeof modeCounts>
   filters: Filters; apply: (f: Filters) => void; search: () => void
   selected: boolean; full: boolean; measure: (height: number) => void
 }) {
@@ -58,7 +60,7 @@ export function Toolbar({ filters, apply, search, selected, full, measure }: {
   return <View style={[s.root, full && s.full]} pointerEvents="box-none"
     onLayout={event => measure(Math.ceil(event.nativeEvent.layout.height))}>
     <View style={s.line}>
-      <ModeChoice mode={filters.mode} onChange={mode => apply(chooseMode(filters, mode))} />
+      <ModeChoice counts={counts} mode={filters.mode} onChange={mode => apply(chooseMode(filters, mode))} />
       <Touch style={s.filter} accessibilityLabel={count ? t('Pretraga i filteri · {n}', { n: count }) :
         t('Pretraga i filteri')} onPress={search} testID="open-filters">
         <SlidersHorizontalIcon size={23} color={color.ink} />
@@ -103,6 +105,7 @@ const s = StyleSheet.create({
   art: { width: 31, height: 31, justifyContent: 'center', alignItems: 'center' },
   check: { position: 'absolute', right: -1, bottom: -1, alignItems: 'center', justifyContent: 'center',
     height: 15, width: 15, borderWidth: 1.5, borderRadius: 9, borderColor: color.paper, backgroundColor: color.green },
+  total: { minWidth:18, width:undefined, height:18, paddingHorizontal:3, right:-3, bottom:-3, borderRadius:11 },
   filter: { ...card, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -3, right: -2, minWidth: 21, minHeight: 21, paddingHorizontal: 5,
     borderRadius: 15, backgroundColor: color.ink, alignItems: 'center', justifyContent: 'center' },

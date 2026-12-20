@@ -7,6 +7,11 @@ export { hasContact } from '../moderation/privacy.ts'
 
 export const correction = /\b(?:ipak|greska|ispravka|promen[ai]|promijeni|zapravo|umesto|umjesto|nego|vec|samo|zamen[iua]|zamijeni|ispravi|namesto|namesto toa|vetem|ne vend|actually|only|instead|change|correct|replace)\b/
 
+export function hasChoice(text:string, language:string): boolean {
+  const value = key(text)
+  return /\b(?:ili|or|ose|oziroma|odnosno)\b/.test(value) || (language === 'sl' && /\bali\b/.test(value))
+}
+
 export function validLabel(value: unknown): value is string {
   if (!clean(value, 84) || !/^[A-Za-zČĆŠŽĐčćšžđËÇëçА-Яа-яЀ-џ0-9][A-Za-zČĆŠŽĐčćšžđËÇëçА-Яа-яЀ-џ0-9 /,–-]*$/u.test(value)
     || /\d{3}/.test(value) || value !== value.trim() || checkPublicText(value).decision !== 'ALLOW') return false

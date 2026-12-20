@@ -8,6 +8,7 @@ import { vault } from '@/data/client'
 import { invoke } from '@/data/edge'
 import { commit, Failure, read, type Params } from '@/data/rpc'
 import { activeTurn, type Draft, type InterviewFocus, type Outcome, type PendingTurn, type Role } from './models'
+import { restoredOutcome } from './recovery'
 
 export type Mutation = 'drafts.points' | 'drafts.photos' | 'work.accept' | 'tasks.publish' | 'drafts.remove'
 type Journal =
@@ -49,17 +50,17 @@ export function useDraftSession(role: Role, existing?: string) {
     await vault.removeItem(key()).catch(() => {})
     if (live.current) { setPending(undefined); setUnreceived(false); setDelay(1400) }
   }, [key])
-  const saved = useCallback((value: Draft) => {
+  const saved = useCallback((value: Draft, changed = false) => {
     if (value.id !== draftId.current || value.role !== role) throw new Failure('UNAVAILABLE')
     if (live.current) {
       setDraft(value)
       if (value.stage === 'PUBLISHED' && value.resultId) setPublished(value.resultId)
     }
-    void query.invalidateQueries({ queryKey: ['drafts.list'] })
+    if (changed) void query.invalidateQueries({ queryKey: ['drafts.list'] })
   }, [query,role])
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (changed = false) => {
     const value = await read<Draft>('drafts.get',{ id: draftId.current })
-    saved(value)
+    saved(value,changed)
     return value
   }, [saved])
 
@@ -74,8 +75,8 @@ export function useDraftSession(role: Role, existing?: string) {
       if (live.current) setDelay(prev => Math.min(9000, prev*1.6))
       return
     }
-    if (result.draft) saved(result.draft)
-    else await refresh()
+    if (result.draft) saved(result.draft,result.state === 'DONE')
+    else await refresh(result.state === 'DONE')
     await clear()
     if (live.current && result.state === 'FAILED') {
       setRestore({ text: op.packet.text, focus: op.packet.focus })
@@ -94,7 +95,7 @@ export function useDraftSession(role: Role, existing?: string) {
         ['tasks','drafts','work','home'].includes(String(q.queryKey[0]).split('.')[0]) })
     } else {
       // Fetch the accepted version, including normalized/confirmed coordinates.
-      try { await refresh() } catch { throw new Failure('NETWORK',true) }
+      try { await refresh(true) } catch { throw new Failure('NETWORK',true) }
     }
     await clear()
   }, [refresh,clear,query])
@@ -154,7 +155,15 @@ export function useDraftSession(role: Role, existing?: string) {
           const operationDraft = operation.kind === 'change' ? operation.draftId : operation.packet.draftId
           if (operationDraft !== draftId.current) throw new Failure('UNAVAILABLE')
           setPending(operation)
-          if (operation.kind === 'interview' && operation.packet.version>0) await refresh().catch(() => {})
+          if (operation.kind === 'interview' && operation.packet.version>0) {
+            const current = await refresh().catch(() => undefined)
+            if (!here) return
+            const known = current && restoredOutcome(current,operation.packet)
+            if (known) {
+              await finish(operation,known)
+              return
+            }
+          }
           if (here) await execute(operation,true)
           return
         }
@@ -169,7 +178,7 @@ export function useDraftSession(role: Role, existing?: string) {
     }
     void load().catch(e => { if (here) setIssue(e) }).finally(() => { if (here) setProgress('idle') })
     return () => { here=false; live.current=false; listener.remove() }
-  }, [existing,prefix,key,clear,refresh,execute])
+  }, [existing,prefix,key,clear,refresh,execute,finish])
 
   useEffect(() => {
     if (!active || !foreground || pending?.kind !== 'interview' || progress !== 'idle' || unreceived || issue) return

@@ -5,13 +5,13 @@ import { confirmation, describeScope, revisePlaces } from './changes.ts'
 import { focusedTurn, setPeople } from './focus.ts'
 import { localDateTime } from '../region/time.ts'
 import { availableModes, indexCatalog } from './catalog.ts'
-import { placeName, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
+import { placeName, readPeople, readPlaces, readPrice, readRadius, standaloneValue } from './details.ts'
 import { extract, timingHint, type ModelDelta } from './gemini.ts'
 import { message, type Message } from './messages.ts'
 import { tradeQuestion } from './trades.ts'
-import { readSchedule, timeIssue } from './schedule.ts'
+import { numeric, readSchedule, standaloneTime, timeIssue } from './schedule.ts'
 import { applySelections, localSelection, needsHandoff, reconcile } from './services.ts'
-import { clean, correction, fold, key, risk } from './text.ts'
+import { clean, correction, fold, hasChoice, key, risk } from './text.ts'
 import type { GeminiTransport, InterviewFacts, InterviewInput, InterviewResult, ServicePlan } from './types.ts'
 
 export type * from './types.ts'
@@ -120,6 +120,27 @@ function answerNumber(text: string): number | undefined {
   return parsed ? Number(parsed[1]) : undefined
 }
 
+function repeatedValue(
+  input: InterviewInput, facts: InterviewFacts, index: Index, places: string[],
+  quantity: boolean, amount: boolean, schedule: boolean,
+): boolean {
+  const value = key(input.text).replace(/^(?:(?:cena|cijena) )?(?:ostaje|ipak|i dalje|still|actually|neka bude) /,'')
+  if (quantity && /^\d+ ?[a-z]*$/.test(numeric(value))) return true
+  if (schedule && standaloneTime(numeric(value))) return true
+  if (standaloneValue(value,facts,amount)) return true
+  const label = value.replace(/^(?:samo|iskljucivo|only|vetem) /,'')
+  const id = index.names.get(label)?.id
+  if (facts.services.some(s => s.id === id || key(s.label) === label)) return true
+  if (places.length === 1 && (facts.locations ?? facts.areas)?.includes(places[0]!)) {
+    const name = placeName(value.replace(/^(?:u|iz|na|v|vo|in|at|from|do|to|nga|ne) /,''))
+    if (name && key(name) === key(places[0]!)) return true
+  }
+  const last = input.history?.at(-1)
+  const previous = input.history?.at(-2)
+  return last?.role === 'assistant' && previous?.role === 'user' && previous.text.trim() === input.text
+    && last.text === message(input.language,input.role === 'NEED' ? 'readyNeed' : 'readyWorker',input.currency)
+}
+
 function turn(
   input: InterviewInput, initial: InterviewFacts, index: Index, previous: Message[],
   model?: ModelDelta,
@@ -127,22 +148,25 @@ function turn(
   if (input.focus) {
     const { facts, issues, changed, novel } = focusedTurn(input, initial, index, model)
     const pending = [...new Set([...issues, ...missing(input, facts, index)])]
-    return { facts, pending, changed, novel }
+    return { facts, pending, changed, novel, handled: !novel && !issues.length }
   }
   const facts = structuredClone(initial)
   const issues: Message[] = []
   const question = previous[0]
   const raw = input.text
   const text = key(raw)
+  let quantity = false
+  let amount = false
+  let schedule = false
   const bio = /^(?:o meni|bio|about me|za mene|rreth meje)\s*[:–-]\s*(.+)$/iu.exec(raw)?.[1]
   if (input.role === 'WORKER' && (bio || /\b(?:bez biografije|ukloni biografiju|obrisi bio|remove bio|brez opisa)\b/.test(text))) {
     if (bio && (bio.length > 1500 || checkPublicText(bio).decision !== 'ALLOW')) {
       const code: Message = bio.length > 1500 ? 'clarify' : 'privateAddress'
-      return { facts, pending: [code], changed: false, novel: false }
+      return { facts, pending: [code], changed: false, novel: false, handled: true }
     }
     if (bio) facts.bio = bio
     else delete facts.bio
-    return { facts, pending: missing(input, facts, index), changed: true, novel: false }
+    return { facts, pending: missing(input, facts, index), changed: true, novel: false, handled: true }
   }
   const answer = question === 'locations' || question === 'areas' || question === 'route'
   const found = readPlaces(raw, answer)
@@ -180,11 +204,14 @@ function turn(
     } else if (remoteOnly) delete facts.locations
     const count = readPeople(raw) ?? (question === 'people' ? answerNumber(raw) : undefined) ?? model?.people
     if (count != null) {
+      quantity = true
       const countIssue = setPeople(facts, count)
       if (countIssue) issues.push(countIssue)
     } else if (service && !facts.people && !team.test(key(service.label))) facts.people = 1
     if (question === 'price' || answerNumber(raw) == null) {
+      const previousAmount = facts.price
       const priceIssue = readPrice(raw, input, facts)
+      amount = !!facts.price && facts.price !== previousAmount
       if (priceIssue) issues.push(priceIssue)
       else if (model?.priceMode && (!facts.priceMode || (correction.test(text) && facts.priceMode === initial.priceMode
         && facts.price?.minor === initial.price?.minor))) {
@@ -199,6 +226,8 @@ function turn(
     if (facts.priceMode === 'MY_PRICE' && facts.people === 1 && !facts.priceBasis) facts.priceBasis = 'TOTAL'
     const endOnly = question === 'timeEnd' && /^\s*\d{1,2}(?:[:.]\d\d)?\s*[.!]?$/.test(raw)
     const time = readSchedule(endOnly ? 'do ' + raw : raw, input, initial)
+    schedule = !!time.schedule
+    quantity ||= !!time.durationMinutes
     if (time.schedule) facts.schedule = time.schedule
     else if (model?.schedule && (!time.issue || time.issue === 'time')) facts.schedule = model.schedule
     else if (time.issue && time.issue !== 'duration') delete facts.schedule
@@ -215,6 +244,7 @@ function turn(
     }
     const radius = readRadius(raw) ?? (question === 'radius' ? answerNumber(raw) : undefined)
     if (radius !== undefined) {
+      quantity = true
       if (radius > 0 && radius <= 500) facts.radiusKm = radius
       else {
         delete facts.radiusKm
@@ -236,8 +266,11 @@ function turn(
   if (model?.decision === 'ASK') issues.unshift('clarify')
   const pending = [...new Set([...issues, ...unresolved])]
   const changed = JSON.stringify(facts) !== JSON.stringify(initial)
-  if (!changed && !pending.length && !confirmation.test(text)) pending.push('clarify')
-  return { facts, pending, changed, novel: local.some(hit => hit.service.id == null && !hit.remove) }
+  const handled = !changed && !issues.length && repeatedValue(input, facts, index, places, quantity, amount, schedule)
+  if (!changed && !handled && !pending.length && !confirmation.test(text)) pending.push('clarify')
+  const novel = local.some(hit => hit.service.id == null && !hit.remove
+    && !initial.services.some(old => key(old.label) === key(hit.service.label)))
+  return { facts, pending, changed, novel, handled }
 }
 
 function plainResult(
@@ -285,14 +318,18 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const reply = tradeQuestion(context,index.names)
     if (reply) return { ...plainResult(context,local.facts,'ASK',local.pending), reply }
   }
-  const uncertain = /(?:\b(?:mozda|ili|however|maybe|mozebi|ndoshta|mogoce)\b|\?)/.test(fold(raw))
+  const choice = hasChoice(raw,input.language)
+  const uncertain = choice || /(?:\b(?:mozda|however|maybe|mozebi|ndoshta|mogoce)\b|\?)/.test(fold(raw))
   const useful = !confirmation.test(key(raw)) && !/^(?:cao|zdravo|pozdrav|hello|hi|hej|bok|ok|da|yes|ne|no|u redu|vazi|dobro|potvrdi)$/.test(key(raw))
   const needsModel = local.novel || uncertain || local.pending[0] === 'single'
     || (local.pending.includes('time') && timingHint(raw))
     || (local.pending.includes('price') && /\b(?:predloz\w*|vred\w*|vrijed\w*|isplat\w*|zarad\w*|estim\w*|cost\w*|rate\w*)\b/.test(key(raw)))
-    || (!local.changed && useful) || (local.pending[0] === 'specify' && !/^\d/.test(raw))
+    || (!local.changed && !local.handled && useful) || (local.pending[0] === 'specify' && !/^\d/.test(raw))
   let model: ModelDelta | undefined
-  const direct = input.focus && !['service', 'people', 'time', 'duration'].includes(input.focus.field)
+  // Focused count and duration values must be independently readable from
+  // the original text. Sending them to a model cannot relax that check.
+  const direct = input.focus && (!['service','time'].includes(input.focus.field)
+    || (choice && input.focus.field === 'time') || (local.handled && !uncertain))
   if (transport && needsModel && useful && !direct && !local.pending.includes('privateAddress')) {
     model = await extract(context, local.facts, local.pending, transport)
     if (model.decision === 'BLOCK' || model.decision === 'REVIEW') {
@@ -301,6 +338,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   }
   const current = model && model.decision !== 'UNAVAILABLE' ? turn(context, initial, index, previous, model) : local
   const { facts, pending } = current
-  if (uncertain && !input.focus && (!model || model.decision === 'UNAVAILABLE') && !pending.length) pending.push('clarify')
+  if (uncertain && !input.focus && (!model || model.decision === 'UNAVAILABLE')) {
+    if (!pending.length) pending.push('clarify')
+    if (!previous.length) return plainResult(context,initial,'ASK',pending,model)
+  }
   return plainResult(context, facts, pending.length ? 'ASK' : 'READY', pending, model)
 }

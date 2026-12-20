@@ -64,6 +64,10 @@ Klijent ponavlja isti `requestId` samo sa istom porukom, istim poljem, indeksima
 
 Prirodne ispravke rade i bez `focus`. Na primer, „Ipak u sredu umesto utorka“ zadržava satnicu, a „do 13:00“ dopunjuje već poznat početak. „Neka bude 1.500 po osobi“ koristi valutu tržišta. Predlog opisa čuva prepoznate količine, materijal i način rukovanja. Suptilne izjave i izmene ranije ručno sastavljenog opisa treba proveriti u samom pregledu. Za izgovorenu poruku važe [pravila diktiranja](dictation.md).
 
+Ponovljen jasan odgovor pod novim identifikatorom može zadržati istu vrednost bez slanja modelu. „Samo molerski radovi“ čuva ranije izabrano svojstvo uz tu uslugu. „Dve do tri osobe“ zahteva tačan broj, uz zadržavanje prethodne vrednosti. Nejasna pitanja ostaju za razjašnjenje.
+
+Pri [obnovi prekinutog razgovora](../src/interview/recovery.ts) aplikacija može iskoristiti svež nacrt sa istorijom ako poslednja poruka jednoznačno odgovara lokalnom zahtevu, ulozi, tekstu, stanju i verziji. Čuva ceo snimak sa slikama i tačkama. Inače proverava `drafts.turn` po identifikatoru zahteva. Sama obnova nikad ne šalje poruku ponovo.
+
 Razgovor prepoznaje nazive, padeže i pisma iz [zajedničkog spiska mesta](places.md) zasnovanog na podacima [GeoNames](https://www.geonames.org/) pod licencom [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Tako „у Крушевцу“ i „na Savskom vencu“ daju odgovarajući naziv kao predlog. Redosled polazišta i odredišta ostaje očuvan. Naziv sam po sebi ne određuje državu, identifikator mesta ni koordinate. Korisnik proverava i potvrđuje tačnu lokaciju na mapi. Posebno proveriti istoimena mesta, poput Požege u Srbiji i Hrvatskoj, i nazive koji se koriste i kao obične reči.
 
 Samo zanimanje ne bira uslugu. Na primer, „Ja sam moler iz Kragujevca, privatno do 20 km“ vodi do izbora između svih molerskih radova i konkretne usluge. „Samo krečenje“ zadržava grad, radijus i izričito navedeno svojstvo. „Sve“ važi samo kao neposredni odgovor na odgovarajuće pitanje o obimu ponude. Samo „da“ ne uključuje celu oblast. Ovo lokalno usmeravanje trenutno pokriva molere, vodoinstalatere i krojače u osam jezičkih varijanti.

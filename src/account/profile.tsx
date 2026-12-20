@@ -7,16 +7,17 @@ import {
 } from 'phosphor-react-native'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
-import { useCommand, useRead } from '@/data/requests'
+import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { localeTags } from '@/region'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
-import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
+import { Empty, Rule, Screen, Sheet } from '@/ui/page'
+import { ListLoading } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import { accountId, visibleWork } from './logic.ts'
 import type { PersonView } from './models.ts'
-import { back, Group, Portrait, Retry, Section } from './shared.tsx'
+import { back, Group, Portrait, Retry, Section, useContactChange } from './shared.tsx'
 import { useWorkDrafts, WorkDetails } from './work.tsx'
 
 function photo() { router.push('/profil/fotografija') }
@@ -26,7 +27,7 @@ function Stats({ data, personal }: { data: PersonView; personal?: boolean }) {
   const { t, language } = useLocale()
   const { width, fontScale } = useWindowDimensions()
   const { person } = data
-  const wrap = width < 330 || fontScale > 1.35
+  const wrap = width / Math.max(1, fontScale) < 330
   const completed = <>
     <T tone="title">{data.completed ?? '—'}</T>
     <T tone="small" muted>{t('Završeni dogovori')}</T>
@@ -52,25 +53,27 @@ export function ProfileScreen() {
   const t = useT()
   const { account } = useAccount()
   const focused = useIsFocused()
-  const detail = useRead<PersonView>('work.person', { userId: account.userId }, focused)
+  const detail = useRead<PersonView>('work.person', { userId: account.userId }, focused, 0)
   const drafts = useWorkDrafts(focused)
   const { name, avatarId } = account.profile
-  const data = detail.isError ? undefined : detail.data
+  const { width, fontScale } = useWindowDimensions()
+  const stack = width / Math.max(1, fontScale) < 285
+  const data = detail.isError || detail.data?.person.id !== account.userId ? undefined : detail.data
   const work = data?.work
   const status = work ? (work.active ? t('Aktivan profil') : t('Profil je na pauzi')) :
     drafts.data?.length ? t('Nacrt') : undefined
   return <Screen title={t('Moj profil')} onBack={back} wash testID="my-profile"
     end={<IconButton label={t('Izmenite lične podatke')} icon={PencilSimpleIcon} testID="profile-edit"
       onPress={() => router.push('/profil/podaci')} />}>
-    <View style={s.intro}>
+    <View style={[s.intro, stack && s.column]}>
       <Touch onPress={photo} accessibilityLabel={t('Fotografija profila')} testID="profile-photo">
         <Portrait name={name} avatarId={avatarId} />
         <View style={s.camera}><CameraIcon size={16} color={color.paper} weight="bold" /></View>
       </Touch>
-      <T tone="title" style={s.stretch}>{name}</T>
+      <T tone="title" style={stack ? s.stacked : s.stretch}>{name}</T>
     </View>
     {detail.isError ? <Retry error={detail.error} reload={() => void detail.refetch()} /> :
-      data ? <Stats data={data} personal /> : <Loading />}
+      data ? <Stats data={data} personal /> : <ListLoading variant="messages" count={1} />}
     <LinkButton label={t('Pogledajte javni profil')} testID="profile-preview"
       onPress={() => router.push('/osoba/' + account.userId)} />
     <Group>
@@ -104,28 +107,28 @@ function PublicProfile({ target }: { target: string }) {
   const t = useT()
   const { account } = useAccount()
   const own = account.userId === target
+  const { width, fontScale } = useWindowDimensions()
+  const stack = width / Math.max(1, fontScale) < 285
   const focused = useIsFocused()
   const result = useRead<PersonView>('work.person', { userId: target }, focused, 0)
-  const action = useCommand()
+  const action = useContactChange()
   const [mode, show] = useState<'menu' | 'block' | 'blocked' | null>(null)
   const data = result.isError || result.data?.person?.id !== target ? undefined : result.data
   const person = data?.person
   const work = visibleWork(data?.work ?? null)
   const comments = data?.ratings.filter(review => review.comment?.trim()).slice(0, 3) ?? []
   const block = async () => {
-    const receipt = await action.run('account.block', { userId: target },
-      ['account.blocked', 'work.person', 'tasks.list', 'messages.list', 'home'])
-    if (receipt) show('blocked')
+    if (await action.save('account.block', target)) show('blocked')
   }
   return <Screen onBack={back} title={t('Javni profil')} wash testID="public-profile"
     end={!own && !!person && mode !== 'blocked' ? <IconButton label={t('Opcije profila')}
       icon={DotsThreeIcon} onPress={() => show('menu')} testID="public-profile-actions" /> : undefined}>
     {mode === 'blocked' ? <Empty title={t('Osoba je blokirana.')} action={t('Nazad')} onPress={back} /> :
-      result.isPending ? <Loading /> :
+      result.isPending ? <ListLoading variant="messages" count={1} /> :
       !data || !person?.name ? <Retry error={result.error} reload={() => void result.refetch()} /> : <>
-        <View style={s.intro}>
+        <View style={[s.intro, stack && s.column]}>
           <Portrait name={person.name} avatarId={person.avatarId} />
-          <T tone="title" style={s.stretch}>{person.name}</T>
+          <T tone="title" style={stack ? s.stacked : s.stretch}>{person.name}</T>
         </View>
         <Stats data={data} />
         {own && <T muted tone="detail">{t('Ovako vas vide drugi korisnici.')}</T>}
@@ -165,6 +168,7 @@ function PublicProfile({ target }: { target: string }) {
 const s = StyleSheet.create({
   intro: { flexDirection: 'row', alignItems: 'center', gap: 17, paddingVertical: 9 },
   stretch: { flex: 1 },
+  stacked: { textAlign: 'center', maxWidth: '100%' },
   column: { flexDirection: 'column', gap: 8 },
   camera: {
     position: 'absolute', bottom: -1, right: -2, width: 27, height: 27, borderRadius: 14,

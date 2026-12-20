@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { View, useWindowDimensions } from 'react-native'
 import { DeviceAlerts } from '@/alerts/device'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
@@ -15,6 +15,8 @@ type Edit = { initial: Preferences; values: Preferences }
 
 export function PreferencesScreen() {
   const { account } = useAccount()
+  const { width, fontScale } = useWindowDimensions()
+  const narrow = (Math.min(width, 720) - 88) / 2 < 34 + 55 * fontScale
   const { t, language } = useLocale()
   const action = useProfileChange()
   const visit = useVisit()
@@ -63,13 +65,13 @@ export function PreferencesScreen() {
           quietFrom: enabled ? '22:00' : null, quietUntil: enabled ? '07:00' : null,
         })} />
       {quiet && <View style={{ gap: 10, paddingBottom: 11 }}>
-        <View style={{ flexDirection: 'row', gap: 14 }}>
-          <View style={{ flex: 1 }}>
+        <View style={{ flexDirection: narrow ? 'column' : 'row', gap: 14 }}>
+          <View style={narrow ? undefined : { flex: 1 }}>
             <Field label={t('Od')} value={values.quietFrom ?? ''} maxLength={5} keyboardType="number-pad"
               testID="preferences-from" onChangeText={text => change({ quietFrom: clockText(text) })}
               placeholder="22:00" editable={!action.pending && !conflict} />
           </View>
-          <View style={{ flex: 1 }}>
+          <View style={narrow ? undefined : { flex: 1 }}>
             <Field label={t('Do')} value={values.quietUntil ?? ''} maxLength={5} keyboardType="number-pad"
               testID="preferences-until" onChangeText={text => change({ quietUntil: clockText(text) })}
               placeholder="07:00" editable={!action.pending && !conflict} />

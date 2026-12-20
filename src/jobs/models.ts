@@ -1,3 +1,4 @@
+import type { Question } from '../questions/model.ts'
 import type { Person } from '../account/models.ts'
 import type { CurrencyCode, MarketCode } from '../region/index.ts'
 import type { MapPoint } from '../map/types.ts'
@@ -53,6 +54,8 @@ export type Job = JobCardData & {
   agreementCount: number | null
   applicationId: string | null
   calendarConflict: boolean
+  hasGroup?: boolean
+  questions?: Question[]
 }
 
 export type Application = {

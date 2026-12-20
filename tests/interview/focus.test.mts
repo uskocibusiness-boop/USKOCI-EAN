@@ -61,6 +61,82 @@ test('natural corrections keep unstated terms, scope and time without a provider
   assert.equal(calls(),0)
 })
 
+test('repeating a recognized answer keeps the proposal unchanged without another model call', async () => {
+  const {say,calls} = dialogue('NEED')
+  const base = await say('Krečenje u Nišu sutra od 9 do 12, dve osobe, 3 sata, 5000 RSD ukupno.')
+  assert.equal(base.status,'READY')
+  for (const [text,field] of [
+    ['Sutra od 9 do 12','time'],['3 sata','duration'],['2','people'],['Dve osobe','people'],
+    ['Krečenje','service'],['5000 ukupno','price'],['Niš','places'],
+    ['Ipak 3 sata.'],['Ipak u Nišu.'],['2 osobe'],['Cena ostaje 5000 RSD ukupno.'],
+    ['5000 RSD ukupno.'],['Ostaje krečenje.'],['Ostaje u Nišu.'],['I dalje 2 osobe.'],
+    ['Ipak sutra od 9 do 12.'],['Ne menjam ništa.'],['Neka bude isto.'],['U redu, hvala.'],
+  ] as const) {
+    const repeated = await say(text,field ? {field} : undefined)
+    assert.deepEqual(repeated.facts,base.facts,text)
+    assert.equal(repeated.status,'READY',text)
+  }
+  for (const ambiguous of ['2 ili 3 osobe','dve do tri osobe','2–3 osobe','51 osoba','ne znam']) {
+    const result = await say(ambiguous,{field:'people'})
+    assert.deepEqual(result.facts,base.facts,ambiguous)
+    assert.equal(result.missing[0],'people',ambiguous)
+  }
+  assert.equal(calls(),0)
+  for (const unknown of ['2500', 'Šta ako bude kiše?', '3 sata uz dodatan uslov koji tek stiže?']) {
+    assert.equal((await say(unknown)).status,'ASK',unknown)
+  }
+  assert.equal(calls(),3)
+})
+
+test('alternative values and monetary ranges require one choice and preserve a saved proposal', async () => {
+  const {say,calls} = dialogue('NEED')
+  const original = await say('Krečenje u Nišu sutra od 9 do 12, dve osobe, 3 sata, 5000 RSD ukupno.')
+  for (const [field,text] of [
+    ['people','2 osobe ili 3 osobe'],['people','dvoje ili troje'],['people','Između 2 i 4 osobe'],
+    ['price','od 1000 do 2000 po osobi'],['price','5.000–7.000 dinara'],['price','5000 ili 7000 ukupno'],
+    ['time','od 10 do 11 ili od 15 do 16'],['time','sutra ili u petak'],
+    ['duration','2 sata ili 3 sata'],['duration','2 do 3 sata'],
+  ] as const) {
+    const answer = await say(text,{field})
+    assert.equal(answer.missing[0],field,text)
+    assert.deepEqual(answer.facts,original.facts,text)
+  }
+  const moved = await say('10 do 14',{field:'time'})
+  assert.deepEqual(moved.facts.schedule,{
+    kind:'FIXED_WINDOW',startsAt:'2026-12-21T09:00:00.000Z',endsAt:'2026-12-21T13:00:00.000Z',
+  })
+  assert.equal((await say('dva i po sata',{field:'duration'})).facts.durationMinutes,150)
+  assert.equal((await say('2h45min',{field:'duration'})).facts.durationMinutes,165)
+  assert.equal((await say('ne dve osobe nego tri',{field:'people'})).facts.people,3)
+  assert.equal(calls(),0)
+})
+
+test('repeated worker choices preserve per-service attributes and newly proposed services', async () => {
+  const {say,calls} = dialogue('WORKER')
+  const text = 'Nudim molerske radove privatno u Beogradu do 15km.'
+  const base = await say(text)
+  for (const answer of ['Molerski radovi','Beograd','15 km','Privatno','Na terenu','Kao fizičko lice','Samo molerski radovi']) {
+    const repeated = await say(answer)
+    assert.equal(repeated.status,'READY',answer)
+    assert.deepEqual(repeated.facts,base.facts,answer)
+  }
+  const again = await runInterview({ ...context,role:'WORKER',facts:base.facts,text,
+    history:[{ role:'user', text },{ role:'assistant',text:base.reply }] },async () => {
+      assert.fail('no model call for unchanged last message')
+  })
+  assert.equal(again.source,'LOCAL')
+  assert.equal(again.status,'READY')
+  assert.equal(calls(),0)
+  await say('Dodaj dizajn logotipa online poslovno.')
+  assert.deepEqual((await say('Samo molerski radovi')).facts,base.facts)
+  await say('Dodaj popravku dronova privatno.')
+  const withNew = await say('Na terenu.')
+  const before = calls()
+  const same = await say('Popravka dronova',{field:'service',serviceIndex:1})
+  assert.deepEqual(same.facts,withNew.facts)
+  assert.equal(calls(),before)
+})
+
 test('a short answer to the ending-time question never replaces the starting time', async () => {
   for (const ending of ['13:00', 'Do 13:00.', '13', 'do 13.00']) {
     const { say, calls } = dialogue('NEED')

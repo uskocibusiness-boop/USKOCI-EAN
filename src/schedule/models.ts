@@ -1,0 +1,52 @@
+import type { AgreementState } from '../jobs/models.ts'
+import type { CurrencyCode } from '../region/index.ts'
+
+export type Entry = {
+  id: string
+  version: number
+  date: string
+  note: string | null
+  startsAt: string | null
+  endsAt: string | null
+  remindAt: string | null
+  processedAt: string | null
+  notifiedAt: string | null
+}
+
+export type Scheduled = {
+  id: string
+  version: number
+  state: AgreementState
+  owner: boolean
+  restricted: boolean
+  title: string
+  person: string | null
+  avatarId: string | null
+  placeId: string | null
+  placeName: string | null
+  mode: 'ON_SITE' | 'REMOTE'
+  amount: number
+  basis: 'HOURLY' | 'TOTAL'
+  currency: CurrencyCode
+  covers: number
+  zone: string
+  startsAt: string | null
+  endsAt: string | null
+  entry: Entry | null
+}
+
+export type Scope = 'DAY' | 'FLEXIBLE' | 'ACTIVE'
+export type ScheduleRow = Scheduled & { cursor: string }
+export type ScheduleDays = {
+  days: Record<string, { fixed: number; personal: number; owner: number; worker: number }>
+  flexible: number
+}
+
+export function canEdit(item: Scheduled) {
+  return item.state !== 'DONE' && item.state !== 'CANCELLED'
+}
+
+export function sameRevision(a: Scheduled, b: Scheduled) {
+  return a.id === b.id && a.version === b.version && a.state === b.state && a.zone === b.zone
+    && a.entry?.id === b.entry?.id && a.entry?.version === b.entry?.version
+}

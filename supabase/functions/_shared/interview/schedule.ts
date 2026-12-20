@@ -39,6 +39,14 @@ const flexible = /\b(?:fleksibiln\w*|prilagodljiv\w*|bilo kada|bilo kad|kad god|
 const through = /\b(?:do|zakljucno|najkasnije|deri|by|until|through)\s*$/
 const from = /\b(?:od|pocev od|nga|from|starting)\s*$/
 
+/** Caller has already parsed and compared the schedule. Do not treat a
+ * full sentence containing a familiar time as a mere confirmation. */
+export function standaloneTime(value: string): boolean {
+  if (flexible.exec(value)?.[0] === value) return true
+  return value.split(' ').every(word => relative.has(word) || weekdays.some(day => day.test(word))
+    || /^(?:\d{1,4}h?|od|do|from|to|nga|deri|u|v|vo|ne|ob|at|h|sati|until|by)$/.test(word))
+}
+
 function durations(text: string): number | undefined {
   let result = 0
   let found = false
@@ -105,6 +113,8 @@ export function timeIssue(schedule: Schedule, now: string): TimeIssue | undefine
 
 export function readSchedule(raw: string, context: Context, prior?: InterviewFacts): Result {
   const text = numeric(raw)
+    .replace(/(\d)h(?=\d{1,2}\s*min)/g, '$1h ')
+    .replace(/\b(\d+)\s+(?:i po|i pola|and a half)\s+(?:sata|sati|casa|hours?)\b/g,'$1.5 h')
     .replace(/\b(u|ob|at|vo|ne|od|do|from|to|nga|deri)\s+(\d{1,2})\.(\d{2})(?![.\d])/g, '$1 $2:$3')
     // A size or item count following “od”, “do” or “u” is not a clock.
     .replace(/\b\d+(?:[.,]\d+)?(?:\s*(?:do|to|[-–])\s*\d+(?:[.,]\d+)?)?\s*(?:kvadrat\w*|sqm|sob[aeu]|sloj\w*|stranic\w*|prozor\w*|metar\w*|kilogram\w*|kutij\w*|komad\w*|palet\w*|paket\w*|rooms?|boxes|pages?|walls?|layers?)\b/g, ' ')

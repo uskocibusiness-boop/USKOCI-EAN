@@ -91,6 +91,8 @@ test('only allowlisted saved search values round-trip and no input can restore a
 })
 
 test('switching to remote mid-edit cannot restore a malformed radius through the quick controls', () => {
+  const noArea = chooseMode({ ...defaults, order: 'NEAR' }, 'REMOTE')
+  assert.equal(chooseMode(noArea, 'ALL').order, 'NEW')
   for (const radiusKm of [0, 501, NaN]) {
     const unfinished = chooseMode({ ...defaults, order: 'NEAR', area: { kind: 'near', center: point, radiusKm } }, 'REMOTE')
     assert.equal(unfinished.area, undefined)

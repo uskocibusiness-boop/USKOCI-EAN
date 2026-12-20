@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from '../../src/discovery/camera.ts'
-import { defaults, searchBody, type Pin, type SearchPage } from '../../src/discovery/filters.ts'
+import { defaults, listOnlyFor, modeCounts, searchBody, type Pin, type SearchPage } from '../../src/discovery/filters.ts'
 import { groupScope, heights, markerFor, nextClosing, nextLevel, uniqueItems } from '../../src/discovery/results.ts'
 import { nativeCamera, viewport, visibleFrame } from '../../src/map/geometry.ts'
 import { searchPlaces } from '../../src/places/index.ts'
@@ -9,6 +9,17 @@ import type { JobCardData } from '../../src/jobs/models.ts'
 import type { Translator } from '../../src/i18n/index.tsx'
 
 const id = (n: number) => 'ddee1199-0000-4000-8000-' + String(n).padStart(12, '0')
+test('mixed results use the server totals, with a draggable map only for real locations', () => {
+  const both=modeCounts('ALL',{total:1500,onSite:322})
+  assert.deepEqual(both,{ON_SITE:322,REMOTE:1178})
+  assert.equal(listOnlyFor('ALL',both),false)
+  assert.equal(listOnlyFor('ALL',modeCounts('ALL',{total:3,onSite:0})),true)
+  assert.equal(listOnlyFor('ALL',modeCounts('ALL',{total:0,onSite:0})),false)
+  assert.equal(listOnlyFor('REMOTE'),true)
+  assert.equal(listOnlyFor('ON_SITE'),false)
+  assert.equal(modeCounts('REMOTE',{total:3,onSite:0}),undefined)
+})
+
 const point = { latitude: 44.0123, longitude: 20.9012 }
 const pin: Pin = { ...point, id: id(1), count: 1, amount: 123401, currency: 'RSD', basis: 'PER_PERSON' }
 const echo: Translator = (key, params) => key.replace('{amount}', String(params?.amount ?? ''))

@@ -1,11 +1,13 @@
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
-  ActivityIndicator, BackHandler, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet,
+  ActivityIndicator, BackHandler, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet,
   View, useWindowDimensions, type StyleProp, type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeftIcon, XIcon } from 'phosphor-react-native'
-import { useReducedMotion } from 'react-native-reanimated'
+import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { useT } from '@/i18n'
 import { Art, Logo, type Subject } from './art'
 import { Button, IconButton, T } from './controls'
@@ -24,7 +26,7 @@ export function Header({ title, back, end, large }: {
 }) {
   const t = useT()
   return <View style={s.header}>
-    {back && <IconButton label={t('Nazad')} onPress={back} icon={ArrowLeftIcon} />}
+    {back && <IconButton label={t('Nazad')} onPress={back} icon={ArrowLeftIcon} plain />}
     <T tone={large ? 'title' : 'section'} accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
     {end}
   </View>
@@ -51,30 +53,93 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
   </KeyboardAvoidingView>
 }
 
-export function Sheet({ title, visible, onClose, children, footer, testID }: {
-  title: string; visible: boolean; onClose: () => void; children: ReactNode; footer?: ReactNode; testID?: string
-}) {
-  const { top, bottom } = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
-  const reduced = useReducedMotion()
-  const t = useT()
-  return <Modal visible={visible} transparent onRequestClose={onClose} animationType={reduced ? 'none' : 'fade'}
+type SheetProps = {
+  title:string; visible:boolean; onClose:()=>void; children:ReactNode; footer?:ReactNode; testID?:string
+}
+
+export function Sheet(props:SheetProps) {
+  return props.visible ? <OpenSheet {...props}/> : null
+}
+
+function OpenSheet({ title, onClose, children, footer, testID }: SheetProps) {
+  const { top, bottom }=useSafeAreaInsets()
+  const { height }=useWindowDimensions()
+  const reduced=useReducedMotion()
+  const t=useT()
+  const opened=useSharedValue(reduced?1:0)
+  const shift=useSharedValue(0)
+  const closing=useRef(false)
+  const latest=useRef(onClose)
+  const live=useRef(true)
+  useLayoutEffect(()=>{latest.current=onClose})
+  useEffect(()=>{
+    live.current=true
+    return ()=>{live.current=false}
+  },[])
+  const show=()=>{
+    opened.set(withTiming(1,{duration:reduced?0:210,easing:Easing.out(Easing.cubic)}))
+    shift.set(withTiming(0,{duration:reduced?0:165}))
+    closing.current=false
+  }
+  function dismiss() {
+    if (!live.current) return
+    latest.current()
+    // A form may refuse dismissal while committing a change.
+    requestAnimationFrame(()=>{if (live.current) show()})
+  }
+  function close() {
+    if (closing.current) return
+    closing.current=true
+    Keyboard.dismiss()
+    if (reduced) dismiss()
+    else opened.set(withTiming(0,{duration:145,easing:Easing.in(Easing.quad)},done=>{
+      if (done) scheduleOnRN(dismiss)
+    }))
+  }
+  const pan=usePanGesture({
+    activeOffsetY:8, failOffsetX:[-18,18],maxPointers:1,
+    onUpdate:event=>{
+      'worklet'
+      if (!reduced) shift.set(Math.max(0,event.translationY))
+    },
+    onDeactivate:event=>{
+      'worklet'
+      if (!event.canceled && (event.translationY>96 || (event.translationY>22 && event.velocityY>850))) {
+        scheduleOnRN(close)
+      } else shift.set(withTiming(0,{duration:reduced?0:170,easing:Easing.out(Easing.cubic)}))
+    },
+  })
+  const scrim=useAnimatedStyle(()=>({opacity:opened.get()*Math.max(.1,1-shift.get()/(height*.58))}))
+  const slide=useAnimatedStyle(()=>({
+    opacity:Math.min(1,opened.get()*1.5),
+    transform:[{translateY:shift.get()+(1-opened.get())*64}],
+  }))
+  const outside=()=>{if (Keyboard.isVisible()) Keyboard.dismiss();else close()}
+  return <Modal visible transparent onRequestClose={outside} onShow={show} animationType="none"
     statusBarTranslucent navigationBarTranslucent>
-    <KeyboardAvoidingView behavior="padding" style={s.veil}>
-      <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={onClose} />
-      <View style={[s.sheet, { maxHeight: height - top - 24, paddingBottom: 12 + bottom }]}
-        testID={testID} accessibilityViewIsModal>
-        <View style={s.handle} />
-        <View style={s.header}>
-          <T tone="section" style={s.fill} accessibilityRole="header">{title}</T>
-          <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={onClose} />
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 10, gap: 12 }}>
-          {children}
-        </ScrollView>
-        {footer && <View style={{ paddingHorizontal: 21, paddingTop: 9 }}>{footer}</View>}
-      </View>
-    </KeyboardAvoidingView>
+    <GestureHandlerRootView style={s.fill}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill,{backgroundColor:color.veil},scrim]}/>
+      <KeyboardAvoidingView behavior="padding" style={[s.veil,{paddingTop:top+12}]}>
+        <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={outside}/>
+        <Animated.View style={[s.sheet, {maxHeight:height-top-12,paddingBottom:12+bottom},slide]}
+          testID={testID} accessibilityViewIsModal>
+          <GestureDetector gesture={pan}>
+            <View collapsable={false}>
+              <View style={s.handle}/>
+              <View style={s.header}>
+                <T tone="section" style={s.fill} accessibilityRole="header">{title}</T>
+                <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={close}/>
+              </View>
+            </View>
+          </GestureDetector>
+          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{flexShrink:1}}
+            contentContainerStyle={{paddingHorizontal:21,paddingBottom:10,gap:12}}>
+            {children}
+          </ScrollView>
+          {footer && <View style={{paddingHorizontal:21,paddingTop:9}}>{footer}</View>}
+        </Animated.View>
+      </KeyboardAvoidingView>
+    </GestureHandlerRootView>
   </Modal>
 }
 
@@ -105,7 +170,7 @@ const s = StyleSheet.create({
   body: { paddingTop: 14, paddingHorizontal: 20, gap: 16, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   footer: { paddingHorizontal: 20, paddingTop: 10, backgroundColor: color.paper, borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: color.line, width: '100%', maxWidth: 720, alignSelf: 'center', gap: 5 },
-  veil: { flex: 1, justifyContent: 'flex-end', backgroundColor: color.veil },
+  veil: { flex: 1, justifyContent: 'flex-end' },
   sheet: { backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, alignSelf: 'center',
     width: '100%', maxWidth: 720, flexShrink: 1 },
   handle: { alignSelf: 'center', width: 40, height: 4, marginTop: 11, backgroundColor: '#BDC9C1', borderRadius: 3 },

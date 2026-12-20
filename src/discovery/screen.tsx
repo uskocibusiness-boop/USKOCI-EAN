@@ -16,7 +16,7 @@ import { Screen } from '@/ui/page'
 import { card, color } from '@/ui/theme'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from './camera.ts'
 import { FilterEditor } from './editor.tsx'
-import { chooseArea, fromRoute, validBounds, type Filters, type RouteInput, type Scope } from './filters.ts'
+import { chooseArea, fromRoute, listOnlyFor, modeCounts, validBounds, type Filters, type RouteInput, type Scope } from './filters.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
 import { tabOffset, tabSpace } from './navigation.ts'
@@ -61,7 +61,8 @@ export function DiscoveryScreen() {
   const lookup = useSelected(selectedId, filters, focused && !selected && !!first)
   const job = selected ?? (!lookup.isError && lookup.data?.items[0]?.id === selectedId ? lookup.data.items[0] : undefined)
   const markers = useMemo(() => (first?.pins ?? []).map(pin => markerFor(pin, language, t)), [first, language, t])
-  const remote = filters.mode === 'REMOTE'
+  const counts = modeCounts(filters.mode, group ? undefined : first)
+  const remote = !selectedId && listOnlyFor(filters.mode, counts)
   const insets = useSafeAreaInsets()
   const { height: barHeight, hidden } = useMapTabs()
   const { safe, bar, extra } = tabSpace(insets.bottom, barHeight)
@@ -114,7 +115,7 @@ export function DiscoveryScreen() {
       (remote && !savedCamera)
     ) ? next : null
     if (fitRequest.current || center) autoFrame.current = true
-    if (!remote && next.mode === 'REMOTE') {
+    if (next.mode === 'REMOTE' && filters.mode !== 'REMOTE') {
       if (camera.current) saveCamera({ center: camera.current.center, zoom: camera.current.zoom })
       setReady(false)
       setMoving(false)
@@ -203,6 +204,13 @@ export function DiscoveryScreen() {
     setDirty(false)
     apply(chooseArea(filters, { kind: 'bounds', bounds }))
   }
+  useEffect(() => {
+    if (!remote) return
+    const view=camera.current
+    if (view) saveCamera({center:view.center,zoom:view.zoom})
+    setReady(false)
+    setMoving(false)
+  },[remote])
   const hasRoom = size.height - top - bottom > 80
   const showError = location.status && location.status !== 'waiting' && location.status !== 'ok'
   const mapControls = focused && !remote && !full && ready && hasRoom && !selectedId
@@ -250,7 +258,7 @@ export function DiscoveryScreen() {
               })} />
           </Animated.View>
         </>}
-        <ResultsList results={results} filters={filters} level={level} setLevel={setLevel} stops={stops}
+        <ResultsList listOnly={remote} results={results} filters={filters} level={level} setLevel={setLevel} stops={stops}
           safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={focused}
           edit={() => open(true)} exitGroup={group ? leaveGroup : undefined}
           clearMatch={() => apply({ ...filters, forMe: false })} />
@@ -258,7 +266,7 @@ export function DiscoveryScreen() {
           failed={lookup.isError || results.result.isError} height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
           measure={setPeek} retry={() => { if (first) void lookup.refetch(); else void results.result.refetch() }} />}
       </>}
-      <Toolbar filters={filters} full={full} selected={!!selectedId} apply={apply} search={() => open(true)} measure={header} />
+      <Toolbar counts={counts} filters={filters} full={full} selected={!!selectedId} apply={apply} search={() => open(true)} measure={header} />
     </View>
     {panel && <FilterEditor initial={filters} close={() => open(false)} apply={apply}
       refreshing={results.result.isFetching} refresh={() => {

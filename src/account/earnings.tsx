@@ -10,7 +10,8 @@ import { countText } from '@/i18n/quantities'
 import { formatDate, formatMoney, markets } from '@/region'
 import { Art } from '@/ui/art'
 import { LinkButton, T, Touch } from '@/ui/controls'
-import { Loading, Rule, Screen } from '@/ui/page'
+import { Rule, Screen } from '@/ui/page'
+import { ListLoading } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import { earningPage, type Cursor } from './ledger.ts'
 import type { Earning, Earnings } from './models.ts'
@@ -42,7 +43,7 @@ function EarningsGroup({ active }: { active: boolean }) {
   const next = data?.next
   const Arrow = expanded ? CaretUpIcon : CaretDownIcon
   const previous = () => setPages(current => current.slice(0, -1))
-  if (result.isPending) return <Group><T style={s.caption}>{title}</T><Loading /></Group>
+  if (result.isPending) return <Group><T style={s.caption}>{title}</T><ListLoading variant="messages" count={1} /></Group>
   if (!data || result.isError) return <Group>
     <T style={s.caption}>{title}</T>
     <Retry error={result.error ?? new Failure('UNAVAILABLE')} reload={() => void result.refetch()} />

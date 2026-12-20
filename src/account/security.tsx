@@ -9,7 +9,8 @@ import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
 import { formatDateTime, markets } from '@/region'
 import { Button, Field, LinkButton, Notice, T } from '@/ui/controls'
-import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
+import { Empty, Rule, Screen, Sheet } from '@/ui/page'
+import { ListLoading } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import type { AccountSession } from './models.ts'
 import { back, Group, Retry, useVisit } from './shared.tsx'
@@ -41,7 +42,7 @@ export function SessionsScreen() {
   }
   return <Screen title={t('Aktivne sesije')} onBack={back} wash testID="sessions">
     {sessions.isError ? <Retry error={sessions.error} reload={() => void sessions.refetch()} /> :
-      sessions.isPending ? <Loading /> : <>
+      sessions.isPending ? <ListLoading variant="messages" count={2} /> : <>
         <Group>
           {sessions.data.map(({ current, startedAt, lastSeen }, index) => {
             const Icon = current ? DeviceMobileIcon : DevicesIcon

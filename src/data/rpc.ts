@@ -1,5 +1,6 @@
 import { randomUUID } from 'expo-crypto'
 import { backend } from './client'
+import { authorizeAccount, type AccountIntent } from './account-action.ts'
 import type { MarketPolicy, Receipt } from './models'
 
 export type Params = Record<string, unknown>
@@ -37,4 +38,22 @@ export async function commit<T extends Receipt = Receipt>(op: string, body: Para
   const { data, error, status } = await backend().rpc('uskoci_commit', { op, body, request_id: requestId })
   if (error) reject(error, status)
   return data as T
+}
+
+export async function commitForAccount(
+  op: 'account.close' | 'account.export', intent: AccountIntent, requestId: string, signal?: AbortSignal,
+): Promise<Receipt> {
+  const client = backend()
+  const { data: auth, error: problem } = await client.auth.getSession()
+  if (problem || !auth.session) throw new Failure('SESSION_EXPIRED')
+  const request = authorizeAccount(auth.session, intent, () =>
+    client.rpc('uskoci_commit', { op, body: { confirm: true }, request_id: requestId }))
+  if (!request) throw new Failure('ACCOUNT_CHANGED')
+  if (op === 'account.export' && signal) request.abortSignal(signal)
+  const { data, error, status } = await request
+  if (error) reject(error, status)
+  if (typeof data?.id !== 'string' || !data.id || (op === 'account.close' && data.status !== 'CLOSING')) {
+    throw new Failure('NETWORK', true)
+  }
+  return { id: data.id }
 }

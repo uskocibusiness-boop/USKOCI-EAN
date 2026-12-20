@@ -24,6 +24,26 @@ export type Submission = {
   questionId?: string
 }
 
+/** Undefined comes from older task views. An empty first page is authoritative.
+ * Keep the original timestamp, including any Postgres microseconds. */
+export function questionCursor(first: Question[] | undefined, limit: number) {
+  if (!first) return {}
+  return first.length === 25 && limit > first.length ? { before:first[24]!.at } : null
+}
+
+export function questionRows(taskId:string, first:Question[] | undefined, tail:Question[]) {
+  const seen = new Set<string>()
+  return [...first ?? [],...tail].filter(row => {
+    if (row.taskId !== taskId || seen.has(row.id)) return false
+    seen.add(row.id)
+    return true
+  })
+}
+
+export function refreshTail(first:Question[] | undefined, questionId?:string) {
+  return !first || (!!questionId && !first.some(q => q.id === questionId))
+}
+
 export function writable(job: Subject, question?: Question, now = Date.now()) {
   if (job.state !== 'OPEN' || job.free < 1 || (job.closesAt && !(Date.parse(job.closesAt) > now))) return false
   return question ? job.mine && question.taskId === job.id && !question.mine && question.canAnswer

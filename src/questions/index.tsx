@@ -15,7 +15,7 @@ import { ListLoading } from '@/ui/loading'
 import { Rule } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { QuestionEditor } from './editor'
-import { writable, type Question } from './model'
+import { questionCursor, questionRows, writable, type Question } from './model'
 
 function Post({ person,zone,at,text,answer,report }: {
   person:Person; zone:string; at:string; text:string; answer?:boolean; report?:() => void
@@ -43,14 +43,18 @@ function Questions({ job }: { job:Job }) {
   const [limit,show] = useState(3)
   const [target,select] = useState<{id?:string;version:number}>()
   const [posted,confirm] = useState<'question'|'answer'>()
-  const page = usePages<Question>('questions.list',{taskId:job.id},last => ({before:last.at}),{staleTime:0})
+  const cursor = questionCursor(job.questions,limit)
+  const enabled = cursor !== null
+  const page = usePages<Question>('questions.list',{taskId:job.id,...cursor},last => ({before:last.at}),
+    {enabled,staleTime:0})
   if (!focused) return null
-  const denied = page.error instanceof Failure && !page.error.uncertain && page.error.code !== 'NETWORK'
-  const items = denied ? [] : page.items
+  const denied = enabled && page.error instanceof Failure && !page.error.uncertain && page.error.code !== 'NETWORK'
+  const items = denied ? [] : questionRows(job.id,job.questions,enabled ? page.items : [])
+  const hasMore = limit < items.length || (enabled ? page.hasNextPage : job.questions?.length === 25)
   const selected = target?.id ? items.find(q => q.id === target.id) : undefined
   const open = (id?:string) => { confirm(undefined); select({ id, version:job.version }) }
   const more = () => {
-    if (limit >= items.length) page.more()
+    if (enabled && limit + 5 > items.length) page.more()
     show(count => count + 5)
   }
   return <View testID="public-questions" style={{ gap:14 }}>
@@ -59,8 +63,8 @@ function Questions({ job }: { job:Job }) {
       {!denied && writable(job) && <LinkButton label={t('Postavite pitanje')} testID="ask-question" onPress={() => open()} />}
     </View>
     {posted && <Notice kind="info" text={posted==='answer' ? t('Odgovor je objavljen.') : t('Pitanje je objavljeno.')} />}
-    {page.isPending && !page.isPaused && <ListLoading count={1} variant="messages"/>}
-    {!page.isPending && !page.isError && !items.length && <T muted>{t('Još nema pitanja.')}</T>}
+    {enabled && page.isPending && !page.isPaused && !items.length && <ListLoading count={1} variant="messages"/>}
+    {(!enabled || (!page.isPending && !page.isError)) && !items.length && <T muted>{t('Još nema pitanja.')}</T>}
     {items.slice(0,limit).map((q,i) => <Fragment key={q.id}>
       {i>0 && <Rule/>}
       <View style={{ gap:9 }}>
@@ -71,12 +75,12 @@ function Questions({ job }: { job:Job }) {
           writable(job,q) && <LinkButton label={t('Odgovorite')} onPress={() => open(q.id)} testID={'answer-question-'+i} />}
       </View>
     </Fragment>)}
-    {page.isError || page.isPaused ? <View>
+    {enabled && (page.isError || page.isPaused) ? <View>
       <T muted tone="detail" accessibilityLiveRegion="polite">{issue(page.error,t,language) ?? t('Podaci nisu učitani')}</T>
       <LinkButton label={t('Pokušajte ponovo')} disabled={page.isFetching}
         onPress={() => { if (page.isFetchNextPageError) void page.fetchNextPage(); else void page.refetch() }}/>
-    </View> : (limit<items.length || page.hasNextPage) && <LinkButton label={page.isFetchingNextPage ?
-      t('Učitavanje') : t('Prikažite još')} onPress={more} disabled={page.isFetching} testID="more-questions"/>}
+    </View> : (hasMore || (enabled && page.isFetching && items.length > 0)) && <LinkButton label={enabled && (page.isFetchingNextPage || page.isPending) ?
+      t('Učitavanje') : t('Prikažite još')} onPress={more} disabled={enabled && page.isFetching} testID="more-questions"/>}
     {target && (!target.id || selected) && !denied && <QuestionEditor job={job} visible={focused}
       question={selected} key={target.id ?? 'ask'} version={target.version} close={success => {
         if (success) confirm(target.id ? 'answer' : 'question')

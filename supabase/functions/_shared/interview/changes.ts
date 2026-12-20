@@ -3,7 +3,7 @@ import { readPlaces } from './details.ts'
 import { numeric } from './schedule.ts'
 import { correction, fold, key } from './text.ts'
 
-export const confirmation = /^(?:ok|da|u redu|moze|vazi|yes|dobro|potvrdi|potvrdjujem|tako je|tocno|tacno|ostaje(?: (?:ista|isti|isto|iste|sve))?(?: cena| termin| usluga| vreme| mesto| ljudi| kako je| kako jeste)?|sve je (?:dobro|tacno|tocno|u redu)|to je to|nista ne menjaj|same as before|no changes|that s right|v redu|lahko|vazi|vo red|po|ne rregull)$/
+export const confirmation = /^(?:ok|da|u redu(?: hvala)?|moze|vazi|yes|dobro|potvrdi|potvrdjujem|tako je|tocno|tacno|ostaje(?: (?:ista|isti|isto|iste|sve))?(?: cena| termin| usluga| vreme| mesto| ljudi| kako je| kako jeste)?|sve je (?:dobro|tacno|tocno|u redu)|to je to|nista ne menjaj|ne menjam nista|ne mijenjam nista|neka bude isto|isto|same as before|no changes|that s right|v redu|lahko|vazi|vo red|po|ne rregull)$/
 export const removing = /\b(?:ukloni(?:te)?|obrisi(?:te)?|izbaci(?:te)?|izbrisi(?:te)?|brisi|odstrani|fshi|hiq|trgni|delete|remove|clear)\b/
 const replace = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
 const contrast = /\b(?:nego|vec|ali|ipak|actually|but|instead|zameni|zamijeni|replace)\b/

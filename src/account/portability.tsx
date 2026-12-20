@@ -5,16 +5,17 @@ import { randomUUID } from 'expo-crypto'
 import { Directory, FileMode, type FileHandle } from 'expo-file-system'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
+import { closureStatus, matchesEmail } from '@/data/account-action.ts'
 import { backend, signOut } from '@/data/client'
 import { explain } from '@/data/errors'
-import { useCommand } from '@/data/requests'
-import { Failure, read } from '@/data/rpc'
+import type { Account } from '@/data/models'
+import { commitForAccount, Failure, read } from '@/data/rpc'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
-import { Button, Check, LinkButton, Notice, T } from '@/ui/controls'
+import { Button, Check, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
 import { PartialExport, writeExport, type ExportFile, type ExportPage } from './archive.ts'
-import { back } from './shared.tsx'
+import { back, useVisit } from './shared.tsx'
 
 function createFile(folder: Directory, name: string): ExportFile {
   const file = folder.createFile(name, 'application/json')
@@ -32,7 +33,8 @@ function createFile(folder: Directory, name: string): ExportFile {
 export function ExportScreen() {
   const t = useT()
   const { account } = useAccount()
-  const command = useCommand()
+  const visit = useVisit()
+  const retry = useRef<string | undefined>(undefined)
   const active = useRef<AbortController | null>(null)
   const [pending, wait] = useState(false)
   const [result, show] = useState<{ kind: 'error' | 'info'; text: string }>()
@@ -44,18 +46,22 @@ export function ExportScreen() {
   }, [account.userId]))
   async function start() {
     if (active.current) return
+    const current = visit()
     const job = new AbortController()
     const { signal } = job
     active.current = job
     wait(true)
-    command.clear()
     show(undefined)
     const name = 'uskoci-' + new Date().toISOString().slice(0, 10) + '-' + randomUUID().slice(0, 8) + '.json'
     try {
       const directory = await Directory.pickDirectoryAsync()
-      if (!directory || signal.aborted) return
-      const receipt = await command.run('account.export', { confirm: true })
-      if (!receipt || signal.aborted) return
+      if (!directory || signal.aborted || !current()) return
+      retry.current ??= randomUUID()
+      const receipt = await commitForAccount('account.export', {
+        userId: account.userId, active: () => current() && !signal.aborted,
+      }, retry.current, signal)
+      retry.current = undefined
+      if (signal.aborted || !current()) return
       await writeExport({
         signal,
         create: () => createFile(directory, name),
@@ -64,8 +70,12 @@ export function ExportScreen() {
       })
       show({ kind: 'info', text: t('Sačuvano u izabranoj fascikli · {name}', { name }) })
     } catch (error) {
+      if (error instanceof Failure && !error.uncertain) retry.current = undefined
       if (error instanceof PartialExport) {
         show({ kind: 'error', text: t('Obrišite nepotpunu datoteku iz izabrane fascikle · {name}', { name }) })
+      } else if (!signal.aborted && error instanceof Failure) {
+        const text = error.code === 'UNAVAILABLE' ? t('Pokrenite novi izvoz podataka.') : explain(t, error)
+        if (text) show({ kind: 'error', text })
       } else if (!signal.aborted && !(error && typeof error === 'object' && 'code' in error &&
         error.code === 'ERR_PICKER_CANCELLED')) {
         show({ kind: 'error', text: t('Izvoz nije uspeo. Proverite vezu i pristup fascikli pa pokušajte ponovo.') })
@@ -83,67 +93,121 @@ export function ExportScreen() {
     <View style={s.hero}><Art name="document" size={74} /></View>
     <T tone="card">{t('Kopija podataka sa naloga')}</T>
     <T>{t('Sačuvajte svoje podatke u JSON datoteci. Izaberite privatnu fasciklu kojoj samo vi imate pristup.')}</T>
-    <T muted>{t('Kopija ostaje u izabranoj fascikli i posle odjave ili brisanja naloga.')}</T>
-    <Notice text={explain(t, command.error)} />
+    <T muted tone="detail">{t('Kopija sadrži podatke o prilozima, bez fotografija i glasovnih poruka.')}</T>
+    <T muted tone="detail">{t('Kopija ostaje u izabranoj fascikli i posle odjave ili brisanja naloga.')}</T>
     {result && <Notice text={result.text} kind={result.kind} />}
   </Screen>
 }
 
 export function ClosureScreen() {
   const t = useT()
-  const { account } = useAccount()
+  const { account, session } = useAccount()
   const cache = useQueryClient()
-  const action = useCommand()
+  const visit = useVisit()
   const [agreed, check] = useState(false)
   const [confirm, show] = useState(false)
-  const [closing, sent] = useState(false)
+  const [email, enter] = useState('')
+  const [invalid, mark] = useState(false)
+  const [phase, change] = useState<'READY' | 'CHECK' | 'CLOSING'>('READY')
   const [problem, fail] = useState<unknown>()
   const [pending, wait] = useState(false)
   const lock = useRef(false)
-  const blocked = action.error instanceof Failure && action.error.code === 'ACTIVE_AGREEMENTS'
-  async function close() {
-    if (lock.current || !agreed || (!closing && !confirm)) return
+  const requestId = useRef<string | undefined>(undefined)
+  const blocked = problem instanceof Failure && problem.code === 'ACTIVE_AGREEMENTS'
+  const dismiss = useCallback(() => {
+    show(false)
+    enter('')
+    mark(false)
+  }, [])
+  useFocusEffect(useCallback(() => () => { dismiss(); check(false) }, [dismiss]))
+
+  async function proceed() {
+    if (lock.current) return
+    if (phase === 'READY') {
+      if (!agreed || !confirm) return
+      if (!matchesEmail(email, session.user.email)) { mark(true); return }
+    }
+    const current = visit()
+    let accepted = phase === 'CLOSING'
     lock.current = true
     wait(true)
     fail(undefined)
     try {
-      if (!closing) {
-        const receipt = await action.run<{ id: string; status: 'CLOSING' }>('account.close', { confirm: true })
-        if (!receipt) return
-        if (!receipt.id || receipt.status !== 'CLOSING') throw new Failure('UNAVAILABLE')
-        sent(true)
+      if (phase === 'READY') {
+        requestId.current ??= randomUUID()
+        try {
+          await commitForAccount('account.close', { userId: account.userId, email, active: current }, requestId.current)
+          accepted = true
+        } catch (error) {
+          if (error instanceof Failure && !error.uncertain) {
+            requestId.current = undefined
+            throw error
+          }
+          // A timeout may hide a successful write. Only read until the account
+          // status is known. Never retry a destructive action on its own.
+          change('CHECK')
+        }
       }
+      if (!accepted) {
+        if (!current()) return
+        const status = closureStatus(account.userId, await read<Account>('account.self'))
+        if (status === 'UNKNOWN') throw new Failure('ACCOUNT_CHANGED')
+        if (status === 'ACTIVE') {
+          check(false)
+          change('READY')
+          fail(new Failure('STILL_ACTIVE'))
+          return
+        }
+        accepted = true
+      }
+      change('CLOSING')
       const latest = await backend().auth.getSession()
       if (latest.error) throw latest.error
-      if (latest.data.session?.user.id === account.userId) await signOut()
-    } catch (e) {
-      fail(e)
-      void cache.invalidateQueries({ queryKey: ['account.self'] })
-    } finally { lock.current = false; wait(false); show(false) }
+      if (latest.data.session?.user.id === account.userId) await signOut('global')
+    } catch (error) {
+      if (current()) fail(error)
+      if (accepted) void cache.invalidateQueries({ queryKey: ['account.self'] })
+    } finally {
+      lock.current = false
+      wait(false)
+      dismiss()
+    }
   }
-  return <Screen title={t('Brisanje naloga')} onBack={back} testID="account-close" footer={closing ?
-    <Button label={t('Odjavite se')} onPress={close} loading={pending} /> :
-    <Button label={t('Zatražite brisanje naloga')} variant="destructive" testID="close-request"
-      disabled={!agreed} loading={pending} onPress={() => show(true)} />}>
-    {closing ? <Notice kind="info" text={t('Zatražili ste brisanje naloga.')} /> : <>
-      <T tone="card">{t('Pre slanja zahteva')}</T>
-      <T>{t('Prvo završite aktivne dogovore. Posle slanja zahteva izgubićete pristup nalogu.')}</T>
-      <T muted>{t('Ako želite kopiju svojih podataka, sačuvajte je pre brisanja.')}</T>
-      <LinkButton label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />
-      <Check label={t('Razumem da ću izgubiti pristup nalogu.')} checked={agreed} onChange={check}
-        disabled={pending} testID="close-check" />
-      {blocked ? <>
-        <Notice kind="warning" text={t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
-        <LinkButton label={t('Dogovori')} onPress={() => router.push('/(tabs)/dogovori')} />
-      </> : <Notice text={explain(t, action.error)} />}
-      <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />
-    </>}
-    <Notice text={explain(t, problem)} />
-    <Sheet title={t('Potvrdite zahtev za brisanje')} visible={confirm} onClose={() => { if (!pending) show(false) }}>
+
+  const action = phase === 'CLOSING' ?
+    <Button label={t('Odjavite se')} onPress={proceed} loading={pending} /> :
+    phase === 'CHECK' ?
+      <Button label={t('Proverite status naloga')} onPress={proceed} loading={pending} testID="close-status" /> :
+      <Button label={t('Zatražite brisanje naloga')} variant="destructive" testID="close-request"
+        disabled={!agreed} loading={pending} onPress={() => { fail(undefined); show(true) }} />
+
+  return <Screen title={t('Brisanje naloga')} onBack={back} testID="account-close" footer={action}>
+    {phase === 'CLOSING' ? <Notice kind="info" text={t('Zatražili ste brisanje naloga.')} /> :
+      phase === 'CHECK' ? <Notice kind="warning" text={t('Još nemamo potvrdu o prijemu zahteva.')} /> : <>
+        <T tone="card">{t('Pre slanja zahteva')}</T>
+        <T>{t('Prvo završite aktivne dogovore. Posle slanja zahteva izgubićete pristup nalogu.')}</T>
+        <T muted tone="detail">{t('Ako želite kopiju svojih podataka, sačuvajte je pre brisanja.')}</T>
+        <LinkButton label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />
+        <Check label={t('Razumem da ću izgubiti pristup nalogu.')} checked={agreed} onChange={check}
+          disabled={pending} testID="close-check" />
+        {blocked && <>
+          <Notice kind="warning" text={t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
+          <LinkButton label={t('Dogovori')} onPress={() => router.push('/(tabs)/dogovori')} />
+        </>}
+        <LinkButton label={t('Privatnost i moja prava')} onPress={() => router.push('/podrska?topic=PRIVACY')} />
+      </>}
+    {!blocked && <Notice text={problem instanceof Failure && problem.code === 'STILL_ACTIVE'
+      ? t('Nalog je još aktivan. Pokušajte ponovo.') : explain(t, problem)} />}
+    <Sheet title={t('Potvrdite zahtev za brisanje')} visible={confirm} onClose={() => { if (!pending) dismiss() }}>
       <T>{t('Zahtev se odnosi na ceo nalog i obe uloge.')}</T>
-      <Button variant="destructive" label={t('Zatražite brisanje naloga')} onPress={close}
+      <T muted tone="detail">{t('Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.')}</T>
+      <Field label={t('E-pošta za prijavu')} value={email} testID="close-email"
+        autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="off"
+        editable={!pending} onChangeText={value => { enter(value); mark(false) }}
+        error={invalid ? t('Unesite adresu e-pošte ovog naloga.') : undefined} />
+      <Button variant="destructive" label={t('Zatražite brisanje naloga')} onPress={proceed}
         loading={pending} testID="close-confirm" />
-      <LinkButton label={t('Odustanite')} onPress={() => show(false)} disabled={pending} style={s.center} />
+      <LinkButton label={t('Odustanite')} onPress={dismiss} disabled={pending} style={s.center} />
     </Sheet>
   </Screen>
 }

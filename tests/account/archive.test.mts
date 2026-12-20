@@ -47,7 +47,7 @@ test('pages are valid UTF-8 JSON, without internal metadata or dangling separato
 })
 
 test('invalid initial rows and cancellation before reading never create a file', async () => {
-  for (const page of [{ rows: [{ kind: '', data: 0 }], next: null }, { rows: [], next: -1 }]) {
+  for (const page of [{ rows: [{ kind: '', data: 0 }], next: null }, { rows: [], next: -1 }, { rows: [], next: 0 }]) {
     const sample = fixture([page])
     await assert.rejects(writeExport(sample.args))
     assert.equal(sample.result().opens, 0)

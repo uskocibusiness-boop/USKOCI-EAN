@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { normalText, prepare, receiptMatches, writable, type Question } from '../../src/questions/model.ts'
+import { normalText, prepare, questionCursor, questionRows, receiptMatches, refreshTail, writable, type Question } from '../../src/questions/model.ts'
 import { parseQuestion } from '../../supabase/functions/questions/handler.ts'
 
 const id = (n:number) => '00000000-0000-4000-8000-' + String(n).padStart(12,'0')
@@ -11,6 +11,23 @@ const entry: Question = {
   id:id(3),taskId:open.id,text:'Ima li lifta?',at:'2026-12-20T11:56:03.123456+00:00',
   author:{id:id(4),name:'Test',avatarId:null,rating:null,reviews:0},mine:false,answer:null,answeredAt:null,canAnswer:true,
 }
+
+test('an embedded first page needs no second read until the list expands past the page boundary', () => {
+  const first = Array.from({length:25},(_,i) => ({
+    ...entry,id:id(i+100),at:'2026-12-20T11:56:03.1234'+(80-i)+'+00:00',
+  }))
+  assert.deepEqual(questionCursor(undefined,3),{})
+  assert.equal(questionCursor([],3),null)
+  assert.equal(questionCursor(first.slice(0,24),28),null)
+  for (const limit of [3,8,13,18,23,25]) assert.equal(questionCursor(first,limit),null)
+  assert.deepEqual(questionCursor(first,28),{before:'2026-12-20T11:56:03.123456+00:00'})
+  assert.deepEqual(questionRows(open.id,first,[first[24]!,{ ...entry,taskId:id(99) },entry]),[...first,entry])
+  assert.deepEqual(questionRows(open.id,undefined,[entry]),[entry])
+  assert.equal(refreshTail(first),false)
+  assert.equal(refreshTail(first,first[24]!.id),false)
+  assert.equal(refreshTail(first,entry.id),true)
+  assert.equal(refreshTail(undefined),true)
+})
 
 test('public form only offers the right action on a current visible job', () => {
   assert.equal(writable(open),true)

@@ -1,6 +1,53 @@
 import type { FeatureStrings } from './types.ts'
 
 export const portability = {
+  'Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.': {
+    'sr-Cyrl': 'Подаци о договорима и отвореним приговорима могу остати сачувани.',
+    bs: 'Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.',
+    hr: 'Podaci o dogovorima i otvorenim prigovorima mogu ostati pohranjeni.',
+    sl: 'Podatki o dogovorih in odprtih ugovorih lahko ostanejo shranjeni.',
+    mk: 'Податоците за договорите и отворените приговори може да останат зачувани.',
+    sq: 'Të dhënat për marrëveshjet dhe ankesat e hapura mund të ruhen.',
+    en: 'Records of agreements and open disputes may be retained.',
+  },
+  'Pokrenite novi izvoz podataka.': {
+    'sr-Cyrl': 'Покрените нови извоз података.', bs: 'Pokrenite novi izvoz podataka.',
+    hr: 'Pokrenite novi izvoz podataka.', sl: 'Znova zaženite izvoz podatkov.',
+    mk: 'Започнете нов извоз на податоци.', sq: 'Filloni një eksport të ri të të dhënave.',
+    en: 'Start a new data export.',
+  },
+  'Kopija sadrži podatke o prilozima, bez fotografija i glasovnih poruka.': {
+    'sr-Cyrl': 'Копија садржи податке о прилозима, без фотографија и гласовних порука.',
+    bs: 'Kopija sadrži podatke o prilozima, bez fotografija i glasovnih poruka.',
+    hr: 'Kopija sadrži podatke o privicima, bez fotografija i glasovnih poruka.',
+    sl: 'Kopija vsebuje podatke o prilogah, brez fotografij in glasovnih sporočil.',
+    mk: 'Копијата содржи податоци за прилозите, без фотографии и гласовни пораки.',
+    sq: 'Kopja përmban të dhëna për bashkëngjitjet, pa fotografi dhe mesazhe zanore.',
+    en: 'The copy includes attachment details. Photos and voice messages are excluded.',
+  },
+  'Proverite status naloga': {
+    'sr-Cyrl': 'Проверите статус налога', bs: 'Provjerite status računa', hr: 'Provjerite status računa',
+    sl: 'Preverite stanje računa', mk: 'Проверете го статусот на сметката', sq: 'Kontrolloni statusin e llogarisë',
+    en: 'Check account status',
+  },
+  'Još nemamo potvrdu o prijemu zahteva.': {
+    'sr-Cyrl': 'Још немамо потврду о пријему захтева.', bs: 'Još nemamo potvrdu o prijemu zahtjeva.',
+    hr: 'Još nemamo potvrdu o primitku zahtjeva.', sl: 'Prejema zahteve še ne moremo potrditi.',
+    mk: 'Сè уште немаме потврда за прием на барањето.', sq: 'Ende nuk mund të konfirmojmë marrjen e kërkesës.',
+    en: 'We haven’t confirmed receipt of your request yet.',
+  },
+  'Nalog je još aktivan. Pokušajte ponovo.': {
+    'sr-Cyrl': 'Налог је још активан. Покушајте поново.', bs: 'Račun je još aktivan. Pokušajte ponovo.',
+    hr: 'Račun je još aktivan. Pokušajte ponovno.', sl: 'Račun je še aktiven. Poskusite znova.',
+    mk: 'Сметката е сè уште активна. Обидете се повторно.', sq: 'Llogaria është ende aktive. Provoni përsëri.',
+    en: 'Your account is still active. Try again.',
+  },
+  'Unesite adresu e-pošte ovog naloga.': {
+    'sr-Cyrl': 'Унесите адресу е-поште овог налога.', bs: 'Unesite adresu e-pošte ovog računa.',
+    hr: 'Unesite adresu e-pošte ovog računa.', sl: 'Vnesite e-poštni naslov tega računa.',
+    mk: 'Внесете ја адресата за е-пошта на оваа сметка.', sq: 'Vendosni adresën e emailit të kësaj llogarie.',
+    en: 'Enter the email address for this account.',
+  },
   'Sačuvano u izabranoj fascikli · {name}': {
     'sr-Cyrl': 'Сачувано у изабраној фасцикли · {name}', bs: 'Sačuvano u odabranoj mapi · {name}',
     hr: 'Spremljeno u odabranu mapu · {name}', sl: 'Shranjeno v izbrani mapi · {name}',
@@ -95,7 +142,7 @@ export const portability = {
   },
   'Razumem da ću izgubiti pristup nalogu.': {
     'sr-Cyrl': 'Разумем да ћу изгубити приступ налогу.', bs: 'Razumijem da ću izgubiti pristup računu.',
-    hr: 'Razumijem da ću izgubiti pristup računu.', sl: 'Razumem, da bom izgubil dostop do računa.',
+    hr: 'Razumijem da ću izgubiti pristup računu.', sl: 'Razumem, da dostop do računa ne bo več mogoč.',
     mk: 'Разбирам дека ќе го изгубам пристапот до сметката.', sq: 'E kuptoj se do të humbas qasjen në llogari.',
     en: 'I understand that I’ll lose access to my account.',
   },

@@ -8,15 +8,16 @@ import {
 import { useAccount } from '@/auth/account'
 import { Document } from '@/auth/consent'
 import { explain } from '@/data/errors'
-import { useCommand, useRead } from '@/data/requests'
+import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
 import { placeAttribution } from '@/places'
 import { formatDateTime, languageNames, marketName, markets } from '@/region'
 import { Logo } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
-import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
+import { Empty, Rule, Screen, Sheet } from '@/ui/page'
+import { ListLoading } from '@/ui/loading'
 import type { Acceptance, BlockedPerson } from './models.ts'
-import { back, Group, Retry, Section } from './shared.tsx'
+import { back, Group, Retry, Section, useContactChange } from './shared.tsx'
 
 function Documents() {
   const t = useT()
@@ -38,7 +39,7 @@ function Acceptances() {
   const result = useRead<Acceptance[]>('account.acceptances', {}, active)
   return <Section title={t('Prihvaćeni uslovi')}>
     {result.isError ? <Retry error={result.error} reload={() => void result.refetch()} /> :
-      result.isPending ? <Loading /> : result.data.length ? result.data.map((entry, index) =>
+      result.isPending ? <ListLoading variant="messages" count={2} /> : result.data.length ? result.data.map((entry, index) =>
         <View key={entry.agreedAt + '-' + index}>
           {index > 0 && <Rule />}
           <View style={s.record}>
@@ -66,6 +67,9 @@ export function PrivacyScreen() {
       <Rule />
       <Row icon={DownloadSimpleIcon} label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />
       <Rule />
+      <Row art="support" label={t('Privatnost i moja prava')} testID="privacy-request"
+        onPress={() => router.push('/podrska?topic=PRIVACY')} />
+      <Rule />
       <Row icon={TrashIcon} label={t('Brisanje naloga')} danger onPress={() => router.push('/podesavanja/brisanje')} />
     </Group>
     <Documents />
@@ -78,17 +82,15 @@ export function BlockedScreen() {
   const { account } = useAccount()
   const focused = useIsFocused()
   const result = useRead<BlockedPerson[]>('account.blocked', {}, focused, 0)
-  const action = useCommand()
+  const action = useContactChange()
   const [selected, select] = useState<BlockedPerson>()
   async function unblock() {
     if (!selected) return
-    const receipt = await action.run('account.unblock', { userId: selected.id },
-      ['account.blocked', 'work.person', 'tasks.list', 'messages.list', 'home'])
-    if (receipt?.id === selected.id) select(undefined)
+    if (await action.save('account.unblock', selected.id)) select(undefined)
   }
   return <Screen title={t('Blokirane osobe')} wash onBack={back} testID="blocked-people">
     {result.isError ? <Retry error={result.error} reload={() => void result.refetch()} /> :
-      result.isPending ? <Loading /> : result.data.length ? <Group>
+      result.isPending ? <ListLoading variant="messages" count={2} /> : result.data.length ? <Group>
         {result.data.map((person, index) => <View key={person.id}>
           {index > 0 && <Rule />}
           <Row label={person.name || t('Korisnik')} detail={formatDateTime(person.since,
@@ -98,7 +100,7 @@ export function BlockedScreen() {
     <Sheet visible={!!selected} title={t('Odblokirajte osobu')}
       onClose={() => { if (!action.pending) { action.clear(); select(undefined) } }}>
       <T tone="card">{selected?.name || t('Korisnik')}</T>
-      <T>{t('Ova osoba će ponovo moći da vam šalje poruke i prijave.')}</T>
+      {!!selected?.name && <T>{t('Ova osoba će ponovo moći da vam šalje poruke i prijave.')}</T>}
       <Notice text={explain(t, action.error)} />
       <Button label={t('Odblokirajte osobu')} onPress={unblock} loading={action.pending} testID="unblock-confirm" />
     </Sheet>

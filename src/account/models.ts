@@ -40,11 +40,12 @@ export type PersonView = {
 export type WorkerDraft = {
   id: string
   role: 'WORKER'
+  baseProfileVersion: number
   stage: 'EMPTY' | 'ASK' | 'READY' | 'REVIEW' | 'BLOCK'
   updatedAt: string
 }
 
-export type BlockedPerson = { id: string; name: string; since: string }
+export type BlockedPerson = { id: string; name: string | null; since: string }
 export type AccountSession = { current: boolean; startedAt: string; lastSeen: string }
 export type Acceptance = {
   market: MarketCode; language: Language; termsVersion: string; privacyVersion: string; agreedAt: string

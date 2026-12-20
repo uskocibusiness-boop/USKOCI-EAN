@@ -12,7 +12,7 @@ function validate(page: ExportPage, cursor: number | undefined) {
     !row || typeof row.kind !== 'string' || !row.kind || row.data === undefined)) {
     throw new Error('INVALID_PAGE')
   }
-  if (page.next !== null && (!Number.isSafeInteger(page.next) || page.next <= (cursor ?? -1))) {
+  if (page.next !== null && (!Number.isSafeInteger(page.next) || page.next <= (cursor ?? 0))) {
     throw new Error('INVALID_CURSOR')
   }
 }

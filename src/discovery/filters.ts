@@ -52,6 +52,15 @@ export function fromRoute(params: RouteInput) {
   return { filters, selectedId }
 }
 
+export function modeCounts(mode: Mode, result?: Pick<SearchPage,'total'|'onSite'>) {
+  if (mode !== 'ALL' || !result) return
+  return { ON_SITE:result.onSite, REMOTE: Math.max(0,result.total-result.onSite) }
+}
+
+export function listOnlyFor(mode: Mode, counts?: ReturnType<typeof modeCounts>) {
+  return mode === 'REMOTE' || (mode === 'ALL' && counts?.ON_SITE === 0 && counts.REMOTE > 0)
+}
+
 export function toggleMode(mode: Mode, pressed: Exclude<Mode, 'ALL'>): Mode {
   if (mode === pressed) return mode
   return mode === 'ALL' ? (pressed === 'ON_SITE' ? 'REMOTE' : 'ON_SITE') : 'ALL'
@@ -60,6 +69,7 @@ export function toggleMode(mode: Mode, pressed: Exclude<Mode, 'ALL'>): Mode {
 export function chooseMode(filters: Filters, mode: Mode): Filters {
   const next = { ...filters, mode }
   const area = filters.area
+  if (mode === 'REMOTE' && !area) return chooseArea(next)
   if (mode !== 'REMOTE' || !area || area.kind === 'bounds' ||
     area.radiusKm === undefined || validRadius(area.radiusKm)) return next
   // Never hide an unfinished radius in a remote draft. Keep the explicitly chosen city.

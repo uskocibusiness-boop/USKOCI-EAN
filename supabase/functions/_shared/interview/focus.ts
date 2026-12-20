@@ -4,7 +4,7 @@ import { indexCatalog } from './catalog.ts'
 import { placeName, readCapacity, readHandoff, readModes, readPeople, readPlaces, readPrice, readRadius } from './details.ts'
 import { numeric, readSchedule } from './schedule.ts'
 import { applySelections, localSelection } from './services.ts'
-import { isPlain, key } from './text.ts'
+import { hasChoice, isPlain, key } from './text.ts'
 import type { Message } from './messages.ts'
 import type { ModelDelta } from './gemini.ts'
 import type { InterviewFacts, InterviewField, InterviewFocus, InterviewInput, Role } from './types.ts'
@@ -38,13 +38,12 @@ export function validFocus(focus: unknown, role: Role, facts?: InterviewFacts): 
 const remove = /^(?:ukloni|obrisi|izbaci|izbrisi|uklonite|obrisite|izbacite|izbrisite|brisi|necu|izkljuci|odstrani|izbrisi|fshi|hiq|izbrisi|trgni|delete|remove|clear)(?: (?:ovo|ovu uslugu|ovu lokaciju|mesto|lokaciju|uslugu|podrucje|opis|bio|this|it))?$/
 
 function fieldNumber(text: string): number | undefined {
-  const match = /^\s*(\d+)\s*[!.,]?\s*$/.exec(numeric(text))
+  const match = /^\s*(?:(?:samo|only|vetem)\s+)?(\d+)\s*[!.,]?\s*$/.exec(numeric(text))
   return match ? Number(match[1]) : undefined
 }
 
 export function setPeople(facts: InterviewFacts, count: number): Message | undefined {
   if (count < 1 || count > MAX_PEOPLE || !Number.isInteger(count)) {
-    delete facts.people
     return 'people'
   }
   if (facts.people === 1 && count > 1 && facts.priceBasis === 'TOTAL') delete facts.priceBasis
@@ -96,7 +95,9 @@ function editService(
       else if (selected !== undefined && input.role === 'WORKER') {
         const scoped: InterviewFacts = { services: [] }
         const old = initial.services[selected]!
-        if (selections.length === 1 && selections[0]?.service.id === old.id && old.id) scoped.services = [structuredClone(old)]
+        const selectedService = selections[0]?.service
+        if (selections.length === 1 && selectedService && selectedService.id === old.id
+          && (old.id || key(selectedService.label) === key(old.label))) scoped.services = [structuredClone(old)]
         issues.push(...applySelections(input, scoped, index, places, selections))
         if (scoped.services.length === 1 && !facts.services.some((s, i) =>
           i !== selected && key(s.label) === key(scoped.services[0]!.label))) {
@@ -117,7 +118,7 @@ function editService(
         facts.description = next.label
       }
     }
-    return facts.services.some((s, i) => s.id === null && s.label !== initial.services[i]?.label)
+    return facts.services.some(s => s.id === null && !initial.services.some(old => key(old.label) === key(s.label)))
   }
   if (selected === undefined) {
     issues.push('worker')
@@ -155,6 +156,11 @@ export function focusedTurn(
   const field = focus.field
   const issues: Message[] = []
   let novel = false
+  if ((field === 'people' || field === 'duration' || field === 'price' || field === 'time' || field === 'radius')
+    && (hasChoice(text,input.language) || (field === 'duration' && /\d\s*(?:do|to|deri|[-−–—/])\s*\d/.test(numeric(text))))) {
+    issues.push(field)
+    return { facts, issues, changed:false, novel }
+  }
   switch (field) {
     case 'title':
     case 'description':
@@ -211,7 +217,8 @@ export function focusedTurn(
     case 'duration': {
       const endOnly = field === 'time' && initial.schedule?.kind === 'FIXED_WINDOW' && !initial.schedule.endsAt
         && /^\s*\d{1,2}(?:[:.]\d\d)?\s*[.!]?$/.test(text)
-      const parsed = readSchedule(endOnly ? 'do ' + text : text, input, initial)
+      const range = field === 'time' && /^\d{1,2}(?:[:.]\d\d)?\s*(?:do|to|deri|[-–])\s*\d{1,2}(?:[:.]\d\d)?[.!]?$/.test(numeric(text))
+      const parsed = readSchedule(endOnly ? 'do ' + text : range ? 'od ' + text : text, input, initial)
       const schedule = parsed.schedule ?? model?.schedule
       if (schedule && (field === 'time' || (schedule.startsAt && schedule.startsAt === initial.schedule?.startsAt))) {
         facts.schedule = schedule

@@ -20,6 +20,9 @@ const total = /\b(?:ukupno|ukupan (?:budzet|iznos)|ukupna (?:cena|cijena)|za (?:
 
 const labels = Object.keys(denominations).join('|')
 const amountPattern = '(?:\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|\\d+)(?:[.,]\\d+)*'
+const rangeStart = /\d\s*(?:do|to|deri|ili|or|ose|[-−–—/×x])\s*$/
+// A trailing “do 12” can be a deadline after a price or a head count.
+const rangeEnd = /^\s*(?:ili|or|ose|[-−–—/×x])\s*\d/
 const insteadOf = /\b(?:umesto|umjesto|namesto|instead of|ne vend te)\b/
 const priceWithBasis = new RegExp('(?:^|[\\s,])(' + amountPattern + ')\\s*(?:' +
   [hour,person,total].map(re => re.source).join('|') + ')')
@@ -60,7 +63,10 @@ export function readPrice(text: string, input: InterviewInput, facts: InterviewF
   const basis = [hour.test(flat), person.test(flat), total.test(flat)]
   if ((basis[2] && basis[1]) || (basis[2] && basis[0])) return 'priceBasis'
   if (amountText) {
-    if (picked && /(?:[-−]|\d\s*(?:do|to|ili|or))\s*$/.test(flat.slice(0, picked.index))) return 'price'
+    const hit = picked ?? contextual ?? unitPrice ?? bare
+    if (hit && (rangeStart.test(flat.slice(0, hit.index))
+      || rangeEnd.test(flat.slice(hit.index + hit[0].length))
+      || /[-−–—]\s*$/.test(flat.slice(0, hit.index)))) return 'price'
     const amount = parseMoney(amountText, currency, language)
     if (!amount) return 'price'
     facts.priceMode = 'MY_PRICE'
@@ -79,7 +85,16 @@ export function readPeople(text: string): number | undefined {
   const result = /\b(\d{1,4})\s*(?:ljudi|ljude|osob[aeu]|radnik\w*|majstor\w*|covek\w*|covjek\w*|ljud[ei]|oseb\w*|lugje|luge|lic[ae]|punetore?|persona|people|persons?|workers?|helpers?|movers?)\b/.exec(raw)
     ?? /\b(?:broj ljudi|tim od|ekipa od|potrebno ljudi|people|workers|team of)\s*[:=]?\s*(\d{1,4})\b(?![.,]\d|\s*(?:sat\w*|h|min\w*|kg|km|m2|m²|hours?|days?|dana|kutij\w*|boxes|rsd|eur|din\w*)\b)/.exec(raw)
   if (result) {
-    const count = Number(result[1])
+    const before = raw.slice(0,result.index)
+    const after = raw.slice(result.index + result[0].length)
+    if (rangeStart.test(before) || rangeEnd.test(after)
+      || /^\s*(?:do|to|deri)\s+\d+\s*(?:osob|ljud|radnik|covje?k|people|workers)/.test(after)
+      || /\b(?:izmedju|between|med)\s+\d+\s+(?:i|and|in)\s*$/.test(before)
+      || /\b(?:najmanje|najvise|barem|minimum|maximum|at least|at most)\s*$/.test(before)) return 0
+    const replacement = /\b(?:ne|not)\s*$/.test(before)
+      ? /^\s*,?\s*(?:nego|vec|but)\s+(\d+)(?!\d)(?=\s*(?:$|[,.;!]|osob|ljud|radnik|covje?k|people|workers))/.exec(after)
+      : undefined
+    const count = Number(replacement?.[1] ?? result[1])
     return count >= 1 && count <= MAX_PEOPLE ? count : 0
   }
   // Collectives also count children and sets of objects (“dvoje vrata”).
@@ -92,14 +107,32 @@ export function readPeople(text: string): number | undefined {
 export function readRadius(text: string): number | undefined {
   const match = /(?:^|\s)(-?\d+(?:[,.]\d+)?)\s*(?:km|kilomet\w*)\b/.exec(revisedQuantity(fold(text)))
   if (!match) return
+  if (rangeStart.test(match.input.slice(0,match.index)) || rangeEnd.test(match.input.slice(match.index + match[0].length))) return 0
   const value = Number(match[1]!.replace(',', '.'))
   return Number.isInteger(value) && value >= 1 && value <= 500 ? value : 0
 }
 
+const remote = /\b(?:bez dolaska|na daljinu|na daljavo|daljinski|na dalecina|od kuce|od doma|online|onlajn|on line|preko interneta|preko neta|preko spleta|ne distance|nga shtepia|remotely|remote|virtually|from home|shipping|postom|kurir\w*)\b/
+const onsite = /\b(?:na terenu|na licu mesta|na licu mjesta|uzivo|licno|na lokaciji|dolazim|po kucama|kod mene|kod vas|kod tebe|kod klijenta|na domu|v zivo|na lice mesto|vo zivo|ne terren|ne vend|in person|on site|onsite|at my home)\b/
+const personalRole = /\b(?:privatno|kao fizicko lice|fizicko lice|u svoje ime|kao pojedinac|zasebno|si individ|privatisht|privately|as an individual|private individual|personal capacity)\b/
+const commercialRole = /\b(?:poslovno|firma|preko firme|kao firma|preduzetnik\w*|poduzetnik\w*|obrt\w*|kao pravno lice|pravno lice|kot podjetje|prek podjetja|delovno|preku firma|kako firma|si biznes|biznes|as a business|as a company|business|commercially)\b/
+
+const exactAmount = new RegExp('^' + amountPattern + '\\s*(?:' + labels + ')?\\s*(?:'
+  + [hour,person,total].map(re => re.source).join('|') + ')?$')
+
+/** Only use after parsing and equality checks. Match a complete reply, never
+ * a substring in a longer message that might introduce another condition. */
+export function standaloneValue(value: string, facts: InterviewFacts, parsedAmount: boolean): boolean {
+  const full = (pattern: RegExp) => pattern.exec(value)?.[0] === value
+  if (parsedAmount && exactAmount.test(value)) return true
+  if (facts.priceMode === 'MY_PRICE' && [hour,person,total].some(full)) return true
+  if (facts.priceMode === 'OFFERS' && full(offers)) return true
+  if (facts.services.some(service => service.capacity) && (full(personalRole) || full(commercialRole))) return true
+  return facts.services.some(service => service.modes.length) && (full(remote) || full(onsite))
+}
+
 export function readModes(text: string): Mode[] {
   const words = key(text)
-  const remote = /\b(?:bez dolaska|na daljinu|na daljavo|daljinski|na dalecina|od kuce|od doma|online|onlajn|on line|preko interneta|preko neta|preko spleta|ne distance|nga shtepia|remotely|remote|virtually|from home|shipping|postom|kurir\w*)\b/
-  const onsite = /\b(?:na terenu|na licu mesta|na licu mjesta|uzivo|licno|na lokaciji|dolazim|po kucama|kod mene|kod vas|kod tebe|kod klijenta|na domu|v zivo|na lice mesto|vo zivo|ne terren|ne vend|in person|on site|onsite|at my home)\b/
   const modes: Mode[] = []
   if (onsite.test(words) && !/\b(?:ne|bez|not)\s+(?:na terenu|uzivo|on site|in person)\b/.test(words)) modes.push('ON_SITE')
   if (remote.test(words) && !/\b(?:ne|bez|not)\s+(?:na daljinu|online|remote|onlajn)\b/.test(words)) modes.push('REMOTE')
@@ -109,8 +142,8 @@ export function readModes(text: string): Mode[] {
 export function readCapacity(text: string): Capacity | 'unclear' | undefined {
   // The subject of the service does not imply the provider's legal capacity.
   const words = key(text).replace(/\b(?:poslovno (?:savetovanje|savjetovanje|planiranje)|business (?:consulting|english|writing|advice))\b/g, ' ')
-  const personal = /\b(?:privatno|kao fizicko lice|fizicko lice|u svoje ime|kao pojedinac|zasebno|si individ|privatisht|privately|as an individual|private individual|personal capacity)\b/.test(words)
-  const commercial = /\b(?:poslovno|firma|preko firme|kao firma|preduzetnik\w*|poduzetnik\w*|obrt\w*|kao pravno lice|pravno lice|kot podjetje|prek podjetja|delovno|preku firma|kako firma|si biznes|biznes|as a business|as a company|business|commercially)\b/.test(words)
+  const personal = personalRole.test(words)
+  const commercial = commercialRole.test(words)
   if (personal && commercial) return 'unclear'
   if (personal && !/\b(?:ne|nisam|not)\s+(?:privatno|privately)\b/.test(words)) return 'PRIVATE'
   if (commercial && !/\b(?:ne|nisam|not)\s+(?:poslovno|as a business)\b/.test(words)) return 'BUSINESS'

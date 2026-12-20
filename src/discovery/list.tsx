@@ -19,6 +19,7 @@ import { nextLevel, type Level } from './results.ts'
 
 type Props = {
   filters: Filters
+  listOnly: boolean
   results: ReturnType<typeof useResults>
   level: Level
   setLevel: (level: Level) => void
@@ -39,10 +40,9 @@ type Props = {
 const Header = createContext<ReactNode>(null)
 function Handle() { return useContext(Header) }
 
-function Summary({ filters, level, setLevel, measure, results }: Props) {
+function Summary({ listOnly: remote, level, setLevel, measure, results }: Props) {
   const { t, language } = useLocale()
   const { first, result } = results
-  const remote = filters.mode === 'REMOTE'
   const count = first ? countText('task', first.total, language) : result.isError ? t('Zadaci') : t('Učitavanje')
   const action = level === 2 ? t('Prikažite mapu') : level === 0 ? t('Podignite listu do pola') : t('Prikažite celu listu')
   const label = <T tone="action" style={s.count} accessibilityLiveRegion="polite">{count}</T>
@@ -79,8 +79,7 @@ function key(item: JobCardData) { return item.id }
 export function ResultsList(props: Props) {
   const t = useT()
   const reduced = useReducedMotion()
-  const { results: { items, result }, level, hidden, stops, filters, setLevel } = props
-  const remote = filters.mode === 'REMOTE'
+  const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel } = props
   const load = () => {
     if (props.active && !hidden && (level === 2 || remote) && result.hasNextPage && !result.isFetching) {
       void result.fetchNextPage()

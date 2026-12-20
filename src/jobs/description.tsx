@@ -1,0 +1,91 @@
+import { useMemo, useState } from 'react'
+import { Modal, ScrollView, StyleSheet, View } from 'react-native'
+import { useIsFocused } from 'expo-router'
+import { ArrowsOutSimpleIcon } from 'phosphor-react-native'
+import { useReducedMotion } from 'react-native-reanimated'
+import { useLocale, useT } from '@/i18n'
+import { TaskMap, type MapMarker } from '@/map'
+import { MediaPhoto } from '@/media'
+import { isMarketCode, marketName } from '@/region'
+import { T, Touch } from '@/ui/controls'
+import { Screen } from '@/ui/page'
+import { color } from '@/ui/theme'
+import type { Job, JobPlace } from './models'
+
+function PlaceMap({places,exact}: {places:JobPlace[]; exact:boolean}) {
+  const t=useT()
+  const active=useIsFocused()
+  const [large,view]=useState(false)
+  const reduce=useReducedMotion()
+  const markers=useMemo<MapMarker[]>(() => places.map(({latitude,longitude},i)=>({
+    id:String(i),latitude,longitude,role:places.length<2?undefined:i===0?'start':'end',
+  })),[places])
+  const zoom=exact?16:14
+  const title=exact?t('Lokacija'):t('Približna lokacija')
+  const map=(full:boolean)=><TaskMap mode="preview" initialCamera={{center:markers[0],zoom}}
+    command={markers.length>1?{key:'route',fit:markers,maxZoom:zoom}:undefined}
+    interactive={full} markers={markers} testID={full?'location-map':'location-preview'}/>
+  return <View style={{gap:10}}>
+    <T tone="action">{title}</T>
+    {exact && places.map((p,i) => <View key={i}>
+      <T>{places.length>1?(i+1)+'. ':''}{p.name}</T>
+      {!!p.note && <T muted>{p.note}</T>}
+    </View>)}
+    <View style={s.map}>
+      {active && !large && map(false)}
+      <Touch quiet accessibilityLabel={t('Uvećajte mapu')} style={s.expand}
+        testID="location-open" onPress={()=>view(true)}>
+        <ArrowsOutSimpleIcon size={23} color={color.ink}/>
+      </Touch>
+    </View>
+    {large && <Modal visible onRequestClose={()=>view(false)} animationType={reduce?'none':'fade'}
+      statusBarTranslucent navigationBarTranslucent>
+      <Screen title={title} onBack={()=>view(false)} scroll={false}>{map(true)}</Screen>
+    </Modal>}
+  </View>
+}
+
+function Photos({ids}:{ids:string[]}) {
+  const t=useT()
+  const reduce=useReducedMotion()
+  const [photo,show]=useState<string>()
+  return <>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{gap:10}}>
+      {ids.map((id,i)=><Touch key={id} testID={'job-photo-'+i} onPress={()=>show(id)} accessibilityLabel={t('Fotografija')+' '+(i+1)}>
+        <MediaPhoto mediaId={id} label={t('Fotografija')} style={{width:ids.length===1?220:130,height:133,borderRadius:16}}/>
+      </Touch>)}
+    </ScrollView>
+    {photo && <Modal visible statusBarTranslucent navigationBarTranslucent animationType={reduce?'none':'fade'} onRequestClose={()=>show(undefined)}>
+      <Screen title={t('Fotografija')} onBack={()=>show(undefined)} scroll={false}>
+        <MediaPhoto mediaId={photo} label={t('Fotografija')} fit="contain" style={{flex:1,width:'100%'}}/>
+      </Screen>
+    </Modal>}
+  </>
+}
+
+export function Description({description,mediaIds,places,exactPlaces,handoff,agreed}: {
+  description:string|null;mediaIds:string[];places:JobPlace[];exactPlaces:JobPlace[]|null;handoff?:Job['handoff'];agreed?:boolean
+}) {
+  const {language,t}=useLocale()
+  const exact=!!exactPlaces?.length
+  const points=exact?exactPlaces:places
+  const transfer=handoff?.required && [handoff.localExchange?.city,
+    handoff.shippingCountries?.map(m=>isMarketCode(m)?marketName(m,language):m).join(', ')].filter(Boolean).join(' · ')
+  return <>
+    {!!description && <View style={{gap:7}}>
+      <T tone="action">{agreed?t('Dogovoreni posao'):t('Opis zadatka')}</T>
+      <T selectable>{description}</T>
+    </View>}
+    {mediaIds.length>0 && <Photos ids={mediaIds}/>}
+    {!!transfer && <View style={{gap:7}}>
+      <T tone="action">{t('Predaja predmeta')}</T><T>{transfer}</T>
+    </View>}
+    {points.length>0 && <PlaceMap places={points} exact={exact}/>}
+  </>
+}
+
+const s=StyleSheet.create({
+  map:{height:212,borderRadius:20,overflow:'hidden',backgroundColor:color.wash},
+  expand:{position:'absolute',right:11,top:11,width:46,height:46,alignItems:'center',justifyContent:'center',
+    backgroundColor:color.paper,borderRadius:24,boxShadow:'0px 1px 5px rgba(24,48,30,.13)'},
+})

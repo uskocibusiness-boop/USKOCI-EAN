@@ -151,10 +151,12 @@ export function applySelections(
     applyAttributes(service, input, index, selection.clause, places, true, issues)
     facts.services = [service]
   } else if (input.role === 'WORKER' && distinct.length) {
+    const prior = facts.services
     if (/^(?:samo|iskljucivo|only|vetem)\b/.test(text) || distinct.some(s => s.replace)) facts.services = []
     for (const selection of distinct) {
       const old = facts.services.find(service => serviceKey(service) === serviceKey(selection.service))
-      const service = old ?? selection.service
+      // “Only X” can remove other offers while retaining X's own choices.
+      const service = old ?? prior.find(item => serviceKey(item) === serviceKey(selection.service)) ?? selection.service
       if (service.id) exclusionIds.delete(service.id)
       applyAttributes(service, input, index, selection.clause, places, distinct.length === 1, issues)
       if (!old) facts.services.push(service)
