@@ -54,7 +54,7 @@ export function reviewServices(index: Index, draft: Review, payload: unknown): S
   for (const choice of payload.choices) {
     fields(choice,['index','decision','ref'])
     const i=choice.index
-    check(typeof i==='number' && Number.isInteger(i) && todo.delete(i))
+    check(typeof i==='number' && Number.isInteger(i) && todo.delete(i),'service')
     const old=rows[i]
     check(old && !old.id && old.parentId && old.path?.length,'servicePath')
     if (choice.decision==='CLARIFY') return

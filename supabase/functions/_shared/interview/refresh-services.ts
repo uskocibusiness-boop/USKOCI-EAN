@@ -1,4 +1,5 @@
 import { responsePayload } from '../moderation/provider.ts'
+import { InvalidModelResponse } from './services.ts'
 import { metering } from './index.ts'
 import { indexCatalog, type InterviewCatalog } from './catalog.ts'
 import { reviewRequest, reviewServices, type Review } from './service-review.ts'
@@ -13,9 +14,12 @@ type Ledger = (phase:Phase, data:Record<string,unknown>)=>Promise<{
 } & Partial<Review>>
 type Generate = (reserve:(model:string,amount:number)=>Promise<boolean>)=>GeminiTransport|undefined
 
+type ReviewIssue = 'format'|'position'|'path'|'reference'|'kind'|'model'|'commit'|'catalog'
+
 // Called only after a definitive SERVICE_REFRESH. A rejected, incomplete,
 // or superseded decision can never be substituted with a server guess.
-export async function refreshServices(cache:InterviewCatalog, step:Ledger, generate:Generate) {
+export async function refreshServices(cache:InterviewCatalog, step:Ledger, generate:Generate,
+  report?:(issue:ReviewIssue)=>void) {
   const base=cache.latest
   const read=await step('service.read',{catalogVersion:base?.version})
   if (read.state==='CURRENT' || read.state==='CLARIFY') return read.state
@@ -36,17 +40,27 @@ export async function refreshServices(cache:InterviewCatalog, step:Ledger, gener
   })
   if (!send) return 'FAILED'
   let decision:Record<string,unknown>={state:'FAILED'}
+  let issue:ReviewIssue|undefined
+  let received=false
   try {
     const raw=await send(reviewRequest(index,draft))
     usage=metering(raw)
-    const services=reviewServices(index,draft,responsePayload(raw))
+    const payload=responsePayload(raw)
+    received=true
+    const services=reviewServices(index,draft,payload)
     decision=services ? {state:'CURRENT',services} : {state:'CLARIFY'}
   } catch (error) {
     if (!claim) {
       if (status==='CURRENT' || status==='RETRY' || status==='CLARIFY') return status
       throw error
     }
+    issue = !usage ? 'model' : !received ? 'format' : error instanceof InvalidModelResponse
+      ? error.section==='servicePath' ? 'path' : error.section==='serviceRef' ? 'reference'
+        : error.section==='serviceKind' ? 'kind' : error.section==='service' ? 'position' : 'format'
+      : 'catalog'
   }
   if (!claim) return 'FAILED'
-  return (await step('service.finish',{...stamp,claim,usage,...decision})).state
+  const state=(await step('service.finish',{...stamp,claim,usage,...decision})).state
+  if (state==='FAILED') report?.(issue ?? 'commit')
+  return state
 }

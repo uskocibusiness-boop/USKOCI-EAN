@@ -33,14 +33,16 @@ Deno.serve(async req => {
           typeof version!=='number' || !Number.isSafeInteger(version) || version<1 || version>2_000_000)
         throw new PublicFault('INVALID_INPUT')
       const session=await verifiedSession(req)
+      let section:string|undefined
       const refresh=await refreshServices(cache,(phase,extra)=>privilegedRpc('uskoci_interview_step',{
         ...session,step:phase,args:{draftId,requestId,version,...extra},
       },req.signal),reserve=>hostedProject(Deno.env.get('SUPABASE_URL'))
         ? modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve)
-        : undefined)
+        : undefined,issue=>{section=issue})
       if (refresh==='CURRENT') return json({state:refresh})
       if (refresh==='CLARIFY') throw new PublicFault('SERVICE_CLARIFY',409)
-      throw new PublicFault('SERVICE_REFRESH',409)
+      // Only a bounded stage name. Never disclose a model value or a draft.
+      return json({error:'SERVICE_REFRESH',section},409)
     }
     const chatMediaIds = data.chatMediaIds === undefined ? [] : data.chatMediaIds
     if (!Array.isArray(chatMediaIds) || chatMediaIds.length > 6 ||

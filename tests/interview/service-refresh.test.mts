@@ -123,3 +123,22 @@ test('an acknowledged refresh is idempotent, paid once, and irrevocable ambiguit
     assert.equal(phases.length,mode==='unchanged'?1:mode==='superseded'?2:3)
   }
 })
+
+test('review diagnostics distinguish the model stage from a rejected commit without echoing values',async()=>{
+  for (const [value,expected] of [
+    [single('SAME','do-not-log'),'reference'],[single('KEEP','',9),'position'],
+    [single('KEEP'),'commit'],[null,'model'],
+  ] as const) {
+    const issues:string[]=[]
+    const state=await refreshServices(new InterviewCatalog(),async phase=>{
+      if(phase==='service.read') return {...review,state:'REVIEW',catalog:updated,catalogVersion:live.version}
+      return phase==='service.reserve'?{state:'RESERVED',claim:'private'}:{state:'FAILED'}
+    },reserve=>async()=>{
+      await reserve('gemini-test',20000)
+      if (!value) throw Error('do-not-log')
+      return envelope(value)
+    },issue=>issues.push(issue))
+    assert.equal(state,'FAILED')
+    assert.deepEqual(issues,[expected])
+  }
+})
