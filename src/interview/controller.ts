@@ -20,6 +20,20 @@ type State = Fields & {
 }
 const initial:State = {text:'',progress:'loading',unreceived:false,removed:false,loadFailed:false,delayMs:1400}
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
+
+// Only the saved selection is acknowledged here. Approval for publication
+// still comes from the independent, current review of each file.
+function acknowledgedPhotos(draft:Draft|undefined,op:Change) {
+  if (op.op!=='drafts.photos' || draft?.role!=='NEED' || draft.market!=='RS' || draft.stage!=='READY' ||
+      op.draftId!==draft.id || op.body.id!==draft.id || !Number.isSafeInteger(draft.version) ||
+      draft.version<1 || op.body.version!==draft.version-1) return false
+  const same=(sent:unknown,saved?:string[]):saved is string[]=>Array.isArray(sent) && Array.isArray(saved) &&
+    sent.length===saved.length && sent.length<=6 && new Set(sent).size===sent.length &&
+    sent.every((id,index)=>typeof id==='string' && id.length>0 && id===saved[index])
+  return same(op.body.mediaIds,draft.mediaIds) && same(op.body.publicMediaIds,draft.publicMediaIds) &&
+    draft.publicMediaIds.every(id=>draft.mediaIds.includes(id))
+}
+
 const failedCode = (code?:string) =>
   code && ['MESSAGE_SIZE','MODEL_BUDGET','CONTENT_REVIEW','INVALID_MODEL_RESPONSE','INVALID_COVERAGE',
     'INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS','CONFLICTING_STATUS','INCOMPLETE_RESPONSE',
@@ -171,7 +185,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (check) {
       const current = await refresh().catch(()=>undefined)
       const published=publishes(op.op) && current?.stage==='PUBLISHED' && !!current.resultId
-      if (!published && !acknowledgedRoute(current,op)) {
+      if (!published && !acknowledgedRoute(current,op) && !acknowledgedPhotos(current,op)) {
         set({unreceived:true})
         return
       }
@@ -252,7 +266,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     catch (error) {
       if (state.pending?.kind==='interview') {
         set({issue:fault(error) && error.code==='INTERVIEW_STORAGE' ? error : io.failure('INTERVIEW_UNKNOWN',true)})
-      } else if (state.pending) set({issue:error,unreceived:true})
+      } else if (state.pending) set({issue:error,unreceived:state.pending.op!=='drafts.photos'})
       else set({issue:error,loadFailed:true})
     } finally {
       running = false

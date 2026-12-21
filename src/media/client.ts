@@ -3,12 +3,14 @@ import { File, Paths } from 'expo-file-system'
 import { fetch } from 'expo/fetch'
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
 import { launchImageLibraryAsync } from 'expo-image-picker'
+import { AppState } from 'react-native'
 import { backend, build } from '@/data/client'
-import { commit, Failure } from '@/data/rpc'
+import { commit, Failure, read } from '@/data/rpc'
 import {
   cleanPhoto, cleanVoice, photoLimit, voiceLimit, type MediaKind, type PhotoKind,
 } from '../../supabase/functions/media/format'
 import { inSession, type MediaSession } from './session'
+import { prepareUpload, uploadPrepared, uploadReceipt } from './upload'
 import { prepareBatch } from './photo-batch'
 import { isPrivateMediaCacheFile } from './cache-name'
 
@@ -31,7 +33,7 @@ async function transfer(
   const timer = setTimeout(cancel,45_000)
   try {
     return await inSession(current,getSession,signal,async () => {
-      const response = await fetch(build.url + '/functions/v1/media',{
+      const send = () => fetch(build.url + '/functions/v1/media',{
         method: 'POST',
         headers: {
           Authorization: 'Bearer ' + current.access_token,
@@ -45,12 +47,14 @@ async function transfer(
         signal: controller.signal,
         redirect: 'error',
       })
-      if (!response.ok) throw new Failure(response.status === 401 ? 'SESSION_EXPIRED' :
-        response.status >= 500 ? 'NETWORK' : 'UNAVAILABLE')
       if (payload) {
-        if ((await response.json())?.id !== mediaId) throw new Failure('UNAVAILABLE')
+        const result = await uploadReceipt(mediaId,send)
+        if (result !== 'READY') throw new Failure(result,result === 'NETWORK')
         return new Uint8Array(0)
       }
+      const response = await send()
+      if (!response.ok) throw new Failure(response.status === 401 ? 'SESSION_EXPIRED' :
+        response.status >= 500 ? 'NETWORK' : 'UNAVAILABLE')
       if (response.headers.get('content-type')?.split(';')[0] !== mime) throw new Failure('UNAVAILABLE')
       const data = new Uint8Array(await response.arrayBuffer())
       if (!data.length || data.length > (mime === 'image/jpeg' ? photoLimit : voiceLimit)) {
@@ -74,14 +78,20 @@ async function upload(
   const mime = kind === 'MESSAGE_VOICE' ? 'audio/mp4' : 'image/jpeg'
   const hash = await digest(CryptoDigestAlgorithm.SHA256,data)
   const sha256 = Array.from(new Uint8Array(hash),n => n.toString(16).padStart(2,'0')).join('')
-  const { id } = await inSession(current,getSession,signal,
-    () => commit('media.prepare',{ kind, mime, bytes: data.byteLength, sha256 }))
+  const scope = {
+    current, session: getSession, signal, active: () => AppState.currentState === 'active',
+    transient: (error: unknown) => error instanceof Failure && error.code === 'NETWORK' && error.uncertain,
+  }
+  const fields = { kind, mime, bytes: data.byteLength, sha256 }
+  const { id } = await prepareUpload(scope,randomUUID(),key => commit('media.prepare',fields,key))
   try {
-    await transfer(id,mime,current,signal,data)
+    await uploadPrepared(scope,{ ...fields,id },() => transfer(id,mime,current,signal,data),
+      () => read('media.get',{ mediaId:id },signal))
     return id
   } catch (error) {
     // TTL cleanup covers uncertain outcomes, offline clients and logout.
-    if ((await getSession().catch(() => null))?.user.id === current.user.id) {
+    const latest = await getSession().catch(() => null)
+    if (latest?.user.id === current.user.id && latest.access_token === current.access_token) {
       void discardMedia(id).catch(() => {})
     }
     throw error

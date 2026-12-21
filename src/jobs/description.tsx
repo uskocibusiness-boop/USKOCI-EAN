@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
-import { Modal, ScrollView, StyleSheet, View } from 'react-native'
+import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { ArrowsOutSimpleIcon } from '@/ui/icons'
 import { useReducedMotion } from 'react-native-reanimated'
-import { useLocale, useT } from '@/i18n'
+import { useLocale } from '@/i18n'
 import { TaskMap, type MapMarker } from '@/map'
 import { MediaPhoto } from '@/media'
 import { isMarketCode, marketName } from '@/region'
@@ -63,7 +63,8 @@ const frameSize=63
 const frameGap=10
 
 function Photos({ids}:{ids:string[]}) {
-  const t=useT()
+  const {t,language}=useLocale()
+  const {width,fontScale}=useWindowDimensions()
   const reduce=useReducedMotion()
   const focused=useIsFocused()
   const [photo,show]=useState<string>()
@@ -71,6 +72,11 @@ function Photos({ids}:{ids:string[]}) {
   const [room,size]=useState(0)
   const index=photo ? ids.indexOf(photo) : -1
   const label=(i:number)=>t('Fotografija {n}',{n:i+1})
+  // Uskoci Sans 21sp, including the widest single-digit counter. The
+  // header reserves 97dp for its two insets, back button and gap.
+  const word=language==='sr-Cyrl'||language==='mk'?158:124
+  const compact=width-97<(word+(ids.length>1?55:0))*fontScale
+  const title=compact ? (index+1)+' / '+ids.length : ids.length===1 ? t('Fotografija') : label(index)+' / '+ids.length
   const close=()=>show(undefined)
   const visible=focused && index>=0
   // An open viewer cannot outlive its route or the photo's visibility.
@@ -97,9 +103,9 @@ function Photos({ids}:{ids:string[]}) {
     </Touch> : thumbnails(false)}
     <Modal visible={visible} statusBarTranslucent navigationBarTranslucent
       animationType={reduce?'none':'fade'} onRequestClose={close}>
-      {visible && photo && <Screen title={ids.length===1?t('Fotografija'):label(index)+' / '+ids.length}
+      {visible && photo && <Screen title={title}
         onBack={close} scroll={false} testID="job-photo-viewer" footer={ids.length>1?thumbnails(true):undefined}>
-        <MediaPhoto mediaId={photo} label={label(index)} fit="contain" style={s.full}/>
+        <MediaPhoto mediaId={photo} label={label(index)} fit="contain" style={s.full} retryDownload/>
       </Screen>}
     </Modal>
   </>

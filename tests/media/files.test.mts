@@ -3,6 +3,7 @@ import test from 'node:test'
 import { cleanPhoto, cleanVoice, photoLimit, voiceLimit } from '../../supabase/functions/media/format.ts'
 import { serveMedia, type MediaConfig } from '../../supabase/functions/media/server.ts'
 import { inSession } from '../../src/media/session.ts'
+import { uploadPrepared, uploadReceipt } from '../../src/media/upload.ts'
 
 const id = '8a2ce4d3-00d4-43a5-b0c4-763759f27564'
 function jpeg(width = 1) {
@@ -167,4 +168,55 @@ test('late permission after caller cancellation cannot start a storage read', as
   await new Promise(resolve => setTimeout(resolve, 0))
   assert.deepEqual(sample.count(), { reads: 1, downloads: 0 })
   assert.equal(await response.text(), '')
+})
+
+test('one JPEG or M4A object across a lost write, receipt, or both through the real media handler',async () => {
+  const current = { user:{id:'sender'},access_token:'synthetic-session' }
+  const lost = Error('NETWORK')
+  const scope = {
+    current,signal:new AbortController().signal,session:async () => current,active:() => true,
+    transient:(error:unknown) => error === lost,pause:async () => {},
+  }
+  for (const voice of [false,true]) for (const failure of ['none','storage','receipt','both']) {
+    const bytes = voice ? cleanVoice(m4a()).bytes : jpeg()
+    const sha256 = Buffer.from(await crypto.subtle.digest('SHA-256',bytes)).toString('hex')
+    const kind = voice ? 'MESSAGE_VOICE' as const : 'MESSAGE_PHOTO' as const
+    const mime = voice ? 'audio/mp4' : 'image/jpeg'
+    const file = { id,kind,mime,bytes:bytes.byteLength,sha256 }
+    let ready = false, writes = 0, transfers = 0, checks = 0
+    const meta = () => ({...file,state:ready ? 'READY' : 'PENDING'})
+    const env:MediaConfig = {
+      base:'https://mock.invalid',anon:'synthetic-anon',service:'synthetic-service',
+      fetch:async (url,init) => {
+        if (String(url).endsWith('/uskoci_read')) return Response.json(meta())
+        if (String(url).endsWith('/uskoci_media_service')) {
+          ready = true
+          return Response.json({ id })
+        }
+        if (init?.method === 'GET') return new Response(bytes)
+        if (writes) return new Response(null,{ status:409 })
+        writes++
+        if (failure === 'storage' || failure === 'both') return new Response(null,{ status:503 })
+        return Response.json({})
+      },
+    }
+    await uploadPrepared(scope,file,async () => {
+      transfers++
+      const outcome = await uploadReceipt(id,async () => {
+        const result = await serveMedia(new Request('https://mock.invalid/functions/v1/media',{
+          method:'POST',body:bytes,headers:{
+            Authorization:'Bearer synthetic-session','x-media-id':id,'x-media-op':'upload','Content-Type':mime,
+          },
+        }),env)
+        if (ready && (failure === 'receipt' || failure === 'both')) throw Error('Connection closed')
+        return result
+      })
+      if (outcome === 'NETWORK') throw lost
+      assert.equal(outcome,'READY')
+    },async () => { checks++; return meta() })
+    assert.equal(ready,true)
+    assert.equal(writes,1)
+    assert.equal(transfers,failure === 'storage' || failure === 'both' ? 2 : 1)
+    assert.equal(checks,failure === 'none' ? 0 : failure === 'both' ? 2 : 1)
+  }
 })

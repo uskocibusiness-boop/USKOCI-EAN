@@ -145,7 +145,7 @@ export function PrivateChatPhoto({ id, index = 0 }: {id:string; index?:number}) 
       <MediaPhoto mediaId={id} label={label} style={s.photo} />
     </Touch>
     {open && <Sheet visible unmountOnClose title={label} testID="chat-photo-preview" onClose={() => show(false)}>
-      <MediaPhoto mediaId={id} label={label} fit="contain" style={s.large}/>
+      <MediaPhoto mediaId={id} label={label} fit="contain" style={s.large} retryDownload/>
     </Sheet>}
   </>
 }
@@ -184,7 +184,7 @@ export function ReviewPhotos({ photos, disabled }: Props) {
         {ids.map((id,i)=>{
           const name=t('Fotografija {n}',{n:i+1})
           return <View key={id} style={{width}} testID={'review-photo-'+i}>
-            <MediaPhoto mediaId={id} fit="contain" label={name} style={[s.frame,{height:Math.min(width*.72,300)}]}/>
+            <MediaPhoto mediaId={id} fit="contain" label={name} retryDownload style={[s.frame,{height:Math.min(width*.72,300)}]}/>
             <Touch quiet onPress={()=>photos.remove(id)} disabled={disabled || busy}
               testID={'draft-photo-remove-'+i} accessibilityLabel={t('Uklonite fotografiju')+', '+name}
               style={s.delete}>

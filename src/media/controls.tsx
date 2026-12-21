@@ -8,7 +8,7 @@ import {
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
-import { MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from '@/ui/icons'
+import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from '@/ui/icons'
 import { backend } from '@/data/client'
 import { waitForForeground } from '@/dictation/foreground'
 import { useT } from '@/i18n'
@@ -97,13 +97,15 @@ export function PhotoButton(props: PhotoButtonProps) {
   </View>
 }
 
-export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover' }: {
+export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', retryDownload }: {
   mediaId: string; label: string; style?: StyleProp<ImageStyle>; fallback?: ReactNode; fit?: 'cover' | 'contain'
+  retryDownload?:boolean
 }) {
   const t = useT()
   const focused = useIsFocused()
   const { active, revision } = usePhotoVisibility()
   const [image, show] = useState<{ id: string; revision: number; uri?: string }>()
+  const [attempt,reload] = useState(0)
   useEffect(() => {
     if (!focused || !active) { show(undefined);return }
     let live = true
@@ -112,16 +114,31 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover' }: {
       if (lease.valid()) show({ id:mediaId, revision, uri })
     }, () => { if (live) show({ id:mediaId, revision }) })
     return () => { live = false;lease.close() }
-  },[mediaId,focused,active,revision])
+  },[mediaId,focused,active,revision,attempt])
   const current = focused && active && image?.id === mediaId && image.revision === revision ? image : undefined
-  if (current && !current.uri) return fallback ?? <T tone="small" muted>{t('Fotografija nije dostupna.')}</T>
+  if (current && !current.uri) {
+    if (fallback != null) return fallback
+    // A failed download must not collapse the frame and clip its remove
+    // control. Small previews use an accessible icon instead of cut-off text.
+    const width = StyleSheet.flatten(style)?.width
+    const small = typeof width==='number' && width<100
+    const message=t('Fotografija nije dostupna.')
+    return <View style={[styles.placeholder,style]} accessible={small}
+      accessibilityLabel={small ? label+'. '+message : undefined}>
+      {small ? <ImageIcon color={color.secondary} size={18}/> :
+        <T tone="small" muted style={{textAlign:'center'}}>{message}</T>}
+      {retryDownload && <IconButton icon={ArrowsClockwiseIcon} label={t('Pokušajte ponovo')+', '+label}
+        ink={color.green} plain onPress={()=>{show(undefined);reload(n=>n+1)}} />}
+    </View>
+  }
   if (!current?.uri) {
     return <View style={[styles.placeholder,style]}>
       {fallback ?? <ActivityIndicator color={color.green} />}
     </View>
   }
   return <Image source={{ uri: current.uri }} style={style} accessible accessibilityLabel={label}
-    cachePolicy="none" contentFit={fit} recyclingKey={current.uri} onError={() => show({id:mediaId,revision})} />
+    cachePolicy="none" contentFit={fit} recyclingKey={current.uri}
+    onError={() => show(value=>value===current ? {id:mediaId,revision} : value)} />
 }
 
 const settings: RecordingOptions = {

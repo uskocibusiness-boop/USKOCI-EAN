@@ -407,6 +407,58 @@ test('a saved route with a lost receipt unlocks its question on reopen without r
     page.close()
   }
 })
+test('a photo receipt requires both ordered lists on the exact next private draft, even after removing all photos',async()=>{
+  for (const change of ['same','add','empty','version','order','selected-order','hidden','partial','missing','chat','invalid','stage','market']) {
+    const app=fixture()
+    const draft=app.record({...previous,role:'NEED'})
+    const mediaIds=change==='empty'?[]:['first','second','third']
+    const publicMediaIds=change==='empty'||change==='add'?[]:change==='invalid'?['other']:['first','third']
+    const book=app.entries.scope('user','NEED')
+    const op={kind:'change',draftId:draft.id,op:'drafts.photos',requestId:'gallery',
+      body:{id:draft.id,version:draft.version,mediaIds,publicMediaIds}} as const
+    await book.begin(op)
+    draft.stage=change==='stage'?'ASK':'READY'
+    draft.version+=change==='version'?2:1
+    draft.mediaIds=[...mediaIds]
+    draft.publicMediaIds=[...publicMediaIds]
+    if (change==='order') draft.mediaIds.reverse()
+    if (change==='selected-order') draft.publicMediaIds.reverse()
+    if (change==='hidden') draft.publicMediaIds=[]
+    if (change==='partial') draft.mediaIds.pop()
+    if (change==='missing') delete draft.publicMediaIds
+    if (change==='chat') {draft.mediaIds=[];draft.turns[0]!.chatMediaIds=mediaIds}
+    if (change==='market') draft.market='BA'
+    const page=await app.open('NEED',draft.id)
+    const accepted=['same','add','empty'].includes(change)
+    assert.equal(page.snapshot().unreceived,!accepted,change)
+    assert.deepEqual(page.snapshot().pending,accepted?undefined:op,change)
+    assert.deepEqual((await book.load(draft.id))?.operation,accepted?undefined:op,change)
+    assert.deepEqual([app.reads,app.sent,app.commits],[[draft.id],[],[]])
+    page.close()
+  }
+})
+test('checking an interrupted gallery update reads before replaying and does not perform a second write',async()=>{
+  const app=fixture()
+  const draft=app.record({...previous,role:'NEED'})
+  draft.stage='READY'
+  const page=await app.open('NEED',draft.id)
+  app.io.commit=async op=>{
+    app.commits.push(op)
+    // New object, just like the response to the subsequent drafts.get.
+    const updated={...draft,version:draft.version+1,mediaIds:['one'],publicMediaIds:[]}
+    app.io.get=async id=>{app.reads.push(id);return updated}
+    throw fail('NETWORK',true)
+  }
+  await page.mutate('drafts.photos',{mediaIds:['one'],publicMediaIds:[]})
+  assert.ok(page.snapshot().issue)
+  assert.equal(page.snapshot().unreceived,false)
+  assert.equal(app.reads.length,1)
+  await page.retry()
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(page.snapshot().issue,undefined)
+  assert.deepEqual([app.reads,app.commits.length,app.sent],[[draft.id,draft.id],1,[]])
+  page.close()
+})
 test('a watch-only turn from another device never becomes eligible for resubmission',async()=>{
   const app=fixture()
   const draft=app.record(previous,'SENT')
