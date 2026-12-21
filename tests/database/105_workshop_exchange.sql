@@ -36,6 +36,7 @@ begin
   work_facts:='{"title":"Podešavanje kočnica bicikla","description":"Treba podesiti obe kočnice na biciklu.",
     "people":1,"priceMode":"OFFERS","schedule":{"kind":"FLEXIBLE"}}';
   plan:=jsonb_build_object('parentId',base_id,'label','Podešavanje kočnica bicikla',
+    'proposedAt',(select version from private.catalog_state where singleton),
     'path','[{"kind":"SERVICE","label":"Podešavanje kočnica bicikla"}]'::jsonb,'modes',jsonb_build_array('REMOTE'));
   foreach requested in array array[
       '{"required":true,"localExchange":{"countryCode":"RS","city":"Нови Сад"}}'::jsonb,parcel_option] loop

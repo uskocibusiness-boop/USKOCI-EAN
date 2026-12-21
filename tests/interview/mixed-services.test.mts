@@ -148,17 +148,13 @@ test('all named areas and radius coverage come exclusively from the structured m
   await assert.rejects(respond({...job,territoryIds:['fake']},input))
 })
 
-test('the skill description only guides Gemini, the selected reference alone binds the plan',async()=>{
+test('the selected reference alone binds the plan, no extra classifier field is accepted',async()=>{
   for (const role of ['NEED','WORKER'] as const) {
-    const old=role==='NEED'?task:job
-    const first=await respond({...old,services:[{
-      work:'Pripremam neravne zidove',ref:plaster,path:[],modes:site,
-      ...(role==='WORKER'?{capacity:'PRIVATE'}:{}),
-    }]},{role})
+    const proposal={ref:plaster,path:[],modes:site,...role==='WORKER'?{capacity:'PRIVATE'}:{}}
+    const data=role==='NEED'?task:job
+    const first=await respond({...data,services:[proposal]},{role})
     assert.equal(first.facts.services[0]?.id,byRef(plaster).id)
-    assert.ok(!JSON.stringify(first.facts).includes('Pripremam neravne zidove'))
-    assert.ok(!('work' in first.facts.services[0]!))
-    const update=modelRequest({...base,role,facts:first.facts}).request
-    assert.ok(!JSON.stringify(update).includes('Pripremam neravne zidove'))
+    await assert.rejects(respond({...data,services:[{...proposal,work:'Pripremam neravne zidove'}]},{role}),
+      /INVALID_MODEL_RESPONSE/)
   }
 })

@@ -1,4 +1,5 @@
 import type { createEntries, Fields, Input, Journal, Mutation } from './entries.ts'
+import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute } from './point-flow.ts'
@@ -11,7 +12,11 @@ type Receipt = {id:string;dispatchPending?:boolean}
 type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
 type IO = Transport & {
   uuid:()=>string
-  commit:(op:Change)=>Promise<Receipt>
+  commit:(op:Change,token?:string)=>Promise<Receipt>
+  service?:{
+    sessionId:string
+    refresh:(request:{operation:'refreshService';draftId:string;version:number;requestId:string},token:string)=>Promise<{state:'CURRENT'}>
+  }
   dispatch?:MatchSignal
   invalidate:(all:boolean)=>void
 }
@@ -45,6 +50,7 @@ const failedCode = (code?:string) =>
 // The controller owns the input and its receipt together. A button, a focus
 // event and a timer cannot each start work from the same stale render.
 export function createDraftController(userId:string, role:Role, existing:string|undefined, book:Scope, io:IO) {
+  const publication = role==='NEED'?'tasks.publish':'work.accept'
   let id = existing || ''
   let serverId = existing
   let state = initial
@@ -184,8 +190,55 @@ export function createDraftController(userId:string, role:Role, existing:string|
       set({issue})
     }
   }
+  async function commitChange(op:Change) {
+    try { return await io.commit(op) }
+    catch (error) {
+      // SQL rejected this exact publication before it took effect. Never
+      // infer that from a timeout, or send a conversational turn to repair it.
+      const {service}=io
+      const draft=state.draft
+      if (!fault(error) || error.uncertain!==false || error.code!=='SERVICE_REFRESH' || !service ||
+          op.op!==publication || op.draftId!==id || op.body.draftId!==id ||
+          draft?.stage!=='READY' || draft.id!==id || draft.version!==op.body.version) throw error
+      const token = async () => {
+        if (!active()) throw io.failure('INTERVIEW_DRAFT',true)
+        const current=await io.session()
+        if (!active() || !await book.begin(op,true) || !active()) throw io.failure('INTERVIEW_DRAFT',true)
+        if (!current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==service.sessionId)
+          throw io.failure('SESSION_EXPIRED')
+        return current.access_token
+      }
+      const result=await service.refresh({operation:'refreshService',draftId:id,version:draft.version,
+        requestId:op.requestId},await token())
+      if (result?.state!=='CURRENT') throw io.failure('NETWORK',true)
+      // No recursion. Preserve the entire approved body, including capacity
+      // and the profile revision. The journal stays open across both calls.
+      return io.commit(op,await token())
+    }
+  }
   async function change(op:Change, check:boolean) {
     let dispatchId:string|null|undefined
+    // A competing confirmation may return STALE or NOT_READY before we
+    // learn that it published the draft. Keep the editor and journal locked
+    // until we can distinguish that case from a newer editable revision.
+    async function publicationStatus(rejected?:{code:string}) {
+      const current=await refresh()
+      if (current.stage==='PUBLISHED') {
+        if (!current.resultId) throw io.failure('INTERVIEW_DRAFT')
+        return current.resultId
+      }
+      const version=op.body.version
+      if (typeof version!=='number' || current.version<version || rejected?.code==='ALREADY_PUBLISHED')
+        throw io.failure('INTERVIEW_DRAFT')
+      if (!rejected && current.stage==='READY' && current.version===version) {
+        set({unreceived:true})
+        return
+      }
+      // An approval cannot be replayed against a different preview. Keep
+      // any text, but do not transfer a field or private photos to it.
+      if (current.version!==version) restore({text:state.text})
+      if (await settle(op,input())) set({issue:rejected ?? io.failure(current.stage==='READY'?'STALE':'NOT_READY')})
+    }
     async function reread(rejected=false) {
       const current=await refresh()
       // Keep the caption after an unrelated edit. Only the exact route can
@@ -195,27 +248,31 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return current
     }
     if (check) {
-      // A failed read is not evidence that publishing failed. Keep checking
-      // the original draft until its outcome is known before offering replay.
-      const current = op.op==='tasks.publish' ? await refresh() : await reread().catch(()=>undefined)
-      if (op.op==='tasks.publish' && current?.stage==='PUBLISHED' && !current.resultId) throw io.failure('INTERVIEW_DRAFT')
-      const published=publishes(op.op) && current?.stage==='PUBLISHED' && !!current.resultId
-      if (!published && !acknowledgedRoute(current,op) && !acknowledgedPhotos(current,op)) {
-        set({unreceived:true})
-        return
+      if (publishes(op.op)) {
+        dispatchId=await publicationStatus()
+        if (!dispatchId) return
+      } else {
+        const current=await reread().catch(()=>undefined)
+        if (!acknowledgedRoute(current,op) && !acknowledgedPhotos(current,op)) {
+          set({unreceived:true})
+          return
+        }
       }
-      // Only reconcile an outstanding publication. An ordinary drafts.get
-      // after navigation has no pending operation and never sends this hint.
-      if (published) dispatchId=current.resultId
     } else {
       if (!active()) throw io.failure('INTERVIEW_DRAFT')
       let result:Receipt
-      try { result = await io.commit(op) }
+      try { result = await commitChange(op) }
       catch (error) {
         if (!fault(error) || error.uncertain!==false) throw error
-        if (await settle(op,input())) set({issue:error})
-        if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await reread(true).catch(()=>{})
-        return
+        if (op.op===publication && ['STALE','NOT_READY','ALREADY_PUBLISHED'].includes(error.code)) {
+          const published=await publicationStatus(error)
+          if (!published) return
+          result={id:published}
+        } else {
+          if (await settle(op,input())) set({issue:error})
+          if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await reread(true).catch(()=>{})
+          return
+        }
       }
       if (!result?.id) throw io.failure('NETWORK',true)
       if (result.dispatchPending===true) dispatchId=result.id
@@ -298,7 +355,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     catch (error) {
       if (state.pending?.kind==='interview') {
         set({issue:fault(error) && error.code==='INTERVIEW_STORAGE' ? error : io.failure('INTERVIEW_UNKNOWN',true)})
-      } else if (state.pending) set({issue:error,unreceived:state.pending.op!=='drafts.photos' && state.pending.op!=='tasks.publish'})
+      } else if (state.pending) set({issue:error,unreceived:state.pending.op!=='drafts.photos' && !publishes(state.pending.op)})
       else set({issue:error,loadFailed:true})
     } finally {
       running = false
@@ -406,7 +463,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   function mutate(op:Mutation,params:Record<string,unknown>={}) {
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
-        (op==='tasks.publish' && state.published)) return
+        (publishes(op) && state.published)) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
       if (role!=='NEED' || op!=='drafts.points') await flush()

@@ -114,6 +114,15 @@ export function storedService(index: Index, service:ServicePlan): ServicePlan {
   }
   requireValue(service.parentId && service.path)
   const resolved = resolvePath(index,service.parentId,service.path,service.modes)
-  requireValue(resolved)
-  return {...resolved,...(service.capacity?{capacity:service.capacity}:{}),...(service.handoff?{handoff:service.handoff}:{})}
+  // Another conversation can have placed the same new name elsewhere.
+  // Preserve the original *unresolved* selection for an edit or removal.
+  // Never infer an ID from this collision. All paths from a new decision
+  // still go through resolvePath and a READY draft must validate fully.
+  if (!resolved && service.path.some(step=>index.names.has(key(step.label))) &&
+      key(service.path.at(-1)!.label)===key(service.label) &&
+      resolvePath({...index,names:new Map()},service.parentId,service.path,service.modes))
+    return {...service,proposedAt:0}
+  requireValue(resolved,'servicePath')
+  return {...resolved,...(!resolved.id && {proposedAt:service.proposedAt ?? 0}),
+    ...(service.capacity?{capacity:service.capacity}:{}),...(service.handoff?{handoff:service.handoff}:{})}
 }

@@ -39,6 +39,7 @@ declare
   dance_parent uuid:='a1300000-0000-4000-8000-000000000185';
   parent_plan jsonb:=jsonb_build_object('id',dance_parent,'label','Časovi plesa','modes',array['ON_SITE']);
   latin jsonb:=jsonb_build_object('id',null,'label','Časovi latino plesa','modes',array['ON_SITE'],
+    'proposedAt',(select version from private.catalog_state where singleton),
     'parentId',dance_parent,'path','[{"kind":"SERVICE","label":"Časovi latino plesa"}]'::jsonb);
   sibling jsonb:=jsonb_build_object('id',null,'label','Časovi standardnih plesova','modes',array['ON_SITE'],
     'parentId',dance_parent,'path','[{"kind":"SERVICE","label":"Časovi standardnih plesova"}]'::jsonb);
@@ -81,12 +82,13 @@ begin
     and (select count(*)=1 from private.service_names where name_key=private.service_key(latin->>'label'))
     and (select version=version_before+1 from private.catalog_state where singleton),
     'the same task and profile proposal share a single stable child and catalogue revision');
-  latin:=(latin-array['path','parentId'])||jsonb_build_object('id',child);
+  latin:=(latin-array['path','parentId','proposedAt'])||jsonb_build_object('id',child);
   perform pg_temp.dance_profile(combined,jsonb_build_array(parent_plan,latin));
   perform pg_temp.dance_profile(excluding,jsonb_build_array(parent_plan),excluded=>array[child]);
   again:=pg_temp.dance_task(pg_temp.person('Zoran'),latin);
   general_task:=pg_temp.dance_task(pg_temp.person('Dara'),parent_plan);
-  other:=pg_temp.dance_task(pg_temp.person('Marko'),sibling);
+  other:=pg_temp.dance_task(pg_temp.person('Marko'),sibling||jsonb_build_object(
+    'proposedAt',(select version from private.catalog_state where singleton)));
   select service_id into strict other_child from private.jobs where id=other;
   perform pg_temp.expect((select service_id=child from private.jobs where id=again)
     and child<>other_child and private.service_matches(child,dance_parent,'ON_SITE')

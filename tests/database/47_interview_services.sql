@@ -62,6 +62,7 @@ begin
     worker:=pg_temp.person('Marko');
     title:=case when profile_first then 'Popravka dronova' else 'Popravka mikroskopa' end;
     plan:=jsonb_build_object('id',null,'label',title,'modes','["ON_SITE"]'::jsonb,
+      'proposedAt',(select version from private.catalog_state where singleton),
       'parentId','a1300000-0000-4000-8000-000000000188',
       'path',jsonb_build_array(jsonb_build_object('kind','SERVICE','label',title)));
     select count(*) into prior from private.service_names where name_key=private.service_key(title);

@@ -16,7 +16,7 @@ export type * from './types.ts'
 export { serviceMatches, InterviewCatalog } from './catalog.ts'
 export { validFocus } from './focus.ts'
 
-function metering(raw: unknown): Usage {
+export function metering(raw: unknown): Usage {
   const usage = usageOf(raw)
   if (!usage || !isPlain(raw) || !isPlain(raw.usageMetadata)) throw Error('MISSING_USAGE')
   const cached = raw.usageMetadata.cachedContentTokenCount
@@ -172,6 +172,14 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
       Array.isArray(payload.places) && payload.places.length>0
     const result = decodeTurn(index,input,facts,payload,usage,offerManual)
+    // A later edit to price, timing, location or modes must never certify
+    // an old proposal against a catalogue it was not selected from.
+    for (const row of result.facts.services) {
+      if (row.id || !row.path) continue
+      const prior=facts.services.find(s=>!s.id && s.parentId===row.parentId &&
+        JSON.stringify(s.path)===JSON.stringify(row.path))
+      row.proposedAt=prior ? prior.proposedAt ?? 0 : index.version
+    }
     if (changeSearch && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
     // Only the selected Gemini sentence leaves this function. A discarded

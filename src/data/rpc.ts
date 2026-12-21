@@ -44,8 +44,12 @@ export async function read<T>(op: string, body: Params = {}, signal?: AbortSigna
 
 // Generate a fresh identifier per intention. Retain it on an unclear outcome.
 // The same receipt is safe to replay, including after a response was lost.
-export async function commit<T extends Receipt = Receipt>(op: string, body: Params, requestId = randomUUID()): Promise<T> {
-  const { data, error, status } = await backend().rpc('uskoci_commit', { op, body, request_id: requestId })
+export async function commit<T extends Receipt = Receipt>(
+  op: string, body: Params, requestId = randomUUID(), accessToken?: string,
+): Promise<T> {
+  const request = backend().rpc('uskoci_commit', { op, body, request_id: requestId })
+  if (accessToken) request.setHeader('Authorization','Bearer '+accessToken)
+  const { data, error, status } = await request
   if (error) reject(error, status)
   return data as T
 }

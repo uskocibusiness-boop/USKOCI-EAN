@@ -32,7 +32,8 @@ begin
   insert into private.offers(user_id,service_id,mode,capacity) values(both_ids,skim,'ON_SITE','PRIVATE');
   update private.work_profiles set excluded=array[skim] where user_id=omit;
   standard:=pg_temp.task(owner_id);
-  task:=pg_temp.task(owner_id,1,jsonb_build_object('services',jsonb_build_array(offer)));
+  task:=pg_temp.task(owner_id,1,jsonb_build_object('services',jsonb_build_array(offer||jsonb_build_object(
+    'proposedAt',(select version from private.catalog_state where singleton)))));
   select service_id into child from private.jobs where id=task;
   perform pg_temp.expect(child<>skim and private.resolve_service(offer)=child and
      private.service_matches(child,parent,'ON_SITE') and private.service_matches(child,skim,'ON_SITE')

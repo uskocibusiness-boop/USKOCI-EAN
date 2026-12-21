@@ -7,6 +7,7 @@ import { useAccount } from '@/auth/account'
 import { backend } from '@/data/client'
 import { invoke } from '@/data/edge'
 import { commit, Failure, read } from '@/data/rpc'
+import { sessionIdentity } from '@/data/session-identity'
 import { createDraftController } from './controller'
 import { invalidateInterview } from './home-resume'
 import { interviewJournal } from './journal'
@@ -15,7 +16,8 @@ import type { Draft, Outcome, Role } from './models'
 export type { Mutation } from './entries'
 
 export function useDraftSession(role:Role, existing?:string) {
-  const { account:{userId} } = useAccount()
+  const { account:{userId},session } = useAccount()
+  const sessionId = useMemo(()=>sessionIdentity(session)?.sessionId,[session])
   const query = useQueryClient()
   const active = useIsFocused()
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
@@ -29,12 +31,13 @@ export function useDraftSession(role:Role, existing?:string) {
     send:(packet,token)=>invoke<Outcome>('interview',packet,token),
     status:requestId=>read<Outcome>('drafts.turn',{requestId}),
     get:id=>read<Draft>('drafts.get',{id}),
-    commit:op=>commit(op.op,op.body,op.requestId),
+    commit:(op,token)=>commit(op.op,op.body,op.requestId,token),
+    service:sessionId ? {sessionId,refresh:(request,token)=>invoke<{state:'CURRENT'}>('interview',request,token)} : undefined,
     dispatch:(taskId,token,signal)=>backend().functions.invoke('match-dispatch',{
       body:{taskId},headers:{Authorization:'Bearer '+token},signal,
     }),
     invalidate:all=>invalidateInterview(query,role,all),
-  }),[userId,role,existing,query])
+  }),[userId,role,existing,query,sessionId])
   const state = useSyncExternalStore(controller.subscribe,controller.snapshot)
   const {progress,pending,issue,unreceived,delayMs,loadFailed} = state
   useEffect(controller.mount,[controller])

@@ -7,6 +7,8 @@ import { GeoFault } from '../_shared/places/geo-provider.ts'
 import { generationWindow, hostedProject, ModelTimeout, modelTransport } from '../_shared/interview/transport.ts'
 import { loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
+import { refreshServices } from '../_shared/interview/refresh-services.ts'
+
 const cache = new InterviewCatalog()
 type Turn = InterviewInput & {
   state: string
@@ -24,6 +26,22 @@ Deno.serve(async req => {
     const retryUntil = received + 48_000
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
+    if (data.operation==='refreshService') {
+      if (Object.keys(data).some(k=>!['operation','requestId','draftId','version'].includes(k)) ||
+          typeof requestId!=='string' || !uuidPattern.test(requestId) ||
+          typeof draftId!=='string' || !uuidPattern.test(draftId) ||
+          typeof version!=='number' || !Number.isSafeInteger(version) || version<1 || version>2_000_000)
+        throw new PublicFault('INVALID_INPUT')
+      const session=await verifiedSession(req)
+      const refresh=await refreshServices(cache,(phase,extra)=>privilegedRpc('uskoci_interview_step',{
+        ...session,step:phase,args:{draftId,requestId,version,...extra},
+      },req.signal),reserve=>hostedProject(Deno.env.get('SUPABASE_URL'))
+        ? modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve)
+        : undefined)
+      if (refresh==='CURRENT') return json({state:refresh})
+      if (refresh==='CLARIFY') throw new PublicFault('SERVICE_CLARIFY',409)
+      throw new PublicFault('SERVICE_REFRESH',409)
+    }
     const chatMediaIds = data.chatMediaIds === undefined ? [] : data.chatMediaIds
     if (!Array.isArray(chatMediaIds) || chatMediaIds.length > 6 ||
         !chatMediaIds.every(photoId) || (role !== 'NEED' && data.chatMediaIds !== undefined) ||

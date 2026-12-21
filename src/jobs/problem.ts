@@ -31,6 +31,8 @@ export function issue(error: unknown, t: Translator, language: Language) {
     case 'INTERVIEW_INTERRUPTED': return t('Odgovor nije mogao da se sačuva. Možete ponovo poslati poruku.')
     case 'PROFILE_CHANGED': return t('U međuvremenu ste izmenili radni profil. Otvorite najnoviju verziju pre izmene.')
     case 'TIME_EXPIRED': return t('Izabrano vreme je prošlo. Unesite novi termin.')
+    case 'SERVICE_REFRESH': return t('Promena nije sačuvana. Pokušajte ponovo.')
+    case 'SERVICE_CLARIFY':
     case 'NOT_READY': return t('Dopunite podatke u razgovoru i ponovo pregledajte predlog.')
     case 'INVALID_MEDIA': return t('Prilog više nije dostupan. Dodajte ga ponovo.')
     case 'ALREADY_PUBLISHED': return t('Ovaj predlog je već potvrđen.')

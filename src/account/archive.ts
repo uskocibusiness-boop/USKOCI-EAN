@@ -1,3 +1,5 @@
+import { sessionIdentity } from '../data/session-identity.ts'
+
 export type ExportPage = { rows: { kind: string; data: unknown }[]; next: number | null }
 export type ExportFile = {
   write: (bytes: Uint8Array) => Promise<void>
@@ -12,15 +14,8 @@ export type ExportScope = { owner: string; sessionId: string; until: number }
 // A local hint can only narrow retries. The RPC remains the authority on
 // ownership, the authenticated session and the lifetime of each snapshot.
 export function exportScope(session: { user:{id:string}; access_token:string } | null, now=Date.now()): ExportScope | undefined {
-  if (!session) return
-  try {
-    const payload = session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
-    const { sub, session_id, exp } = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length/4)*4,'=')))
-    if (sub !== session.user.id || typeof session_id !== 'string' ||
-        !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(session_id) ||
-        !Number.isSafeInteger(exp) || exp*1000<=now) return
-    return { owner:sub, sessionId:session_id, until:Math.min(exp*1000,now+7*24*3600_000) }
-  } catch { return }
+  const current = sessionIdentity(session,now)
+  if (current) return { owner:current.owner, sessionId:current.sessionId, until:Math.min(current.expiresAt,now+7*24*3600_000) }
 }
 
 export function sameExportSession(a:ExportScope, b?:ExportScope) {
