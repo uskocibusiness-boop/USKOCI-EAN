@@ -119,6 +119,8 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
   for (const prop of ['time','payment','duration']) assert.ok(!('quote' in schema.properties[prop].properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
+  assert.ok(work.required.includes('places'))
+  assert.deepEqual(work.properties.places.items,{type:'string'})
   assert.equal(work.properties.services.items.properties.modes.maxItems,2)
   assert.equal(work.properties.services.maxItems,undefined)
 })

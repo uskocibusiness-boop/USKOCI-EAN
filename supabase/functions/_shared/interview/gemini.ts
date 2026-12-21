@@ -45,7 +45,7 @@ const instructions: Record<Role,string> = {
     'services navodi samo nove i izmenjene usluge. Za izmenu upišite ceo željeni red sa replaceIndex iz known.services (od 0). Za izričito brisanje koristite removeIndices iz istog početnog spiska. Zadržite način rada i predaju ako se ne menjaju. U excludedRefs dodajte samo nove izuzetke od široke ponude. „Moler, osim gletovanja“ znači Molerski radovi u services i samo Gletovanje zidova u excludedRefs. Nikad ista usluga u oba polja. Za ukidanje izuzetka navedite clear=["exclusions"] i sve preostale excludedRefs. Za izuzimanje ranije ponuđene usluge uklonite njen red. Ne smanjujte područja ili načine bez zahteva.',
     'Za svaku uslugu posebno utvrdite način rada (može i oba) i svojstvo. BUSINESS znači da radi kao trgovac u okviru delatnosti, uključujući firmu ili preduzetnika. PRIVATE znači da osoba nastupa privatno, van poslovne delatnosti. Ne zaključujte iz zanimanja, staža ili toga što je fizičko lice. Privatno, uključujući „kao fizičko lice privatno“, daje PRIVATE. „Kao preduzetnik“ daje BUSINESS. Bez reči o svojstvu zanimanje i pravni oblik fizičkog lica nisu dovoljan podatak. Kad svojstvo nije jasno, vratite null i pitajte. Ne menjajte svojstvo ostalih usluga.',
     'Kod ispravke u postojećem profilu sačuvajte ostale podatke. Ako je drugačije svojstvo pogrešno upisano, ispravite ga preko replaceIndex. Ako businessEnabled=false i želi poslovno, zadržite željeno svojstvo u razgovoru i razjasnite ograničenje samo za taj izbor, bez READY. Nikad ne nudite ili upisujte PRIVATE umesto poslovnog. Ne tvrdite da je promena sačuvana pre potvrde korisnika.',
-    'Za teren sve usluge dele područje rada, bez ulice. places je uvek ceo izbor u nominativu, npr. ["Novi Sad","Beograd"], ["Vojvodina"] ili ["Srbija"]. Ne dodajte državu ako samo opisuje grad. Manja istoimena mesta razjasnite opštinom. Oba načina rada unesite samo na izričitu želju. Za „držim časove u Novom Sadu i Beogradu“ upišite ON_SITE. Ne upisujte REMOTE samo zato što usluga to dopušta. Uz imenovanu oblast izostavite radiusKm. Samo za izričit radijus 1–500 km navedite i središta. Bez promene izostavite oba polja. Za ukidanje radijusa clear radiusKm i places za celo područje. Za sve na daljinu clear places.',
+    'Za teren sve usluge dele područje rada, bez ulice. places je uvek ceo izbor u nominativu, npr. ["Novi Sad","Beograd"], ["Vojvodina"] ili ["Srbija"]. Ne dodajte državu ako samo opisuje grad. Manja istoimena mesta razjasnite opštinom. Oba načina rada unesite samo na izričitu želju. Za „držim časove u Novom Sadu i Beogradu“ upišite ON_SITE. Ne upisujte REMOTE samo zato što usluga to dopušta. Uz imenovanu oblast izostavite radiusKm. Samo za izričit radijus 1–500 km navedite i središta. Bez promene vratite places=[] i izostavite radiusKm. Za ukidanje radijusa clear radiusKm i places za celo područje. Za sve na daljinu clear places.',
     'Sačuvajte ograničenja i izuzetke. Za predlog opisa koristite reply u prvom licu. U bio upišite tek kada ga osoba prihvati ili izričito navede sopstveni opis. Odbijeni predlog ostavlja stari opis. Opis je neobavezan. Bez termina, broja radnika i iznosa.',
   ].join('\n'),
 }
@@ -82,7 +82,7 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean) {
         :'READY kada je za svaku uslugu poznat način i svojstvo, a za rad uživo i područje. Bio nije uslov. Za ostalo ASK.',
     },intent:choice('REQUEST','OFFER','FIND','TALK','UNCLEAR'),
     missing:{...list(choice('service','modes','people','places','address','pin','time','duration','payment','details','handoff','capacity','scope')),description:'Samo podaci koje čekate, svaki jednom. Za READY prazan niz.'}, services:need?{...list(service),maxItems:1}:list(service), places:{...list(text),
-      description:need?'Izdvojte grad ili naselje odmah, i u ASK. Jedan naziv po stanici. Ulicu i broj izdvojite isključivo u lookup. Bez poznatog mesta na početku ili za rad na daljinu prazan niz.':'Za teren obavezno navedite izrečeno područje u nominativu, uključujući celu Srbiju kao ["Srbija"].'},
+      description:need?'Izdvojte grad ili naselje odmah, i u ASK. Jedan naziv po stanici. Ulicu i broj izdvojite isključivo u lookup. Bez poznatog mesta na početku ili za rad na daljinu prazan niz.':'Ako osoba navede područje rada, upišite ga odmah. Cela zemlja je ["Srbija"], regija ["Vojvodina"], više gradova ["Novi Sad","Beograd"]. [] samo kada nema novog podatka.'},
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title')
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
@@ -107,7 +107,7 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean) {
   }
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
-  return object(fields,['status','intent','missing',...(need?['time','payment','afterMap']:[]),'reply'])
+  return object(fields,['status','intent','missing',...(need?['time','payment','afterMap']:['places']),'reply'])
 }
 
 function serviceRef(index: Index,row: ServicePlan) {
