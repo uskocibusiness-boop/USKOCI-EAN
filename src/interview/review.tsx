@@ -138,7 +138,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       </T>}
       {activating && <CapacityDeclaration services={a.services}/>}
       {changeTime && !session.issue && <Notice kind="warning" text={t('Izabrano vreme je prošlo. Unesite novi termin.')} />}
-      <Notice text={issue(session.issue,t,language)} />
+      <Notice text={issue(session.issue,t,language,session.pending?.kind)} />
       {session.pending && (session.issue || session.unreceived) ? <Button onPress={() => void session.retry()}
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}

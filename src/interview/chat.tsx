@@ -135,7 +135,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const error = code==='MODEL_TIMEOUT' ? t('Odgovor nije stigao. Možete ponovo poslati poruku.') :
     code==='INTERVIEW_POINT_STORAGE' ? t('Mesto nije sačuvano. Potvrdite ga ponovo.') :
     staleInput ? t('Nacrt je izmenjen. Kopirajte poruku pre osvežavanja.') :
-    code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') : issue(session.issue,t,language)
+    code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') : issue(session.issue,t,language,pending?.kind)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
@@ -391,7 +391,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
-            </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
+            </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Bez odgovora')}</T>}
             {d && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}

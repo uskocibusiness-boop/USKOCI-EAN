@@ -1,11 +1,18 @@
 import { explain } from '../data/errors'
 import type { Language } from '../region'
 import type { Translator } from '../i18n'
+import type { Journal } from '../interview/entries'
 import { reasonText } from '../../supabase/functions/_shared/moderation/messages.ts'
 
-export function issue(error: unknown, t: Translator, language: Language) {
+export function issue(error: unknown, t: Translator, language: Language, pending?: Journal['kind']) {
   if (error == null) return
   const code = String(typeof error === 'object' && 'code' in error ? error.code : '')
+  // An outstanding journal entry can still have a successful receipt.
+  // A local write failure here cannot tell us that nothing was sent.
+  if (pending && code==='INTERVIEW_STORAGE') return t('Nismo uspeli da sačuvamo potvrdu na ovom uređaju.')
+  if (pending && (!code || code==='NETWORK' || code==='INTERVIEW_UNKNOWN' || code==='INTERVIEW_INTERRUPTED')) {
+    return pending==='change' ? t('Još ne znamo da li je promena sačuvana.') : t('Još ne znamo da li je poruka obrađena.')
+  }
   if (code.startsWith('PUBLIC_')) {
     return reasonText(language,code.substring(7) as Parameters<typeof reasonText>[1]) || t('Proverite tekst pre objave.')
   }
@@ -16,19 +23,21 @@ export function issue(error: unknown, t: Translator, language: Language) {
     case 'REQUEST_PENDING': return t('Proverite da li je prethodna poruka sačuvana.')
     case 'MESSAGE_SIZE': return t('Skratite poruku ili pošaljite manje slika odjednom.')
     case 'MODEL_BUDGET': return t('Dostignut je limit za razgovore. Pokušajte kasnije.')
-    case 'INTERVIEW_UNKNOWN': return t('Još nema potvrde da je poruka stigla.')
+    case 'INTERVIEW_UNKNOWN': return t('Još ne znamo da li je poruka obrađena.')
     case 'INTERVIEW_STORAGE': return t('Poruka nije poslata. Nismo mogli da sačuvamo unos na ovom uređaju.')
     case 'INTERVIEW_DRAFT': return t('Ne možemo da učitamo sačuvani unos. Pokušajte ponovo.')
     case 'CONTENT_REVIEW': return t('Proverite sadržaj poruke pre ponovnog slanja.')
-    case 'INVALID_COVERAGE': return t('Područje rada nije prepoznato. Proverite naziv grada ili oblasti.')
+    case 'INVALID_COVERAGE': return t('Pomoćnik nije prepoznao područje rada. Možete ponovo poslati poruku.')
     case 'MODEL_UNAVAILABLE': return t('Pomoćnik trenutno nije dostupan. Pokušajte malo kasnije.')
+    // These fields belong to the assistant's output. Only an explicit
+    // request to clarify a service or an unready draft calls for more input.
     case 'INVALID_MODEL_RESPONSE':
     case 'INVALID_REPLY':
     case 'PRIVATE_REPLY':
     case 'INCOMPLETE_FIELDS':
     case 'CONFLICTING_STATUS':
-    case 'INCOMPLETE_RESPONSE':
-    case 'INTERVIEW_INTERRUPTED': return t('Odgovor nije mogao da se sačuva. Možete ponovo poslati poruku.')
+    case 'INCOMPLETE_RESPONSE': return t('Pomoćnik nije uspeo da pripremi odgovor. Možete ponovo poslati poruku.')
+    case 'INTERVIEW_INTERRUPTED': return t('Obrada poruke je prekinuta. Možete je ponovo poslati.')
     case 'PROFILE_CHANGED': return t('U međuvremenu ste izmenili radni profil. Otvorite najnoviju verziju pre izmene.')
     case 'TIME_EXPIRED': return t('Izabrano vreme je prošlo. Unesite novi termin.')
     case 'SERVICE_REFRESH': return t('Promena nije sačuvana. Pokušajte ponovo.')

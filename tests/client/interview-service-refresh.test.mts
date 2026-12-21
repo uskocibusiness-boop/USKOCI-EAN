@@ -4,6 +4,7 @@ import test from 'node:test'
 import { PostgrestClient } from '@supabase/postgrest-js'
 import ts from 'typescript'
 import * as account from '../../src/data/account-action.ts'
+import * as errors from '../../src/data/errors.ts'
 import * as message from '../../src/data/message-send.ts'
 import * as identity from '../../src/data/session-identity.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
@@ -25,8 +26,11 @@ function loader(file:string) {
 const rpcModule=loader('data/rpc.ts')
 const edgeModule=loader('data/edge.ts')
 const sessionModule=loader('interview/session.ts')
-const {issue}=loader('jobs/problem.ts')({'../data/errors':{},'../../supabase/functions/_shared/moderation/messages.ts':{}}) as
-  {issue:(error:unknown,t:(key:string)=>string,language:string)=>string}
+const {issue}=loader('jobs/problem.ts')({'../data/errors':errors,'../../supabase/functions/_shared/moderation/messages.ts':{}}) as
+  typeof import('../../src/jobs/problem.ts')
+function notice(state:ReturnType<ReturnType<typeof createDraftController>['snapshot']>) {
+  return issue(state.issue,key=>key,'sr-Latn',state.pending?.kind)
+}
 const first='00000000-0000-4000-8000-000000000001'
 const next='00000000-0000-4000-8000-000000000002'
 function login(session_id=first,sub='actor',suffix='a',seconds=1200) {
@@ -56,6 +60,7 @@ async function open(role:Role='NEED') {
     current:login() as ReturnType<typeof login>|null,
     authReads:0,
     remote:():Response|Promise<Response>=>reply(200,draft),
+    status:():Response=>{throw Error('Unexpected receipt read')},
     write:(index:number)=>index===1?rejected():ok(),
     refresh:async()=>({data:{state:'CURRENT'},error:null} as {data:unknown;error:unknown}),
   }
@@ -63,6 +68,10 @@ async function open(role:Role='NEED') {
     const payload=JSON.parse(String(init?.body))
     calls.push(payload.op)
     if (payload.op==='drafts.get') return config.remote()
+    if (payload.op==='drafts.turn') {
+      assert.equal(payload.body.requestId,'local-1')
+      return config.status()
+    }
     const auth=new Headers(init?.headers).get('Authorization')
     pinned.push(auth===null?false:auth==='Bearer '+config.current?.access_token)
     return config.write(writes.push(payload))
@@ -151,9 +160,11 @@ for (const role of ['NEED','WORKER'] as const) {
     app.config.write=n=>n===1?rejected():rejected('SERVICE_REFRESH',504)
     await app.post()
     assert.equal(app.issue(),'NETWORK')
+    assert.equal(notice(app.page.snapshot()),'Još ne znamo da li je promena sačuvana.')
     assert.equal(app.page.snapshot().unreceived,false)
     app.config.remote=()=>rejected('UNAVAILABLE',499)
     await app.page.retry()
+    assert.equal(notice(app.page.snapshot()),'Još ne znamo da li je promena sačuvana.')
     assert.equal(app.page.snapshot().unreceived,false)
     assert.ok((await app.book.load('draft'))?.operation)
     app.config.remote=()=>reply(200,{...app.draft,stage:'PUBLISHED',version:8,resultId:'result'})
@@ -256,6 +267,73 @@ test('an ordinary approval does not check a service, request a new token or over
     assert.equal(app.page.snapshot().published,'result')
     app.close()
   }
+})
+
+function turn(draft:Draft,state:'DONE'|'FAILED',code?:string) {
+  const done=state==='DONE'
+  return {id:draft.id,state,code,draft:{...draft,version:draft.version+Number(done),
+    turns:[{requestId:'local-1',version:draft.version,text:'Dopuna',state,reply:done?'Odgovor':null,at:''}]}}
+}
+
+test('confirmed model failures restore input without blaming the user, inventing a reply or repeating a turn',async()=>{
+  for (const code of ['INVALID_MODEL_RESPONSE','INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS',
+    'CONFLICTING_STATUS','INCOMPLETE_RESPONSE','INVALID_COVERAGE','untrusted detail']) {
+    const app=await open('WORKER')
+    app.config.refresh=async()=>({data:turn(app.draft,'FAILED',code),error:null})
+    await app.page.send('Dopuna')
+    const state=app.page.snapshot()
+    const status=notice(state)
+    assert.equal(status,code==='INVALID_COVERAGE' ? 'Pomoćnik nije prepoznao područje rada. Možete ponovo poslati poruku.'
+      : code==='untrusted detail' ? 'Obrada poruke je prekinuta. Možete je ponovo poslati.'
+      : 'Pomoćnik nije uspeo da pripremi odgovor. Možete ponovo poslati poruku.')
+    assert.equal(state.text,'Dopuna')
+    assert.equal(state.pending,undefined)
+    assert.equal(state.draft?.turns.at(-1)?.reply,null)
+    assert.equal((await app.book.load('draft'))?.input?.text,'Dopuna')
+    assert.equal(app.page.write('Izmena'),true)
+    assert.deepEqual(app.calls,['drafts.get','interview'])
+    app.close()
+  }
+})
+
+test('an unknown turn offers a receipt check, even when a later read finds no receipt yet',async()=>{
+  const app=await open('WORKER')
+  app.config.refresh=async()=>({data:null,error:{context:reply(504,{})}})
+  app.config.status=()=>reply(504,{})
+  await app.page.send('Dopuna')
+  const state=app.page.snapshot()
+  assert.equal(notice(state),'Još ne znamo da li je poruka obrađena.')
+  assert.equal(state.unreceived,false)
+  assert.equal(state.pending?.kind,'interview')
+  assert.equal(app.page.send('Dopuna'),undefined)
+  app.config.status=()=>reply(200,{state:'UNKNOWN'})
+  await app.page.retry(state)
+  assert.equal(app.page.snapshot().unreceived,true)
+  assert.equal(notice(app.page.snapshot()),notice(state))
+  assert.ok((await app.book.load('draft'))?.operation)
+  app.config.status=()=>reply(200,turn(app.draft,'DONE'))
+  await app.page.checkAgain()
+  assert.equal(notice(app.page.snapshot()),undefined)
+  assert.equal(app.page.snapshot().draft?.turns.at(-1)?.reply,'Odgovor')
+  assert.deepEqual(app.calls,['drafts.get','interview','drafts.turn','drafts.turn','drafts.turn'])
+  app.close()
+})
+
+test('losing a local receipt after sending does not claim that the message was never sent',async()=>{
+  const app=await open('WORKER')
+  const settle=app.book.settle
+  app.book.settle=async()=>{throw Error('local storage')}
+  app.config.refresh=async()=>({data:turn(app.draft,'DONE'),error:null})
+  await app.page.send('Dopuna')
+  assert.equal(notice(app.page.snapshot()),'Nismo uspeli da sačuvamo potvrdu na ovom uređaju.')
+  assert.equal(issue(app.page.snapshot().issue,key=>key,'sr-Latn'),
+    'Poruka nije poslata. Nismo mogli da sačuvamo unos na ovom uređaju.')
+  app.book.settle=settle
+  app.config.status=()=>reply(200,turn(app.draft,'DONE'))
+  await app.page.retry()
+  assert.equal(notice(app.page.snapshot()),undefined)
+  assert.deepEqual(app.calls,['drafts.get','interview','drafts.turn'])
+  app.close()
 })
 
 test('a request for clarification returns to the editable draft without sending a turn',async()=>{
