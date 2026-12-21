@@ -8,6 +8,8 @@ export type NoticeProof = DocumentRef & { termsHash: string; privacyHash: string
 export type DocumentPair = Omit<NoticeProof,'privacySeen'> & { terms: string; privacy: string; notice: string }
 export type ConsentValue = {
   market: MarketCode; name: string; adult: boolean; agreed: boolean; proof?: NoticeProof
+  // Local comparison only. A trial draft is never a LIVE notification proof.
+  previewKey?: string
 }
 
 const hash = (value: unknown): value is string => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value)
@@ -52,16 +54,35 @@ export function sameProof(first?: NoticeProof, second?: NoticeProof) {
     && matchesEdition(first,second) && first.termsHash === second.termsHash && first.privacyHash === second.privacyHash
 }
 
-export function canAccept(policy: MarketPolicy | undefined, language: Language, proof?: NoticeProof) {
-  if (localTrial(policy)) return !proof
+export function canAccept(policy: MarketPolicy | undefined, language: Language, proof?: NoticeProof, previewKey?:string) {
+  if (localTrial(policy)) return !proof && (policy?.id==='RS'
+    ? typeof previewKey==='string' && previewKey.startsWith(language+':') && hash(previewKey.slice(language.length+1))
+    : !previewKey)
   const ref = currentRef(policy,language)
-  return !!ref && !!proof && matchesEdition(ref,proof) && proof.privacySeen === true
+  return !previewKey && !!ref && !!proof && matchesEdition(ref,proof) && proof.privacySeen === true
     && hash(proof.termsHash) && hash(proof.privacyHash)
+}
+
+export const clearChoice = (value:ConsentValue):ConsentValue =>
+  ({...value,agreed:false,proof:undefined,previewKey:undefined})
+
+// Both the checkbox and the continuation action use the current successful
+// read. A previous answer alone must not unlock a replaced or absent pair.
+export function consentState(value:ConsentValue, policy:MarketPolicy|undefined, language:Language,
+  pair?:DocumentPair, previewHash?:string) {
+  const proof=noticeProof(currentRef(policy,language),pair)
+  const previewKey=hash(previewHash)?language+':'+previewHash:undefined
+  const ready=value.market===policy?.id && (localTrial(policy)
+    ? canAccept(policy,language,undefined,previewKey) : sameProof(value.proof,proof))
+  const agreed=ready && value.agreed && value.previewKey===previewKey &&
+    canAccept(policy,language,value.proof,value.previewKey)
+  const reset=!!value.proof && !sameProof(value.proof,proof) || value.agreed && !agreed
+  return {proof,previewKey,ready,agreed,reset}
 }
 
 export function acceptance(value: ConsentValue, language: Language, policy?: MarketPolicy) {
   if (!policy || policy.id !== value.market || !isLanguage(language) || value.adult !== true || value.agreed !== true
-    || !canAccept(policy,language,value.proof)) return
+    || !canAccept(policy,language,value.proof,value.previewKey)) return
   const fields = {
     name:value.name.trim(), market:policy.id, language, adult:true as const, agreed:true as const,
     termsVersion:policy.termsVersion, privacyVersion:policy.privacyVersion,

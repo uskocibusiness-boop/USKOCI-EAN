@@ -13,6 +13,7 @@ export type PendingRegistration = {
   adult: true
   agreed: true
   proof?: NoticeProof
+  previewKey?: string
   at: number
 }
 
@@ -35,7 +36,7 @@ export async function readRegistration(email?: string): Promise<PendingRegistrat
   return data
 }
 
-export function sameDocuments(pending: PendingRegistration, markets: MarketPolicy[]) {
-  return markets.some(m => m.id === pending.market && m.termsVersion === pending.termsVersion
-    && m.privacyVersion === pending.privacyVersion && canAccept(m,pending.language,pending.proof))
+export function sameDocuments(pending: PendingRegistration, markets: MarketPolicy[], language:Language) {
+  return pending.language===language && markets.some(m => m.id === pending.market && m.termsVersion === pending.termsVersion
+    && m.privacyVersion === pending.privacyVersion && canAccept(m,language,pending.proof,pending.previewKey))
 }

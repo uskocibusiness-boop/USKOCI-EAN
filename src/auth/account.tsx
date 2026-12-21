@@ -13,7 +13,8 @@ import { Button, LinkButton, Notice, T } from '@/ui/controls'
 import { Empty, Loading, Screen, useBack } from '@/ui/page'
 import { ClosureAction, ExportAction } from '@/account/rights-actions'
 import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
-import { acceptance } from './document-policy'
+import { acceptance, clearChoice } from './document-policy'
+import { useConsentDocuments, verifyChoice } from './document-service'
 import { clearRegistration, readRegistration, sameDocuments } from './registration'
 import { Changes } from './changes'
 
@@ -40,7 +41,7 @@ function RightsLinks({ open }: { open: (next: Rights) => void }) {
 function Activation({ account, session, open }: {
   account: Account; session: Session; open: (next: Rights) => void
 }) {
-  const { t, language, setLanguage } = useLocale()
+  const { t, language } = useLocale()
   const cache = useQueryClient()
   const [value, setValue] = useState<ConsentValue>({ ...emptyConsent, market: account.profile?.market ??
     (account.markets.some(m => m.id === 'RS') ? 'RS' : account.markets[0]?.id ?? 'RS'),
@@ -49,12 +50,19 @@ function Activation({ account, session, open }: {
   const [problem, setProblem] = useState<string>()
   const pending = useRef(false)
   const initialized = useRef(false)
+  const mounted=useRef(true)
+  const selected=account.markets.find(m=>m.id===value.market)
+  const documents=useConsentDocuments(value,busy && !value.agreed ? undefined : selected)
+  useEffect(()=>{
+    mounted.current=true
+    return ()=>{mounted.current=false}
+  },[])
 
   async function activate(details: typeof value, lang: typeof language) {
     if (pending.current) return
     const policy = account.markets.find(m => m.id === details.market)
     const accepted = acceptance(details,lang,policy)
-    if (!accepted) {
+    if (!accepted || !policy) {
       wait(false)
       setProblem(t('Proverite važeće uslove i potvrdite da ste punoletni.'))
       return
@@ -62,12 +70,22 @@ function Activation({ account, session, open }: {
     wait(true)
     pending.current = true
     try {
+      const verified=await verifyChoice(cache,details,policy,lang).catch(()=>undefined)
+      if (!mounted.current) return
+      if (!verified) {
+        setValue(clearChoice)
+        setProblem(verified===false?t('Proverite važeće uslove i potvrdite da ste punoletni.'):
+          t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.'))
+        await clearRegistration().catch(()=>{})
+        return
+      }
       await commit('account.accept',accepted)
       await clearRegistration().catch(() => {})
       await cache.invalidateQueries({ queryKey: ['account.self'] })
     } catch (cause) {
       if (cause instanceof Failure && ['CONSENT_REQUIRED','MARKET_CLOSED','ACCOUNT_CHANGED'].includes(cause.code)) {
-        setValue(current => ({ ...current,agreed:false,proof:undefined }))
+        setValue(clearChoice)
+        void clearRegistration().catch(()=>{})
         void cache.invalidateQueries({ queryKey:['account.self'] })
         void cache.invalidateQueries({ queryKey:['legal.documents'] })
       }
@@ -80,11 +98,16 @@ function Activation({ account, session, open }: {
     if (initialized.current) return
     initialized.current = true
     if (account.profile) return
+    if (!session.user.email?.trim()) { wait(false); return }
     void readRegistration(session.user.email).then(async p => {
+      if (!mounted.current) return
       if (!p) { wait(false); return }
       setValue({ name: p.name, market: p.market, adult: true, agreed: false })
-      if (!sameDocuments(p, account.markets)) { wait(false); return }
-      setLanguage(p.language)
+      if (!sameDocuments(p,account.markets,language)) {
+        void clearRegistration().catch(()=>{})
+        wait(false)
+        return
+      }
       await activate(p, p.language)
     }).catch(() => wait(false))
   }, [])
@@ -93,11 +116,12 @@ function Activation({ account, session, open }: {
   return <Screen keyboard title={account.profile ? t('Važeći uslovi') : t('Završite podešavanje')}
     footer={<>
       <Notice text={problem} />
-      <Button label={t('Nastavite')} onPress={() => void activate(value, language)} />
+      <Button label={t('Nastavite')} disabled={!value.adult || !documents.agreed}
+        onPress={() => void activate(value, language)} />
       <LinkButton label={t('Odjavite se')} onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
     </>}>
     <Consent identityOnly fixed={!!account.profile} markets={account.markets} value={value} onChange={setValue} />
-    <Consent value={value} markets={account.markets} onChange={setValue} />
+    <Consent value={value} markets={account.markets} onChange={setValue} documents={documents} />
     {account.profile && <RightsLinks open={open} />}
   </Screen>
 }

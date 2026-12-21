@@ -25,13 +25,14 @@ function read<K extends string>(value:unknown,language:PreviewLanguage,keys:read
   const data=value as Record<string,unknown>
   if (data.preview!==true || data.market!=='RS' || data.language!==language
     || !plain(data.edition,64,false) || !/^rs-proba\.\d+(\.\d+){0,4}$/.test(data.edition)
-    || !plain(data.notice,640,false) || !data.notice.startsWith('NACRT ZA PROBU · ') || data.notice.includes('\n')) return
+    || !plain(data.notice,640,false) || !data.notice.startsWith('NACRT ZA PROBU · ') || data.notice.includes('\n')
+    || !data.notice.slice('NACRT ZA PROBU · '.length).trim()) return
   const pages={} as Record<K,PreviewPage>
   for (const key of keys) {
     const text=data[key]
     if (!plain(text,100000,contacts)) return
     const [marker,title,...paragraphs]=text.split('\n\n')
-    if (marker!=='NACRT ZA PROBU · '+data.edition || !title || title.includes('\n') || title.length>90
+    if (marker!=='NACRT ZA PROBU · '+data.edition || !title?.trim() || title.includes('\n') || title.length>90
       || !paragraphs.length || paragraphs.some(row=>!row.trim())) return
     pages[key]={title,paragraphs}
   }
@@ -48,6 +49,14 @@ export function previewPair(value:unknown,language:PreviewLanguage='sr-Latn') {
   const label=language==='en'?'Trial draft':'Nacrt za probu'
   return {...result, label:version?label+' · '+version:label,
     notice:label+' · '+result.notice.slice('NACRT ZA PROBU · '.length)}
+}
+
+// The trial policy always says trial.1. Compare the actual delivered pair,
+// including its notice and language, without retaining its text in the vault.
+export async function previewDigest(pair:NonNullable<ReturnType<typeof previewPair>>) {
+  const bytes=new TextEncoder().encode(JSON.stringify(pair))
+  const digest=await crypto.subtle.digest('SHA-256',bytes)
+  return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
 }
 
 // Used only by the offline preview of the older seven-page portal.

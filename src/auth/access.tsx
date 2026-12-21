@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
 import { Keyboard, Linking, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { backend, build, recoveryClient } from '@/data/client'
 import { confirmationCode, confirmationTarget } from './confirmation'
 import { marketsForSignup } from '@/data/rpc'
@@ -13,8 +13,8 @@ import { Loading, Screen, useBack } from '@/ui/page'
 import { type } from '@/ui/theme'
 import { Consent, Document, DocumentLinks, emptyConsent, LanguageSheet, type ConsentValue, type EntryDocument } from './consent'
 import { clearRegistration, readRegistration, saveRegistration } from './registration'
-import { canAccept, currentRef, noticeProof, sameProof } from './document-policy'
-import { fetchDocuments } from './document-service'
+import { clearChoice } from './document-policy'
+import { useConsentDocuments, verifyChoice } from './document-service'
 import { AccessHeader, ProviderButtons, Welcome } from './welcome'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
@@ -24,6 +24,7 @@ const appear = FadeIn.duration(155).withInitialValues({opacity:.68}).easing(Easi
 
 export function Access() {
   const { language, t } = useLocale()
+  const cache=useQueryClient()
   const reduced = useReducedMotion()
   const { width, height, fontScale } = useWindowDimensions()
   const { margin, compact, dockSignup } = entryLayout(width,height,fontScale)
@@ -58,6 +59,9 @@ export function Access() {
     queryKey: ['markets'], queryFn: ({ signal }) => marketsForSignup(signal),
     enabled: signup || !!doc, staleTime: 300_000, retry: 1,
   })
+  const markets=marketList.isError || marketList.isPaused ? [] : marketList.data ?? []
+  const market=signup ? markets.find(item=>item.id===registration.market) : undefined
+  const documents=useConsentDocuments(registration,market)
 
   function go(next: Step) {
     Keyboard.dismiss()
@@ -200,29 +204,25 @@ export function Access() {
         if (result.error) throw result.error
         return
       }
-      const { name, adult, agreed, market } = registration
-      const policy = marketList.data?.find(it => it.id === market)
+      const { name, adult, agreed } = registration
       if (name.trim().length < 2 || /[0-9@:/<>{}#]/.test(name)) {
         setError(t('Upišite ime od 2 do 60 znakova, bez brojeva i adrese.')); return
       }
-      if (!policy || !canAccept(policy,language,registration.proof)) {
+      if (!adult || !agreed) { setError(t('Pročitajte uslove i potvrdite da ste punoletni.')); return }
+      if (!market || !documents.agreed) {
         setError(t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')); return
       }
-      if (!adult || !agreed) { setError(t('Pročitajte uslove i potvrdite da ste punoletni.')); return }
-      const current = currentRef(policy,language)
-      if (current) {
-        try {
-          const pair = await fetchDocuments(current)
-          if (!sameProof(registration.proof,noticeProof(current,pair))) throw new Error()
-        } catch {
-          setRegistration(value => ({ ...value,agreed:false }))
-          void marketList.refetch()
-          setError(t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.'))
-          return
-        }
+      const verified=await verifyChoice(cache,registration,market,language).catch(()=>undefined)
+      if (!verified) {
+        setRegistration(clearChoice)
+        void marketList.refetch()
+        setError(verified===false?t('Proverite važeće uslove i potvrdite da ste punoletni.'):
+          t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.'))
+        return
       }
-      await saveRegistration({ name: name.trim(), market, adult, agreed, email, language, at: Date.now(),
-        termsVersion: policy.termsVersion, privacyVersion: policy.privacyVersion, proof:registration.proof })
+      await saveRegistration({ name: name.trim(), market:market.id, adult, agreed, email, language, at: Date.now(),
+        termsVersion:market.termsVersion, privacyVersion:market.privacyVersion, proof:registration.proof,
+        previewKey:registration.previewKey })
       const result = await backend().auth.signUp({ email, password, options: { emailRedirectTo, data: { language } } })
       if (result.error) {
         if (result.error.status && result.error.status < 500) await clearRegistration()
@@ -239,10 +239,8 @@ export function Access() {
     reset ? t('Nova lozinka') : step === 'confirm' ? t('Potvrdite adresu') : t('Oporavak lozinke')
   const action = step === 'forgot' ? t('Pošaljite kod') : verifying ? t('Potvrdite kod') :
     reset ? t('Sačuvajte lozinku') : title
-  const market = marketList.data?.find(item => item.id === registration.market)
-  const entryMarket = marketList.data?.find(item => item.id === 'RS')
-  const canRegister = !marketList.isError && registration.adult && registration.agreed &&
-    canAccept(market,language,registration.proof)
+  const entryMarket = markets.find(item => item.id === 'RS')
+  const canRegister = registration.adult && documents.agreed
   const docked = signup && dockSignup
   const submitButton = !welcome && <Button label={action} onPress={submit} loading={pending} testID="access-submit"
     style={s.submit} disabled={providerBusy || (signup && !canRegister)} />
@@ -274,9 +272,9 @@ export function Access() {
             <LinkButton label={step === 'confirm' ? t('Već ste potvrdili adresu? Prijavite se') : t('Vratite se na prijavu')}
               disabled={pending} onPress={() => go('login')} />
           </>}
-          {signup && (marketList.isPending ? <Loading /> : marketList.isError ?
+          {signup && (marketList.isPending && !marketList.isPaused ? <Loading /> : marketList.isError || marketList.isPaused ?
             <LinkButton label={t('Pokušajte ponovo')} onPress={() => void marketList.refetch()} /> :
-            <Consent identityOnly locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />)}
+            <Consent identityOnly locked={pending} value={registration} onChange={setRegistration} markets={markets} />)}
           {!verifying && !reset && <Field label={t('E-pošta')} testID="email" value={address}
             autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
             editable={!locked} onChangeText={value => { setEmail(value); setUnconfirmed(false) }}
@@ -291,7 +289,7 @@ export function Access() {
             hint={login ? undefined : t('Najmanje 10 znakova.')} />}
           {login && <LinkButton style={s.forgot} textStyle={s.link} disabled={locked} label={t('Zaboravili ste lozinku?')} onPress={() => go('forgot')} />}
           {unconfirmed && <LinkButton label={t('Pošaljite kod za potvrdu')} disabled={locked} onPress={() => resend(false)} />}
-          {signup && <Consent locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />}
+          {signup && <Consent locked={pending} value={registration} onChange={setRegistration} markets={markets} documents={documents} />}
           <Notice kind="info" text={info} />
           {!docked && <View style={s.actions}>
             <Notice text={error} />

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
@@ -7,10 +7,10 @@ import type { MarketPolicy } from '@/data/models'
 import { Button, Check, Field, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Loading, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { availableLanguages, currentRef, localTrial, noticeProof, sameProof,
+import { availableLanguages, clearChoice, currentRef, localTrial, noticeProof, sameProof,
   type ConsentValue, type DocumentRef } from './document-policy'
-import { useDocumentPreview, useDocuments } from './document-service'
-import { previewHeading, previewMarket, type DocumentKind } from './document-preview'
+import { useDocumentPreview, useDocuments, type useConsentDocuments } from './document-service'
+import { previewHeading, previewLanguage, previewMarket, type DocumentKind } from './document-preview'
 export type { ConsentValue } from './document-policy'
 
 export function LanguageSheet({ visible, onClose, onSelect }: {
@@ -71,7 +71,8 @@ export function Document({ kind, market, onClose, history, loadingMarket, retryM
     (alternate && currentRef(market,alternate)) : undefined
   const docs = useDocuments(ref,!!history)
   const preview=useDocumentPreview(kind && !history?market:undefined)
-  const page=kind && !preview.isError?preview.data?.pages[kind]:undefined
+  const page=kind && !history && previewMarket(market) && !preview.isError && !preview.isPaused &&
+    preview.data?.language===previewLanguage(language) ? preview.data.pages[kind] : undefined
   const version = terms ? (history ?? market)?.termsVersion : (history ?? market)?.privacyVersion
   const close = () => { choose(undefined); onClose() }
   return <Sheet visible={!!kind} onClose={close} testID={kind?'document-'+kind:undefined}
@@ -101,7 +102,7 @@ export function Document({ kind, market, onClose, history, loadingMarket, retryM
       {availableLanguages(market).map(item => <LinkButton key={item} label={languageNames[item]}
         onPress={() => choose(item)} />)}
     </> : ref && docs.isPending && !docs.isPaused ? <Loading /> :
-      ref && docs.data && !docs.isError ? <>
+      ref && docs.data && !docs.isError && !docs.isPaused && noticeProof(ref,docs.data) ? <>
         <T tone="label" ink={color.green}>{marketName(ref.market,language)} · {languageNames[ref.language]} · {version}</T>
         <DocumentBody paragraphs={(terms ? docs.data.terms : docs.data.privacy).split(/\r?\n\r?\n/)} />
       </> : <>
@@ -114,23 +115,23 @@ export function Document({ kind, market, onClose, history, loadingMarket, retryM
 
 export const emptyConsent: ConsentValue = { name: '', market: 'RS', adult: false, agreed: false }
 
-export function Consent({ value, onChange, markets, fixed, identityOnly = false, locked = false }: {
-  value: ConsentValue; onChange: (value: ConsentValue) => void; markets: MarketPolicy[]; fixed?: boolean; identityOnly?: boolean
+type ConsentProps = {
+  value: ConsentValue; onChange: Dispatch<SetStateAction<ConsentValue>>; markets: MarketPolicy[]; fixed?: boolean
   locked?: boolean
-}) {
+} & ({identityOnly:true; documents?:never} | {identityOnly?:false; documents:ReturnType<typeof useConsentDocuments>})
+
+export function Consent({ value, onChange, markets, fixed, identityOnly, documents, locked = false }:ConsentProps) {
   const { t, language, setLanguage } = useLocale()
   const [doc, show] = useState<EntryDocument | null>(null)
   const [picker, pick] = useState<'language' | 'market' | null>(null)
   const selected = markets.find(it => it.id === value.market)
-  const ref = identityOnly ? undefined : currentRef(selected,language)
-  const docs = useDocuments(ref)
-  const proof = docs.isError ? undefined : noticeProof(ref,docs.data)
-  const trial = localTrial(selected)
-  const preview=useDocumentPreview(identityOnly?undefined:selected)
-  const ready = trial ? !previewMarket(selected) || (!!preview.data && !preview.isError) : sameProof(value.proof,proof)
+  const reset=documents?.reset
+  useEffect(()=>{
+    if (reset) onChange(current=>current===value?clearChoice(current):current)
+  },[reset,onChange,value])
   const selectLanguage = (next: Language) => {
     if (locked || next === language) return
-    onChange({ ...value,agreed:false,proof:undefined })
+    onChange(clearChoice(value))
     setLanguage(next)
   }
   if (identityOnly) return <>
@@ -154,15 +155,17 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
       <View>{markets.map(item => <Row key={item.id} label={marketName(item.id, language)} detail={item.currency}
         trailing={item.id === value.market ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> : undefined}
         onPress={() => {
-          if (item.id !== value.market) onChange({ ...value, market:item.id, agreed:false,proof:undefined })
+          if (item.id !== value.market) onChange({ ...clearChoice(value),market:item.id })
           pick(null)
         }} />)}</View>
     </Sheet>
   </>
+  const {ref,docs,proof,preview,draft,ready,agreed,previewKey}=documents
+  const trial=localTrial(selected)
   return <View>
     {!selected && <Notice kind="warning" text={t('Izaberite dostupnu zemlju naloga.')} />}
     {previewMarket(selected) && <View testID="trial-notice" style={{paddingVertical:4}}>
-      {preview.data && !preview.isError ? <T tone="small" muted>{preview.data.notice}</T> :
+      {draft ? <T tone="small" muted>{draft.notice}</T> :
         preview.isPending && !preview.isPaused ? <Loading/> : <>
           <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>
           <LinkButton label={t('Pokušajte ponovo')} onPress={()=>void preview.refetch()}/>
@@ -173,7 +176,9 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
         proof.termsHash,proof.privacyHash].join('/')}
         testID="privacy-notice" style={{gap:4,paddingVertical:8}}
         onLayout={() => {
-          if (!sameProof(value.proof,proof)) onChange({ ...value,agreed:false,proof })
+          if (!sameProof(value.proof,proof)) onChange(current=>
+            current.market===proof.market && (!current.proof || current.proof===value.proof)
+              ? { ...clearChoice(current),proof } : current)
         }}>
         <T tone="action">{t('Politika privatnosti')} · {proof.privacyVersion}</T>
         <T tone="detail">{docs.data.notice}</T>
@@ -189,9 +194,9 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
       </>)}
     <Check label={t('Imam najmanje 18 godina.')} testID="confirm-adult" checked={value.adult} disabled={locked}
       onChange={adult => onChange({ ...value, adult })} />
-    <Check label={t('Prihvatam uslove korišćenja.')} testID="confirm-terms" checked={ready && value.agreed}
+    <Check label={t('Prihvatam uslove korišćenja.')} testID="confirm-terms" checked={agreed}
       disabled={locked || !ready}
-      onChange={agreed => onChange({ ...value, agreed })} />
+      onChange={next => onChange({ ...value,agreed:next,previewKey:next?previewKey:undefined })} />
     <DocumentLinks show={show} disabled={locked} version={proof?.termsVersion}/>
     <Document kind={doc} onClose={() => show(null)} market={selected} />
   </View>
