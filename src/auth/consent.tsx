@@ -1,5 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Linking, StyleSheet, Text, View } from 'react-native'
+import { documentParts } from './document-links'
 import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
 import { useLocale } from '@/i18n'
@@ -42,6 +43,26 @@ export function DocumentLinks({show,disabled,version}:{
   </View>
 }
 
+function DocumentLine({text,detail=false}:{text:string;detail?:boolean}) {
+  const {t}=useLocale()
+  const [failed,setFailed]=useState(false)
+  const parts=documentParts(text)
+  function follow(url:string) {
+    setFailed(false)
+    void Linking.openURL(url).catch(()=>setFailed(true))
+  }
+  return <>
+    <T tone={detail?'detail':'body'} selectable style={s.readingText}>
+      {parts.map(({text:label,url},index)=>url ?
+        <Text key={index} accessibilityRole="link" style={s.contact} onPress={()=>follow(url)}>{label}</Text>
+        : label)}
+    </T>
+    {failed && <T accessibilityRole="alert" tone="small" muted>
+      {t('Nije moguće otvoriti vezu. Možete da kopirate adresu.')}
+    </T>}
+  </>
+}
+
 // Keep the same heading hierarchy and label/value pairs when an approved
 // edition replaces the preview. Render plain selectable text, never HTML.
 function DocumentBody({paragraphs}:{paragraphs:string[]}) {
@@ -54,9 +75,9 @@ function DocumentBody({paragraphs}:{paragraphs:string[]}) {
     }
     if (row.length===2 && row[0] && row[1] && row[0].length<=155) return <View key={i} style={s.dataRow}>
       <T tone="action" selectable>{row[0]}</T>
-      <T tone="detail" selectable style={s.readingText}>{row[1]}</T>
+      <DocumentLine text={row[1]} detail/>
     </View>
-    return <T key={i} selectable style={s.readingText}>{text}</T>
+    return <DocumentLine key={i} text={text}/>
   })}</View>
 }
 
@@ -203,6 +224,7 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, documen
 }
 
 const s = StyleSheet.create({
+  contact:{ color:color.green,textDecorationLine:'underline' },
   reading:{ gap:14,paddingBottom:12 },
   readingText:{ lineHeight:25 },
   heading:{ marginTop:12 },

@@ -1,6 +1,15 @@
 import type { FeatureStrings } from './types.ts'
 
 export const consent = {
+  'Nije moguće otvoriti vezu. Možete da kopirate adresu.': {
+    'sr-Cyrl': 'Није могуће отворити везу. Можете да копирате адресу.',
+    bs: 'Veza se ne može otvoriti. Možete kopirati adresu.',
+    hr: 'Poveznica se ne može otvoriti. Možete kopirati adresu.',
+    sl: 'Povezave ni mogoče odpreti. Naslov lahko kopirate.',
+    mk: 'Врската не може да се отвори. Може да ја копирате адресата.',
+    sq: 'Lidhja nuk mund të hapet. Mund ta kopjoni adresën.',
+    en: 'This link could not be opened. You can copy the address.',
+  },
   'Važeći uslovi': {
     'sr-Cyrl': 'Важећи услови', bs: 'Važeći uslovi', hr: 'Važeći uvjeti', sl: 'Veljavni pogoji',
     mk: 'Важечки услови', sq: 'Kushtet në fuqi', en: 'Current terms',
