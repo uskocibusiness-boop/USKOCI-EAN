@@ -48,27 +48,25 @@ function pathLabel(index: Index, value: unknown): value is string {
 
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {
   const work = input.role === 'WORKER'
-  fields(raw,['ref','parent','path','modes','ship','exchangeCity',...(work?['capacity']:[])])
+  fields(raw,['ref','path','modes','ship','exchangeCity',...(work?['capacity']:[])])
   const modes = raw.modes
   requireValue(Array.isArray(modes) && modes.length <= (work?2:1) && new Set(modes).size === modes.length
     && modes.every(mode=>mode==='ON_SITE'||mode==='REMOTE'))
   let value: ServicePlan
-  if ('ref' in raw) {
-    requireValue(!('parent' in raw) && !('path' in raw),'service')
-    const node = checkedReference(index,raw.ref)
+  const node = checkedReference(index,raw.ref)
+  if (!('path' in raw)) {
     requireValue(node.kind === 'SERVICE' && modes.every(mode=>availableModes(index,node).includes(mode)),'service')
     value = {id:node.id,label:node.label,modes:[...modes] as Mode[]}
   } else {
     // The branch, parent and leaf are chosen by Gemini. Only resolve
     // identities and validate against the exact snapshot used for this turn.
-    const parent = checkedReference(index,raw.parent)
     requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'service')
     const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
       fields(item,['kind','label'])
       requireValue((item.kind==='SERVICE' || item.kind==='GROUP') && pathLabel(index,item.label),'service')
       return {kind:item.kind,label:item.label}
     })
-    const bound = resolvePath(index,parent.id,path,modes as Mode[])
+    const bound = resolvePath(index,node.id,path,modes as Mode[])
     requireValue(bound,'service')
     value = bound
   }

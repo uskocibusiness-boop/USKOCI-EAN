@@ -72,18 +72,18 @@ test('a confirmation never takes the place of a missing, ambiguous or unavailabl
 
 test('select the actual map outcome before saving a reply and keep other model sentences private', async () => {
   const privateReply = 'Ulica Izmišljena 17, potvrdite mesto.'
-  const hint={...stop,ifMissing:'Postoji li neki drugi objekat u blizini?'}
+  const hint={...stop,ifMissing:'Postoji li neki drugi objekat u blizini?',ifUnavailable:'Možete li sami označiti mesto na mapi?'}
   const answer={...decision,lookup:[hint],reply:privateReply}
-  for (const outcome of [unique,'missing','several'] as const) {
+  for (const outcome of [unique,'missing','several','unavailable'] as const) {
     let calls=0
     const res=await runInterview(input,async()=>{calls++;return envelope(answer)},undefined,async()=>outcome)
     assert.equal(calls,1)
-    assert.equal(res.reply,outcome==='missing'?hint.ifMissing:outcome==='several'?hint.ifSeveral:hint.ifOnMap)
+    assert.equal(res.reply,outcome==='unavailable'?hint.ifUnavailable:outcome==='missing'?hint.ifMissing:outcome==='several'?hint.ifSeveral:hint.ifOnMap)
     assert.equal(JSON.stringify(res).includes(privateReply),false)
   }
   for (const outcome of ['unavailable','missing'] as const) {
     await assert.rejects(runInterview(input,async()=>envelope({...answer,
-      lookup:[{...hint,ifMissing:privateReply}]}),undefined,async()=>outcome),/PRIVATE_REPLY/)
+      lookup:[{...hint,ifMissing:privateReply,ifUnavailable:privateReply}]}),undefined,async()=>outcome),/PRIVATE_REPLY/)
   }
   await assert.rejects(runInterview({...input,locationAllowed:false},async()=>envelope(answer)),/PRIVATE_REPLY/)
 })

@@ -13,7 +13,7 @@ const plaster = {ref:ref('Gletovanje zidova'),modes:['ON_SITE']}
 const web = {ref:ref('Izrada veb-sajtova'),modes:['REMOTE']}
 const teaching = {ref:ref('Časovi matematike'),modes:['ON_SITE'],capacity:'BUSINESS'}
 const repair = {ref:index.rows.findIndex(s=>s.exchange),modes:['REMOTE'],ship:true,exchangeCity:'Niš',capacity:'BUSINESS'}
-const novel = {parent:painter.ref,path:[{kind:'SERVICE',label:'Oslikavanje svetlećih sazvežđa'}],modes:['ON_SITE']}
+const novel = {ref:painter.ref,path:[{kind:'SERVICE',label:'Oslikavanje svetlećih sazvežđa'}],modes:['ON_SITE']}
 const identity = (n:number) => index.rows[n]!.id
 
 function profile(services:ServicePlan[]): InterviewInput {

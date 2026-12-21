@@ -118,6 +118,9 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.deepEqual(deadline.required,['kind','until'])
   assert.deepEqual(fixed.required,['kind','from','until'])
   assert.equal(deadline.additionalProperties,false)
+  const service=schema.properties.services.items.properties
+  assert.ok(service.ref && service.path && !('parent' in service))
+  assert.equal(service.path.maxItems,8)
   assert.equal(schema.properties.services.maxItems,1)
   assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))
@@ -143,7 +146,7 @@ test('a mode-only edit preserves the selected leaf without preventing a later ch
   const path=[{kind:'SERVICE',label:'Časovi latino plesa'}]
   const mode={services:[{modes:['ON_SITE']}],places:['Novi Sad']}
   await assert.rejects(respond(mode),/INVALID_MODEL_RESPONSE/)
-  for (const service of [{parent,path},{ref:parent}]) {
+  for (const service of [{ref:parent,path},{ref:parent}]) {
     const first=await respond({services:[{...service,modes:[]}]})
     const next=await respond(mode,{facts:first.facts,text:'Uživo u Novom Sadu'})
     assert.deepEqual(next.facts.services,[{...first.facts.services[0],modes:['ON_SITE']}])

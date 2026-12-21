@@ -87,7 +87,9 @@ Deno.serve(async req => {
           const {latitude,longitude,placeId,resolutionId,city,area,privateLabel} = found.verified
           return {latitude,longitude,placeId,resolutionId,city,area,privateLabel}
         } catch (error) {
-          return error instanceof GeoFault && error.code==='GEO_UNRESOLVED' ? 'missing' : 'unavailable'
+          // A hit can still fail territorial verification in the RESOLVE RPC.
+          return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
+            ? 'missing' : 'unavailable'
         }
       } : undefined)
     } catch (error) {

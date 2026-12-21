@@ -11,7 +11,7 @@ const image = 'public.ecr.aws/supabase/postgres:17.12.0.009'
 
 async function statement(role: Role, language: string, text: string) {
   const label = text.includes('Niš') ? 'Dijagnostika dronova' : 'Servis dronova'
-  const services = [{ parent:ref('Tehnička podrška'),
+  const services = [{ ref:ref('Tehnička podrška'),
     path:[{kind:'SERVICE',label}],modes:['ON_SITE'],...(role==='WORKER' ? {capacity:'PRIVATE'} : {}) }]
   const result = await respond({...role === 'NEED' ? task : job,services}, {role,language,text})
   assert.equal(result.status, 'READY')

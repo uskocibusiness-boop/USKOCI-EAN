@@ -15,7 +15,7 @@ const remote=['REMOTE']
 const anchor=origin.rows[parent]!
 const added: CatalogNode={id:'00000001',parentId:anchor.id,label:'Oslikavanje svetlećih sazvežđa',kind:'SERVICE',modes:['ON_SITE']}
 const future: Catalog={version:2,nodes:[...seedCatalog.nodes,added]}
-const branch={parent,path:[{kind:'SERVICE',label:added.label}],modes:site}
+const branch={ref:parent,path:[{kind:'SERVICE',label:added.label}],modes:site}
 
 test('the provider can nominate any existing leaf in either role, even beyond the 20th and 300th entries',async()=>{
   for(const n of [paint,plaster,ref('Izrada veb-sajtova'),ref('Podešavanje i održavanje veb-hostinga')]){
@@ -53,7 +53,7 @@ test('the provider chooses the novel parent and path, later snapshots rebind the
 test('a previously unknown service family may start at the root, with the exact model path',async()=>{
   const path=[{kind:'GROUP',label:'Rad sa optičkim vlaknima'},{kind:'GROUP',label:'Svetleći motivi'},
     {kind:'SERVICE',label:'Ugradnja svetlećih panela'}]
-  const result=await respond({...task,services:[{parent:0,path,modes:site}]})
+  const result=await respond({...task,services:[{ref:0,path,modes:site}]})
   assert.deepEqual(result.facts.services[0]?.path,path)
   assert.equal(result.facts.services[0]?.parentId,origin.rows[0]?.id)
 })
@@ -109,8 +109,8 @@ test('no guessed substitute for an unavailable ID, conflicting branch, unavailab
   for(const row of [
     {ref:-1,modes:site},{ref:9999,modes:site},{ref:0,modes:site},{ref:paint,modes:remote},
     {ref:paint,modes:[]},{ref:paint,capacity:'PRIVATE',modes:site},
-    {ref:paint,modes:site,ship:true},{...branch,ref:parent},{...branch,parent:0},
-    {...branch,path:[]},{...branch,path:[{kind:'SERVICE',label:'Izrada veb-sajtova'}]},
+    {ref:paint,modes:site,ship:true},{...branch,parent},{...branch,ref:0},
+    {...branch,ref:0,path:[]},{path:branch.path,modes:site},{...branch,path:[{kind:'SERVICE',label:'Izrada veb-sajtova'}]},
     {...branch,path:[{kind:'GROUP',label:'Nove veštine'}]},
     {...branch,path:[{kind:'SERVICE',label:'Broj 0601234567'}]},
     {...branch,path:[{kind:'SERVICE',label:'Slikanje u gradu',id:'forged'}]},

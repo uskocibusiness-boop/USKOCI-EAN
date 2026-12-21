@@ -14,14 +14,14 @@ const node = (label:string) => index.rows[ref(label)]!
 const site = ['ON_SITE']
 const path = (...labels:string[]) => labels.map(label=>({kind:'SERVICE',label}))
 const proposal = (parent:string,...labels:string[]) =>
-  serviceFromModel(index,base,{parent:ref(parent),path:path(...labels),modes:site})
+  serviceFromModel(index,base,{ref:ref(parent),path:path(...labels),modes:site})
 
 test('registered service names and aliases work only at their own parent, even when reserved in new labels',()=>{
   for (const row of index.rows) {
     if (row.kind !== 'SERVICE') continue
     const parent = index.refs.get(row.parentId!)
     for (const label of [row.label,...row.aliases ?? []]) {
-      const choice = serviceFromModel(index,base,{parent,path:path(label),modes:[row.modes[0]]})
+      const choice = serviceFromModel(index,base,{ref:parent,path:path(label),modes:[row.modes[0]]})
       assert.deepEqual(choice,{id:row.id,label:row.label,modes:[row.modes[0]]},label)
     }
   }
@@ -30,11 +30,11 @@ test('registered service names and aliases work only at their own parent, even w
     const row = index.rows.find(n=>n.label===label || n.aliases?.includes(label))!
     const parent = index.refs.get(row.parentId!)
     for (const invalid of [label+'!',label+' po meri']) {
-      assert.throws(()=>serviceFromModel(index,base,{parent,path:path(invalid),modes:[row.modes[0]]}))
+      assert.throws(()=>serviceFromModel(index,base,{ref:parent,path:path(invalid),modes:[row.modes[0]]}))
     }
   }
   const business = node('Poslovno savetovanje')
-  assert.equal(serviceFromModel(index,base,{parent:index.refs.get(business.parentId!),
+  assert.equal(serviceFromModel(index,base,{ref:index.refs.get(business.parentId!),
     path:path('Пословно саветовање'),modes:site}).id,business.id)
 })
 
@@ -84,7 +84,7 @@ test('one draft may share a new prefix but not attach it under different parents
   const first = proposal('Molerski radovi','Oslikavanje šablonom','Oslikavanje zidova šablonom')
   const next = proposal('Molerski radovi','Осликавање шаблоном','Oslikavanje plafona šablonom')
   const conflict = proposal('Sastavljanje nameštaja','Oslikavanje šablonom','Oslikavanje frontova šablonom')
-  const grouped = serviceFromModel(index,base,{parent:ref('Završni građevinski radovi'),modes:site,
+  const grouped = serviceFromModel(index,base,{ref:ref('Završni građevinski radovi'),modes:site,
     path:[{kind:'GROUP',label:'Izrada reljefa'},...path('Izrada zidnih reljefa')]})
   const service = proposal('Završni građevinski radovi','Izrada reljefa','Izrada plafonskih reljefa')
   const before = structuredClone([first,next,conflict])
@@ -97,7 +97,7 @@ test('one draft may share a new prefix but not attach it under different parents
 })
 
 test('WORKER cannot reach READY with two individually valid but mutually incompatible paths',async()=>{
-  const row = (parent:string,leaf:string) => ({parent:ref(parent),modes:site,capacity:'PRIVATE',
+  const row = (parent:string,leaf:string) => ({ref:ref(parent),modes:site,capacity:'PRIVATE',
     path:path('Umetničko oslikavanje',leaf)})
   const first = row('Molerski radovi','Oslikavanje zidova bojama sa efektom')
   const second = row('Sastavljanje nameštaja','Oslikavanje frontova nameštaja')
@@ -116,7 +116,7 @@ test('a discovered service can expand to a parent mode, but a new child needs an
   const robotics = discovered('robotics','Obuka iz robotike','Digitalne veštine')
   const current = indexCatalog({version:2,nodes:[...seedCatalog.nodes,lesson,robotics]})
   const expand = (n:CatalogNode) => serviceFromModel(current,base,{ref:current.refs.get(n.id),modes:site})
-  const child = serviceFromModel(current,base,{parent:current.refs.get(robotics.id),
+  const child = serviceFromModel(current,base,{ref:current.refs.get(robotics.id),
     path:path('Obuka za sastavljanje robota'),modes:site})
   assert.deepEqual(availableModes(current,lesson),['ON_SITE','REMOTE'])
   validateServicePlans(current,[expand(lesson)])
@@ -134,7 +134,7 @@ test('a proposed workshop descendant keeps the handoff restriction of its parent
   assert.throws(()=>validateServicePlans(index,[remote]),/INVALID_BRANCH_MODES|HANDOFF_REQUIRED/)
   assert.throws(()=>validateServicePlans(index,[{...remote,handoff:{required:true}}]),/INVALID_HANDOFF/)
   validateServicePlans(index,[{...remote,handoff:{required:true,shippingCountries:['RS']}}])
-  const proposal = {parent:index.refs.get(workshop.id),path:remote.path,modes:['REMOTE']}
+  const proposal = {ref:index.refs.get(workshop.id),path:remote.path,modes:['REMOTE']}
   for(const exchangeCity of ['A','Novi Sad 2','Pančevo/Beograd','N'.repeat(97)]) {
     assert.throws(()=>serviceFromModel(index,base,{...proposal,exchangeCity}),/INVALID_MODEL_RESPONSE/)
   }

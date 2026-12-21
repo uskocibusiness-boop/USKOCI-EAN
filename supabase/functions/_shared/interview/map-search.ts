@@ -43,16 +43,16 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     suggestions[index] = found
     if (found === 'unavailable') {
       offline = true
-      continue
     }
     if (unresolved) continue
     // The default reply asks for clarification. A confirmation may only be
     // shown after every lookup returned a point, including retained stops.
-    if (found === 'several' || found === 'missing') {
+    if (typeof found === 'string') {
       unresolved = true
-      if (result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
+      if (found!=='unavailable' && result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
     }
-    const question = found === 'missing' ? hint.ifMissing : found === 'several' ? hint.ifSeveral : hint.ifOnMap
+    const question = found === 'unavailable' ? hint.ifUnavailable :
+      found === 'missing' ? hint.ifMissing : found === 'several' ? hint.ifSeveral : hint.ifOnMap
     if (typeof question !== 'string' || !clean(question,600) || privacyReason(question,'assistant') || exposesPhrase(question)) continue
     if (unresolved) result.reply = question
     else onMap ??= question

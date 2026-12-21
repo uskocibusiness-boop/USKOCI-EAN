@@ -271,7 +271,7 @@ function suggestions(raw:Record<string,unknown>) {
   if (Array.isArray(patch.services)) patch.services=patch.services.map(s=>{
     if (!isPlain(s)) return s
     const item={...s}
-    for (const k of ['ref','parent','path','ship','exchangeCity','capacity','replaceIndex']) if (item[k]===null) delete item[k]
+    for (const k of ['ref','path','ship','exchangeCity','capacity','replaceIndex']) if (item[k]===null) delete item[k]
     if (typeof item.exchangeCity==='string' && !item.exchangeCity.trim()) delete item.exchangeCity
     if ('ref' in item && Array.isArray(item.path) && !item.path.length) delete item.path
     return item
@@ -322,9 +322,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       // unpublished path. Validate against this catalog exactly as for a new one.
       const current=facts.services[0]
       if (current && facts.services.length===1 && isPlain(raw) && Array.isArray(raw.modes) &&
-          raw.modes.length===1 && !('ref' in raw || 'parent' in raw || 'path' in raw)) {
+          raw.modes.length===1 && !('ref' in raw || 'path' in raw)) {
         const choice=current.id ? {ref:index.refs.get(current.id)}
-          : {parent:index.refs.get(current.parentId??''),path:current.path}
+          : {ref:index.refs.get(current.parentId??''),path:current.path}
         if (current.handoff && current.modes.includes('REMOTE') && raw.modes[0]==='REMOTE' &&
             !('ship' in raw || 'exchangeCity' in raw)) {
           raw={...raw,...choice,ship:!!current.handoff.shippingCountries?.length,
