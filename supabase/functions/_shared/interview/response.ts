@@ -60,6 +60,23 @@ function clearPrice(facts: InterviewFacts) {
   delete facts.priceBasis
 }
 
+// Gemini can explicitly move from an unresolved search to a pin without
+// changing the city. Only retire failed searches, never a usable suggestion.
+function manualStops(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>) {
+  const previous = facts.mapRequest
+  const {missing,lookup} = patch
+  if (patch.status!=='ASK' || !Array.isArray(missing) || !missing.includes('pin') ||
+      missing.some(field=>field==='address' || field==='places' || field==='locations') ||
+      (lookup!==undefined && !(Array.isArray(lookup) && !lookup.length)) ||
+      !previous?.suggestions || previous.turnId===input.requestId ||
+      previous.queries.length!==facts.locations?.length || input.confirmedPlaces===facts.locations.length ||
+      !facts.services.some(service=>service.modes.includes('ON_SITE'))) return []
+  const selected = input.focus?.placeIndex
+  return previous.suggestions.flatMap((hit,i) =>
+    (hit==='missing' || hit==='several') && previous.queries[i] &&
+    (selected===undefined || selected===i) ? [i+1] : [])
+}
+
 function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>, clear: string[]) {
   for (const field of clear) {
     if (field === 'places') delete facts.locations
@@ -75,22 +92,29 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     if (patch.places.length) facts.locations = patch.places.map(cleanPlace)
     else if (facts.services.some(s=>s.modes.includes('REMOTE'))) delete facts.locations
   }
-  if (JSON.stringify(input.facts?.locations) !== JSON.stringify(facts.locations)
-      || clear.includes('places') || facts.services.some(s => s.modes.includes('REMOTE'))) delete facts.mapRequest
-  if (facts.services.every(s => !s.modes.includes('REMOTE'))) {
-    if (input.requestId && facts.locations?.length && input.facts?.locations?.length && Array.isArray(patch.changedStops)) {
-      const count = facts.locations.length
-      const stops = [...new Set(patch.changedStops.filter((n): n is number => Number.isInteger(n) && n>=1 && n<=count))]
+  const remote = facts.services.some(s => s.modes.includes('REMOTE'))
+  const cleared = clear.includes('places')
+  if (cleared || remote) delete facts.mapRequest
+  if (!remote) {
+    const before = input.facts?.locations
+    const places = facts.locations
+    if (input.requestId && places?.length && before?.length) {
+      const changes = patch.changedStops ?? []
+      const stops = !Array.isArray(changes) ? [] : changes.length
+        ? [...new Set(changes.filter((n): n is number => Number.isInteger(n) && n>=1 && n<=places.length))]
+        : manualStops(input,facts,patch)
       if (stops.length) facts.locationChange={turnId:input.requestId,stops}
     }
-    const mapRequest = clear.includes('places') ? undefined : newMapRequest(input,facts,patch.lookup)
+    const mapRequest = cleared ? undefined : newMapRequest(input,facts,patch.lookup)
     if (mapRequest) facts.mapRequest = mapRequest
-    else if (facts.locationChange && facts.mapRequest) {
+    else if (facts.mapRequest) {
       // Drop an obsolete private search even when the new pin is in the same city.
       // If another stop still needs its proof, pass the original request intact:
       // track_route_changes removes just the changed slots without renewing expiry.
-      const {stops} = facts.locationChange
-      if (facts.mapRequest.queries.every((query,i) => !query || stops.includes(i+1))) delete facts.mapRequest
+      const stops = facts.locationChange?.stops ?? []
+      if (!places || places.length!==before?.length ||
+          places.some((label,i)=>label!==before[i] && !stops.includes(i+1)) ||
+          facts.mapRequest.queries.every((query,i) => !query || stops.includes(i+1))) delete facts.mapRequest
     }
   }
   if ('title' in patch) facts.title = publicField(patch.title,160)

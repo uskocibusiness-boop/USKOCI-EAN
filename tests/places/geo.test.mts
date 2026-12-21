@@ -238,3 +238,37 @@ test('no automatic choice among different addresses and no forwarding of malicio
   }
   await assert.rejects(ref.run({...reverse,inline:true,confirm:false}),fault('INVALID_INPUT'))
 })
+
+test('a whole neighbourhood or city centres a search but never issues an address receipt',async()=>{
+  const area={country_code:'rs',city:'Novi Sad',suburb:'Detelinara'}
+  for (const source of [
+    {...hit,address:area},
+    {...hit,address:area,class:'place',type:'suburb'},
+    {...hit,address:area,addresstype:'city'},
+    {...hit,class:'boundary',type:'administrative'},
+    {...hit,type:'neighbourhood'},
+  ]) {
+    const ref=harness(async()=>Response.json([source]))
+    const result=await ref.run({...search,inline:true})
+    assert.ok('candidates' in result && result.areaOnly && !result.verified)
+    assert.equal(result.candidates.length,1)
+    assert.equal(ref.requests.length,1)
+    assert.deepEqual(ref.calls,[['BEGIN',{mode:'SEARCH'}]])
+  }
+  const manual=harness(async()=>Response.json({...hit,address:area,type:'suburb'}))
+  const selected=await manual.run({...reverse,inline:true})
+  assert.ok('resolutionId' in selected)
+  assert.equal(selected.latitude,reverse.latitude)
+  assert.equal(selected.longitude,reverse.longitude)
+})
+
+test('a named landmark stays a single automatically marked point, without a second provider lookup',async()=>{
+  const poi={...hit,class:'leisure',type:'sports_centre',
+    address:{country_code:'rs',city:'Novi Sad',leisure:'Sportski centar'}}
+  const ref=harness(async()=>Response.json([poi]))
+  const result=await ref.run({...search,inline:true})
+  assert.ok('candidates' in result && result.verified && !result.areaOnly)
+  assert.equal(result.verified.privateLabel,'Sportski centar')
+  assert.equal(ref.requests.length,1)
+  assert.equal(ref.calls.length,2)
+})

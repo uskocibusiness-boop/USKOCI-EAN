@@ -3,7 +3,10 @@ import test from 'node:test'
 import { runInterview, type InterviewFacts, type MapSuggestion } from '../../supabase/functions/_shared/interview/index.ts'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
-import { base, contextOf, envelope, task } from './dialogue.mts'
+import { automaticStop, inlinePointTurn, visibleAfterMap } from '../../src/interview/point-flow.ts'
+import { startingPin } from '../../src/interview/geo.ts'
+import type { Draft } from '../../src/interview/models.ts'
+import { base, contextOf, envelope, ref, task } from './dialogue.mts'
 
 const street = 'Ulica Izmišljena'
 const stop = {stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifMissing:'Koji objekat je blizu?'}
@@ -207,6 +210,81 @@ test('a manual replacement in the same city discards the whole stale lookup when
   }
   assert.equal(calls,0)
   assert.deepEqual(first.facts.mapRequest?.suggestions?.[0],unique)
+})
+
+test('a new Gemini request for a pin releases an inconclusive search without a street or a changed city',async()=>{
+  const services=[{ref:ref('Bravarski radovi'),modes:['ON_SITE']}]
+  const afterMap='Kada Vam je potreban bravar?'
+  for (const outcome of ['missing','several'] as const) {
+    const calls:string[]=[]
+    const find=async (query:string)=>{calls.push(query);return outcome}
+    const first=await runInterview({...input,text:'Treba mi bravar kod Vidikovca u Novom Sadu.'},async()=>envelope({
+      ...decision,services,missing:['address'],lookup:[{...stop,phrase:'Vidikovca'}],
+    }),undefined,find)
+    assert.deepEqual(first.facts.mapRequest?.suggestions,[outcome])
+    const next={...input,facts:first.facts,requestId:'manual',text:'Ne znam tačnije, samo Novi Sad.'}
+    const ask={intent:'REQUEST',status:'ASK',reply:'Označite mesto na mapi.',missing:['pin'],afterMap}
+    const updated=await runInterview(next,async body=>{
+      assert.doesNotMatch(JSON.stringify(body),/Vidikovca/)
+      return envelope(outcome==='missing'?ask:{...ask,places:['Novi Sad'],changedStops:[],lookup:[]})
+    },undefined,find)
+    assert.deepEqual(updated.facts.locationChange,{turnId:'manual',stops:[1]})
+    assert.equal(updated.facts.mapRequest,undefined)
+    assert.deepEqual(updated.facts.locations,['Novi Sad'])
+    assert.deepEqual(updated.facts.afterMap,{turnId:'manual',reply:afterMap})
+    const draft:Draft={id:'draft',market:'RS',role:'NEED',version:2,stage:'ASK',updatedAt:input.now,
+      resultId:null,baseProfileVersion:null,points:[],pointHints:[],mediaIds:[],facts:updated.facts,missing:updated.missing,
+      turns:[{requestId:'manual',state:'DONE',text:next.text,reply:updated.reply,at:input.now}]}
+    assert.equal(inlinePointTurn(draft),'manual')
+    assert.equal(automaticStop(draft,[null]),0)
+    assert.equal(startingPin(updated.facts.locations![0]!,'RS',false,null)?.provided,false)
+    assert.equal(visibleAfterMap(draft,false),undefined)
+    const following=contextOf(modelRequest({...next,requestId:'later',facts:updated.facts}).request)
+    assert.equal(following.clarifyStops,undefined)
+    assert.equal(following.lastQuestionAfterMap,undefined)
+    // Identical user words cannot retire a search if Gemini is still asking,
+    // expects a lookup, or directs the person to a different flow.
+    for (const change of [{missing:['address','pin']},{missing:['places']},{missing:[]},
+      {lookup:[stop]},{intent:'TALK'},{status:'REVIEW'}]) {
+      const still=await runInterview(next,async()=>envelope({...ask,...change}),undefined,find)
+      assert.equal(still.facts.locationChange,undefined)
+      assert.deepEqual(still.facts.mapRequest,first.facts.mapRequest)
+    }
+    assert.deepEqual(calls,['Vidikovca, Novi Sad'])
+  }
+})
+
+test('a pin transition targets only unresolved stops and does not renew a neighboring private proof',async()=>{
+  const places=['Novi Sad','Novi Sad']
+  const prior={...input,text:street+', Bulevar Tih 12'}
+  const initial={...decision,places,lookup:[stop,{...stop,stop:2,phrase:'Bulevar Tih 12'}]}
+  const first=await runInterview(prior,async()=>envelope(initial),undefined,async q=>q.startsWith(street)?unique:'missing')
+  const original=first.facts.mapRequest!
+  original.expiresAt=Date.parse(input.now)+60_000
+  let calls=0
+  const manual=async(facts:InterviewFacts,change:Record<string,unknown>={},placeIndex?:number)=>
+    runInterview({...input,requestId:'manual',text:'Ručno.',facts,
+      ...(placeIndex!==undefined && {focus:{field:'places',placeIndex}})},async body=>{
+      assert.doesNotMatch(JSON.stringify(body),/Izmišljena|Bulevar Tih|privateLabel|resolutionId/)
+      return envelope({status:'ASK',reply:'Označite mesto.',missing:['pin'],afterMap:normal,...change})
+    },undefined,async()=>{calls++;return unique})
+  for (const destination of ['Novi Sad','Detelinara, Novi Sad']) {
+    const result=await manual(first.facts,{places:['Novi Sad',destination]})
+    assert.deepEqual(result.facts.locationChange,{turnId:'manual',stops:[2]})
+    assert.deepEqual(result.facts.mapRequest,original)
+    assert.deepEqual(result.facts.locations,['Novi Sad',destination])
+  }
+  const verified=await runInterview(prior,async()=>envelope(initial),undefined,async()=>unique)
+  const keep=await manual(verified.facts)
+  assert.equal(keep.facts.locationChange,undefined)
+  assert.deepEqual(keep.facts.mapRequest,verified.facts.mapRequest)
+  const both=await runInterview(prior,async()=>envelope(initial),undefined,async()=> 'several')
+  const all=await manual(both.facts)
+  assert.deepEqual(all.facts.locationChange?.stops,[1,2])
+  assert.equal(all.facts.mapRequest,undefined)
+  assert.deepEqual((await manual(both.facts,{changedStops:[1]})).facts.locationChange?.stops,[1])
+  assert.deepEqual((await manual(both.facts,{},1)).facts.locationChange?.stops,[2])
+  assert.equal(calls,0)
 })
 
 test('two stops in one city keep the original proof envelope only for an unchanged search, without a new lookup',async()=>{

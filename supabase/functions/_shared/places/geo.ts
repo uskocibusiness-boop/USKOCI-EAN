@@ -8,7 +8,7 @@ import { resolveTerritory } from './territories.ts'
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
 type Candidate = Position & { label: string }
-type GeoResult = { candidates: Candidate[]; verified?: Verified } | Verified
+type GeoResult = { candidates: Candidate[]; verified?: Verified; areaOnly?: true } | Verified
 type Verified = Candidate & {
   privateLabel?: string
   resolutionId: string
@@ -62,7 +62,22 @@ function candidate(raw: unknown,market: MarketCode,token: string) {
   const longitude = coordinate(raw.lon,180)
   const label = plainText(raw.display_name,500)
   if (!label || label.includes(token) || latitude == null || longitude == null) return null
-  return { latitude,longitude,label,address }
+  return { latitude,longitude,label,address,category:raw.class,kind:raw.addresstype ?? raw.type }
+}
+
+// One search hit can be the centroid of an entire settlement. In that case
+// it may centre a map, but must not create a verified task location. A
+// reverse lookup is different: the user already picked exact coordinates.
+const areaKinds = new Set(['administrative','country','state','region','county','district','city_district',
+  'municipality','city','town','borough','village','hamlet','locality','suburb','quarter',
+  'neighbourhood','neighborhood','postcode','postal_code','island'])
+function areaOnly(hit: NonNullable<ReturnType<typeof candidate>>) {
+  if (hit.category === 'boundary' || (typeof hit.kind === 'string' && areaKinds.has(hit.kind))) return true
+  if (typeof hit.category === 'string' && hit.category !== 'place') return false
+  // Some services return just the locality fields, without any feature type.
+  return !['house_number','house_name','road','pedestrian','square','amenity','tourism','leisure',
+    'building','shop','office','railway','historic','public_transport','man_made','aeroway']
+    .some(key => typeof hit.address[key] === 'string' && String(hit.address[key]).trim())
 }
 
 function searchResults(raw: unknown,market: MarketCode,token: string): GeoResult {
@@ -122,6 +137,7 @@ export async function processGeo(body: unknown,step: GeoStep,options: Settings):
     const hit = raw.map(item => candidate(item,market,token))
       .find(entry => entry?.latitude === only.latitude && entry.longitude === only.longitude)
     if (!hit) return found
+    if (areaOnly(hit)) return {...found,areaOnly:true}
     // A unique search hit already contains structured address details.
     // Reuse it without a second billed request for the same coordinates.
     try { return {...found,verified:await verifyPoint(hit,only,market,token,step,inline,signal)} }
