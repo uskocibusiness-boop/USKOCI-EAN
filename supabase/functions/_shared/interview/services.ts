@@ -10,9 +10,11 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'servicePat
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
   readonly section: ModelField
-  constructor(section: ModelField) {
+  readonly reason?: ReturnType<typeof privacyReason>
+  constructor(section: ModelField, reason?: ReturnType<typeof privacyReason>) {
     super('INVALID_MODEL_RESPONSE')
     this.section = section
+    this.reason = reason
   }
 }
 

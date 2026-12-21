@@ -6,7 +6,7 @@ import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues } from './coverage.ts'
 import { availableModes, validateServicePlans, type Index } from './catalog.ts'
-import { cleanPlace, fields, requireValue as check, serviceFromModel } from './services.ts'
+import { cleanPlace, fields, InvalidModelResponse, requireValue as check, serviceFromModel } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -51,7 +51,9 @@ function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration'
 function publicField(value: unknown, max: number, name:'title'|'description'|'bio') {
   check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
     && value.trim().length >= 2,name)
-  check(!privacyReason(value),name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio')
+  const reason = privacyReason(value)
+  if (reason) throw new InvalidModelResponse(
+    name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio',reason)
   return value.trim()
 }
 

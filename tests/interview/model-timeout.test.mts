@@ -116,3 +116,21 @@ test('external cancellation, provider exceptions and metered invalid content are
   assert.deepEqual(invalid.failArgs.usage,usage)
   assert.deepEqual(invalid.logs,[{event:'interview_failed',code:'INCOMPLETE_RESPONSE',metered:true}])
 })
+
+test('a refused public field counts the rule without exposing model text in logs or receipts',async()=>{
+  for (const [reason,description] of [
+    ['CONTACT','Javite se na IG probni_nalog'],
+    ['PRIVATE_ADDRESS','Bulevar Izmišljeni 71'],
+    ['PRIVATE_DATA','Matični broj'],
+  ]) {
+    const result=await execute(async()=>Response.json(envelope({
+      status:'ASK',intent:'REQUEST',reply:'Pitanje za razgovor.',description,
+    })))
+    assert.deepEqual(result.logs,[{
+      event:'interview_failed',code:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason,metered:true,
+    }])
+    assert.deepEqual(result.result,{id:'draft',state:'FAILED',code:'INVALID_MODEL_RESPONSE',section:'privateDescription'})
+    assert.deepEqual(result.failArgs.usage,usage)
+    assert.equal(JSON.stringify(result.failArgs).includes(description),false)
+  }
+})
