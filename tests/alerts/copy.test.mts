@@ -46,9 +46,11 @@ test('sensitive decisions have only a neutral category outside the signed-in inb
   assert.equal(inbox('REVIEW').headline,'Objavljena je ocena saradnje')
 })
 
-test('only the signed-in inbox distinguishes a withdrawal, a cancelled task and a declined application',()=>{
+test('only the signed-in inbox distinguishes application outcomes and unavailability',()=>{
   for (const [cue,description] of [
     ['WITHDRAWN','Korisnik je povukao prijavu za vaš zadatak'],
+    ['TASK_UNAVAILABLE','Zadatak za koji ste se prijavili više nije dostupan'],
+    ['APPLICATION_UNAVAILABLE','Jedna prijava za vaš zadatak više nije dostupna'],
     ['TASK_CANCELLED','Otkazan je zadatak za koji ste se prijavili'],
     ['DECLINED','Autor zadatka nije prihvatio vašu prijavu'],
   ] as const) {

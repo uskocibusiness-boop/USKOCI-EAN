@@ -74,6 +74,18 @@ const labels = {
     'Uporabnik je umaknil prijavo za vašo nalogo', 'Корисникот ја повлече пријавата за вашата задача',
     'Përdoruesi e tërhoqi aplikimin për detyrën tuaj', 'An applicant withdrew from your task',
   ],
+  TASK_UNAVAILABLE: [
+    'Zadatak za koji ste se prijavili više nije dostupan', 'Задатак за који сте се пријавили више није доступан',
+    'Zadatak za koji ste se prijavili više nije dostupan', 'Zadatak za koji ste se prijavili više nije dostupan',
+    'Naloga, na katero ste se prijavili, ni več na voljo', 'Задачата за која се пријавивте веќе не е достапна',
+    'Detyra për të cilën aplikuat nuk është më e disponueshme', 'The task you applied for is no longer available',
+  ],
+  APPLICATION_UNAVAILABLE: [
+    'Jedna prijava za vaš zadatak više nije dostupna', 'Једна пријава за ваш задатак више није доступна',
+    'Jedna prijava za vaš zadatak više nije dostupna', 'Jedna prijava za vaš zadatak više nije dostupna',
+    'Ena od prijav za vašo nalogo ni več na voljo', 'Една пријава за вашата задача веќе не е достапна',
+    'Një aplikim për detyrën tuaj nuk është më i disponueshëm', 'An application for your task is no longer available',
+  ],
   TASK_CANCELLED: [
     'Otkazan je zadatak za koji ste se prijavili', 'Отказан је задатак за који сте се пријавили',
     'Otkazan je zadatak za koji ste se prijavili', 'Otkazan je zadatak za koji ste se prijavili',
@@ -146,7 +158,8 @@ type Cue = keyof typeof labels
 // dispute, dismissal or request to end an agreement outside the inbox.
 function lockCue(cue: Cue): Cue {
   if (cue.startsWith('CANCEL') || cue === 'PROBLEM') return 'AGREEMENT'
-  return cue === 'DECLINED' || cue === 'WITHDRAWN' || cue === 'TASK_CANCELLED' ? 'APPLICATION' : cue
+  return cue === 'DECLINED' || cue === 'WITHDRAWN' || cue === 'TASK_CANCELLED'
+    || cue === 'TASK_UNAVAILABLE' || cue === 'APPLICATION_UNAVAILABLE' ? 'APPLICATION' : cue
 }
 
 const contactWords = /^(?:kontakt.*|pozovi.*|zovite|javi(?:te)?|(?:vajber|viber|whatsapp|telegram|instagram|imejl|mejl|email).*|контакт.*|позови.*|зовите|јави(?:те)?|(?:вајбер|телеграм|инстаграм|имејл|мејл).*)$/i
