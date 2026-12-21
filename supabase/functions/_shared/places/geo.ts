@@ -62,8 +62,11 @@ function candidate(raw: unknown,market: MarketCode,token: string) {
   const longitude = coordinate(raw.lon,180)
   const label = plainText(raw.display_name,500)
   if (!label || label.includes(token) || latitude == null || longitude == null) return null
-  return { latitude,longitude,label,address,category:raw.class,kind:raw.addresstype ?? raw.type }
+  return { latitude,longitude,label,address,category:raw.class,kind:raw.addresstype ?? raw.type,
+    entrance:raw.class==='entrance' || raw.type==='entrance' || raw.addresstype==='entrance' }
 }
+
+type Hit = NonNullable<ReturnType<typeof candidate>>
 
 // One search hit can be the centroid of an entire settlement. In that case
 // it may centre a map, but must not create a verified task location. A
@@ -71,7 +74,7 @@ function candidate(raw: unknown,market: MarketCode,token: string) {
 const areaKinds = new Set(['administrative','country','state','region','county','district','city_district',
   'municipality','city','town','borough','village','hamlet','locality','suburb','quarter',
   'neighbourhood','neighborhood','postcode','postal_code','island'])
-function areaOnly(hit: NonNullable<ReturnType<typeof candidate>>) {
+function areaOnly(hit: Hit) {
   if (hit.category === 'boundary' || (typeof hit.kind === 'string' && areaKinds.has(hit.kind))) return true
   if (typeof hit.category === 'string' && hit.category !== 'place') return false
   // Some services return just the locality fields, without any feature type.
@@ -80,17 +83,20 @@ function areaOnly(hit: NonNullable<ReturnType<typeof candidate>>) {
     .some(key => typeof hit.address[key] === 'string' && String(hit.address[key]).trim())
 }
 
-function searchResults(raw: unknown,market: MarketCode,token: string): GeoResult {
+function searchResults(raw: unknown,market: MarketCode,token: string) {
   if (!Array.isArray(raw) || raw.length > resultLimit) throw new GeoFault('GEO_RETRY')
   const candidates: Candidate[] = []
+  const hits: Hit[] = []
   for (const item of raw) {
     const hit = candidate(item,market,token)
-    if (!hit || candidates.some(old => old.latitude === hit.latitude && old.longitude === hit.longitude)) continue
+    if (!hit) continue
+    hits.push(hit)
+    if (candidates.some(old => old.latitude === hit.latitude && old.longitude === hit.longitude)) continue
     const { latitude,longitude,label } = hit
     candidates.push({latitude,longitude,label})
   }
   if (!candidates.length) throw new GeoFault('GEO_UNRESOLVED')
-  return { candidates }
+  return { candidates,hits }
 }
 
 /** These short components may be shown on a public job. Never infer them
@@ -113,6 +119,61 @@ function locality(address: Row, token: string) {
   return {city,area:pick(['neighbourhood','quarter','suburb'],city)}
 }
 
+// A building and a business in it can be separate provider rows. Compare
+// every pair so a chain of nearby results cannot bridge separate buildings.
+function closeEnough(a:Position,b:Position) {
+  const east=(a.longitude-b.longitude)*Math.cos((a.latitude+b.latitude)*Math.PI/360)
+  return Math.hypot(a.latitude-b.latitude,east)*111_320 <= 15
+}
+
+const houseNumber=/^\d{1,5}\p{L}?(?:[-/]\d{1,4}\p{L}?)?$/u
+
+/** Match only the supplied street, full number and town against structured
+ * fields. A named place by itself remains a normal, single-result lookup. */
+function matchingHouse(hits:Hit[],text:string,token:string,single:Hit|undefined) {
+  const [line,town,country,...extra]=text.split(',').map(part=>part.trim())
+  const split=line!.lastIndexOf(' ')
+  const number=line!.slice(split+1).toLowerCase()
+  if (split<1 || !houseNumber.test(number)) {
+    // Do not silently drop a separate unit/entrance or an unsupported suffix.
+    const street=single?.address.road ?? single?.address.pedestrian ?? single?.address.square
+    if (typeof street==='string') {
+      const prefix=searchKey(street)+' ', key=searchKey(line!)
+      if (key.startsWith(prefix) && /^\d/.test(key.slice(prefix.length))) return
+    }
+    return single && hits.every(h=>h.label===single.label) ? single : undefined
+  }
+  const road=searchKey(line!.slice(0,split))
+  const city=searchKey((town??'').replace(/^\d{5}\s+/,''))
+  const postcode=town?.match(/^\d{5}(?=\s)/)?.[0]
+  if (!road || (!city && hits.length>1) || extra.length || (country && searchKey(country)!=='srbija')) return
+  let preferred:Hit|undefined
+  let numbered:Hit|undefined
+  let territory:string|undefined
+  for (const hit of hits) {
+    const a=hit.address
+    const street=a.road ?? a.pedestrian ?? a.square
+    if (areaOnly(hit) || typeof street!=='string' || searchKey(street)!==road ||
+        typeof a.house_number!=='string' || a.house_number.toLowerCase()!==number ||
+        hit.entrance || ['entrance','door','unit','flat'].some(k=>a[k]!=null) ||
+        (postcode && a.postcode!=null && postcode!==a.postcode)) return
+    if (city && searchKey(locality(a,token).city)!==city) return
+    if (hits.length===1) return hit
+    const id=resolveTerritory('RS',a)
+    if (!id || (territory && id!==territory) || hits.some(other=>!closeEnough(hit,other))) return
+    territory=id
+    // Prefer the building, not one of its businesses. A number-first label is
+    // only a tie-breaker for untyped rows, never evidence of the address.
+    if (['shop','amenity','office','tourism','leisure'].some(k=>a[k]!=null)) continue
+    if (hit.category==='building') preferred??=hit
+    else if (!hit.category || hit.category==='place') {
+      if (hit.kind==='house' || hit.kind==='building') preferred??=hit
+      else if (hit.label.split(',',1)[0]!.trim().toLowerCase()===number) numbered??=hit
+    }
+  }
+  return preferred ?? numbered
+}
+
 /** Authenticate and reserve one outward call in BEGIN. The same validated
  * session must own the short-lived resolution. No provider ID is trusted. */
 export async function processGeo(body: unknown,step: GeoStep,options: Settings): Promise<GeoResult> {
@@ -131,18 +192,21 @@ export async function processGeo(body: unknown,step: GeoStep,options: Settings):
   const {market,language} = context
   const raw = await locationIQ(input,{market,language},token,transport,signal)
   if (input.mode === 'SEARCH') {
-    const found = searchResults(raw,market,token)
-    if (!inline || !('candidates' in found) || found.candidates.length !== 1 || !Array.isArray(raw)) return found
-    const only = found.candidates[0]!
-    const hit = raw.map(item => candidate(item,market,token))
-      .find(entry => entry?.latitude === only.latitude && entry.longitude === only.longitude)
-    if (!hit) return found
-    if (areaOnly(hit)) return {...found,areaOnly:true}
+    const {candidates,hits} = searchResults(raw,market,token)
+    if (!inline) return {candidates}
+    const single=candidates.length===1 ? hits[0] : undefined
+    if (single && areaOnly(single)) return {candidates,areaOnly:true}
     // A unique search hit already contains structured address details.
     // Reuse it without a second billed request for the same coordinates.
-    try { return {...found,verified:await verifyPoint(hit,only,market,token,step,inline,signal)} }
+    try {
+      const hit=market==='RS' ? matchingHouse(hits,input.text,token,single) : single
+      if (!hit) return {candidates}
+      const {latitude,longitude,label}=hit
+      const verified=await verifyPoint(hit,hit,market,token,step,inline,signal)
+      return {candidates:[{latitude,longitude,label}],verified}
+    }
     catch (e) {
-      if (e instanceof GeoFault && e.code === 'GEO_UNRESOLVED') return found
+      if (e instanceof GeoFault && e.code === 'GEO_UNRESOLVED') return {candidates}
       throw e
     }
   }
@@ -157,7 +221,7 @@ export function privateStreet(address: Row,token: string) {
   }
   const road = part(address.road) ?? part(address.pedestrian) ?? part(address.square)
   const number = plainText(address.house_number,15)
-  const suffix = number && /^\d{1,5}\p{L}?(?:[-/]\d{1,4}\p{L}?)?$/u.test(number) ? ' ' + number : ''
+  const suffix = number && houseNumber.test(number) ? ' ' + number : ''
   if (road && /\p{L}/u.test(road)) return road + suffix
   return part(address.amenity) ?? part(address.tourism) ?? part(address.leisure)
 }

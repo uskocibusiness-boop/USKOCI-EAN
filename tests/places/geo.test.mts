@@ -266,9 +266,115 @@ test('a named landmark stays a single automatically marked point, without a seco
   const poi={...hit,class:'leisure',type:'sports_centre',
     address:{country_code:'rs',city:'Novi Sad',leisure:'Sportski centar'}}
   const ref=harness(async()=>Response.json([poi]))
-  const result=await ref.run({...search,inline:true})
+  const result=await ref.run({...search,text:'Sportski centar, Novi Sad',inline:true})
   assert.ok('candidates' in result && result.verified && !result.areaOnly)
   assert.equal(result.verified.privateLabel,'Sportski centar')
   assert.equal(ref.requests.length,1)
   assert.equal(ref.calls.length,2)
+})
+
+const addressSearch={mode:'SEARCH',inline:true,confirm:true,text:'Bulevar proleća 81, Novi Sad'}
+const building={...hit,class:'place',type:'house',display_name:'81, Bulevar proleća, Novi Sad, Srbija',
+  address:{...hit.address,road:'Bulevar proleća',house_number:'81'}}
+const shop={...building,class:'shop',type:'bakery',lat:'45.260172',
+  display_name:'Primer pekare, 81, Булевар пролећа, Нови Сад, Србија',
+  address:{...building.address,road:'Булевар пролећа',city:'Нови Сад',shop:'Primer pekare'}}
+
+test('one building and its shop eight metres apart give one proposed address, never a confirmed pin',async()=>{
+  for (const rows of [[shop,building],[building,shop]]) {
+    for (const text of [addressSearch.text,'Булевар пролећа 81, Нови Сад, Србија']) {
+      const ref=harness(async()=>Response.json(rows))
+      const result=await ref.run({...addressSearch,text})
+      assert.ok('candidates' in result && result.verified)
+      assert.deepEqual(result.candidates,[{latitude:45.2601,longitude:19.821,label:building.display_name}])
+      assert.equal(result.verified.privateLabel,'Bulevar proleća 81')
+      assert.equal(result.verified.latitude,45.2601)
+      assert.equal('confirmed' in result.verified,false)
+      assert.equal(ref.requests.length,1)
+      assert.deepEqual(ref.calls.map(([step])=>step),['BEGIN','RESOLVE'])
+      assert.equal(JSON.stringify(ref.calls).includes(shop.display_name),false)
+    }
+  }
+  const general=harness(async()=>Response.json([shop,building]))
+  const found=await general.run({...search,text:addressSearch.text})
+  assert.ok('candidates' in found && !found.verified && found.candidates.length===2)
+  assert.deepEqual(general.calls,[['BEGIN',{mode:'SEARCH'}]])
+})
+
+test('all parts of a house suffix are significant and the whole cluster must be small',async()=>{
+  for (const suffix of ['a','/2','-2']) {
+    const add=(row:typeof building)=>({...row,address:{...row.address,house_number:'81'+suffix}})
+    const ref=harness(async()=>Response.json([add(building),add(shop)]))
+    const result=await ref.run({...addressSearch,text:'Bulevar proleća 81'+suffix.toUpperCase()+', Novi Sad'})
+    assert.ok('candidates' in result && result.verified && result.candidates.length===1)
+    assert.equal(result.verified.privateLabel,'Bulevar proleća 81'+suffix)
+  }
+  const opposite={...shop,lat:'45.260028'}
+  const ref=harness(async()=>Response.json([building,shop,opposite]))
+  const result=await ref.run(addressSearch)
+  assert.ok('candidates' in result && !result.verified && result.candidates.length===3)
+  assert.equal(ref.calls.length,1)
+})
+
+test('when feature types are absent only an independently matching numbered address can break the tie',async()=>{
+  const house={...building,class:undefined,type:undefined}
+  const place={...shop,class:undefined,type:undefined,address:{...shop.address,shop:undefined}}
+  for (const rows of [[house,place],[place,house],[place,{...house,lat:place.lat}]]) {
+    const ref=harness(async()=>Response.json(rows))
+    const result=await ref.run(addressSearch)
+    assert.ok('candidates' in result && result.verified && result.candidates.length===1)
+    assert.equal(result.verified.label,house.display_name)
+    assert.equal(ref.requests.length,1)
+  }
+  for (const rows of [
+    [place,{...house,display_name:'Drugi objekat, 81, Bulevar proleća, Novi Sad'}],
+    [place,{...house,address:{...house.address,house_number:undefined}}],
+    [house,{...place,addresstype:'house',type:'entrance'}],
+    [house,{...place,class:'entrance'}],
+    [shop,{...shop,lat:shop.lat,display_name:'Druga radnja, 81, Bulevar proleća, Novi Sad'}],
+  ]) {
+    const ref=harness(async()=>Response.json(rows))
+    const result=await ref.run(addressSearch)
+    assert.ok('candidates' in result && !result.verified)
+    assert.deepEqual(ref.calls,[['BEGIN',{mode:'SEARCH'}]])
+  }
+})
+
+test('a single result may not silently lose an entrance, a suffix or the supplied postcode', async()=>{
+  for (const text of ['Bulevar proleća 81 ulaz B, Novi Sad','Bulevar proleća 81 A, Novi Sad',
+    'Bulevar proleća 81, ulaz B, Novi Sad','Bulevar proleća 81, 11000 Novi Sad']) {
+    const ref=harness(async()=>Response.json([{...building,address:{...building.address,postcode:'21000'}}]))
+    const result=await ref.run({...addressSearch,text})
+    assert.ok('candidates' in result && !result.verified)
+    assert.deepEqual(ref.calls,[['BEGIN',{mode:'SEARCH'}]])
+  }
+})
+
+test('never infer the requested number from a street, the display label, an entrance or another address',async()=>{
+  for (const patch of [
+    {house_number:undefined},{house_number:'82'},{house_number:'81a'},{house_number:'81/1'},
+    {house_number:'81-1'},{entrance:'B'},{unit:'3'},{road:'Drugi bulevar'},{city:'Sombor'},
+  ]){
+    const different={...shop,address:{...shop.address,...patch}}
+    for (const rows of [[different],[building,different],[building,{...different,lat:building.lat}]]){
+      const ref=harness(async()=>Response.json(rows))
+      const result=await ref.run(addressSearch)
+      assert.ok('candidates' in result && !result.verified)
+      assert.deepEqual(ref.calls,[['BEGIN',{mode:'SEARCH'}]])
+    }
+  }
+  const otherShop={...shop,lat:building.lat,display_name:'Druga radnja, Bulevar proleća 81, Novi Sad'}
+  for(const [text,rows] of [
+    ['Bulevar proleća, Novi Sad',[building,shop]],
+    ['Bulevar proleća 81',[building,shop]],
+    ['Bulevar proleća 81, Sombor',[building,shop]],
+    ['Bulevar proleća 81, Novi Sad, ulaz B',[building,shop]],
+    [addressSearch.text,[building,{...shop,lat:'45.26035'}]],
+    [addressSearch.text,[shop,otherShop]],
+  ] as const) {
+    const ref=harness(async()=>Response.json(rows))
+    const result=await ref.run({...addressSearch,text})
+    assert.ok('candidates' in result && !result.verified && result.candidates.length===2)
+    assert.equal(ref.calls.length,1)
+  }
 })
