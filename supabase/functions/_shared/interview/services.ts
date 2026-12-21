@@ -4,7 +4,7 @@ import { availableModes, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
-type ModelField = 'service'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
+type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -24,7 +24,7 @@ export function fields(value: unknown, allowed: string[]): asserts value is Reco
 }
 
 export function checkedReference(index: Index, ref: unknown) {
-  requireValue(typeof ref === 'number' && Number.isSafeInteger(ref) && ref>=0 && ref<index.rows.length,'service')
+  requireValue(typeof ref === 'number' && Number.isSafeInteger(ref) && ref>=0 && ref<index.rows.length,'serviceRef')
   return index.rows[ref]!
 }
 
@@ -55,19 +55,21 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
   let value: ServicePlan
   const node = checkedReference(index,raw.ref)
   if (!('path' in raw)) {
-    requireValue(node.kind === 'SERVICE' && modes.every(mode=>availableModes(index,node).includes(mode)),'service')
+    requireValue(node.kind === 'SERVICE','serviceKind')
+    requireValue(modes.every(mode=>availableModes(index,node).includes(mode)),'serviceMode')
     value = {id:node.id,label:node.label,modes:[...modes] as Mode[]}
   } else {
     // The branch, parent and leaf are chosen by Gemini. Only resolve
     // identities and validate against the exact snapshot used for this turn.
-    requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'service')
+    requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'servicePath')
     const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
       fields(item,['kind','label'])
-      requireValue((item.kind==='SERVICE' || item.kind==='GROUP') && pathLabel(index,item.label),'service')
+      requireValue(item.kind==='SERVICE' || item.kind==='GROUP','serviceKind')
+      requireValue(pathLabel(index,item.label),'serviceLabel')
       return {kind:item.kind,label:item.label}
     })
     const bound = resolvePath(index,node.id,path,modes as Mode[])
-    requireValue(bound,'service')
+    requireValue(bound,'servicePath')
     value = bound
   }
   if ('capacity' in raw) {

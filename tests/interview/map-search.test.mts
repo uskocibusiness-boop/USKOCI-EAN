@@ -354,7 +354,8 @@ test('the map confirmation takes precedence over stale chat history and never le
   assert.deepEqual(first.facts.afterMap,{turnId:'a',reply:followup})
   const next={...input,text:'Tri zida.',facts:first.facts,requestId:'b',history:[{role:'assistant' as const,text:reply}]}
   const context=(confirmedPlaces:number)=>contextOf(modelRequest({...next,confirmedPlaces}).request)
-  assert.equal(context(0).mapState,undefined)
+  assert.equal(context(0).mapState,'PROPOSED')
+  assert.ok(!JSON.stringify(context(0)).includes(street))
   assert.equal(context(0).lastQuestionAfterMap,undefined)
   assert.equal(context(1).mapState,'CONFIRMED')
   assert.equal(context(1).lastQuestionAfterMap,followup)
@@ -382,4 +383,27 @@ test('Gemini can offer a review after a proposed map without another conversatio
   assert.equal(other.status,'ASK')
   assert.equal(other.facts.locations,undefined)
   await assert.rejects(runInterview(input,async()=>envelope({...ready,people:null})))
+})
+
+test('a refinement on the open map keeps its proof and takes the new Gemini decision without a second lookup',async()=>{
+  const initial=await runInterview(input,async()=>envelope({...task,status:'ASK',reply:normal,lookup:[stop],
+    missing:['pin'],afterMap:{step:'READY'}}),undefined,async()=>unique)
+  let searches=0
+  const amend=async(facts:InterviewFacts,afterMap:unknown)=>runInterview({...input,requestId:'refine',
+    facts,text:'Ispravka opisa posla.'},async()=>envelope({status:'ASK',intent:'REQUEST',reply:stop.ifOnMap,
+    description:'Posebno obratiti pažnju na rad kod prozora.',places:[],lookup:[],missing:['address'],afterMap}),
+    undefined,async()=>{searches++;return unique})
+  const ready=await amend(initial.facts,{step:'READY'})
+  assert.equal(ready.status,'READY')
+  assert.equal(ready.facts.description,'Posebno obratiti pažnju na rad kod prozora.')
+  assert.deepEqual(ready.facts.mapRequest,initial.facts.mapRequest)
+  const ask=await amend(initial.facts,{step:'ASK',question:'Kolika je površina?'})
+  assert.equal(ask.status,'ASK')
+  assert.deepEqual(ask.facts.afterMap,{reply:'Kolika je površina?',turnId:'refine'})
+  assert.equal((await amend(initial.facts,null)).status,'ASK')
+  for(const suggestions of [['missing' as const],['several' as const],[null]]) {
+    const uncertain={...initial.facts,mapRequest:{...initial.facts.mapRequest!,suggestions}}
+    assert.equal((await amend(uncertain,{step:'READY'})).status,'ASK')
+  }
+  assert.equal(searches,0)
 })

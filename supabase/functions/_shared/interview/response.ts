@@ -1,5 +1,5 @@
 import { privacyReason } from '../moderation/privacy.ts'
-import { newMapRequest } from './map-request.ts'
+import { newMapRequest, proposedMap } from './map-request.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
@@ -351,6 +351,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
+    // A user can refine a job while a point is already on screen. Do not
+    // require another search or send the private location to the model.
+    const mapAvailable=newLookup || (!facts.locationChange && !!input.locationAllowed && proposedMap(facts,input.now))
     const next=patch.afterMap
     const waitingForMap=input.requestId && facts.locations?.length &&
       (newLookup || facts.locationChange || (input.confirmedPlaces??0)<facts.locations.length)
@@ -358,10 +361,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // infer readiness from a sentence. The independent point proof and all
     // publication checks still have to succeed before the user can publish.
     if (waitingForMap && isPlain(next) && intent==='REQUEST' && next.step==='READY'
-        && missing.every(k=>k==='pin' || (newLookup && k==='address'))) {
+        && missing.every(k=>k==='pin' || (mapAvailable && k==='address'))) {
       ready(index,input,facts)
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
-    } else if (waitingForMap && input.requestId && status==='ASK' && (newLookup || !missing.includes('address'))
+    } else if (waitingForMap && input.requestId && status==='ASK' && (mapAvailable || !missing.includes('address'))
         && isPlain(next) && next.step==='ASK' && typeof next.question==='string'
         && clean(next.question,600) && !privacyReason(next.question,'assistant')
         && next.question.trim()!==reply.trim()) {

@@ -1,4 +1,5 @@
 import { privacyReason } from '../moderation/privacy.ts'
+import { mentionsPhrase, pendingStreet } from './map-request.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
 
@@ -13,8 +14,9 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     || input.role !== 'NEED' || !Array.isArray(raw) || request.suggestions
     || (result.status !== 'ASK' && result.status !== 'READY')) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
+  const pending = pendingStreet(input)
   const exposesPhrase = (sentence:string) => raw.some(h => isPlain(h) && typeof h.phrase==='string' &&
-    h.phrase.length>2 && sentence.toLowerCase().includes(h.phrase.toLowerCase()))
+    mentionsPhrase(sentence,pending && h.stop===pending.stop && h.extend===true && h.phrase==='' ? pending.phrase : h.phrase))
   let unresolved = false
   let onMap: string | undefined
   let offline = false
