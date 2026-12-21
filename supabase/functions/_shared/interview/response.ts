@@ -32,7 +32,11 @@ function instant(value: unknown, zone: string, end: boolean, dayAllowed: boolean
 function schedule(value: unknown, zone: string): Schedule {
   fields(value, ['kind','from','until'])
   const {kind,from,until} = value
-  check(kind === 'FLEXIBLE' || kind === 'FIXED_WINDOW')
+  if (kind === 'DEADLINE') {
+    check(from === undefined && until !== undefined,'schedule')
+    return {kind:'FLEXIBLE',endsAt:instant(until,zone,true,true)}
+  }
+  check(kind === 'FLEXIBLE' || kind === 'FIXED_WINDOW','schedule')
   const result: Schedule = {kind}
   if (from !== undefined) result.startsAt = instant(from,zone,false,kind === 'FLEXIBLE')
   if (until !== undefined) result.endsAt = instant(until,zone,true,kind === 'FLEXIBLE')

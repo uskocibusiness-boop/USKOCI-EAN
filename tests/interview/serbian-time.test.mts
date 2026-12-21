@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {base,respond,task} from './dialogue.mts'
+import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
+import {base,respond,task,contextOf} from './dialogue.mts'
 
 test('term flexibility comes from the model even when an utterance contains no timing keywords',async()=>{
   for(const text of ['Термин је флексибилан.', 'Fleksibilan sam.', 'Kada stignete.', 'Može.']){
@@ -72,5 +73,21 @@ test('local zero seconds preserve the supplied minute and offsets or nonzero sec
   for (const suffix of [':01',':00.0001',':00Z',':00+01:00','Z']) {
     await assert.rejects(respond({...task,time:{kind:'FLEXIBLE',until:when+suffix}}),
       {message:'INVALID_MODEL_RESPONSE',section:'schedule'})
+  }
+})
+
+test('a deadline survives a new address and an offer in the same local clock, including daylight time',async()=>{
+  for (const [until,utc] of [['2026-12-25T12:00','2026-12-25T11:00:00.000Z'],['2027-07-16T12:00','2027-07-16T10:00:00.000Z']]) {
+    const first=await respond({...task,time:{kind:'DEADLINE',until}})
+    const ctx=contextOf(modelRequest({...base,facts:first.facts}).request)
+    assert.deepEqual(ctx.known.time,{kind:'DEADLINE',until})
+    assert.deepEqual(first.facts.schedule,{kind:'FLEXIBLE',endsAt:utc})
+    const change=await respond({time:null,places:['Beograd'],payment:{mode:'OFFERS'}},{facts:first.facts})
+    assert.deepEqual(change.facts.schedule,first.facts.schedule)
+    assert.equal(change.facts.price,undefined)
+    assert.equal(change.facts.priceMode,'OFFERS')
+  }
+  for (const time of [{kind:'DEADLINE'},{kind:'DEADLINE',from:'2026-12-23',until:'2026-12-25'}]) {
+    await assert.rejects(respond({...task,time}),{message:'INVALID_MODEL_RESPONSE',section:'schedule'})
   }
 })
