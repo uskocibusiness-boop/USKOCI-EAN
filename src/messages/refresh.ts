@@ -1,3 +1,5 @@
+import type { InfiniteData, QueryClient } from '@tanstack/react-query'
+
 // The Android notification shade obscures the room but doesn't stop its
 // subscription. Keep the query attached. Presence and receipts must stop.
 export function roomActivity(id:string,focused:boolean,foreground:boolean,windowFocused:boolean) {
@@ -68,3 +70,17 @@ export function pageState(query:PageState,count:number,settling:boolean) {
 }
 
 export const reuseFetch={cancelRefetch:false} as const
+
+/** Dropping old pages must not turn a failed, revoked or invalidated read
+ * back into a successful one. Check the live query again at timer delivery. */
+export function releaseHistory(cache:QueryClient,id:string,snapshot:InfiniteData<{id:string}>) {
+  if (snapshot.pages.length<2 || snapshot.pages[0]?.id!==id) return false
+  const key=['messages.thread',{id}]
+  const entry=cache.getQueryCache().find({queryKey:key,exact:true})
+  if (!entry?.isActive()) return false
+  const state=entry.state
+  if (state.status!=='success' || state.fetchStatus!=='idle' || state.isInvalidated || state.data!==snapshot) return false
+  cache.setQueryData(key,{pages:snapshot.pages.slice(0,1),pageParams:snapshot.pageParams.slice(0,1)},
+    {updatedAt:state.dataUpdatedAt})
+  return true
+}

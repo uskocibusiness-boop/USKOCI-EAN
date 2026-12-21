@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Platform, type FlatListProps } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { randomUUID } from 'expo-crypto'
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { canMarkRead, chatPresence } from '@/alerts/presence'
 import { authorizeAccount } from '@/data/account-action'
 import { backend } from '@/data/client'
 import { read, type Params } from '@/data/rpc'
 import { joinHistory, needsRefresh, unreadStart, type Post, type Thread } from './models'
-import { failedRead, ReadReceipts, roomActivity } from './refresh'
+import { failedRead, ReadReceipts, releaseHistory, roomActivity } from './refresh'
 
 // A delayed auth refresh or a change of account must never send a read
 // receipt on somebody else's session. These ephemeral writes may expire.
@@ -121,7 +121,7 @@ export function useThread(id:string,covered=false,pinned=false) {
   const sent=useCallback((receipt:number) => expect(last=>Math.max(last,receipt)),[])
   useEffect(() => {
     if (!active || query.isFetching || !expected) return
-    if (!needsRefresh(expected,position)) { expect(0); return }
+    if (!allowed || !needsRefresh(expected,position)) { expect(0); return }
     // Realtime already invalidates this room for the author. A lost signal
     // still gets exactly one catch-up read after the current fetch settles.
     const timer=setTimeout(() => {
@@ -129,21 +129,20 @@ export function useThread(id:string,covered=false,pinned=false) {
       void cache.invalidateQueries({queryKey:['messages.thread',{id}]},{cancelRefetch:false})
     },320)
     return () => clearTimeout(timer)
-  },[expected,position,active,query.isFetching,id,cache])
+  },[expected,position,active,allowed,query.isFetching,id,cache])
   useEffect(() => {
-    if (!active || !near || !leftLatest.current || query.isFetching || covered || pinned) return
-    // Preserve the visible anchor while reading history. Once firmly back
-    // at the newest page, do not keep refetching every old page on signals.
-    const timer=setTimeout(() => {
-      if (!atLatest.current) return
-      leftLatest.current=false
-      const key=['messages.thread',{id}]
-      if (cache.isFetching({queryKey:key})) return
-      cache.setQueryData<InfiniteData<Thread>>(key,pages => pages && pages.pages.length>1 ?
-        {pages:pages.pages.slice(0,1),pageParams:pages.pageParams.slice(0,1)} : undefined)
-    },1400)
+    if (!allowed || !near || !data || query.isFetching || query.isError || covered || pinned) return
+    if (data.pages.length<2 || (!leftLatest.current && !expected)) return
+    const release=()=>{
+      if (atLatest.current && releaseHistory(cache,id,data)) leftLatest.current=false
+    }
+    // Sending deliberately returns to the latest page. Release old pages
+    // before the author's signal or catch-up read can fetch the whole thread.
+    // Scrolling alone still allows time to return to a previous anchor.
+    if (expected) { release(); return }
+    const timer=setTimeout(release,1400)
     return () => clearTimeout(timer)
-  },[id,near,active,covered,pinned,cache,query.isFetching])
+  },[id,near,allowed,covered,pinned,cache,query.isFetching,query.isError,data,expected])
   useEffect(() => {
     let current=true
     let timer: ReturnType<typeof setTimeout>
