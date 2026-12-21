@@ -42,6 +42,10 @@ export function createEntries(store:Store, now = Date.now) {
     const account = accounts.get(userId) ?? { deleted:new Set<string>(), sending:new Set<string>() }
     accounts.set(userId,account)
     const prefix = 'draft.' + userId + '.' + role + '.'
+    // Each open conversation owns a scope. With the same server revision,
+    // another screen can still have replaced a caption or removed a photo.
+    let seen:{id:string;input:Input}|undefined
+    const remember=(id:string,input?:Input)=>{seen=input?{id,input}:undefined}
     const valid = (id?:string) => accounts.get(userId) === account &&
       (!id || (validId(id) && !account.deleted.has(id)))
     const index = async ():Promise<Index> => {
@@ -68,6 +72,7 @@ export function createEntries(store:Store, now = Date.now) {
     }
     async function drop(id:string) {
       await store.removeItem(prefix+id)
+      if (seen?.id===id) seen=undefined
       await unpin(id)
       const list = await index()
       if (list.some(item=>item.id===id)) await store.setItem(prefix+'index',JSON.stringify(list.filter(item=>item.id!==id)))
@@ -81,6 +86,7 @@ export function createEntries(store:Store, now = Date.now) {
       if (!data.operation && !data.input) await unpin(id)
       else if (pin && await store.getItem(prefix+'last') !== id) await store.setItem(prefix+'last',id)
       await store.setItem(prefix+id,JSON.stringify({...data,at}))
+      remember(id,data.input)
     }
     return {
       valid,
@@ -99,6 +105,7 @@ export function createEntries(store:Store, now = Date.now) {
         if (!id) return
         if (!valid(id)) throw Error('INTERVIEW_DRAFT')
         const entry = await read(id)
+        remember(id,entry?.input)
         if (!entry || expired(entry.at)) {
           if (entry || last===id) await drop(id)
           return
@@ -139,17 +146,24 @@ export function createEntries(store:Store, now = Date.now) {
         if (input || current) await put(id,{input,route:current?.route})
         return true
       }),
-      begin: (op:Journal, replay=false) => queue(async () => {
+      begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queue(async () => {
         const id = idOf(op)
         if (!valid(id) || (op.kind==='interview' && (op.watchOnly || op.packet.role!==role))) return false
         const existing = await read(id)
         if (replay) return !!existing?.operation && !expired(existing.at) &&
           JSON.stringify(existing.operation) === JSON.stringify(op)
         if (existing?.operation) return false
+        if (editor) {
+          if (role!=='NEED' || op.kind!=='change' || op.op!=='drafts.points' ||
+              (existing?.input && existing.input.version>Number(op.body.version)) ||
+              (editor.input && editor.input.version!==op.body.version) ||
+              JSON.stringify(existing?.input)!==JSON.stringify(seen?.id===id ? seen.input : undefined)) return false
+        }
         const route=existing?.route
         if (route && op.kind==='interview' && op.packet.version===route.version)
           route.continuation=op.packet.requestId
-        await put(id,{operation:op,input:op.kind==='change' ? existing?.input : undefined,route})
+        const input=editor ? editor.input : existing?.input
+        await put(id,{operation:op,input:op.kind==='change' ? input : undefined,route})
         return valid(id)
       }),
       settle: (op:Journal, input?:Input) => queue(async () => {

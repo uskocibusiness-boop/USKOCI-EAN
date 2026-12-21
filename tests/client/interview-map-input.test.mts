@@ -1,0 +1,124 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import React,{act,createElement as h} from 'react'
+import ts from 'typescript'
+import * as geo from '../../src/interview/geo.ts'
+import * as points from '../../src/interview/point-flow.ts'
+import * as suggestions from '../../src/interview/map-suggestions.ts'
+import * as routes from '../../src/interview/route-memory.ts'
+import {createEntries} from '../../src/interview/entries.ts'
+import {fault} from '../../src/interview/submit.ts'
+
+const require=createRequire(import.meta.url)
+const {createRoot}=require('react-dom/client')
+type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:boolean;value?:string;selectable?:boolean
+  children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
+  onPick?(point:{latitude:number;longitude:number}):void}
+const noop=()=>null
+const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
+
+test('a manual inline map stays interactive with a pending caption or photos and commits only the completed route',async()=>{
+  const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
+  doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true,
+    requestAnimationFrame:()=>1,cancelAnimationFrame:noop})
+  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
+  const widgets=new Map<string,Widget>()
+  function Control(props:Widget) {
+    React.useLayoutEffect(()=>{
+      const key=props.testID
+      if(!key) return
+      widgets.set(key,props)
+      return ()=>{widgets.delete(key)}
+    })
+    return null
+  }
+  function Screen(p:Widget) {return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)}
+  const find=(key:string)=>{const control=widgets.get(key);assert.ok(control,key);return control}
+  const press=(key:string)=>actOn(()=>{const c=find(key);assert.ok(!c.disabled,key);c.onPress!()})
+  const vault=new Map<string,string>()
+  const journal=createEntries({getItem:k=>Promise.resolve(vault.get(k)??null),
+    setItem:(k,value)=>{vault.set(k,value);return Promise.resolve()},
+    removeItem:k=>{vault.delete(k);return Promise.resolve()}})
+  const writes:unknown[][]=[]
+  const session={
+    text:'',chatMediaIds:[] as string[],busy:false,progress:'idle',loadFailed:false,issue:undefined as {code:string}|undefined,
+    draft:{id:'demo',market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],missing:['pin'],
+      facts:{services:[{id:'test',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad']},
+      turns:[{requestId:'turn',state:'DONE',text:'Novi Sad',reply:'Odredite mesta.'}]},
+    send:()=>{throw Error('unexpected send')},mutate:(...args:unknown[])=>writes.push(args),
+  }
+  const anim={duration:()=>anim,easing:()=>anim}
+  const modules:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:Screen,ScrollView:Screen,TextInput:Control,Keyboard:{dismiss:noop},
+      StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>({width:360,height:720})},
+    'expo-router':{useIsFocused:()=>true,useFocusEffect:noop},
+    'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
+    '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
+    '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
+    '@/ui/page':{Screen,Sheet:Screen,Header:noop},'@/ui/controls':{IconButton:Control,Button:Control,
+      LinkButton:Control,Touch:Control,Row:noop,T:Control,
+      Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:noop},
+    '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
+    '@/privacy/ai':{useAiChoice:()=>({ready:true})},'@/jobs/problem':{issue:noop},
+    './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
+    './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
+    './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop},
+    './geo-lookup':{useCenters:noop,useTownView:noop,usePinLabel:()=>({resolve:noop,stop:noop})},
+    './draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
+    './photos':{AddPhotos:noop,ChatPhotosComposer:noop,useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds})},
+  }
+  for(const file of ['use-route-memory.ts','conversation-map.tsx','inline-point.tsx','chat.tsx']){
+    const code=ts.transpileModule(readFileSync(new URL('../../src/interview/'+file,import.meta.url),'utf8'),{
+      fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+    }).outputText
+    const exports={}
+    new Function('exports','require',code)(exports,(key:string)=>modules[key]??{})
+    modules['./'+file.split('.')[0]]=exports
+  }
+  const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
+  try {
+    for(const kind of ['caption','photo','both']) {
+      session.draft.id=kind
+      session.text=kind==='photo'?'':'Prevoz danas'
+      session.chatMediaIds=kind==='caption'?[]:['private-photo']
+      writes.length=0
+      await actOn(()=>root.render(h(Interview,{role:'NEED',key:kind})))
+      assert.ok(!widgets.has('map-inline'))
+      await press('inline-point-0')
+      for(const longitude of [19.82,19.85]) {
+        const map=find('map-inline')
+        assert.equal(map.interactive,true)
+        assert.equal(find('confirm-inline-pin').disabled,true)
+        assert.equal(writes.length,0)
+        await actOn(()=>map.onPick!({latitude:45.26,longitude}))
+        await press('confirm-inline-pin')
+      }
+      assert.equal(writes.length,1)
+      assert.equal(writes[0]![0],'drafts.points')
+      const payload=writes[0]![1] as {points:{longitude:number}[]}
+      assert.deepEqual(Object.keys(payload),['points'])
+      assert.deepEqual(payload.points.map(p=>p.longitude),[19.82,19.85])
+      assert.equal(find('interview-input').value,session.text)
+      assert.ok(widgets.has('interview-send'))
+    }
+    session.issue={code:'INTERVIEW_POINT_STORAGE'}
+    await actOn(()=>root.render(h(Interview,{role:'NEED',key:'both'})))
+    assert.equal(find('notice').value,'Mesto nije sačuvano. Potvrdite ga ponovo.')
+    assert.equal(find('interview-input').value,session.text)
+    session.loadFailed=true
+    session.issue={code:'STALE'}
+    await actOn(()=>root.render(h(Interview,{role:'NEED',key:'both'})))
+    assert.equal(find('notice').value,'Nacrt je izmenjen. Kopirajte poruku pre osvežavanja.')
+    assert.equal(find('stale-map-input').children,session.text)
+    assert.equal(find('stale-map-input').selectable,true)
+    assert.ok(!widgets.has('interview-send') && !widgets.has('interview-input'))
+  } finally {
+    await actOn(()=>root.unmount())
+    for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','requestAnimationFrame','cancelAnimationFrame'])
+      Reflect.deleteProperty(globalThis,key)
+  }
+})

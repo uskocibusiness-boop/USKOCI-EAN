@@ -131,7 +131,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving || session.busy || !!mapChoice.saving
   const code=fault(session.issue) ? session.issue.code : undefined
+  const staleInput=code==='STALE' && session.loadFailed && !!text.trim()
   const error = code==='MODEL_TIMEOUT' ? t('Odgovor nije stigao. Možete ponovo poslati poruku.') :
+    code==='INTERVIEW_POINT_STORAGE' ? t('Mesto nije sačuvano. Potvrdite ga ponovo.') :
+    staleInput ? t('Nacrt je izmenjen. Kopirajte poruku pre osvežavanja.') :
     code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') : issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
@@ -296,7 +299,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       {checking && session.checkAgain && <LinkButton label={t('Proverite ishod')} onPress={()=>void session.checkAgain?.()}/>}
       {checking && sending && session.startNew && <AnotherConversation key={pending.packet.requestId}
         pending={pending} start={session.startNew}/>}
-      {failedLoad ? <Button variant="secondary" label={t('Pokušajte ponovo')} onPress={() => retry()}/> :
+      {failedLoad ? <Button variant="secondary" label={staleInput ? t('Osvežite prikaz') : t('Pokušajte ponovo')} onPress={() => retry()}/> :
         completed && d.resultId ? <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')}
           onPress={() => router.push(work ? '/radni-profil' : '/zadatak/'+d.resultId)} /> :
         !completed && !(checking && sending) && <>
@@ -335,6 +338,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing) toBottom()}}
       onScrollBeginDrag={()=>{awaitingHistory.current=false;follow.current=false;cancelScroll()}}
       onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
+      {staleInput && <T selectable testID="stale-map-input">{text}</T>}
       {initial && !failedLoad && !speech ? <Reveal style={s.greeting}>
         {typing ? <AssistantFace work={work} size={114} pose="attention"/> :
           <Assistant work={work} height={heroSize} paused={speech || !!menu || photos.busy}/>}
@@ -367,7 +371,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             {d && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
-              active={!view && !menu && !speech && !typing && !saving && !session.busy}
+              active={!view && !menu && !speech && (!typing || locationEditing) && !saving && !session.busy}
               onEditing={editLocation} onSave={savePoints}/>}
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34} pose="attention"/>

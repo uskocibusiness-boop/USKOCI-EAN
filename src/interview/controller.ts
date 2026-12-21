@@ -186,10 +186,18 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   async function change(op:Change, check:boolean) {
     let dispatchId:string|null|undefined
+    async function reread(rejected=false) {
+      const current=await refresh()
+      // Keep the caption after an unrelated edit. Only the exact route can
+      // carry private photos and a field index into the next revision.
+      if (role==='NEED' && op.op==='drafts.points' && current.version!==op.body.version &&
+          (rejected || !acknowledgedRoute(current,op))) restore({text:state.text})
+      return current
+    }
     if (check) {
       // A failed read is not evidence that publishing failed. Keep checking
       // the original draft until its outcome is known before offering replay.
-      const current = op.op==='tasks.publish' ? await refresh() : await refresh().catch(()=>undefined)
+      const current = op.op==='tasks.publish' ? await refresh() : await reread().catch(()=>undefined)
       if (op.op==='tasks.publish' && current?.stage==='PUBLISHED' && !current.resultId) throw io.failure('INTERVIEW_DRAFT')
       const published=publishes(op.op) && current?.stage==='PUBLISHED' && !!current.resultId
       if (!published && !acknowledgedRoute(current,op) && !acknowledgedPhotos(current,op)) {
@@ -206,7 +214,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       catch (error) {
         if (!fault(error) || error.uncertain!==false) throw error
         if (await settle(op,input())) set({issue:error})
-        if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await refresh().catch(()=>{})
+        if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await reread(true).catch(()=>{})
         return
       }
       if (!result?.id) throw io.failure('NETWORK',true)
@@ -219,7 +227,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         return
       }
       if (publishes(op.op)) set({published:result.id})
-      else await refresh()
+      else await reread()
     }
     if (publishes(op.op)) restore()
     // Only one screen can consume this exact journal entry. A concurrent
@@ -242,21 +250,28 @@ export function createDraftController(userId:string, role:Role, existing:string|
         set({sentId:op.packet.requestId})
       }
       let accepted:boolean
-      try { accepted = await book.begin(op,mode==='replay') }
+      // Commit the route and current editor together on the device. The
+      // caption and photo IDs stay outside the drafts.points request.
+      const editor=mode==='new' && role==='NEED' && op.kind==='change' && op.op==='drafts.points'
+        ? {input:input()} : undefined
+      if (editor) clearTimer()
+      try { accepted = await book.begin(op,mode==='replay',editor) }
       catch {
         if (mode==='new') {
           set({pending:undefined})
+          if (editor) dirty=true
           if (op.kind==='interview') {
             restore(op.packet)
             dirty = true
           }
         }
-        set({issue:io.failure('INTERVIEW_STORAGE')})
+        set({issue:io.failure(editor?.input ? 'INTERVIEW_POINT_STORAGE' : 'INTERVIEW_STORAGE')})
         return
       }
       if (!accepted) {
         if (mode==='replay' && op.kind==='interview') return reconcile()
-        set({pending:undefined,issue:io.failure('INTERVIEW_DRAFT'),loadFailed:true})
+        if (editor) restore({text:state.text})
+        set({pending:undefined,issue:io.failure(editor ? 'STALE' : 'INTERVIEW_DRAFT'),loadFailed:true})
         return
       }
     }
@@ -394,7 +409,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         (op==='tasks.publish' && state.published)) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
-      await flush()
+      if (role!=='NEED' || op!=='drafts.points') await flush()
       if (!state.loadFailed) await execute({kind:'change',op,body,draftId:id,requestId:io.uuid()},'new')
     })
   }

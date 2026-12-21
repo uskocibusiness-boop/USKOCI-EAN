@@ -535,6 +535,143 @@ test('reopening verified history recovers a completed turn without polling or re
   assert.deepEqual([app.reads,app.statuses,app.sent],[[draft.id],[],[]])
   assert.equal(await book.load(draft.id),undefined)
 })
+function pendingMap() {
+  const app=fixture()
+  const draft=app.record({...previous,role:'NEED'})
+  draft.facts.locations=['Novi Sad','Novi Sad']
+  const pin={latitude:45.26,longitude:19.82,placeId:'gn:3194360',confirmed:true as const}
+  const points=[pin,{...pin,longitude:19.85,note:'Drugi ulaz'}]
+  const updated={...draft,version:draft.version+1,points}
+  return {app,draft,points,updated}
+}
+
+test('confirming a map never submits an unsent message, even when only its photo or a lost map receipt exists',async()=>{
+  for(const lost of [false,true]) for(const fields of [
+    {text:'Nova poruka',chatMediaIds:undefined},
+    {text:'',chatMediaIds:['private-photo']},
+    {text:'Novi opis',chatMediaIds:['private-photo','second']},
+  ]) {
+    const {app,draft,points,updated}=pendingMap()
+    const page=await app.open('NEED',draft.id)
+    page.write('Prethodni opis')
+    page.addChatPhotos(['removed'])
+    await page.flush()
+    page.removeChatPhoto('removed')
+    page.write(fields.text)
+    if(fields.chatMediaIds) page.addChatPhotos(fields.chatMediaIds)
+    app.io.commit=async op=>{
+      app.commits.push(op)
+      app.io.get=async()=>updated
+      if(lost) throw fail('NETWORK',true)
+      return {id:draft.id}
+    }
+    await page.mutate('drafts.points',{points})
+    assert.deepEqual(app.commits.map(op=>[op.op,op.body]),[['drafts.points',{id:draft.id,version:1,points}]])
+    assert.equal(page.snapshot().text,fields.text)
+    assert.deepEqual(page.snapshot().chatMediaIds,fields.chatMediaIds)
+    page.close()
+    const opened=await app.open('NEED',draft.id)
+    assert.equal(opened.snapshot().pending,undefined)
+    assert.equal(opened.snapshot().draft?.version,2)
+    assert.equal(opened.snapshot().text,fields.text)
+    assert.deepEqual(opened.snapshot().chatMediaIds,fields.chatMediaIds)
+    assert.equal((await opened.book.load(draft.id))?.input?.version,2)
+    assert.deepEqual([app.sent.length,app.statuses.length,app.commits.length],[0,0,1])
+    opened.close()
+  }
+})
+
+test('a failed map journal write blocks the map RPC and leaves the newest input recoverable on refocus',async()=>{
+  const {app,draft,points,updated}=pendingMap()
+  const page=await app.open('NEED',draft.id)
+  page.write('Staro')
+  await page.flush()
+  page.write('Novo')
+  page.addChatPhotos(['pending'])
+  app.lockWrites(true)
+  await page.mutate('drafts.points',{points})
+  assert.deepEqual(page.snapshot().issue,fail('INTERVIEW_POINT_STORAGE'))
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(page.snapshot().text,'Novo')
+  assert.deepEqual(page.snapshot().chatMediaIds,['pending'])
+  app.lockWrites(false)
+  await page.refocus()
+  assert.deepEqual((await page.book.load(draft.id))?.input,
+    {text:'Novo',chatMediaIds:['pending'],version:1,fromServer:true})
+  assert.equal(app.commits.length+app.sent.length,0)
+  app.io.get=async()=>updated
+  await page.mutate('drafts.points',{points})
+  assert.equal(app.commits.length,1)
+  assert.equal(app.sent.length,0)
+  assert.equal(page.snapshot().text,'Novo')
+  assert.deepEqual(page.snapshot().chatMediaIds,['pending'])
+  page.close()
+})
+
+test('a stale map cannot overwrite an editor changed or cleared by a second open screen at the same revision',async()=>{
+  for(const other of ['replace','clear']) {
+    const {app,draft,points}=pendingMap()
+    const original=await app.open('NEED',draft.id)
+    original.write('Prethodna poruka')
+    original.addChatPhotos(['removed'])
+    await original.flush()
+    const current=await app.open('NEED',draft.id)
+    current.removeChatPhoto('removed')
+    current.write(other==='clear'?'':'Sa druge strane')
+    if(other==='replace')current.addChatPhotos(['new-photo'])
+    await current.flush()
+    original.write('Zaostala izmena')
+    await original.mutate('drafts.points',{points})
+    assert.equal(app.commits.length+app.sent.length,0)
+    assert.deepEqual(original.snapshot().issue,fail('STALE'))
+    assert.equal(original.snapshot().loadFailed,true)
+    assert.equal(original.snapshot().text,'Zaostala izmena')
+    assert.equal(original.snapshot().chatMediaIds,undefined)
+    assert.equal(original.send(original.snapshot().text),undefined)
+    await original.retry()
+    assert.equal(original.snapshot().text,current.snapshot().text)
+    assert.deepEqual(original.snapshot().chatMediaIds,current.snapshot().chatMediaIds)
+    assert.equal(original.snapshot().pending,undefined)
+    original.close()
+    current.close()
+  }
+})
+
+test('an unrelated server edit retains the caption but cannot rebind a private photo or field on a map retry',async()=>{
+  for(const lost of [false,true]) {
+    const {app,draft,points,updated}=pendingMap()
+    const page=await app.open('NEED',draft.id)
+    page.write('Nezavršena izmena')
+    page.correct({field:'title'})
+    page.addChatPhotos(['private'])
+    app.io.get=async()=>lost?{...updated,points:[]}:updated
+    app.io.commit=async()=>{throw lost ? fail('NETWORK',true) : fail('STALE')}
+    await page.mutate('drafts.points',{points})
+    if(lost) {
+      await page.checkAgain()
+      assert.equal(page.snapshot().unreceived,true)
+      app.io.commit=async()=>{throw fail('STALE')}
+      await page.retry()
+    }
+    assert.equal(page.snapshot().text,'Nezavršena izmena')
+    assert.equal(page.snapshot().chatMediaIds,undefined)
+    assert.equal(page.snapshot().focus,undefined)
+    const stored=(await page.book.load(draft.id))?.input
+    assert.equal(stored?.text,'Nezavršena izmena')
+    if(stored?.version===updated.version) {
+      assert.equal(stored.chatMediaIds,undefined)
+      assert.equal(stored.focus,undefined)
+    }
+    page.close()
+    const reopened=await app.open('NEED',draft.id)
+    assert.equal(reopened.snapshot().text,'Nezavršena izmena')
+    assert.equal(reopened.snapshot().chatMediaIds,undefined)
+    assert.equal(reopened.snapshot().focus,undefined)
+    assert.equal(app.sent.length,0)
+    reopened.close()
+  }
+})
+
 test('a saved route with a lost receipt unlocks its question on reopen without resending or trusting another edit',async()=>{
   for (const change of ['none','version','order','coordinate','place','note','proof','partial','hint']) {
     const app=fixture()

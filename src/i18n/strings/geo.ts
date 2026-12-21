@@ -1,6 +1,24 @@
 import type { FeatureStrings } from './types.ts'
 
 export const geo = {
+  'Mesto nije sačuvano. Potvrdite ga ponovo.': {
+    'sr-Cyrl': 'Место није сачувано. Потврдите га поново.',
+    bs: 'Mjesto nije sačuvano. Potvrdite ga ponovo.',
+    hr: 'Mjesto nije spremljeno. Ponovno ga potvrdite.',
+    sl: 'Kraj ni shranjen. Ponovno ga potrdite.',
+    mk: 'Местото не е зачувано. Потврдете го повторно.',
+    sq: 'Vendi nuk u ruajt. Konfirmojeni përsëri.',
+    en: 'The location was not saved. Confirm it again.',
+  },
+  'Nacrt je izmenjen. Kopirajte poruku pre osvežavanja.': {
+    'sr-Cyrl': 'Нацрт је измењен. Копирајте поруку пре освежавања.',
+    bs: 'Nacrt je izmijenjen. Kopirajte poruku prije osvježavanja.',
+    hr: 'Nacrt je izmijenjen. Kopirajte poruku prije osvježavanja.',
+    sl: 'Osnutek je spremenjen. Pred osvežitvijo kopirajte sporočilo.',
+    mk: 'Нацртот е изменет. Копирајте ја пораката пред освежување.',
+    sq: 'Drafti ka ndryshuar. Kopjoni mesazhin para rifreskimit.',
+    en: 'The draft has changed. Copy your message before refreshing.',
+  },
   'Predlog je istekao. Ponovo odredite mesto.': {
     'sr-Cyrl': 'Предлог је истекао. Поново одредите место.',
     bs: 'Prijedlog je istekao. Ponovo odredite mjesto.',
