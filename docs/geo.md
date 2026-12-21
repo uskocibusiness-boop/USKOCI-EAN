@@ -47,6 +47,8 @@ Prikaz [mape](./maps.md) je odvojen od pretrage. MapLibre učitava delove karte 
 
 [Adapter](../supabase/functions/_shared/places/geo-provider.ts) ograničava trajanje pojedinačnog mrežnog zahteva na 6,5 s i odgovor na 128 KiB. Upiti u jednom odgovoru pomoćnika dele rok od 4 s. Samostalni poziv vraća `GEO_RETRY` pri nedostupnosti, `GEO_UNRESOLVED` bez valjanog rezultata ili `RATE_LIMITED` pri prekoračenju kvote. Ne upisivati upite, koordinate ili pune mrežne adrese zahteva u dnevnike.
 
+U [probnom režimu](../supabase/migrations/20261221175501_geo_trial_usage.sql) nema posebne dnevne granice od 100 po korisniku. Ostaju prijavljena sesija, 15 poziva u minutu po nalogu i zajednički budžet od 2 u sekundi, 60 u minutu i 5.000 za poslednja 24 sata po bazi. Pretraga i provera pomerene tačke dele isti budžet. U drugim režimima dnevni prag ostaje. [Lokalna provera](../tests/database/95_geo_trial_usage.sql) koristi lažne podatke i ne poziva servis.
+
 Pre uključivanja sa stvarnim podacima proveriti obaveštenje o obradi lokacije, rokove čuvanja, dozvoljenu upotrebu i navođenje izvora. Aplikacija prikazuje [Search by LocationIQ.com](https://locationiq.com). Lokalne kvote ne potvrđuju kapacitet ugovorenog plana.
 
 [Provere pretrage](../tests/places/geo.test.mts), [male mape](../tests/places/map-suggestions.test.mts) i [predloga iz razgovora](../tests/interview/map-search.test.mts) koriste izmišljene primere. SQL ugovori [60](../tests/database/60_pin_precision.sql), [66](../tests/database/66_private_confirmed_labels.sql) i [67](../tests/database/67_private_map_search.sql) pokrivaju približan pin, prava na adresu i ispravku stanice. Na oba sistema odvojeno proveriti prikaz, prekid veze i povratak u aplikaciju.
