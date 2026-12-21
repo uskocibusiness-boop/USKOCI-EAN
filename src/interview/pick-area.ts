@@ -28,8 +28,9 @@ export function namedAnchor(label:string,market:MarketCode) {
     ? first : null
 }
 
-export type Settlement = Readonly<{name:string;municipality:string;place:Place|null}>
+export type Settlement = Readonly<{name:string;municipality:string;place:Place|null; territoryId?:string}>
 let settlements:Map<string,Settlement[]>|undefined
+const byTerritory=new Map<string,Settlement>()
 
 // Build a small name index on first unmatched label. It reuses the public
 // registry but never loads the server's complete territory matching index.
@@ -39,15 +40,26 @@ function indexSettlements() {
     const rows=data.split('|').map(item=>item.split(':') as [string,string])
     const centre=rsBelgrade.get(code) ?? rows.map(([id])=>rsCities.get(Number(id))).find(Boolean)
     const place=centre ? placeById('gn:'+centre) : null
-    for (const [,name] of rows) {
+    for (const [code,name] of rows) {
       const key=searchKey(name)
-      const row={name,municipality,place}
+      const territoryId=rsCities.has(Number(code)) ? undefined : 'rs:n:'+code
+      const row={name,municipality,place,territoryId}
+      if (territoryId && place) byTerritory.set(territoryId,row)
       const found=index.get(key)
       if (found) found.push(row)
       else index.set(key,[row])
     }
   }
   return index
+}
+
+/** Only a public register entry attached to this map anchor may be
+ * restored. Neither a note nor a client-supplied display name is trusted. */
+export function settlementById(id:unknown,placeId:string) {
+  if (typeof id!=='string' || !/^rs:n:[0-9]{6}$/.test(id)) return
+  settlements ??= indexSettlements()
+  const row=byTerritory.get(id)
+  if (row?.place?.id===placeId) return row
 }
 
 export function settlementFor(label:string,market:MarketCode):Settlement|null {

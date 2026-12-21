@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { anchorFor } from '../../src/places/anchor.ts'
 import { placeById } from '../../src/places/index.ts'
-import { settlementCenters, settlementFor } from '../../src/interview/pick-area.ts'
+import { pointName, samePin } from '../../src/interview/point-flow.ts'
+import { settlementCenters, settlementFor, settlementById } from '../../src/interview/pick-area.ts'
 import {
   areaView, associateCity, choicesFor, confirmPin, localLabel, localPin, manualPoint, manualSearchMode, matchReading, movedPin,
   pinTitle, searchPin, startingPin,
@@ -163,4 +164,38 @@ test('suggested city, district and search areas require an actual choice rather 
     assert.ok(movedPin(view,{...view.pin,latitude:view.pin.latitude+0.0002}).provided)
     assert.ok(movedPin(view,view.pin,true).provided)
   }
+})
+
+test('a moved settlement requires another reading or an explicit place, not its nearby city by default',()=>{
+  const view=startingPin('Futog','RS',false,null)!
+  const pin={latitude:45.24168,longitude:19.70634}
+  const pending=movedPin(view,pin)
+  assert.equal(confirmPin(pending,false,''),'CITY')
+  assert.equal(pending.suggested?.territoryId,'rs:n:802883')
+  assert.equal(pinTitle(pending,'sr-Latn'),undefined)
+  assert.equal(manualSearchMode(pending),'assign')
+  const result=choicesFor('Футог','RS',true)[0]!
+  assert.equal(result.place.id,ns)
+  const selected=associateCity(pending,result.place,result.settlement)
+  const point=confirmPin(selected,false,'')
+  assert.ok(typeof point==='object')
+  assert.deepEqual(point,{...pin,placeId:ns,confirmed:true,city:'Novi Sad',area:'Futog',manualTerritoryId:'rs:n:802883'})
+  assert.equal(pointName('Novi Sad',point,'sr-Cyrl'),'Футог, Нови Сад')
+  assert.equal(settlementById(point.manualTerritoryId,'gn:783920'),undefined)
+  assert.equal(samePin(point,{...point,manualTerritoryId:undefined}),false)
+  const lost=startingPin('Novi Sad','RS',false,point)!
+  assert.equal(pinTitle(lost,'sr-Latn'),'Futog, Novi Sad')
+  assert.deepEqual(confirmPin(lost,false,''),point)
+  const edit=movedPin(lost,{...pin,latitude:45.244})
+  assert.equal(confirmPin(edit,false,''),'CITY')
+  const wider=confirmPin(associateCity(edit,result.place),false,'')
+  assert.deepEqual(wider,{...edit.pin,confirmed:true,placeId:ns})
+  const verified=matchReading(edit,'RS',{...edit.pin,placeId:ns,city:'Novi Sad',area:'Veternik',
+    label:'Novi Sad, Veternik',resolutionId:'new-reading'})!
+  assert.deepEqual(confirmPin(verified,false,''),{...edit.pin,confirmed:true,placeId:ns,
+    city:'Novi Sad',area:'Veternik',resolutionId:'new-reading'})
+  assert.equal(confirmPin(movedPin(verified,pin),false,''),'CITY')
+  assert.equal(confirmPin(associateCity(edit,placeById('gn:783920')!,result.settlement),false,''),'CITY')
+  const worker=confirmPin(movedPin(view,pin,false,true),true,'')
+  assert.deepEqual(worker,{...pin,confirmed:true,placeId:ns})
 })

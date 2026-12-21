@@ -1,5 +1,6 @@
 import type { Confirmed, Draft } from './models.ts'
 import { pointProgress, samePin, usablePin, type PointProgress } from './point-flow.ts'
+import { settlementById } from './pick-area.ts'
 import { expiredProof } from './map-suggestions.ts'
 
 /** Only explicitly chosen, unfinished stops live in the device vault. The
@@ -18,7 +19,10 @@ function localPoint(p:Confirmed|null,d:Draft,now:number):Confirmed|null {
   if (resolutionId!=null && (typeof resolutionId!=='string' || !resolutionId ||
       typeof city!=='string' || !city.trim() || (area!=null && typeof area!=='string'))) return null
   if (note!=null && (typeof note!=='string' || note.length>250)) return null
+  const manual=settlementById(p.manualTerritoryId,placeId)
+  if (p.manualTerritoryId!=null && (!manual || resolutionId!=null)) return null
   return {confirmed:true,latitude,longitude,placeId,...(note && {note}),
+    ...(manual && {manualTerritoryId:manual.territoryId,city:manual.municipality,area:manual.name}),
     ...(resolutionId && {resolutionId,city,area})}
 }
 

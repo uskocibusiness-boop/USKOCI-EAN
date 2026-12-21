@@ -1,6 +1,6 @@
 import { expiredProof, pastDeadline, suggestedProofs } from './map-suggestions.ts'
 import { validPoint } from '../map/geometry.ts'
-import { namedAnchor, settlementFor } from './pick-area.ts'
+import { namedAnchor, settlementById, settlementFor } from './pick-area.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { localityName } from '../places/locality.ts'
 import type { Language } from '../region/index.ts'
@@ -74,6 +74,10 @@ export function pointName(label: string, pin: Confirmed | null, language: Langua
   }
   const place = pin ? placeById(pin.placeId) : hint?.place
   if (!place || place.market !== 'RS') return ''
+  if (pin?.manualTerritoryId) {
+    const site=settlementById(pin.manualTerritoryId,pin.placeId)
+    return site ? localityName({city:site.municipality,area:site.name},language) : ''
+  }
   if (pin?.city?.trim()) return localityName(pin, language)
   const parent = place.parent && placeById(place.parent)
   const city = placeName(place, language)
@@ -142,7 +146,7 @@ export function pointProgress(draft: Draft, pending?: PointProgress): PointProgr
 
 export function samePin(a: Confirmed, b?: Confirmed) {
   return !!b && a.latitude === b.latitude && a.longitude === b.longitude && a.placeId === b.placeId &&
-    a.resolutionId === b.resolutionId && (a.note ?? '').trim() === (b.note ?? '').trim()
+    a.resolutionId === b.resolutionId && a.manualTerritoryId === b.manualTerritoryId && (a.note ?? '').trim() === (b.note ?? '').trim()
 }
 
 /** A lost response to drafts.points needs no second write if the next

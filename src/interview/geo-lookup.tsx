@@ -7,7 +7,7 @@ import { explain } from '@/data/errors'
 import { useLocale, type Translator } from '@/i18n'
 import type { MarketCode } from '@/region'
 import type { MapCommand } from '@/map'
-import { settlementCenters } from './pick-area'
+import { settlementCenters, type Settlement } from './pick-area'
 import { Button, Field, Notice, Row, T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import {
@@ -108,8 +108,8 @@ export function usePinLabel(enabled:boolean,market:MarketCode,apply:(point:PinCh
 
 /** Optional direct address correction. The interview itself uses Gemini's
  * question for ambiguity. Never expose provider coordinates or pick a random hit. */
-export function GeoSearch({ initial,market,manual,assign,onLocal,onCandidate }: {
-  initial: string; market: MarketCode; manual: boolean; assign: boolean
+export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCandidate }: {
+  initial: string; market: MarketCode; manual: boolean; assign: boolean; suggested?: Settlement
   onLocal: (item: LocalChoice) => void; onCandidate: (item: PinChoice) => void
 }) {
   const { t,language } = useLocale()
@@ -118,7 +118,13 @@ export function GeoSearch({ initial,market,manual,assign,onLocal,onCandidate }: 
   const [error,report] = useState<string>()
   const serial=useRef(0)
   const running=useRef(false)
-  const local = useMemo(() => choicesFor(text,market,assign),[text,market,assign])
+  const local = useMemo(() => {
+    // After dragging, offer the previous registered settlement and its
+    // broader city as two explicit choices. Neither recenters the pin.
+    if (assign && !text.trim() && suggested?.place?.market===market)
+      return [{place:suggested.place,settlement:suggested},{place:suggested.place}] as LocalChoice[]
+    return choicesFor(text,market,assign)
+  },[text,market,assign,suggested])
   const available = !manual && text.trim().length >= 3
   useEffect(()=>()=>{
     serial.current++
@@ -153,7 +159,7 @@ export function GeoSearch({ initial,market,manual,assign,onLocal,onCandidate }: 
   }
   return <View style={s.body}>
     <Field testID="find-place" label={manual ? t('Grad ili opština') : t('Grad, naselje, ulica ili objekat')}
-      value={text} autoFocus maxLength={200} autoCorrect={false} autoComplete="off"
+      value={text} autoFocus={!suggested} maxLength={200} autoCorrect={false} autoComplete="off"
       returnKeyType={manual ? 'done' : 'search'} onSubmitEditing={()=>void begin()}
       onChangeText={value=>{serial.current++;running.current=false;working(false);report(undefined);setText(value)}}
       suffix={<MagnifyingGlassIcon color={color.secondary} style={{marginRight:13}} size={22} />} />
@@ -166,8 +172,8 @@ export function GeoSearch({ initial,market,manual,assign,onLocal,onCandidate }: 
         <Notice text={error}/>
         {(busy || error) && <GeoCredit compact/>}
       </View>}
-      {local.map(item => <Row key={item.district?.label ?? item.place.id} label={localLabel(item,language)}
-        art="pin" testID={'pick-' + (item.district?.label ?? item.place.id)} onPress={() => onLocal(item)} />)}
+      {local.map(item => <Row key={item.settlement?.territoryId ?? item.district?.label ?? item.place.id} label={localLabel(item,language)}
+        art="pin" testID={'pick-' + (item.settlement?.territoryId ?? item.district?.label ?? item.place.id)} onPress={() => onLocal(item)} />)}
       {!local.length && !available && <T muted>{t('Ako nema vašeg naselja, izaberite najbliže mesto i postavite pin.')}</T>}
       {local.length > 0 && <T tone="small" muted style={{paddingVertical:18}}>GeoNames · CC BY 4.0</T>}
     </ScrollView>

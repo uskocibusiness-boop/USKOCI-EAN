@@ -7,7 +7,7 @@ import { localityName } from '../places/locality.ts'
 import { searchKey } from '../places/names.ts'
 import type { Language, MarketCode } from '../region/index.ts'
 import type { Confirmed } from './models.ts'
-import { municipalDistance, namedAnchor, settlementFor, type Settlement } from './pick-area.ts'
+import { municipalDistance, namedAnchor, settlementById, settlementFor, type Settlement } from './pick-area.ts'
 
 export type GeoCandidate = MapPoint & { label: string }
 export type PlaceSearchMode = 'find' | 'assign'
@@ -21,6 +21,9 @@ export type PinChoice = {
   provided: boolean
   district?: PlaceAnchor
   settlement?:Settlement
+  /** Offer the previous public settlement as a choice after a gesture.
+   * This is not a confirmed label, and cannot be saved as one. */
+  suggested?:Settlement
   /** Display only. The server binds a verified street to its own receipt. */
   privateLabel?: string
   receipt?: Receipt
@@ -31,13 +34,15 @@ const same = (a: MapPoint,b: MapPoint) => a.latitude === b.latitude && a.longitu
 
 export function choicesFor(text: string,market: MarketCode,citiesOnly = false): LocalChoice[] {
   const places = searchPlaces(text,{market,limit:15}).map(place => ({place}))
-  if (citiesOnly || market !== 'RS') return places
+  if (market !== 'RS') return places
   const value = searchKey(text)
   if (value.length < 2) return places
   const exact = namedAnchor(text,market)
-  if (exact?.kind === 'neighborhood') return [{place:exact.place,district:exact}]
+  if (exact?.kind === 'neighborhood' && !citiesOnly) return [{place:exact.place,district:exact}]
   const area=!exact && settlementFor(text,market)
-  if (area && area.place) return [{place:area.place,settlement:area},...places.filter(p=>p.place.id!==area.place?.id)]
+  if (area && area.place && (!citiesOnly || area.territoryId))
+    return [{place:area.place,settlement:area},...places.filter(p=>p.place.id!==area.place?.id)]
+  if (citiesOnly) return places
   const districts = neighborhoods.filter(n =>
     [n.label,...n.aliases].some(form => searchKey(form).startsWith(value)))
     .map(n => anchorFor(n.label,market)!)
@@ -65,7 +70,8 @@ export function startingPin(label: string,market: MarketCode,work: boolean,previ
     if (place?.market === market) {
       const { resolutionId,city,area } = previous
       const receipt = !work && resolutionId && city ? {resolutionId,city,area:area ?? null} : undefined
-      return {place,pin:asPoint(previous),zoom:16,provided:true,receipt,
+      const settlement=!work && !receipt ? settlementById(previous.manualTerritoryId,place.id) : undefined
+      return {place,pin:asPoint(previous),zoom:16,provided:true,receipt,...(settlement && {settlement}),
         ...(previous.privateLabel ? {privateLabel:previous.privateLabel} : {})}
     }
   }
@@ -91,8 +97,10 @@ export function searchPin(item: GeoCandidate): PinChoice {
 }
 
 /** Picking an anchor for a hand-placed pin must not snap the pin back to town. */
-export function associateCity(current: PinChoice,place: Place): PinChoice {
-  return {pin:current.pin,zoom:current.zoom,place,provided:true}
+export function associateCity(current: PinChoice,place: Place,settlement?:Settlement): PinChoice {
+  if (settlement && !settlementById(settlement.territoryId,place.id))
+    return {pin:current.pin,zoom:current.zoom,place:null,provided:true}
+  return {pin:current.pin,zoom:current.zoom,place,provided:true,...(settlement && {settlement})}
 }
 
 /** Failure to identify a hand-placed pin leads straight to manual city
@@ -101,13 +109,29 @@ export function manualSearchMode(choice:PinChoice|null):PlaceSearchMode {
   return choice?.provided && !choice.receipt ? 'assign' : 'find'
 }
 
-export function movedPin(current: PinChoice,pin: MapPoint,device = false): PinChoice {
+function previousSettlement(current: PinChoice) {
+  const base=current.settlement ?? current.suggested
+  if (base?.territoryId) return base
+  if (!current.receipt || current.place?.market!=='RS') return
+  const {city,area}=current.receipt
+  const known=(area && settlementFor(area+', '+city,'RS')) || settlementFor(city,'RS')
+  if (known?.territoryId && known.place?.id===current.place.id) return known
+}
+
+export function movedPin(current: PinChoice,pin: MapPoint,device = false,work = false): PinChoice {
   // MapLibre reports a zoom-only gesture as user interaction. Sub-metre
   // camera noise must not turn the initial view into an address. A real GPS
   // reading can happen to lie at the centre and is still the user's choice.
   if (!device && !current.provided && Math.abs(current.pin.latitude-pin.latitude)<0.000005 &&
       Math.abs(current.pin.longitude-pin.longitude)<0.000005) return current
   if (same(current.pin,pin) && current.provided) return current
+  // Once the old choice would lose its settlement, require a new reading
+  // or an explicit public place. Do not silently downgrade it to the city.
+  const prior=work ? undefined : previousSettlement(current)
+  if (prior?.place) {
+    const nearby=municipalDistance(prior.place,pin)<=74.95
+    return {pin:asPoint(pin),zoom:16,place:null,provided:true,...(nearby && {suggested:prior})}
+  }
   // Never keep a distant old city, street label or verification receipt.
   const place=current.place && municipalDistance(current.place,pin)<=
     (current.place.parent ? 7.5 : 15) ? current.place : null
@@ -143,8 +167,11 @@ export function confirmPin(current: PinChoice,work: boolean,note: string): Confi
   if (work || !receipt) {
     if (municipalDistance(place,pin) > 74.95) return 'FAR'
   }
+  const manual=!receipt && !work && current.settlement
+  if (manual && !settlementById(manual.territoryId,place.id)) return 'CITY'
   return {
     ...asPoint(pin),placeId:place.id,confirmed:true,
+    ...(manual && {manualTerritoryId:manual.territoryId,city:manual.municipality,area:manual.name}),
     ...(!work && note.trim() ? {note:note.trim()} : {}),
     ...(!work && receipt ? {resolutionId:receipt.resolutionId,city:receipt.city,area:receipt.area} : {}),
   }

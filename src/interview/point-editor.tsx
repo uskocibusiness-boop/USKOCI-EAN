@@ -76,7 +76,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const reposition = (pin: MapPoint,center = false) => {
     if (!choice) return
     notify(undefined)
-    const next=movedPin(choice,pin,center)
+    const next=movedPin(choice,pin,center,work)
     if (!next.provided) return
     manualCity(false)
     setChoice(next)
@@ -95,6 +95,10 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const accept = () => {
     if (!choice || !positioned || !active.current || moving || locating || lookup.busy || expiredProof(draft,choice.receipt?.resolutionId)) return
     const pin = confirmPin(choice,work,memo)
+    if (!work && choice.suggested && !choice.receipt && (!assist || lookup.problem)) {
+      edit('assign')
+      return
+    }
     if (assist && !work && !offline && !choice.receipt) {
       if (lookup.problem) edit('assign')
       else lookup.resolve(choice)
@@ -131,8 +135,8 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
       {!shown ? <>
         <Notice text={expired ? t('Predlog je istekao. Ponovo odredite mesto.') : problem} />
         <GeoSearch initial={choice && !expired ? '' : hint} market={draft.market} manual={work || !assist || editing === 'assign'}
-          assign={editing === 'assign'}
-          onLocal={p => select(editing === 'assign' && choice ? associateCity(choice,p.place) : localPin(p,work))}
+          assign={editing === 'assign'} suggested={editing==='assign' && !work ? choice?.suggested : undefined}
+          onLocal={p => select(editing === 'assign' && choice ? associateCity(choice,p.place,work ? undefined : p.settlement) : localPin(p,work))}
           onCandidate={select} />
       </> :
         <View style={s.body}>

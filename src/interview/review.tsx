@@ -98,7 +98,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   // Only show a confirmed state when the saved version contains every selected stop.
   const savedPoint = (i:number) => {
     const p = d.points[i], here = points[i]
-    return p && here && p.resolutionId === here.resolutionId && (p.city ?? '') === (here.city ?? '') &&
+    return p && here && p.manualTerritoryId === here.manualTerritoryId && p.resolutionId === here.resolutionId && (p.city ?? '') === (here.city ?? '') &&
       (p.area ?? '') === (here.area ?? '') && p.placeId === here.placeId && p.latitude === here.latitude && p.longitude === here.longitude
       && (p.note ?? '') === (here.note?.replace(/\s+/g,' ') ?? '')
   }
