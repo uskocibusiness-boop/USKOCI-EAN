@@ -10,7 +10,7 @@ export function introAccountInterrupted(firstAccount: { value: string | null } |
   return firstAccount !== null && (!loaded || firstAccount.value !== account);
 }
 
-/** Window coordinates are measured by the existing welcome, not guessed from insets. */
+/** Coordinates come from the welcome or authenticated header in the same window. */
 export function introDestination(width: number, height: number, origin: { x: number; y: number }, welcome: IntroRect | null): IntroRect {
   if (welcome && [welcome.left, welcome.top, welcome.width, origin.x, origin.y].every(Number.isFinite)
     && welcome.width > 0 && welcome.width <= width) {
@@ -19,5 +19,5 @@ export function introDestination(width: number, height: number, origin: { x: num
       return { left, top, width: welcome.width };
   }
   const logoWidth = Math.min(width * .8, 350);
-  return { left: (width - logoWidth) / 2, top: height * .46 - logoWidth * 360 / 2322, width: logoWidth };
+  return { left: (width - logoWidth) / 2, top: height * .46 - logoWidth * 360 / 2322, width: logoWidth, fallback:true };
 }

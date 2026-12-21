@@ -96,7 +96,8 @@ export function SettingsGuide({ open, close }: { open: boolean; close: () => voi
 }
 
 const s = StyleSheet.create({
-  invite: { flexDirection:'row', alignItems:'center', paddingRight:5, backgroundColor:color.paper, borderRadius:22 },
+  invite: { flexDirection:'row', alignItems:'center', paddingRight:5, backgroundColor:color.paper,
+    borderColor:color.line, borderWidth:1, borderRadius:22 },
   open: { flex:1, minWidth:0, flexDirection:'row', alignItems:'center', gap:12, paddingVertical:14, paddingLeft:16 },
   copy: { flex:1, minWidth:0, gap:3 },
   link: { flexDirection:'row', alignItems:'center', gap:6 },

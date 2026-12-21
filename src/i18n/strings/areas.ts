@@ -1,6 +1,9 @@
 import type { FeatureStrings } from './types.ts'
 
 export const areas = {
+  'Mapa': {
+    'sr-Cyrl': 'Мапа', bs: 'Mapa', hr: 'Karta', sl: 'Zemljevid', mk: 'Карта', sq: 'Harta', en: 'Map',
+  },
   'Sva mesta': {
     'sr-Cyrl': 'Сва места', bs: 'Sva mjesta', hr: 'Sva mjesta', sl: 'Vsi kraji', mk: 'Сите места',
     sq: 'Të gjitha vendet', en: 'All places',

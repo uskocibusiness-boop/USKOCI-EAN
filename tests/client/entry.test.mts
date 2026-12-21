@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { entryLayout } from '../../src/entry/layout.ts'
 import { introAccountInterrupted, introDestination } from '../../src/entry/launch-policy.ts'
-import { INTRO_ORDER, INTRO_DURATION, INTRO_COVER_END, artworkTime, introArtwork, introCoverOpacity,
+import { INTRO_ORDER, INTRO_DURATION, INTRO_COVER_END, aimIntro, artworkTime, introArrival, introArtwork, introCoverOpacity,
   introFrame, introPlacement, placementTime, winkScale } from '../../src/entry/timeline.ts'
 
 test('the original eleven R53 layers enter, join, smile, wink and resolve to one wordmark', () => {
@@ -49,6 +49,47 @@ test('the intro stays opaque until all four edges match the persistent entry log
       near(frame.y+724*frame.scale,85+logo*724/2322)
     }
     assert.equal(introCoverOpacity(INTRO_COVER_END),0)
+  }
+})
+
+test('authenticated header can arrive during the flight without jumping or extending the intro', () => {
+  for (const [w,h] of [[320,600],[360,740],[390,844],[820,1180]]) {
+    const from={end:introDestination(w,h,{x:0,y:0},null)}
+    const home={left:20,top:47,width:120}
+    for(const ms of [0,1880,2100,3120,3121,3345,3500,3660]) {
+      const before=introArrival(ms,w,h,from)
+      const updated=aimIntro(ms,w,h,from,home)
+      assert.deepEqual(introArrival(ms,w,h,updated),before)
+      assert.equal(aimIntro(ms+1,w,h,updated,{...home}),updated)
+      let y=introArrival(Math.max(ms,3120),w,h,updated).y
+      for (let t=Math.max(ms,3120); t<=4020; t+=5) {
+        const frame=introArrival(t,w,h,updated)
+        assert.ok(frame.y<=y+1e-6 && frame.y>=home.top-1e-6)
+        y=frame.y
+        if (ms<=3120) assert.deepEqual(frame,{...introPlacement(t,w,h,home),opacity:1})
+      }
+      const arrived=introArrival(4020,w,h,updated)
+      assert.ok(Math.abs(arrived.y-home.top)<1e-6 && Math.abs(arrived.x-home.left)<1e-6)
+      assert.ok(Math.abs(arrived.scale*2322-home.width)<1e-6)
+      assert.equal(arrived.opacity,1)
+    }
+  }
+})
+
+test('layout corrections start from the displayed position and last-frame measurements cannot snap a mark', () => {
+  const fallback={end:introDestination(360,740,{x:0,y:0},null)}
+  const home={left:20,top:32,width:120}
+  const start=aimIntro(3000,360,740,fallback,home)
+  const moved=aimIntro(3400,360,740,start,{...home,top:58})
+  assert.deepEqual(introArrival(3400,360,740,start),introArrival(3400,360,740,moved))
+  assert.ok(Math.abs(introArrival(4020,360,740,moved).y-58)<1e-6)
+  let opacity=1
+  for (let t=3661;t<=INTRO_COVER_END;t++) {
+    assert.equal(aimIntro(t,360,740,fallback,home),fallback)
+    const frame=introArrival(t,360,740,fallback)
+    assert.ok(frame.opacity<=opacity)
+    if (introCoverOpacity(t)<1) assert.equal(frame.opacity,0)
+    opacity=frame.opacity
   }
 })
 

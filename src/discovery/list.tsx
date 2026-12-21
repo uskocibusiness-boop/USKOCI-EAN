@@ -1,24 +1,23 @@
 import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet'
 import Animated, {
   useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, type DerivedValue, type SharedValue,
 } from 'react-native-reanimated'
 import { router } from 'expo-router'
-import { CaretUpIcon, XIcon } from '@/ui/icons'
+import { CaretUpIcon, MapTrifoldIcon, XIcon } from '@/ui/icons'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { JobCard } from '@/jobs/card'
 import type { JobCardData } from '@/jobs/models'
-import { Art } from '@/ui/art'
 import { LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Loading } from '@/ui/page'
-import { color } from '@/ui/theme'
+import { color, font } from '@/ui/theme'
 import type { Filters } from './filters.ts'
 import { ListMotion, useListScroll, useSheetPan } from './gestures.ts'
-import type { quickLayout } from './navigation.ts'
+import { mapShortcutOpacity, mapShortcutSpace, type quickLayout } from './navigation.ts'
 import type { useResults } from './queries.ts'
 import { nextLevel, type Level } from './results.ts'
 
@@ -63,8 +62,27 @@ function Summary({ listOnly: remote, level, setLevel, measure, results }: Props)
       {label}
       {level !== 2 && <CaretUpIcon weight="bold" color={color.green} size={16} />}
     </View>
-    {level === 2 && <View testID="results-map" style={s.map}><Art name="map" size={28} /></View>}
   </Touch>
+}
+
+function MapShortcut({ layout, setLevel, space, bottom }: Pick<Props,'layout'|'setLevel'> & {
+  space:ReturnType<typeof mapShortcutSpace>; bottom:number
+}) {
+  const t = useT()
+  const reduced = useReducedMotion()
+  const motion = useAnimatedStyle(() => {
+    const opacity = mapShortcutOpacity(layout.get(),reduced)
+    return {display: opacity ? 'flex' : 'none', opacity}
+  })
+  return <Animated.View pointerEvents="box-none" style={[s.shortcut,{bottom:bottom+space.gap},motion]}>
+    <Touch testID="results-map" accessibilityLabel={t('Prikažite mapu')} style={{minHeight:space.target,justifyContent:'center'}}
+      onPress={() => setLevel(0)}>
+      <View style={[s.map,{minHeight:space.pill,borderRadius:space.pill/2}]}>
+        <MapTrifoldIcon color={color.paper} size={19} weight="bold" />
+        <T tone="detail" style={s.mapLabel} ink={color.paper}>{t('Mapa')}</T>
+      </View>
+    </Touch>
+  </Animated.View>
 }
 
 function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
@@ -91,6 +109,8 @@ function key(item: JobCardData) { return item.id }
 export function ResultsList(props: Props) {
   const t = useT()
   const reduced = useReducedMotion()
+  const {fontScale}=useWindowDimensions()
+  const shortcut=mapShortcutSpace(fontScale)
   const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel, rail, layout, offset } = props
   const list = useRef<{ scrollToOffset(options: { offset: number; animated: boolean }): void } | null>(null)
   const motion = useMemo(() => ({ layout, offset, height: props.summary }), [layout, offset, props.summary])
@@ -127,7 +147,7 @@ export function ResultsList(props: Props) {
     data: items, renderItem: renderCard, keyExtractor: key,
     showsVerticalScrollIndicator: false,
     contentContainerStyle: [s.body, {
-      paddingTop: rail + 5, paddingBottom: 23 + (remote ? 0 : props.extra),
+      paddingTop: rail + 5, paddingBottom: remote ? 23 : props.extra + (items.length ? shortcut.footer : 23),
       // One short result can still slide the quick filters away.
       minHeight: items.length ? Math.max(0, stops[2] - props.summary - (remote ? props.extra : 0) + rail) : undefined,
     }],
@@ -184,6 +204,8 @@ export function ResultsList(props: Props) {
         </BottomSheet>
       </View>
       <View pointerEvents="none" style={[s.systemBar, { height: props.safe }]} />
+      {level === 2 && !hidden && props.active && items.length > 0 &&
+        <MapShortcut layout={layout} setLevel={setLevel} space={shortcut} bottom={props.safe+props.extra} />}
     </Animated.View>
   </ListMotion.Provider>
 }
@@ -193,8 +215,10 @@ const s = StyleSheet.create({
   rounded: { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   header: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingTop: 6,
     paddingBottom: 5, paddingHorizontal: 52, gap: 6 },
-  map: { position: 'absolute', right: 14, top: 10, width: 34, height: 34, alignItems: 'center',
-    justifyContent: 'center', borderRadius: 17, backgroundColor: '#F0FAF5' },
+  shortcut: { position:'absolute', left:0, right:0, alignItems:'center' },
+  map: { flexDirection:'row', alignItems:'center', justifyContent:'center', gap:7, paddingHorizontal:16,
+    backgroundColor:color.green, boxShadow:'0px 3px 9px rgba(9,53,38,.2)' },
+  mapLabel: { fontSize:14, lineHeight:19, fontFamily:font.semibold },
   remoteHeader: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 17 },
   systemBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: color.paper },
   notch: { width: 37, height: 4, backgroundColor: color.strongLine, borderRadius: 5 },

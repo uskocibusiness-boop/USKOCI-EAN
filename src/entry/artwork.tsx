@@ -1,11 +1,12 @@
 import { Image, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { scheduleOnUI } from 'react-native-worklets';
 import Svg, { Defs, Image as SvgImage, Mask, Path } from 'react-native-svg';
-import { memo, useId } from 'react';
+import { memo, useEffect, useId } from 'react';
 import {
   INTRO_ATLAS, INTRO_JOINED_ARC, INTRO_JOINED_LENGTH, INTRO_JOINED_PATHS, INTRO_ORDER, INTRO_PIVOT,
-  artworkTime, introArtwork, introJoinedDash, introMarkScale, introPlacement, placementTime, winkScale,
-  type IntroArtwork, type IntroName, type IntroRect,
+  aimIntro, artworkTime, introArrival, introArtwork, introJoinedDash, introMarkScale, placementTime, winkScale,
+  type IntroArrival, type IntroArtwork, type IntroName, type IntroRect,
 } from './timeline';
 const art: Record<IntroName, number> = {
   joined: require('../../assets/brand/intro/joined.webp'),
@@ -34,9 +35,18 @@ export const Artwork = memo(function Artwork({ time, width, height, end, decoded
   const wink = useDerivedValue(() => winkScale(time.get()));
   const frame = useDerivedValue(() => introArtwork(motion.get(), width));
   const base = introMarkScale(width);
+  const arrival = useSharedValue<IntroArrival>({end});
+  useEffect(() => {
+    scheduleOnUI(() => {
+      'worklet';
+      const current = arrival.get();
+      const next = aimIntro(time.get(), width, height, current, end);
+      if (next !== current) arrival.set(next);
+    });
+  }, [arrival, end, height, time, width]);
   const group = useAnimatedStyle(() => {
-    const f = introPlacement(placement.get(), width, height, end);
-    return { transform: [{ translateX: f.x }, { translateY: f.y }, { scale: f.scale / base }] };
+    const f = introArrival(placement.get(), width, height, arrival.get());
+    return { opacity: f.opacity, transform: [{ translateX: f.x }, { translateY: f.y }, { scale: f.scale / base }] };
   });
   if (width <= 0 || height <= 0 || end.width <= 0) return null;
   return <Animated.View pointerEvents="none" style={[styles.group, { width: 2322 * base, height: 724 * base }, group]}>
@@ -45,7 +55,7 @@ export const Artwork = memo(function Artwork({ time, width, height, end, decoded
   </Animated.View>;
 });
 
-function Layer({ name, frame, base, wink, decoded }: {
+const Layer = memo(function Layer({ name, frame, base, wink, decoded }: {
   name: IntroName; frame: Frame; base: number; wink?: SharedValue<number>; decoded: ArtworkProps['decoded']
 }) {
   const [x, y, w, h] = INTRO_ATLAS[name];
@@ -61,7 +71,7 @@ function Layer({ name, frame, base, wink, decoded }: {
     {name === 'joined' ? <JoinedReveal frame={frame} width={w * base} height={h * base}>{image}</JoinedReveal>
       : name === 'smile' ? <SmileReveal frame={frame} width={w * base}>{image}</SmileReveal> : image}
   </Animated.View>;
-}
+});
 
 /** Original center-out rectangle reveal of the smile. */
 function SmileReveal({ frame, width, children }: { frame: Frame; width: number; children: React.ReactNode }) {

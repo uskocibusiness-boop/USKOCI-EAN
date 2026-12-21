@@ -25,21 +25,25 @@ type Feed={ agreements:Agreement[]; suggestions:JobCardData[]; tasks:JobCardData
 
 function ResumeLine({draft,margin}:{draft:Resume;margin:number}) {
   const t=useT()
+  const { width,fontScale }=useWindowDimensions()
   const id=accountId(draft.id)
   if (!id || (draft.role!=='NEED' && draft.role!=='WORKER') ||
       (draft.stage!=='ASK' && draft.stage!=='READY')) return null
   const work=draft.role==='WORKER'
   const kind=work?t('Radni profil'):t('Zadatak')
   const action=t('Nastavite razgovor')
+  const large=fontScale>1.5 && width-2*margin-98 < 108*fontScale
+  const label=<T tone="action" ink={color.green} style={{flexShrink:1}}>{action}</T>
   return <Touch quiet testID="home-resume" accessibilityLabel={kind+'. '+action}
-    style={[s.resume,{marginHorizontal:margin}]}
+    style={[s.resume,{marginHorizontal:margin},large && s.resumeWrap]}
     onPress={()=>router.push('/nova?role='+draft.role+'&draftId='+id)}>
     <Art name={work ? "workProfile" : "resume"} size={33} />
     <View style={s.resumeCopy}>
       <T tone="detail" style={{flexShrink:1}}>{kind}</T>
-      <T tone="action" ink={color.green} style={{flexShrink:1}}>{action}</T>
+      {!large && label}
     </View>
     <ArrowRightIcon size={17} weight="bold" color={color.green} />
+    {large && <View style={{width:'100%'}}>{label}</View>}
   </Touch>
 }
 
@@ -73,7 +77,7 @@ export default function Home() {
   const narrow = width < 355
   const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
   const { margin,gap } = homeLayout(width,fontScale,2)
-  return <Screen tab wash scroll={false} header={<MainHeader />}>
+  return <Screen tab scroll={false} header={<MainHeader />}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
       refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={() => {
         refresh(true)
@@ -117,7 +121,8 @@ const s = StyleSheet.create({
   rail:{paddingTop:6,paddingBottom:8},
   launch: { flexDirection: 'row', paddingTop: 10, maxWidth: 720, alignSelf: 'center', width: '100%' },
   resume:{flexDirection:'row',alignItems:'center',gap:10,minHeight:50,borderRadius:17,
-    backgroundColor:color.tint,paddingHorizontal:14,paddingVertical:9},
+    backgroundColor:color.paper,borderWidth:1,borderColor:color.line,paddingHorizontal:13,paddingVertical:8},
+  resumeWrap:{flexWrap:'wrap',rowGap:2},
   resumeCopy:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:10,rowGap:1},
   door: { ...lift, paddingVertical: 14, paddingHorizontal: 8, gap: 9, alignItems: 'center', justifyContent: 'center' },
 })

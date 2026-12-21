@@ -60,6 +60,12 @@ export function MainHeader({ title, tools, count, search }: {
     open(false)
     router.push(route)
   }
+  // Keep the full display name in the profile menu and the accessible label.
+  const name = account.profile.name.trim()
+  const shortName = name.split(/\s+/u,1)[0]
+  const portraitSize = title ? 46 : 48
+  const usable = width-left-right
+  const nameWidth = Math.max(58, Math.min(title ? 84 : 104, usable-(title ? 256 : 211)))
   const wrap = !!title && !!tools && (width<360 || fontScale>1.15)
   if (search?.open) return <View style={[s.header,s.compact]}>
     <View style={{flex:1}}><SearchBar text={search.value} change={search.onChange} testID={search.testID}
@@ -76,10 +82,12 @@ export function MainHeader({ title, tools, count, search }: {
         onPress={() => search.toggle(true)}/>}
       <IconButton label={t('Obaveštenja')} testID="alerts" icon={BellIcon} plain size={25}
         onPress={() => go('/obavestenja')} badge={count ?? inbox.data?.unread ?? 0} />
-      <Touch accessibilityLabel={t('Meni profila')} accessibilityState={{expanded:visible}}
+      <Touch accessibilityLabel={[t('Meni profila'),name].filter(Boolean).join(', ')} accessibilityState={{expanded:visible}}
         testID="account-menu" onPress={() => { setError(undefined); open(true) }}
-        style={s.account}>
-        <Portrait flat size={38} avatarId={account.profile.avatarId} name={account.profile.name} />
+        style={[s.account,{maxWidth:nameWidth}]}>
+        <Portrait flat size={portraitSize} avatarId={account.profile.avatarId} name={name} />
+        {!!shortName && <T tone="small" ink={color.green} testID="account-name" numberOfLines={1}
+          ellipsizeMode="tail" style={s.shortName}>{shortName}</T>}
       </Touch>
     </View>
     {wrap && <View style={s.tools}>{tools}</View>}
@@ -125,9 +133,10 @@ const s = StyleSheet.create({
   menu:{width:'100%',transformOrigin:'right top',maxWidth:390,flexShrink:1,borderRadius:26,overflow:'hidden',backgroundColor:color.paper},
   menuTitle:{flexDirection:'row',alignItems:'center',paddingLeft:20,paddingRight:9,paddingVertical:7,gap:8},
   menuBody:{paddingHorizontal:20,paddingTop:4,paddingBottom:10},
-  header: { paddingLeft:20,paddingRight:14,flexDirection:'row',alignItems:'center',gap:1,minHeight:62,paddingVertical:7 },
-  account:{width:46,height:46,alignItems:'center',justifyContent:'center',marginLeft:2},
-  compact: { paddingVertical:6,minHeight:59 },
+  header: { paddingLeft:20,paddingRight:14,flexDirection:'row',alignItems:'center',gap:1,minHeight:62,paddingVertical:5 },
+  account:{minWidth:54,minHeight:48,alignItems:'center',justifyContent:'center',marginLeft:3,gap:2},
+  shortName:{textAlign:'center',maxWidth:'100%',lineHeight:16},
+  compact: { paddingVertical:4,minHeight:59 },
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 16, paddingTop: 6 },
   accountName: { flex: 1, minWidth: 0, gap: 2 },
   tools: { paddingHorizontal: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },

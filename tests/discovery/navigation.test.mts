@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { audienceSize, audienceThumb, pullDestination, quickLayout, startsOnGrip, tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
+import { audienceSize, audienceThumb, mapShortcutOpacity, mapShortcutSpace, pullDestination,
+  quickLayout, startsOnGrip, tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
 import { heights } from '../../src/discovery/results.ts'
 
 test('the toolbar stacks for compact devices and large text, long filters remain bounded', () => {
@@ -10,6 +11,44 @@ test('the toolbar stacks for compact devices and large text, long filters remain
   for (const width of [280, 320, 360, 390, 480, 768]) {
     assert.ok(toolbarSize(width, 1.5).chipLimit <= width - 60)
     assert.ok(toolbarSize(width, 1.5).chipLimit <= 360)
+  }
+})
+
+test('very large Serbian labels keep whole words on narrow screens without widening the audience rail', () => {
+  for (const [width,scale] of [[320,1], [320,1.3], [360,1.2], [390,1.55], [480,2]]) {
+    assert.equal(toolbarSize(width,scale).rows,false)
+  }
+  for (const width of [320,360]) {
+    assert.equal(toolbarSize(width,2).rows,true)
+    const {all,mine,radius}=audienceSize(width,2,3)
+    assert.ok(all-14>=29*2 && mine-14>=65*2)
+    assert.ok(all+mine+10<=width-42)
+    assert.ok(radius*2>=19*2+8)
+  }
+  assert.deepEqual(audienceSize(320,1,3),{all:48,mine:83,radius:18})
+})
+
+test('map shortcut is absent at the top or while lowering, even across a fast fling back to zero', () => {
+  for (const reduced of [true,false]) {
+    for (const offset of [0,2,6,7,19,26,48,910,4,0,125,0]) {
+      const opacity = mapShortcutOpacity(quickLayout(105,48,57,offset,false),reduced)
+      assert.equal(opacity>0, offset>6)
+      if (reduced || offset>=22 || offset<=6) assert.equal(opacity,Number(offset>6))
+      for (const position of [61,86,104,311,564]) {
+        assert.equal(mapShortcutOpacity(quickLayout(105,48,position,offset,false),reduced),0)
+      }
+    }
+  }
+})
+
+test('fixed end padding clears the whole map control even with large letters and system insets', () => {
+  for (const scale of [1,1.3,1.55,2]) for (const inset of [0,4,24,47]) {
+    const {safe,bar,extra}=tabSpace(inset,73+inset)
+    const {pill,target,gap,footer}=mapShortcutSpace(scale)
+    assert.ok(target>=48 && target>=pill && pill>=19*scale+14)
+    const buttonTop=768-bar-gap-target
+    const lastCardEnd=768-safe-extra-footer
+    assert.equal(buttonTop-lastCardEnd,12)
   }
 })
 

@@ -40,8 +40,8 @@ export function ModeChoice({ mode, onChange, counts, inEditor }: {
 }) {
   const { t } = useLocale()
   const { width, fontScale } = useWindowDimensions()
-  const { stacked } = toolbarSize(width,fontScale)
-  return <View style={[s.modes,inEditor && s.editorModes]} accessibilityLabel={t('Možete uključiti oba načina rada.')}>
+  const { stacked,rows } = toolbarSize(width,fontScale)
+  return <View style={[s.modes,inEditor && s.editorModes,rows && s.modeRows]} accessibilityLabel={t('Možete uključiti oba načina rada.')}>
     {(['ON_SITE', 'REMOTE'] as const).map(value => {
       const on = mode === value || mode === 'ALL'
       const label = value === 'ON_SITE' ? t('Na lokaciji') : t('Na daljinu')
@@ -49,7 +49,7 @@ export function ModeChoice({ mode, onChange, counts, inEditor }: {
       return <Touch key={value} accessibilityLabel={n == null ? label : label+' · '+n} accessibilityState={{ selected: on }}
         accessibilityHint={mode === value ? t('Bar jedan način rada ostaje uključen.') : t('Možete uključiti oba načina rada.')}
         testID={value === 'ON_SITE' ? 'mode-site' : 'mode-remote'}
-        style={[s.mode, stacked && s.vertical, on && s.selected]}
+        style={[s.mode, rows ? s.wholeRow : stacked && s.vertical, on && s.selected]}
         onPress={() => { if (mode !== value) onChange(toggleMode(mode, value)) }}>
         <ModeArt value={value} on={on} n={n} />
         <T tone="detail" ink={on ? color.green : color.secondary} style={[s.label,on && s.strong]}>{label}</T>
@@ -65,7 +65,7 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
   const {width,fontScale} = useWindowDimensions()
   const first = t('Svi')
   const labels = [first, t('Za mene')]
-  const {all,mine} = audienceSize(width,fontScale,first.length)
+  const {all,mine,radius} = audienceSize(width,fontScale,first.length)
   const reduced = useReducedMotion()
   const position = useSharedValue(forMe ? 1 : 0)
   useLayoutEffect(()=>{
@@ -82,7 +82,7 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
   const title = (label:string, ink:string) =>
     <T tone="detail" ink={ink} style={[s.label,s.chipText]}>{label}</T>
   return <View style={s.audience} accessibilityRole="radiogroup" accessibilityLabel={t('Zadaci')}>
-    <View pointerEvents="none" style={s.track} />
+    <View pointerEvents="none" style={[s.track,{borderRadius:radius+4}]} />
     {labels.map((label,i) => {
       const personal = i===1
       const selected = personal === forMe
@@ -95,8 +95,8 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
     {/* The labels stay put. Only the part covered by the thumb is white,
         even on the first frame, on direction changes and during a rapid tap. */}
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
-      style={[s.thumb,slide]}>
-      <View style={[StyleSheet.absoluteFill, s.thumbFill]} />
+      style={[s.thumb,{borderRadius:radius},slide]}>
+      <View style={[StyleSheet.absoluteFill, {backgroundColor:color.green,borderRadius:radius}]} />
       <Animated.View style={[s.reverse,{width:all+mine},counter]}>
         {labels.map((label,i)=><View key={i} style={[s.segment,{width:i===1 ? mine : all}]}>{title(label,color.paper)}</View>)}
       </Animated.View>
@@ -127,6 +127,8 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
   layout: DerivedValue<ReturnType<typeof quickLayout>>
 }) {
   const { t, language } = useLocale()
+  const {width,fontScale}=useWindowDimensions()
+  const {rows}=toolbarSize(width,fontScale)
   const [collapsed, setCollapsed] = useState(false)
   useAnimatedReaction(() => layout.get().collapsed, (next, previous) => {
     if (next !== previous) scheduleOnRN(setCollapsed, next)
@@ -143,7 +145,7 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
   return <View style={s.root} pointerEvents="box-none"
     onLayout={event => measure(event.nativeEvent.layout.height)}>
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.backing, backing]} />
-    <View style={[s.line, full && s.full]}>
+    <View style={[s.line, rows && s.wideModes, full && s.full]}>
       <ModeChoice counts={counts} mode={filters.mode} onChange={mode => apply(chooseMode(filters, mode))} />
       <Touch style={[s.filter,count > 0 && s.filterOn]} accessibilityLabel={count ? t('Pretraga i filteri · {n}', { n: count }) :
         t('Pretraga i filteri')} onPress={search} testID="open-filters">
@@ -187,7 +189,10 @@ const s = StyleSheet.create({
   full: { backgroundColor: color.paper },
   backing: { bottom: -1, backgroundColor: color.paper },
   line: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingHorizontal: 15, paddingTop: 7, paddingBottom: 2 },
+  wideModes: { paddingHorizontal: 10, gap: 6 },
   modes: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'stretch', minWidth: 0 },
+  modeRows: { flexDirection: 'column', gap: 5 },
+  wholeRow: { flex: 0, flexBasis:'auto', flexShrink:0 },
   editorModes:{ flex:0,alignSelf:'stretch' },
   mode: { ...card, borderRadius: 25, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
     paddingHorizontal: 5, paddingVertical: 5, gap: 5, minHeight: 48, borderWidth:1.25 },
@@ -208,10 +213,9 @@ const s = StyleSheet.create({
   rail: { flexGrow: 0 },
   chips: { paddingHorizontal: 14, gap: 5, alignItems:'center' },
   audience: { flexDirection:'row', alignSelf:'center', paddingHorizontal:5 },
-  track: { ...card, position:'absolute', left:0, right:0, top:4, bottom:4, borderRadius:22 },
+  track: { ...card, position:'absolute', left:0, right:0, top:4, bottom:4 },
   segment: { minHeight:48, paddingVertical:12, paddingHorizontal:7, justifyContent:'center', alignItems:'center' },
-  thumb: { position:'absolute', left:5, top:8, bottom:8, borderRadius:18, overflow:'hidden' },
-  thumbFill: { backgroundColor:color.green, borderRadius:18 },
+  thumb: { position:'absolute', left:5, top:8, bottom:8, overflow:'hidden' },
   reverse: { position:'absolute', left:0, top:-8, bottom:-8, flexDirection:'row' },
   target: { minHeight: 48, justifyContent: 'center' },
   capsule: { ...card, borderRadius: 21, paddingVertical: 6, paddingHorizontal: 12, minHeight: 37,

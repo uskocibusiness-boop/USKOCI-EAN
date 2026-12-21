@@ -62,7 +62,8 @@ export function placementTime(time: number) {
   return Math.min(4020,time);
 }
 export type IntroLayer = {tx:number; ty:number; sx:number; sy:number; opacity:number};
-export type IntroRect = {left:number;top:number;width:number};
+export type IntroRect = {left:number;top:number;width:number;fallback?:true};
+export type IntroArrival = {end:IntroRect; from?:{time:number;x:number;y:number;scale:number}};
 export type IntroArtwork = {joined:number;smile:number;layers:Record<IntroName,IntroLayer>};
 export type IntroFrameModel = IntroArtwork & {scale:number;x:number;y:number;done:boolean};
 /** Scale of the logo-mark phase; the layer tree is laid out at this scale so most frames draw 1:1. */
@@ -79,6 +80,28 @@ export function introPlacement(t:number,W:number,H:number,end:IntroRect) {
   const centerY=H*.46,a=out(prog(t,2350,2950)),up=smooth(prog(t,3120,4020));
   const scale=mix(mix(sMark,sFull,a),sEnd,up),x=mix(mix(W/2-383.5*sMark,W/2-1161*sFull,a),end.left,up),y=mix(mix(centerY-360*sMark,centerY-360*sFull,a),end.top,up);
   return {scale,x,y};
+}
+// The authenticated header may mount after the account read, while the
+// wordmark is already moving. Start a late handoff from the displayed
+// frame, never from where the new destination would have put it.
+const LAST_HANDOFF = 3660;
+export function introArrival(t:number,W:number,H:number,arrival:IntroArrival) {
+  'worklet';
+  const {from,end}=arrival;
+  const opacity=end.fallback ? 1-smooth(prog(t,LAST_HANDOFF,4020)) : 1;
+  if (!from) return {...introPlacement(t,W,H,end),opacity};
+  const p=smooth(prog(t,from.time,4020));
+  return {x:mix(from.x,end.left,p),y:mix(from.y,end.top,p),scale:mix(from.scale,end.width/2322,p),opacity};
+}
+export function aimIntro(t:number,W:number,H:number,current:IntroArrival,end:IntroRect):IntroArrival {
+  'worklet';
+  const old=current.end;
+  // A very late measurement leaves less than 360ms to cross the screen.
+  // Fade the unmeasured mark in place instead of blinking to the header.
+  if (t>LAST_HANDOFF || (old.left===end.left && old.top===end.top && old.width===end.width && old.fallback===end.fallback)) return current;
+  if (t<=3120) return {end};
+  const {x,y,scale}=introArrival(t,W,H,current);
+  return {end,from:{time:t,x,y,scale}};
 }
 export function introArtwork(t:number,W:number):IntroArtwork {
   'worklet';

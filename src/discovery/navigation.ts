@@ -14,12 +14,13 @@ export function tabSpace(safeBottom: number, barHeight: number) {
   return { safe, bar, extra: bar - safe }
 }
 
-/** Two equal mode buttons share the line with a fixed-size filter target.
- * A large system font moves the picture above the label instead of clipping it. */
+/** Stack the artwork first. Give each mode a row only when even the
+ * longest single word ("локацији") no longer fits below its artwork. */
 export function toolbarSize(width: number, fontScale: number) {
   const room = (width - 30 - 48 - 9 - 8) / 2
   return {
     stacked: room - 16 - 31 - 5 < 73 * fontScale,
+    rows: fontScale > 1.4 && room - 12 < 68 * fontScale,
     chipLimit: Math.max(100, Math.min(360, width - 60)),
   }
 }
@@ -28,9 +29,13 @@ export function toolbarSize(width: number, fontScale: number) {
  * and up to 65dp for the longer labels. Keep both targets still when
  * the thumb moves and let larger accessibility text wrap when necessary. */
 export function audienceSize(width:number, fontScale:number, firstLength:number) {
-  const limit = Math.floor((width - 42 - 10)/2)
-  const size = (text:number) => Math.max(48, Math.min(limit,Math.ceil(text*Math.max(1,fontScale)+18)))
-  return {all:size(firstLength<=3 ? 30 : firstLength===4 ? 44 : 65), mine:size(65)}
+  const room = Math.floor(width - 42 - 10)
+  const size = (text:number, limit:number) => Math.max(48, Math.min(limit,Math.ceil(text*Math.max(1,fontScale)+18)))
+  const all = size(firstLength<=3 ? 30 : firstLength===4 ? 44 : 65, Math.floor(room/2))
+  const mine = size(65,room-all)
+  // 19sp line plus 12dp vertical padding per side, inset 8dp for the fill.
+  const radius = Math.max(18, Math.ceil((19*fontScale+8)/2))
+  return {all,mine,radius}
 }
 
 export function audienceThumb(all:number,mine:number,position:number) {
@@ -47,6 +52,21 @@ export function quickLayout(top: number, rail: number, y: number, offset: number
   const hidden = Math.max(0, Math.min(overlap, offset))
   const joined = rail > 0 ? overlap / rail : 0
   return { hidden, joined, summary: overlap - hidden, list: overlap - rail, collapsed: rail > 0 && hidden >= rail }
+}
+
+// Reserve the footprint only at the end of the list. The content height
+// must not depend on how far the user has scrolled or dragged the sheet.
+export function mapShortcutSpace(fontScale:number) {
+  const pill = Math.max(38, Math.ceil(19*fontScale)+14)
+  const target = Math.max(48,pill)
+  const gap = 6
+  return {pill,target,gap,footer:target+gap+12}
+}
+
+export function mapShortcutOpacity(frame:ReturnType<typeof quickLayout>, reduced:boolean) {
+  'worklet'
+  if (frame.joined < 1 || frame.hidden <= 6) return 0
+  return reduced ? 1 : Math.min(1,(frame.hidden-6)/16)
 }
 
 /** The sticky count lies inside the content pan detector but outside its
