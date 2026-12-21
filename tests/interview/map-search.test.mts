@@ -87,7 +87,7 @@ test('a search plan includes a separate continuation selected by Gemini in the s
   const answer=await runInterview(input,async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
     assert.ok(schema.required.includes('map'))
-    assert.deepEqual(schema.properties.map.anyOf[1].required,['stops','afterMap'])
+    assert.deepEqual(schema.properties.map.anyOf[1].required,['action','stops','afterMap'])
     assert.ok(schema.properties.map.anyOf[1].properties.stops.items.required.includes('lookup'))
     const steps=schema.properties.map.anyOf[1].properties.afterMap.anyOf
     assert.deepEqual(steps.map((s:any)=>s.required),[['step'],['step','question']])
@@ -326,7 +326,7 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
     assert.ok(schema.required.includes('map') && schema.required.includes('missing'))
-    assert.deepEqual(schema.properties.map.anyOf[1].required,['stops','afterMap'])
+    assert.deepEqual(schema.properties.map.anyOf[1].required,['action','stops','afterMap'])
     assert.ok(!schema.properties.map.anyOf[1].properties.stops.items.properties.lookup)
     return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',map:{stops:[],afterMap:{step:'ASK',question:ask}}})
   })
@@ -520,4 +520,52 @@ test('a refinement on the open map keeps its proof and takes the new Gemini deci
     assert.equal((await amend(uncertain,{step:'READY'})).status,'ASK')
   }
   assert.equal(searches,0)
+})
+
+test('Gemini can offer manual placement with a town, both before and after an inconclusive search',async()=>{
+  const after='Koliko bi trajao čas?'
+  const city={city:'Novi Sad',lookup:null}
+  const start=await runInterview(input,async()=>envelope({status:'ASK',intent:'REQUEST',services:task.services,
+    reply:normal,missing:['time'],map:{action:'DETAIL',stops:[city],afterMap:{step:'ASK',question:after}}}))
+  assert.deepEqual(start.missing,['time','address'])
+  assert.deepEqual(start.facts.afterMap,{reply:after,turnId:'a'})
+  let attempts=0
+  const search=async()=>{attempts++;return 'several' as const}
+  const unresolved=await runInterview({...input,facts:start.facts,requestId:'b'},async()=>envelope({
+    ...task,status:'ASK',intent:'REQUEST',reply:normal,missing:[],map:{action:'SEARCH',
+      stops:[{...city,lookup:{phrase:street,ifSeveral:stop.ifSeveral}}],afterMap:{step:'READY'}}}),undefined,search)
+  assert.deepEqual(unresolved.facts.mapRequest?.suggestions,['several'])
+  assert.equal(unresolved.reply,stop.ifSeveral)
+  for(const status of ['ASK','READY']){
+    const pick=await runInterview({...input,text:'Označiću na mapi.',facts:unresolved.facts,requestId:'c'},
+      async()=>envelope({status,intent:'REQUEST',reply:'Označite mesto na mapi.',missing:[],
+        map:{action:'PICK',stops:[city],afterMap:{step:'READY'}}}),undefined,search)
+    assert.equal(pick.status,'READY')
+    assert.deepEqual(pick.facts.locationChange,{turnId:'c',stops:[1]})
+    assert.equal(pick.facts.mapRequest,undefined)
+  }
+  assert.equal(attempts,1)
+})
+
+test('an explicitly chosen pin never triggers a stale address search',async()=>{
+  let attempts=0
+  const result=await runInterview(input,async()=>envelope({intent:'REQUEST',status:'ASK',services:task.services,
+    reply:'Označite mesto na mapi.',missing:['payment'],map:{action:'PICK',stops:[
+      {city:'Novi Sad',neighborhood:'Telep',lookup:{phrase:street}}],afterMap:{step:'ASK',question:'Koji iznos nudite?'}}}),
+    undefined,async()=>{attempts++;return unique})
+  assert.deepEqual(result.facts.locations,['Telep, Novi Sad'])
+  assert.equal(attempts,0)
+  assert.deepEqual(result.missing,['payment','pin'])
+  assert.equal(result.facts.afterMap?.reply,'Koji iznos nudite?')
+})
+
+test('a fuller landmark name can include the same word without sending it twice',async()=>{
+  const ask={...decision,lookup:[{...stop,phrase:'pozorište'}]}
+  const first=await runInterview({...input,text:'pozorište'},async()=>envelope(ask),undefined,async()=> 'several')
+  const full='Народно позориште'
+  const sent:string[]=[]
+  await runInterview({...input,requestId:'supplement',facts:first.facts,text:full},
+    async()=>envelope({...ask,lookup:[{...stop,phrase:full,extend:true}]}),
+    undefined,async q=>{sent.push(q);return unique})
+  assert.deepEqual(sent,[full+', Novi Sad'])
 })

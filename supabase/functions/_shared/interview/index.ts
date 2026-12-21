@@ -29,7 +29,10 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   if (input.role!=='NEED' || !('map' in payload)) return payload
   const {map,...turn}=payload
   if (map===null) return turn
-  fields(map,['stops','afterMap'])
+  fields(map,['action','stops','afterMap'])
+  const action=map.action
+  if (action!==undefined && action!=='DETAIL' && action!=='SEARCH' && action!=='PICK')
+    throw Error('INVALID_MODEL_RESPONSE')
   if (!Array.isArray(map.stops) || map.stops.length>12) throw Error('INVALID_MODEL_RESPONSE')
   const lookup:Record<string,unknown>[]=[]
   const places:{city:string;area?:unknown}[]=[]
@@ -37,17 +40,27 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
     // never change that address or be appended to its search twice.
-    if (stop.lookup!=null) {
+    const search=action==null || action==='SEARCH'
+    if (search && stop.lookup!=null) {
       fields(stop.lookup,['phrase','extend','ifOnMap','ifMissing','ifSeveral','ifUnavailable'])
       lookup.push({...stop.lookup,stop:index+1})
     }
     if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) continue
     if (typeof stop.city!=='string') throw Error('INVALID_MODEL_RESPONSE')
-    places.push({city:stop.city,area:stop.lookup==null?stop.neighborhood:undefined})
+    places.push({city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
   }
   // Do not shift numbered stops when one town on a route is still unknown.
   const complete=places.length===map.stops.length
   const waitingForTown=map.stops.length===1 && !input.facts?.locations?.length
+  // Gemini, not a street detector, chooses whether to ask or show the map.
+  // Keep the wire flags understood by existing phones. A location selected
+  // manually has exactly the same proof requirement as a search result.
+  if ((action==='PICK'||action==='DETAIL') && complete && (places.length || input.facts?.locations?.length) &&
+      (turn.status==='ASK' || turn.status==='READY') && Array.isArray(turn.missing)) {
+    const missing=turn.missing.filter(k=>k!=='address' && k!=='pin' && k!=='places')
+    turn.missing=[...missing,action==='PICK'?'pin':'address']
+    turn.status='ASK'
+  }
   return {...turn,places:complete?places:[],lookup:complete||waitingForTown?lookup:[],afterMap:map.afterMap}
 }
 
@@ -74,10 +87,13 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   // Bill the actual usage even if the provider refused to answer or the
   // structured result cannot safely be committed to this draft.
   account?.(usage)
-  const payload = unpackMap(input,responsePayload(raw))
+  const decision=responsePayload(raw)
+  const payload = unpackMap(input,decision)
   // A provider safety stop is an interface state, never a replacement assistant message.
   if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
-  const result = decodeTurn(index,input,facts,payload,usage)
+  const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
+    Array.isArray(payload.places) && payload.places.length>0
+  const result = decodeTurn(index,input,facts,payload,usage,offerManual)
   if (search) await resolveMap(input,result,payload.lookup,search)
   // Only the selected Gemini sentence leaves this function. A discarded
   // alternative may contain a private address. Never return or store it.

@@ -159,7 +159,11 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       if ((stop !== 'missing' && stop !== 'several') || !locality || !prior?.endsWith(', '+locality)) continue
       const original = prior.slice(0,-locality.length-2)
       if (!houseNumber.test(phrase) && (phrase.length < 3 || !/\p{L}/u.test(phrase))) continue
-      street = localityKey(city)===localityKey(phrase) ? original : original + ' ' + phrase
+      const full=localityKey(phrase), oldName=localityKey(original)
+      // A longer supplied name can already include the first description.
+      // Never send the repeated fragment or invent a word to expand it.
+      if (localityKey(city)===full) street=original
+      else if (!literalSpan(full,oldName) && !nameSpan(full,oldName,true)) street=original+' '+phrase
     }
     if (street.length < 3 || !/\p{L}/u.test(street) || localityKey(city)===localityKey(street)) continue
     const query = street + ', ' + city

@@ -301,7 +301,7 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
 /** Decode one model decision. No selection, draft interpretation, recovery
  * reply or follow-up question is derived from the user's text here. */
 export function decodeTurn(index: Index, input: InterviewInput, initial: InterviewFacts,
-  patch: Record<string,unknown>, usage: Usage): InterviewResult {
+  patch: Record<string,unknown>, usage: Usage, offerManual=false): InterviewResult {
   const need = input.role === 'NEED'
   fields(patch, ['reply','intent','status','missing','services','places','clear',...(need
     ? ['title','description','people','duration','payment','time','lookup','changedStops','afterMap']
@@ -370,9 +370,11 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
-    // A user can refine a job while a point is already on screen. Do not
-    // require another search or send the private location to the model.
-    const mapAvailable=newLookup || (!facts.locationChange && !!input.locationAllowed && proposedMap(facts,input.now))
+    // The model can ask about a finer landmark while offering manual
+    // placement. Keep its follow-up for either path until every point
+    // has been confirmed. The client never displays it earlier.
+    const mapAvailable=offerManual || newLookup ||
+      (!facts.locationChange && !!input.locationAllowed && proposedMap(facts,input.now))
     const next=patch.afterMap
     const waitingForMap=input.requestId && facts.locations?.length &&
       (newLookup || facts.locationChange || (input.confirmedPlaces??0)<facts.locations.length)
