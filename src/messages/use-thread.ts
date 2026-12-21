@@ -9,7 +9,7 @@ import { authorizeAccount } from '@/data/account-action'
 import { backend } from '@/data/client'
 import { read, type Params } from '@/data/rpc'
 import { joinHistory, needsRefresh, unreadStart, type Post, type Thread } from './models'
-import { failedRead, ReadReceipts, releaseHistory, roomActivity } from './refresh'
+import { failedRead, followLatest, readHistoryPage, ReadReceipts, releaseHistory, roomActivity } from './refresh'
 
 // A delayed auth refresh or a change of account must never send a read
 // receipt on somebody else's session. These ephemeral writes may expire.
@@ -79,10 +79,12 @@ export function useThread(id:string,covered=false,pinned=false) {
     return () => { watch.remove(); blur?.remove(); resume?.remove() }
   },[])
   const {enabled,active}=roomActivity(id,focused,foreground,windowFocused)
+  const atLatest=useRef(true)
   const query=useInfiniteQuery({
     queryKey:['messages.thread',{id}],
     enabled, initialPageParam:undefined as number|undefined,
-    queryFn:({pageParam,signal})=>read<Thread>('messages.thread',{id,before:pageParam},signal),
+    queryFn:({client,pageParam,signal})=>readHistoryPage(client,id,pageParam,atLatest.current,
+      before=>read<Thread>('messages.thread',{id,before},signal)),
     getNextPageParam:last => last.posts.length===40 ? last.posts[last.posts.length-1].position : undefined,
     staleTime:0, gcTime:0,
   })
@@ -91,19 +93,22 @@ export function useThread(id:string,covered=false,pinned=false) {
   const allowed=active && thread?.id===id
   const posts=useMemo(() => joinHistory(data?.pages.map(page=>page.posts) ?? []),[data])
   const [near,latest] = useState(true)
-  const atLatest=useRef(true)
   const leftLatest=useRef(false)
   const visible=useRef<string|undefined>(undefined)
   const [visibleId,show] = useState<string>()
   const receipts=useMemo(()=>new ReadReceipts(),[owner,id])
   const [retry,again]=useState(0)
+  const empty=posts.length===0
   useEffect(() => {
+    // A failed read or removal of all visible rows unmounts the list. A
+    // fresh list starts at offset zero with no previous visibility evidence.
+    if (!empty) return
     atLatest.current=true
     leftLatest.current=false
     visible.current=undefined
     show(undefined)
     latest(true)
-  },[owner,id])
+  },[owner,id,empty])
   const position=thread?.last?.position ?? 0
   const lastId=thread?.last?.id
   const firstId=posts[0]?.id
@@ -131,7 +136,9 @@ export function useThread(id:string,covered=false,pinned=false) {
     return () => clearTimeout(timer)
   },[expected,position,active,allowed,query.isFetching,id,cache])
   useEffect(() => {
-    if (!allowed || !near || !data || query.isFetching || query.isError || covered || pinned) return
+    if (!allowed || !near || !atLatest.current || !data || query.isFetching || covered) return
+    if (followLatest(cache,id,data)) { leftLatest.current=false; return }
+    if (pinned || query.isError) return
     if (data.pages.length<2 || (!leftLatest.current && !expected)) return
     const release=()=>{
       if (atLatest.current && releaseHistory(cache,id,data)) leftLatest.current=false

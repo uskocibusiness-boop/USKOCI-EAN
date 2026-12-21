@@ -183,7 +183,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         (selected || originalOf) && !target ? <T muted>{t('Ovaj sadržaj više nije dostupan.')}</T> :
         target ? <>
           <T tone="label" muted>{target.mine?t('Vi'):target.author.name || t('Bivši korisnik')} · {postTime(target.at,language)}</T>
-          {picture ? <MediaPhoto key={picture} mediaId={picture} label={t('Fotografija')} fit="contain"
+          {picture ? <MediaPhoto key={picture} mediaId={picture} label={t('Fotografija')} fit="contain" retryDownload
             style={{width:'100%',height:Math.max(165,Math.min(height*.5,width*1.15)),borderRadius:14}}/> :
             target.kind==='MESSAGE_VOICE' && target.mediaId ?
               <VoicePlayer key={target.mediaId} mediaId={target.mediaId} durationMs={target.durationMs}/> :

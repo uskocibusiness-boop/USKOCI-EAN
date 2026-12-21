@@ -362,13 +362,15 @@ export function VoicePlayer({ mediaId, durationMs }: { mediaId: string; duration
   const playing = status.playing || status.isBuffering
   const elapsed = Math.max(0,playing ? status.currentTime : pausedAt.current)
   const duration = durationMs ?? status.duration * 1000
+  // A valid sub-second recording must not look like an empty file.
+  const total = duration > 0 ? clock(Math.max(1000,duration)) : ''
   return <View style={styles.column}>
     <View style={styles.row}>
       <IconButton icon={playing ? PauseIcon : PlayIcon} ink={color.green}
         label={playing ? t('Pauzirajte glasovnu poruku') : t('Pustite glasovnu poruku')}
         disabled={busy} onPress={play} testID="voice-play" />
       {busy ? <ActivityIndicator color={color.green} /> :
-        <T tone="detail">{clock(elapsed * 1000)}{duration > 0 ? ' / ' + clock(duration) : ''}</T>}
+        <T tone="detail">{clock(elapsed * 1000)}{total ? ' / ' + total : ''}</T>}
     </View>
     {error && <Notice text={t('Glasovna poruka nije dostupna.')} />}
   </View>
