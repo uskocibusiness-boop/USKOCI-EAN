@@ -110,6 +110,8 @@ export type Correction = {
   issue: 'INCOMPLETE_FIELDS'|'INVALID_MODEL_RESPONSE'|'CONFLICTING_STATUS'|'INVALID_COVERAGE'|'INVALID_REPLY'|'PRIVATE_REPLY'
   section?: string
   reason?: string
+  /** Only registry names for an unresolved selection, never free text. */
+  areaChoices?: string[][]
 }
 
 export interface Usage {

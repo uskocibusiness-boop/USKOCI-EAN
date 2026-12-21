@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
+import { catalogRef, indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
 import { runInterview, type GeminiRequest, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { seedCatalog } from './seed.mts'
 
@@ -18,7 +18,7 @@ export function envelope(data: unknown, finishReason = 'STOP', metadata: unknown
 export function treeOf(body: GeminiRequest) {
   const prefix = body.systemInstruction.parts[0]!.text
   return JSON.parse(prefix.slice(prefix.lastIndexOf('\n')+1)) as {
-    version:number,count:number,rows:[number,number|null,string,string,string][]
+    version:number,count:number,rows:[string,number|string|null,string,string][]
   }
 }
 
@@ -33,7 +33,7 @@ export function contextOf(body: GeminiRequest) {
 export function ref(label:string) {
   const row = indexCatalog(seedCatalog).rows.find(r=>r.label===label)
   assert.ok(row,label)
-  return row.label
+  return catalogRef(row)
 }
 
 export const task = {

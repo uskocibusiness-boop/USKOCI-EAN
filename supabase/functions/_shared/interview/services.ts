@@ -1,6 +1,6 @@
 import { type contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { fold } from '../moderation/normalize.ts'
-import { availableModes, resolvePath, type Index } from './catalog.ts'
+import { availableModes, catalogRef, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
@@ -30,11 +30,11 @@ export function fields(value: unknown, allowed: string[]): asserts value is Reco
 }
 
 export function checkedReference(index: Index, ref: unknown) {
-  // Row numbers describe the tree, but a different valid row must not be
-  // reachable by a transposed digit. No fuzzy search or title interpretation.
-  requireValue(clean(ref,96),'serviceRef')
-  const node = index.names.get(key(ref))
-  requireValue(node && fold(node.label)===fold(ref.trim()),'serviceRef')
+  // An ID and the canonical name must point at the same node in this
+  // snapshot. Never guess from the title, allow a bare ID or create a node here.
+  requireValue(clean(ref,133) && ref.indexOf('|')>0,'serviceRef')
+  const node = index.names.get(key(ref.slice(ref.indexOf('|')+1)))
+  requireValue(node && fold(catalogRef(node))===fold(ref.trim()),'serviceRef')
   return node
 }
 

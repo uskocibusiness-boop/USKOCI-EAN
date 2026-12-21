@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { InterviewCatalog, runInterview, serviceMatches, type Catalog, type CatalogNode } from '../../supabase/functions/_shared/interview/index.ts'
-import {indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {catalogId,catalogRef,indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {seedCatalog} from './seed.mts'
 import {base,envelope,job,ref,respond,task,treeOf} from './dialogue.mts'
@@ -12,15 +12,15 @@ const paint=ref('Krečenje zidova')
 const plaster=ref('Gletovanje zidova')
 const site=['ON_SITE']
 const remote=['REMOTE']
-const byName=(name:string)=>origin.rows.find(node=>node.label===name)!
-const anchor=byName(parent)
+const byRef=(name:string)=>origin.rows.find(node=>catalogRef(node)===name)!
+const anchor=byRef(parent)
 const added: CatalogNode={id:'00000001',parentId:anchor.id,label:'Oslikavanje svetlećih sazvežđa',kind:'SERVICE',modes:['ON_SITE']}
 const future: Catalog={version:2,nodes:[...seedCatalog.nodes,added]}
 const branch={ref:parent,path:[{kind:'SERVICE',label:added.label}],modes:site}
 
 test('the provider can nominate any existing leaf in either role, even beyond the 20th and 300th entries',async()=>{
   for(const n of [paint,plaster,ref('Izrada veb-sajtova'),ref('Podešavanje i održavanje veb-hostinga')]){
-    const target=byName(n)
+    const target=byRef(n)
     const modes=[target.modes[0]]
     const taskInput={...task,services:[{ref:n,modes}],places:modes[0]==='ON_SITE'?['Novi Sad']:[]}
     const profileInput={...job,services:[{ref:n,modes,capacity:'PRIVATE'}],places:modes[0]==='ON_SITE'?['Vojvodina']:[]}
@@ -40,21 +40,21 @@ test('the provider chooses the novel parent and path, later snapshots rebind the
     const saved=await runInterview({...base,role,facts:draft.facts,catalog:future},async req=>{
       assert.equal(treeOf(req).rows.length,370)
       const context=JSON.parse(req.contents[0]!.parts[0]!.text)
-      assert.equal(context.known.services[0].ref,added.label)
+      assert.equal(context.known.services[0].ref,catalogRef(added))
       assert.equal(context.known.services[0].path,undefined)
       return envelope({reply:'Pogledajte sačuvane izmene.',status:'READY',intent:role==='NEED'?'REQUEST':'OFFER'})
     })
     assert.equal(saved.facts.services[0]?.id,added.id)
     assert.equal(draft.facts.services[0]?.id,null)
     assert.ok(serviceMatches(future,added.id,anchor.id,'ON_SITE'))
-    assert.equal(serviceMatches(future,added.id,byName(plaster).id,'ON_SITE'),false)
+    assert.equal(serviceMatches(future,added.id,byRef(plaster).id,'ON_SITE'),false)
   }
 })
 
 test('a previously unknown service family may start at the root, with the exact model path',async()=>{
   const path=[{kind:'GROUP',label:'Rad sa optičkim vlaknima'},{kind:'GROUP',label:'Svetleći motivi'},
     {kind:'SERVICE',label:'Ugradnja svetlećih panela'}]
-  const result=await respond({...task,services:[{ref:origin.rows[0]!.label,path,modes:site}]})
+  const result=await respond({...task,services:[{ref:catalogRef(origin.rows[0]!),path,modes:site}]})
   assert.deepEqual(result.facts.services[0]?.path,path)
   assert.equal(result.facts.services[0]?.parentId,origin.rows[0]?.id)
 })
@@ -73,18 +73,16 @@ test('one conditional snapshot per turn survives out-of-order Edge calls and doe
   for(const role of ['NEED','WORKER'] as const){
     const body=modelRequest({...base,role,catalog:cache.bind(cache.latest,null)}).request
     const current=treeOf(body)
-    const addedAt=current.rows.findIndex(([n])=>n===0)
-    assert.equal(current.rows[addedAt]?.[3],added.label)
-    const parentAt=current.rows.findIndex(row=>row[3]===anchor.label)
+    const addedAt=current.rows.findIndex(([choice])=>choice===catalogRef(added))
+    const parentAt=current.rows.findIndex(row=>row[0]===catalogRef(anchor))
     assert.ok(parentAt>=0 && addedAt===parentAt+1)
-    // Display order groups the full branch, while ID order defines the numeric links.
-    assert.equal(current.rows[addedAt]?.[1],current.rows[parentAt]?.[0])
-    assert.equal(new Set(current.rows.map(([n])=>n)).size,current.count)
-    const seen=new Set<number>()
-    for (const [n,parent] of current.rows) {
-      if (parent!==null) assert.ok(seen.has(parent))
-      seen.add(n)
+    assert.equal(current.rows[addedAt]?.[1],catalogId(anchor.id))
+    const seen=new Set<string>()
+    for (const [choice,parent] of current.rows) {
+      if (parent!==null) assert.ok(seen.has(String(parent)))
+      seen.add(choice.split('|')[0]!)
     }
+    assert.equal(seen.size,current.count)
     assert.equal(current.count,370)
     assert.equal(current.version,2)
   }
@@ -100,7 +98,7 @@ test('cycles, duplicate identities, missing ancestors and ambiguous alternate na
 })
 
 test('a profile can mix private work, workshop exchange, remote work, new skills and descendant exclusions',async()=>{
-  const workshop=origin.rows.find(n=>n.exchange===true)!.label
+  const workshop=catalogRef(origin.rows.find(n=>n.exchange===true)!)
   const services=[
     {ref:parent,modes:site,capacity:'PRIVATE'},
     {ref:ref('Izrada veb-sajtova'),modes:remote,capacity:'PRIVATE'},
@@ -112,16 +110,16 @@ test('a profile can mix private work, workshop exchange, remote work, new skills
   assert.equal(facts.services.length,4)
   assert.equal(facts.services[2]?.handoff?.localExchange?.city,'Niš')
   assert.deepEqual(facts.services[2]?.handoff?.shippingCountries,['RS'])
-  assert.deepEqual(facts.excludedServiceIds,[byName(plaster).id])
-  assert.ok(serviceMatches(seedCatalog,byName(paint).id,anchor.id,'ON_SITE',facts.excludedServiceIds))
-  assert.equal(serviceMatches(seedCatalog,byName(plaster).id,anchor.id,'ON_SITE',facts.excludedServiceIds),false)
+  assert.deepEqual(facts.excludedServiceIds,[byRef(plaster).id])
+  assert.ok(serviceMatches(seedCatalog,byRef(paint).id,anchor.id,'ON_SITE',facts.excludedServiceIds))
+  assert.equal(serviceMatches(seedCatalog,byRef(plaster).id,anchor.id,'ON_SITE',facts.excludedServiceIds),false)
 })
 
 test('no guessed substitute for an unavailable ID, conflicting branch, unavailable mode or missing declaration',async()=>{
   for(const row of [
-    {ref:'Nepoznata grana',modes:site},{ref:origin.rows[0]!.label,modes:site},{ref:-1,modes:site},{ref:9999,modes:site},{ref:0,modes:site},{ref:paint,modes:remote},
+    {ref:'Nepoznata grana',modes:site},{ref:catalogRef(origin.rows[0]!),modes:site},{ref:-1,modes:site},{ref:9999,modes:site},{ref:0,modes:site},{ref:paint,modes:remote},
     {ref:paint,modes:[]},{ref:paint,capacity:'PRIVATE',modes:site},
-    {ref:paint,modes:site,ship:true},{...branch,parent},{...branch,ref:origin.rows[0]!.label},{...branch,ref:0},
+    {ref:paint,modes:site,ship:true},{...branch,parent},{...branch,ref:catalogRef(origin.rows[0]!)},{...branch,ref:0},
     {...branch,ref:0,path:[]},{path:branch.path,modes:site},{...branch,path:[{kind:'SERVICE',label:'Izrada veb-sajtova'}]},
     {...branch,path:[{kind:'GROUP',label:'Nove veštine'}]},
     {...branch,path:[{kind:'SERVICE',label:'Broj 0601234567'}]},

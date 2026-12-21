@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {runInterview, type GeminiRequest, type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
-import {indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {catalogId,catalogRef,indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {modelTransport} from '../../supabase/functions/_shared/interview/transport.ts'
 import {base,contextOf,envelope,job,task,treeOf,usage} from './dialogue.mts'
 import {seedCatalog} from './seed.mts'
@@ -23,11 +23,12 @@ for (const role of ['NEED','WORKER'] as const) {
       assert.equal(tree.version,seedCatalog.version)
       assert.equal(tree.count,369)
       assert.equal(tree.rows.length,369)
-      for (const [n,parent,kind,label,modes] of tree.rows) {
-        const node = index.rows[n]!
-        assert.equal(node.label,label)
+      const nodes = new Map(index.rows.map(node=>[catalogRef(node),node]))
+      for (const [choice,parent,kind,modes] of tree.rows) {
+        const node = nodes.get(choice)!
+        assert.equal(nodes.delete(choice),true)
         assert.equal(node.kind[0],kind)
-        assert.equal(parent == null ? null : index.rows[parent]!.id,node.parentId)
+        assert.equal(parent,node.parentId==null ? null : catalogId(node.parentId))
         for (const m of node.modes) assert.ok(modes.includes(m[0]!))
       }
     }

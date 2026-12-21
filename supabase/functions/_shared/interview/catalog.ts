@@ -11,8 +11,23 @@ export interface Index {
 
 const compiled = new WeakMap<Catalog, Index>()
 
-/** A row number belongs to this entire immutable catalogue, never to the
- * query, language, person or a short list. Canonical order survives reloads. */
+// The initial catalog UUIDs share one fixed prefix. Only that namespace
+// can be shortened without losing any bits. New UUIDs are carried intact.
+export function catalogId(id: string): number|string {
+  const seed=/^a1300000-0000-4000-8000-000000000([0-9]{3})$/.exec(id)
+  return seed ? Number(seed[1]) : id
+}
+
+export function catalogRef(node: CatalogNode) {
+  return catalogId(node.id)+'|'+node.label
+}
+
+export function refFor(index: Index, id: string) {
+  const node=index.byId.get(id)
+  return node ? catalogRef(node) : undefined
+}
+
+/** Each immutable version includes every node, even after the tree grows. */
 export function indexCatalog(catalog: Catalog): Index {
   const cached = compiled.get(catalog)
   if (cached?.version === catalog.version) return cached
@@ -39,17 +54,17 @@ export function indexCatalog(catalog: Catalog): Index {
   }
   if (roots !== 1) throw Error('INVALID_CATALOG_ROOT')
   const index: Index = { version:catalog.version, byId,names,rows,tree:'' }
-  const data = rows.map((node,n)=>{
+  const data = rows.map(node=>{
     const parent = node.parentId == null ? null : refs.get(node.parentId)
     if (parent === undefined || !lineage(index,node).length) throw Error('INCOMPLETE_CATALOG')
     const kind = node.kind === 'ROOT' ? 'R' : node.kind === 'GROUP' ? 'G' : 'S'
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
-    return [n,parent,kind,node.label,flags]
+    return [catalogRef(node),node.parentId==null ? null : catalogId(node.parentId),kind,flags]
   })
   // A newly approved service has a random UUID. Show the model each parent
   // alongside its descendants, even when a new UUID sorts before the root.
-  // Numbers encode edges only. Model selections use the unique catalog names.
+  // Row positions never identify a service on the wire.
   const children=new Map<number|null,number[]>()
   for (const [n,node] of rows.entries()) {
     const parent=node.parentId===null ? null : refs.get(node.parentId)!

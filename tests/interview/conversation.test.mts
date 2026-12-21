@@ -44,7 +44,7 @@ test('the model selects one main service from the full tree, the other actions s
     assert.equal(facts.services.length,1)
     assert.equal(facts.services[0].label,label)
     assert.equal(facts.description,description)
-    assert.ok(rows.some(row=>row[3]===label))
+    assert.ok(rows.some(row=>row[0]===ref(label)))
   }
 })
 

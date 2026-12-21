@@ -9,6 +9,30 @@ import type { InterviewFacts, InterviewInput } from './types.ts'
 
 type Coverage = Pick<InterviewFacts,'areas'|'territoryIds'|'radiusKm'>
 
+// On a real ambiguity the model can ask an informed follow-up. These
+// labels come solely from the registry, never a rejected value or address.
+export class AmbiguousArea extends Error {
+  readonly choices: string[][]
+  constructor(choices: string[][]) {
+    super('INVALID_COVERAGE')
+    this.choices=choices
+  }
+}
+
+function unmatched(label:string,market:MarketCode): never {
+  if (typeof label==='string' && label.length<=160) {
+    const options=territoryChoices(label,market)
+    if (options.length>1 && options.length<=6) {
+      throw new AmbiguousArea(options.map(place=>{
+        const parent=place.parentId && territoryById(place.parentId,market)
+        const district=parent && parent.parentId && territoryById(parent.parentId,market)
+        return [place.name,...(parent ? [parent.name] : []),...(district ? [district.name] : [])]
+      }))
+    }
+  }
+  return invalid()
+}
+
 function invalid(): never {
   throw Error('INVALID_COVERAGE')
 }
@@ -114,9 +138,9 @@ export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: nu
   if (!labels.length) return {}
   if (radiusKm !== undefined) {
     if (!validRadius(radiusKm) || labels.length > 12) invalid()
-    return { areas:Array.from(labels,label => physical(label,market) ?? invalid()),radiusKm }
+    return { areas:Array.from(labels,label => physical(label,market) ?? unmatched(label,market)),radiusKm }
   }
-  const selected = compact(Array.from(labels,label => territory(label,market) ?? invalid()))
+  const selected = compact(Array.from(labels,label => territory(label,market) ?? unmatched(label,market)))
   return { areas:selected.map(t => t.name),territoryIds:selected.map(t => t.id) }
 }
 

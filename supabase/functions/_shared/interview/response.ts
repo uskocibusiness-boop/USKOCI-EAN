@@ -5,7 +5,7 @@ import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues } from './coverage.ts'
-import { availableModes, validateServicePlans, type Index } from './catalog.ts'
+import { availableModes, refFor, validateServicePlans, type Index } from './catalog.ts'
 import { cleanPlace, fields, InvalidModelResponse, requireValue as check, serviceFromModel } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
@@ -352,8 +352,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       const current=facts.services[0]
       if (current && facts.services.length===1 && isPlain(raw) && Array.isArray(raw.modes) &&
           raw.modes.length===1 && !('ref' in raw || 'path' in raw)) {
-        const choice=current.id ? {ref:index.byId.get(current.id)?.label}
-          : {ref:index.byId.get(current.parentId??'')?.label,path:current.path}
+        const choice=current.id ? {ref:refFor(index,current.id)}
+          : {ref:refFor(index,current.parentId??''),path:current.path}
         if (current.handoff && current.modes.includes('REMOTE') && raw.modes[0]==='REMOTE' &&
             !('ship' in raw || 'exchangeCity' in raw)) {
           raw={...raw,...choice,ship:!!current.handoff.shippingCountries?.length,

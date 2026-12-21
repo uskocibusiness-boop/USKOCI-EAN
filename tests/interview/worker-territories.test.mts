@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { territoryName } from '../../src/places/territories.ts'
-import { availableModes, indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
+import { availableModes, catalogRef, indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
 import { bindCoverage, coverageIssues } from '../../supabase/functions/_shared/interview/coverage.ts'
 import { cleanPlace } from '../../supabase/functions/_shared/interview/services.ts'
 import { mergeWorkerServices } from '../../supabase/functions/_shared/interview/worker-changes.ts'
 import { allTerritories, territoryContains } from '../../supabase/functions/_shared/places/territories.ts'
-import { base, job, ref, respond } from './dialogue.mts'
+import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
+import { base, contextOf, envelope, job, ref, respond } from './dialogue.mts'
 import { seedCatalog } from './seed.mts'
 
 const index = indexCatalog(seedCatalog)
@@ -135,7 +136,7 @@ test('expanding a row into both modes keeps each identical service-mode only onc
 })
 
 test('an overlapping remote workshop mode must not lose or replace the prior handoff',()=>{
-  const ref = index.rows.find(r=>r.exchange)?.label
+  const ref = catalogRef(index.rows.find(r=>r.exchange)!)
   assert.ok(ref)
   const input = {...base,...worker}
   const remote = {ref,modes:['REMOTE'],capacity:'PRIVATE',exchangeCity:'Novi Sad'}
@@ -152,7 +153,7 @@ test('all dual-mode catalogue services can offer both with a named territory and
   const dual = index.rows.filter(n=>n.kind==='SERVICE' && availableModes(index,n).length===2)
   assert.ok(dual.length>0)
   for (const node of dual) {
-    const row = {ref:node.label,modes:['REMOTE','ON_SITE'],capacity:'PRIVATE',
+    const row = {ref:catalogRef(node),modes:['REMOTE','ON_SITE'],capacity:'PRIVATE',
       ...(node.exchange ? {ship:true} : {})}
     const result = await respond({...job,services:[row],places:['Република Србија']},
       {...worker,text:'Nudim ovu uslugu uživo širom Srbije i na daljinu, kao fizičko lice.'})
@@ -160,4 +161,25 @@ test('all dual-mode catalogue services can offer both with a named territory and
     assert.deepEqual(result.facts.territoryIds,[serbia],node.label)
     assert.deepEqual(result.facts.services[0]?.modes,row.modes,node.label)
   }
+})
+
+test('real homonyms reach Gemini as registry choices while another city survives the question',async()=>{
+  const input={...base, ...worker,text:'Engleski predajem u Vršcu i Beloj Crkvi.'}
+  const initial={...job,places:['Vršac','Bela Crkva'],services:[tutor(['ON_SITE'])],bio:''}
+  const next='Da li mislite na Belu Crkvu u Banatu ili onu kod Krupnja?'
+  let calls=0
+  const accepted=await runInterview(input,async()=>envelope(initial),undefined,undefined,()=>async req=>{
+    calls++
+    const feedback=contextOf(req).correction
+    assert.equal(feedback.issue,'INVALID_COVERAGE')
+    const names=feedback.areaChoices.map((path:string[])=>path[0]).sort()
+    assert.deepEqual(names,['Bela Crkva (Krupanj)','Bela Crkva (naselje)'])
+    assert.doesNotMatch(JSON.stringify(feedback),/Engleski|predajem|Vršac|prethodni|\d{4}/u)
+    return envelope({...initial,status:'ASK',places:['Vršac'],missing:['places'],reply:next})
+  })
+  assert.equal(calls,1)
+  assert.equal(accepted.status,'ASK')
+  assert.equal(accepted.reply,next)
+  assert.deepEqual(accepted.facts.areas,['Vršac'])
+  assert.deepEqual(bindCoverage('RS',['Vršac','Bela Crkva (Vojvodina)']).territoryIds,['gn:784136','rs:n:800767'])
 })
