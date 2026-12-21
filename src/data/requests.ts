@@ -28,9 +28,12 @@ export function useCommand() {
     active.current = true
     setPending(true)
     setError(undefined)
+    let unresolvedMessage = false
     try {
-      const fingerprint = JSON.stringify([op, body])
-      const id = retry.current?.fingerprint === fingerprint ? retry.current.id : randomUUID()
+      const fingerprint = JSON.stringify([op, body, message?.userId])
+      const previous = retry.current?.fingerprint === fingerprint ? retry.current : undefined
+      unresolvedMessage = op === 'messages.send' && !!message && !!previous
+      const id = previous?.id ?? randomUUID()
       retry.current = { fingerprint, id }
       const result = op === 'messages.send' && message
         ? await commitMessage<T>(body,id,message) : await commit<T>(op,body,id)
@@ -40,7 +43,9 @@ export function useCommand() {
       })
       return result
     } catch (cause) {
-      if (cause instanceof Failure && !cause.uncertain) retry.current = undefined
+      // A later rejection (even before dispatch, on blur or a session
+      // change) cannot disprove the original message's missing receipt.
+      if (cause instanceof Failure && !cause.uncertain && !unresolvedMessage) retry.current = undefined
       setError(cause)
     } finally {
       active.current = false

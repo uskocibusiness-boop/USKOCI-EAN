@@ -19,7 +19,9 @@ export async function marketsForSignup(signal?: AbortSignal): Promise<MarketPoli
 }
 
 function reject(error: {code: string; message: string}, status: number): never {
-  if (!status || status >= 500) throw new Failure('NETWORK', true)
+  // A proxy timeout or disconnect does not tell us whether SQL committed.
+  // Keep the receipt key on writes and the paused editor on failed reads.
+  if (!status || status === 408 || status === 499 || status >= 500) throw new Failure('NETWORK', true)
   if (status === 401 || error.code === 'PGRST301') throw new Failure('SESSION_EXPIRED')
   if (error.code === 'P0001' && /^[A-Z_]{2,48}$/.test(error.message)) throw new Failure(error.message)
   throw new Failure('UNAVAILABLE')
@@ -49,6 +51,10 @@ export async function commitMessage<T extends Receipt>(body:Params, requestId:st
   }, params => client.rpc('uskoci_commit',params))
   if (!reply) throw new Failure('ACCOUNT_CHANGED')
   if (reply.error) reject(reply.error,reply.status)
+  if (typeof reply.data?.id !== 'string' || !reply.data.id.trim() ||
+      !Number.isSafeInteger(reply.data.position) || reply.data.position < 1) {
+    throw new Failure('NETWORK',true)
+  }
   return reply.data as T
 }
 
