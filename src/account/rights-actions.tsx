@@ -4,7 +4,7 @@ import { randomUUID } from 'expo-crypto'
 import { Directory, FileMode, type FileHandle } from 'expo-file-system'
 import { useQueryClient } from '@tanstack/react-query'
 import { closureStatus, matchesEmail } from '@/data/account-action.ts'
-import { backend, signOut } from '@/data/client'
+import { backend } from '@/data/client'
 import { explain } from '@/data/errors'
 import type { Account } from '@/data/models'
 import { commitForAccount, Failure, read } from '@/data/rpc'
@@ -13,6 +13,7 @@ import { Art } from '@/ui/art'
 import { Button, Check, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
 import { PartialExport, writeExport, type ExportFile, type ExportPage } from './archive.ts'
+import { markClosing } from './closure.ts'
 
 // This panel also works before the authenticated router is mounted. Never
 // expose the regular product context to an account awaiting current terms.
@@ -174,15 +175,19 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
           fail(new Failure('STILL_ACTIVE'))
           return
         }
-        accepted = true
       }
       change('CLOSING')
+      markClosing(cache,userId)
       const latest = await backend().auth.getSession()
       if (latest.error) throw latest.error
-      if (latest.data.session?.user.id === userId) await signOut('global')
+      if (latest.data.session?.user.id === userId) {
+        // account.close already revoked every device in the same transaction.
+        // AccountGate can unmount the push runtime before this request returns.
+        const logout=await backend().auth.signOut({scope:'global'})
+        if (logout.error) throw logout.error
+      }
     } catch (error) {
       if (current()) fail(error)
-      if (accepted) void cache.invalidateQueries({ queryKey: ['account.self'] })
     } finally {
       lock.current = false
       wait(false)

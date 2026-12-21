@@ -4,10 +4,11 @@ import { router } from 'expo-router'
 import * as Notifications from 'expo-notifications'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
-import { backend } from '@/data/client'
+import { backend, bindPushSignOut } from '@/data/client'
+import type { Account } from '@/data/models'
 import { commit, Failure, read } from '@/data/rpc'
 import { hint, isUuid, routeFor, type Destination } from './routes'
-import { deviceWarningKey, firstPermission, readDevice, stopDeviceUpdates, supportsPush, syncDevice } from './native'
+import { detachDevice, deviceWarningKey, firstPermission, readDevice, stopDeviceUpdates, supportsPush, syncDevice } from './native'
 import { ForegroundAlerts } from './presence'
 
 export async function openAlert(id: string,owner: string,active: () => boolean) {
@@ -48,7 +49,7 @@ export function useNotificationEntry(ready:boolean) {
 // Mount once inside the authenticated account layout, alongside the Stack.
 // Realtime refreshes the inbox. Never schedule a second local notification.
 export function useAlertRuntime(permissionReady:boolean) {
-  const { account } = useAccount()
+  const { account, session } = useAccount()
   const owner = account.userId
   const cache = useQueryClient()
   const signedOut=useRef(false)
@@ -90,38 +91,56 @@ export function useAlertRuntime(permissionReady:boolean) {
     let waiting: Notifications.NotificationResponse | null = null
     const foreground = new ForegroundAlerts()
     const pending = new Set<string>()
+    let access=session.access_token
+    function bind() {
+      return bindPushSignOut(signal=>{
+        signedOut.current=true
+        return onlineManager.isOnline() ? detachDevice(owner,access,signal) : Promise.resolve()
+      },()=>{ if (live) signedOut.current=false })
+    }
+    let release=bind()
     const refresh = () => {
       if (live) void cache.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('alerts.') })
     }
     function clear() {
       live = false
       signedOut.current=true
+      release()
       void stopDeviceUpdates().catch(()=>{})
       ++sequence
       waiting = null
       Notifications.clearLastNotificationResponse()
       void Notifications.dismissAllNotificationsAsync().catch(() => {})
     }
-    const auth = backend().auth.onAuthStateChange((name,session) => {
-      if (name === 'SIGNED_OUT' || (session && session.user.id !== owner)) clear()
+    const auth = backend().auth.onAuthStateChange((name,fresh) => {
+      if (!live) return
+      if (name === 'SIGNED_OUT' || (fresh && fresh.user.id !== owner)) return clear()
+      if (!fresh) return
+      if (name==='SIGNED_IN' && access!==fresh.access_token) {
+        // A new login can have the same user ID but a different session.
+        release()
+        signedOut.current=false
+        release=bind()
+      }
+      access=fresh.access_token
     })
     Notifications.setNotificationHandler({
       async handleNotification(notification) {
         const id = hint(notification.request.content.data)
-        if (!id || !live || AppState.currentState !== 'active') return silent
+        if (!id || !live || signedOut.current || AppState.currentState !== 'active') return silent
         const controller = new AbortController()
         const timeout = setTimeout(() => controller.abort(),1500)
         try {
           const target = await read<Destination>('alerts.open',{ id },controller.signal)
           const current = (await backend().auth.getSession()).data.session?.user.id
-          const active = live && !controller.signal.aborted && current === owner && AppState.currentState === 'active'
+          const active = live && !signedOut.current && !controller.signal.aborted && current === owner && AppState.currentState === 'active'
           return foreground.accept(owner,id,target,active) ? present : silent
         } catch { return silent }
         finally { clearTimeout(timeout) }
       },
     })
     function open(response: Notifications.NotificationResponse | null) {
-      if (!live || !response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return
+      if (!live || signedOut.current || !response || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return
       const id = hint(response.notification.request.content.data)
       if (!id || pending.has(id)) return
       if (AppState.currentState !== 'active') { waiting = response; return }
@@ -129,7 +148,7 @@ export function useAlertRuntime(permissionReady:boolean) {
       if (pending.size >= 32) pending.delete(pending.values().next().value!)
       pending.add(id)
       const version = ++sequence
-      const active = () => live && version === sequence && AppState.currentState === 'active'
+      const active = () => live && !signedOut.current && version === sequence && AppState.currentState === 'active'
       void openAlert(id,owner,active).then(refresh).catch(error => {
         if (!active()) return
         const offline = error instanceof Failure && error.code === 'NETWORK'
@@ -156,7 +175,10 @@ export function useAlertRuntime(permissionReady:boolean) {
     })
     open(Notifications.getLastNotificationResponse())
     return () => {
+      const profile=cache.getQueryData<Account>(['account.self',{}])?.profile
+      if (live && profile?.id===owner && (profile.status==='CLOSING' || profile.status==='REMOVED')) clear()
       live = false
+      release()
       ++sequence
       waiting = null
       auth.data.subscription.unsubscribe()

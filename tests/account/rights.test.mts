@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
+import { markClosing } from '../../src/account/closure.ts'
 import { authorizeAccount, closureStatus, matchesEmail } from '../../src/data/account-action.ts'
 
 const member = { id: 'first', email: 'Name@example.invalid' }
@@ -57,4 +59,37 @@ test('an ambiguous reply never proves another account was closed or authorizes a
   assert.equal(closureStatus(member.id, { ...closing, profile: null }), 'UNKNOWN')
   assert.equal(closureStatus(member.id, { ...closing, profile: { status: 'SUSPENDED' } }), 'UNKNOWN')
   assert.equal(closureStatus(member.id, { ...closing, profile: { status: 'ACTIVE' }, ready: true }), 'ACTIVE')
+})
+
+test('confirmed closure wins over an old response and a failed refetch without affecting another account',async()=>{
+  const cache = new QueryClient({defaultOptions:{queries:{retry:false,networkMode:'always'}}})
+  const queryKey=['account.self',{}]
+  const active={userId:member.id,ready:true,profile:{id:member.id,status:'ACTIVE'},preferences:{}}
+  cache.setQueryData(queryKey,active)
+  const observer = new QueryObserver(cache,{queryKey,staleTime:120000,queryFn:()=>Promise.reject(new Error('offline'))})
+  const unsubscribe=observer.subscribe(()=>{})
+  try {
+    // Invalidating alone retains stale account data while offline.
+    await cache.invalidateQueries({queryKey:['account.self']})
+    assert.equal(observer.getCurrentResult().isError,true)
+    assert.deepEqual(cache.getQueryData(queryKey),active)
+    markClosing(cache,'other')
+    assert.deepEqual(cache.getQueryData(queryKey),active)
+    let release!:()=>void
+    const delayed=cache.fetchQuery({queryKey,queryFn:()=>new Promise(resolve=>{release=()=>resolve(active)})})
+      .catch(()=>{})
+    markClosing(cache,member.id)
+    release()
+    await delayed
+    await observer.refetch()
+    const expected={...active,ready:false,preferences:null,profile:{id:member.id,status:'CLOSING'}}
+    assert.deepEqual(cache.getQueryData(queryKey),expected)
+    assert.equal(closureStatus(member.id,expected),'CLOSING')
+    cache.setQueryData(queryKey,{...active,profile:{id:'other',status:'ACTIVE'}})
+    markClosing(cache,member.id)
+    assert.equal(cache.getQueryData<typeof active>(queryKey)?.ready,true)
+  } finally {
+    unsubscribe()
+    cache.clear()
+  }
 })

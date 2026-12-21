@@ -16,7 +16,7 @@ import { displayName } from '@/account/logic'
 import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
 import { acceptance, clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
-import { clearRegistration, readRegistration, sameDocuments } from './registration'
+import { clearAfterActivation, clearRegistration, readRegistration, sameDocuments } from './registration'
 import { Changes } from './changes'
 
 const Current = createContext<{
@@ -187,7 +187,9 @@ export function AccountGate({ session, children }: {
     return () => { app.remove(); watch() }
   },[cache])
   useEffect(() => { if (lang) setLanguage(lang) }, [lang, setLanguage])
-  useEffect(() => { if (a?.ready) void clearRegistration().catch(() => {}) }, [a?.ready])
+  useEffect(() => {
+    void clearAfterActivation(session.user.id, a?.userId, a?.profile?.id).catch(() => {})
+  }, [session.user.id, a?.userId, a?.profile?.id])
   const expired = result.error instanceof Failure && result.error.code === 'SESSION_EXPIRED'
   const logout = <LinkButton label={t('Odjavite se')} style={{ alignSelf: 'center' }}
     onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />

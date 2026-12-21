@@ -14,6 +14,7 @@ import { Loading, Screen, useBack } from '@/ui/page'
 import { type } from '@/ui/theme'
 import { Consent, Document, DocumentLinks, emptyConsent, LanguageSheet, type ConsentValue, type EntryDocument } from './consent'
 import { clearRegistration, readRegistration, saveRegistration } from './registration'
+import { createRecovery } from './recovery'
 import { clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
 import { AccessHeader, ProviderButtons, Welcome } from './welcome'
@@ -45,7 +46,8 @@ export function Access() {
   const [pending, setPending] = useState(false)
   const [retryIn, setRetryIn] = useState(0)
   const busy = useRef(false)
-  const recovery = useRef<ReturnType<typeof recoveryClient> | null>(null)
+  const [recovery] = useState(()=>createRecovery(()=>recoveryClient().auth))
+  useEffect(()=>recovery.cancel,[recovery])
   const touched = useRef(false)
   const email = address.trim().toLowerCase()
   const emailRedirectTo = confirmationTarget(build.target)
@@ -66,6 +68,11 @@ export function Access() {
 
   function go(next: Step) {
     Keyboard.dismiss()
+    if (next!=='recover' && next!=='reset') recovery.cancel()
+    if (next==='welcome') {
+      setEmail('')
+      setRegistration(emptyConsent)
+    }
     touched.current = true
     setStep(next)
     showDocument(null)
@@ -124,11 +131,8 @@ export function Access() {
       go('login')
     } else if (step === 'forgot') go('login')
     else if (step === 'recover') go('forgot')
-    else if (step === 'reset') {
-      void recovery.current?.auth.signOut({ scope: 'local' })
-      recovery.current = null
-      go('login')
-    } else {
+    else if (step === 'reset') go('login')
+    else {
       go('welcome')
     }
   }
@@ -153,10 +157,17 @@ export function Access() {
   function resend(isRecovery: boolean) {
     void once(async () => {
       if (!validEmail.test(email)) { setError(t('Proverite adresu e-pošte.')); return }
-      const result = isRecovery
-        ? await backend().auth.resetPasswordForEmail(email)
-        : await backend().auth.resend({ type: 'signup', email, options: { emailRedirectTo } })
-      if (result.error) throw result.error
+      if (isRecovery) {
+        if (!await recovery.request(email)) {
+          go('recover')
+          setRetryIn(45)
+          setInfo(t('Slanje nije potvrđeno. Ako ste dobili kod, unesite ga.'))
+          return
+        }
+      } else {
+        const result=await backend().auth.resend({type:'signup',email,options:{emailRedirectTo}})
+        if (result.error) throw result.error
+      }
       go(isRecovery ? 'recover' : 'confirm')
       setRetryIn(45)
       setInfo(t('Proverite i fasciklu sa neželjenom poštom.'))
@@ -171,10 +182,7 @@ export function Access() {
       if (verifying) {
         if (!/^\d{6}$/.test(token)) { setError(t('Unesite šest cifara iz poruke.')); return }
         if (step === 'recover') {
-          const client = recovery.current ??= recoveryClient()
-          const response = await client.auth.verifyOtp({ email, token, type: 'recovery' })
-          if (response.error) throw response.error
-          if (!response.data.session) { setError(t('Zatražite novi kod za oporavak.')); return }
+          if (!await recovery.verify(email,token)) { setError(t('Zatražite novi kod za oporavak.')); return }
           go('reset')
           return
         }
@@ -188,14 +196,18 @@ export function Access() {
         return
       }
       if (reset) {
-        const client = recovery.current
-        if (!client) { go('forgot'); return }
-        const saved = await client.auth.updateUser({ password })
-        if (saved.error) throw saved.error
-        const signedOut = await client.auth.signOut({ scope: 'global' })
-        recovery.current = null
+        const result=await recovery.save(password)
+        if (result==='RESTART') {
+          go('forgot')
+          setError(t('Zatražite novi kod za oporavak.'))
+          return
+        }
         go('login')
-        setInfo(signedOut.error ? t('Lozinka je promenjena. Posle prijave proverite aktivne sesije.') :
+        if (result==='UNKNOWN') {
+          setError(t('Promena lozinke nije potvrđena. Pokušajte da se prijavite novom lozinkom ili zatražite novi kod.'))
+          return
+        }
+        setInfo(result==='CHECK_SESSIONS' ? t('Lozinka je promenjena. Posle prijave proverite aktivne sesije.') :
           t('Lozinka je promenjena. Prijavite se novom lozinkom.'))
         return
       }
@@ -265,9 +277,10 @@ export function Access() {
             {step === 'confirm' ? <>
               <T>{t('Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.', { email })}</T>
               <T muted>{t('Možete i da unesete kod iz iste poruke u roku od 10 minuta.')}</T>
-            </> : <T>{t('Unesite kod koji smo poslali na {email}. Važi 10 minuta.', { email })}</T>}
+            </> : <T>{t('Unesite kod iz poruke za {email}. Važi 10 minuta od slanja.', { email })}</T>}
             <Field testID="access-code" label={t('Kod iz poruke')} value={token} onChangeText={v => code(v.replace(/\D/g, '').slice(0, 6))}
               keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} autoFocus={step === 'recover'} returnKeyType="done"
+              editable={!locked}
               style={{ ...type.section, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={submit} />
             <LinkButton testID="resend" disabled={pending || retryIn > 0} label={retryIn > 0 ?
               t('Novi kod za {n} s', { n: retryIn }) : t('Pošaljite ponovo')} onPress={() => resend(step === 'recover')} />
@@ -283,6 +296,11 @@ export function Access() {
             maxLength={254} returnKeyType={step === 'forgot' ? 'send' : 'next'}
             submitBehavior={step === 'forgot' ? 'blurAndSubmit' : 'submit'}
             onSubmitEditing={step === 'forgot' ? submit : () => passwordField.current?.focus()} />}
+          {step==='forgot' && <LinkButton label={t('Već imate kod? Unesite ga')} disabled={locked}
+            testID="recovery-existing-code" onPress={()=>{
+              if (!validEmail.test(email)) { setError(t('Proverite adresu e-pošte.')); return }
+              go('recover')
+            }} />}
           {(signup || login || reset) && <Field ref={passwordField} testID="password" label={reset ? t('Nova lozinka') : t('Lozinka')}
             value={password} secret autoCapitalize="none" autoCorrect={false} editable={!locked}
             maxLength={128} autoComplete={login ? 'current-password' : 'new-password'}

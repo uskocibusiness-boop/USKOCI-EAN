@@ -19,6 +19,7 @@ export const supportsPush = isDevice && isUuid(build.eas?.projectId) && (
 )
 let pendingSecret: Promise<string> | undefined
 let writes=Promise.resolve()
+let registeredOwner:string|undefined
 
 // A late token or foreground check cannot undo a manual switch-off.
 function inOrder<T>(operation:()=>Promise<T>) {
@@ -91,9 +92,15 @@ export async function readDevice(owner:string,signal?:AbortSignal):Promise<Devic
   if (!installationKey || !/^[0-9a-f]{64}$/.test(installationKey)) return {enabled:false,preview:'SUMMARY'}
   const {data:{session}} = await backend().auth.getSession()
   if (session?.user.id !== owner) throw new Failure('SESSION_EXPIRED')
+  const result=await queryDevice(installationKey,session.access_token,signal)
+  if (!signal?.aborted) registeredOwner=result.enabled ? owner : undefined
+  return result
+}
+
+async function queryDevice(installationKey:string,access:string,signal?:AbortSignal):Promise<DeviceState> {
   const request = backend().rpc('uskoci_read',{
     op:'alerts.device',body:{installationKey},
-  }).setHeader('Authorization','Bearer '+session.access_token)
+  }).setHeader('Authorization','Bearer '+access)
   if (signal) request.abortSignal(signal)
   const {data,error} = await request
   if (error || typeof data?.enabled !== 'boolean' || !['SUMMARY','TASK','PLACE'].includes(data?.preview)) {
@@ -114,19 +121,27 @@ export async function localPermission() {
   return !!channel && channel.importance !== Notifications.AndroidImportance.NONE
 }
 
+// Bind writes to the original session even when PostgREST prepares a request
+// during an account change. Receipts never contain a token.
+async function writeDevice(installation:string,access:string,token?:string,preview?:Preview,signal?:AbortSignal) {
+  const request = backend().rpc('uskoci_commit',{
+    op: preview ? 'alerts.preview' : token ? 'alerts.register' : 'alerts.unregister',
+    body: preview ? { installationKey: installation,preview } :
+      token ? { installationKey: installation,token } : { installationKey: installation },
+    request_id: randomUUID(),
+  }).setHeader('Authorization','Bearer ' + access)
+  if (signal) request.abortSignal(signal)
+  return await request
+}
+
 async function change(owner: string, token?: string, preview?: Preview, current?:()=>boolean) {
   if (!supportsPush) throw new Failure('UNAVAILABLE')
   const installation = await (pendingSecret ??= installationKey().finally(() => { pendingSecret = undefined }))
   const { data: { session } } = await backend().auth.getSession()
   if (session?.user.id !== owner || (current && !current())) throw new Failure('SESSION_EXPIRED')
-  // Bind this write to the checked session even if the app changes accounts
-  // while PostgREST prepares its HTTP request. Receipts never contain a token.
-  const { data,error } = await backend().rpc('uskoci_commit',{
-    op: preview ? 'alerts.preview' : token ? 'alerts.register' : 'alerts.unregister',
-    body: preview ? { installationKey: installation,preview } : { installationKey: installation,token },
-    request_id: randomUUID(),
-  }).setHeader('Authorization','Bearer ' + session.access_token)
+  const { data,error } = await writeDevice(installation,session.access_token,token,preview)
   if (!error && data?.enabled===false && data?.error==='DEVICE_UNAVAILABLE') {
+    registeredOwner=undefined
     // A provider token alone cannot transfer a registration. In particular,
     // don't keep Expo's automatic rotation after this attempt was refused.
     await stopUpdates()
@@ -137,6 +152,25 @@ async function change(owner: string, token?: string, preview?: Preview, current?
     throw new Failure('DEVICE_UNAVAILABLE')
   }
   if (error || data?.id !== owner || (!preview && data.enabled !== !!token)) throw new Failure('NETWORK')
+  if (!preview) registeredOwner=token ? owner : undefined
+}
+
+// The server deletes only this installation for the original owner and session.
+// Never allocate an installation or change the user's choice during sign-out.
+export function detachDevice(owner:string,access:string,signal:AbortSignal) {
+  // Synchronization is paused by the caller. Drain previous writes without
+  // chaining this best-effort request onto the next user's registration.
+  return writes.then(async()=>{
+    if (!supportsPush || signal.aborted || !access) return
+    const key=await vault.getItem(storageKey)
+    if (!key || !/^[0-9a-f]{64}$/.test(key) || signal.aborted) return
+    if (registeredOwner!==owner) {
+      if (await choice()==='off' || signal.aborted) return
+      if (!(await queryDevice(key,access,signal)).enabled || signal.aborted) return
+    }
+    const {data,error}=await writeDevice(key,access,undefined,undefined,signal)
+    if (!signal.aborted && !error && data?.id===owner && data.enabled===false) registeredOwner=undefined
+  })
 }
 
 export async function register(owner: string, stillCurrent: () => boolean, rotated?: Notifications.DevicePushToken) {
@@ -165,7 +199,7 @@ async function stopUpdates() {
   await Notifications.setAutoServerRegistrationEnabledAsync(false).catch(()=>{})
 }
 export function stopDeviceUpdates() {
-  return inOrder(stopUpdates)
+  return inOrder(async()=>{ registeredOwner=undefined;await stopUpdates() })
 }
 
 async function unregister(owner:string,current:()=>boolean) {

@@ -2,6 +2,7 @@ import Constants from 'expo-constants'
 import * as SecureStore from 'expo-secure-store'
 import { createClient } from '@supabase/supabase-js'
 import { chunkedStorage } from './secure-storage'
+import { deviceSignOut } from './device-signout'
 import type { Channel } from '../auth/confirmation'
 import { ensurePkceSupport } from '../auth/native-crypto'
 
@@ -61,7 +62,7 @@ export function backend() { return current ??= connect() }
 // account's cached state while someone is still choosing a new password.
 export function recoveryClient() { return connect(true) }
 
-export async function signOut(scope: 'local' | 'global' | 'others' = 'local') {
+export const { bind: bindPushSignOut, signOut } = deviceSignOut(async scope => {
   const { error } = await backend().auth.signOut({ scope })
   if (error) throw error
-}
+})
