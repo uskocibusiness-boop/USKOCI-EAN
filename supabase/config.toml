@@ -87,6 +87,9 @@ verify_jwt = true
 [functions.maintenance]
 verify_jwt = true
 
+[functions.match-dispatch]
+verify_jwt = true
+
 [functions.photo-review]
 verify_jwt = true
 

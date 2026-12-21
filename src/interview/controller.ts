@@ -4,12 +4,15 @@ import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } 
 import { acknowledgedRoute } from './point-flow.ts'
 import { editableFields, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, type Transport } from './submit.ts'
+import { signalMatches, type MatchSignal } from './dispatch.ts'
 
 type Change = Extract<Journal,{kind:'change'}>
+type Receipt = {id:string;dispatchPending?:boolean}
 type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
 type IO = Transport & {
   uuid:()=>string
-  commit:(op:Change)=>Promise<{id:string}>
+  commit:(op:Change)=>Promise<Receipt>
+  dispatch?:MatchSignal
   invalidate:(all:boolean)=>void
 }
 type State = Fields & {
@@ -182,16 +185,23 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
   }
   async function change(op:Change, check:boolean) {
+    let dispatchId:string|null|undefined
     if (check) {
-      const current = await refresh().catch(()=>undefined)
+      // A failed read is not evidence that publishing failed. Keep checking
+      // the original draft until its outcome is known before offering replay.
+      const current = op.op==='tasks.publish' ? await refresh() : await refresh().catch(()=>undefined)
+      if (op.op==='tasks.publish' && current?.stage==='PUBLISHED' && !current.resultId) throw io.failure('INTERVIEW_DRAFT')
       const published=publishes(op.op) && current?.stage==='PUBLISHED' && !!current.resultId
       if (!published && !acknowledgedRoute(current,op) && !acknowledgedPhotos(current,op)) {
         set({unreceived:true})
         return
       }
+      // Only reconcile an outstanding publication. An ordinary drafts.get
+      // after navigation has no pending operation and never sends this hint.
+      if (published) dispatchId=current.resultId
     } else {
       if (!active()) throw io.failure('INTERVIEW_DRAFT')
-      let result:{id:string}
+      let result:Receipt
       try { result = await io.commit(op) }
       catch (error) {
         if (!fault(error) || error.uncertain!==false) throw error
@@ -200,6 +210,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         return
       }
       if (!result?.id) throw io.failure('NETWORK',true)
+      if (result.dispatchPending===true) dispatchId=result.id
       if (op.op==='drafts.remove') {
         await book.forget(id)
         set({removed:true,pending:undefined})
@@ -211,7 +222,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
       else await refresh()
     }
     if (publishes(op.op)) restore()
-    await settle(op,input())
+    // Only one screen can consume this exact journal entry. A concurrent
+    // recovery must not send a second hint even if both saw the result.
+    const owned=await settle(op,input())
+    if (owned && dispatchId && io.dispatch && role==='NEED' && op.op==='tasks.publish' &&
+        op.draftId===id && op.body.draftId===id) {
+      void signalMatches(userId,dispatchId,io.session,()=>book.valid(op.draftId),io.dispatch)
+    }
     io.invalidate(publishes(op.op))
   }
   async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false) {
@@ -266,7 +283,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     catch (error) {
       if (state.pending?.kind==='interview') {
         set({issue:fault(error) && error.code==='INTERVIEW_STORAGE' ? error : io.failure('INTERVIEW_UNKNOWN',true)})
-      } else if (state.pending) set({issue:error,unreceived:state.pending.op!=='drafts.photos'})
+      } else if (state.pending) set({issue:error,unreceived:state.pending.op!=='drafts.photos' && state.pending.op!=='tasks.publish'})
       else set({issue:error,loadFailed:true})
     } finally {
       running = false
@@ -373,7 +390,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     return run(()=>execute(op,'new'))
   }
   function mutate(op:Mutation,params:Record<string,unknown>={}) {
-    if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle') return
+    if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
+        (op==='tasks.publish' && state.published)) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
       await flush()

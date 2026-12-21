@@ -30,6 +30,9 @@ export function useDraftSession(role:Role, existing?:string) {
     status:requestId=>read<Outcome>('drafts.turn',{requestId}),
     get:id=>read<Draft>('drafts.get',{id}),
     commit:op=>commit(op.op,op.body,op.requestId),
+    dispatch:(taskId,token,signal)=>backend().functions.invoke('match-dispatch',{
+      body:{taskId},headers:{Authorization:'Bearer '+token},signal,
+    }),
     invalidate:all=>invalidateInterview(query,role,all),
   }),[userId,role,existing,query])
   const state = useSyncExternalStore(controller.subscribe,controller.snapshot)

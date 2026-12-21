@@ -60,6 +60,165 @@ function fixture() {
     lockWrites:(value:boolean)=>{writeBlocked=value}}
 }
 const previous:PendingTurn = {draftId:'draft',requestId:'earlier',role:'WORKER',text:'Krečenje',version:0}
+const taskId='180f693a-b075-4024-8715-b48947bb1e19'
+
+test('only a task receipt with an explicit pending flag sends a hint, never blocking a successful publication',async()=>{
+  for (const flag of [undefined,false,'true',true,'profile'] as const) {
+    const app=fixture()
+    const role=flag==='profile'?'WORKER':'NEED'
+    const draft=app.record({...previous,role})
+    draft.stage='READY'
+    const page=await app.open(role,draft.id)
+    const calls:string[]=[]
+    app.io.session=async()=>{calls.push('session');return {user:{id:'user'},access_token:'local'}}
+    app.io.commit=async op=>{
+      app.commits.push(op)
+      return {id:taskId,dispatchPending:(flag==='profile' || flag) as boolean}
+    }
+    let done!:()=>void
+    const wait=new Promise<void>(resolve=>{done=resolve})
+    app.io.dispatch=async(id,token,signal)=>{
+      calls.push(id,token,String(signal.aborted))
+      await wait
+      throw Error('offline')
+    }
+    const op=role==='WORKER'?'work.accept':'tasks.publish'
+    const published=page.mutate(op)
+    assert.equal(page.mutate(op),undefined)
+    await published
+    assert.equal(page.snapshot().published,taskId)
+    if (op==='tasks.publish') assert.equal(page.mutate(op),undefined)
+    assert.equal(page.snapshot().pending,undefined)
+    assert.equal(page.snapshot().progress,'idle')
+    assert.deepEqual(calls,flag===true?['session',taskId,'local','false']:[])
+    done()
+    await Promise.resolve()
+    assert.equal(page.snapshot().issue,undefined)
+    assert.deepEqual([app.commits.length,app.reads,app.sent],[1,[draft.id],[]])
+    page.close()
+  }
+})
+test('an ambiguous publication is checked on retry or re-entry and only a confirmed task prompts dispatch',async()=>{
+  for (const mode of ['retry','reopen','profile'] as const) {
+    const app=fixture()
+    const role=mode==='profile'?'WORKER':'NEED'
+    const draft=app.record({...previous,role})
+    draft.stage='READY'
+    const page=await app.open(role,draft.id)
+    const calls:string[]=[]
+    app.io.dispatch=async id=>{calls.push(id)}
+    let offline=mode==='retry'
+    app.io.commit=async op=>{
+      app.commits.push(op)
+      app.io.get=async id=>{
+        app.reads.push(id)
+        if (offline) throw fail('NETWORK',true)
+        return {...draft,version:draft.version+1,stage:'PUBLISHED',resultId:taskId}
+      }
+      throw fail('NETWORK',true)
+    }
+    await page.mutate(role==='WORKER'?'work.accept':'tasks.publish')
+    assert.deepEqual(calls,[])
+    if (mode==='retry') {
+      assert.equal(page.snapshot().unreceived,false)
+      await page.retry()
+      assert.ok(page.snapshot().pending)
+      assert.equal(page.snapshot().unreceived,false)
+      assert.deepEqual(calls,[])
+      offline=false
+      await page.retry()
+    } else page.close()
+    const result=mode==='retry'?page:await app.open(role,draft.id)
+    assert.equal(result.snapshot().published,taskId)
+    assert.equal(result.snapshot().pending,undefined)
+    assert.equal(result.snapshot().issue,undefined)
+    result.close()
+    const regular=await app.open(role,draft.id)
+    assert.equal(regular.snapshot().published,taskId)
+    assert.deepEqual(calls,role==='NEED'?[taskId]:[])
+    assert.deepEqual([app.commits.length,app.reads.length,app.sent],[1,mode==='retry'?4:3,[]])
+    regular.close()
+  }
+})
+test('a draft still ready after an interruption allows manual replay of the exact receipt only',async()=>{
+  const app=fixture()
+  const draft=app.record({...previous,role:'NEED'})
+  draft.stage='READY'
+  const page=await app.open('NEED',draft.id)
+  const calls:string[]=[]
+  app.io.dispatch=async id=>{calls.push(id)}
+  app.io.commit=async op=>{
+    app.commits.push(op)
+    if (app.commits.length===1) throw fail('NETWORK',true)
+    return {id:taskId,dispatchPending:true}
+  }
+  await page.mutate('tasks.publish')
+  await page.retry()
+  assert.equal(page.snapshot().unreceived,true)
+  assert.deepEqual([app.commits.length,app.reads.length,calls],[1,2,[]])
+  await page.retry()
+  assert.deepEqual(app.commits,[app.commits[0],app.commits[0]])
+  assert.deepEqual(calls,[taskId])
+  page.close()
+})
+test('two screens confirming the same interrupted publication consume one hint',async()=>{
+  const app=fixture()
+  const draft=app.record({...previous,role:'NEED'})
+  const book=app.entries.scope('user','NEED')
+  await book.begin({kind:'change',draftId:draft.id,op:'tasks.publish',requestId:'post',
+    body:{draftId:draft.id,version:draft.version}})
+  const calls:string[]=[]
+  app.io.dispatch=async id=>{calls.push(id)}
+  draft.stage='PUBLISHED'
+  draft.resultId=taskId
+  const pages=await Promise.all([app.open('NEED',draft.id),app.open('NEED',draft.id)])
+  assert.deepEqual([calls,app.commits,app.reads],[[taskId],[],[draft.id,draft.id]])
+  for (const page of pages) page.close()
+})
+test('the optional dispatch times out without changing the receipt or publishing again',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const app=fixture()
+  const draft=app.record({...previous,role:'NEED'})
+  const page=await app.open('NEED',draft.id)
+  app.io.commit=async op=>{app.commits.push(op);return {id:taskId,dispatchPending:true}}
+  const signals:AbortSignal[]=[]
+  app.io.dispatch=async(_,__,signal)=>{
+    signals.push(signal)
+    await new Promise<void>(resolve=>signal.addEventListener('abort',()=>resolve(),{once:true}))
+  }
+  await page.mutate('tasks.publish')
+  assert.equal(signals[0]?.aborted,false)
+  assert.equal(page.snapshot().published,taskId)
+  t.mock.timers.tick(9_000)
+  await Promise.resolve()
+  assert.equal(signals[0]?.aborted,true)
+  assert.deepEqual([signals.length,app.commits.length,page.snapshot().published,page.snapshot().issue],[1,1,taskId,undefined])
+  page.close()
+})
+test('a revoked account, disabled sender or changed session cannot dispatch a pending task',async()=>{
+  for (const mode of ['missing','logout','other','invalid'] as const) {
+    const app=fixture()
+    const draft=app.record({...previous,role:'NEED'})
+    const page=await app.open('NEED',draft.id)
+    const calls:string[]=[]
+    if (mode!=='missing') app.io.dispatch=async id=>{calls.push(id)}
+    app.io.commit=async()=>({id:mode==='invalid'?'malformed':taskId,dispatchPending:true})
+    let resume!:()=>void
+    const wait=new Promise<void>(resolve=>{resume=resolve})
+    app.io.session=async()=>{
+      calls.push('session')
+      await wait
+      return {user:{id:mode==='other'?'other':'user'},access_token:'local'}
+    }
+    await page.mutate('tasks.publish')
+    if (mode==='logout') await app.entries.forgetAccount('user')
+    resume()
+    await wait
+    await Promise.resolve()
+    assert.deepEqual(calls,mode==='other' || mode==='logout'?['session']:[])
+    page.close()
+  }
+})
 
 test('a new text survives immediate back navigation per role, without sending or loading the server',async()=>{
   const app = fixture()
