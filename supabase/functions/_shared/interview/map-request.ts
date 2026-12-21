@@ -88,9 +88,15 @@ function nameSpan(source:string, name:string, redact=false) {
   }
 }
 
-export function mentionsPhrase(sentence:string, value:string) {
+export function mentionsPhrase(sentence:string, value:string, bareStreet=false) {
   const name=cyrillic(normalize(value)), text=cyrillic(normalize(sentence))
-  return name.length>2 && (text.includes(name) || (name.length<=120 && !!nameSpan(text,name,true)))
+  if (name.length<3) return false
+  if (text.includes(name)) return true
+  if (name.length>120) return false
+  // Dropping the house number is not a safe way to repeat a private street.
+  const last=bareStreet ? name.lastIndexOf(' ') : -1
+  const street=last>=3 && houseNumber.test(name.slice(last+1)) ? name.slice(0,last) : name
+  return !!nameSpan(text,street,true)
 }
 
 function literalSpan(source:string, phrase:string) {
@@ -108,7 +114,10 @@ function literalSpan(source:string, phrase:string) {
 export function pendingStreet(input:InterviewInput) {
   const marker=input.facts?.pendingStreet
   const last=input.history?.at(-2)
-  if (!marker || !input.locationAllowed || input.role!=='NEED' || !input.requestId ||
+  if (!marker || marker.stop!==1 || !input.locationAllowed || input.role!=='NEED' || !input.requestId ||
+      input.facts?.locations?.length || input.facts?.mapRequest || (input.confirmedPlaces??0)!==0 ||
+      (input.focus?.placeIndex!==undefined && input.focus.placeIndex!==0) ||
+      !Number.isSafeInteger(marker.expiresAt) || marker.length>900 ||
       !last || last.role!=='user' || input.history?.at(-1)?.role!=='assistant' ||
       !(marker.expiresAt>Date.parse(input.now)) || marker.start<0 || marker.size<3 || marker.size>120) return
   const text=authorized(last.text)

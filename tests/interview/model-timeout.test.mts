@@ -118,8 +118,10 @@ test('external cancellation, provider exceptions and metered invalid content are
 })
 
 test('a refused public field counts the rule without exposing model text in logs or receipts',async()=>{
-  for (const [reason,description] of [
-    ['CONTACT','Javite se na IG probni_nalog'],
+  for (const [reason,description,contact] of [
+    ['CONTACT','Javite se na IG probni_nalog','REQUEST'],
+    ['CONTACT','Instagram: demo_ime7','ALIAS'],
+    ['CONTACT','Za Instagram, posetite @probni_nalog.','LINK'],
     ['PRIVATE_ADDRESS','Bulevar Izmišljeni 71'],
     ['PRIVATE_DATA','Matični broj'],
   ]) {
@@ -127,7 +129,7 @@ test('a refused public field counts the rule without exposing model text in logs
       status:'ASK',intent:'REQUEST',reply:'Pitanje za razgovor.',description,
     })))
     assert.deepEqual(result.logs,[{
-      event:'interview_failed',code:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason,metered:true,
+      event:'interview_failed',code:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason,...(contact && {contact}),metered:true,
     }])
     assert.deepEqual(result.result,{id:'draft',state:'FAILED',code:'INVALID_MODEL_RESPONSE',section:'privateDescription'})
     assert.deepEqual(result.failArgs.usage,usage)

@@ -88,23 +88,14 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
     return {request:candidate,text,ceiling}
   }
   let fitted = pack(request)
-  const message = request.contents[0]
-  if (fitted.ceiling <= turnCeiling || request.contents.length !== 1 || message?.parts.length !== 1) return fitted
-  // The context is already scrubbed by modelRequest. Work on a private copy,
-  // so a failed byte-only fit leaves a complete candidate for prefix counting.
-  let context: {history: {role:string}[]}
-  try { context = JSON.parse(message.parts[0]!.text) }
-  catch { return fitted } // Unstructured contents have no removable history.
-  if (!Array.isArray(context?.history) || !context.history.length) return fitted
-  const withHistory = (history: typeof context.history) => pack({...request,contents:[{
-    ...message,parts:[{text:JSON.stringify({...context,history})}],
-  }]})
-  const minimum = withHistory([])
-  if (minimum.ceiling >= turnCeiling) return minimum
-  while (context.history.length && fitted.ceiling > turnCeiling) {
-    const first = context.history.shift()
-    if (first?.role === 'user' && context.history[0]?.role === 'assistant') context.history.shift()
-    fitted = context.history.length ? withHistory(context.history) : minimum
+  // Never put earlier images on a new message. Trim whole exchanges,
+  // retaining the current input even if the prefix still needs counting.
+  let start=0
+  const turns=request.contents
+  while (fitted.ceiling>turnCeiling && start<turns.length-1) {
+    start++
+    if (start<turns.length-1 && turns[start]?.role==='model') start++
+    fitted=pack({...request,contents:turns.slice(start)})
   }
   return fitted
 }
@@ -197,9 +188,9 @@ export function modelTransport(
       if (fitted.ceiling>turnCeiling) throw Error('MESSAGE_SIZE')
     }
     const body = !images.length ? fitted.text : JSON.stringify({
-      ...fitted.request, contents:[{role:'user',parts:[
+      ...fitted.request, contents:[...fitted.request.contents.slice(0,-1),{role:'user',parts:[
         ...images.map(({mimeType,data}) => ({inlineData:{mimeType,data}})),
-        ...fitted.request.contents[0]!.parts,
+        ...fitted.request.contents.at(-1)!.parts,
       ]}],
     })
     if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')

@@ -111,8 +111,8 @@ Deno.serve(async req => {
       // model text, addresses, storage paths, or exception strings.
       const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse || error instanceof ModelTimeout
         ? error.section : undefined
-      const reason = error instanceof InvalidModelResponse ? error.reason : undefined
-      console.warn(JSON.stringify({event:'interview_failed',code,section,reason,metered:!!replyUsage}))
+      const {reason,contact} = error instanceof InvalidModelResponse ? error : {}
+      console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,metered:!!replyUsage}))
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.
       const receipt = await step<Receipt>('fail', {includeDraft:true,...(replyUsage && {usage:replyUsage})}).catch(() => null)

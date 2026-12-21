@@ -8,24 +8,32 @@ export type SearchMap = (query: string) => Promise<MapSuggestion>
 /** The model supplies its own sentences for the actual outcomes of a lookup.
  * Never invent text on the server or pass provider labels back to the model.
  * Only this turn's validated private phrases can cause a search. */
-export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown, search: SearchMap) {
+export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown, search?: SearchMap, map?:unknown) {
   if (!input.locationAllowed || !input.requestId || input.role !== 'NEED' || !Array.isArray(raw)
     || (result.status !== 'ASK' && result.status !== 'READY')) return
   const pending = pendingStreet(input)
-  const exposesPhrase = (sentence:string) => raw.some(h => isPlain(h) && typeof h.phrase==='string' &&
-    mentionsPhrase(sentence,pending && h.stop===pending.stop && h.extend===true && h.phrase==='' ? pending.phrase : h.phrase))
-  // A street without a city is ambiguous even before a provider request.
-  // Use only the question Gemini supplied for the missing context.
+  const exposesPhrase = (sentence:string) => raw.some(h => {
+    if (!isPlain(h) || typeof h.phrase!=='string') return false
+    if (pending && h.stop===pending.stop && h.extend===true && h.phrase==='')
+      return mentionsPhrase(sentence,pending.phrase,true)
+    return mentionsPhrase(sentence,h.phrase,!!result.facts.pendingStreet)
+  })
+  const safe=(sentence:unknown):sentence is string=>clean(sentence,600) &&
+    !privacyReason(sentence,'assistant') && !exposesPhrase(sentence)
+  // For this exact no-town branch the schema gives ifMissing a distinct
+  // meaning. A provider's missing result or an incomplete route cannot use it.
   if (result.facts.pendingStreet && !result.facts.locations?.length && result.status==='ASK') {
+    if (!privacyReason(result.reply,'assistant') && !exposesPhrase(result.reply)) return
     const hint=raw.find(h=>isPlain(h) && h.stop===result.facts.pendingStreet?.stop)
-    const clarify=isPlain(hint)?hint.ifSeveral:undefined
-    if ((privacyReason(result.reply,'assistant') || exposesPhrase(result.reply)) &&
-        typeof clarify==='string' && clean(clarify,600) && !privacyReason(clarify,'assistant') &&
-        !exposesPhrase(clarify)) result.reply=clarify
+    const noTown=isPlain(map) && map.action==='SEARCH' && Array.isArray(map.stops) && map.stops.length===1 &&
+      isPlain(map.stops[0]) && map.stops[0].city===null
+    const question=isPlain(hint) && [hint.ifSeveral,noTown && hint.ifMissing].find(safe)
+    if (!question) throw Error('PRIVATE_REPLY')
+    result.reply=question
     return
   }
   const request=result.facts.mapRequest
-  if (!request || request.turnId!==input.requestId || request.suggestions) return
+  if (!search || !request || request.turnId!==input.requestId || request.suggestions) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   let unresolved = false
   let onMap: string | undefined
@@ -65,7 +73,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     }
     const question = found === 'unavailable' ? hint.ifUnavailable :
       found === 'missing' ? hint.ifMissing : found === 'several' ? hint.ifSeveral : hint.ifOnMap
-    if (typeof question !== 'string' || !clean(question,600) || privacyReason(question,'assistant') || exposesPhrase(question)) continue
+    if (!safe(question)) continue
     if (unresolved) result.reply = question
     else onMap ??= question
   }

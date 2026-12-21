@@ -1,4 +1,4 @@
-import { privacyReason } from '../moderation/privacy.ts'
+import { contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { newMapRequest, proposedMap } from './map-request.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
@@ -53,7 +53,8 @@ function publicField(value: unknown, max: number, name:'title'|'description'|'bi
     && value.trim().length >= 2,name)
   const reason = privacyReason(value)
   if (reason) throw new InvalidModelResponse(
-    name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio',reason)
+    name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio',reason,
+    reason==='CONTACT' ? contactSignal(value) : undefined)
   return value.trim()
 }
 

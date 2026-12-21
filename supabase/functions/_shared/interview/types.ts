@@ -114,7 +114,7 @@ export interface Usage {
 
 export interface GeminiRequest {
   systemInstruction: { parts: { text: string }[] }
-  contents: { role: 'user'; parts: { text: string }[] }[]
+  contents: { role: 'user' | 'model'; parts: { text: string }[] }[]
   generationConfig: {
     responseMimeType: 'application/json'
     responseJsonSchema: Record<string, unknown>

@@ -18,6 +18,10 @@ begin
     'Captions on every clip for Instagram and Facebook.',
     'Montaža video-materijala za Instagram sa titlovima na srpskom.',
     'Na video-materijal dodati naslov. Priprema za Instagram.',
+    'Montaža za Instagram. Format 9:16. Na kraju treba moj logo.',
+    'Snimak za Instagram uspravnog formata sa titlovima na srpskom.',
+    'Treba mi verzija za Instagram (45 sekundi), naslov: Pokret.',
+    'Treba video za objavu na Instagramu, sa titlovima na srpskom.',
     'Za Instagram sa titlovima na srpskom.'
   ] loop
     perform pg_temp.expect(private.public_text_reason(item,'TASK') is null,'work conditions stay public '||item);
@@ -36,6 +40,10 @@ begin
   foreach item in array array[
     'Montaža za Instagram na 30 sekundi. Javite se na Instagram.',
     'Za Instagram. Na probni-korisnik.',
+    'Za objavu na Instagram, zapratite me tu',
+    'Za objavu na Instagramu, zapratite me tu.',
+    'Instagram : probni_nalog', 'Na Instagramu probni_nalog',
+    'Snimak za Instagram. Nadimak mi je primer.', 'Profil: probni. Za Instagram.',
     'Na Instagram izbaci tekst', 'Potražite me na Instagramu. IG: primer',
     'Za Instagram. Pišite na primer', 'Montaža za Instagram na nalog primer.',
     'Za Instagram na 30 sekundi. Profil je primer123.',

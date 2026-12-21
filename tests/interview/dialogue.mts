@@ -23,7 +23,11 @@ export function treeOf(body: GeminiRequest) {
 }
 
 export function contextOf(body: GeminiRequest) {
-  return JSON.parse(body.contents[0]!.parts[0]!.text)
+  const context=JSON.parse(body.contents.at(-1)!.parts.at(-1)!.text)
+  const history=body.contents.slice(0,-1).map(t=>t.role==='user'
+    ? {role:'user',text:JSON.parse(t.parts[0]!.text).text}
+    : {role:'assistant',text:t.parts[0]!.text})
+  return {...context,history}
 }
 
 export function ref(label:string) {

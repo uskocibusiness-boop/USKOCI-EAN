@@ -132,9 +132,12 @@ test('a necessary prefix count preserves all eight recent messages and six image
         return Response.json({totalTokens:count})
       }
       calls.push('generate')
-      const parts=wire.contents[0].parts
+      const parts=wire.contents.at(-1).parts
       assert.deepEqual(parts.slice(0,6),photos.map(inlineData=>({inlineData})))
-      const context=JSON.parse(parts[6].text)
+      const context=contextOf(wire)
+      assert.equal(parts.length,7)
+      assert.equal(wire.contents.length,keep+1)
+      assert.deepEqual(wire.contents.slice(0,-1),request.contents.slice(8-keep,-1))
       assert.deepEqual(context,{...contextOf(request),history:history.slice(8-keep)})
       assert.equal(context.text,current.text)
       assert.equal(context.known.description,current.facts.description)
@@ -163,7 +166,8 @@ test('if trimming history alone suffices, no prefix request is added',async()=>{
   },async (url,init)=>{
     calls.push(String(url).endsWith(':generateContent')?'generate':'unexpected')
     const wire=JSON.parse(String(init?.body))
-    assert.deepEqual(JSON.parse(wire.contents[0].parts[5].text),{...contextOf(request),history:saved})
+    assert.deepEqual(wire.contents.at(-1).parts.slice(0,5),photos.slice(0,5).map(inlineData=>({inlineData})))
+    assert.deepEqual(contextOf(wire),{...contextOf(request),history:saved})
     return Response.json({})
   },photos.slice(0,5))!(request)
   assert.deepEqual(calls,['reserve','generate'])
@@ -204,9 +208,9 @@ async function probe(request:GeminiRequest,images:number,raw:unknown={},count?:n
     calls.push('generate')
     assert.deepEqual(wire.systemInstruction,request.systemInstruction)
     assert.deepEqual(wire.generationConfig,request.generationConfig)
-    const parts=wire.contents[0].parts
+    const parts=wire.contents.at(-1).parts
     assert.deepEqual(parts.slice(0,-1),files.map(inlineData=>({inlineData})))
-    const context=JSON.parse(parts.at(-1).text)
+    const context=contextOf(wire)
     kept=context.history
     assert.deepEqual(context,{...contextOf(request),history:kept})
     return Response.json(raw)

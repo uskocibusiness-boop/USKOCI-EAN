@@ -160,3 +160,27 @@ test('Gemini safety decisions keep their wording and never commit a proposed bra
     assert.deepEqual(result.facts,{services:[]})
   }
 })
+
+test('prior turns retain their speaker while only the current message carries the saved draft',()=>{
+  const original='Zadržite tri tabele iz materijala.'
+  const reply='Da li Vam odgovara taj format?'
+  const last='Ipak promenite broj strana.'
+  const extra='Postojeći opis sa merama.'
+  const {request}=modelRequest({...base,text:last,facts:{services:[],description:extra},history:[
+    {role:'user',text:'test@example.invalid'},
+    {role:'assistant',text:'Da li želite da nastavimo?'},
+    {role:'user',text:original},
+    {role:'assistant',text:reply},
+  ]})
+  const calls=request.contents
+  assert.deepEqual(calls.map(c=>c.role),['user','model','user','model','user'])
+  assert.equal(JSON.parse(calls[0]!.parts[0]!.text).text,'')
+  assert.doesNotMatch(JSON.stringify(calls),/example[.]invalid/)
+  assert.deepEqual(JSON.parse(calls[2]!.parts[0]!.text),{text:original})
+  assert.equal(calls[3]!.parts[0]!.text,reply)
+  const active=JSON.parse(calls[4]!.parts[0]!.text)
+  assert.equal(active.known.description,extra)
+  assert.equal(active.text,last)
+  assert.equal(active.history,undefined)
+  assert.equal(JSON.stringify(calls).split(extra).length,2)
+})

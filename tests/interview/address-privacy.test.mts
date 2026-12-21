@@ -72,6 +72,13 @@ test('an unrelated preposition never turns an explicit platform destination into
     'Snimak za Instagram i Facebook sa natpisom na početku.',
     'A short video for Instagram with subtitles on screen at the end.',
     'Text on screen for Facebook. Add the logo at the end.',
+    'Instagram Reels sa titlovima na srpskom',
+    'Format 9:16. Kačim na svoj kanal','Video za Instagram. Format 9:16. Kačim na svoj kanal.',
+    'za Instagram (45 sekundi)','treba video za objavu na Instagramu, sa titlovima na srpskom',
+    'Video za Instagram uspravnog formata sa titlovima na srpskom.',
+    'Montaža videa za Instagram. Naslov: proba. Dodaj moj logo na kraju.',
+    'Усправан исечак за Инстаграм, формат 9:16. Једна мања корекција.',
+    'Od 40 minuta snimaka sa dva telefona napraviti isečak za Instagram do jednog minuta. Uspravno, 9:16, sa titlovima na srpskom i bez muzike.',
   ]) {
     assert.deepEqual(scrubInterviewText(text),{text,removed:[]},text)
     assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
@@ -94,6 +101,13 @@ test('a platform destination cannot authorize a contact elsewhere or disguise an
     'Montaža za Instagram. Na IG primer.','Montaža za Instagram. IG:primer',
     'For Instagram. Reach me at testuser.','For Instagram. Write to me on Facebook.',
     'Za Instagram do jednog minuta, na kraju @primer','Za Instagram. Javite se na 060 123 4567.',
+    'za objavu na Instagram, zapratite me tu','Instagram : username',
+    'Za objavu na Instagramu, zapratite me tu','на Инстаграму пробни_налог',
+    'Za Instagram. Dodajte me na probni','Za Instagram. Nadimak primer.',
+    'Instagram/izmisljeni_primer','Instagram.izmisljeni_primer','Za Instagram ime.prezime sa titlovima',
+    'Za Instagram. Na izmisljeni_123.','Za Instagram. Korisničko ime je probni.',
+    'Za Instagram. Profil probni.','Za Instagram probni','Za Instagram 12345',
+    'Video 9:16 za Instagram. IG:probni','Za Instagram. Format: 9:16. Moj nalog je probni.',
   ]) {
     assert.equal(privacyReason(text),'CONTACT',text)
     assert.equal(checkPublicText(text).reason,'CONTACT',text)

@@ -1,4 +1,4 @@
-import { privacyReason } from '../moderation/privacy.ts'
+import { type contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { fold } from '../moderation/normalize.ts'
 import { availableModes, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
@@ -11,10 +11,12 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'servicePat
 export class InvalidModelResponse extends Error {
   readonly section: ModelField
   readonly reason?: ReturnType<typeof privacyReason>
-  constructor(section: ModelField, reason?: ReturnType<typeof privacyReason>) {
+  readonly contact?: ReturnType<typeof contactSignal>
+  constructor(section: ModelField, reason?: ReturnType<typeof privacyReason>, contact?:ReturnType<typeof contactSignal>) {
     super('INVALID_MODEL_RESPONSE')
     this.section = section
     this.reason = reason
+    this.contact = contact
   }
 }
 

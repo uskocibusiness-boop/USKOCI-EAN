@@ -3,11 +3,12 @@ import { count, responsePayload, usageOf } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
+import { pendingStreet } from './map-request.ts'
 import { resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
 import { decodeTurn } from './response.ts'
 import { fields, storedService } from './services.ts'
-import { isPlain } from './text.ts'
+import { clean, isPlain } from './text.ts'
 import type { GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
 export type * from './types.ts'
@@ -23,6 +24,8 @@ function metering(raw: unknown): Usage {
   return {...usage,cachedContentTokenCount:cached}
 }
 
+const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
+
 // A map and the next conversational step are one decision from Gemini.
 // Unpack it here so the draft and the client keep the same wire format.
 function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
@@ -31,19 +34,31 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   if (map===null) return turn
   fields(map,['action','stops','afterMap'])
   const action=map.action
-  if (action!==undefined && action!=='DETAIL' && action!=='SEARCH' && action!=='PICK')
+  const resume=action==='RESUME'
+  if (action!==undefined && action!=='DETAIL' && action!=='SEARCH' && action!=='PICK' && !resume)
     throw Error('INVALID_MODEL_RESPONSE')
   if (!Array.isArray(map.stops) || map.stops.length>12) throw Error('INVALID_MODEL_RESPONSE')
+  // Only a model decision for the same single pending stop may re-use the
+  // previous authorized span. A new search must supply its own phrase.
+  if (resume && (pendingStreet(input)?.stop!==1 || map.stops.length!==1 || turn.intent!=='REQUEST' ||
+      (Array.isArray(turn.changedStops) && turn.changedStops.some(n=>n!==1))))
+    throw Error('INVALID_MODEL_RESPONSE')
   const lookup:Record<string,unknown>[]=[]
   const places:{city:string;area?:unknown}[]=[]
   for (const [index,stop] of map.stops.entries()) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
     // never change that address or be appended to its search twice.
-    const search=action==null || action==='SEARCH'
-    if (search && stop.lookup!=null) {
-      fields(stop.lookup,['phrase','extend','ifOnMap','ifMissing','ifSeveral','ifUnavailable'])
-      lookup.push({...stop.lookup,stop:index+1})
+    const search=action==null || action==='SEARCH' || resume
+    if (search && (resume || stop.lookup!=null)) {
+      const hint=stop.lookup
+      fields(hint,['phrase','extend',...outcomes])
+      if (resume) {
+        if (!clean(stop.city,120) || (stop.neighborhood!=null && stop.neighborhood!=='') ||
+            (hint.phrase!==undefined && hint.phrase!=='') || (hint.extend!==undefined && hint.extend!==true) ||
+            !outcomes.every(key=>clean(hint[key],600))) throw Error('INVALID_MODEL_RESPONSE')
+        lookup.push({...hint,stop:1,phrase:'',extend:true})
+      } else if (hint.phrase!=='' || hint.extend!==true) lookup.push({...hint,stop:index+1})
     }
     if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) continue
     if (typeof stop.city!=='string') throw Error('INVALID_MODEL_RESPONSE')
@@ -94,7 +109,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
     Array.isArray(payload.places) && payload.places.length>0
   const result = decodeTurn(index,input,facts,payload,usage,offerManual)
-  if (search) await resolveMap(input,result,payload.lookup,search)
+  if (search || result.facts.pendingStreet) await resolveMap(input,result,payload.lookup,search,decision.map)
   // Only the selected Gemini sentence leaves this function. A discarded
   // alternative may contain a private address. Never return or store it.
   if (privacyReason(result.reply,'assistant')) throw Error('PRIVATE_REPLY')
