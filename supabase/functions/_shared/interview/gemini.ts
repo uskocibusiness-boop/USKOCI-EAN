@@ -59,8 +59,13 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
   type:'object', properties, ...(required.length?{required}:{}), additionalProperties:false,
 })
 
-function schema(role: Role, locationAllowed: boolean) {
+function schema(role: Role, locationAllowed: boolean, confirmed: boolean) {
   const need = role === 'NEED'
+  // This is state provided by the saved draft, never a message or a
+  // classification of what the user said. Gemini can still change a stop.
+  const placeContext = confirmed
+    ? 'Sve tačke su već potvrđene na mapi. Adresa je privatna i namerno skrivena. Lokacija je rešena, osim ako sada traže promenu.'
+    : 'Za rad uživo prvo rešite lokaciju. Sam grad nije adresa. Za grad bez adrese pitajte samo za ulicu ili orijentir.'
   const service = object({
     ref:num,parent:num,
     path:list(object({kind:choice('GROUP','SERVICE'),label:text},['kind','label'])),
@@ -68,17 +73,19 @@ function schema(role: Role, locationAllowed: boolean) {
     ...(!need && {capacity:{...choice('BUSINESS','PRIVATE'),description:'Samo prema izjavi za konkretnu uslugu. Kada svojstvo nije poznato izostaviti.'},replaceIndex:num}),
   },['modes'])
   const fields = {
-    status:choice('ASK','READY','REVIEW','BLOCK'),intent:choice('REQUEST','OFFER','FIND','TALK','UNCLEAR'),
+    status:{...choice('ASK','READY','REVIEW','BLOCK'),...(need && {
+      description:placeContext+' Ako su uz ovu poruku popunjeni usluga, način, ljudi, naslov, opis, mesto za rad uživo, vreme i budžet ili ponude, odmah READY.',
+    })},intent:choice('REQUEST','OFFER','FIND','TALK','UNCLEAR'),
     missing:{...list(choice('service','modes','people','places','address','pin','time','duration','payment','details','handoff','capacity','scope')),description:'Samo podaci koje čekate, svaki jednom. Za READY prazan niz.'}, services:need?{...list(service),maxItems:1}:list(service), places:{...list(text),
       description:need?'Izdvojte grad ili naselje odmah, i u ASK. Jedan naziv po stanici. Ulicu i broj izdvojite isključivo u lookup. Bez poznatog mesta na početku ili za rad na daljinu prazan niz.':'Samo odabrana područja rada u nominativu.'},
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title')
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
       changedStops:list({type:'integer',minimum:1,maximum:12}),
-      ...(locationAllowed && {lookup:{...list(object({stop:{type:'integer',minimum:1,maximum:12},phrase:text,extend:flag,
+      ...(locationAllowed && {lookup:{...list(object({stop:{type:'integer',minimum:1,maximum:12},phrase:{...text,description:'Deo najnovije poruke sa nazivom, u istom padežu kao u poruci. Za „do Beogradske arene“ izdvojte „Beogradske arene“.'},extend:flag,
         ifSeveral:{...text,description:'Vaše pitanje kada ima više pogodaka.'},
         ifMissing:{...text,description:'Vaše pitanje za preciznije mesto kad nema rezultata.'}},['stop','phrase','ifSeveral','ifMissing'])),
-        description:'Samo za novu ulicu, objekat ili orijentir. stop je redni broj od 1, phrase doslovno samo naziv objekta ili ulica i broj iz text. Bez grada i pristupnih detalja. Izostavite za sam grad.'}}),
+        description:'Po jedan unos za svaku novu ulicu, objekat ili orijentir po redosledu stanica od 1, bez grada i ulaznih kodova. Izostavite za sam grad.'}}),
       afterMap:{type:['string','null'],description:'Za ASK uz lookup ili ručno biranje mesta obavezno napišite jedno pitanje o poslu, terminu ili budžetu koje će korisnik videti tek POSLE potvrde mesta. Inače null.'},
       title:{...text,description:'Samo radnja i predmet, bez naziva mesta, adrese, datuma i cene.'},
       description:{...text,description:'Opis obima i zahtevanog rezultata, bez geografskih i kontakt podataka.'},
@@ -88,7 +95,9 @@ function schema(role: Role, locationAllowed: boolean) {
       payment:{...object({mode:choice('MY_PRICE','OFFERS'),minor:num,basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode']),type:['object','null'],description:'null osim ako osoba u svojoj poruci bira budžet ili traži ponude.'},
       time:{...object({kind:choice('FIXED_WINDOW','FLEXIBLE'),from:text,until:text},['kind']),type:['object','null'],description:'null bez novog vremenskog podatka. Nepoznat termin je null, a ne FLEXIBLE.'},
     } : {bio:text, excludedRefs:list(num), radiusKm:{type:'integer',minimum:1,maximum:500}, removeIndices:list(num)}),
-    reply:{...text,description:need?'Za mapState=CONFIRMED nastavite bez novog pitanja o lokaciji. Za sam grad pitajte samo za adresu ili orijentir. Uz lookup ili ručnu mapu tražite samo proveru mesta. Za rad na daljinu bez mape.':'Jedna poruka o prvoj nejasnoći. Za plesnu školu prvo pitajte koje vrste plesa nude. Bez interne analize ili dodatnih tema.'},
+    reply:{...text,description:need?placeContext+(confirmed
+      ? ' Pitajte za sledeću nepoznanicu ili pozovite na pregled kad je sve poznato. Ne tražite potvrdu drugi put.'
+      : ' Uz lookup ili ručnu mapu tražite samo proveru mesta. Za rad na daljinu bez mape.'): 'Jedna poruka o prvoj nejasnoći. Za plesnu školu prvo pitajte koje vrste plesa nude. Bez interne analize ili dodatnih tema.'},
   }
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
@@ -127,6 +136,7 @@ export function modelRequest(input: InterviewInput) {
     confirmedPlaces:input.confirmedPlaces ?? 0,focus:input.focus,
     ...(prior.intent && {previousIntent:prior.intent}),
     known:{
+      ...(confirmed && {address:'CONFIRMED_PRIVATE'}),
       services:prior.services.map((row,i)=>({...serviceRef(index,row),...(input.role==='WORKER' && {index:i})})),
       excludedRefs:prior.excludedServiceIds?.map(id=>index.refs.get(id)),
       title:prior.title,description:prior.description,people:prior.people,
@@ -152,7 +162,7 @@ export function modelRequest(input: InterviewInput) {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)}]},
     contents:[{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
-      responseMimeType:'application/json',responseJsonSchema:schema(input.role,locationAllowed),
+      responseMimeType:'application/json',responseJsonSchema:schema(input.role,locationAllowed,confirmed),
       thinkingConfig:{thinkingLevel:'minimal'},maxOutputTokens:2304,candidateCount:1,
     },
   }

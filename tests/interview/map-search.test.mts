@@ -200,6 +200,11 @@ test('the map confirmation takes precedence over stale chat history and never le
   assert.equal(context(0).lastQuestionAfterMap,undefined)
   assert.equal(context(1).mapState,'CONFIRMED')
   assert.equal(context(1).lastQuestionAfterMap,normal)
+  assert.equal(context(0).known.address,undefined)
+  assert.equal(context(1).known.address,'CONFIRMED_PRIVATE')
+  const [pending,confirmed]=[0,1].map(confirmedPlaces=>modelRequest({...next,confirmedPlaces}).request)
+  assert.deepEqual(pending!.systemInstruction,confirmed!.systemInstruction)
+  assert.notDeepEqual(pending!.generationConfig.responseJsonSchema,confirmed!.generationConfig.responseJsonSchema)
   assert.ok(!JSON.stringify(context(1)).includes(street))
   const changed={...first.facts,locations:['Novi Sad','Beograd']}
   assert.equal(contextOf(modelRequest({...next,confirmedPlaces:1,facts:changed}).request).mapState,undefined)
