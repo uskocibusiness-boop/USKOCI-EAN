@@ -63,8 +63,9 @@ export function listOnlyFor(mode: Mode, counts?: ReturnType<typeof modeCounts>) 
 
 // A cold mixed view can resolve to a remote-only list. Wait for that
 // decision before booting native tiles, never while reusing a live map.
-export function mapSurface(mode: Mode, counts: ReturnType<typeof modeCounts>, pending: boolean, mounted: boolean, active: boolean) {
-  if (listOnlyFor(mode, counts)) return 'list'
+export function mapSurface(mode: Mode, counts: ReturnType<typeof modeCounts>, pending: boolean, mounted: boolean, active: boolean, browsing = false) {
+  // An empty part of the map must still allow panning to the next area.
+  if (listOnlyFor(mode, counts) && !(browsing && mode === 'ALL')) return 'list'
   if (!mounted && (!active || (mode === 'ALL' && pending))) return 'waiting'
   return 'map'
 }

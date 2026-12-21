@@ -38,3 +38,33 @@ export function audienceThumb(all:number,mine:number,position:number) {
   const t = Math.max(0, Math.min(1,position))
   return {width:all+(mine-all)*t, offset:all*t}
 }
+
+// One continuous coordinate system: at the last few pixels of the lift
+// the sheet slides under the quick filters. Then the list takes over.
+export function quickLayout(top: number, rail: number, y: number, offset: number, listOnly: boolean) {
+  'worklet'
+  const overlap = listOnly ? rail : y < 0 ? 0 : y <= top - rail + .99 ? rail : Math.max(0, top - y)
+  const hidden = Math.max(0, Math.min(overlap, offset))
+  const joined = rail > 0 ? overlap / rail : 0
+  return { hidden, joined, summary: overlap - hidden, list: overlap - rail, collapsed: rail > 0 && hidden >= rail }
+}
+
+/** The sticky count lies inside the content pan detector but outside its
+ * scroll view. Reconstruct the point of contact before pan activation. */
+export function startsOnGrip(y: number, dy: number, top: number, height: number) {
+  'worklet'
+  const origin = y - dy
+  return origin >= top && origin < top + height
+}
+
+/** Use actual excess sheet travel, not the distance spent scrolling the
+ * cards back to the top. A reversal or a tap must never lower the sheet. */
+export function pullDestination(start: number, end: number, speed: number, stops: readonly number[]) {
+  'worklet'
+  const [low, middle, high] = stops
+  if (stops.length !== 3 || !(low > middle && middle > high) || Math.abs(start - high) > 1) return
+  // ScrollView may reset its offset just before the pan ends. Letting the
+  // default release see that whole translation would count the scroll twice.
+  if (speed < -60 || end - high < (speed >= 1100 ? 12 : 28)) return high
+  return speed >= 1100 || end - high >= Math.max(96, (low - high) * .42) ? low : middle
+}

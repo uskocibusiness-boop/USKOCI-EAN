@@ -1,49 +1,62 @@
-import type { CameraReason, MapBounds, MapViewport } from '../map/types.ts'
-import { validBounds, type Pin, type SearchBody, type SearchPage } from './filters.ts'
+import type { CameraReason, MapBounds, MapPoint } from '../map/types.ts'
+import { chooseArea, validBounds, type Filters } from './filters.ts'
 
-const covers = (outer: MapBounds, inner: MapBounds) =>
-  outer.west <= inner.west && outer.east >= inner.east && outer.south <= inner.south && outer.north >= inner.north
-
-const crosses = (a: MapBounds, b: MapBounds) =>
-  a.west <= b.east && a.east >= b.west && a.south <= b.north && a.north >= b.south
-
-const envelope = (pin: Pin): MapBounds => pin.bounds ?? {
-  west: pin.longitude, east: pin.longitude, south: pin.latitude, north: pin.latitude,
+/** Only deliberate pan, zoom and cluster gestures use the visible area.
+ * Camera fitting, selection, layout changes and GPS never start searches.
+ * Round outwards to avoid losing markers on the edge or querying subpixel jitter. */
+export function visibleArea(bounds: MapBounds, reason: CameraReason): MapBounds | undefined {
+  if ((reason !== 'gesture' && reason !== 'cluster') || !validBounds(bounds)) return
+  const down = (n: number) => Math.floor(n * 10000) / 10000
+  const up = (n: number) => Math.ceil(n * 10000) / 10000
+  return { west: down(bounds.west), south: down(bounds.south), east: up(bounds.east), north: up(bounds.north) }
 }
 
-export const sameBox = (a?: MapBounds, b?: MapBounds) =>
-  a === b || (!!a && !!b && covers(a, b) && covers(b, a))
-
-/** Only follow deliberate map browsing. Initial positioning and GPS commands
- * do not start an automatic search. Keep an outward-rounded window only. */
-export function pinWindow(view: Pick<MapViewport, 'zoom' | 'bounds'>, reason: CameraReason, previous?: MapBounds) {
-  if (reason !== 'gesture' && reason !== 'cluster' && !(reason === 'layout' && previous)) return
-  if (!(view.zoom >= 14) || !validBounds(view.bounds)) return
-  const { west, east, south, north } = view.bounds
-  const down = (x: number) => Math.floor(x * 200) / 200
-  const up = (x: number) => Math.ceil(x * 200) / 200
-  const area = { west: down(west), south: down(south), east: up(east), north: up(north) }
-  return sameBox(previous, area) ? previous : area
+export function inFrame(filters: Filters, bounds?: MapBounds) {
+  if (!bounds || filters.mode === 'REMOTE') return filters
+  const old = filters.area?.kind === 'bounds' && filters.area.bounds
+  if (old && old.west === bounds.west && old.east === bounds.east &&
+    old.south === bounds.south && old.north === bounds.north) return filters
+  return chooseArea(filters, { kind: 'bounds', bounds })
 }
 
-export function pinRequest(base: SearchBody, page: Pick<SearchPage, 'pins'|'onSite'|'asOf'> | undefined,
-  window: MapBounds | undefined) {
-  if (!window || !page?.pins?.length || page.onSite <= 300 || base.mode === 'REMOTE' || base.map === false) return
-  const limit = base.bounds
-  const bounds = limit ? {
-    west: Math.max(window.west, limit.west), east: Math.min(window.east, limit.east),
-    north: Math.min(window.north, limit.north), south: Math.max(window.south, limit.south),
-  } : window
-  // Server envelopes may be a line or a single coordinate. Their centroid
-  // can lie outside the screen even when a member is visible.
-  if (!validBounds(bounds) || !page.pins.some(pin => pin.count > 1 && crosses(bounds, envelope(pin))) ||
-    page.pins.every(pin => covers(bounds, envelope(pin)))) return
-  return { ...base, mode: 'ON_SITE' as const, bounds, limit: 1, asOf: page.asOf }
+/** Preserve the latest frame for a quick chip or date edit. An explicit
+ * location, including removing a previous one, owns the area instead. */
+export function applyInFrame(before: Filters, next: Filters, bounds: MapBounds | undefined, picked: boolean) {
+  return picked || before.area !== next.area ? next : inFrame(next, bounds)
 }
 
-/** If the last response consists entirely of individual points, zooming
- * inside its bounds cannot reveal any additional tasks in the same page. */
-export function enoughPins(known: MapBounds | undefined, wanted: MapBounds | undefined, count?: number) {
-  return !!known && !!wanted && (sameBox(known, wanted) ||
-    (count !== undefined && count <= 300 && covers(known, wanted)))
+// A selected card may stay open while its public marker is still visible.
+// A point of the previous view must not pull the camera back after a pan.
+export function visiblePin(bounds: MapBounds, point?: MapPoint) {
+  return !!point && point.latitude >= bounds.south && point.latitude <= bounds.north &&
+    point.longitude >= bounds.west && point.longitude <= bounds.east
+}
+
+// MapLibre reports idle between successive gestures. Keep only the latest
+// frame and let an immediate filter choice consume it without a second read.
+export function areaQueue() {
+  let pending: MapBounds | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function take() {
+    clearTimeout(timer)
+    timer = undefined
+    const value = pending
+    pending = undefined
+    return value
+  }
+  // An idle event can arrive under the filter editor. Hold it there until
+  // the user closes the editor or applies a more specific place.
+  function settle(bounds: MapBounds | undefined, apply?: (value: MapBounds) => void) {
+    take()
+    if (!bounds) return
+    pending = bounds
+    if (!apply) return
+    const id = setTimeout(() => {
+      if (timer !== id) return
+      const value = take()
+      if (value) apply(value)
+    }, 260)
+    timer = id
+  }
+  return { take, settle }
 }

@@ -71,10 +71,6 @@ export const areas = {
     mk: 'Локацијата е исклучена на телефонот.', sq: 'Vendndodhja është çaktivizuar në telefon.',
     en: 'Location is turned off on your phone.',
   },
-  'Pretražite ovde': {
-    'sr-Cyrl': 'Претражите овде', bs: 'Pretražite ovdje', hr: 'Pretražite ovdje', sl: 'Iščite tukaj',
-    mk: 'Пребарајте тука', sq: 'Kërkoni këtu', en: 'Search this area',
-  },
   'Moja lokacija': {
     'sr-Cyrl': 'Моја локација', bs: 'Moja lokacija', hr: 'Moja lokacija', sl: 'Moja lokacija',
     mk: 'Моја локација', sq: 'Vendndodhja ime', en: 'My location',

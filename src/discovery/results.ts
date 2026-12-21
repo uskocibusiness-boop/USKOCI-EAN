@@ -75,14 +75,16 @@ export function nextClosing(pages: readonly SearchPage[]) {
 export type Level = 0 | 1 | 2
 export function nextLevel(level: Level): Level { return level === 2 ? 0 : level === 0 ? 1 : 2 }
 
-export function heights(height: number, top: number, summary: number, extra = 0, firstCard = 0): [number, number, number] {
-  const full = Math.max(3, Math.floor(height - top))
-  const low = Math.min(full - 2, Math.ceil(summary))
+export function heights(height: number, top: number, summary: number, extra = 0, firstCard = 0, rail = 0): [number, number, number] {
+  // Use the same fractional measurements for the toolbar and the native
+  // sheet. Rounding both independently can expose a strip of tiles at FULL.
+  const full = Math.max(3, height - top)
+  const low = Math.min(full - 2, summary)
   // Reserve space for the entire first card and a little breathing room
   // above the navigation. A long title cannot consume the whole map.
   const oneCard = firstCard > 0 ? low + extra + firstCard + 19 : 0
   const mapRoom = Math.min(140, Math.max(90, Math.floor((full - low) * .42)))
   const split = Math.max(Math.round(height / 2), Math.ceil(oneCard))
   const half = Math.max(low + 1, Math.min(full - 1, split, full - mapRoom))
-  return [low, half, full]
+  return [low, half, full + rail]
 }

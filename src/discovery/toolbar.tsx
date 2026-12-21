@@ -1,6 +1,7 @@
-import { useLayoutEffect } from 'react'
+import { useLayoutEffect, useState } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type DerivedValue } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { CheckIcon, SlidersHorizontalIcon, XIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { placeName } from '@/places'
@@ -9,7 +10,7 @@ import { Art } from '@/ui/art'
 import { T, Touch } from '@/ui/controls'
 import { card, color, font } from '@/ui/theme'
 import { when } from './calendar.tsx'
-import { audienceSize, audienceThumb, toolbarSize } from './navigation.ts'
+import { audienceSize, audienceThumb, toolbarSize, type quickLayout } from './navigation.ts'
 import { priceLabel } from './price.tsx'
 import { chooseArea, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode, type modeCounts } from './filters.ts'
 
@@ -95,6 +96,7 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
         even on the first frame, on direction changes and during a rapid tap. */}
     <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
       style={[s.thumb,slide]}>
+      <View style={[StyleSheet.absoluteFill, s.thumbFill]} />
       <Animated.View style={[s.reverse,{width:all+mine},counter]}>
         {labels.map((label,i)=><View key={i} style={[s.segment,{width:i===1 ? mine : all}]}>{title(label,color.paper)}</View>)}
       </Animated.View>
@@ -117,19 +119,31 @@ function Capsule({ label, onPress, active, removable, testID }: {
   </Touch>
 }
 
-export function Toolbar({ filters, counts, apply, search, selected, full, measure }: {
+export function Toolbar({ filters, counts, apply, search, selected, full, measure, measureRail, layout }: {
   counts?:ReturnType<typeof modeCounts>
   filters: Filters; apply: (f: Filters) => void; search: () => void
   selected: boolean; full: boolean; measure: (height: number) => void
+  measureRail: (height: number) => void
+  layout: DerivedValue<ReturnType<typeof quickLayout>>
 }) {
   const { t, language } = useLocale()
+  const [collapsed, setCollapsed] = useState(false)
+  useAnimatedReaction(() => layout.get().collapsed, (next, previous) => {
+    if (next !== previous) scheduleOnRN(setCollapsed, next)
+  })
+  const motion = useAnimatedStyle(() => ({ transform: [{ translateY: -layout.get().hidden }] }))
+  const backing = useAnimatedStyle(() => {
+    const { joined, hidden } = layout.get()
+    return { opacity: joined, transform: [{ translateY: -hidden }] }
+  })
   const count = filterCount(filters)
   const area = filters.mode === 'REMOTE' ? undefined : filters.area
   const city = pickedCity(area)
   const areaLabel = city ? placeName(city, language) : area?.kind === 'near' ? t('U blizini') : t('Deo mape')
-  return <View style={[s.root, full && s.full]} pointerEvents="box-none"
-    onLayout={event => measure(Math.ceil(event.nativeEvent.layout.height))}>
-    <View style={s.line}>
+  return <View style={s.root} pointerEvents="box-none"
+    onLayout={event => measure(event.nativeEvent.layout.height)}>
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.backing, backing]} />
+    <View style={[s.line, full && s.full]}>
       <ModeChoice counts={counts} mode={filters.mode} onChange={mode => apply(chooseMode(filters, mode))} />
       <Touch style={[s.filter,count > 0 && s.filterOn]} accessibilityLabel={count ? t('Pretraga i filteri · {n}', { n: count }) :
         t('Pretraga i filteri')} onPress={search} testID="open-filters">
@@ -139,40 +153,48 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
         </View>}
       </Touch>
     </View>
-    {!selected && <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.rail}
-      accessibilityLabel={t('Brzi filteri')} contentContainerStyle={s.chips}>
-      <AudienceChoice forMe={filters.forMe} change={forMe => apply({...filters,forMe})} />
-      {area && <Capsule label={area.kind !== 'bounds' && area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
-        active removable onPress={() => apply(chooseArea(filters))} />}
-      {filters.query && <Capsule label={filters.query} active removable onPress={() => apply({ ...filters, query: '' })} />}
-      {filters.market && <Capsule label={marketName(filters.market, language)} active removable
-        onPress={() => apply({ ...filters, market: undefined })} />}
-      {(filters.dates || filters.day === 'TOMORROW') && <Capsule active removable label={when(filters, language, t)}
-        onPress={() => apply({ ...filters, dates: undefined, day: undefined })} />}
-      {(filters.offersOnly || filters.minimum || filters.basis) && <Capsule active removable
-        label={priceLabel(filters, language, t)} onPress={() => apply(priceChoice(filters, 'ANY'))} />}
-      <Capsule testID="chip-today" label={t('Danas')} active={filters.day === 'TODAY'}
-        onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'TODAY' ? undefined : 'TODAY' })} />
-      <Capsule testID="chip-weekend" label={t('Ovaj vikend')} active={filters.day === 'WEEKEND'}
-        onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'WEEKEND' ? undefined : 'WEEKEND' })} />
-      {!filters.minimum && !filters.basis && <Capsule testID="chip-priced" label={t('Sa iznosom')} active={filters.withPrice}
-        onPress={() => apply(priceChoice(filters, filters.withPrice ? 'ANY' : 'PRICE'))} />}
-    </ScrollView>}
+    {!selected && <View pointerEvents={collapsed ? 'none' : 'box-none'} style={s.clip}
+      accessibilityElementsHidden={collapsed} importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
+      onLayout={event => measureRail(event.nativeEvent.layout.height)}>
+      <Animated.View style={[full && s.full, motion]}>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.rail}
+          accessibilityLabel={t('Brzi filteri')} contentContainerStyle={s.chips}>
+          <AudienceChoice forMe={filters.forMe} change={forMe => apply({...filters,forMe})} />
+          {area && <Capsule label={area.kind !== 'bounds' && area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
+            active removable onPress={() => apply(chooseArea(filters))} />}
+          {filters.query && <Capsule label={filters.query} active removable onPress={() => apply({ ...filters, query: '' })} />}
+          {filters.market && <Capsule label={marketName(filters.market, language)} active removable
+            onPress={() => apply({ ...filters, market: undefined })} />}
+          {(filters.dates || filters.day === 'TOMORROW') && <Capsule active removable label={when(filters, language, t)}
+            onPress={() => apply({ ...filters, dates: undefined, day: undefined })} />}
+          {(filters.offersOnly || filters.minimum || filters.basis) && <Capsule active removable
+            label={priceLabel(filters, language, t)} onPress={() => apply(priceChoice(filters, 'ANY'))} />}
+          <Capsule testID="chip-today" label={t('Danas')} active={filters.day === 'TODAY'}
+            onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'TODAY' ? undefined : 'TODAY' })} />
+          <Capsule testID="chip-weekend" label={t('Ovaj vikend')} active={filters.day === 'WEEKEND'}
+            onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'WEEKEND' ? undefined : 'WEEKEND' })} />
+          {!filters.minimum && !filters.basis && <Capsule testID="chip-priced" label={t('Sa iznosom')} active={filters.withPrice}
+            onPress={() => apply(priceChoice(filters, filters.withPrice ? 'ANY' : 'PRICE'))} />}
+        </ScrollView>
+      </Animated.View>
+    </View>}
   </View>
 }
 
 const s = StyleSheet.create({
-  root: { position: 'absolute', top: 0, left: 0, right: 0, paddingTop: 8, paddingBottom: 2, gap: 2 },
+  root: { position: 'absolute', top: 0, left: 0, right: 0 },
+  clip: { overflow: 'hidden' },
   full: { backgroundColor: color.paper },
-  line: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingHorizontal: 15 },
+  backing: { bottom: -1, backgroundColor: color.paper },
+  line: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingHorizontal: 15, paddingTop: 7, paddingBottom: 2 },
   modes: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'stretch', minWidth: 0 },
   editorModes:{ flex:0,alignSelf:'stretch' },
-  mode: { ...card, borderRadius: 32, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    paddingHorizontal: 6, paddingVertical: 6, gap: 6, minHeight: 48, borderWidth:1.25 },
+  mode: { ...card, borderRadius: 25, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
+    paddingHorizontal: 5, paddingVertical: 5, gap: 5, minHeight: 48, borderWidth:1.25 },
   vertical: { flexDirection: 'column', gap: 3, borderRadius: 21, paddingHorizontal: 4 },
   selected: { borderColor:color.green, backgroundColor:'#F0FAF5' },
   strong:{ fontFamily:font.semibold },
-  chipText:{ fontSize:14, lineHeight:20, fontFamily:font.semibold },
+  chipText:{ fontSize:14, lineHeight:19, fontFamily:font.semibold },
   number:{ fontSize:10, lineHeight:13 },
   filterOn:{ borderColor:color.green },
   label: { flexShrink: 1, minWidth: 0, textAlign: 'center' },
@@ -186,12 +208,13 @@ const s = StyleSheet.create({
   rail: { flexGrow: 0 },
   chips: { paddingHorizontal: 14, gap: 5, alignItems:'center' },
   audience: { flexDirection:'row', alignSelf:'center', paddingHorizontal:5 },
-  track: { ...card, position:'absolute', left:0, right:0, top:3, bottom:3, borderRadius:999 },
+  track: { ...card, position:'absolute', left:0, right:0, top:4, bottom:4, borderRadius:22 },
   segment: { minHeight:48, paddingVertical:12, paddingHorizontal:7, justifyContent:'center', alignItems:'center' },
-  thumb: { position:'absolute', left:5, top:8, bottom:8, borderRadius:999, backgroundColor:color.green, overflow:'hidden' },
+  thumb: { position:'absolute', left:5, top:8, bottom:8, borderRadius:18, overflow:'hidden' },
+  thumbFill: { backgroundColor:color.green, borderRadius:18 },
   reverse: { position:'absolute', left:0, top:-8, bottom:-8, flexDirection:'row' },
   target: { minHeight: 48, justifyContent: 'center' },
-  capsule: { ...card, borderRadius: 24, paddingVertical: 7, paddingHorizontal: 13, minHeight: 38,
+  capsule: { ...card, borderRadius: 21, paddingVertical: 6, paddingHorizontal: 12, minHeight: 37,
     flexDirection: 'row', alignItems: 'center', gap: 5 },
   picked: { backgroundColor: color.green, borderColor: color.green },
 })

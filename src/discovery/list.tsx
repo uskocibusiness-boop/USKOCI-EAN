@@ -1,19 +1,24 @@
-import { createContext, useCallback, useContext, type ReactNode } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { useCallback, useLayoutEffect, useMemo, useRef } from 'react'
+import { StyleSheet, View } from 'react-native'
 import BottomSheet, { BottomSheetFlatList } from '@gorhom/bottom-sheet'
-import Animated, { useReducedMotion, type SharedValue } from 'react-native-reanimated'
+import Animated, {
+  useAnimatedScrollHandler, useAnimatedStyle, useReducedMotion, type DerivedValue, type SharedValue,
+} from 'react-native-reanimated'
 import { router } from 'expo-router'
-import { CaretDownIcon, CaretUpIcon, XIcon } from '@/ui/icons'
+import { CaretUpIcon, XIcon } from '@/ui/icons'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { JobCard } from '@/jobs/card'
 import type { JobCardData } from '@/jobs/models'
+import { Art } from '@/ui/art'
 import { LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Loading } from '@/ui/page'
 import { color } from '@/ui/theme'
 import type { Filters } from './filters.ts'
+import { ListMotion, useListScroll, useSheetPan } from './gestures.ts'
+import type { quickLayout } from './navigation.ts'
 import type { useResults } from './queries.ts'
 import { nextLevel, type Level } from './results.ts'
 
@@ -27,6 +32,10 @@ type Props = {
   safe: number
   extra: number
   position: SharedValue<number>
+  rail: number
+  summary: number
+  offset: SharedValue<number>
+  layout: DerivedValue<ReturnType<typeof quickLayout>>
   measure: (height: number) => void
   measureCard: (height: number) => void
   hidden: boolean
@@ -37,27 +46,24 @@ type Props = {
   revision: number
 }
 
-const Header = createContext<ReactNode>(null)
-function Handle() { return useContext(Header) }
-
 function Summary({ listOnly: remote, level, setLevel, measure, results }: Props) {
   const { t, language } = useLocale()
   const { first, result } = results
   const count = first ? countText('task', first.total, language) : result.isError ? t('Zadaci') : t('Učitavanje')
   const action = level === 2 ? t('Prikažite mapu') : level === 0 ? t('Podignite listu do pola') : t('Prikažite celu listu')
   const label = <T tone="action" style={s.count} accessibilityLiveRegion="polite">{count}</T>
-  if (remote) return <View style={s.remoteHeader}>{label}</View>
-  const Direction = level === 2 ? CaretDownIcon : CaretUpIcon
-  return <Touch quiet style={s.header} onLayout={e => measure(Math.ceil(e.nativeEvent.layout.height))}
+  if (remote) return <View style={s.remoteHeader} onLayout={e => measure(e.nativeEvent.layout.height)}>{label}</View>
+  return <Touch quiet style={s.header} onLayout={e => measure(e.nativeEvent.layout.height)}
     onPress={() => setLevel(nextLevel(level))} testID="results-handle"
     accessibilityLabel={count + '. ' + action}
     accessibilityHint={level === 0 ? t('Podignite listu da vratite donju navigaciju.') : undefined}>
     <View style={s.notch} testID="sheet-grip" />
     <View style={s.summary}>
-      <View style={s.balance} />
+      {level !== 2 && <View style={s.balance} />}
       {label}
-      <Direction weight="bold" color={color.green} size={16} />
+      {level !== 2 && <CaretUpIcon weight="bold" color={color.green} size={16} />}
     </View>
+    {level === 2 && <View testID="results-map" style={s.map}><Art name="map" size={28} /></View>}
   </Touch>
 }
 
@@ -70,7 +76,7 @@ function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
   if (exitGroup) return <Empty art="tasks" title={t('U ovoj grupi više nema otvorenih zadataka.')}
     action={t('Prikažite sve rezultate')} onPress={exitGroup} />
   if (filters.forMe) return <View style={{ alignItems: 'center' }}>
-    <Empty art="tool" title={t('Nema zadataka za ovaj izbor.')} />
+    <Empty art="tasks" title={t('Nema zadataka za ovaj izbor.')} />
     <View style={s.links}>
       <LinkButton label={t('Svi zadaci')} onPress={clearMatch} />
       <LinkButton label={t('Radni profil')} onPress={() => router.push('/radni-profil')} />
@@ -85,7 +91,27 @@ function key(item: JobCardData) { return item.id }
 export function ResultsList(props: Props) {
   const t = useT()
   const reduced = useReducedMotion()
-  const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel } = props
+  const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel, rail, layout, offset } = props
+  const list = useRef<{ scrollToOffset(options: { offset: number; animated: boolean }): void } | null>(null)
+  const motion = useMemo(() => ({ layout, offset, height: props.summary }), [layout, offset, props.summary])
+  const barMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().summary }] }))
+  const listMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().list }] }))
+  const scroll = useAnimatedScrollHandler(event => {
+    offset.set(Math.max(0, event.contentOffset.y))
+  })
+  useLayoutEffect(() => {
+    offset.set(0)
+  }, [offset, props.revision, remote])
+  const settled = (index: number) => {
+    if (index !== 0 && index !== 1 && index !== 2) return
+    // A map shortcut can be pressed deep in the list. Wait until it has
+    // folded away before resetting the cards, avoiding a visible jump.
+    if (index !== 2 && offset.get() > 0) {
+      list.current?.scrollToOffset({ offset: 0, animated: false })
+      offset.set(0)
+    }
+    setLevel(index)
+  }
   const load = () => {
     if (props.active && !hidden && (level === 2 || remote) && result.hasNextPage && !result.isFetching) {
       void result.fetchNextPage({ cancelRefetch: false })
@@ -100,7 +126,12 @@ export function ResultsList(props: Props) {
   const cards = {
     data: items, renderItem: renderCard, keyExtractor: key,
     showsVerticalScrollIndicator: false,
-    contentContainerStyle: [s.body, !remote && { paddingBottom: 23 + props.extra }], initialNumToRender: 4, maxToRenderPerBatch: 5, windowSize: 5,
+    contentContainerStyle: [s.body, {
+      paddingTop: rail + 5, paddingBottom: 23 + (remote ? 0 : props.extra),
+      // One short result can still slide the quick filters away.
+      minHeight: items.length ? Math.max(0, stops[2] - props.summary - (remote ? props.extra : 0) + rail) : undefined,
+    }],
+    initialNumToRender: 4, maxToRenderPerBatch: 5, windowSize: 5,
     onEndReached: result.isError ? undefined : load, onEndReachedThreshold: .4,
     ListEmptyComponent: <NoResults {...props} />,
     ListHeaderComponent: items.length && (props.exitGroup || result.isRefetchError) ? <View>
@@ -118,18 +149,26 @@ export function ResultsList(props: Props) {
       </View> : undefined,
   }
   const loading = result.isPending && !items.length
-  const content = loading ? <View style={s.initial}>
-    {props.active && !hidden && <ListLoading count={2} variant="tasks" />}
-  </View> : <Reveal key={props.revision} style={s.fill}>
-    {remote ? <FlatList {...cards} /> : <BottomSheetFlatList<JobCardData> {...cards} />}
-  </Reveal>
+  const content = <>
+    <Animated.View style={[s.bar, !remote && level !== 2 && s.rounded, barMotion]}>
+      <Summary {...props} />
+    </Animated.View>
+    <Animated.View style={[s.fill, listMotion]}>
+      {loading ? <View style={[s.initial, { paddingTop: rail + 5 }]}>
+        {props.active && !hidden && (remote || level > 0) && <ListLoading count={2} variant="tasks" />}
+      </View> : <Reveal key={props.revision} style={s.fill}>
+        {remote ? <Animated.FlatList<JobCardData> {...cards} onScroll={scroll} scrollEventThrottle={16} /> :
+          <BottomSheetFlatList<JobCardData> {...cards} ref={node => { list.current = node }}
+            scrollEventsHandlersHook={useListScroll} />}
+      </Reveal>}
+    </Animated.View>
+  </>
   if (remote) return <View style={[s.remote, {
     bottom: props.safe + props.extra, height: Math.max(1, stops[2] - props.extra),
   }]}>
-    <Summary {...props} />
     {content}
   </View>
-  return <Header.Provider value={<Summary {...props} />}>
+  return <ListMotion.Provider value={motion}>
     <Animated.View style={[StyleSheet.absoluteFill, {
       transitionProperty: 'opacity', transitionDuration: reduced ? 0 : 120, opacity: hidden ? 0 : 1,
     }]} pointerEvents={hidden ? 'none' : 'box-none'}
@@ -137,20 +176,25 @@ export function ResultsList(props: Props) {
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { bottom: props.safe }]}>
         <BottomSheet index={level} snapPoints={stops} enableDynamicSizing={false} enablePanDownToClose={false}
           animatedPosition={props.position} enableOverDrag={false} animateOnMount={false}
-          onChange={index => { if (index === 0 || index === 1 || index === 2) setLevel(index) }}
-          handleComponent={Handle} accessible={false} backgroundStyle={level === 2 ? s.flat : s.lift}
+          onChange={settled}
+          handleComponent={null} gestureEventsHandlersHook={useSheetPan} accessible={false}
+          backgroundStyle={level === 2 ? s.flat : s.lift}
           animationConfigs={reduced ? { duration: 0 } : { overshootClamping: true, dampingRatio: .8 }}>
           {content}
         </BottomSheet>
       </View>
       <View pointerEvents="none" style={[s.systemBar, { height: props.safe }]} />
     </Animated.View>
-  </Header.Provider>
+  </ListMotion.Provider>
 }
 
 const s = StyleSheet.create({
-  header: { minHeight: 62, alignItems: 'center', justifyContent: 'center', paddingTop: 9,
-    paddingBottom: 7, paddingHorizontal: 17, gap: 9 },
+  bar: { zIndex: 1, backgroundColor: color.paper },
+  rounded: { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
+  header: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingTop: 6,
+    paddingBottom: 5, paddingHorizontal: 52, gap: 6 },
+  map: { position: 'absolute', right: 14, top: 10, width: 34, height: 34, alignItems: 'center',
+    justifyContent: 'center', borderRadius: 17, backgroundColor: '#F0FAF5' },
   remoteHeader: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 17 },
   systemBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: color.paper },
   notch: { width: 37, height: 4, backgroundColor: color.strongLine, borderRadius: 5 },
@@ -159,10 +203,10 @@ const s = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 19 },
   group: { flexDirection: 'row', gap: 5, minHeight: 44, alignItems: 'center' },
-  remote: { position: 'absolute', paddingTop: 9, left: 0, right: 0, backgroundColor: color.paper },
+  remote: { position: 'absolute', left: 0, right: 0, backgroundColor: color.paper },
   fill: { flex: 1 },
-  initial: { flex: 1, paddingHorizontal: 18, paddingTop: 7 },
-  body: { gap: 14, paddingHorizontal: 18, paddingTop: 7, paddingBottom: 23, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  initial: { flex: 1, paddingHorizontal: 18 },
+  body: { gap: 14, paddingHorizontal: 18, maxWidth: 720, width: '100%', alignSelf: 'center' },
   more: { paddingTop: 13 },
   flat: { borderRadius: 0, backgroundColor: color.paper },
   lift: { borderTopLeftRadius: 26, borderTopRightRadius: 26, borderRadius: 0, backgroundColor: color.paper,
