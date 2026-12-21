@@ -26,9 +26,9 @@ const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
 
-async function run({failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+async function run({phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
   let now=0,stopped=false
   const clock=new AbortController(), retry=new AbortController()
@@ -43,11 +43,13 @@ async function run({failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   }
   const fetch=async (url:URL|string,init:RequestInit)=>{
     if (String(url).endsWith(':generateContent')) {
+      if(phases) now=4400
       steps.push('model')
       if (fail) return Response.json(envelope({},'MAX_TOKENS'))
       return Response.json(envelope({...decision,...(map && {lookup:[lookup]})}))
     }
     if (init.method==='GET') {
+      if(phases) now=5200
       steps.push('location')
       return Response.json([hit])
     }
@@ -56,7 +58,7 @@ async function run({failures=[],elapsed=0,map,fail=false}:Scenario={}) {
     steps.push(step)
     switch (step) {
       case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[]})
-      case 'reserve':return Response.json({allowed:true})
+      case 'reserve':if(phases) now=250;return Response.json({allowed:true})
       case 'BEGIN':return map==='BEGIN'?stall(clock,init):Response.json({market:'RS',language:'sr-Latn'})
       case 'RESOLVE':return map==='RESOLVE'?Object.assign(new Response(),{json:()=>stall(clock,init)}):
         Response.json({resolutionId:'11111111-2222-4333-8444-555555555555',placeId:'gn:3194360'})
@@ -88,7 +90,7 @@ async function run({failures=[],elapsed=0,map,fail=false}:Scenario={}) {
       timers.push(ms)
       return ms===4000?clock.signal:retry.signal
     }},
-    console:{warn:(line:string)=>logs.push(line)},performance:{now:()=>now},
+    console:{info:(line:string)=>logs.push(line),warn:(line:string)=>logs.push(line)},performance:{now:()=>now},
     Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
   }
   runInNewContext(edge,{...runtime,exports:shared})
@@ -100,8 +102,18 @@ async function run({failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   assert.equal(steps.filter(s=>s==='model').length,1)
   assert.equal(steps.filter(s=>s==='reserve').length,1)
   assert.doesNotMatch(JSON.stringify({body,logs}),/hidden|fixture|session|Izmišljena|connection reset/)
-  return {body,status:result.status,steps,timers,commits,stopped}
+  return {body,status:result.status,steps,timers,commits,stopped,logs}
 }
+
+test('only a slow completed turn records phase durations without any data from the turn',async()=>{
+  const slow=await run({elapsed:5410,map:'ok',phases:true})
+  assert.deepEqual(slow.body,receipt)
+  assert.deepEqual(slow.logs.map(row=>JSON.parse(row)),[
+    {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:800,writeMs:210},
+  ])
+  assert.deepEqual((await run({elapsed:4999})).logs,[])
+  assert.deepEqual((await run({failures:[400],elapsed:6000})).logs,[])
+})
 
 test('only a transient final write retries once, byte-for-byte under the original identity',async()=>{
   for (const problem of ['disconnect','timeout',408,502,503,504] as const) {

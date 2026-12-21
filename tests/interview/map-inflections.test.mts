@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { runInterview, type InterviewFacts, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
+import { mentionsPhrase, newMapRequest, pendingStreet } from '../../supabase/functions/_shared/interview/map-request.ts'
+import { processGeo } from '../../supabase/functions/_shared/places/geo.ts'
+import { base, envelope, task } from './dialogue.mts'
+
+const input={...base,requestId:'first',locationAllowed:true}
+const city='Novi Sad'
+const facts=():InterviewFacts=>({services:[],locations:[city]})
+const find=(text:string,phrase:string,patch:Partial<InterviewInput>={})=>
+  newMapRequest({...input,text,...patch},facts(),[{stop:1,phrase}])?.queries[0]
+
+test('a model may change Serbian case and script, preserving every character of the house token',()=>{
+  for (const [text,name] of [
+    ['Kod Trga Kapljica 759.','Trg Kapljica 759'],
+    ['Код Трга Капљица 759.','Trg Kapljica 759'],
+    ['Kod Trga Kapljica 759, ujutro.','Трг Капљица 759'],
+    ['Код Трга Капљица 17а.','Трг Капљица 17а'],
+    ['Kod Trga Kapljica 17a.','Trg Kapljica 17a'],
+    ['Kod Trga Kapljica 17/2.','Trg Kapljica 17/2'],
+    ['Kod Trga Kapljica 17-19.','Trg Kapljica 17-19'],
+    ['Српско народно позориште.','Srpsko narodno pozorište'],
+    ['Srpsko narodno pozorište.','Српско народно позориште'],
+    ['Ispred Srpskog narodnog pozorišta.','Српско народно позориште'],
+    ['Код Џез клуба.','Džez klub'],
+    ['У Његошевом музеју.','Njegošev muzej'],
+    ['U Čeličnom muzeju.','Челични музеј'],
+  ] as const) assert.equal(find(text,name),name+', '+city,text)
+
+  const text='Код Трга Капљица 759.'
+  for (const patch of [{market:'HR'},{locationAllowed:false},{role:'WORKER' as const}]) {
+    assert.equal(find(text,'Trg Kapljica 759',patch),undefined)
+  }
+})
+
+test('a numeric fragment, skipped token, altered letter or contact cannot authorize a lookup',()=>{
+  for (const number of ['1759','7590','759a','759а','759/2','759 / 2','759-761','759 – 761',
+    '759.25','759:30','759,50','759 22','759 + 9','759A/3','759_A','759 A.','758']) {
+    for (const noun of ['Trg','Trga']) {
+      assert.equal(find(noun+' Kapljica '+number,'Trg Kapljica 759'),undefined,number)
+    }
+  }
+  for (const [text,name] of [
+    ['Kod Trga Kapljica 759','Trg Kapljica'],
+    ['Kod Trga Kapljica 759a','Trg Kapljica 759а'],
+    ['Kod Trga Kapljica 759a','Trg Kapljica 759b'],
+    ['Kod Trga Kapljica 759/2','Trg Kapljica 759/3'],
+    ['Kod Trga Kapljica, 759','Trg Kapljica 759'],
+    ['Kod Trga Kapljica\n759','Trg Kapljica 759'],
+    ['Kod Trga Kapljica. 759','Trg Kapljica 759'],
+    ['Kod Trga Kapljica, kasnije 759','Trg Kapljica 759'],
+    ['Kod Trga drugih Kapljica 759','Trg Kapljica 759'],
+    ['Код Трга Капљица 759','Trg Kaplica 759'],
+    ['Код Челичног моста','Celicni most'],
+    ['Ђорђев музеј','Djordjev muzej'],
+    ['Нови Сад','Novi Sad'],
+    ['Kod Trga Kapljica 060 000 0000','Trg Kapljica 060'],
+    ['Kod Trga Kapljica 759@example.invalid','Trg Kapljica 759'],
+  ] as const) assert.equal(find(text,name),undefined,text)
+})
+
+test('a city supplied later continues the original private span, even across Serbian digraphs',()=>{
+  for (const [text,name,original] of [
+    ['Želja mi je danas kod Trga Kapljica 759a u podne.','Трг Капљица 759a','trga kapljica 759a'],
+    ['Жеља ми је код Трга Капљица 759 у подне.','Trg Kapljica 759','трга капљица 759'],
+    ['Ljubav prema džez muzici u Njegoševom muzeju.','Његошев музеј','njegoševom muzeju'],
+    ['Kod LJUB-a.','ЉУБ','ljub'],
+  ] as const) {
+    const prior:InterviewFacts={services:[]}
+    assert.equal(newMapRequest({...input,text},prior,[{stop:1,phrase:name}]),undefined)
+    const marker=prior.pendingStreet
+    assert.ok(marker,text)
+    assert.equal(marker.start,text.toLowerCase().indexOf(original))
+    assert.equal(marker.size,original.length)
+    assert.equal(JSON.stringify(prior).includes(original),false)
+    const next:InterviewInput={...input,text:city,requestId:'second',facts:prior,history:[
+      {role:'user',text},{role:'assistant',text:'U kom gradu?'},
+    ]}
+    assert.deepEqual(pendingStreet(next),{stop:1,phrase:original})
+    const hint=[{stop:1,phrase:'',extend:true}]
+    assert.deepEqual(newMapRequest(next,facts(),hint)?.queries,[original+', '+city])
+    if (original.includes('759')) {
+      const short={...prior,pendingStreet:{...marker,size:marker.size-1}}
+      assert.equal(newMapRequest({...next,facts:short},facts(),hint),undefined)
+    }
+  }
+})
+
+test('a private inflected phrase is still recognized in an alternate model reply',()=>{
+  assert.equal(mentionsPhrase('Да ли сте код Трга Капљица 759?','Trg Kapljica 759'),true)
+  assert.equal(mentionsPhrase('Mislite na Trg Kapljica 759?','Трга Капљица 759'),true)
+  assert.equal(mentionsPhrase('Да ли сте код Трга Капљица 759?','Trg Druženja 759'),false)
+})
+
+test('a city already in context produces a single RS search via the actual adapter and a fake transport',async()=>{
+  for (const [text,phrase] of [
+    ['Код Трга Капљица 759.','Trg Kapljica 759'],
+    ['Српско народно позориште.','Srpsko narodno pozorište'],
+  ] as const) {
+    const calls:string[]=[]
+    const reply='Postoji li drugi orijentir?'
+    const lookup=[{stop:1,phrase,ifSeveral:'Да ли сте код Трга Капљица 759?'}]
+    const answer=await runInterview({...input,text,facts:facts()},
+      async()=>envelope({status:'ASK',reply,lookup,services:task.services}),undefined,async query=>{
+        const result=await processGeo({mode:'SEARCH',inline:true,confirm:true,text:query},async step=>{
+          calls.push(step)
+          return {market:'RS',language:'sr-Latn'}
+        },{enabled:'enabled',token:'fixture',transport:async url=>{
+          calls.push(url.searchParams.get('countrycodes')+' '+url.searchParams.get('q'))
+          return Response.json([45.26,45.29].map(lat=>({lat,lon:19.82,display_name:'Primer, Novi Sad',
+            address:{country_code:'rs',city,leisure:'Primer'}})))
+        }})
+        return 'candidates' in result && result.candidates.length>1 ? 'several' : 'missing'
+      })
+    assert.deepEqual(calls,['BEGIN','rs '+phrase+', '+city])
+    assert.deepEqual(answer.facts.mapRequest?.suggestions,['several'])
+    if (phrase.includes('759')) assert.equal(answer.reply,reply)
+  }
+})

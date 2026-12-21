@@ -228,6 +228,18 @@ test('when a street precedes its city, only Gemini can continue the authorized s
   assert.equal(calls.length,1)
 })
 
+test('an empty place placeholder does not discard the question asking for its town',async()=>{
+  const reply='U kojem gradu je ta adresa?'
+  const answer={...decision,reply,places:[{city:'',area:' '}],missing:['places']}
+  const one=await runInterview(input,async()=>envelope(answer))
+  assert.equal(one.reply,reply)
+  assert.equal(one.facts.pendingStreet?.stop,1)
+  assert.equal(one.facts.locations,undefined)
+  for(const places of [[{city:''},{city:'Beograd'}],[{city:'',phrase:street}],[{city:0}]]) {
+    await assert.rejects(runInterview(input,async()=>envelope({...answer,places})),/INVALID_MODEL_RESPONSE/)
+  }
+})
+
 test('a city clarification uses Gemini’s question without quoting the private street or calling the geocoder',async()=>{
   const place='Bulevar Primera 12'
   const city='U kojem gradu se obavlja posao?'

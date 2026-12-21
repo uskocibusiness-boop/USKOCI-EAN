@@ -23,6 +23,7 @@ test('only the model selects a contiguous landmark, in either Serbian script',()
     ['Ispred Narodnog pozorišta','Narodno pozorište'],
     ['Na Starom-mostu','Stari-most'],
     ['Kod Čeličnog mosta','Čelični most'],
+    ['U Ulici Izmišljenoj 17','Ulica Izmišljena 17'],
   ] as const) assert.equal(find(text,name),name+', '+city,text)
   const text='U Dunavskom parku kod jezera'
   assert.equal(find(text,'Dunavskom parku'),'Dunavskom parku, '+city)
@@ -46,7 +47,12 @@ test('a changed stem, new word, contact, missing separator or inferred number ne
     ['U Dunavskom parku, napomena: kod Malog trga','Mali trg'],
     ['Kontakt: test@example.invalid','test'],
     ['Pozovi 060 000 0000','060 000 0000'],
-    ['U Ulici Izmišljenoj 17','Ulica Izmišljena 17'],
+    ['U Ulici Izmišljenoj 17','Ulica Izmišljena 18'],
+    ['U Ulici Petra Petrovića 17','Ulica Petra Jovanovića 17'],
+    ['U Ulici Izmišljenoj 170','Ulica Izmišljena 17'],
+    ['U Ulici Izmišljenoj 17a','Ulica Izmišljena 17'],
+    ['U Ulici Izmišljenoj 17/3','Ulica Izmišljena 17'],
+    ['U Ulici Izmišljenoj 17-19','Ulica Izmišljena 17'],
     ['Ulica Izmišljena 170','Ulica Izmišljena 17'],
     ['Ulica Izmišljena 17a','Ulica Izmišljena 17'],
     ['Улица Измишљена 17а','Улица Измишљена 17'],

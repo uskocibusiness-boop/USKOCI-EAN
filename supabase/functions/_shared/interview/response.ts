@@ -260,8 +260,16 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
 // Gemini occasionally serializes a blank optional value instead of omitting
 // it. Remove only empty placeholders. Keep zero, false, unknown fields and
 // malformed identities visible to the validators. Only "clear" deletes data.
-function suggestions(raw:Record<string,unknown>) {
+function suggestions(raw:Record<string,unknown>, need:boolean) {
   const patch={...raw}
+  // A single blank stop in an incomplete answer is the empty list. Keep
+  // indexes and validation intact for every non-empty or multi-stop route.
+  if (need && Array.isArray(patch.places) && patch.places.length===1 && isPlain(patch.places[0])) {
+    const stop=patch.places[0]
+    const blank=(v:unknown)=>v==null || (typeof v==='string' && !v.trim())
+    if (Object.keys(stop).every(k=>k==='city'||k==='area') && blank(stop.city) && blank(stop.area))
+      patch.places=[]
+  }
   for (const k of ['title','description','bio','afterMap','people','radiusKm','services','places','excludedRefs','removeIndices','lookup']) {
     if (patch[k]===null || (typeof patch[k]==='string' && !patch[k].trim())) delete patch[k]
   }
@@ -319,7 +327,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       return {source:'GEMINI',reply,usage,status:'ASK',missing:[],facts}
     }
   } else if (status==='READY') throw Error('INCOMPLETE_FIELDS')
-  patch=suggestions(patch)
+  patch=suggestions(patch,need)
   const {missing=[],clear=[]}=patch
   check(Array.isArray(missing) && missing.every(s=>clean(s,160)))
   check(Array.isArray(clear) && clear.every(s=>typeof s === 'string'))

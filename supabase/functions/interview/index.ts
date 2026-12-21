@@ -20,7 +20,8 @@ Deno.serve(async req => {
   try {
     // Leave room for delivery inside the phone's 50 s network deadline.
     // This budget only controls a second attempt to persist a paid result.
-    const retryUntil = performance.now() + 48_000
+    const received = performance.now()
+    const retryUntil = received + 48_000
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
     const chatMediaIds = data.chatMediaIds === undefined ? [] : data.chatMediaIds
@@ -47,6 +48,8 @@ Deno.serve(async req => {
       ...(mapEnabled ? { locationAllowed:true } : {}),
       ...(chatMediaIds.length ? {chatMediaIds} : {}), ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
+    let modelStart=0, modelEnd=0
+    let firstSearch: number | undefined
     let result
     let replyUsage: Usage | undefined
     try {
@@ -71,9 +74,14 @@ Deno.serve(async req => {
         businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
         chatImageCount:images.length,
       }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
-        async (model, reserve) => (await step<{ allowed: boolean }>('reserve', { model, reserve })).allowed,fetch,images) : undefined,
-      usage => { replyUsage = usage }, mapEnabled && data.inlineLookup === true ? async query => {
+        async (model, reserve) => {
+          const permission=await step<{ allowed: boolean }>('reserve', { model, reserve })
+          modelStart=performance.now()
+          return permission.allowed
+        },fetch,images) : undefined,
+      usage => { modelEnd=performance.now(); replyUsage = usage }, mapEnabled && data.inlineLookup === true ? async query => {
         // One shared deadline for all stops. A map outage never loses a paid turn.
+        firstSearch ??= performance.now()
         searchSignal ??= AbortSignal.any([req.signal,AbortSignal.timeout(4_000)])
         try {
           const found = await processGeo({mode:'SEARCH',text:query,confirm:true,inline:true},
@@ -113,8 +121,9 @@ Deno.serve(async req => {
     }
     // Only persistence may be replayed. The same session, turn and result
     // return the existing receipt when the first commit lost its response.
+    const commit=performance.now()
     const finish = (signal?: AbortSignal) => step<Receipt>('finish', {result,includeDraft:true}, signal)
-    const receipt = await finish().catch(async error => {
+    const receipt = await finish().catch(error => {
       const remaining = Math.floor(retryUntil - performance.now())
       if (!(error instanceof PublicFault && error.transient) || remaining < 500) throw error
       // No fail after an uncertain commit. Even a rejected second attempt
@@ -123,6 +132,15 @@ Deno.serve(async req => {
         throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
       })
     })
+    // Slow successful requests only. Keep durations, never requests,
+    // identifiers, model output, search phrases, or per-user traces.
+    const done=performance.now()
+    if (done-received>=5000 && receipt.state==='DONE') {
+      console.info(JSON.stringify({event:'interview_slow',
+        setupMs:Math.round(modelStart-received),generateMs:Math.round(modelEnd-modelStart),
+        decodeMs:Math.round((firstSearch??commit)-modelEnd),mapMs:Math.round(commit-(firstSearch??commit)),
+        writeMs:Math.round(done-commit)}))
+    }
     return json(receipt.state === 'FAILED' ? {id:draftId,...receipt} : receipt)
   } catch (error) { return failure(error) }
 })

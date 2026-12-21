@@ -4,8 +4,12 @@ import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
 
 const wordHyphens = (s:string) => s.replace(/(?<=\p{L})[‐‑](?=\p{L})/gu,'-')
-const normalize = (s:string) => wordHyphens(s.normalize('NFC')).replace(/\s+/gu,' ').trim().toLowerCase()
-const authorized = (value:string) => normalize(scrubInterviewText(value, {role:'NEED',locationAllowed:true}).text)
+const normalize = (s:string, source=false) => wordHyphens(s.normalize('NFC'))
+  .replace(/\s+/gu,part=>source && /[\r\n\u2028\u2029]/u.test(part) ? '\n' : ' ').trim().toLowerCase()
+const authorized = (value:string) => normalize(scrubInterviewText(value, {role:'NEED',locationAllowed:true}).text,true)
+const houseNumber=/^\d{1,5}\p{L}?(?:[/-]\d{1,4})?$/u
+const joined=/[\p{L}\p{M}\p{N}_/‐‑-]/u
+const numericTail=/^ ?(?:[.,:/+‐‑‒–—−-] ?)?\p{N}/u
 
 /** A verified proposal still needs the user's confirmation at every stop. */
 export function proposedMap(facts: InterviewFacts, now: string): boolean {
@@ -34,16 +38,36 @@ function declined(name:string, word:string): boolean {
 }
 
 function sameName(name:string, word:string) {
+  // Compare words across scripts without folding accents or changing the
+  // source indices. A Latin digraph can be a single Cyrillic letter.
+  if (name!==word && /[а-яђјљњћџ]/u.test(name)!==/[а-яђјљњћџ]/u.test(word)) {
+    if ([word,name].some(part=>/[а-яђјљњћџ]/u.test(part) && /[a-zčćđšž]/u.test(part))) return false
+    name=cyrillic(name)
+    word=cyrillic(word)
+  }
   const parts=name.split('-'), given=word.split('-')
   if (parts.length===1) return declined(name,word)
   return parts.length===given.length && parts.every((part,i)=>declined(part,given[i]!))
 }
 
-// For Serbian names only: the same consecutive words, in order, without
-// intervening punctuation or any number. Keep offsets into the source.
+// A token can end before a decimal, time, range or separated digit group.
+// Apply the same boundaries to literal and declined names and saved offsets.
+function cutNumber(source:string,start:number,end:number) {
+  const text=source.slice(start,end)
+  if (/^\p{N}/u.test(text) && /\p{N} ?(?:[.,:/+‐‑‒–—−-] ?)?$/u.test(source.slice(0,start))) return true
+  const rest=source.slice(end)
+  if (/^ \p{N}/u.test(rest)) return true
+  return /\p{N}\p{L}?$/u.test(text) &&
+    (numericTail.test(rest) || /^ ?[/‐‑‒–—−-] ?\p{L}|^ \p{L}(?:$|[.,;!?])/u.test(rest))
+}
+
+// Only words may change endings or script. An optional final house number
+// (including any suffix) must be a single unchanged token in the same span.
 function nameSpan(source:string, name:string, redact=false) {
-  if (!/^[a-zčćđšžа-яђјљњћџ]+(?:[ -][a-zčćđšžа-яђјљњћџ]+)*$/u.test(name)) return
   const words = name.split(' ')
+  const numbered=houseNumber.test(words.at(-1)!)
+  const names=numbered ? words.length-1 : words.length
+  if (!names || !words.slice(0,names).every(part=>/^[a-zčćđšžа-яђјљњћџ]+(?:-[a-zčćđšžа-яђјљњћџ]+)*$/u.test(part))) return
   const tokens = [...source.matchAll(/[\p{L}\p{M}\p{N}_/‐‑-]+/gu)]
   for (let i=0; i+words.length<=tokens.length; i++) {
     const start=tokens[i]!.index
@@ -53,11 +77,13 @@ function nameSpan(source:string, name:string, redact=false) {
       if (j && source.slice(end,token.index)!==' ') return false
       end=token.index+token[0].length
       const word=token[0]
+      if (j===names) return word===part
       return sameName(part,word) || (redact && sameName(word,part))
     })) continue
-    if (!redact && (/\p{N} $/u.test(source.slice(0,start)) || /^ \p{N}/u.test(source.slice(end)))) continue
+    if (!redact && (/\p{N} $/u.test(source.slice(0,start)) || cutNumber(source,start,end))) continue
     // A declined abbreviation already contains the exact selected name.
-    const size=source.startsWith(name+'-',start) ? name.length : end-start
+    const dash=numbered ? -1 : source.slice(start,end).lastIndexOf('-')
+    const size=dash>0 && cyrillic(source.slice(start,start+dash))===cyrillic(name) ? dash : end-start
     return {start,size}
   }
 }
@@ -68,12 +94,10 @@ export function mentionsPhrase(sentence:string, value:string) {
 }
 
 function literalSpan(source:string, phrase:string) {
-  const joined=/[\p{L}\p{M}\p{N}_/‐‑-]/u
   for (let start=source.indexOf(phrase); start>=0; start=source.indexOf(phrase,start+1)) {
     const end=start+phrase.length
     if (joined.test(source[start-1]??'') || joined.test(source[end]??'')) continue
-    if (/^\p{N}/u.test(phrase) && /\p{N}(?:[.,:]| ?[/‐‑–-] ?)$/u.test(source.slice(0,start))) continue
-    if (/\p{N}$/u.test(phrase) && /^(?:[.,:]| ?[/‐‑–-] ?)\p{N}/u.test(source.slice(end))) continue
+    if (cutNumber(source,start,end)) continue
     return {start,size:phrase.length}
   }
 }
@@ -88,8 +112,12 @@ export function pendingStreet(input:InterviewInput) {
       !last || last.role!=='user' || input.history?.at(-1)?.role!=='assistant' ||
       !(marker.expiresAt>Date.parse(input.now)) || marker.start<0 || marker.size<3 || marker.size>120) return
   const text=authorized(last.text)
-  if (text.length!==marker.length || marker.start+marker.size>text.length) return
-  return {stop:marker.stop,phrase:text.slice(marker.start,marker.start+marker.size)}
+  const end=marker.start+marker.size
+  if (!Number.isInteger(marker.start) || !Number.isInteger(marker.size) ||
+      text.length!==marker.length || end>text.length || cutNumber(text,marker.start,end)) return
+  const phrase=text.slice(marker.start,end)
+  if (/\p{N}/u.test(phrase) && (joined.test(text[marker.start-1]??'') || joined.test(text[end]??''))) return
+  return {stop:marker.stop,phrase}
 }
 
 /** A lookup must be a fragment Gemini identified in an authorized user turn.
@@ -129,7 +157,7 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       const locality = input.facts?.locations?.[i]
       if ((stop !== 'missing' && stop !== 'several') || !locality || !prior?.endsWith(', '+locality)) continue
       const original = prior.slice(0,-locality.length-2)
-      if (!/^\d{1,5}\p{L}?([/-]\d{1,4})?$/u.test(phrase) && (phrase.length < 3 || !/\p{L}/u.test(phrase))) continue
+      if (!houseNumber.test(phrase) && (phrase.length < 3 || !/\p{L}/u.test(phrase))) continue
       street = normalize(city)===normalize(phrase) ? original : original + ' ' + phrase
     }
     if (street.length < 3 || !/\p{L}/u.test(street) || normalize(city) === normalize(street)) continue
