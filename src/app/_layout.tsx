@@ -13,6 +13,7 @@ import { useGuideOrigin } from '@/entry/guide-origin'
 import { useAlertRuntime, useNotificationEntry } from '@/alerts/runtime'
 import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
+import { watchBusyReads } from '@/data/read-retry'
 import { Access } from '@/auth/access'
 import { AccountGate } from '@/auth/account'
 import { forgetAccountInterviews } from '@/interview/journal'
@@ -27,11 +28,16 @@ function Cache({ children }: { children: ReactNode }) {
     queries: {
       staleTime: 30_000, gcTime: 300_000, networkMode: 'always',
       retry: (count, err) => count < 1 && onlineManager.isOnline() && err instanceof Failure && err.uncertain,
+      retryDelay: (count, err) => err instanceof Failure && err.poolRetry
+        ? err.poolRetry.delay : Math.min(1000 * 2 ** count, 30_000),
       refetchOnWindowFocus: true, refetchOnReconnect: true,
     },
     mutations: { retry: false },
   } }))
-  useEffect(() => () => { client.clear() }, [client])
+  useEffect(() => {
+    const stop = watchBusyReads(client)
+    return () => { stop(); client.clear() }
+  }, [client])
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 

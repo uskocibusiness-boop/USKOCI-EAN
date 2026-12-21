@@ -7,7 +7,8 @@ import type { MarketPolicy, Receipt } from './models'
 export type Params = Record<string, unknown>
 
 export class Failure extends Error {
-  constructor(readonly code: string, readonly uncertain = false) { super(code) }
+  constructor(readonly code: string, readonly uncertain = false,
+    readonly poolRetry?: { delay: number; until: number }) { super(code) }
 }
 
 export async function marketsForSignup(signal?: AbortSignal): Promise<MarketPolicy[]> {
@@ -31,6 +32,12 @@ export async function read<T>(op: string, body: Params = {}, signal?: AbortSigna
   const request = backend().rpc('uskoci_read', { op, body })
   if (signal) request.abortSignal(signal)
   const { data, error, status } = await request
+  if (status === 504 && error?.code === 'PGRST003') {
+    // Spread the one existing Query retry around its original 1 s mean.
+    // An imperative read, an Edge call and a write do not retry here.
+    const delay = 250 + Math.floor(Math.random() * 1501)
+    throw new Failure('NETWORK', true, { delay, until: performance.now() + delay })
+  }
   if (error) reject(error, status)
   return data as T
 }
