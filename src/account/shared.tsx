@@ -1,5 +1,5 @@
 import { type ReactNode, useCallback, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
@@ -34,7 +34,8 @@ export function useVisit() {
 }
 
 export function Group({ children }: { children: ReactNode }) {
-  return <View style={s.group}>{children}</View>
+  const { width, fontScale } = useWindowDimensions()
+  return <View style={[s.group, width / fontScale < 200 && { paddingHorizontal: 10 }]}>{children}</View>
 }
 
 export function Section({ title, children }: { title: string; children: ReactNode }) {

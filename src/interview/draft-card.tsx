@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Keyboard, StyleSheet, View } from 'react-native'
+import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, FadeInDown, useReducedMotion } from 'react-native-reanimated'
 import { useLocale, useT } from '@/i18n'
 import { Art } from '@/ui/art'
@@ -17,6 +17,7 @@ export function DraftCard({draft,enter,disabled,open}:{
   draft:Draft;enter:boolean;disabled:boolean;open:()=>void
 }) {
   const {t,language}=useLocale()
+  const {fontScale}=useWindowDimensions()
   const reduced=useReducedMotion()
   const summary=useMemo(()=>draftSummary(draft,language,t),[draft,language,t])
   return <Animated.View testID="draft-summary" style={s.card} entering={enter && !reduced?arrival:undefined}>
@@ -25,7 +26,7 @@ export function DraftCard({draft,enter,disabled,open}:{
         <CheckCircleIcon color={color.green} weight="fill" size={18}/>
         <T tone="label" ink={color.green} style={s.shrink} accessibilityLiveRegion="polite">{t('Spremno za pregled')}</T>
       </View>
-      <T tone="card" accessibilityRole="header" numberOfLines={2}>{summary.title}</T>
+      <T tone="card" accessibilityRole="header" numberOfLines={fontScale>1.25?undefined:2}>{summary.title}</T>
     </View>
     <View style={s.facts}>
       {summary.facts.map(({art,text})=><View key={art} style={s.row}>

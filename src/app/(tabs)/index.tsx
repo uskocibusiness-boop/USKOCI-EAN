@@ -88,11 +88,12 @@ export default function Home() {
           const post = name === 'publish'
           const label = post ? t('Objavi zadatak') : t('Uskoči i zaradi')
           return <Touch key={name} accessibilityLabel={label} testID={post ? 'home-post' : 'home-earn'}
-            style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, minHeight: narrow ? 132 : 148 }]}
+            style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, paddingVertical: 9, minHeight: narrow ? 132 : 148 }]}
             onPress={() => router.push(post ? '/nova' : '/zadaci')}>
             <Art name={name} size={narrow || stack ? 48 : 55} />
-            <T tone="section" style={{ textAlign: 'center', fontSize: narrow ? 18 : 21, lineHeight: narrow ? 23 : 27,
-              flexShrink: 1 }}>{stack ? label : label.replace(' ', '\n')}</T>
+            <T tone="section" style={[{ textAlign: 'center', flexShrink: 1 }, narrow && { fontSize: 18, lineHeight: 28 }]}>
+              {stack ? label : label.replace(' ', '\n')}
+            </T>
           </Touch>
         })}
       </View>

@@ -67,6 +67,10 @@ export function MainHeader({ title, tools, count, search }: {
   const usable = width-left-right
   const nameWidth = Math.max(58, Math.min(title ? 84 : 104, usable-(title ? 256 : 211)))
   const wrap = !!title && !!tools && (width<360 || fontScale>1.15)
+  const menuInset = usable / fontScale < 200 ? 6 : 14
+  const compact = !!title && !!search && usable - nameWidth - 132 < 128 * fontScale
+  // Reserve both actions and the portrait while keeping a complete single-word heading.
+  const titleScale = compact ? Math.max(1, (usable - nameWidth - 118) / 110) : undefined
   if (search?.open) return <View style={[s.header,s.compact]}>
     <View style={{flex:1}}><SearchBar text={search.value} change={search.onChange} testID={search.testID}
       hint={search.hint} autoFocus /></View>
@@ -74,8 +78,9 @@ export function MainHeader({ title, tools, count, search }: {
       onPress={() => { search.onChange('');search.toggle(false) }}/>
   </View>
   return <>
-    <View style={[s.header,!!title && s.compact]}>
-      {title ? <T tone="title" accessibilityRole="header" style={{ flex: 1 }}>{title}</T> :
+    <View style={[s.header,!!title && s.compact,compact && s.narrow]}>
+      {title ? <T tone="title" maxFontSizeMultiplier={titleScale}
+        accessibilityRole="header" style={[{ flex: 1 },compact && s.smallTitle]}>{title}</T> :
         <View style={{ flex: 1 }}><Logo target width={Math.max(86, Math.min(120, width - 160))} /></View>}
       {!wrap && tools}
       {!!search && <IconButton label={search.hint} icon={MagnifyingGlassIcon} size={25} plain testID="open-search"
@@ -93,7 +98,7 @@ export function MainHeader({ title, tools, count, search }: {
     {wrap && <View style={s.tools}>{tools}</View>}
     <Modal visible={visible && active} transparent statusBarTranslucent navigationBarTranslucent
       animationType="none" onRequestClose={close}>
-      <Animated.View style={[s.veil,shade,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:left+14,paddingRight:right+14}]}>
+      <Animated.View style={[s.veil,shade,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:left+menuInset,paddingRight:right+menuInset}]}>
         <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill}/>
         {visible && <Animated.View style={[s.menu,pop]}
           accessibilityViewIsModal onAccessibilityEscape={close} testID="profile-menu">
@@ -101,7 +106,7 @@ export function MainHeader({ title, tools, count, search }: {
             <T tone="section" accessibilityRole="header" style={{flex:1}}>{t('Meni profila')}</T>
             <IconButton plain icon={XIcon} label={t('Zatvorite')} onPress={close}/>
           </View>
-          <ScrollView style={{flexShrink:1}} contentContainerStyle={s.menuBody} showsVerticalScrollIndicator={false}>
+          <ScrollView style={{flexShrink:1}} contentContainerStyle={[s.menuBody,usable / fontScale < 200 && {paddingHorizontal:10}]} showsVerticalScrollIndicator={false}>
         <Touch quiet style={s.identity} onPress={() => go('/profil')} testID="profile-open"
           accessibilityLabel={t('Moj profil')} accessibilityHint={account.profile.name}>
           <Portrait flat size={56} avatarId={account.profile.avatarId} name={account.profile.name} />
@@ -135,8 +140,10 @@ const s = StyleSheet.create({
   menuBody:{paddingHorizontal:20,paddingTop:4,paddingBottom:10},
   header: { paddingLeft:20,paddingRight:14,flexDirection:'row',alignItems:'center',gap:1,minHeight:62,paddingVertical:5 },
   account:{minWidth:54,minHeight:48,alignItems:'center',justifyContent:'center',marginLeft:3,gap:2},
-  shortName:{textAlign:'center',maxWidth:'100%',lineHeight:16},
-  compact: { paddingVertical:4,minHeight:59 },
+  shortName:{textAlign:'center',maxWidth:'100%',lineHeight:20},
+  compact: { paddingVertical:2,minHeight:59 },
+  narrow: { paddingLeft:12,paddingRight:8 },
+  smallTitle: {fontSize:21,lineHeight:32},
   identity: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingBottom: 16, paddingTop: 6 },
   accountName: { flex: 1, minWidth: 0, gap: 2 },
   tools: { paddingHorizontal: 19, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 10 },

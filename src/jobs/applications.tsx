@@ -271,7 +271,7 @@ export function ApplicationDetail({id}: {id:string}) {
     <Reveal style={{gap:16}}>
       <View style={s.status}>
         <OfferLabel item={item}/>
-        {!!submitted && <T tone="small" muted>{submitted}</T>}
+        {!!submitted && <T tone="small" muted style={{maxWidth:'100%'}}>{submitted}</T>}
       </View>
       {!!job && <T tone="title" accessibilityRole="header">{job.title}</T>}
       {person ? <PersonName person={person} link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}

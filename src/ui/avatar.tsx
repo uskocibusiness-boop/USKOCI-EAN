@@ -14,6 +14,6 @@ export function Avatar({ name, size = 44, ring }: { name: string; size?: number;
     borderColor: color.green, borderWidth: ring ? 1.7 : 0, backgroundColor: color.tint,
     alignItems: 'center', justifyContent: 'center' }}>
     <T tone="label" maxFontSizeMultiplier={1.15} ink={color.green}
-      style={{ fontSize: size * .355, lineHeight: size * .5 }}>{initials(name)}</T>
+      style={{ fontSize: size * .355, lineHeight: Math.ceil(size * .54) }}>{initials(name)}</T>
   </View>
 }

@@ -141,7 +141,7 @@ const s=StyleSheet.create({
   loading:{paddingHorizontal:18,paddingTop:6},
   row:{flexDirection:'row',gap:12,paddingVertical:13,alignItems:'center'},
   tight:{gap:10,paddingVertical:10},
-  name:{fontSize:17,lineHeight:23},
+  name:{fontSize:17,lineHeight:26},
   summary:{flex:1,gap:2},
   line:{flexDirection:'row',gap:6,alignItems:'center'},
   meta:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'},

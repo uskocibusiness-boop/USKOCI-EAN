@@ -142,7 +142,7 @@ const s = StyleSheet.create({
     gap:7,marginLeft:'auto',paddingHorizontal:4 },
   center: { textAlign:'center' },
   intro: { flexGrow:1,justifyContent:'center',alignItems:'center',paddingBottom:12 },
-  smallTitle: { fontSize:23,lineHeight:29 },
+  smallTitle: { fontSize:23,lineHeight:35 },
   smallLabel: { fontSize:14,lineHeight:20 },
   choices: { flexDirection:'row',justifyContent:'center',alignSelf:'stretch',gap:12 },
   choice: { gap:8,alignItems:'center',alignSelf:'stretch' },

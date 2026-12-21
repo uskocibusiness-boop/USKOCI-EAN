@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { T, Touch } from './controls'
 import { color } from './theme'
@@ -8,6 +8,7 @@ export function SwitchTabs({ first,second,active,change,prefix }: {
   first:string; second:string; active:boolean; change:(first:boolean)=>void; prefix:string
 }) {
   const reduced = useReducedMotion()
+  const { width: screen } = useWindowDimensions()
   const offset = useSharedValue(active ? 0 : 1)
   const width = useSharedValue(0)
   useEffect(() => {
@@ -25,7 +26,8 @@ export function SwitchTabs({ first,second,active,change,prefix }: {
       const selected = active === (i===0)
       return <Touch key={i} quiet testID={prefix+(i===0?'-current':'-previous')} accessibilityRole="tab"
         accessibilityState={{selected}} onPress={() => { if (!selected) change(i===0) }} style={s.tab}>
-        <T tone="action" ink={selected?color.green:color.secondary} style={s.text}>{label}</T>
+        <T tone="action" maxFontSizeMultiplier={Math.max(1.4,screen / 200)}
+          ink={selected?color.green:color.secondary} style={s.text}>{label}</T>
       </Touch>
     })}
     <Animated.View pointerEvents="none" style={[s.marker,indicator]} />

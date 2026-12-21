@@ -1,6 +1,6 @@
 import { forwardRef, useState, type ReactNode, type ComponentRef } from 'react'
 import {
-  ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View,
+  ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
@@ -115,6 +115,8 @@ export function Row({ label, detail, icon: Mark, art, danger, onPress, trailing,
   label: string; detail?: string; icon?: Icon; art?: Subject; danger?: boolean
   onPress?: () => void; trailing?: ReactNode; testID?: string; disabled?: boolean
 }) {
+  const { width, fontScale } = useWindowDimensions()
+  const style = [s.row, width / fontScale < 200 && { gap: 6 }]
   const ink = danger ? color.danger : color.ink
   const inner = <>
     {art ? <Art name={art} size={32} /> : Mark ? <Mark color={ink} size={23} /> : null}
@@ -123,8 +125,8 @@ export function Row({ label, detail, icon: Mark, art, danger, onPress, trailing,
     </View>
     {trailing ?? (onPress && <CaretRightIcon size={19} color={color.secondary} />)}
   </>
-  return onPress ? <Touch testID={testID} quiet onPress={onPress} style={s.row} disabled={disabled}>{inner}</Touch>
-    : <View style={s.row}>{inner}</View>
+  return onPress ? <Touch testID={testID} quiet onPress={onPress} style={style} disabled={disabled}>{inner}</Touch>
+    : <View style={style}>{inner}</View>
 }
 
 export function Notice({ text, kind = 'error' }: { text?: string | null; kind?: 'error' | 'info' | 'warning' }) {
@@ -144,7 +146,7 @@ const s = StyleSheet.create({
   rim: { borderWidth: 1, borderColor: color.line, backgroundColor: color.paper },
   number: { position: 'absolute', top: -2, right: -3, paddingHorizontal: 5, borderRadius: 15,
     backgroundColor: color.green, minWidth: 20, minHeight: 20, alignItems: 'center', justifyContent: 'center' },
-  chip: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 30, borderWidth: 1, borderColor: color.line,
+  chip: { maxWidth: '100%', minHeight: 44, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 30, borderWidth: 1, borderColor: color.line,
     backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
   picked: { borderColor: color.green, backgroundColor: color.tint },
   checkRow: { minHeight: 46, paddingVertical: 8, flexDirection: 'row', gap: 11, alignItems: 'center' },

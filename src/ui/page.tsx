@@ -26,11 +26,19 @@ export function Header({ title, back, end, large }: {
   title: string; back?: () => void; end?: ReactNode; large?: boolean
 }) {
   const t = useT()
-  return <View style={s.header}>
-    {back && <IconButton label={t('Nazad')} onPress={back} icon={ArrowLeftIcon} plain />}
-    {title ? <T tone={large ? 'title' : 'section'} accessibilityRole="header" style={{ flex: 1 }}>{title}</T> : <View style={{ flex:1 }}/>}
-    {end}
-  </View>
+  const { width, fontScale } = useWindowDimensions()
+  const compact = !!title && width / fontScale < 290
+  const separate = !!title && !!back && !!end && (width - 122) / fontScale < 140
+  const heading = title ? <T tone={large ? 'title' : 'section'} accessibilityRole="header"
+    style={[separate ? s.below : s.fill, width / fontScale < 210 && s.smallTitle]}>{title}</T> : null
+  return <>
+    <View style={[s.header, compact && s.compact]}>
+      {back && <IconButton label={t('Nazad')} onPress={back} icon={ArrowLeftIcon} plain />}
+      {separate || !heading ? <View style={s.fill}/> : heading}
+      {end}
+    </View>
+    {separate && heading}
+  </>
 }
 
 type ScreenProps = {
@@ -103,7 +111,7 @@ type OpenProps = SheetProps & {
 
 function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel }: OpenProps) {
   const { top, bottom } = useSafeAreaInsets()
-  const { height } = useWindowDimensions()
+  const { height, width, fontScale } = useWindowDimensions()
   const reduced = useReducedMotion()
   const t = useT()
   const position = useSharedValue(reduced ? 0 : 1)
@@ -200,8 +208,8 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
           <GestureDetector gesture={pan}>
             <View collapsable={false}>
               <View style={s.handle} />
-              <View style={s.header}>
-                <T tone="section" style={s.fill} accessibilityRole="header">{title}</T>
+              <View style={[s.header, width / fontScale < 240 && s.compact]}>
+                <T tone="section" style={[s.fill, width / fontScale < 210 && s.smallTitle]} accessibilityRole="header">{title}</T>
                 <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={() => request()} />
               </View>
             </View>
@@ -244,6 +252,9 @@ export function Rule() { return <View style={s.rule} /> }
 const s = StyleSheet.create({
   fill: { flex: 1 },
   header: { minHeight: 62, flexDirection: 'row', alignItems: 'center', gap: 13, paddingHorizontal: 19, paddingVertical: 8 },
+  compact: { minHeight: 54, paddingHorizontal: 10, paddingVertical: 4, gap: 5 },
+  below: { paddingHorizontal: 14, paddingBottom: 4 },
+  smallTitle: { fontSize: 18, lineHeight: 28 },
   body: { paddingTop: 14, paddingHorizontal: 20, gap: 16, flexGrow: 1, width: '100%', maxWidth: 720, alignSelf: 'center' },
   footer: { paddingHorizontal: 20, paddingTop: 10, backgroundColor: color.paper, borderTopWidth: StyleSheet.hairlineWidth,
     borderColor: color.line, width: '100%', maxWidth: 720, alignSelf: 'center', gap: 5 },

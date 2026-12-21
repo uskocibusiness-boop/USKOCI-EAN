@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { GestureDetector, GestureHandlerRootView, usePanGesture } from 'react-native-gesture-handler'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
@@ -14,12 +14,15 @@ import type { ScheduleDays } from './models.ts'
 
 export function Periods({ mode, onChange }: { mode: Period; onChange: (mode: Period) => void }) {
   const t = useT()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / fontScale < 230
   return <View style={s.tabs}>
     {([['WEEK', t('Nedelja')], ['MONTH', t('Mesec')], ['DAY', t('Dan')]] as const).map(([value, title]) =>
       <Touch key={value} quiet accessibilityRole="tab" testID={'period-' + value}
         accessibilityState={{ selected: value === mode }} onPress={() => onChange(value)}
-        style={[s.tab, value === mode && s.active]}>
-        <T tone={value === mode ? 'action' : 'detail'} muted={value !== mode} style={s.center}>{title}</T>
+        style={[s.tab, compact ? s.byLabel : s.stretch, value === mode && s.active]}>
+        <T tone={value === mode ? 'action' : 'detail'} muted={value !== mode}
+          maxFontSizeMultiplier={compact ? Math.max(1.5,width/180) : undefined} style={s.center}>{title}</T>
       </Touch>)}
   </View>
 }
@@ -123,9 +126,10 @@ export function DatePicker({ day, today, onChange, onClose }: {
 
 const s = StyleSheet.create({
   tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: color.line },
-  tab: { flex: 1, minHeight: 48, paddingVertical: 8, justifyContent: 'center', alignItems: 'center',
+  tab: { minHeight: 48, paddingVertical: 8, justifyContent: 'center', alignItems: 'center',
     borderBottomWidth: 3, borderBottomColor: 'transparent' },
   active: { borderBottomColor: color.green },
+  byLabel: { flexGrow: 1, flexShrink: 1 },
   title: { flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: 5 },
   pickDate: { flexDirection: 'row', alignItems: 'center', justifyContent:'center', minHeight:46, gap:6 },
   shrink: { flexShrink:1 },

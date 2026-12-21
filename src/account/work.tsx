@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { ActivityIndicator, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { BellIcon, CheckCircleIcon, EyeSlashIcon, PencilSimpleIcon, PauseIcon, PlayIcon } from '@/ui/icons'
 import { useQueryClient } from '@tanstack/react-query'
@@ -77,6 +77,8 @@ export function WorkDetails({ work }: { work: WorkProfile }) {
 
 function OfferSummary({ work }: { work: WorkProfile }) {
   const { t, language } = useLocale()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / fontScale < 200
   const [open, show] = useState<'services' | 'places'>()
   const places = useMemo(() => workPlaces(work, language), [work, language])
   const { services } = work
@@ -84,8 +86,8 @@ function OfferSummary({ work }: { work: WorkProfile }) {
   const first = places[0]
   return <Group>
     <Touch onPress={() => router.push('/osoba/' + encodeURIComponent(work.userId))}
-      style={s.owner} testID="work-public" accessibilityLabel={t('Pogledajte javni profil')}>
-      <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={54} flat/>
+      style={[s.owner, compact && { gap: 7 }]} testID="work-public" accessibilityLabel={t('Pogledajte javni profil')}>
+      <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 46 : 54} flat/>
       <View style={s.copy}>
         <T tone="card">{account.profile.name}</T>
         <T tone="detail" ink={color.green}>{t('Pogledajte javni profil')}</T>
