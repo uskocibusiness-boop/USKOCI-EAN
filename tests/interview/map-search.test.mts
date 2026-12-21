@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type InterviewFacts, type MapSuggestion } from '../../supabase/functions/_shared/interview/index.ts'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
-import { reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
+import { fitHistory, reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
 import { automaticStop, inlinePointTurn, visibleAfterMap } from '../../src/interview/point-flow.ts'
 import { startingPin } from '../../src/interview/geo.ts'
 import type { Draft } from '../../src/interview/models.ts'
@@ -87,18 +87,43 @@ test('a search plan includes a separate continuation selected by Gemini in the s
   const answer=await runInterview(input,async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
     assert.ok(schema.required.includes('map'))
-    assert.deepEqual(schema.properties.map.anyOf[1].required,['lookup','afterMap'])
+    assert.deepEqual(schema.properties.map.anyOf[1].required,['stops','afterMap'])
+    assert.ok(schema.properties.map.anyOf[1].properties.stops.items.required.includes('lookup'))
     const steps=schema.properties.map.anyOf[1].properties.afterMap.anyOf
     assert.deepEqual(steps.map((s:any)=>s.required),[['step'],['step','question']])
     return envelope({intent:'REQUEST',status:'ASK',reply:normal,missing:['address','details'],
-      services:task.services,places:[{city:'Novi Sad'}],map:{lookup:[stop],afterMap:{step:'ASK',question}}})
+      services:task.services,map:{stops:[{city:'Novi Sad',neighborhood:'Detelinara',
+        lookup:{phrase:street,ifSeveral:stop.ifSeveral,ifOnMap:stop.ifOnMap}}],afterMap:{step:'ASK',question}}})
   },undefined,async()=>unique)
   assert.equal(answer.reply,stop.ifOnMap)
   assert.equal(answer.facts.afterMap?.reply,question)
+  assert.deepEqual(answer.facts.mapRequest?.queries,[street+', Novi Sad'])
   assert.equal(answer.facts.mapRequest?.suggestions?.length,1)
   const plain=await runInterview(input,async()=>envelope({status:'ASK',intent:'TALK',reply:'Dobar dan!',map:null}))
   assert.equal(plain.facts.afterMap,undefined)
   assert.equal(plain.reply,'Dobar dan!')
+})
+
+test('ordered stop objects preserve an unknown town and never shift a private search along the route',async()=>{
+  const lookup={phrase:street,ifOnMap:stop.ifOnMap}
+  const previous={status:'ASK',intent:'REQUEST',services:task.services,missing:['places'],reply:'Koji grad?'}
+  const calls:string[]=[]
+  const find=async (phrase:string)=>{calls.push(phrase);return unique}
+  const run=(stops:unknown[])=>runInterview(input,async()=>envelope({...previous,
+    map:{stops,afterMap:{step:'ASK',question:'Kada?'}}}),undefined,find)
+  const first=await run([{city:null,lookup}])
+  assert.equal(first.facts.pendingStreet?.stop,1)
+  assert.ok(!first.facts.locations?.length)
+  const mixed=await run([{city:null,lookup:null},{city:'Novi Sad',lookup}])
+  assert.ok(!mixed.facts.mapRequest)
+  assert.ok(!mixed.facts.locations?.length)
+  assert.deepEqual(calls,[])
+  const manual=await run([{city:'Novi Sad',neighborhood:'Grbavica',lookup:null}])
+  assert.deepEqual(manual.facts.locations,['Grbavica, Novi Sad'])
+  assert.deepEqual(calls,[])
+  const route=await run([{city:'Novi Sad',neighborhood:'Detelinara',lookup:null},{city:'Novi Sad',lookup}])
+  assert.deepEqual(route.facts.locations,['Detelinara, Novi Sad','Novi Sad'])
+  assert.deepEqual(route.facts.mapRequest?.queries,[null,street+', Novi Sad'])
 })
 
 test('a confirmation never takes the place of a missing, ambiguous or unavailable stop',async()=>{
@@ -209,7 +234,9 @@ test('an oversized Cyrillic history sheds only oldest exchanges before a single 
   const facts = {services:[],description:'Велики сто и две столице. '.repeat(90)}
   const make = (h:typeof history)=>modelRequest({...input,text:current,facts,history:h}).request
   const short = make([])
-  const request = make(history)
+  const all = make(history)
+  assert.equal(contextOf(all).history.length,history.length)
+  const request = fitHistory(all).request
   const ctx = contextOf(request)
   const saved = ctx.history as {role:string;text:string}[]
   assert.ok(saved.length>0 && saved.length<history.length && saved.length%2===0)
@@ -299,9 +326,9 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
     assert.ok(schema.required.includes('map') && schema.required.includes('missing'))
-    assert.deepEqual(schema.properties.map.anyOf[1].required,['afterMap'])
-    assert.ok(!schema.properties.map.anyOf[1].properties.lookup)
-    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',map:{afterMap:{step:'ASK',question:ask}}})
+    assert.deepEqual(schema.properties.map.anyOf[1].required,['stops','afterMap'])
+    assert.ok(!schema.properties.map.anyOf[1].properties.stops.items.properties.lookup)
+    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',map:{stops:[],afterMap:{step:'ASK',question:ask}}})
   })
   assert.deepEqual(second.facts.afterMap,{turnId:'next',reply:ask})
   const context=contextOf(modelRequest({...input,facts:second.facts,confirmedPlaces:1}).request)

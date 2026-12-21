@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
-import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
-import { modelTransport, reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
+import { runInterview, type GeminiRequest } from '../../supabase/functions/_shared/interview/index.ts'
+import { fitHistory, modelTransport, reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
 import { base,contextOf,envelope } from './dialogue.mts'
 
 test('the current photo-only question reaches the model in one turn, without a synthetic caption', async () => {
@@ -150,19 +150,137 @@ test('a necessary prefix count preserves all eight recent messages and six image
 test('if trimming history alone suffices, no prefix request is added',async()=>{
   const input={...base,history,chatImageCount:5}
   const request=modelRequest(input).request
-  const saved=contextOf(request).history
+  assert.deepEqual(contextOf(request).history,history)
+  const fitted=fitHistory(request,5)
+  const saved=contextOf(fitted.request).history
   assert.ok(saved.length>0 && saved.length<history.length && saved.length%2===0)
   assert.deepEqual(saved,history.slice(-saved.length))
   const calls:string[]=[]
   await modelTransport('fixture','gemini-no-count',async(_,amount)=>{
-    assert.equal(amount,reservationSize(JSON.stringify(request),2304,5))
+    assert.equal(amount,reservationSize(fitted.text,2304,5))
     calls.push('reserve')
     return true
-  },async url=>{
+  },async (url,init)=>{
     calls.push(String(url).endsWith(':generateContent')?'generate':'unexpected')
+    const wire=JSON.parse(String(init?.body))
+    assert.deepEqual(JSON.parse(wire.contents[0].parts[5].text),{...contextOf(request),history:saved})
     return Response.json({})
   },photos.slice(0,5))!(request)
   assert.deepEqual(calls,['reserve','generate'])
+})
+
+const version='gemini-3.6-flash'
+const measured=(promptTokenCount:number,cachedContentTokenCount=0,modelVersion=version)=>({
+  modelVersion,usageMetadata:{promptTokenCount,cachedContentTokenCount,candidatesTokenCount:30,totalTokenCount:promptTokenCount+30},
+})
+function sample(tag:string,large=false) {
+  const request=modelRequest({...current,chatImageCount:large?6:4,
+    text:'Zid treba oprati pre krečenja. '.repeat(large?110:24).trim()}).request
+  // Independent versions of the public instruction, not part of the conversation.
+  request.systemInstruction.parts[0]!.text+='\n'+tag
+  return request
+}
+
+async function probe(request:GeminiRequest,images:number,raw:unknown={},count?:number,model=version) {
+  const original=JSON.stringify(request)
+  const prefix=request.systemInstruction.parts[0]!.text
+  const calls:string[]=[]
+  let amount=0,kept:unknown[]=[]
+  const files=photos.slice(0,images)
+  const deliver=modelTransport('fixture',model,async (name,n)=>{
+    assert.equal(name,model)
+    calls.push('reserve')
+    assert.ok(n>0 && n<=turnCeiling)
+    amount=n
+    return true
+  },async(url,init)=>{
+    const wire=JSON.parse(String(init?.body))
+    if (String(url).endsWith(':countTokens')) {
+      calls.push('count')
+      assert.deepEqual(wire,{contents:[{role:'user',parts:[{text:prefix}]}]})
+      return Response.json({totalTokens:count})
+    }
+    assert.ok(String(url).endsWith(':generateContent'))
+    calls.push('generate')
+    assert.deepEqual(wire.systemInstruction,request.systemInstruction)
+    assert.deepEqual(wire.generationConfig,request.generationConfig)
+    const parts=wire.contents[0].parts
+    assert.deepEqual(parts.slice(0,-1),files.map(inlineData=>({inlineData})))
+    const context=JSON.parse(parts.at(-1).text)
+    kept=context.history
+    assert.deepEqual(context,{...contextOf(request),history:kept})
+    return Response.json(raw)
+  },files)!
+  await deliver(request)
+  assert.deepEqual(calls,count===undefined?['reserve','generate']:['count','reserve','generate'])
+  assert.equal(JSON.stringify(request),original)
+  const variable=reservationSize(original,request.generationConfig.maxOutputTokens,images)-Buffer.byteLength(prefix)
+  return {kept,amount,variable}
+}
+
+test('a cold four-image turn trims complete exchanges once, then measured input keeps all eight without a count',async()=>{
+  const request=sample('regular')
+  const cold=await probe(request,4,measured(13120,10240))
+  assert.ok(cold.kept.length<history.length && cold.kept.length%2===0)
+  assert.deepEqual(cold.kept,history.slice(history.length-cold.kept.length))
+  assert.equal(cold.amount,fitHistory(request,4).ceiling)
+  // New content, attachments and history cost their full weight. The cached
+  // input subset must not be deducted from the rounded prompt measurement.
+  const next=sample('regular',true)
+  const warm=await probe(next,6,measured(19100))
+  assert.deepEqual(warm.kept,history)
+  assert.equal(warm.amount,warm.variable+13312)
+  const smaller=await probe(request,4)
+  assert.deepEqual(smaller.kept,history)
+  assert.equal(smaller.amount,smaller.variable+13312)
+})
+
+test('if even the measured bound cannot fit, count just the public prefix once and keep that exact cost',async()=>{
+  const request=sample('counted')
+  await probe(request,4,measured(22001))
+  const long=sample('counted',true)
+  const counted=await probe(long,6,measured(7400),9800)
+  assert.deepEqual(counted.kept,history)
+  assert.equal(counted.amount,counted.variable+9800)
+  const reused=await probe(request,4)
+  assert.deepEqual(reused.kept,history)
+  assert.equal(reused.amount,reused.variable+9800)
+})
+
+test('missing or mismatched model, alias, malformed usage and impossible cache counts cannot buy more context',async()=>{
+  const request=sample('untrusted')
+  const cold=fitHistory(request,4)
+  const expected=contextOf(cold.request).history
+  assert.ok(expected.length<history.length)
+  for (const value of [
+    {usageMetadata:measured(9001).usageMetadata},measured(9001,0,'gemini-3.6-flash-001'),
+    measured(0),measured(-1),measured(1.5),measured(9001,9002),measured(9001,-1),
+    {modelVersion:version,usageMetadata:{promptTokenCount:9001,totalTokenCount:25}},
+    {modelVersion:version,usageMetadata:{promptTokenCount:9001,totalTokenCount:turnCeiling+1}},
+    {},
+  ]) {
+    const result=await probe(request,4,value)
+    assert.equal(result.amount,cold.ceiling)
+    assert.deepEqual(result.kept,expected)
+  }
+  await probe(request,4,measured(9300))
+  const alias='gemini-flash-latest'
+  for (let i=0;i<2;i++) {
+    const result=await probe(request,4,measured(9100,0,alias),undefined,alias)
+    assert.equal(result.amount,cold.ceiling)
+  }
+})
+
+test('only two public model and prefix pairs remain, and a new prefix starts cold',async()=>{
+  const requests=['version A','version B','version C'].map(label=>sample(label))
+  for(const request of requests) {
+    const cold=await probe(request,4,measured(11200))
+    assert.equal(cold.amount,fitHistory(request,4).ceiling)
+    assert.ok(cold.kept.length<history.length)
+  }
+  const old=await probe(requests[0]!,4)
+  assert.equal(old.amount,fitHistory(requests[0]!,4).ceiling)
+  for(const request of requests.slice(1)) assert.deepEqual((await probe(request,4)).kept,history)
 })
 
 test('a stalled prefix body expires once for all waiters and cannot poison the next turn',async t=>{

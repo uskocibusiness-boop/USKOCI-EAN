@@ -1,4 +1,6 @@
 import { bounded } from '../deadline.ts'
+import { isPlain } from '../moderation/normalize.ts'
+import { count, usageOf } from '../moderation/provider.ts'
 import type { GeminiRequest, GeminiTransport } from './types.ts'
 
 export function hostedModelEnabled(flag: string | undefined, origin: string | undefined): boolean {
@@ -107,14 +109,42 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
   return fitted
 }
 
-// The JSON wire format counts every UTF-8 byte as a token. When it alone
-// would refuse a legitimate long turn, count just the fixed public prefix.
-// No user text, addresses, history, images or keys are ever kept in this map.
-const prefixCounts=new Map<string,Promise<number>>()
-function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
-  const id=model+'\n'+prefix
+// Both measurements share the same two public slots. Do not cache a response,
+// a request, credentials, the variable context or private image data.
+type PrefixCost = { exact?:number; upper?:number; pending?:Promise<number> }
+const prefixCounts=new Map<string,PrefixCost>()
+function entryFor(id:string) {
   const known=prefixCounts.get(id)
   if (known) return known
+  if (prefixCounts.size>=2) prefixCounts.delete(prefixCounts.keys().next().value as string)
+  const entry:PrefixCost={}
+  prefixCounts.set(id,entry)
+  return entry
+}
+
+// promptTokenCount already includes cached tokens. The whole previous prompt
+// bounds its static instruction alone. Round up and charge all current variable
+// bytes, images and output again. Never infer a model version from an alias.
+function observePrompt(model:string,id:string,prefixBytes:number,reserved:number,raw:unknown) {
+  if (model!=='gemini-3.6-flash' || !isPlain(raw) || raw.modelVersion!==model ||
+      !isPlain(raw.usageMetadata) || prefixCounts.get(id)?.exact!==undefined) return
+  const usage=usageOf(raw)
+  if (!usage || usage.totalTokenCount>reserved) return
+  const cached=raw.usageMetadata.cachedContentTokenCount
+  if (cached!==undefined && (!count(cached) || cached>usage.promptTokenCount)) return
+  const upper=Math.ceil(usage.promptTokenCount/1024)*1024
+  if (upper>=prefixBytes) return
+  const entry=entryFor(id)
+  entry.upper=Math.min(entry.upper ?? upper,upper)
+}
+
+// Only request a count if even the shortest history cannot fit. Concurrent
+// callers can await that one bounded operation. A failed count is not cached.
+function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
+  const id=model+'\n'+prefix
+  const entry=entryFor(id)
+  if (entry.exact!==undefined) return Promise.resolve(entry.exact)
+  if (entry.pending) return entry.pending
   const result=bounded(undefined,4000,async signal=>{
     const response=await send('https://generativelanguage.googleapis.com/v1beta/models/'+model+':countTokens',{
       method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
@@ -128,10 +158,15 @@ function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
     const n=(await response.json())?.totalTokens
     if (!Number.isSafeInteger(n) || n<1) throw Error('MODEL_UNAVAILABLE')
     return n as number
-  }).catch(()=>{throw Error('MODEL_UNAVAILABLE')})
-  if (prefixCounts.size>=2) prefixCounts.delete(prefixCounts.keys().next().value as string)
-  prefixCounts.set(id,result)
-  void result.catch(()=>{if(prefixCounts.get(id)===result) prefixCounts.delete(id)})
+  }).then(n=>{
+    entry.exact=n
+    delete entry.upper
+    return n
+  },()=>{
+    if (entry.upper===undefined && prefixCounts.get(id)===entry) prefixCounts.delete(id)
+    throw Error('MODEL_UNAVAILABLE')
+  }).finally(()=>{delete entry.pending})
+  entry.pending=result
   return result
 }
 
@@ -147,12 +182,15 @@ export function modelTransport(
     if (sent) throw new Error('ALREADY_SENT')
     sent = true
     if (images.length > 6) throw new Error('MESSAGE_SIZE')
-    let fitted = fitHistory(request,images.length)
+    const prefix=request.systemInstruction.parts[0]?.text ?? ''
+    const id=model+'\n'+prefix
+    const prefixBytes=bytes.encode(prefix).length
+    const known=prefixCounts.get(id)
+    const estimate=known?.exact ?? known?.upper ?? prefixBytes
+    let fitted=fitHistory(request,images.length,prefixBytes-estimate)
     if (fitted.ceiling>turnCeiling) {
-      const prefix=request.systemInstruction.parts[0]?.text ?? ''
-      const prefixBytes=bytes.encode(prefix).length
-      const minimum=fitted.ceiling-prefixBytes
-      if (!prefix || minimum>=turnCeiling) throw Error('MESSAGE_SIZE')
+      const minimum=fitted.ceiling-estimate
+      if (!prefix || minimum>=turnCeiling || known?.exact!==undefined) throw Error('MESSAGE_SIZE')
       const counted=await countPrefix(key,model,prefix,send)
       if (counted>turnCeiling-minimum) throw Error('MESSAGE_SIZE')
       fitted=fitHistory(request,images.length,prefixBytes-counted)
@@ -166,6 +204,8 @@ export function modelTransport(
     })
     if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')
     if (!await reserve(model, fitted.ceiling)) throw new Error('MODEL_BUDGET')
-    return sendToModel(key, model, body, send)
+    const response=await sendToModel(key, model, body, send)
+    observePrompt(model,id,prefixBytes,fitted.ceiling,response)
+    return response
   }
 }

@@ -29,8 +29,26 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   if (input.role!=='NEED' || !('map' in payload)) return payload
   const {map,...turn}=payload
   if (map===null) return turn
-  fields(map,input.locationAllowed?['lookup','afterMap']:['afterMap'])
-  return {...turn,...map}
+  fields(map,['stops','afterMap'])
+  if (!Array.isArray(map.stops) || map.stops.length>12) throw Error('INVALID_MODEL_RESPONSE')
+  const lookup:Record<string,unknown>[]=[]
+  const places:{city:string;area?:unknown}[]=[]
+  for (const [index,stop] of map.stops.entries()) {
+    fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
+    // A geocoded address already has a town. A tentative district should
+    // never change that address or be appended to its search twice.
+    if (stop.lookup!=null) {
+      fields(stop.lookup,['phrase','extend','ifOnMap','ifMissing','ifSeveral','ifUnavailable'])
+      lookup.push({...stop.lookup,stop:index+1})
+    }
+    if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) continue
+    if (typeof stop.city!=='string') throw Error('INVALID_MODEL_RESPONSE')
+    places.push({city:stop.city,area:stop.lookup==null?stop.neighborhood:undefined})
+  }
+  // Do not shift numbered stops when one town on a route is still unknown.
+  const complete=places.length===map.stops.length
+  const waitingForTown=map.stops.length===1 && !input.facts?.locations?.length
+  return {...turn,places:complete?places:[],lookup:complete||waitingForTown?lookup:[],afterMap:map.afterMap}
 }
 
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
