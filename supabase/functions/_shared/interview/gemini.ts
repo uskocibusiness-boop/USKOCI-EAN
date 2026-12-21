@@ -168,7 +168,7 @@ export function modelRequest(input: InterviewInput) {
     contents:[{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,locationAllowed,confirmed),
-      thinkingConfig:{thinkingLevel:'minimal'},maxOutputTokens:2304,candidateCount:1,
+      thinkingConfig:{thinkingLevel:'low'},maxOutputTokens:2304,candidateCount:1,
     },
   }
   // Keep the public prefix, current message and all known facts intact. Only
