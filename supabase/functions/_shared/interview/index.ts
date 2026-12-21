@@ -76,7 +76,16 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   }
   // Do not shift numbered stops when one town on a route is still unknown.
   const complete=places.length===map.stops.length
-  const waitingForTown=map.stops.length===1 && !input.facts?.locations?.length
+  const previous=input.facts?.locations
+  const waitingForTown=map.stops.length===1 && !previous?.length
+  // A repeated, unchanged PICK alongside the model's completed draft
+  // must not turn an existing confirmation into a new pin request.
+  if (action==='PICK' && complete && previous?.length && input.confirmedPlaces===previous.length &&
+      turn.status==='READY' && Array.isArray(turn.missing) && !turn.missing.length &&
+      (turn.changedStops===undefined || (Array.isArray(turn.changedStops) && !turn.changedStops.length)) &&
+      !(Array.isArray(turn.clear) && turn.clear.includes('places')) &&
+      (!places.length || (places.length===previous.length &&
+        places.every((p,i)=>!p.area && p.city===previous[i])))) return turn
   // Gemini, not a street detector, chooses whether to ask or show the map.
   // Keep the wire flags understood by existing phones. A location selected
   // manually has exactly the same proof requirement as a search result.
@@ -152,9 +161,16 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const payload = unpackMap(input,decision)
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
+    // A named correction to a confirmed route must be resolvable before
+    // replacing its point. This only checks Gemini's explicit SEARCH action.
+    const changeSearch=input.role==='NEED' && input.locationAllowed && input.requestId &&
+      (input.confirmedPlaces??0)>0 && isPlain(decision.map) && decision.map.action==='SEARCH' &&
+      payload.intent==='REQUEST' && (payload.status==='ASK' || payload.status==='READY') &&
+      Array.isArray(payload.changedStops) && payload.changedStops.length>0
     const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
       Array.isArray(payload.places) && payload.places.length>0
     const result = decodeTurn(index,input,facts,payload,usage,offerManual)
+    if (changeSearch && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
     // Only the selected Gemini sentence leaves this function. A discarded
     // alternative may contain a private address. Never return or store it.

@@ -6,7 +6,7 @@ import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
 type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
   |'title'|'description'|'bio'|'privateTitle'|'privateDescription'|'privateBio'
-  |'mapAction'|'mapStops'|'resumeContext'|'resumeCity'|'resumeLookup'
+  |'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {

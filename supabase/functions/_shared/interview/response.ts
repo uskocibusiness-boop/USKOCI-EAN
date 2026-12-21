@@ -105,12 +105,18 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   if ('places' in patch) {
     check(Array.isArray(patch.places) && patch.places.length <= 12)
     if (patch.places.length) facts.locations = patch.places.map(stopLabel)
-    else if (facts.services.some(s=>s.modes.includes('REMOTE'))) delete facts.locations
   }
   const remote = facts.services.some(s => s.modes.includes('REMOTE'))
   const cleared = clear.includes('places')
   if (cleared || remote) delete facts.mapRequest
-  if (!remote) {
+  if (remote) {
+    // The mode comes from Gemini's service choice. A prior visit cannot be
+    // attached to a remote task. An exchange city belongs to the service.
+    if ((Array.isArray(patch.places) && patch.places.length) ||
+        (Array.isArray(patch.lookup) && patch.lookup.length)) throw new InvalidModelResponse('remoteMap')
+    delete facts.locations
+    delete facts.afterMap
+  } else {
     const before = input.facts?.locations
     const places = facts.locations
     if (input.requestId && places?.length && before?.length) {

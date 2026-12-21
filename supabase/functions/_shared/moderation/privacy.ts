@@ -36,7 +36,7 @@ function phoneLike(raw: string): boolean {
   const counted = raw
     .replace(/[\p{Extended_Pictographic}\u20e3]/gu, ' ')
     .replace(/\b\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])\b/g, ' ')
-    .replace(/\b(?:0?[1-9]|[12]\d|3[01])([./-])(?:0?[1-9]|1[0-2])\1(?:19|20|21)\d\d\b/g, ' ')
+    .replace(/\b(?:(?:0?[1-9]|[12]\d|3[01])([./-])(?:0?[1-9]|1[0-2])\1(?:19|20|21)\d\d|(?:0?[1-9]|[12]\d|3[01])\.\s*(?:0?[1-9]|1[0-2])\.\s*(?:19|20|21)\d\d)\b/g, ' ')
     .replace(/\b(?:[01]?\d|2[0-3]):[0-5]\d(?::[0-5]\d)?\b/g, ' ')
     .replace(/\b(?:[01]?\d|2[0-3])\.[0-5]\d\s*(?:do|to|[-–])\s*(?:[01]?\d|2[0-3])\.[0-5]\d\b/g, ' ')
   if (/\b(?:0(?:[\s/().-]*\d){7,}|(?:38[12569]|355)\s*6(?:[\s/().-]*\d){6,})\b/.test(counted)) return true
@@ -91,19 +91,25 @@ export function hasContact(value:string): boolean {
 }
 
 const exactRequest = /\b(?:tacn\w* adres\w*|tocn\w* adres\w*|cela adresa|kucni broj|broj ulaza|tacen naslov|tocen naslov|exact address|full address|street address|adresa e sakte|posalji lokaciju|posaljite lokaciju|send (?:the |your )?(?:location|coordinates)|sifra (?:za )?(?:ulaz\w*|vrat\w*|interfon\w*)|entry code|door code|kod za ulaz)\b/
-const addressLine = /\b(?:ulic[aeiu]|ul|ulicata|bulevar\w*|bul|trg\w*|avenij\w*|kej|aleja|cesta|naslov|bb|staza|adresa|address|street|road|avenue|boulevard|rruga|rruge|rr)\b(?:[\s.'-]+[a-z\d]{1,32}){0,6}?\s+(?:(?:broj|br|nr|no)\.?\s*)?(?:\d{1,4}[a-d]?(?:\/\d+)?|bb)\b(?![.,]\d|\s*(?:km|m2|kg|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
-const addressEnding = /\b(?:[a-z]{3,}(?:ovic[ae]|evic[ae]|ick[aeiou]|sk[aeiou]|ov[aeiu]|ev[aeiu]|inoj|ino|ina|insk[aeiou]|ansk[aeiou]|ceva|cevoj)|cara dusana|vojvode stepe|kralja petra|kralja milana|kralja aleksandra|kneza milosa|knez mihailov[ae]|kraljice marije)\s+(?:(?:br|broj|nr)\.?\s*)?\d{1,4}[a-d]?(?:\/\d+)?\b(?![.,]\d|\s*(?:km|kg|m2|m²|m|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
+const addressLine = /\b(?:ulic[aeiu]|ul|ulicata|bulevar\w*|bul|trg\w*|avenij\w*|kej|aleja|cesta|naslov|bb|staza|adresa|address|street|road|avenue|boulevard|rruga|rruge|rr)\b(?:[\s.'-]+[a-z\d]{1,32}){0,6}?\s+(?:(?:broj|br|nr|no)\.?\s*)?(?:\d{1,4}[a-d]?(?:\/\d+)?|bb)\b(?![.,]\d|\s*(?:km|m2|kg|rsd|eur|bam|mkd|all|din|h|osob|ljudi|€)\b)/
+const addressEnding = /\b(?:[a-z]{3,}(?:ovic[ae]|evic[ae]|ick[aeiou]|sk[aeiou]|[oe]v(?:[aeiu]|oj)|inoj|ino|ina|insk[aeiou]|ansk[aeiou]|ceva|cevoj)|cara dusana|vojvode stepe|kralja petra|kralja milana|kralja aleksandra|kneza milosa|knez mihailov[ae]|kraljice marije)\s+(?:(?:br|broj|nr)\.?\s*)?\d{1,4}[a-d]?(?:\/\d+)?\b(?![.,]\d|\s*(?:km|kg|m2|m²|m|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
 const addressEnglish = /\b\d{1,5}\s+(?:[a-z'-]+\s+){1,5}(?:street|road|avenue|lane|drive|boulevard|st|rd|ave)\b/
 const unitCode = /\b(?:stan|apartman|ulaz|interfon|sifra ulaza|vhod|vvlez|apartment|apt|flat|hyrja)\s*(?:(?:br|broj|nr|no)\.?\s*)?[#:]?\s*\d{1,5}[a-z]?\b(?![.,]\d|\s*(?:km|m2|m²|kg|kvadrata|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
 const coordinates = /(?:^|\s)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,}\b/
 
-// Only disambiguate words whose endings resemble a street name. Explicit
-// street markers, door numbers, coordinates and contacts use the original.
+// Separate unambiguous quantities from possible house numbers. Work on
+// a temporary string only. No unit or date can change an actual lookup.
 const countUnit = String.raw`[1-9]\d{0,3}\s+(?:kutij[aeu]|paket[ae]?|komad[ae]?|osob[aeu]|radnika?)\b`
 // Closing quotes and parentheses are common in a quoted error message.
 // A digit, letter, slash or hyphen continuing the number is not punctuation.
 const technicalLabel = String.raw`gresk[aeiu](?=\s+(?:(?:br\.?|broj)\s+)?[1-5]\d{2}[.,;:!?)\]}"'“”’»›]{0,6}(?:\s|$))`
-const measuredLabel = new RegExp(String.raw`\b(?:${technicalLabel}|broj spratova(?=\s+[1-9]\d?[.!?]?$)|kolicina(?=\s+${countUnit})|visina(?=\s+[1-9]\d{0,2}\s+(?:metar|metra|metara)\b)|na osnovu(?=\s+${duration}))\b`,'g')
+// Read complete quantities and dates in the scratch copy only. A house
+// suffix alone is ambiguous. Explicit street markers are checked separately.
+const measureUnit = String.raw`(?:sek(?:und[aeiu]?)?|min(?:ut[ae]?)?|sat[aiu]?|cas(?:a|u|ova)?|h|c|dan[ae]?|nedelj[aeu]|put[ae]|(?:mm|cm|m|km)[23]?|(?:mili|centi|kilo)?met(?:ar|ra|ara)|kv(?:adrata?|adratn[iaeh]+)?|kg|kilogram[ai]?|ton[aeu]|lit(?:ar|ra|ara)|komad[ae]?|kutij[aeu]|paket[ae]?|dzak[ae]?|osob[aeu]|ljudi|radnik[au]?|covek[au]?|majstor[au]?|polaznik[au]?|ucenik[au]?|grup[aeu]|student[au]?|rsd|din(?:ara)?|eur|bam|mkd|all)`
+const measuredNumber = String.raw`(?:(?:0?[1-9]|[12]\d|3[01])\.\s*(?:(?:0?[1-9]|1[0-2])\.\s*(?:19|20|21)\d{2}|(?:januar|februar|mart|april|maj|jun|jul|avgust|septembr?|oktobr?|novembr?|decembr?)a?)|(?:[01]?\d|2[0-3]):[0-5]\d|[1-9]\d{0,3}\s*(?:[–-]|do)\s*amount|[1-9]\d{0,3}(?:\s*(?:[x×-]|–|do|po)\s*\d{1,4})?\s*(?:(?:radn[ai]|skolsk[ai]|po)\s+)?${measureUnit})\b`
+const measuredLabel = new RegExp(String.raw`\b(?:${technicalLabel}|broj spratova(?=\s+[1-9]\d?[.!?]?$)|(?:[a-z]{3,}ovi|(?:duz|sir|vis|tez|deblj|povrs|kolic|zaprem|brz|dub)ina)(?=\s+${measuredNumber})|na osnovu(?=\s+${duration}))\b`,'g')
+
+const distances = /\b(?:oko|od|(?:duz|sir|vis|dub|deblj)ine)\s+\d{1,5}(?:\s+do\s+[0-9]{1,4})?\s*(?:[ckm]?m|(?:centi|kilo)?met(?:ar|ra|ara)|sat[ai]?|h|dan[ae]?)\b/g
 
 const privateAccess = /\b(?:sifr\w*|lozink\w*|kod za (?:ulaz\w*|interfon\w*|vrat\w*|lift\w*)|broj (?:ulaza|stana)|koji (?:je )?ulaz|ime na (?:interfon\w*|vrat\w*)|entry code|door code)\b/
 const contactQuestion = /\b(?:koji (?:je )?(?:vas )?(?:kontakt|telefon|broj telefona)|(?:ostavite|navedite|posaljite) (?:mi )?(?:vas )?(?:kontakt|telefon|broj telefona))\b/
@@ -119,8 +125,10 @@ export function privacyReason(value: string, context: 'public' | 'assistant' = '
   // The task interview may ask where the job is. A public post may not
   // request an exact address. Do not prescribe how the model asks in private.
   // Actual address lines, contacts, entry details and coordinates stay private.
-  if (coordinates.test(raw) || (context === 'public' && exactRequest.test(t)) || addressLine.test(address.replace(stopCondition,'mesto')) || addressEnglish.test(address)
-    || addressEnding.test(address.replace(measuredLabel,'mera')) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
+  if (coordinates.test(raw) || (context === 'public' && exactRequest.test(t)) ||
+      addressLine.test(address.replace(distances,'mera').replace(stopCondition,'mesto')) ||
+      addressEnglish.test(address) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
+  if (addressEnding.test(address) && addressEnding.test(address.replace(measuredLabel,'mera'))) return 'PRIVATE_ADDRESS'
   if (hasContact(value)) return 'CONTACT'
 }
 
