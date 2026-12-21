@@ -273,7 +273,20 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     check(Array.isArray(services) && services.length <= (need ? 1 : 100))
     if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices)
     else if (services.length) {
-      const raw=services[0]
+      let raw=services[0]
+      // A mode-only edit refers to the one saved selection, including an
+      // unpublished path. Validate against this catalog exactly as for a new one.
+      const current=facts.services[0]
+      if (current && facts.services.length===1 && isPlain(raw) && Array.isArray(raw.modes) &&
+          raw.modes.length===1 && !('ref' in raw || 'parent' in raw || 'path' in raw)) {
+        const choice=current.id ? {ref:index.refs.get(current.id)}
+          : {parent:index.refs.get(current.parentId??''),path:current.path}
+        if (current.handoff && current.modes.includes('REMOTE') && raw.modes[0]==='REMOTE' &&
+            !('ship' in raw || 'exchangeCity' in raw)) {
+          raw={...raw,...choice,ship:!!current.handoff.shippingCountries?.length,
+            ...(current.handoff.localExchange && {exchangeCity:current.handoff.localExchange.city})}
+        } else raw={...raw,...choice}
+      }
       // The catalog may permit either mode. Neither is chosen until the
       // user answers Gemini's clarification. Do not replace a saved mode.
       if (status==='ASK' && isPlain(raw) && Array.isArray(raw.modes) &&

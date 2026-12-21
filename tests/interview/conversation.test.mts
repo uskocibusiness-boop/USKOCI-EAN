@@ -124,3 +124,31 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(work.properties.services.items.properties.modes.maxItems,2)
   assert.equal(work.properties.services.maxItems,undefined)
 })
+
+test('a mode-only edit preserves the selected leaf without preventing a later change of service',async()=>{
+  const parent=ref('Časovi plesa')
+  const path=[{kind:'SERVICE',label:'Časovi latino plesa'}]
+  const mode={services:[{modes:['ON_SITE']}],places:['Novi Sad']}
+  await assert.rejects(respond(mode),/INVALID_MODEL_RESPONSE/)
+  for (const service of [{parent,path},{ref:parent}]) {
+    const first=await respond({services:[{...service,modes:[]}]})
+    const next=await respond(mode,{facts:first.facts,text:'Uživo u Novom Sadu'})
+    assert.deepEqual(next.facts.services,[{...first.facts.services[0],modes:['ON_SITE']}])
+    const details=await respond({duration:null,places:['Novi Sad']},{facts:next.facts})
+    assert.deepEqual(details.facts.services,next.facts.services)
+    const changed=await respond({services:[{ref:ref('Časovi engleskog jezika'),modes:['REMOTE']}],clear:['places']},
+      {facts:details.facts,text:'Zapravo su mi potrebni časovi engleskog na daljinu.'})
+    assert.equal(changed.facts.services[0]?.label,'Časovi engleskog jezika')
+  }
+  const wall=await respond(task)
+  await assert.rejects(respond({services:[{modes:['REMOTE']}]},{facts:wall.facts}),/INVALID_MODEL_RESPONSE/)
+})
+
+test('a mode-only edit retains the original transfer for a remote workshop, but not for home visits',async()=>{
+  const proposed={ref:ref('Popravka odeće'),modes:['REMOTE'],ship:true,exchangeCity:'Novi Sad'}
+  const saved=await respond({services:[proposed]})
+  const again=await respond({services:[{modes:['REMOTE']}]},{facts:saved.facts})
+  assert.deepEqual(again.facts.services,saved.facts.services)
+  const local=await respond({services:[{modes:['ON_SITE']}]},{facts:again.facts})
+  assert.equal(local.facts.services[0]?.handoff,undefined)
+})
