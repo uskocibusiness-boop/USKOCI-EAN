@@ -10,6 +10,16 @@ const maxChars = 4_000
 const locales: Record<Language,string> = {
   'sr-Latn':'sr-RS', 'sr-Cyrl':'sr-RS', en:'en-US', bs:'bs-BA', hr:'hr-HR', mk:'mk-MK', sl:'sl-SI', sq:'sq-AL',
 }
+// Public terms only. No user history, location or account data. Recognition
+// stays with Gemini, including words that sound like the terms below.
+const workVocabulary = [
+  'USKOČI', 'radni profil', 'moler', 'molerski radovi', 'gletovanje', 'krečenje', 'krečim',
+  'keramičar', 'vodoinstalater', 'električar', 'tapetar', 'bravar', 'automehaničar',
+  'stolar', 'majstor', 'parketar', 'klima uređaj', 'gipsarski radovi', 'zidar',
+  'utovar', 'istovar', 'selidba', 'montaža', 'prevoz', 'dostava', 'računovođa',
+  'čuvanje dece', 'šetanje pasa', 'održavanje', 'časovi', 'prevod', 'podučavanje',
+  'fotografisanje', 'kozmetičar', 'maser', 'negovateljica', 'krojačica',
+]
 export type Meter = {
   promptTokenCount: number; candidatesTokenCount: number; thoughtsTokenCount: number; totalTokenCount: number
 }
@@ -138,7 +148,8 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
       model:'models/'+speechModel,
       generationConfig:{responseModalities:['TEXT'],candidateCount:1,maxOutputTokens:4096},
       realtimeInputConfig:{automaticActivityDetection:{disabled:true},activityHandling:'NO_INTERRUPTION'},
-      inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM'},
+      inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM',
+        ...(language==='sr-Latn' || language==='sr-Cyrl' ? {customVocabulary:workVocabulary} : {})},
     }
     if (!send(provider,{setup})) end('SERVICE')
   }

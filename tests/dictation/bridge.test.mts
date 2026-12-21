@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { liveBridge, speechModel, type Meter } from '../../supabase/functions/dictation/live.ts'
 
 function endpoint() {
-  const packets: {kind?:string;text?:string;code?:string;realtimeInput?:unknown;setup?:{model:string}}[]=[]
+  const packets: {kind?:string;text?:string;code?:string;realtimeInput?:unknown;setup?:{model:string;inputAudioTranscription:{customVocabulary?:string[];mode:string}}}[]=[]
   return {
     readyState:1,bufferedAmount:0,binaryType:'blob',packets,
     send(s:string){packets.push(JSON.parse(s))},
@@ -28,6 +28,23 @@ function setup(finish=true) {
   function sc(data:object) { provider.json({serverContent:data}) }
   return {client,provider,sc,tasks,charges,interrupt}
 }
+test('speech hints are bounded public terms for Serbian and never rewrite the received words',()=>{
+  const {provider,client,sc}=setup()
+  const config=provider.packets[0]?.setup?.inputAudioTranscription
+  assert.equal(config?.mode,'VERBATIM')
+  const terms=config?.customVocabulary ?? []
+  assert.ok(terms.length>0 && terms.length<=100)
+  assert.equal(new Set(terms).size,terms.length)
+  assert.ok(terms.every(t=>/^[a-zA-ZČĆŠĐŽčćšđž ]{1,32}$/.test(t)))
+  sc({interimInputTranscription:{text:'Tražim model za fotografisanje.'}})
+  assert.equal(client.packets.at(-1)?.text,'Tražim model za fotografisanje.')
+  client.receive('cancel')
+  const en=endpoint(),remote=endpoint()
+  const close=liveBridge(en as unknown as WebSocket,remote as unknown as WebSocket,'en',async()=>true,()=>{})
+  remote.onopen()
+  assert.equal(remote.packets[0]?.setup?.inputAudioTranscription.customVocabulary,undefined)
+  close()
+})
 test('live voice forwards only the validated final transcript, once, after release and receipt',async()=>{
   const {client,provider,sc,tasks,charges}=setup()
   sc({interimInputTranscription:{text:'Mo'}})
