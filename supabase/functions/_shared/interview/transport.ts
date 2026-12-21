@@ -25,7 +25,11 @@ export async function sendToModel(
     method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
     redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   })
-  if (!response.ok) throw new Error('MODEL_UNAVAILABLE')
+  if (!response.ok) {
+    // Never log provider bodies, user text or authenticated URLs.
+    console.warn(JSON.stringify({ event:'model_http', status:response.status }))
+    throw new Error('MODEL_UNAVAILABLE')
+  }
   return response.json()
 }
 

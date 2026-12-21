@@ -105,11 +105,20 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.deepEqual(picked.facts.services[0]?.modes,['REMOTE'])
     assert.equal(picked.facts.priceMode,'OFFERS')
     assert.equal(picked.facts.schedule?.kind,'FLEXIBLE')
+    const detail=await respond({time:null,payment:null,description:'Želimo da naučimo osnovne korake u paru.'},
+      {text:'Oboje smo početnici',facts:picked.facts})
+    assert.deepEqual(detail.facts.schedule,picked.facts.schedule)
+    assert.equal(detail.facts.priceMode,'OFFERS')
   }
   const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
+  for (const key of ['time','payment']) {
+    assert.ok(schema.required.includes(key))
+    assert.deepEqual(schema.properties[key].type,['object','null'])
+  }
   assert.equal(schema.properties.services.maxItems,1)
   assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
   for (const prop of ['time','payment','duration']) assert.ok(!('quote' in schema.properties[prop].properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
   assert.equal(work.properties.services.items.properties.modes.maxItems,2)
+  assert.equal(work.properties.services.maxItems,undefined)
 })

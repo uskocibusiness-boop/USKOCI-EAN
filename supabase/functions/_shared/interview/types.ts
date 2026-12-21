@@ -58,6 +58,8 @@ export interface InterviewFacts {
   schedule?: { kind: 'FLEXIBLE' | 'FIXED_WINDOW'; startsAt?: string; endsAt?: string }
   durationMinutes?: number
   locations?: string[]
+  /** Ordinal stops explicitly changed in this turn, including a move within a city. */
+  locationChange?: { turnId: string; stops: number[] }
   /** Owner's unconfirmed search phrases. Never projected onto jobs. */
   mapRequest?: {turnId:string; queries:(string | null)[]; expiresAt?:number; suggestions?:(MapSuggestion | null)[]}
   bio?: string
