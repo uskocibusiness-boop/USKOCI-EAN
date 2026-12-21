@@ -9,7 +9,12 @@ def main():
         inspect_services()
         directory = Path(__file__).resolve().parents[2] / "tests" / "database"
         fixture = (directory / "00_fixture.sql").read_text(encoding="utf-8")
-        cases = sorted(directory.glob("[1-9][0-9]_*.sql"))
+        # Numeric prefixes continue past 99. Never run the fixture as a case.
+        cases = sorted(
+            (case for case in directory.glob("[1-9][0-9]*_*.sql")
+             if case.name.partition("_")[0].isdigit()),
+            key=lambda case: (int(case.name.partition("_")[0]), case.name),
+        )
         require(cases, "No server contracts installed.")
         for case in cases:
             sql = "\n".join(["begin;", "set local statement_timeout='45s';", fixture,
