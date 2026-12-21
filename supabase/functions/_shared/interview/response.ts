@@ -115,12 +115,8 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   if ('description' in patch) facts.description = publicField(patch.description,4000)
   if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
   if ('duration' in patch) {
-    fields(patch.duration,['minutes','quote'])
-    const {minutes,quote} = patch.duration
-    const value = positive(minutes)
-    // Validate provenance only. Gemini determines what the words mean.
-    const sources = [input.text,...(input.history??[]).slice(-8).filter(t=>t.role==='user').map(t=>t.text)]
-    if (typeof quote === 'string' && quote.trim() && sources.some(turn=>turn.includes(quote))) facts.durationMinutes = value
+    fields(patch.duration,['minutes'])
+    facts.durationMinutes = positive(patch.duration.minutes)
   }
   if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
   if ('payment' in patch) {
@@ -235,7 +231,7 @@ function suggestions(raw:Record<string,unknown>) {
     if (list===null) delete patch[key]
     else if (Array.isArray(list)) patch[key]=list.filter(v=>typeof v!=='string'||v.trim())
   }
-  for (const [k,keys] of [['time',['kind','from','until']],['payment',['mode','minor','basis']],['duration',['minutes','quote']]] as const) {
+  for (const [k,keys] of [['time',['kind','from','until']],['payment',['mode','minor','basis']],['duration',['minutes']]] as const) {
     const part=patch[k]
     if (part===null) { delete patch[k];continue }
     if (!isPlain(part)) continue
@@ -291,7 +287,16 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     const services = 'services' in patch ? patch.services : []
     check(Array.isArray(services) && services.length <= (need ? 1 : 100))
     if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices)
-    else if (services.length) facts.services = services.map(item=>serviceFromModel(index,input,item))
+    else if (services.length) {
+      const raw=services[0]
+      // The catalog may permit either mode. Neither is chosen until the
+      // user answers Gemini's clarification. Do not replace a saved mode.
+      if (status==='ASK' && isPlain(raw) && Array.isArray(raw.modes) &&
+          raw.modes.length===2 && raw.modes.includes('REMOTE') && raw.modes.includes('ON_SITE')) {
+        const proposal=serviceFromModel(index,input,{...raw,modes:[]})
+        if (!facts.services.length) facts.services=[proposal]
+      } else facts.services=[serviceFromModel(index,input,raw)]
+    }
   }
   if (need) {
     // A field explicitly marked missing by Gemini is not a confirmed change.
@@ -301,7 +306,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
     if (missing.includes('payment') || missing.includes('price')) delete changes.payment
     needFields(input,facts,changes,clear)
-    if (facts.mapRequest?.turnId===input.requestId && input.requestId ||
+    if ((input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
     if (input.requestId && status==='ASK' && !missing.includes('address') && facts.locations?.length && typeof patch.afterMap==='string'
       && clean(patch.afterMap,600) && !privacyReason(patch.afterMap,'assistant')

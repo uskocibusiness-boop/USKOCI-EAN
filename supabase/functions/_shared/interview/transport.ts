@@ -40,6 +40,31 @@ export function reservationSize(body:string, maxOutput:number, imageCount = 0) {
   return bytes.encode(body).length + maxOutput + 512 + imageCount * 1200
 }
 
+// The JSON wire format counts every UTF-8 byte as a token. When it alone
+// would refuse a legitimate long turn, count just the fixed public prefix.
+// No user text, addresses, history, images or keys are ever kept in this map.
+const prefixCounts=new Map<string,Promise<number>>()
+function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
+  const id=model+'\n'+prefix
+  const known=prefixCounts.get(id)
+  if (known) return known
+  const result=(async()=>{
+    const response=await send('https://generativelanguage.googleapis.com/v1beta/models/'+model+':countTokens',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
+      body:JSON.stringify({contents:[{role:'user',parts:[{text:prefix}]}]}),
+      redirect:'error',signal:AbortSignal.timeout(4000),
+    })
+    if (!response.ok) throw Error('MODEL_UNAVAILABLE')
+    const n=(await response.json())?.totalTokens
+    if (!Number.isSafeInteger(n) || n<1) throw Error('MODEL_UNAVAILABLE')
+    return n as number
+  })()
+  if (prefixCounts.size>=2) prefixCounts.delete(prefixCounts.keys().next().value as string)
+  prefixCounts.set(id,result)
+  void result.catch(()=>{if(prefixCounts.get(id)===result) prefixCounts.delete(id)})
+  return result
+}
+
 export function modelTransport(
   key: string | undefined, model: string | undefined,
   reserve: (model: string, tokens: number) => Promise<boolean>,
@@ -52,8 +77,17 @@ export function modelTransport(
     if (sent) throw new Error('ALREADY_SENT')
     sent = true
     const textOnly = JSON.stringify(request)
-    const ceiling = reservationSize(textOnly,request.generationConfig.maxOutputTokens,images.length)
-    if (images.length > 6 || ceiling > turnCeiling) throw new Error('MESSAGE_SIZE')
+    let ceiling = reservationSize(textOnly,request.generationConfig.maxOutputTokens,images.length)
+    if (images.length > 6) throw new Error('MESSAGE_SIZE')
+    if (ceiling>turnCeiling) {
+      const prefix=request.systemInstruction.parts[0]?.text ?? ''
+      const remaining=ceiling-bytes.encode(prefix).length
+      if (!prefix || remaining>=turnCeiling) throw Error('MESSAGE_SIZE')
+      // All variable input remains conservatively charged by bytes, with
+      // the same image budget, output allowance and wire overhead.
+      ceiling=remaining+await countPrefix(key,model,prefix,send)
+      if (ceiling>turnCeiling) throw Error('MESSAGE_SIZE')
+    }
     const body = !images.length ? textOnly : JSON.stringify({
       ...request, contents:[{role:'user',parts:[
         ...images.map(({mimeType,data}) => ({inlineData:{mimeType,data}})),

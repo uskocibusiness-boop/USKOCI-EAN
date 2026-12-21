@@ -45,19 +45,19 @@ test('unknown offsets, gaps, repetitions, past deadlines and reversed intervals 
   ]) await assert.rejects(respond({...task,time},base))
 })
 
-test('an ASK cannot silently set missing terms or invent an eight-hour workday',async()=>{
+test('only the model interprets duration, and omitted or pending terms stay open',async()=>{
   const reply='Da li imate određeni rok ili ste fleksibilni?'
-  const first=await respond({...task,status:'ASK',reply,missing:['payment','time'],
-    duration:{minutes:480,quote:'osam sati'}},{text:'Treba mi majstor za krečenje dnevne sobe u Novom Sadu.'})
+  const first=await respond({...task,status:'ASK',reply,missing:['payment','time','duration'],
+    duration:{minutes:480}},{text:'Treba mi majstor za krečenje dnevne sobe u Novom Sadu.'})
   assert.equal(first.reply,reply)
   assert.deepEqual(first.facts.locations,['Novi Sad'])
   assert.equal(first.facts.schedule,undefined)
   assert.equal(first.facts.priceMode,undefined)
   assert.equal(first.facts.durationMinutes,undefined)
-  const next=await respond({status:'ASK',reply,missing:['time'],duration:{minutes:120,quote:'dva sata'}},
-    {text:'Posao traje dva sata.',facts:first.facts})
+  const next=await respond({status:'ASK',reply,missing:['time'],duration:{minutes:120}},
+    {text:'Računam od deset do podne za sam rad.',facts:first.facts})
   assert.equal(next.facts.durationMinutes,120)
-  const untrusted=await respond({status:'ASK',reply,duration:{minutes:480,quote:'osam sati'}},
-    {text:'Nisam siguran.',facts:next.facts,history:[{role:'assistant',text:'Da li traje osam sati?'}]})
-  assert.equal(untrusted.facts.durationMinutes,120)
+  const later=await respond({status:'ASK',reply,missing:['time']},
+    {text:'Za datum još nisam siguran.',facts:next.facts})
+  assert.equal(later.facts.durationMinutes,120)
 })

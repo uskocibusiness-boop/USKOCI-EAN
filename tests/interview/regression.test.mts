@@ -5,18 +5,18 @@ import {base,envelope,job,ref,respond,task} from './dialogue.mts'
 
 test('invalid price, duration or crew can never become a ready task through a model receipt',async()=>{
   for(const patch of [
-    {people:0},{people:51},{people:2.5},{people:'1'},{duration:{minutes:0,quote:'76 minuta'}},{duration:{minutes:2**31,quote:'76 minuta'}},
+    {people:0},{people:51},{people:2.5},{people:'1'},{duration:{minutes:0}},{duration:{minutes:2**31}},
     {payment:{...task.payment,minor:0}}, {payment:{...task.payment,minor:100000000000}},
     {payment:{...task.payment,minor:1},people:2},{payment:{mode:'MY_PRICE',minor:2000}},
     {payment:{mode:'MY_PRICE',basis:'PER_PERSON'}},{payment:{mode:'OFFERS',minor:2000}},
     {payment:{...task.payment,basis:'HOURLY'}},{payment:{...task.payment,currency:'EUR'}},
-    {time:{kind:'FIXED_WINDOW',from:'2027-01-02T14:00',until:'2027-01-02T15:15'},duration:{minutes:76,quote:'76 minuta'}},
+    {time:{kind:'FIXED_WINDOW',from:'2027-01-02T14:00',until:'2027-01-02T15:15'},duration:{minutes:76}},
   ]) await assert.rejects(respond({...task,...patch},{text:'Potrebno je 76 minuta za krečenje.'}),JSON.stringify(patch).slice(0,100))
 })
 
 test('hourly, total, per-person and offers remain distinct, including the allowed maximum',async()=>{
   for (const basis of ['TOTAL','PER_PERSON','HOURLY']) {
-    const {facts}=await respond({...task,payment:{mode:'MY_PRICE',minor:99999999999,basis},people:50,duration:{minutes:40,quote:'40 minuta'}},{text:'Za ovaj posao treba 40 minuta.'})
+    const {facts}=await respond({...task,payment:{mode:'MY_PRICE',minor:99999999999,basis},people:50,duration:{minutes:40}},{text:'Za ovaj posao treba 40 minuta.'})
     assert.equal(facts.priceBasis,basis)
     assert.equal(facts.price?.minor,99999999999)
     assert.equal(facts.durationMinutes,40)

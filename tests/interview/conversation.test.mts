@@ -88,3 +88,28 @@ test('a blocked model candidate is never accepted even with STOP and valid JSON'
   await assert.rejects(runInterview(base,async()=>blocked,()=>{calls++}),/CONTENT_REVIEW/)
   assert.equal(calls,1)
 })
+
+test('dance lessons can await a mode without a budget or a date, then accept explicit choices',async()=>{
+  const text='Trebaju mi casovi latino plesa za mene i devojku'
+  const input={text,history:[{role:'assistant' as const,text:'Kako mogu da pomognem?'}]}
+  const lessons=ref('Časovi plesa')
+  const reply='Da li želite časove uživo ili na daljinu?'
+  for (const modes of [[],['ON_SITE','REMOTE']]) {
+    const ask=await respond({reply,services:[{ref:lessons,modes}],missing:['mode','payment','time']},input)
+    assert.equal(ask.reply,reply)
+    assert.deepEqual(ask.facts.services[0]?.modes,[])
+    assert.equal(ask.facts.priceMode,undefined)
+    assert.equal(ask.facts.schedule,undefined)
+    const picked=await respond({services:[{ref:lessons,modes:['REMOTE']}],payment:{mode:'OFFERS'},time:{kind:'FLEXIBLE'}},
+      {text:'Onda preko video poziva. Kada god mogu, neka sami predlože koliko bi to koštalo.',facts:ask.facts})
+    assert.deepEqual(picked.facts.services[0]?.modes,['REMOTE'])
+    assert.equal(picked.facts.priceMode,'OFFERS')
+    assert.equal(picked.facts.schedule?.kind,'FLEXIBLE')
+  }
+  const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
+  assert.equal(schema.properties.services.maxItems,1)
+  assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
+  for (const prop of ['time','payment','duration']) assert.ok(!('quote' in schema.properties[prop].properties))
+  const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
+  assert.equal(work.properties.services.items.properties.modes.maxItems,2)
+})
