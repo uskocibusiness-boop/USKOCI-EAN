@@ -1,13 +1,13 @@
-import { useEffect } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { router } from 'expo-router'
 import * as Notifications from 'expo-notifications'
-import { useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { backend } from '@/data/client'
 import { commit, Failure, read } from '@/data/rpc'
 import { hint, isUuid, routeFor, type Destination } from './routes'
-import { localPermission, register, supportsPush, unregister } from './native'
+import { firstPermission, stopDeviceUpdates, supportsPush, syncDevice } from './native'
 import { ForegroundAlerts } from './presence'
 
 export async function openAlert(id: string,owner: string,active: () => boolean) {
@@ -26,15 +26,56 @@ export async function openAlert(id: string,owner: string,active: () => boolean) 
 const silent = { shouldPlaySound: false, shouldShowList: false, shouldShowBanner: false, shouldSetBadge: false }
 const present = { ...silent, shouldShowBanner: true, shouldShowList: true, shouldPlaySound: true }
 
+// Mounted above sign-in, once the first screen is unobscured. Neither
+// navigation nor authentication waits for the operating system's answer.
+export function useNotificationEntry(ready:boolean) {
+  const [complete,finish]=useState(false)
+  useEffect(()=>{
+    if (!ready || complete) return
+    let live=true
+    const current=()=>live && AppState.currentState==='active'
+    const check=()=>{
+      if (!current()) return
+      void firstPermission(current).then(done=>{ if (live && done) finish(true) }).catch(()=>{})
+    }
+    const frame=requestAnimationFrame(check)
+    const state=AppState.addEventListener('change',value=>{ if (value==='active') check() })
+    return ()=>{ live=false;cancelAnimationFrame(frame);state.remove() }
+  },[ready,complete])
+  return complete
+}
+
 // Mount once inside the authenticated account layout, alongside the Stack.
 // Realtime refreshes the inbox. Never schedule a second local notification.
-export function useAlertRuntime() {
+export function useAlertRuntime(permissionReady:boolean) {
   const { account } = useAccount()
   const owner = account.userId
   const cache = useQueryClient()
+  const signedOut=useRef(false)
+  useEffect(()=>{
+    if (!permissionReady || !supportsPush) return
+    let live=true
+    let observed:boolean|undefined
+    const current=()=>live && !signedOut.current && AppState.currentState==='active'
+    const synchronize=(token?:Notifications.DevicePushToken)=>{
+      if (!current() || !onlineManager.isOnline()) { observed=undefined;return }
+      void syncDevice(owner,current,()=>observed,async()=>
+        (await read<{enabled:boolean}>('alerts.device')).enabled,token).then(result=>{
+        if (!live) return
+        observed=result?.allowed
+        if (result?.changed) void cache.invalidateQueries({queryKey:['alerts.device']})
+      }).catch(()=>{ observed=undefined })
+    }
+    const rotated=Notifications.addPushTokenListener(synchronize)
+    const state=AppState.addEventListener('change',value=>{ if (value==='active') synchronize() })
+    const network=onlineManager.subscribe(online=>{ if (online && observed===undefined) synchronize() })
+    synchronize()
+    return ()=>{ live=false;network();rotated.remove();state.remove() }
+  },[permissionReady,owner,cache])
   useEffect(() => {
     if (!supportsPush) return
     let live = true
+    signedOut.current=false
     let sequence = 0
     let waiting: Notifications.NotificationResponse | null = null
     const foreground = new ForegroundAlerts()
@@ -44,6 +85,8 @@ export function useAlertRuntime() {
     }
     function clear() {
       live = false
+      signedOut.current=true
+      void stopDeviceUpdates().catch(()=>{})
       ++sequence
       waiting = null
       Notifications.clearLastNotificationResponse()
@@ -97,20 +140,9 @@ export function useAlertRuntime() {
     const receive = Notifications.addNotificationReceivedListener(refresh)
     const dropped = Notifications.addNotificationsDroppedListener(refresh)
     const taps = Notifications.addNotificationResponseReceivedListener(open)
-    const rotated = Notifications.addPushTokenListener(token => {
-      void read<{enabled: boolean}>('alerts.device').then(async device => {
-        if (device.enabled && live) await register(owner,() => live,token)
-      }).catch(() => {})
-    })
     const state = AppState.addEventListener('change',value => {
       if (value !== 'active' || !live) return
       open(waiting ?? Notifications.getLastNotificationResponse())
-      void localPermission().then(async allowed => {
-        if (allowed || !live) return
-        const registration = await read<{enabled: boolean}>('alerts.device')
-        if (live && registration.enabled) await unregister(owner)
-        refresh()
-      }).catch(() => {})
     })
     open(Notifications.getLastNotificationResponse())
     return () => {
@@ -122,7 +154,6 @@ export function useAlertRuntime() {
       receive.remove()
       dropped.remove()
       taps.remove()
-      rotated.remove()
       Notifications.setNotificationHandler(null)
     }
   },[cache,owner])

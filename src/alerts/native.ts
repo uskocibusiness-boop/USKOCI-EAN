@@ -8,12 +8,70 @@ import { isUuid } from './routes'
 import type { Preview } from '../../supabase/functions/_shared/alert-copy'
 
 const storageKey = 'uskoci.push.installation.' + build.target
+// This local device choice is independent of accounts, quiet hours and tokens.
+// 'auto' still requires an OS grant. 'legacy' preserves a previous opt-out.
+const choiceKey = 'uskoci.push.choice.' + build.target
+type Choice = 'auto' | 'legacy' | 'off'
 const androidChannels = Platform.OS === 'android' && Number(Platform.Version) >= 26
 export const supportsPush = isDevice && isUuid(build.eas?.projectId) && (
   (Platform.OS === 'android' && build.androidPush === true && (build.target === 'play' || build.target === 'staging'))
   || (Platform.OS === 'ios' && (build.target === 'appstore' || build.target === 'staging'))
 )
 let pendingSecret: Promise<string> | undefined
+let writes=Promise.resolve()
+
+// A late token or foreground check cannot undo a manual switch-off.
+function inOrder<T>(operation:()=>Promise<T>) {
+  const next=writes.then(operation)
+  writes=next.then(()=>{},()=>{})
+  return next
+}
+
+async function choice():Promise<Choice|undefined> {
+  const value=await vault.getItem(choiceKey)
+  if (value===null || value==='preparing') return
+  return value==='auto' || value==='legacy' ? value : 'off'
+}
+
+async function channel() {
+  if (!androidChannels) return
+  await Notifications.setNotificationChannelAsync('activity',{
+    name:'USKOČI', importance:Notifications.AndroidImportance.HIGH,
+    lockscreenVisibility:Notifications.AndroidNotificationVisibility.PRIVATE,
+    sound:'default',
+  })
+}
+
+// No session, token, account read or push transport is needed to ask the OS.
+// Persist first: dismissing the native sheet or killing the app is not consent
+// to ask again. Existing installations may predate this device preference.
+export function firstPermission(active:()=>boolean) {
+  return inOrder(async()=>{
+    if (Platform.OS!=='android' && Platform.OS!=='ios') return true
+    if (!active()) return false
+    const previous=await vault.getItem(choiceKey)
+    if (previous!==null && previous!=='preparing') return true
+    const legacy=!!await vault.getItem(storageKey)
+    const existing=androidChannels && await Notifications.getNotificationChannelAsync('activity')
+    const permission=await Notifications.getPermissionsAsync()
+    if (!active()) return false
+    const initial = Platform.OS==='ios'
+      ? permission.ios?.status===Notifications.IosAuthorizationStatus.NOT_DETERMINED
+        || (!permission.ios && permission.status==='undetermined')
+      // Expo can report 'denied' before the very first Android 13 prompt.
+      : Number(Platform.Version)>=33 && (!existing || previous==='preparing' || permission.status==='undetermined')
+    if (!existing) await channel()
+    const ask=!legacy && initial && !permission.granted && permission.canAskAgain
+    await vault.setItem(choiceKey,legacy?'legacy':'auto')
+    if (ask) {
+      if (!active()) { await vault.setItem(choiceKey,'preparing'); return false }
+      await Notifications.requestPermissionsAsync(Platform.OS==='ios'
+        ? {ios:{allowAlert:true,allowSound:true,allowBadge:false}}
+        : undefined)
+    }
+    return true
+  })
+}
 
 async function installationKey() {
   const known = await vault.getItem(storageKey)
@@ -29,16 +87,17 @@ export async function localPermission() {
   if (Platform.OS === 'ios') {
     return permission.granted || permission.ios?.status === Notifications.IosAuthorizationStatus.PROVISIONAL
   }
+  if (permission.status==='denied') return false
   if (!permission.granted || !androidChannels) return permission.granted
   const channel = await Notifications.getNotificationChannelAsync('activity')
   return !!channel && channel.importance !== Notifications.AndroidImportance.NONE
 }
 
-async function change(owner: string, token?: string, preview?: Preview) {
+async function change(owner: string, token?: string, preview?: Preview, current?:()=>boolean) {
   if (!supportsPush) throw new Failure('UNAVAILABLE')
   const installation = await (pendingSecret ??= installationKey().finally(() => { pendingSecret = undefined }))
   const { data: { session } } = await backend().auth.getSession()
-  if (session?.user.id !== owner) throw new Failure('SESSION_EXPIRED')
+  if (session?.user.id !== owner || (current && !current())) throw new Failure('SESSION_EXPIRED')
   // Bind this write to the checked session even if the app changes accounts
   // while PostgREST prepares its HTTP request. Receipts never contain a token.
   const { data,error } = await backend().rpc('uskoci_commit',{
@@ -52,29 +111,14 @@ async function change(owner: string, token?: string, preview?: Preview) {
 export async function register(owner: string, stillCurrent: () => boolean, rotated?: Notifications.DevicePushToken) {
   if (!supportsPush || !stillCurrent()) throw new Failure('UNAVAILABLE')
   if (rotated && rotated.type !== Platform.OS) return false
-  if (!rotated) {
-    if (androidChannels) {
-      await Notifications.setNotificationChannelAsync('activity',{
-        name: 'USKOČI', importance: Notifications.AndroidImportance.HIGH,
-        lockscreenVisibility: Notifications.AndroidNotificationVisibility.PRIVATE,
-        sound: 'default',
-      })
-    }
-    if (!stillCurrent()) return false
-    const allowed = await Notifications.getPermissionsAsync()
-    if (!stillCurrent()) return false
-    if (!allowed.granted && allowed.canAskAgain
-      && allowed.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) {
-      await Notifications.requestPermissionsAsync(Platform.OS === 'ios'
-        ? { ios: { allowAlert: true, allowSound: true, allowBadge: false } }
-        : undefined)
-    }
-  }
+  if (!rotated && androidChannels && !await Notifications.getNotificationChannelAsync('activity')) await channel()
   if (!stillCurrent() || !await localPermission() || !stillCurrent()) return false
+  const { data:{session} }=await backend().auth.getSession()
+  if (session?.user.id!==owner || !stillCurrent()) throw new Failure('SESSION_EXPIRED')
   const response = await Notifications.getExpoPushTokenAsync({ projectId: build.eas?.projectId, devicePushToken: rotated })
   if (!stillCurrent()) return false
   if (!/^Expo(nent)?PushToken\[[a-zA-Z0-9_-]{12,180}\]$/.test(response.data)) throw new Failure('UNAVAILABLE')
-  await change(owner,response.data)
+  await change(owner,response.data,undefined,stillCurrent)
   return true
 }
 
@@ -84,8 +128,59 @@ export async function setPreview(owner: string, preview: Preview) {
   if (preview !== 'PLACE') await Notifications.dismissAllNotificationsAsync().catch(() => {})
 }
 
-export async function unregister(owner: string) {
-  await change(owner)
+// Expo persists token rotation outside React. Remove that local preference
+// after a switch-off or sign-out, including after a late token request.
+async function stopUpdates() {
+  await Notifications.setAutoServerRegistrationEnabledAsync(false).catch(()=>{})
+}
+export function stopDeviceUpdates() {
+  return inOrder(stopUpdates)
+}
+
+async function unregister(owner:string,current:()=>boolean) {
+  await stopUpdates()
+  await change(owner,undefined,undefined,current)
+  if (!current()) return
   await Notifications.dismissAllNotificationsAsync().catch(() => {})
   Notifications.clearLastNotificationResponse()
+}
+
+export function chooseDevice(owner:string,current:()=>boolean,enabled:boolean) {
+  return inOrder(async()=>{
+    if (!supportsPush || !current()) return false
+    if (!enabled) {
+      await vault.setItem(choiceKey,'off')
+      await unregister(owner,current)
+      return true
+    }
+    if (!await register(owner,current)) return false
+    await vault.setItem(choiceKey,'auto')
+    return true
+  })
+}
+
+// Server registration belongs to this authenticated session. Returning from
+// settings only needs another server check if the local permission changed.
+export function syncDevice(owner:string,current:()=>boolean,previous:()=>boolean|undefined,
+  registered:()=>Promise<boolean>,rotated?:Notifications.DevicePushToken) {
+  return inOrder(async()=>{
+    if (!supportsPush || !current()) return
+    const allowed=await localPermission()
+    if (!current()) return
+    if (!rotated && previous()===allowed) return {allowed,changed:false}
+    const setting=await choice()
+    if (!setting || !current()) return
+    if (!allowed && !await vault.getItem(storageKey)) return {allowed,changed:false}
+    if (!current()) return
+    const enabled=await registered()
+    if (!current()) return
+    if (setting==='legacy') await vault.setItem(choiceKey,enabled?'auto':'off')
+    const wanted=allowed && (setting==='auto' || (setting==='legacy' && enabled))
+    if (!current()) return
+    if (wanted && (!enabled || rotated)) {
+      if (!await register(owner,current,rotated)) return
+    } else if (!wanted && enabled) await unregister(owner,current)
+    else return {allowed,changed:false}
+    return {allowed,changed:true}
+  })
 }

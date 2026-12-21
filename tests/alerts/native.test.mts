@@ -13,48 +13,71 @@ const source = ts.transpileModule(readFileSync(new URL('../../src/alerts/native.
 type State = {
   physical?: boolean; version?: number; firebase?: boolean; hasProject?: boolean; denied?: boolean
   channelDisabled?: boolean; provisional?: boolean; loseFocus?: boolean; differentUser?: boolean
+  initial?:boolean; allow?:boolean; channel?:boolean; stored?:string; choice?:string; registered?:boolean
+  failToken?:boolean; tokenReady?:Promise<void>; signedOut?:boolean; loseAfterChannel?:boolean
 }
 function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
   const events: string[] = []
   let active = true
   const owner = '22222222-2222-4222-8222-222222222222'
-  const granted = () => !state.denied && !state.provisional
+  const granted = () => !state.initial && !state.denied && !state.provisional
   const notifications = {
     AndroidImportance:{ NONE:0,HIGH:4 }, AndroidNotificationVisibility:{ PRIVATE:0 },
-    IosAuthorizationStatus:{ PROVISIONAL:3 },
-    async setNotificationChannelAsync() { events.push('channel') },
+    IosAuthorizationStatus:{ NOT_DETERMINED:0,PROVISIONAL:3 },
+    async setNotificationChannelAsync() {
+      state.channel=true
+      if (state.loseAfterChannel) active=false
+      events.push('channel')
+    },
     async getNotificationChannelAsync() {
       events.push('check channel')
-      return { importance:state.channelDisabled ? 0 : 4 }
+      return state.channel ? { importance:state.channelDisabled ? 0 : 4 } : null
     },
     async getPermissionsAsync() {
       events.push('permission')
       if (state.loseFocus) active=false
-      return { granted:granted(), canAskAgain:true, ios: system==='ios' ? { status:state.provisional ? 3 : 2 } : undefined }
+      return { granted:granted(), canAskAgain:true,
+        status:granted()?'granted':system==='ios' && state.initial?'undetermined':'denied',
+        ios:system==='ios'?{status:state.initial?0:state.provisional?3:state.denied?1:2}:undefined }
     },
     async requestPermissionsAsync(options: unknown) {
       if (system==='ios') assert.deepEqual(JSON.parse(JSON.stringify(options)),{
         ios:{ allowAlert:true, allowSound:true, allowBadge:false },
       })
       events.push('request')
+      state.initial=false
+      state.denied=!state.allow
+      return {granted:granted()}
     },
     async getExpoPushTokenAsync() {
       events.push('token')
+      await state.tokenReady
+      if (state.failToken) throw Error('NETWORK')
       return { data:'ExpoPushToken[synthetic_sample]' }
     },
+    async dismissAllNotificationsAsync(){events.push('dismiss')},
+    clearLastNotificationResponse(){events.push('clear')},
+    async setAutoServerRegistrationEnabledAsync(enabled:boolean){assert.equal(enabled,false);events.push('stop')},
   }
   const mock = {
     build:{ target, androidPush:state.firebase!==false, eas:state.hasProject===false ? undefined : { projectId:owner } },
-    vault:{ getItem:async ()=>'0'.repeat(64) },
+    vault:{
+      async getItem(key:string){return (key.includes('.choice.')?state.choice:state.stored)??null},
+      async setItem(key:string,value:string){if(key.includes('.choice.'))state.choice=value;else state.stored=value},
+    },
     backend: () => ({
-      auth:{ getSession:async () => ({data:{session:{user:{id:state.differentUser ? 'another' : owner}}}}) },
-      rpc:() => ({ setHeader: async () => { events.push('register'); return { data:{ id:owner } } } }),
+      auth:{ getSession:async () => ({data:{session:state.signedOut?null:{user:{id:state.differentUser ? 'another' : owner}}}}) },
+      rpc:(_:string,{op}:{op:string}) => ({ setHeader: async () => {
+        state.registered=op==='alerts.register'
+        events.push(op.slice(7))
+        return { data:{ id:owner } }
+      } }),
     }),
   }
   const modules: Record<string,unknown> = {
     'react-native':{ Platform:{ OS:system,Version:state.version ?? 36 } },
     'expo-device':{ isDevice:state.physical!==false },
-    'expo-crypto':{ randomUUID:()=>owner },
+    'expo-crypto':{ randomUUID:()=>owner,getRandomBytesAsync:async()=>new Uint8Array(32) },
     'expo-notifications':notifications,
     '@/data/client':mock,
     '@/data/rpc':{ Failure:Error },
@@ -63,7 +86,9 @@ function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
   const native = {} as typeof import('../../src/alerts/native.ts')
   runInNewContext(source,{ exports:native, require(name: string) { assert.ok(name in modules); return modules[name] } },
     { timeout:2000 })
-  return { ...native, events, owner, active:()=>active }
+  return { ...native, events, owner, active:()=>active, show:()=>{active=true},
+    sync:(previous?:boolean,token?:{type:'android'|'ios';data:string})=>native.syncDevice(owner,()=>active,()=>previous,
+      async()=>{events.push('device');return !!state.registered},token) }
 }
 
 test('the installed OS, target, physical device and provisioned transport all agree', () => {
@@ -79,27 +104,28 @@ test('the installed OS, target, physical device and provisioned transport all ag
   assert.equal(device('ios','play').supportsPush,false)
 })
 
-test('Apple delivery never touches Android channels, a denied or provisional prompt stays private', async () => {
+test('Apple delivery never touches Android channels and token registration cannot prompt', async () => {
   const ios = device('ios','appstore')
   assert.equal(await ios.register(ios.owner,ios.active),true)
-  assert.deepEqual(ios.events,['permission','permission','token','register'])
+  assert.deepEqual(ios.events,['permission','token','register'])
   const provisional = device('ios','staging',{provisional:true})
   assert.equal(await provisional.register(provisional.owner,provisional.active),true)
   assert.ok(!provisional.events.includes('request'))
   const denied = device('ios','staging',{denied:true})
   assert.equal(await denied.register(denied.owner,denied.active),false)
-  assert.deepEqual(denied.events,['permission','request','permission'])
+  assert.deepEqual(denied.events,['permission'])
 })
 
 test('Android uses activity on API 26 or later and respects a disabled channel', async () => {
   const latest = device('android','play')
   assert.equal(await latest.register(latest.owner,latest.active),true)
-  assert.deepEqual(latest.events,['channel','permission','permission','check channel','token','register'])
+  assert.deepEqual(latest.events,['check channel','channel','permission','check channel','token','register'])
   const legacy = device('android','staging',{version:24})
   assert.equal(await legacy.register(legacy.owner,legacy.active),true)
-  assert.deepEqual(legacy.events,['permission','permission','token','register'])
-  const off = device('android','play',{channelDisabled:true})
+  assert.deepEqual(legacy.events,['permission','token','register'])
+  const off = device('android','play',{channel:true,channelDisabled:true})
   assert.equal(await off.register(off.owner,off.active),false)
+  assert.ok(!off.events.includes('channel'))
   assert.ok(!off.events.includes('token'))
 })
 
@@ -109,8 +135,127 @@ test('a stale screen or a changed session does not bind the wrong account',async
   assert.deepEqual(hidden.events,['permission'])
   const changed = device('ios','appstore',{differentUser:true})
   await assert.rejects(changed.register(changed.owner,changed.active),/SESSION_EXPIRED/)
+  assert.ok(!changed.events.includes('token'))
   assert.ok(!changed.events.includes('register'))
   const rotated = device('ios','appstore')
   assert.equal(await rotated.register(rotated.owner,rotated.active,{ type:'android',data:'fixture' }),false)
   assert.deepEqual(rotated.events,[])
+})
+
+for (const os of ['android','ios'] as const) {
+  test(os+' asks once before login and binds once on a supported authenticated session',async()=>{
+    const state:State={initial:true,allow:true,signedOut:true}
+    const app=device(os,'staging',state)
+    await Promise.all([app.firstPermission(app.active),app.firstPermission(app.active)])
+    assert.equal(app.events.filter(e=>e==='request').length,1)
+    if (os==='android') assert.ok(app.events.indexOf('channel')<app.events.indexOf('request'))
+    assert.ok(!app.events.includes('token') && !app.events.includes('register'))
+    state.signedOut=false
+    assert.equal((await app.sync())?.changed,true)
+    assert.equal(state.registered,true)
+    const before=app.events.length
+    assert.equal((await app.sync(true))?.changed,false)
+    assert.ok(app.events.slice(before).every(e=>e==='permission'||e==='check channel'))
+    const returning=device(os,'staging',state)
+    await returning.firstPermission(returning.active)
+    await returning.sync()
+    assert.deepEqual(returning.events.filter(e=>['request','token','register'].includes(e)),[])
+    assert.equal((await returning.sync(true,{type:os,data:'mock-rotation'}))?.changed,true)
+    assert.equal(returning.events.filter(e=>e==='register').length,1)
+  })
+
+  test(os+' denial survives restart, system settings restore delivery, a manual off survives both',async()=>{
+    const state:State={initial:true}
+    const app=device(os,'staging',state)
+    await app.firstPermission(app.active)
+    assert.equal((await app.sync())?.allowed,false)
+    assert.equal(app.events.filter(e=>e==='request').length,1)
+    assert.ok(!app.events.includes('device'))
+    const restart=device(os,'staging',state)
+    await restart.firstPermission(restart.active)
+    assert.equal((await restart.sync())?.allowed,false)
+    assert.ok(!restart.events.includes('request'))
+    state.denied=false
+    await restart.sync(false)
+    assert.equal(state.registered,true)
+    state.denied=true
+    await restart.sync(true)
+    assert.equal(state.registered,false)
+    assert.equal(state.choice,'auto')
+    state.denied=false
+    await restart.sync(false)
+    assert.equal(state.registered,true)
+    await restart.chooseDevice(restart.owner,restart.active,false)
+    assert.equal(state.choice,'off')
+    const next=device(os,'staging',state)
+    await next.firstPermission(next.active)
+    await next.sync()
+    await next.sync(true,{type:os,data:'rotated'})
+    assert.equal(state.registered,false)
+    assert.ok(!next.events.includes('request') && !next.events.includes('token'))
+    await next.chooseDevice(next.owner,next.active,true)
+    assert.equal(state.registered,true)
+    assert.equal(state.choice,'auto')
+  })
+}
+
+test('a native prompt does not need an Expo project and never enrolls an unconfigured device',async()=>{
+  const app=device('android','staging',{initial:true,allow:true,hasProject:false,firebase:false})
+  await app.firstPermission(app.active)
+  assert.equal(app.events.filter(e=>e==='request').length,1)
+  await app.sync()
+  assert.ok(!app.events.includes('device') && !app.events.includes('token'))
+})
+
+test('respect old opt-outs, system revocations, provisional access, and Android before API 33',async()=>{
+  const old:State={stored:'0'.repeat(64),channel:true}
+  const previous=device('android','staging',old)
+  await previous.firstPermission(previous.active)
+  await previous.sync()
+  assert.equal(old.choice,'off')
+  assert.ok(!previous.events.includes('request') && !previous.events.includes('register'))
+  const current:State={stored:'0'.repeat(64),channel:true,registered:true}
+  const active=device('android','staging',current)
+  await active.firstPermission(active.active)
+  await active.sync()
+  assert.equal(current.choice,'auto')
+  assert.ok(!active.events.includes('request') && !active.events.includes('register'))
+  for (const app of [device('ios','staging',{denied:true}),device('ios','staging',{provisional:true}),
+    device('android','staging',{denied:true,channel:true}),device('android','staging',{initial:true,version:32})]) {
+    await app.firstPermission(app.active)
+    assert.ok(!app.events.includes('request'))
+  }
+})
+
+test('backgrounding before the prompt defers its first display and an offline attempt can recover',async()=>{
+  const state:State={initial:true,allow:true,loseAfterChannel:true}
+  const app=device('android','staging',state)
+  assert.equal(await app.firstPermission(app.active),false)
+  assert.ok(!app.events.includes('request'))
+  state.loseAfterChannel=false
+  app.show()
+  await app.firstPermission(app.active)
+  state.failToken=true
+  await assert.rejects(app.sync(),/NETWORK/)
+  assert.ok(!app.events.includes('register'))
+  state.failToken=false
+  await app.sync()
+  assert.equal(app.events.filter(e=>e==='request').length,1)
+  assert.equal(app.events.filter(e=>e==='register').length,1)
+})
+
+test('logout while a token is in flight stops rotation and never registers another session',async()=>{
+  let resume!:()=>void
+  const state:State={choice:'auto',channel:true,tokenReady:new Promise(r=>{resume=r})}
+  const app=device('android','staging',state)
+  const pending=app.sync()
+  for (let i=0;i<50 && !app.events.includes('token');i++) await Promise.resolve()
+  assert.ok(app.events.includes('token'))
+  state.signedOut=true
+  const stop=app.stopDeviceUpdates()
+  resume()
+  await assert.rejects(pending,/SESSION_EXPIRED/)
+  await stop
+  assert.equal(app.events.at(-1),'stop')
+  assert.ok(!app.events.includes('register'))
 })

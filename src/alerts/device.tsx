@@ -7,7 +7,7 @@ import { useRead } from '@/data/requests'
 import { useT } from '@/i18n'
 import { Button, Chip, LinkButton, Notice, T } from '@/ui/controls'
 import type { Preview } from '../../supabase/functions/_shared/alert-copy'
-import { localPermission, register, setPreview, supportsPush, unregister } from './native'
+import { chooseDevice, localPermission, setPreview, supportsPush } from './native'
 
 export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   const t = useT()
@@ -25,7 +25,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
     const epoch = ++visit.current
     if (!supportsPush) return
     const refresh = () => void localPermission().then(value => {
-      if (visit.current === epoch) setAllowed(value)
+      if (visit.current === epoch) { setAllowed(value);if (value) setDenied(false) }
     }).catch(() => { if (visit.current === epoch) setError(true) })
     refresh()
     const watch = AppState.addEventListener('change',next => { if (next === 'active') refresh() })
@@ -50,8 +50,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
     setDenied(false)
     try {
       if (preview) await setPreview(owner,preview)
-      else if (enabled) await unregister(owner)
-      else if (!await register(owner,active) && active()) setDenied(true)
+      else if (!await chooseDevice(owner,active,!enabled) && active()) setDenied(true)
       if (active()) {
         const permission = await localPermission()
         if (active()) setAllowed(permission)
@@ -67,7 +66,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   }
   return <View style={{ gap: 8 }}>
     <T tone="card">{t('Obaveštenja na ovom telefonu')}</T>
-    {(denied || (enabled && allowed === false)) && <>
+    {(denied || allowed === false) && <>
       <T tone="detail" muted>{t('Telefon ne dozvoljava obaveštenja.')}</T>
       <LinkButton label={t('Otvorite podešavanja telefona')} onPress={() => {
         void Linking.openSettings().catch(() => setError(true))
@@ -82,9 +81,9 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
           onPress={() => void update(key)} />)}
       </View>
     </>}
-    <Button label={device.isError ? t('Pokušajte ponovo') : enabled
+    {(device.isError || enabled || allowed !== false) && <Button label={device.isError ? t('Pokušajte ponovo') : enabled
       ? t('Isključite na ovom telefonu') : t('Uključite na ovom telefonu')}
       icon={BellIcon} variant={enabled ? 'secondary' : 'soft'} loading={busy || device.isLoading}
-      onPress={() => { if (device.isError) void device.refetch(); else void update() }} />
+      onPress={() => { if (device.isError) void device.refetch(); else void update() }} />}
   </View>
 }

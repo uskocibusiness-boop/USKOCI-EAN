@@ -8,9 +8,9 @@ import { StatusBar } from 'expo-status-bar'
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query'
 import NetInfo from '@react-native-community/netinfo'
 import type { Session } from '@supabase/supabase-js'
-import { Intro } from '@/entry/intro'
+import { Intro, useIntroReady } from '@/entry/intro'
 import { useGuideOrigin } from '@/entry/guide-origin'
-import { useAlertRuntime } from '@/alerts/runtime'
+import { useAlertRuntime, useNotificationEntry } from '@/alerts/runtime'
 import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { Access } from '@/auth/access'
@@ -35,14 +35,23 @@ function Cache({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>
 }
 
-function Routes() {
-  useAlertRuntime()
+function Routes({ permissionReady }: { permissionReady:boolean }) {
+  useAlertRuntime(permissionReady)
   useMailLanguage()
   const reduced = useReducedMotion()
   return <Stack screenOptions={{ headerShown: false, animation: reduced ? 'none' : 'ios_from_right',
     contentStyle: { backgroundColor: color.paper }, gestureEnabled: true }}>
     <Stack.Screen name="nova" options={{ animation:reduced?'none':'fade_from_bottom', animationDuration:210 }}/>
   </Stack>
+}
+
+function AccessFlow({session}:{session: Session | null}) {
+  const permissionReady = useNotificationEntry(useIntroReady())
+  return <Cache key={session?.user.id ?? 'signed-out'}>
+    {session ? <AccountGate session={session}>
+      <Routes permissionReady={permissionReady} />
+    </AccountGate> : <Access />}
+  </Cache>
 }
 
 function Application() {
@@ -77,12 +86,7 @@ function Application() {
   }, [])
   return <Intro skip={reduced || !configured} account={session?.user.id ?? null} loaded={session !== undefined}>
     {!configured ? <Screen><Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} /></Screen> :
-      session === undefined ? <Loading full /> :
-      <Cache key={session?.user.id ?? 'signed-out'}>
-        {session ? <AccountGate session={session}>
-          <Routes />
-        </AccountGate> : <Access />}
-      </Cache>}
+      session === undefined ? <Loading full /> : <AccessFlow session={session} />}
   </Intro>
 }
 

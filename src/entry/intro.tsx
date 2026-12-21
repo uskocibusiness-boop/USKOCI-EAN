@@ -12,7 +12,9 @@ import { INTRO_COVER_END, introCoverOpacity, type IntroName, type IntroRect } fr
 import { introAccountInterrupted, introDestination, introOrdinaryLaunch } from './launch-policy';
 
 const WelcomeLogoContext = createContext<(rect: IntroRect | null) => void>(() => {});
+const EntryReadyContext = createContext(false);
 export const useLogoTarget = () => useContext(WelcomeLogoContext);
+export const useIntroReady = () => useContext(EntryReadyContext);
 // One cosmetic intro per JS cold start, not per account or foreground event.
 let consumed = false;
 const PROBE_LIMIT = 1200;
@@ -122,7 +124,9 @@ export function Intro({ children, skip, account, loaded }: Props) {
       });
     }}>
       <View style={styles.content} pointerEvents={covered ? 'none' : 'auto'}
-        accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>{children}</View>
+        accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
+        <EntryReadyContext.Provider value={done && hasLayout && loaded}>{children}</EntryReadyContext.Provider>
+      </View>
       {covered ? <Animated.View testID="brand-intro" accessibilityViewIsModal style={[styles.cover, fade]}>
         {/* Mounted while probing (every layer is transparent at t=0) so the local art is decoded before the clock starts. */}
         {hasLayout ? <Artwork time={time} width={size.width} height={size.height} end={end} decoded={decoded} /> : null}
