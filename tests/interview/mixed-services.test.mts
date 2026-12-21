@@ -38,7 +38,7 @@ test('the provider chooses the novel parent and path, later snapshots rebind the
     assert.equal(proposed.parentId,anchor.id)
     assert.deepEqual(proposed.path,branch.path)
     const saved=await runInterview({...base,role,facts:draft.facts,catalog:future},async req=>{
-      assert.equal(treeOf(req).rows.length,370)
+      assert.equal(treeOf(req).rows.length,seedCatalog.nodes.length+1)
       const context=JSON.parse(req.contents[0]!.parts[0]!.text)
       assert.equal(context.known.services[0].ref,catalogRef(added))
       assert.equal(context.known.services[0].path,undefined)
@@ -52,7 +52,7 @@ test('the provider chooses the novel parent and path, later snapshots rebind the
 })
 
 test('a previously unknown service family may start at the root, with the exact model path',async()=>{
-  const path=[{kind:'GROUP',label:'Rad sa optičkim vlaknima'},{kind:'GROUP',label:'Svetleći motivi'},
+  const path=[{kind:'SERVICE',label:'Rad sa optičkim vlaknima'},{kind:'SERVICE',label:'Svetleći motivi'},
     {kind:'SERVICE',label:'Ugradnja svetlećih panela'}]
   const result=await respond({...task,services:[{ref:catalogRef(origin.rows[0]!),path,modes:site}]})
   assert.deepEqual(result.facts.services[0]?.path,path)
@@ -83,7 +83,7 @@ test('one conditional snapshot per turn survives out-of-order Edge calls and doe
       seen.add(choice.split('|')[0]!)
     }
     assert.equal(seen.size,current.count)
-    assert.equal(current.count,370)
+    assert.equal(current.count,seedCatalog.nodes.length+1)
     assert.equal(current.version,2)
   }
   assert.throws(()=>cache.bind(v2,{version:3,nodes:future.nodes.slice(1)}))
@@ -119,7 +119,7 @@ test('no guessed substitute for an unavailable ID, conflicting branch, unavailab
   for(const row of [
     {ref:'Nepoznata grana',modes:site},{ref:catalogRef(origin.rows[0]!),modes:site},{ref:-1,modes:site},{ref:9999,modes:site},{ref:0,modes:site},{ref:paint,modes:remote},
     {ref:paint,modes:[]},{ref:paint,capacity:'PRIVATE',modes:site},
-    {ref:paint,modes:site,ship:true},{...branch,parent},{...branch,ref:catalogRef(origin.rows[0]!)},{...branch,ref:0},
+    {ref:paint,modes:site,ship:true},{...branch,parent},{...branch,ref:catalogRef(origin.rows[0]!),path:[]},{...branch,ref:0},
     {...branch,ref:0,path:[]},{path:branch.path,modes:site},{...branch,path:[{kind:'SERVICE',label:'Izrada veb-sajtova'}]},
     {...branch,path:[{kind:'GROUP',label:'Nove veštine'}]},
     {...branch,path:[{kind:'SERVICE',label:'Broj 0601234567'}]},

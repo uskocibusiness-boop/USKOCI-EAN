@@ -101,7 +101,7 @@ test('a true oversize or an invalid token count cannot send images or spend a re
 })
 
 const history=Array.from({length:4},(_,i)=>[
-  {role:'user' as const,text:'Опис '+i+' '+('Соба и ходник. '.repeat(15)).trim()},
+  {role:'user' as const,text:'Опис '+i+' '+('Соба и ходник. '.repeat(48)).trim()},
   {role:'assistant' as const,text:'Питање '+i+' '+('Која боја? '.repeat(10)).trim()},
 ]).flat()
 const photos=Array.from({length:6},(_,i)=>({mimeType:'image/jpeg' as const,data:'image-'+i}))

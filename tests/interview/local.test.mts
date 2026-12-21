@@ -25,7 +25,7 @@ for(const role of ['NEED','WORKER'] as const) test(role+' no local shortcut for 
       const context=contextOf(input)
       assert.equal(context.text,text)
       assert.deepEqual(context.known.services,[])
-      assert.equal(treeOf(input).count,369)
+      assert.equal(treeOf(input).count,base.catalog!.nodes.length)
       return envelope({status:'ASK',reply})
     })
     assert.equal(result.reply,reply)

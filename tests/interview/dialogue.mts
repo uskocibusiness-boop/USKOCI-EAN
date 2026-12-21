@@ -18,7 +18,7 @@ export function envelope(data: unknown, finishReason = 'STOP', metadata: unknown
 export function treeOf(body: GeminiRequest) {
   const prefix = body.systemInstruction.parts[0]!.text
   return JSON.parse(prefix.slice(prefix.lastIndexOf('\n')+1)) as {
-    version:number,count:number,rows:[string,number|string|null,string,string][]
+    version:number,count:number,rows:[string,number|string|null,string][]
   }
 }
 

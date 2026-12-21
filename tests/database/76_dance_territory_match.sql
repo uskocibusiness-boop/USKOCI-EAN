@@ -94,7 +94,9 @@ begin
     and child<>other_child and private.service_matches(child,dance_parent,'ON_SITE')
     and not private.service_matches(dance_parent,child,'ON_SITE')
     and not private.service_matches(other_child,child,'ON_SITE')
-    and (select count(*)=2 from private.service_reach where requested=child)
+    and (select count(*)=4 and bool_and(offered in
+      (child,dance_parent,'a1300000-0000-4000-8000-000000000181','a1300000-0000-4000-8000-000000000145'))
+      from private.service_reach where requested=child)
     and (select count(*)=1 and bool_and(service_id=dance_parent) from private.offers where user_id=general)
     and (select version=version_before+2 from private.catalog_state where singleton),
     'no duplicate node or copied offers, the specialist does not inherit the parent or sibling');

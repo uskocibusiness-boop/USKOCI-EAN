@@ -7,7 +7,7 @@ import {
 import {
   indexCatalog, resolvePath,
 } from '../../supabase/functions/_shared/interview/catalog.ts'
-import { seedCatalog } from './seed.mts'
+import { original as initial, seedCatalog } from './seed.mts'
 import { key, validLabel } from '../../supabase/functions/_shared/interview/text.ts'
 
 const id = (num: number) => 'a1300000-0000-4000-8000-000000000' + String(num).padStart(3, '0')
@@ -25,15 +25,22 @@ test('SQL and the local snapshot use the same 369 IDs, aliases, labels, parents 
   assert.ok(seed)
   const rows: [number, number, string, string, string[]?][] = JSON.parse(seed[1]!)
   assert.equal(rows.length, 369)
-  const count = (kind: CatalogNode['kind']) => rows.filter(row => index.byId.get(id(row[0]))?.kind === kind).length
+  const count = (kind: CatalogNode['kind']) => rows.filter(row => initial.nodes.find(s=>s.id===id(row[0]))?.kind === kind).length
   assert.equal(count('ROOT'), 1)
   assert.equal(count('GROUP'), 45)
   assert.equal(count('SERVICE'), 323)
-  assert.equal(index.names.size, 827)
+  assert.equal(index.names.size, 830)
   for (const [number, parent, kind, name, aliases = []] of rows) {
-    const node = index.byId.get(id(number))
+    const node = initial.nodes.find(s=>s.id===id(number))
     assert.ok(node)
     assert.equal(node.parentId, parent ? id(parent) : null)
+    const kept=index.byId.get(node.id)
+    assert.equal(kept?.label,node.label)
+    assert.equal(kept?.kind,number===1?'ROOT':'SERVICE')
+    if (node.kind==='SERVICE') {
+      assert.deepEqual(kept?.modes,node.modes)
+      assert.equal(kept?.exchange,node.exchange)
+    }
     assert.equal(node.label, name)
     assert.equal(node.exchange, exchange.has(node.id), name)
     assert.equal(node.kind, kind === '*' ? 'ROOT' : kind === 'G' ? 'GROUP' : 'SERVICE')
@@ -62,7 +69,7 @@ test('every requested service and mode matches exactly its eligible ancestors, e
       }
     }
   }
-  assert.equal(pairs, 392)
+  assert.equal(pairs, 462)
 })
 
 test('future descendants respect ancestor exclusions without hiding sibling services', () => {
@@ -71,7 +78,10 @@ test('future descendants respect ancestor exclusions without hiding sibling serv
   assert.ok(serviceMatches(future, added.id, id(4), 'ON_SITE'))
   assert.ok(serviceMatches(future, added.id, id(4), 'ON_SITE', [id(6)]))
   assert.equal(serviceMatches(future, added.id, id(4), 'ON_SITE', [id(5)]), false)
-  assert.equal(serviceMatches(future, added.id, id(3), 'ON_SITE'), false)
+  assert.ok(serviceMatches(future, added.id, id(3), 'ON_SITE'))
+  assert.ok(serviceMatches(future, added.id, id(2), 'ON_SITE'))
+  assert.equal(serviceMatches(future, added.id, id(1), 'ON_SITE'), false)
+  assert.equal(serviceMatches(future, added.id, id(2), 'ON_SITE',[id(3)]),false)
   assert.equal(serviceMatches(future, id(4), added.id, 'ON_SITE'), false)
 })
 
@@ -94,7 +104,7 @@ test('only the path specified by the provider can resolve by exact alias or intr
   assert.deepEqual(novel.path, [{ kind: 'SERVICE', label: 'Servis dronova' }])
   assert.equal(resolvePath(index, id(5), [{ kind: 'SERVICE', label: 'Krečenje plafona' }], ['REMOTE']), undefined)
   assert.equal(resolvePath(index, id(3), [{ kind: 'SERVICE', label: 'wall painting' }], ['ON_SITE']), undefined)
-  assert.equal(resolvePath(index, id(1), [{ kind: 'SERVICE', label: 'Nešto posebno' }], ['ON_SITE']), undefined)
+  assert.equal(resolvePath(index, id(1), [{kind:'SERVICE',label:'Istraživanje podzemnih voda'}], ['ON_SITE'])?.parentId,id(1))
   assert.equal(resolvePath(index, id(5), [{ kind: 'GROUP', label: 'Nova grupa' }], ['ON_SITE']), undefined)
   for (const label of ['Treba mi pomoć', 'Popravka oružja', 'Ponuda 500 RSD', 'https://example.org', 'Moj broj 0000000', 'Lična terapija']) {
     assert.equal(validLabel(label), false, label)

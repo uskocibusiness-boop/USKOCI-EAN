@@ -21,13 +21,13 @@ for (const role of ['NEED','WORKER'] as const) {
       assert.equal(JSON.stringify(prefix).includes('privatna istorija'),false)
       const tree=treeOf(request)
       assert.equal(tree.version,seedCatalog.version)
-      assert.equal(tree.count,369)
-      assert.equal(tree.rows.length,369)
+      assert.equal(tree.count,seedCatalog.nodes.length)
+      assert.equal(tree.rows.length,seedCatalog.nodes.length)
       const nodes = new Map(index.rows.map(node=>[catalogRef(node),node]))
-      for (const [choice,parent,kind,modes] of tree.rows) {
+      for (const [choice,parent,modes] of tree.rows) {
         const node = nodes.get(choice)!
         assert.equal(nodes.delete(choice),true)
-        assert.equal(node.kind[0],kind)
+        assert.equal(node.kind,parent===null?'ROOT':'SERVICE')
         assert.equal(parent,node.parentId==null ? null : catalogId(node.parentId))
         for (const m of node.modes) assert.ok(modes.includes(m[0]!))
       }

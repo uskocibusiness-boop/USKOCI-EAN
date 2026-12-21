@@ -378,7 +378,7 @@ function seedId(number: number): string {
   return 'a1300000-0000-4000-8000-000000000' + String(number).padStart(3, '0')
 }
 
-export const seedCatalog: Catalog = {
+export const original: Catalog = {
   version: 1,
   nodes: rows.map(([number, parent, kind, label, aliases = []]): CatalogNode => ({
     id: seedId(number),
@@ -390,4 +390,50 @@ export const seedCatalog: Catalog = {
     exchange: [72,74,89,92,93,193,194,195,196,230,307,308,309,310,311,312,313,314,
       316,317,318,319,320,340,341,342,373,374,379,329,330,331,332,333,334,335,336,337,338,343,344].includes(number),
   })),
+}
+
+// 20261221235001. Keep the original catalogue separate so the historical
+// import, preserved names, and explicit corrections can be checked independently.
+const corrections = new Map<number,number>([
+  [26,2],
+  [99,387],
+  [100,387],
+  [124,298],
+  [125,298],
+  [211,388],
+  [212,388],
+  [213,388],
+  [214,187],
+  [280,273],
+  [281,273],
+  [282,273],
+  [315,1],
+  [332,329],
+  [335,321],
+  [336,321],
+  [337,321],
+  [338,321],
+])
+const current = original.nodes.map(entry=>({
+  ...entry, parentId:corrections.has(Number(entry.id.slice(-3)))
+    ? seedId(corrections.get(Number(entry.id.slice(-3)))!) : entry.parentId,
+}))
+current.push(
+  {id:seedId(387),parentId:seedId(1),kind:'SERVICE',label:'Suzbijanje štetočina',modes:['ON_SITE'],exchange:false,aliases:[]},
+  {id:seedId(388),parentId:seedId(187),kind:'SERVICE',label:'Obrada i analiza podataka',modes:['REMOTE'],exchange:false,aliases:[]},
+  {id:seedId(389),parentId:seedId(1),kind:'SERVICE',label:'Štamparske usluge',modes:['ON_SITE'],exchange:true,aliases:[]},
+)
+function descendants(id:string): CatalogNode[] {
+  return current.filter(n=>n.parentId===id).flatMap(n=>n.kind==='GROUP'?descendants(n.id):[n])
+}
+export const seedCatalog: Catalog = {
+  version:1,
+  nodes:current.map((node):CatalogNode=>{
+    if (node.kind!=='GROUP') return node
+    const covered=descendants(node.id)
+    const local=covered.some(n=>n.modes.includes('ON_SITE'))
+    const online=covered.some(n=>!n.exchange && n.modes.includes('REMOTE'))
+    return {...node,kind:'SERVICE',exchange:covered.every(n=>n.exchange),
+      modes:online ? local ? ['ON_SITE','REMOTE'] : ['REMOTE'] : ['ON_SITE']}
+  }),
 }

@@ -12,7 +12,7 @@ import { seedCatalog } from './seed.mts'
 const index = indexCatalog(seedCatalog)
 const node = (label:string) => index.rows.find(row=>row.label===label)!
 const site = ['ON_SITE']
-const path = (...labels:string[]) => labels.map(label=>({kind:'SERVICE',label}))
+const path = (...labels:string[]) => labels.map(label=>({kind:'SERVICE' as const,label}))
 const proposal = (parent:string,...labels:string[]) =>
   serviceFromModel(index,base,{ref:ref(parent),path:path(...labels),modes:site})
 
@@ -80,16 +80,18 @@ test('a registered prefix binds at the deepest confirmed service and only the ne
   assert.throws(()=>proposal('Prevoz nameštaja','Sastavljanje ormara'))
 })
 
-test('one draft may share a new prefix but not attach it under different parents or change its kind',()=>{
+test('one draft may share a new prefix but not attach it under different parents, including a path retained by an earlier client',()=>{
   const first = proposal('Molerski radovi','Oslikavanje šablonom','Oslikavanje zidova šablonom')
   const next = proposal('Molerski radovi','Осликавање шаблоном','Oslikavanje plafona šablonom')
   const conflict = proposal('Sastavljanje nameštaja','Oslikavanje šablonom','Oslikavanje frontova šablonom')
-  const grouped = serviceFromModel(index,base,{ref:ref('Završni građevinski radovi'),modes:site,
-    path:[{kind:'GROUP',label:'Izrada reljefa'},...path('Izrada zidnih reljefa')]})
+  const grouped = {...proposal('Završni građevinski radovi','Izrada reljefa','Izrada zidnih reljefa'),
+    path:[{kind:'GROUP' as const,label:'Izrada reljefa'},...path('Izrada zidnih reljefa')]}
   const service = proposal('Završni građevinski radovi','Izrada reljefa','Izrada plafonskih reljefa')
   const before = structuredClone([first,next,conflict])
   validateServicePlans(index,[first,next])
-  for (const rows of [[first,conflict],[conflict,first],[grouped,service],[service,grouped]])
+  validateServicePlans(index,[grouped,service])
+  validateServicePlans(index,[service,grouped])
+  for (const rows of [[first,conflict],[conflict,first]])
     assert.throws(()=>validateServicePlans(index,rows),/SERVICE_BRANCH_CONFLICT/)
   assert.throws(()=>validateServicePlans(index,[first,first]),/DUPLICATE_SERVICE/)
   assert.deepEqual([first,next,conflict],before)
@@ -135,7 +137,7 @@ test('a proposed workshop descendant keeps the handoff restriction of its parent
   assert.throws(()=>validateServicePlans(index,[{...remote,handoff:{required:true}}]),/INVALID_HANDOFF/)
   validateServicePlans(index,[{...remote,handoff:{required:true,shippingCountries:['RS']}}])
   const proposal = {ref:catalogRef(workshop),path:remote.path,modes:['REMOTE']}
-  for(const exchangeCity of ['A','Novi Sad 2','Pančevo/Beograd','N'.repeat(97)]) {
+  for(const exchangeCity of ['A','Novi Sad 2','Pančevo/Beograd','redacted','[REDACTED]','N'.repeat(97)]) {
     assert.throws(()=>serviceFromModel(index,base,{...proposal,exchangeCity}),/INVALID_MODEL_RESPONSE/)
   }
   const valid = serviceFromModel(index,base,{...proposal,exchangeCity:'Novi Sad'})
@@ -177,10 +179,13 @@ test('exclusions accumulate, remain atomic on invalid input, and require a reset
   mergeWorkerExclusions(index,facts,[ref(other.label),ref(other.label)],false)
   assert.deepEqual(facts.excludedServiceIds,[excluded.id,other.id])
   const original = structuredClone(facts)
-  for (const refs of [[ref(other.label),-1],[ref('Završni građevinski radovi')],null,'x']) {
+  for (const refs of [[ref(other.label),-1],[ref('USKOČI')],null,'x']) {
     assert.throws(()=>mergeWorkerExclusions(index,facts,refs,true))
     assert.deepEqual(facts,original)
   }
+  const conflicting=structuredClone(facts)
+  mergeWorkerExclusions(index,conflicting,[ref('Završni građevinski radovi')],true)
+  assert.throws(()=>checkWorkerExclusions(index,conflicting))
   checkWorkerExclusions(index,facts)
   assert.equal(serviceMatches(seedCatalog,excluded.id,broad.id,'ON_SITE',facts.excludedServiceIds),false)
   facts.services.push({id:excluded.id,label:excluded.label,modes:['ON_SITE'],capacity:'PRIVATE'})
@@ -253,5 +258,25 @@ test('semantic selection uses a registered name and never a different valid row 
   assert.notEqual(furniture.id,clothes.id)
   for(const mixed of [catalogId(furniture.id)+'|'+clothes.label,catalogId(clothes.id)+'|'+furniture.label]){
     assert.throws(()=>select(mixed),{section:'serviceRef'})
+  }
+})
+
+test('a new profession may start at the root and every existing service binds by ID without giving a position',()=>{
+  const root=index.rows.find(n=>n.kind==='ROOT')!
+  const first={ref:catalogRef(root),path:[{label:'Hidroakustička merenja'}],modes:site}
+  const proposed=serviceFromModel(index,base,first)
+  assert.equal(proposed.parentId,root.id)
+  assert.deepEqual(proposed.path,path('Hidroakustička merenja'))
+  assert.throws(()=>serviceFromModel(index,base,{ref:first.ref,modes:site}))
+  assert.throws(()=>serviceFromModel(index,base,{...first,path:[{...first.path[0],kind:'GROUP'}]}))
+  for(const n of index.rows) {
+    if(n.kind==='ROOT') continue
+    const ref=catalogRef(n)
+    const direct=serviceFromModel(index,base,{ref,modes:[n.modes[0]]})
+    assert.equal(direct.id,n.id)
+    assert.equal(direct.path,undefined)
+    assert.deepEqual(serviceFromModel(index,base,{
+      ref:catalogRef(index.byId.get(n.parentId!)!),modes:[n.modes[0]],path:[{label:n.label}],
+    }),direct)
   }
 })

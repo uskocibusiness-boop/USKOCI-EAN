@@ -39,7 +39,7 @@ export function indexCatalog(catalog: Catalog): Index {
   const refs = new Map<string,number>()
   let roots = 0
   for (const [n,node] of rows.entries()) {
-    if (!node.id || byId.has(node.id) || !node.label || !['ROOT','GROUP','SERVICE'].includes(node.kind)
+    if (!node.id || byId.has(node.id) || !node.label || !['ROOT','SERVICE'].includes(node.kind)
       || !Array.isArray(node.modes) || node.modes.some(m=>m!=='ON_SITE' && m!=='REMOTE')
       || (node.kind === 'SERVICE') !== !!node.modes.length) throw Error('INVALID_CATALOG_NODE')
     if (node.kind === 'ROOT') roots++
@@ -57,10 +57,9 @@ export function indexCatalog(catalog: Catalog): Index {
   const data = rows.map(node=>{
     const parent = node.parentId == null ? null : refs.get(node.parentId)
     if (parent === undefined || !lineage(index,node).length) throw Error('INCOMPLETE_CATALOG')
-    const kind = node.kind === 'ROOT' ? 'R' : node.kind === 'GROUP' ? 'G' : 'S'
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
-    return [catalogRef(node),node.parentId==null ? null : catalogId(node.parentId),kind,flags]
+    return [catalogRef(node),node.parentId==null ? null : catalogId(node.parentId),flags]
   })
   // A newly approved service has a random UUID. Show the model each parent
   // alongside its descendants, even when a new UUID sorts before the root.
@@ -128,7 +127,7 @@ type Branch = Pick<CatalogNode,'kind'|'modes'|'exchange'|'discovered'>
 // beneath it. Only the former may acquire a mode from its own parent.
 function mayExpand(node: Branch, parent: Branch | undefined, modes: Mode[], carrying: boolean) {
   return (node.exchange && carrying && node.modes.includes('ON_SITE'))
-    || (node.discovered && parent && (parent.kind === 'GROUP' || modes.every(m=>parent.modes.includes(m))))
+    || (node.discovered && parent && (parent.kind === 'ROOT' || modes.every(m=>parent.modes.includes(m))))
 }
 
 export function availableModes(index: Index, node: CatalogNode): Mode[] {
@@ -145,24 +144,21 @@ export function resolvePath(
   const anchor = index.byId.get(parentId)
   if (!anchor) return
   let parent = anchor
-  let parentKind = anchor.kind
   const seen = new Set<string>()
   const tail: NonNullable<ServicePlan['path']> = []
   for (const step of path) {
     const label = key(step.label)
-    if (seen.has(label) || !['GROUP', 'SERVICE'].includes(step.kind)
-      || (parentKind === 'ROOT' && step.kind !== 'GROUP')
-      || (parentKind === 'SERVICE' && step.kind !== 'SERVICE')) return
+    // Only persisted, pre-upgrade paths use GROUP for intermediate names.
+    if (seen.has(label) || !['GROUP','SERVICE'].includes(step.kind)) return
     seen.add(label)
     const match = index.names.get(label)
     if (match) {
-      if (tail.length || match.kind !== step.kind || match.parentId !== parent.id) return
+      if (tail.length || match.kind !== 'SERVICE' || match.parentId !== parent.id) return
       parent = match
     } else {
       if (!validLabel(step.label)) return
-      tail.push({ kind: step.kind, label: step.label })
+      tail.push({ kind:'SERVICE', label:step.label })
     }
-    parentKind = step.kind
   }
   if (parent.kind === 'SERVICE' && modes.some(mode => !availableModes(index, parent).includes(mode))) return
   if (!tail.length) return { id: parent.id, label: parent.label, modes }
@@ -203,25 +199,23 @@ export function validateServicePlans(index: Index, plans: readonly ServicePlan[]
       if (plan.path || plan.parentId || index.names.get(key(plan.label))?.id !== plan.id) throw Error('UNKNOWN_SERVICE')
       node = existing(plan.id)
     } else {
-      if (!plan.parentId || !plan.path?.length || plan.path.length > 8
+      if (!plan.parentId || !plan.path?.length || plan.path.length > 8 || plan.path.at(-1)?.kind !== 'SERVICE'
         || key(plan.path.at(-1)!.label) !== key(plan.label)) throw Error('INVALID_SERVICE_PATH')
       node = existing(plan.parentId)
       for (const step of plan.path) {
+        if (step.kind !== 'SERVICE' && step.kind !== 'GROUP') throw Error('INVALID_SERVICE_BRANCH')
         const name = key(step.label)
         const current = index.names.get(name)
         const prior = current ? existing(current.id) : proposed.get(name)
         if (prior) {
-          if (prior.parent !== node || prior.kind !== step.kind) throw Error('SERVICE_BRANCH_CONFLICT')
+          if (prior.parent !== node || prior.kind !== 'SERVICE') throw Error('SERVICE_BRANCH_CONFLICT')
           node = prior
           continue
         }
-        if ((step.kind !== 'GROUP' && step.kind !== 'SERVICE') || !validLabel(step.label)
-          || (node.kind === 'ROOT' && step.kind !== 'GROUP')
-          || (node.kind === 'SERVICE' && step.kind !== 'SERVICE')) throw Error('INVALID_SERVICE_BRANCH')
+        if (!validLabel(step.label)) throw Error('INVALID_SERVICE_BRANCH')
         if (node.kind === 'SERVICE' && !modes.every(m=>node.modes.includes(m))
           && !(node.exchange && carrying)) throw Error('INVALID_BRANCH_MODES')
-        node = {parent:node,kind:step.kind,discovered:true,modes:step.kind === 'SERVICE' ? modes : [],
-          exchange:step.kind === 'SERVICE' && (!!node.exchange || carrying)}
+        node = {parent:node,kind:'SERVICE',discovered:true,modes,exchange:!!node.exchange || carrying}
         proposed.set(name,node)
       }
     }

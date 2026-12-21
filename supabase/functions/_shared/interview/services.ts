@@ -39,7 +39,7 @@ export function checkedReference(index: Index, ref: unknown) {
 }
 
 export function cleanPlace(input: unknown) {
-  requireValue(clean(input,120) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input),'places')
+  requireValue(clean(input,120) && !/\bredacted\b/i.test(input) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input),'places')
   return input.trim()
 }
 
@@ -74,9 +74,9 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'servicePath')
     const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
       fields(item,['kind','label'])
-      requireValue(item.kind==='SERVICE' || item.kind==='GROUP','serviceKind')
+      requireValue(item.kind===undefined || item.kind==='SERVICE','serviceKind')
       requireValue(pathLabel(index,item.label),'serviceLabel')
-      return {kind:item.kind,label:item.label}
+      return {kind:'SERVICE',label:item.label}
     })
     const bound = resolvePath(index,node.id,path,modes as Mode[])
     requireValue(bound,'servicePath')

@@ -143,19 +143,20 @@ test('review diagnostics distinguish the model stage from a rejected commit with
   }
 })
 
-test('a group can anchor a child, never substitute for a skill, in either role',()=>{
+test('a broad skill supports same and child, and the root only anchors a new branch',()=>{
   const group=live.byId.get(dance.parentId!)!
   const root=updated.nodes.find(n=>n.kind==='ROOT')!
-  assert.equal(group.kind,'GROUP')
+  assert.equal(group.kind,'SERVICE')
   for (const role of ['NEED','WORKER'] as const) {
     const skill={...plan('Poduka iz pokreta'),parentId:group.id,...(role==='WORKER'&&{capacity:'PRIVATE' as const})}
     const old={...review,role,services:[skill]}
     assert.deepEqual(reviewServices(live,old,single('CHILD',catalogRef(group))),[{...skill,proposedAt:live.version}])
-    assert.throws(()=>reviewServices(live,old,single('SAME',catalogRef(group))))
-    assert.throws(()=>reviewServices(live,old,single('CHILD',catalogRef(root))))
+    assert.equal(reviewServices(live,old,single('SAME',catalogRef(group)))?.[0]?.id,group.id)
+    assert.throws(()=>reviewServices(live,old,single('SAME',catalogRef(root))))
+    assert.equal(reviewServices(live,old,single('CHILD',catalogRef(root)))?.[0]?.parentId,root.id)
     const path:NonNullable<ServicePlan['path']>=[{kind:'GROUP',label:'Nova grupa pokreta'},...skill.path!]
     const nested={...skill,path}
     assert.deepEqual(reviewServices(live,{...old,services:[nested]},single('CHILD',catalogRef(group))),
-      [{...nested,proposedAt:live.version}])
+      [{...nested,path:path.map(x=>({...x,kind:'SERVICE'})),proposedAt:live.version}])
   }
 })

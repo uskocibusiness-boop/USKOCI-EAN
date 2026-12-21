@@ -49,5 +49,7 @@ begin
      and (private.discover(broad,jsonb_build_object('ids',array[task,standard],'forMe',true))->>'total')::int=2,
      'same coverage on the map');
   update private.services set modes=modes where id=child;
-  perform pg_temp.expect((select count(*)=3 from private.service_reach where requested=child),'no duplicate after modes update');
+  perform pg_temp.expect((select count(*)=5 and bool_and(offered in
+    (child,skim,parent,'a1300000-0000-4000-8000-000000000003','a1300000-0000-4000-8000-000000000002'))
+    from private.service_reach where requested=child),'no duplicate after modes update');
 end $$;
