@@ -173,3 +173,17 @@ test('replacing a stop inside one town cannot reuse an earlier suggestion or los
     assert.equal(follow.facts.locationChange,undefined)
   }
 })
+
+test('Gemini supplies the next question when a confirmed pin is moved manually inside the same city',async()=>{
+  const first=await runInterview(input,async()=>envelope({...decision,lookup:[]}))
+  const ask='Da li treba popraviti i pukotine?'
+  const second=await runInterview({...input,locationAllowed:false,text:'Promenio bih adresu u istom gradu.',
+    requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
+    const schema=req.generationConfig.responseJsonSchema as any
+    assert.ok(schema.required.includes('afterMap') && schema.required.includes('missing'))
+    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',afterMap:ask})
+  })
+  assert.deepEqual(second.facts.afterMap,{turnId:'next',reply:ask})
+  const context=contextOf(modelRequest({...input,facts:second.facts,confirmedPlaces:1}).request)
+  assert.equal(context.lastQuestionAfterMap,ask)
+})

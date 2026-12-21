@@ -36,7 +36,9 @@ Deno.serve(async req => {
       'uskoci_interview_step', { ...session, step: phase, args: { requestId, draftId, ...extra } },
     )
     const known = cache.latest
+    const mapEnabled = role === 'NEED' && data.locationAllowed === true
     const started = await step<Turn>('begin', { version, role, text: text.trim(), catalogVersion: known?.version,
+      ...(mapEnabled ? { locationAllowed:true } : {}),
       ...(chatMediaIds.length ? {chatMediaIds} : {}), ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
     let result
@@ -54,7 +56,6 @@ Deno.serve(async req => {
       const images = files.length ? await loadTurnPhotos(files,{
         base,service:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',send:fetch,
       },req.signal) : []
-      const mapEnabled = role === 'NEED' && data.locationAllowed === true
       let searchSignal: AbortSignal | undefined
       result = await runInterview({
         requestId, locationAllowed:mapEnabled, offerAddress:role==='NEED' && data.offerAddress===true,
