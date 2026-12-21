@@ -89,11 +89,20 @@ export function serviceMatches(
     && chain.some(row => row.id === offered && row.modes.includes(mode))
 }
 
+type Branch = Pick<CatalogNode,'kind'|'modes'|'exchange'|'discovered'>
+
+// Expanding an existing service is different from placing a new service
+// beneath it. Only the former may acquire a mode from its own parent.
+function mayExpand(node: Branch, parent: Branch | undefined, modes: Mode[], carrying: boolean) {
+  return (node.exchange && carrying && node.modes.includes('ON_SITE'))
+    || (node.discovered && parent && (parent.kind === 'GROUP' || modes.every(m=>parent.modes.includes(m))))
+}
+
 export function availableModes(index: Index, node: CatalogNode): Mode[] {
-  if (node.exchange || (node.discovered && node.parentId && index.byId.get(node.parentId)?.kind === 'GROUP')) {
-    return ['ON_SITE', 'REMOTE']
-  }
-  return node.modes
+  if (node.kind !== 'SERVICE' || node.modes.length === 2) return node.modes
+  const extra = node.modes.includes('ON_SITE') ? 'REMOTE' : 'ON_SITE'
+  return mayExpand(node,index.byId.get(node.parentId ?? ''),[extra],extra === 'REMOTE')
+    ? ['ON_SITE','REMOTE'] : node.modes
 }
 
 export function resolvePath(
@@ -125,4 +134,75 @@ export function resolvePath(
   if (parent.kind === 'SERVICE' && modes.some(mode => !availableModes(index, parent).includes(mode))) return
   if (!tail.length) return { id: parent.id, label: parent.label, modes }
   return { id: null, parentId: parent.id, path: tail, label: tail.at(-1)!.label, modes }
+}
+
+type PlannedBranch = Branch & { parent?: PlannedBranch; offered?: Set<Mode> }
+
+/** Check the complete selection in acceptance order, as private.resolve_service
+ * would see it. A proposed prefix is shared by name across every row. No
+ * temporary service ID or change to the cached catalogue escapes this turn. */
+export function validateServicePlans(index: Index, plans: readonly ServicePlan[]): void {
+  const known = new Map<string,PlannedBranch>()
+  const proposed = new Map<string,PlannedBranch>()
+  function existing(id: string): PlannedBranch {
+    const cached = known.get(id)
+    if (cached) return cached
+    const node = index.byId.get(id)
+    if (!node) throw Error('UNKNOWN_SERVICE')
+    const copy: PlannedBranch = {
+      kind:node.kind, modes:node.modes, exchange:node.exchange, discovered:node.discovered,
+      parent:node.parentId ? existing(node.parentId) : undefined,
+    }
+    known.set(id,copy)
+    return copy
+  }
+
+  for (const plan of plans) {
+    const modes = plan.modes
+    const carrying = plan.handoff?.required === true
+    if (!modes.length || modes.length > 2 || modes.some(m=>m!=='ON_SITE' && m!=='REMOTE'))
+      throw Error('INVALID_SERVICE_MODES')
+    if ((plan.handoff && !modes.includes('REMOTE')) ||
+        (carrying && !plan.handoff?.shippingCountries?.length && !plan.handoff?.localExchange))
+      throw Error('INVALID_HANDOFF')
+    let node: PlannedBranch
+    if (plan.id != null) {
+      if (plan.path || plan.parentId || index.names.get(key(plan.label))?.id !== plan.id) throw Error('UNKNOWN_SERVICE')
+      node = existing(plan.id)
+    } else {
+      if (!plan.parentId || !plan.path?.length || plan.path.length > 8
+        || key(plan.path.at(-1)!.label) !== key(plan.label)) throw Error('INVALID_SERVICE_PATH')
+      node = existing(plan.parentId)
+      for (const step of plan.path) {
+        const name = key(step.label)
+        const current = index.names.get(name)
+        const prior = current ? existing(current.id) : proposed.get(name)
+        if (prior) {
+          if (prior.parent !== node || prior.kind !== step.kind) throw Error('SERVICE_BRANCH_CONFLICT')
+          node = prior
+          continue
+        }
+        if ((step.kind !== 'GROUP' && step.kind !== 'SERVICE') || !validLabel(step.label)
+          || (node.kind === 'ROOT' && step.kind !== 'GROUP')
+          || (node.kind === 'SERVICE' && step.kind !== 'SERVICE')) throw Error('INVALID_SERVICE_BRANCH')
+        if (node.kind === 'SERVICE' && !modes.every(m=>node.modes.includes(m))
+          && !(node.exchange && carrying)) throw Error('INVALID_BRANCH_MODES')
+        node = {parent:node,kind:step.kind,discovered:true,modes:step.kind === 'SERVICE' ? modes : [],
+          exchange:step.kind === 'SERVICE' && (!!node.exchange || carrying)}
+        proposed.set(name,node)
+      }
+    }
+    if (node.kind !== 'SERVICE') throw Error('INVALID_SERVICE_PATH')
+    if (node.exchange && modes.includes('REMOTE') && !carrying) throw Error('HANDOFF_REQUIRED')
+    if (!modes.every(m=>node.modes.includes(m))) {
+      if (!mayExpand(node,node.parent,modes,carrying)) throw Error('SERVICE_MODE_CONFLICT')
+      node.modes = ['ON_SITE','REMOTE']
+      node.exchange ||= carrying
+    }
+    node.offered ??= new Set()
+    for (const mode of modes) {
+      if (node.offered.has(mode)) throw Error('DUPLICATE_SERVICE')
+      node.offered.add(mode)
+    }
+  }
 }

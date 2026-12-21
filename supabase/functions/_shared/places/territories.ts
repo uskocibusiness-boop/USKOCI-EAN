@@ -1,6 +1,7 @@
 import { isMarketCode, languages, marketCodes, markets, type MarketCode } from '../region/markets.ts'
 import { marketName } from '../region/translation.ts'
 import { regions, rsBelgrade, rsCities, rsDistricts } from './administration.ts'
+import { neighborhoods } from './anchor.ts'
 import { sources } from './data.ts'
 import { names, searchKey } from './names.ts'
 import { rsSettlements } from './settlements.ts'
@@ -104,6 +105,9 @@ function buildIndex() {
       const entry = add(id,'RS','MUNICIPALITY',municipality + ' (područje)',parent,
         ['Opština ' + municipality,'Opštini ' + municipality,'Opštine ' + municipality,'Grad ' + municipality])
       term(municipalities,entry,municipality)
+      // A bare municipality such as Palilula needs its city to distinguish
+      // Beograd from Niš. Do not add this shortcut to the named place list.
+      if (municipality.endsWith(')')) term(municipalities,entry,municipality.replace(/ \([^()]+\)$/,''))
     }
     for (const record of packed.split('|')) {
       const code = Number(record.slice(0,6))
@@ -192,6 +196,18 @@ export function municipalityChoices(label: string, market: MarketCode): readonly
   return registry().municipalities.get(market + ':' + key) ?? []
 }
 
+// Most RS city administrations have a distinct parent of the same name.
+// For Beograd and Niš the city itself is the parent of the municipalities.
+// Keep administrative aliases out of plain locality/homonym matching.
+const administrativePrefix = /^(?:(?:gradska )?opstina|grad|city of|(?:city )?municipality of) /
+function administration(label: string, market: MarketCode): readonly Territory[] {
+  if (market !== 'RS') return municipalityChoices(label,market)
+  const key = searchKey(label).replace(administrativePrefix,'')
+  const direct = municipalityChoices(key,market)
+  if (direct.length) return direct
+  return territoryChoices(key,market).filter(t => t.id === belgrade || t.id === nis)
+}
+
 /** Uses the address fields of an already verified reverse-geocoding result.
  * Never look up an address on the network, guess the nearest municipality,
  * or promote an unverified country to a supported work market. */
@@ -217,24 +233,40 @@ export function resolveTerritory(market: MarketCode, address: Record<string,unkn
     const areas = territoryChoices(raw,market).filter(t => t.kind === 'REGION' || t.kind === 'DISTRICT')
     if (!narrow(areas)) return country
   }
+  const pending: (readonly Territory[])[] = []
   for (const field of ['municipality','city_district','borough','county']) {
     const raw = value(field)
-    if (raw && !narrow(municipalityChoices(raw,market))) return country
+    if (!raw) continue
+    const units = administration(raw,market)
+    if (units.length > 1) pending.push(units)
+    else if (!narrow(units)) return country
   }
   const finer = value('hamlet') || value('village') || value('town')
   if (finer) {
     const city = value('city')
-    if (city && !narrow(municipalityChoices(city,market))) return country
+    if (city && !narrow(administration(city,market))) return country
   }
   const locality = finer || value('city')
   if (locality) {
-    const found = territoryChoices(locality,market).filter(t => t.kind === 'PLACE' || t.kind === 'MUNICIPALITY')
+    const found = market === 'RS' && administrativePrefix.test(searchKey(locality))
+      ? administration(locality,market)
+      : territoryChoices(locality,market).filter(t => t.kind === 'PLACE' || t.kind === 'MUNICIPALITY')
     if (!narrow(found)) return country
   }
+  for (const units of pending) if (!narrow(units)) return country
   const suburb = value('suburb')
   if (suburb && (best === belgrade || best === nis || best === geonames(785842))) {
-    const parts = municipalityChoices(suburb,market).filter(t => t.parentId === best)
+    const parts = administration(suburb,market).filter(t => t.parentId === best)
     narrow(parts)
+  }
+  // "Grad Novi Sad" also covers Futog and other settlements. Only a
+  // verified urban locality label inside that municipality can narrow it
+  // to the city. A supplied village/town or an unknown suburb never does.
+  if (market === 'RS' && !finer && territoryById(best)?.kind === 'MUNICIPALITY') {
+    const labels = [suburb,value('neighbourhood'),value('quarter'),value('city_district')].map(searchKey)
+    const known = new Set(neighborhoods.filter(n => labels.includes(searchKey(n.label))
+      && territoryById(n.placeId)?.parentId === best).map(n=>n.placeId))
+    if (known.size === 1) return [...known][0]!
   }
   return best
 }

@@ -78,6 +78,55 @@ test('reverse matches only the verified market and the narrowest supported non-c
   assert.equal(match({road:'Novi Sad',postcode:'21000'}),'country:RS')
 })
 
+test('an administrative city name narrows only through its verified urban or settlement labels', () => {
+  const match = (address: Record<string,string>) => resolveTerritory('RS',{country_code:'rs',...address})
+  for (const city of ['Grad Novi Sad','Град Нови Сад','City of Novi Sad']) {
+    assert.equal(match({city}),municipality)
+    assert.equal(match({city,suburb:'Nepoznato naselje'}),municipality)
+    assert.equal(match({city,road:'Detelinara'}),municipality)
+    assert.equal(match({city,suburb:'Детелинара'}),newTown)
+    assert.equal(match({city,neighbourhood:'Liman IV'}),newTown)
+    assert.equal(match({city,quarter:'Jugovićevo'}),newTown)
+    assert.equal(match({city,town:'Futog',suburb:'Detelinara'}),futog)
+    assert.equal(match({city,village:'Bukovac'}),'rs:n:802760')
+    assert.equal(match({city,village:'Nepoznato naselje',suburb:'Detelinara'}),municipality)
+    assert.equal(match({city,municipality:'Subotica',suburb:'Detelinara'}),'country:RS')
+  }
+  assert.equal(match({city:'Grad nepoznat',suburb:'Detelinara'}),'country:RS')
+  assert.equal(match({city:'Beograd',suburb:'Detelinara'}),'gn:792680')
+  assert.equal(match({city:'Grad Beograd',state:'Vojvodina'}),'country:RS')
+  assert.equal(match({city:'Grad Beograd',suburb:'Vračar'}),'gn:784252')
+  assert.equal(match({city:'Град Београд',city_district:'Градска општина Нови Београд'}),'gn:787607')
+  assert.equal(match({city:'City of Belgrade',suburb:'Zemun'}),'gn:783920')
+  assert.equal(match({city:'Grad Beograd',municipality:'Palilula'}),'gn:865964')
+  assert.equal(match({city:'Град Ниш',municipality:'Градска општина Палилула'}),'rs:o:71323')
+  assert.equal(match({municipality:'Gradska opština Palilula'}),'country:RS')
+  assert.equal(match({city:'Grad nepoznat',municipality:'Palilula'}),'country:RS')
+})
+
+test('a named work area covers the resolved task territory, without a radius or a neighbouring market',()=>{
+  const covers = (label:string,address: Record<string,string>) => {
+    const target = resolveTerritory('RS',{country_code:'rs',...address})
+    const [territoryId] = bindCoverage('RS',[label]).territoryIds!
+    return !!target && territoryContains(territoryId!,target)
+  }
+  const urban = {city:'Grad Novi Sad',suburb:'Detelinara'}
+  const village = {city:'Grad Novi Sad',village:'Futog'}
+  const capital = {city:'Grad Beograd',suburb:'Vračar'}
+  assert.equal(covers('Novi Sad',urban),true)
+  assert.equal(covers('Novi Sad',village),false)
+  assert.equal(covers('Novi Sad',{city:'Grad Novi Sad'}),false)
+  assert.equal(covers('Vojvodina',urban),true)
+  assert.equal(covers('Vojvodina',village),true)
+  assert.equal(covers('Vojvodina',capital),false)
+  assert.equal(covers('Beograd',capital),true)
+  assert.equal(covers('Beograd',urban),false)
+  assert.equal(covers('Beograd',{municipality:'Palilula'}),false)
+  assert.equal(covers('Srbija',capital),true)
+  assert.equal(covers('Srbija',village),true)
+  assert.equal(covers('Srbija',{country_code:'hr',city:'Zagreb'}),false)
+})
+
 test('a complete selection is bound in order without an inferred radius or implied parent area', () => {
   assert.deepEqual(bindCoverage('RS',[]),{})
   assert.deepEqual(bindCoverage('RS',[],20),{})

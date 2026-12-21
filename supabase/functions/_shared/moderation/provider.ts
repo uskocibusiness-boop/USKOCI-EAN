@@ -20,6 +20,8 @@ export function responsePayload(response: unknown): Record<string, unknown> {
   if (!Array.isArray(response.candidates) || response.candidates.length !== 1) throw new Error('INVALID_CANDIDATES')
   const candidate: unknown = response.candidates[0]
   if (!isPlain(candidate)) throw new Error('INVALID_CANDIDATE')
+  if (Array.isArray(candidate.safetyRatings) && candidate.safetyRatings.some(r=>isPlain(r) && r.blocked===true))
+    return { decision:'REVIEW' }
   if (['SAFETY', 'BLOCKLIST', 'PROHIBITED_CONTENT', 'SPII'].includes(String(candidate.finishReason))) return { decision: 'REVIEW' }
   if (candidate.finishReason !== 'STOP' || !isPlain(candidate.content) || !Array.isArray(candidate.content.parts)) {
     throw new Error('INCOMPLETE_RESPONSE')

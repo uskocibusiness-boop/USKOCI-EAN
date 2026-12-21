@@ -41,7 +41,7 @@ test('the provider chooses the novel parent and path, later snapshots rebind the
       const context=JSON.parse(req.contents[0]!.parts[0]!.text)
       assert.equal(context.known.services[0].ref,0)
       assert.equal(context.known.services[0].path,undefined)
-      return envelope({reply:'Pogledajte sačuvane izmene.',status:'READY'})
+      return envelope({reply:'Pogledajte sačuvane izmene.',status:'READY',intent:role==='NEED'?'REQUEST':'OFFER'})
     })
     assert.equal(saved.facts.services[0]?.id,added.id)
     assert.equal(draft.facts.services[0]?.id,null)

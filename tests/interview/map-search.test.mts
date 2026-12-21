@@ -115,7 +115,8 @@ test('an oversized Cyrillic history sheds only oldest exchanges before a single 
     {role:'user' as const,text:'Порука '+i+' '+'Радови '.repeat(67)},
     {role:'assistant' as const,text:'Одговор '+i+' '+'Који радови? '.repeat(18)},
   ]).flat()
-  const facts = {services:[],description:'Велики сто и две столице. '.repeat(34)}
+  // A compact one-pass response schema now fits the earlier 34 repeats in full.
+  const facts = {services:[],description:'Велики сто и две столице. '.repeat(90)}
   const make = (h:typeof history)=>modelRequest({...input,text:current,facts,history:h}).request
   const short = make([])
   const request = make(history)

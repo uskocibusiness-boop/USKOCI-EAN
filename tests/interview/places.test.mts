@@ -22,9 +22,13 @@ test('every published city label has the same identity in named and physical cov
   }
 })
 
-test('only complete selected place names are bound, never instructions, case forms or map shortcuts', () => {
-  for (const label of ['Novom Sadu','u Novom Sadu','Ukloni Novi Sad','na Detelinari','Крушевцу','Савском венцу',
-    'KG','80 KG','Novi Sad do 25 km','Beograd, Novi Sad','Niš/Beograd','Novi Sad.','Srbija osim Beograda']) {
+test('a registered case form can identify a place, but instructions and picker shortcuts cannot', () => {
+  const forms = ['Novom Sadu','Крушевцу','Савском венцу']
+  const areas = ['Novi Sad','Kruševac','Savski venac']
+  assert.deepEqual(bindCoverage('RS',forms),{areas,territoryIds:['gn:3194360','gn:788975','gn:865958']})
+  assert.deepEqual(bindCoverage('RS',forms,12),{areas,radiusKm:12})
+  for (const label of ['u Novom Sadu','Ukloni Novi Sad','na Detelinari','Буковцу','Indija',
+    'KG','NS','BG','80 KG','Novi Sad do 25 km','Beograd, Novi Sad','Niš/Beograd','Novi Sad.','Srbija osim Beograda']) {
     for (const km of [undefined,12]) {
       assert.throws(() => bindCoverage('RS',[label],km),{message:'INVALID_COVERAGE'},label)
     }

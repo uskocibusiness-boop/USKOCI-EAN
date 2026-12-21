@@ -1,6 +1,8 @@
 import { neighborhoods } from '../places/anchor.ts'
 import { names, searchKey } from '../places/names.ts'
-import { territoryById, territoryChoices, type Territory } from '../places/territories.ts'
+import {
+  municipalityChoices, territoryById, territoryChoices, territoryContains, type Territory,
+} from '../places/territories.ts'
 import { isMarketCode, languages, type MarketCode } from '../region/markets.ts'
 import { marketName } from '../region/translation.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
@@ -14,11 +16,47 @@ function invalid(): never {
 // Preserve punctuation and nested municipality names. The comma form is the
 // same qualifier as the parenthesized one, for example Bukovac, Novi Sad.
 function nameKey(value: string): string {
-  return value.trim().replace(/[\p{L}\p{M}]+/gu,searchKey).replace(/ +/g,' ').replace(/^([^,]+), *([^,]+)$/u,'$1 ($2)')
+  return value.normalize('NFC').trim().replace(/[\p{L}\p{M}]+/gu,searchKey).replace(/ +/g,' ')
+    .replace(/^([^,]+?) *, *([^,]+)$/u,'$1 ($2)')
 }
 
-// Match one complete, published name. The search index also has grammatical
-// forms and abbreviations for the map picker. Those are not model decisions.
+// Alternate *labels* of a whole unit, not a parser for user messages. The
+// same registry owns all IDs, grammatical forms and parent relationships.
+const wholeLabels = new Map([
+  ['cela srbija','Srbija'],['citava srbija','Srbija'],['cela teritorija srbije','Srbija'],
+  ['cela vojvodina','Vojvodina'],['citava vojvodina','Vojvodina'],['cela teritorija vojvodine','Vojvodina'],
+  ['grad beograd','Beograd'],['grad nis','Niš'],
+])
+
+// Shortcuts are convenient in an interactive picker, but "KG" can also
+// be a unit, and the unaccented "Indija" can name a foreign country.
+function registeredWords(key: string) {
+  return /^[a-z]+(?: [a-z]+)*$/.test(key) && !/^(?:kg|ns|n?bgd?|indij[aei])$/.test(key)
+}
+
+function namedRS(key: string): readonly Territory[] {
+  if (!registeredWords(key)) return []
+  return territoryChoices(wholeLabels.get(key) ?? key,'RS')
+}
+
+// A qualifier narrows one explicitly selected locality. In particular,
+// "Novi Sad, Srbija" cannot authorize work throughout Serbia. Both sides
+// must be recognized, and no homonym may survive the parent check.
+function qualifiedRS(key: string): Territory | undefined {
+  const pair = /^([^()]+) \(([^()]+)\)$/.exec(key)
+  const parts = pair ? pair.slice(1) : key.split(',').map(s => s.trim())
+  if (parts.length < 2 || parts.length > 5 || !parts.every(registeredWords)) return
+  let possible = namedRS(parts[0]!)
+  for (const qualifier of parts.slice(1)) {
+    const parents = [...namedRS(qualifier),...municipalityChoices(qualifier,'RS')]
+    possible = possible.filter(place =>
+      parents.some(parent => parent.id !== place.id && territoryContains(parent.id,place.id)))
+  }
+  if (possible.length === 1) return possible[0]
+}
+
+// A canonical name takes precedence over a lookup hint for a similarly
+// named village. Otherwise only a unique, registered RS alias is eligible.
 function territory(label: string, market: MarketCode): Territory | undefined {
   if (typeof label !== 'string' || label.length > 160) return
   const key = nameKey(label)
@@ -30,6 +68,11 @@ function territory(label: string, market: MarketCode): Territory | undefined {
     return labels && Object.values(labels).some(name => key === nameKey(name))
   })
   if (matches.length === 1) return matches[0]
+  if (market === 'RS' && !matches.length) {
+    const alternatives = namedRS(key)
+    if (alternatives.length === 1) return alternatives[0]
+    return qualifiedRS(key)
+  }
 }
 
 const districts = new Map(neighborhoods.map(n => [nameKey(n.label),n.label]))

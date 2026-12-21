@@ -1,4 +1,5 @@
 import { privacyReason } from '../moderation/privacy.ts'
+import { fold } from '../moderation/normalize.ts'
 import { availableModes, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
@@ -21,6 +22,19 @@ export function cleanPlace(input: unknown) {
   return input.trim()
 }
 
+// Some official names contain words (e.g. "poslovno") that must not be
+// accepted in a new label. Permit only a registered spelling in that case.
+// resolvePath still enforces its exact parent and kind, and validates every
+// genuinely new step independently.
+function pathLabel(index: Index, value: unknown): value is string {
+  if (validLabel(value)) return true
+  if (!clean(value,96)) return false
+  const node = index.names.get(key(value))
+  if (!node) return false
+  const spelling = fold(value)
+  return [node.label,...node.aliases ?? []].some(name=>fold(name)===spelling)
+}
+
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {
   const work = input.role === 'WORKER'
   fields(raw,['ref','parent','path','modes','ship','exchangeCity',...(work?['capacity']:[])])
@@ -40,7 +54,7 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8)
     const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
       fields(item,['kind','label'])
-      requireValue((item.kind==='SERVICE' || item.kind==='GROUP') && validLabel(item.label))
+      requireValue((item.kind==='SERVICE' || item.kind==='GROUP') && pathLabel(index,item.label))
       return {kind:item.kind,label:item.label}
     })
     const bound = resolvePath(index,parent.id,path,modes as Mode[])
@@ -52,11 +66,18 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     value.capacity = raw.capacity
   }
   if ('ship' in raw) requireValue(typeof raw.ship==='boolean')
+  if ('exchangeCity' in raw) requireValue(typeof raw.exchangeCity==='string')
   if (raw.ship || raw.exchangeCity) {
     requireValue(modes.includes('REMOTE'))
+    // Match private.valid_service_exchange before a draft can become ready.
+    const city = raw.exchangeCity ? cleanPlace(raw.exchangeCity) : undefined
+    if (city) {
+      const length = [...city].length
+      requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city))
+    }
     value.handoff = { required:true,
       ...(raw.ship ? {shippingCountries:[input.market]} : {}),
-      ...(raw.exchangeCity ? {localExchange:{countryCode:input.market,city:cleanPlace(raw.exchangeCity)}} : {}),
+      ...(city ? {localExchange:{countryCode:input.market,city}} : {}),
     }
   }
   return value

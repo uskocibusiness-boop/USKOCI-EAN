@@ -33,13 +33,13 @@ export function ref(label:string) {
 }
 
 export const task = {
-  status:'READY', reply:'Pogledajte pripremljen zadatak.',
+  status:'READY', intent:'REQUEST', reply:'Pogledajte pripremljen zadatak.',
   services:[{ref:ref('Krečenje zidova'),modes:['ON_SITE']}],
   title:'Krečenje zidova',description:'Potrebno je okrečiti hodnik od 12 m².',
   time:{kind:'FLEXIBLE'},places:['Novi Sad'],people:1,payment:{mode:'MY_PRICE',minor:600000,basis:'TOTAL'},
 }
 export const job = {
-  status:'READY', reply:'Možete da pregledate svoj radni profil.',
+  status:'READY', intent:'OFFER', reply:'Možete da pregledate svoj radni profil.',
   services:[{ref:ref('Molerski radovi'),modes:['ON_SITE'],capacity:'PRIVATE'}],
   places:['Vojvodina'],bio:'Bavim se molerskim radovima.',
 }
@@ -50,7 +50,7 @@ export async function respond(patch: Record<string,unknown>, input: Partial<Inte
   let calls = 0
   const result = await runInterview({...base,...input},async () => {
     calls++
-    return envelope({status:'ASK',reply:'Šta biste želeli da izmenite?',...patch})
+    return envelope({intent:input.role==='WORKER'?'OFFER':'REQUEST',status:'ASK',reply:'Šta biste želeli da izmenite?',...patch})
   })
   assert.equal(calls,1)
   return result

@@ -1,0 +1,225 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { availableModes, indexCatalog, serviceMatches, validateServicePlans } from '../../supabase/functions/_shared/interview/catalog.ts'
+import { serviceFromModel } from '../../supabase/functions/_shared/interview/services.ts'
+import type { CatalogNode, InterviewFacts, ServicePlan } from '../../supabase/functions/_shared/interview/types.ts'
+import {
+  checkWorkerExclusions, mergeWorkerExclusions, mergeWorkerServices,
+} from '../../supabase/functions/_shared/interview/worker-changes.ts'
+import { base, job, ref, respond, task } from './dialogue.mts'
+import { seedCatalog } from './seed.mts'
+
+const index = indexCatalog(seedCatalog)
+const node = (label:string) => index.rows[ref(label)]!
+const site = ['ON_SITE']
+const path = (...labels:string[]) => labels.map(label=>({kind:'SERVICE',label}))
+const proposal = (parent:string,...labels:string[]) =>
+  serviceFromModel(index,base,{parent:ref(parent),path:path(...labels),modes:site})
+
+test('registered service names and aliases work only at their own parent, even when reserved in new labels',()=>{
+  for (const row of index.rows) {
+    if (row.kind !== 'SERVICE') continue
+    const parent = index.refs.get(row.parentId!)
+    for (const label of [row.label,...row.aliases ?? []]) {
+      const choice = serviceFromModel(index,base,{parent,path:path(label),modes:[row.modes[0]]})
+      assert.deepEqual(choice,{id:row.id,label:row.label,modes:[row.modes[0]]},label)
+    }
+  }
+  for (const label of ['Poslovno savetovanje','izrada online prodavnice','online store development']) {
+    assert.throws(()=>proposal('Molerski radovi',label))
+    const row = index.rows.find(n=>n.label===label || n.aliases?.includes(label))!
+    const parent = index.refs.get(row.parentId!)
+    for (const invalid of [label+'!',label+' po meri']) {
+      assert.throws(()=>serviceFromModel(index,base,{parent,path:path(invalid),modes:[row.modes[0]]}))
+    }
+  }
+  const business = node('Poslovno savetovanje')
+  assert.equal(serviceFromModel(index,base,{parent:index.refs.get(business.parentId!),
+    path:path('Пословно саветовање'),modes:site}).id,business.id)
+})
+
+test('every offered combination of catalogue modes can be accepted with its required handoff',()=>{
+  for (const [ref,entry] of index.rows.entries()) {
+    if (entry.kind !== 'SERVICE') continue
+    const modes = availableModes(index,entry)
+    const selections = modes.map(mode=>[mode])
+    if (modes.length===2) selections.push(modes)
+    for (const selected of selections) {
+      const row = serviceFromModel(index,{...base,role:'WORKER'},{ref,modes:selected,capacity:'PRIVATE',
+        ...(entry.exchange && selected.includes('REMOTE') ? {ship:true} : {})})
+      validateServicePlans(index,[row])
+    }
+  }
+})
+
+// Explicit model choices. Extra work in the description must not create a
+// composite service, confer a sibling's reach or change the selected leaf.
+test('model-selected field work preserves scope, delivery stops and the limits of sibling offers',async()=>{
+  for (const [selected,other,description] of [
+    ['Kupovina po spisku','Dostava namirnica','Kupite sve sa spiska, sačuvajte račun i donesite namirnice.'],
+    ['Dostava namirnica','Kupovina po spisku','Preuzmite spakovane i plaćene namirnice i donesite ih.'],
+    ['Prevoz nameštaja','Sastavljanje nameštaja','Prevezite ormar, unesite ga na sprat i sastavite ga.'],
+  ] as const) {
+    const result = await respond({...task,title:selected,description,services:[{ref:ref(selected),modes:site}],
+      places:['Novi Sad','Novi Sad']},{text:description})
+    assert.deepEqual(result.facts.services,[{id:node(selected).id,label:selected,modes:site}])
+    assert.equal(result.facts.description,description)
+    assert.deepEqual(result.facts.locations,['Novi Sad','Novi Sad'])
+    assert.equal(serviceMatches(seedCatalog,node(selected).id,node(other).id,'ON_SITE'),false)
+  }
+})
+
+test('a registered prefix binds at the deepest confirmed service and only the new tail is proposed',()=>{
+  const plan = proposal('Završni građevinski radovi','moleraj','dekorativno farbanje','Oslikavanje tehnikom sgrafito')
+  assert.deepEqual(plan,{id:null,parentId:node('Dekorativno krečenje').id,modes:site,
+    label:'Oslikavanje tehnikom sgrafito',path:path('Oslikavanje tehnikom sgrafito')})
+  validateServicePlans(index,[plan])
+  assert.equal(proposal('Strani jezici','časovi engleskog','Poslovni engleski').id,node('Poslovni engleski').id)
+  assert.throws(()=>proposal('Časovi engleskog jezika','Matematika za srednju školu'))
+  assert.throws(()=>proposal('Dostava namirnica','Kupovina po spisku'))
+  assert.throws(()=>proposal('Prevoz nameštaja','Sastavljanje ormara'))
+})
+
+test('one draft may share a new prefix but not attach it under different parents or change its kind',()=>{
+  const first = proposal('Molerski radovi','Oslikavanje šablonom','Oslikavanje zidova šablonom')
+  const next = proposal('Molerski radovi','Осликавање шаблоном','Oslikavanje plafona šablonom')
+  const conflict = proposal('Sastavljanje nameštaja','Oslikavanje šablonom','Oslikavanje frontova šablonom')
+  const grouped = serviceFromModel(index,base,{parent:ref('Završni građevinski radovi'),modes:site,
+    path:[{kind:'GROUP',label:'Izrada reljefa'},...path('Izrada zidnih reljefa')]})
+  const service = proposal('Završni građevinski radovi','Izrada reljefa','Izrada plafonskih reljefa')
+  const before = structuredClone([first,next,conflict])
+  validateServicePlans(index,[first,next])
+  for (const rows of [[first,conflict],[conflict,first],[grouped,service],[service,grouped]])
+    assert.throws(()=>validateServicePlans(index,rows),/SERVICE_BRANCH_CONFLICT/)
+  assert.throws(()=>validateServicePlans(index,[first,first]),/DUPLICATE_SERVICE/)
+  assert.deepEqual([first,next,conflict],before)
+  assert.equal(index.names.has('oslikavanje sablonom'),false)
+})
+
+test('WORKER cannot reach READY with two individually valid but mutually incompatible paths',async()=>{
+  const row = (parent:string,leaf:string) => ({parent:ref(parent),modes:site,capacity:'PRIVATE',
+    path:path('Umetničko oslikavanje',leaf)})
+  const first = row('Molerski radovi','Oslikavanje zidova bojama sa efektom')
+  const second = row('Sastavljanje nameštaja','Oslikavanje frontova nameštaja')
+  const worker = {role:'WORKER',text:'Oslikavam zidove i nameštaj, kao fizičko lice u Vojvodini.'} as const
+  for (const service of [first,second]) {
+    const single = await respond({...job,services:[service]},worker)
+    assert.equal(single.status,'READY')
+  }
+  await assert.rejects(respond({...job,services:[first,second]},worker),/INCOMPLETE_FIELDS/)
+})
+
+test('a discovered service can expand to a parent mode, but a new child needs an already permitted mode',()=>{
+  const discovered = (id:string,label:string,parent:string): CatalogNode =>
+    ({id,kind:'SERVICE',parentId:node(parent).id,label,modes:['REMOTE'],discovered:true})
+  const lesson = discovered('lesson','Priprema za ispit iz engleskog','Časovi engleskog jezika')
+  const robotics = discovered('robotics','Obuka iz robotike','Digitalne veštine')
+  const current = indexCatalog({version:2,nodes:[...seedCatalog.nodes,lesson,robotics]})
+  const expand = (n:CatalogNode) => serviceFromModel(current,base,{ref:current.refs.get(n.id),modes:site})
+  const child = serviceFromModel(current,base,{parent:current.refs.get(robotics.id),
+    path:path('Obuka za sastavljanje robota'),modes:site})
+  assert.deepEqual(availableModes(current,lesson),['ON_SITE','REMOTE'])
+  validateServicePlans(current,[expand(lesson)])
+  assert.throws(()=>validateServicePlans(current,[child]),/INVALID_BRANCH_MODES/)
+  assert.throws(()=>validateServicePlans(current,[child,expand(robotics)]),/INVALID_BRANCH_MODES/)
+  validateServicePlans(current,[expand(robotics),child])
+  assert.deepEqual(robotics.modes,['REMOTE'])
+  assert.deepEqual(lesson.modes,['REMOTE'])
+})
+
+test('a proposed workshop descendant keeps the handoff restriction of its parent',()=>{
+  const workshop = index.rows.find(n=>n.exchange && n.modes.includes('ON_SITE'))!
+  const remote: ServicePlan = {id:null,parentId:workshop.id,label:'Obnova ukrasnih detalja',
+    path:[{kind:'SERVICE',label:'Obnova ukrasnih detalja'}],modes:['REMOTE']}
+  assert.throws(()=>validateServicePlans(index,[remote]),/INVALID_BRANCH_MODES|HANDOFF_REQUIRED/)
+  assert.throws(()=>validateServicePlans(index,[{...remote,handoff:{required:true}}]),/INVALID_HANDOFF/)
+  validateServicePlans(index,[{...remote,handoff:{required:true,shippingCountries:['RS']}}])
+  const proposal = {parent:index.refs.get(workshop.id),path:remote.path,modes:['REMOTE']}
+  for(const exchangeCity of ['A','Novi Sad 2','Pančevo/Beograd','N'.repeat(97)]) {
+    assert.throws(()=>serviceFromModel(index,base,{...proposal,exchangeCity}),/INVALID_MODEL_RESPONSE/)
+  }
+  const valid = serviceFromModel(index,base,{...proposal,exchangeCity:'Novi Sad'})
+  validateServicePlans(index,[valid])
+})
+
+test('an empty mode list on the same row keeps the agreed modes, but a new identity inherits none',()=>{
+  const workshop = index.rows.findIndex(n=>n.exchange)
+  const worker = {...base,role:'WORKER' as const}
+  const services = mergeWorkerServices(index,worker,[{
+    ref:workshop,modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',exchangeCity:'Novi Sad',
+  }],undefined)
+  const before = structuredClone(services)
+  const edit = {ref:workshop,replaceIndex:0,modes:[]}
+  const apply = (row:object) => mergeWorkerServices(index,{...worker,facts:{services}},[row],undefined)
+  assert.deepEqual(apply(edit),before)
+  const updated = apply({...edit,exchangeCity:'Beograd'})
+  assert.deepEqual(updated[0]?.modes,['ON_SITE','REMOTE'])
+  assert.equal(updated[0]?.handoff?.localExchange?.city,'Beograd')
+  const unrelated = apply({...edit,ref:ref('Krečenje zidova')})
+  assert.deepEqual(unrelated[0]?.modes,[])
+  assert.equal(unrelated[0]?.handoff,undefined)
+  assert.equal(unrelated[0]?.capacity,undefined)
+  assert.deepEqual(services,before)
+})
+
+test('exclusions accumulate, remain atomic on invalid input, and require a reset to offer an excluded skill',()=>{
+  const broad = node('Molerski radovi')
+  const excluded = node('Gletovanje zidova')
+  const other = node('Postavljanje tapeta')
+  const facts: InterviewFacts = {
+    services:[{id:broad.id,label:broad.label,modes:['ON_SITE'],capacity:'PRIVATE'}],
+    excludedServiceIds:[excluded.id],
+  }
+  for (const refs of [undefined,[]]) {
+    mergeWorkerExclusions(index,facts,refs,false)
+    assert.deepEqual(facts.excludedServices,[{id:excluded.id,label:excluded.label}])
+  }
+  mergeWorkerExclusions(index,facts,[ref(other.label),ref(other.label)],false)
+  assert.deepEqual(facts.excludedServiceIds,[excluded.id,other.id])
+  const original = structuredClone(facts)
+  for (const refs of [[ref(other.label),-1],[ref('Završni građevinski radovi')],null,'x']) {
+    assert.throws(()=>mergeWorkerExclusions(index,facts,refs,true))
+    assert.deepEqual(facts,original)
+  }
+  checkWorkerExclusions(index,facts)
+  assert.equal(serviceMatches(seedCatalog,excluded.id,broad.id,'ON_SITE',facts.excludedServiceIds),false)
+  facts.services.push({id:excluded.id,label:excluded.label,modes:['ON_SITE'],capacity:'PRIVATE'})
+  assert.throws(()=>checkWorkerExclusions(index,facts))
+  mergeWorkerExclusions(index,facts,[ref(other.label)],true)
+  checkWorkerExclusions(index,facts)
+  assert.deepEqual(facts.excludedServices,[{id:other.id,label:other.label}])
+  assert.equal(serviceMatches(seedCatalog,excluded.id,broad.id,'ON_SITE',facts.excludedServiceIds),true)
+  assert.equal(serviceMatches(seedCatalog,other.id,broad.id,'ON_SITE',facts.excludedServiceIds),false)
+  mergeWorkerExclusions(index,facts,[],true)
+  assert.equal(facts.excludedServiceIds,undefined)
+  assert.equal(facts.excludedServices,undefined)
+})
+
+test('a focused profile edit keeps the SQL pin identity and opt-outs through an empty or reordered mode echo',async()=>{
+  const worker = {role:'WORKER' as const,text:'Držim časove engleskog osim poslovnog, i uživo i na daljinu.'}
+  const english = ref('Časovi engleskog jezika')
+  const business = ref('Poslovni engleski')
+  const conversation = ref('Konverzacijski engleski')
+  for (const order of [['ON_SITE','REMOTE'],['REMOTE','ON_SITE']]) {
+    const initial = await respond({...job,services:[{ref:english,modes:order,capacity:'PRIVATE'}],radiusKm:20,
+      places:['Novi Sad','Beograd'],excludedRefs:[business],bio:'Držim časove engleskog.'},worker)
+    const input = {...worker,text:'Menjam samo opis.',facts:initial.facts,focus:{field:'bio' as const}}
+    for (const modes of [[],[...order].reverse()]) {
+      const edit = await respond({status:'READY',bio:'Predajem engleski jezik.',places:[],excludedRefs:[],
+        services:[{ref:english,replaceIndex:0,modes}]},input)
+      assert.deepEqual(edit.facts.services[0]?.modes,order)
+      assert.deepEqual(edit.facts.areas,initial.facts.areas)
+      assert.equal(edit.facts.radiusKm,20)
+      assert.deepEqual(edit.facts.excludedServiceIds,initial.facts.excludedServiceIds)
+    }
+    const extra = await respond({status:'ASK',excludedRefs:[conversation]},
+      {...worker,text:'Izostavite i konverzacijski.',facts:initial.facts})
+    assert.deepEqual(extra.facts.excludedServices?.map(s=>s.label),['Poslovni engleski','Konverzacijski engleski'])
+    const offer = {ref:business,modes:['ON_SITE'],capacity:'PRIVATE'}
+    const changed = {...worker,text:'Sada nudim i poslovni na terenu.',facts:extra.facts}
+    await assert.rejects(respond({status:'READY',services:[offer]},changed),/INCOMPLETE_FIELDS/)
+    const accepted = await respond({status:'READY',services:[offer],clear:['exclusions'],excludedRefs:[conversation]},changed)
+    assert.deepEqual(accepted.facts.excludedServices?.map(s=>s.label),['Konverzacijski engleski'])
+    assert.equal(accepted.facts.services.length,2)
+  }
+})

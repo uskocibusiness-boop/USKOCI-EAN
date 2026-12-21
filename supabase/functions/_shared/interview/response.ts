@@ -2,11 +2,11 @@ import { privacyReason, scrubInterviewText, hasContact } from '../moderation/pri
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
-import { mergeWorkerServices, checkWorkerExclusions } from './worker-changes.ts'
+import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues } from './coverage.ts'
-import { availableModes, type Index } from './catalog.ts'
-import { checkedReference, cleanPlace, fields, requireValue as check, serviceFromModel } from './services.ts'
-import { clean, key } from './text.ts'
+import { availableModes, validateServicePlans, type Index } from './catalog.ts'
+import { cleanPlace, fields, requireValue as check, serviceFromModel } from './services.ts'
+import { clean, key, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
 
 type Schedule = NonNullable<InterviewFacts['schedule']>
@@ -103,7 +103,7 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   if ('places' in patch) {
     check(Array.isArray(patch.places) && patch.places.length <= 12)
     if (patch.places.length) facts.locations = patch.places.map(cleanPlace)
-    else delete facts.locations
+    else if (facts.services.some(s=>s.modes.includes('REMOTE'))) delete facts.locations
   }
   if (JSON.stringify(input.facts?.locations) !== JSON.stringify(facts.locations)
       || clear.includes('places') || facts.services.some(s => s.modes.includes('REMOTE'))) delete facts.mapRequest
@@ -148,25 +148,27 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
   for (const field of clear) {
     if (field === 'places') { labels = []; radius = undefined }
     else if (field === 'radiusKm') radius = undefined
-    else if (field === 'exclusions') delete facts.excludedServiceIds
+    else if (field === 'exclusions') continue
     else if (field === 'bio') delete facts.bio
     else check(false)
   }
   if ('bio' in patch) facts.bio = publicField(patch.bio,1500)
-  if ('excludedRefs' in patch) {
-    check(Array.isArray(patch.excludedRefs))
-    const excluded = patch.excludedRefs.map(ref => {
-      const node = checkedReference(index,ref)
-      check(node.kind === 'SERVICE')
-      return node.id
-    })
-    facts.excludedServiceIds = [...new Set(excluded)]
-  }
+  mergeWorkerExclusions(index,facts,patch.excludedRefs,clear.includes('exclusions'))
   if ('places' in patch) {
     check(Array.isArray(patch.places))
-    labels = patch.places.map(cleanPlace)
+    // Omitted and empty optional fields are common in partial model replies.
+    // Only an explicit clear or a completed switch to remote removes an area.
+    if (patch.places.length) labels = patch.places.map(cleanPlace)
   }
   if ('radiusKm' in patch) radius = positive(patch.radiusKm,500)
+  if (facts.services.length && facts.services.every(s=>s.modes.length===1 && s.modes[0]==='REMOTE')
+      && ('services' in patch || 'removeIndices' in patch) && !('radiusKm' in patch)
+      && (!Array.isArray(patch.places) || !patch.places.length)) {
+    delete facts.areas
+    delete facts.territoryIds
+    delete facts.radiusKm
+    return
+  }
   if ('places' in patch || 'radiusKm' in patch || clear.includes('radiusKm') || clear.includes('places')) {
     check(isMarketCode(input.market))
     delete facts.areas
@@ -179,6 +181,7 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
 function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   const work = input.role === 'WORKER'
   check(facts.services.length && (work || facts.services.length === 1))
+  validateServicePlans(index,facts.services)
   const selected = new Set<string>()
   for (const row of facts.services) {
     const node = index.byId.get(row.id ?? row.parentId ?? '')
@@ -219,41 +222,98 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   }
 }
 
+// Gemini occasionally serializes a blank optional value instead of omitting
+// it. Remove only empty placeholders. Keep zero, false, unknown fields and
+// malformed identities visible to the validators. Only "clear" deletes data.
+function suggestions(raw:Record<string,unknown>) {
+  const patch={...raw}
+  for (const k of ['title','description','bio','afterMap','people','radiusKm','services','places','excludedRefs','removeIndices','lookup']) {
+    if (patch[k]===null || (typeof patch[k]==='string' && !patch[k].trim())) delete patch[k]
+  }
+  for (const key of ['clear','missing']) {
+    const list=patch[key]
+    if (list===null) delete patch[key]
+    else if (Array.isArray(list)) patch[key]=list.filter(v=>typeof v!=='string'||v.trim())
+  }
+  for (const [k,keys] of [['time',['kind','from','until']],['payment',['mode','minor','basis']],['duration',['minutes','quote']]] as const) {
+    const part=patch[k]
+    if (part===null) { delete patch[k];continue }
+    if (!isPlain(part)) continue
+    const row={...part}
+    for (const name of keys) if (row[name]===null || (typeof row[name]==='string' && !row[name].trim())) delete row[name]
+    if (Object.keys(row).length) patch[k]=row
+    else delete patch[k]
+  }
+  if (Array.isArray(patch.services)) patch.services=patch.services.map(s=>{
+    if (!isPlain(s)) return s
+    const item={...s}
+    for (const k of ['ref','parent','path','ship','exchangeCity','capacity','replaceIndex']) if (item[k]===null) delete item[k]
+    if (typeof item.exchangeCity==='string' && !item.exchangeCity.trim()) delete item.exchangeCity
+    if ('ref' in item && Array.isArray(item.path) && !item.path.length) delete item.path
+    return item
+  })
+  return patch
+}
+
 /** Decode one model decision. No selection, draft interpretation, recovery
  * reply or follow-up question is derived from the user's text here. */
 export function decodeTurn(index: Index, input: InterviewInput, initial: InterviewFacts,
   patch: Record<string,unknown>, usage: Usage): InterviewResult {
   const need = input.role === 'NEED'
-  fields(patch, ['reply','status','missing','services','places','clear',...(need
-    ? ['title','description','people','duration','payment','time','lookup']
+  fields(patch, ['reply','intent','status','missing','services','places','clear',...(need
+    ? ['title','description','people','duration','payment','time','lookup','afterMap']
     : ['bio','radiusKm','excludedRefs','removeIndices'])])
-  const {reply,status,missing = [],clear = []} = patch
+  const {reply,status} = patch
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
   if (privacyReason(reply,'assistant')) throw Error('PRIVATE_REPLY')
   check(status === 'ASK' || status === 'READY' || status === 'REVIEW' || status === 'BLOCK')
+  const facts = structuredClone(initial)
+  if (need && initial.afterMap && initial.locations?.length &&
+      input.confirmedPlaces===initial.locations.length) facts.afterMap={...initial.afterMap,answered:true}
+  else delete facts.afterMap
+  delete facts.intent
+  if (status === 'BLOCK' || status === 'REVIEW') return {source:'GEMINI',reply,usage,status,missing:[],facts}
+  const intent=patch.intent
+  if (intent!==undefined) {
+    check(intent==='REQUEST'||intent==='OFFER'||intent==='FIND'||intent==='TALK'||intent==='UNCLEAR')
+    facts.intent=intent
+    if (intent!==(need?'REQUEST':'OFFER')) {
+      // A different destination needs an explicit tap. Apply no changes and
+      // make no location lookup even if the model also returned suggestions.
+      return {source:'GEMINI',reply,usage,status:'ASK',missing:[],facts}
+    }
+  } else if (status==='READY') throw Error('INCOMPLETE_FIELDS')
+  patch=suggestions(patch)
+  const {missing=[],clear=[]}=patch
   check(Array.isArray(missing) && missing.every(s=>clean(s,160)))
   check(Array.isArray(clear) && clear.every(s=>typeof s === 'string'))
-  const facts = structuredClone(initial)
-  if (status === 'ASK' || status === 'READY') {
-    if ('services' in patch || 'removeIndices' in patch) {
-      const services = 'services' in patch ? patch.services : []
-      check(Array.isArray(services) && services.length <= (need ? 1 : 100))
-      facts.services = need ? services.map(item=>serviceFromModel(index,input,item)) :
-        mergeWorkerServices(index,input,services,patch.removeIndices)
+  if ('services' in patch || 'removeIndices' in patch) {
+    const services = 'services' in patch ? patch.services : []
+    check(Array.isArray(services) && services.length <= (need ? 1 : 100))
+    if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices)
+    else if (services.length) facts.services = services.map(item=>serviceFromModel(index,input,item))
+  }
+  if (need) {
+    // A field explicitly marked missing by Gemini is not a confirmed change.
+    // Never promote contradictory suggestions into defaults or change its reply.
+    const changes = {...patch}
+    if (missing.includes('time') || missing.includes('schedule')) delete changes.time
+    if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
+    if (missing.includes('payment') || missing.includes('price')) delete changes.payment
+    needFields(input,facts,changes,clear)
+    if (facts.mapRequest?.turnId===input.requestId && input.requestId ||
+        JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
+    if (input.requestId && status==='ASK' && !missing.includes('address') && facts.locations?.length && typeof patch.afterMap==='string'
+      && clean(patch.afterMap,600) && !privacyReason(patch.afterMap,'assistant')
+      && patch.afterMap.trim()!==reply.trim() && (facts.mapRequest?.turnId===input.requestId ||
+        (input.confirmedPlaces??0)<facts.locations.length ||
+        JSON.stringify(facts.locations)!==JSON.stringify(initial.locations))) {
+      facts.afterMap={turnId:input.requestId,reply:patch.afterMap.trim()}
     }
-    if (need) {
-      // A field explicitly marked missing by Gemini is not a confirmed change.
-      // Never promote contradictory suggestions into defaults or change its reply.
-      const changes = {...patch}
-      if (missing.includes('time') || missing.includes('schedule')) delete changes.time
-      if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
-      if (missing.includes('payment') || missing.includes('price')) delete changes.payment
-      needFields(input,facts,changes,clear)
-    } else workerFields(index,input,facts,patch,clear)
-    if (status === 'READY') {
-      if (missing.length) throw Error('CONFLICTING_STATUS')
-      try { ready(index,input,facts) } catch { throw Error('INCOMPLETE_FIELDS') }
-    }
+  } else workerFields(index,input,facts,patch,clear)
+  if (status === 'READY') {
+    if (missing.length) throw Error('CONFLICTING_STATUS')
+    try { ready(index,input,facts) } catch { throw Error('INCOMPLETE_FIELDS') }
   }
   return {source:'GEMINI',reply,usage,status,missing,facts}
 }

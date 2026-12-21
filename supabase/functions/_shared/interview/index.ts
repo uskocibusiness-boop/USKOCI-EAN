@@ -46,6 +46,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   // structured result cannot safely be committed to this draft.
   account?.(usage)
   const payload = responsePayload(raw)
+  // A provider safety stop is an interface state, never a replacement assistant message.
+  if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
   const result = decodeTurn(index,input,facts,payload,usage)
   if (search) await resolveMap(input,result,payload.lookup,search)
   return result

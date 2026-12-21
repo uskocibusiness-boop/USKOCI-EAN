@@ -1,5 +1,5 @@
 import { lineage, type Index } from './catalog.ts'
-import { requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { checkedReference, requireValue as check, serviceFromModel, storedService } from './services.ts'
 import { isPlain, key } from './text.ts'
 import type { InterviewFacts, InterviewInput, ServicePlan } from './types.ts'
 
@@ -34,6 +34,39 @@ function append(rows: ServicePlan[], incoming: ServicePlan) {
   }
 }
 
+// An indexed edit can expand a single delivery mode into both modes while
+// the other mode already exists on another row. SQL stores one offer per
+// service and mode. Collapse only the identical part, after all original
+// indices have been applied. Conflicting declarations require a new decision.
+function distinctOffers(rows: ServicePlan[]): ServicePlan[] {
+  const declared = new Map<string,string>()
+  const result: ServicePlan[] = []
+  for (const row of rows) {
+    const id = identity(row)
+    const modes = row.modes.filter(mode => {
+      const offer = id + ':' + mode
+      const handoff = mode === 'REMOTE' ? row.handoff : undefined
+      const declaration = JSON.stringify([row.capacity,handoff?.required,handoff?.shippingCountries,
+        handoff?.localExchange?.countryCode,handoff?.localExchange?.city])
+      const prior = declared.get(offer)
+      if (prior !== undefined) {
+        check(prior === declaration)
+        return false
+      }
+      declared.set(offer,declaration)
+      return true
+    })
+    // Preserve unfinished rows which have not yet declared a mode.
+    if (modes.length === row.modes.length) result.push(row)
+    else if (modes.length) {
+      const next = {...row,modes}
+      if (!modes.includes('REMOTE')) delete next.handoff
+      result.push(next)
+    }
+  }
+  return result
+}
+
 /** All indices refer to the pre-turn order. Decode only the structured
  * changes selected by Gemini. An omitted row is never a deletion. */
 export function mergeWorkerServices(index: Index, input: InterviewInput, raw: unknown[], removed: unknown): ServicePlan[] {
@@ -55,14 +88,27 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
   for (const item of raw) {
     check(isPlain(item))
     const {replaceIndex,...fields} = item
-    const next = serviceFromModel(index,input,fields)
     if (!('replaceIndex' in item)) {
-      additions.push(next)
+      additions.push(serviceFromModel(index,input,fields))
       continue
     }
     const i = take(replaceIndex)
     const old = rows[i]!
+    // An empty modes array is not a request to withdraw a confirmed mode.
+    // Verify identity first, then validate any handoff against the retained
+    // modes. A different service still needs its own declaration.
+    if (old.modes.length && Array.isArray(fields.modes) && !fields.modes.length) {
+      const selector = {...fields}
+      delete selector.ship
+      delete selector.exchangeCity
+      if (identity(serviceFromModel(index,input,selector))===identity(old)) fields.modes = old.modes
+    }
+    const next = serviceFromModel(index,input,fields)
     if (identity(old)===identity(next)) {
+      // SQL compares the first offer's mode array when invalidating pins.
+      // Keep its exact order for a set-preserving edit, never for a switch.
+      if (old.modes.length===next.modes.length && old.modes.every(m=>next.modes.includes(m)))
+        next.modes = [...old.modes]
       if (old.capacity && !next.capacity) next.capacity = old.capacity
       if (old.handoff && next.modes.includes('REMOTE') && !('ship' in fields) && !('exchangeCity' in fields))
         next.handoff = old.handoff
@@ -71,8 +117,40 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
   }
   const merged = rows.filter((_,i)=>!deleted.has(i))
   for (const addition of additions) append(merged,addition)
-  check(merged.length<=maximum)
-  return merged
+  const result = distinctOffers(merged)
+  check(result.length<=maximum)
+  return result
+}
+
+function exclusionLabels(index: Index, ids: Set<string>) {
+  return [...ids].map(id=>{
+    const node = index.byId.get(id)
+    check(node?.kind==='SERVICE')
+    return {id,label:node.label}
+  })
+}
+
+/** Empty and omitted lists preserve opt-outs. A removal requires an explicit
+ * reset plus every exception to keep. Resolve the whole edit before writing;
+ * an invalid reference must not partially clear the previous selection. */
+export function mergeWorkerExclusions(index: Index, facts: InterviewFacts, refs: unknown, reset: boolean): void {
+  const ids = new Set(reset ? [] : facts.excludedServiceIds)
+  if (refs !== undefined) {
+    check(Array.isArray(refs))
+    for (const ref of refs) {
+      const node = checkedReference(index,ref)
+      check(node.kind==='SERVICE')
+      ids.add(node.id)
+    }
+  }
+  if (!ids.size) {
+    delete facts.excludedServiceIds
+    delete facts.excludedServices
+    return
+  }
+  const labels = exclusionLabels(index,ids)
+  facts.excludedServiceIds = [...ids]
+  facts.excludedServices = labels
 }
 
 /** Exclusions also cover descendants and proposed children of an excluded
@@ -87,9 +165,5 @@ export function checkWorkerExclusions(index: Index, facts: InterviewFacts) {
     const node = index.byId.get(service.id ?? service.parentId ?? '')
     check(node && !lineage(index,node).some(n=>excluded.has(n.id)))
   }
-  facts.excludedServices = [...excluded].map(id=>{
-    const node = index.byId.get(id)
-    check(node?.kind==='SERVICE')
-    return {id,label:node.label}
-  })
+  facts.excludedServices = exclusionLabels(index,excluded)
 }

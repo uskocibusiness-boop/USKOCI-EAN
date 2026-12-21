@@ -35,7 +35,7 @@ for(const language of Object.keys(corrections) as Language[]){
         assert.equal(context.text,text)
         assert.equal(context.currency,currency)
         if(i) assert.equal(context.known.payment.minor,prices[i-1]!*100)
-        return envelope({status:'READY',reply:language==='sr-Cyrl'?'Проверите измену.':'Proverite izmenu.',...patch})
+        return envelope({status:'READY',intent:'REQUEST',reply:language==='sr-Cyrl'?'Проверите измену.':'Proverite izmenu.',...patch})
       })
       facts=result.facts
       assert.equal(facts.price?.minor,prices[i]!*100)

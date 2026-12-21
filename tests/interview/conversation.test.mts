@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
+import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
+import { base, contextOf, envelope, job, ref, respond, task, treeOf } from './dialogue.mts'
+
+test('greetings and wrong-role turns carry the model reply without assignment, lookup or publication',async()=>{
+  const prior=(await respond(task)).facts
+  const reply='Usluge možete da ponudite u radnom profilu.'
+  for (const intent of ['TALK','FIND','UNCLEAR','OFFER']) {
+    let searches=0
+    const result=await runInterview({...base,facts:prior,requestId:'t2',locationAllowed:true},
+      async()=>envelope({...task,intent,reply,missing:[''],services:[{ref:99999}],clear:['title'],
+        lookup:[{stop:1,phrase:'Novi Sad'}]}),undefined,async()=>{searches++;return 'missing'})
+    assert.equal(result.source,'GEMINI')
+    assert.equal(result.reply,reply)
+    assert.equal(result.status,'ASK')
+    assert.equal(searches,0)
+    assert.deepEqual(result.facts,{...prior,intent})
+  }
+  const mismatch=await respond({...job,intent:'REQUEST',reply:'Otvorite zadatak.'},{role:'WORKER'})
+  assert.equal(mismatch.status,'ASK')
+  assert.deepEqual(mismatch.facts.services,[])
+  await assert.rejects(runInterview(base,async()=>envelope({...task,intent:undefined})),/INCOMPLETE_FIELDS/)
+})
+
+test('a person offering a budget for hired help is not routed as a worker by keyword',async()=>{
+  const result=await respond(task,{text:'Moler sam, nudim 6000 da mi neko okreči hodnik.'})
+  assert.equal(result.status,'READY')
+  assert.equal(result.facts.intent,'REQUEST')
+  assert.equal(result.facts.price?.minor,600000)
+})
+
+test('the model selects one main service from the full tree, the other actions survive as details',async()=>{
+  const text='Treba mi da mi dovezu, unesu i sastave ormar.'
+  const title='Prevoz, unošenje i sklapanje ormara'
+  const description='Potrebno je da ista osoba preuzme ormar, preveze ga, unese na drugi sprat bez lifta i sastavi ga.'
+  const request=modelRequest({...base,text}).request
+  const {count,rows}=treeOf(request)
+  assert.equal(count,rows.length)
+  for(const label of ['Sastavljanje nameštaja','Prevoz nameštaja']) {
+    const {facts}=await respond({...task,title,description,places:['Novi Sad','Novi Sad'],
+      services:[{ref:ref(label),modes:['ON_SITE'],path:[]}]},{text})
+    assert.equal(facts.services.length,1)
+    assert.equal(facts.services[0].label,label)
+    assert.equal(facts.description,description)
+    assert.ok(rows.some(row=>row[3]===label))
+  }
+})
+
+test('optional blanks cannot erase published facts or waive validation of non-empty changes',async()=>{
+  const initial=(await respond(task)).facts
+  const next=await respond({title:' ',description:null,payment:{},time:{from:'',until:null},places:[],
+    services:[],clear:[''],missing:['','duration'],duration:{minutes:0}},{facts:initial})
+  assert.deepEqual(next.facts,initial)
+  assert.deepEqual(next.missing,['duration'])
+  await assert.rejects(respond({people:0}),/INVALID_MODEL_RESPONSE/)
+  await assert.rejects(respond({payment:{unknown:null}}),/INVALID_MODEL_RESPONSE/)
+  await assert.rejects(respond({inventedField:''}),/INVALID_MODEL_RESPONSE/)
+  await assert.rejects(respond({services:[{parent:0,path:[],modes:['ON_SITE']}]}))
+  const previous=(await respond(job,{role:'WORKER'})).facts
+  const worker=await respond({bio:'',excludedRefs:[],places:[]},{role:'WORKER',facts:previous})
+  assert.deepEqual(worker.facts,previous)
+})
+
+test('the assistant can wait for an address, then ask its next question only after pin confirmation',async()=>{
+  const next='Da li odgovara da majstor donese boju?'
+  const city=await respond({reply:'Gde tačno u Novom Sadu?',places:['Novi Sad'],missing:['address'],
+    services:task.services,afterMap:next},{requestId:'city'})
+  assert.equal(city.facts.afterMap,undefined)
+  const pin=await respond({reply:'Pogledajte lokaciju na mapi.',missing:['pin','price'],afterMap:next},
+    {facts:city.facts,text:'Ne znam tačno, Detelinara.',requestId:'pin'})
+  assert.equal(pin.facts.afterMap?.reply,next)
+  const context=(count:number)=>contextOf(modelRequest({...base,facts:pin.facts,confirmedPlaces:count}).request)
+  assert.equal(context(0).lastQuestionAfterMap,undefined)
+  assert.equal(context(1).lastQuestionAfterMap,next)
+  const answer=await respond({reply:'Kada Vam odgovara?'},{facts:pin.facts,confirmedPlaces:1,text:'Da.',requestId:'reply'})
+  assert.equal(answer.facts.afterMap?.reply,next)
+  assert.equal(contextOf(modelRequest({...base,facts:answer.facts,confirmedPlaces:1}).request).lastQuestionAfterMap,undefined)
+  const changed=await respond({places:['Beograd']},{facts:answer.facts,confirmedPlaces:1,requestId:'changed'})
+  assert.equal(changed.facts.afterMap,undefined)
+})
+
+test('a blocked model candidate is never accepted even with STOP and valid JSON',async()=>{
+  const data=envelope(task)
+  const blocked={...data,candidates:[{...data.candidates[0],safetyRatings:[{blocked:true}]}]}
+  let calls=0
+  await assert.rejects(runInterview(base,async()=>blocked,()=>{calls++}),/CONTENT_REVIEW/)
+  assert.equal(calls,1)
+})

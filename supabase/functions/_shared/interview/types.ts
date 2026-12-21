@@ -41,7 +41,13 @@ export type MapSuggestion = {
   city:string; area:string | null; privateLabel?:string
 } | 'several' | 'missing' | 'unavailable'
 
+export type Intent = 'REQUEST' | 'OFFER' | 'FIND' | 'TALK' | 'UNCLEAR'
+
 export interface InterviewFacts {
+  /** The last explicit model decision. A routing choice never changes the draft's role. */
+  intent?: Intent
+  /** An optional Gemini follow-up, shown only once all stops in this draft are confirmed. */
+  afterMap?: { turnId: string; reply: string; answered?: true }
   services: ServicePlan[]
   title?: string
   description?: string

@@ -19,7 +19,7 @@ test('editing a single field preserves all unmentioned facts and the previous im
       assert.equal(current.text,text)
       assert.deepEqual(current.focus,focus)
       assert.equal(current.known.payment.minor,600000)
-      return envelope({status:'READY',reply:'Proverite izmenu.',...patch})
+      return envelope({status:'READY',intent:'REQUEST',reply:'Proverite izmenu.',...patch})
     })
     assert.deepEqual(facts,original)
     assert.notDeepEqual(result.facts[key],original[key])
