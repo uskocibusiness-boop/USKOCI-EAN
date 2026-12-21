@@ -648,3 +648,134 @@ test('two screens cannot dispatch the same manual retry while its first send is 
   assert.equal(second.snapshot().draft?.turns.length,1)
   assert.equal(app.sent.length,1)
 })
+
+// The previous screen can finish after a fresh mount has already read the
+// same receipt. Neither controller may submit the other screen's input.
+async function overlappingTurn(outcome:'DONE'|'FAILED', initial:'SENT'|'UNKNOWN') {
+  const app=fixture()
+  const first=await app.open()
+  let pending!:PendingTurn, announce!:()=>void, release!:()=>void
+  const started=new Promise<void>(resolve=>{announce=resolve})
+  const waiting=new Promise<void>(resolve=>{release=resolve})
+  app.io.send=async packet=>{
+    pending=packet
+    app.sent.push(packet)
+    announce()
+    await waiting
+    return {id:packet.draftId,state:outcome,draft:app.record(packet,outcome)}
+  }
+  first.addChatPhotos(['private'])
+  const sending=first.send('Opis')
+  await started
+  first.close()
+  const normal=app.io.status
+  if (initial==='SENT') app.io.status=async id=>{
+    app.statuses.push(id)
+    return {state:'SENT',id:pending.draftId}
+  }
+  const current=await app.open()
+  assert.equal(current.snapshot().unreceived,initial==='UNKNOWN')
+  app.io.status=normal
+  release()
+  await sending
+  return {app,current,pending}
+}
+
+test('a late owner receipt is reconciled on the resumed screen without a false lock or a second send',async()=>{
+  for (const outcome of ['DONE','FAILED'] as const) for (const initial of ['SENT','UNKNOWN'] as const) {
+    const {app,current,pending}=await overlappingTurn(outcome,initial)
+    if (initial==='SENT') await current.checkAgain()
+    else await current.retry()
+    const state=current.snapshot()
+    assert.equal(state.draft?.turns.at(-1)?.requestId,pending.requestId)
+    assert.equal(state.draft?.turns.at(-1)?.state,outcome)
+    assert.equal(state.pending,undefined)
+    assert.equal(state.loadFailed,false)
+    assert.equal(state.unreceived,false)
+    assert.equal(state.text,outcome==='DONE'?'':'Opis')
+    assert.deepEqual(state.chatMediaIds,outcome==='DONE'?undefined:['private'])
+    assert.equal(app.sent.length,1)
+    assert.deepEqual(app.reads,[pending.draftId])
+    assert.equal(current.write('Sledeća'),true)
+    current.close()
+  }
+})
+
+test('a retry after another screen settled cannot overwrite a newer editor or outgoing turn',async()=>{
+  for (const outgoing of [true,false]){
+    const {app,current,pending}=await overlappingTurn('DONE','UNKNOWN')
+    const input={text:'Nova',version:1,fromServer:true,chatMediaIds:['other']}
+    const op={kind:'interview' as const,packet:{draftId:pending.draftId,role:pending.role,
+      version:1,requestId:'next',text:'Nova',chatMediaIds:['other']}}
+    if (outgoing) await current.book.begin(op)
+    else await current.book.compose(pending.draftId,input)
+    await current.retry()
+    const stored=await current.book.load(pending.draftId)
+    if (outgoing) {
+      assert.deepEqual(stored?.operation,op)
+      assert.deepEqual(current.snapshot().pending,op)
+      assert.equal(current.write('Prethodna'),false)
+    } else {
+      assert.deepEqual(stored?.input,input)
+      assert.deepEqual(current.snapshot().chatMediaIds,input.chatMediaIds)
+      assert.equal(current.snapshot().text,input.text)
+    }
+    assert.equal(app.sent.length,1)
+    current.close()
+  }
+})
+
+test('a failed resume read keeps the original draft ID and cannot expose the result after logout or deletion',async()=>{
+  for (const loss of ['network','logout','forget','otherRole','otherDraft']){
+    const {app,current,pending}=await overlappingTurn('DONE','UNKNOWN')
+    const read=app.io.get
+    app.io.get=async id=>{
+      const draft=await read(id)
+      if (loss==='logout') await app.entries.forgetAccount('user')
+      if (loss==='forget') await current.book.forget(id)
+      if (loss==='network') throw fail('NETWORK',true)
+      if (loss==='otherRole') return {...draft,role:'WORKER'}
+      if (loss==='otherDraft') return {...draft,id:'another'}
+      return draft
+    }
+    await current.retry()
+    assert.equal(current.snapshot().loadFailed,true,loss)
+    assert.equal(current.snapshot().draft,undefined)
+    assert.equal(current.snapshot().pending,undefined)
+    assert.equal(current.snapshot().text,'')
+    assert.equal(current.snapshot().chatMediaIds,undefined)
+    assert.equal(current.send('Upit'),undefined)
+    assert.equal(await app.entries.scope('someone-else','NEED').load(),undefined)
+    if (loss==='network') {
+      app.io.get=read
+      await current.retry()
+      assert.equal(current.snapshot().draft?.id,pending.draftId)
+      assert.deepEqual(app.reads,[pending.draftId,pending.draftId])
+      assert.equal(current.snapshot().loadFailed,false)
+    }
+    assert.equal(app.sent.length,1)
+    current.close()
+  }
+})
+
+test('revocation between the verified response and journal settlement clears the superseded screen',async()=>{
+  for (const loss of ['logout','forget']) {
+    const {app,current,pending}=await overlappingTurn('DONE','SENT')
+    const settle=current.book.settle
+    current.book.settle=async (...args)=>{
+      if (loss==='logout') await app.entries.forgetAccount('user')
+      else await current.book.forget(pending.draftId)
+      return settle(...args)
+    }
+    await current.checkAgain()
+    const state=current.snapshot()
+    assert.equal(state.loadFailed,true)
+    assert.equal(state.draft,undefined)
+    assert.equal(state.pending,undefined)
+    assert.equal(state.text,'')
+    assert.equal(state.chatMediaIds,undefined)
+    assert.equal(current.send('Sledeća'),undefined)
+    assert.equal(app.sent.length,1)
+    current.close()
+  }
+})

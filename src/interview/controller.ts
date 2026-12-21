@@ -29,6 +29,7 @@ const failedCode = (code?:string) =>
 // event and a timer cannot each start work from the same stale render.
 export function createDraftController(userId:string, role:Role, existing:string|undefined, book:Scope, io:IO) {
   let id = existing || ''
+  let serverId = existing
   let state = initial
   let alive = false
   let running = false
@@ -92,13 +93,22 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (!active()) throw io.failure('INTERVIEW_DRAFT')
     return saved(await io.get(id))
   }
-  async function settle(op:Journal, next?:Input) {
+  // A screen that just closed can still commit the same receipt. Re-read
+  // its journal instead of treating the missing entry as a new conversation.
+  async function reconcile(verified?:Draft) {
+    if (!active()) return
+    serverId = id
+    set({pending:undefined,unreceived:false,delayMs:1400})
+    await load({verified})
+  }
+  async function settle(op:Journal, next?:Input, verified?:Draft) {
     // Another screen may already have accepted the same receipt and sent
     // the next turn. Never erase its newer entry or restore over it.
     if (op.kind!=='interview' || !op.watchOnly) {
       const owned = await book.settle(op,next).catch(()=>{throw io.failure('INTERVIEW_STORAGE')})
-      if (!owned && active()) {
-        set({pending:undefined,loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
+      if (!owned) {
+        if (verified && op.kind==='interview') await reconcile(verified)
+        else if (active()) set({pending:undefined,loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
         return false
       }
     }
@@ -152,7 +162,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         {text:local.input.text,version:state.draft?.version ?? 0,fromServer:true}
       else if (next && !local?.operation) await book.compose(id,next)
     }
-    if (await settle(op,next)) {
+    if (await settle(op,next,result.state==='DONE' || result.state==='FAILED' ? result.draft : undefined)) {
       restore(next)
       set({issue})
     }
@@ -214,6 +224,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         return
       }
       if (!accepted) {
+        if (mode==='replay' && op.kind==='interview') return reconcile()
         set({pending:undefined,issue:io.failure('INTERVIEW_DRAFT'),loadFailed:true})
         return
       }
@@ -245,10 +256,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
       else set({issue:error,loadFailed:true})
     } finally {
       running = false
-      set({progress:'idle'})
+      // A sign-out or deletion can revoke this scope during journal I/O,
+      // after saved() verified the server response but before we unlock.
+      if (!state.removed && !book.valid(id)) {
+        clearTimer()
+        state = initial
+        set({progress:'idle',loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
+      } else set({progress:'idle'})
     }
   }
-  async function load() {
+  async function load(reconciled?:{verified?:Draft}) {
     const version=state.draft?.version
     clearTimeout(timer)
     set({progress:'loading',loadFailed:false,issue:undefined})
@@ -269,6 +286,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (op) {
       if (dirty) discardEditor()
       set({pending:op})
+      // Another turn is now in flight. Its own status timer can check it.
+      // Never follow a stale retry into a send or a chain of receipt reads.
+      if (reconciled && op.kind==='interview') return
       if (op.kind==='interview' && op.packet.version>0) {
         const current = await refresh().catch(()=>undefined)
         const known = current && restoredOutcome(current,op.packet)
@@ -277,10 +297,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
       if (op.kind==='change') restore(fields)
       return execute(op,'check')
     }
-    const server = !!(state.draft || state.pending || existing===id || fields?.fromServer)
+    const server = !!(state.draft || state.pending || serverId===id || fields?.fromServer)
     let current:Draft|undefined
     if (server) {
-      try { current = await refresh() }
+      try {
+        const verified = reconciled?.verified
+        current = verified && verified.version >= (fields?.version ?? 0) ? saved(verified) : await refresh()
+      }
       catch (error) {
         // A deleted conversation on another device must not hijack every
         // subsequent visit to an empty /nova route.
