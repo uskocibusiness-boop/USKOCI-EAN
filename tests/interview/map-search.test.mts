@@ -88,6 +88,20 @@ test('select the actual map outcome before saving a reply and keep other model s
   await assert.rejects(runInterview({...input,locationAllowed:false},async()=>envelope(answer)),/PRIVATE_REPLY/)
 })
 
+test('a failed or ambiguous lookup explains only the outcome and stop to Gemini, never a selected map',async()=>{
+  for(const outcome of ['missing','several'] as const) {
+    const result=await runInterview(input,async()=>envelope({...decision,
+      lookup:[{...stop,ifMissing:normal}]}),undefined,async()=>outcome)
+    const next=modelRequest({...input,requestId:'b',facts:result.facts,text:'Nisam siguran.'})
+    const context=contextOf(next.request)
+    assert.deepEqual(context.clarifyStops,[{stop:1,result:outcome}])
+    assert.equal(context.mapState,undefined)
+    assert.ok(!JSON.stringify(context).includes(street))
+    assert.equal(result.reply,outcome==='missing'?normal:stop.ifSeveral)
+    assert.equal(automaticStop({facts:result.facts,missing:result.missing} as Draft,[null]),undefined)
+  }
+})
+
 test('no lookup on opting out, a provider refusal or injected phrase', async () => {
   let calls = 0
   const search = async ():Promise<MapSuggestion>=>{calls++;return unique}

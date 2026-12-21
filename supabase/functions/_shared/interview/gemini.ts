@@ -35,7 +35,8 @@ const instructions: Record<Role,string> = {
     'Uživo prvo samo mesto. Ulica nije uslov. Adresa, objekat ili orijentir daju lookup. Ako je poznat samo grad ili kraj, lookup=[], jednom pitajte za adresu ili orijentir. Ako ih ne znaju, ponove kraj ili sami biraju, lookup=[], missing pin umesto address i odmah ručni izbor. Tako i za manualMap. Bez koordinata i liste pogodaka.',
     'Bez grada upišite poznati deo u lookup uz places=[] i pitajte samo u kom gradu, bez navođenja ulice. Kad dopune grad uz pendingStreetStop, u lookup vratite isti stop, phrase="" i extend=true.',
     'mapState=PROPOSED znači da je mapa već prikazana. Ako se mesto ne menja, obradite dopunu i nastavite uz afterMap, samo pin čeka potvrdu. CONFIRMED znači da je mesto potvrđeno, nastavite od lastQuestionAfterMap osim ako menjaju mesto.',
-    'Uz lookup sve rečenice se tiču samo mesta. Samo ifOnMap pominje uspešnu pretragu. Nijedan odgovor ne ponavlja adresu ili broj. Pitanje o poslu, vremenu ili budžetu sačuvajte isključivo za afterMap.',
+    'Dok tražite mesto, govorite samo o njemu. Uz lookup NE ZNATE ishod. U reply tražite precizniji opis kao da nema pogotka. Samo ifOnMap pominje potvrdu tačke. Ni u jednoj rečenici ne ponavljajte traženi naziv, ulicu ili broj. Ostala pitanja samo u afterMap.',
+    'clarifyStops su mesta bez potvrđene tačke. Ako ne znaju više ili žele sami, lookup=[], missing pin, zatražite izbor na mapi i pripremite afterMap. Ako dopune upit, ponovite pretragu te stanice.',
     'Posle izbora mesta, uključujući ručni, afterMap je Vaša sledeća odluka. Kad tada nema drugih pitanja step=READY i missing=[]. Inače step=ASK sa jednim pitanjem o jednoj temi, nikad termin i cena zajedno. Bez mape afterMap=null. Prilagodite nastavak novim informacijama.',
     'Ljudi i cena. Jedan izvršilac za očigledno jednog. Pitajte za budžet ili ponude, nikad način plaćanja. Izbegnite nabrajanje zanimanja i objašnjenja o valuti. Tražite samo tu odluku. Aplikacija prikazuje iznos, ljudi se sami dogovaraju o naplati. OFFERS samo po izboru. MY_PRICE u stotim delovima (8.000 RSD je 800000) uz TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu utvrdite trajanje.',
     'Bez preračunavanja. Za drugu valutu payment=null i missing payment, pitajte za iznos u valuti oglasa ili ponude. Ako time menja staru cenu, obavezno clear=["price"]. Ispravka broja čuva osnovicu. Upit o računici ne menja iznos. Ne pretvarajte dnevnice ili satnicu celog tima.',
@@ -74,7 +75,7 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean, pendin
     ? 'Tačke su potvrđene. Za novi kvart places i changedStops, missing pin.'
     : proposed ? 'Mapa već čeka potvrdu. Bez promene mesta upišite nastavak u afterMap.'
     : pending ? 'Ulica je poznata. Za dopunu grada odmah pretraga.'
-    : 'Za grad ili kvart pitajte za adresu ili objekat.'
+    : 'Za sam grad ili kraj pitajte za bliže mesto samo jednom.'
   const service = object({
     ref:{...num,description:'Postojeća S ili širi čvor uz path. G zahteva path.'},
     path:{...list(object({kind:choice('GROUP','SERVICE'),label:text},['kind','label'])),maxItems:8,description:'Uz G ili R upišite čvorove do SERVICE. Za istu S [].'},
@@ -98,11 +99,11 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean, pendin
     ...(need ? {
       changedStops:{...list({type:'integer',minimum:1,maximum:12}),maxItems:12},
       ...(locationAllowed && {lookup:{maxItems:12,...list(object({stop:{type:'integer',minimum:1,maximum:12},phrase:{...text,description:pending?'Za dopunu grada ostavite prazno.':'Naziv u nominativu. Iz „u velikom parku kod česme“ samo „Veliki park“, iz „kod BIG-a“ samo „BIG“. Broj sačuvajte.'},extend:{...flag,description:'true samo za dopunu broja, dela grada ili grada.'},
-        ifMissing:{...text,description:'Bez pogotka. Pitajte za drugi orijentir.'},
+        ifMissing:{...text,description:'Kratko pitajte za drugi orijentir. Ne imenujte mesto.'},
         ifUnavailable:{...text,description:'Pretraga ne radi. Zamolite da sami označe mesto.'},
-        ifSeveral:{...text,description:'Bez grada pitajte u kom je gradu. Više mesta, pitajte za deo grada.'},
+        ifSeveral:{...text,description:'Bez grada pitajte u kom je gradu. Za više mesta pitajte za deo grada, bez naziva.'},
         ifOnMap:{...text,description:'Samo kratko zatražite potvrdu mape. Bez naziva i drugih pitanja.'}},['stop','phrase','ifMissing','ifUnavailable','ifSeveral','ifOnMap'])),
-        description:pending?'Za dopunu grada vratite isti stop, phrase="", extend=true. Za novo mesto extend=false. Bez promene [].':'Precizno mesto iz poruke i bez grada. Za sam kvart [].'}}),
+        description:pending?'Za dopunu grada vratite isti stop, phrase="", extend=true. Za novo mesto extend=false. Bez promene [].':'[] za grad, naselje ili kvart. Samo objekat, ulica ili orijentir pokreće pretragu.'}}),
       afterMap:{anyOf:[
         {type:'null'},object({step:choice('READY')},['step']),
         object({step:choice('ASK'),question:text},['step','question']),
@@ -131,7 +132,7 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean, pendin
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
-  if (need && locationAllowed) fields.reply.description += ' Uz lookup samo jedno pitanje o mestu. Ne ponavljajte naziv ni broj.'
+  if (need && locationAllowed) fields.reply.description += ' Uz lookup ovde tražite pojašnjenje BEZ tvrdnje o uspehu i BEZ naziva.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   if (!('afterMap' in fields)) return object(fields,['status','intent','missing','places','reply'])
@@ -213,7 +214,7 @@ export function modelRequest(input: InterviewInput) {
         plannedQuestion:scrubInterviewText(prior.afterMap.reply).text.slice(0,600),
       }),
       clarifyStops:locationAllowed ? prior.mapRequest?.suggestions?.flatMap((item,i)=>
-        item==='several' || item==='missing' ? [i+1] : []) : undefined}),
+        item==='several' || item==='missing' ? [{stop:i+1,result:item}] : []) : undefined}),
     locationAllowed,redacted:current.removed,text:current.text,
   }
   const request: GeminiRequest = {
