@@ -1,5 +1,6 @@
 import type { Application, Capacity } from './models.ts'
 import { knownCapacity } from '../account/capacity.ts'
+import { deadlinePassed } from './deadline.ts'
 
 // Both the declaration and the submitted application use the current options.
 // Never replace an explicit choice with a different one on a live refresh.
@@ -12,7 +13,7 @@ export function applicationCapacity(available: readonly Capacity[], chosen?: Cap
 // applicant may correct it, and only while this exact application is open.
 export function canCorrectCapacity(a:Application) {
   return a.mine && !a.blocked && !a.agreementId && a.state==='PENDING' &&
-    !!a.task && !a.task.restricted && a.task.state==='OPEN' &&
+    !!a.task && !a.task.restricted && a.task.state==='OPEN' && a.selectionStatus!=='EXPIRED' && !deadlinePassed(a.task.closesAt) &&
     !!a.capacities?.some(value=>knownCapacity(value) && value!==a.capacity)
 }
 

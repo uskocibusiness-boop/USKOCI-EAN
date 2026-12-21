@@ -13,7 +13,7 @@ import { issue } from '@/jobs/problem'
 import { Button, Check, Field, Notice, T, Touch } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { agreementBody, type AgreementAction, type AgreementDetail } from './models'
+import { actions, agreementBody, type AgreementAction, type AgreementDetail } from './models'
 import { needsAgreementRead, refreshAgreement, type AgreementReceipt } from './refresh'
 
 export function actionLabel(action:AgreementAction,g:AgreementDetail,t:Translator) {
@@ -70,6 +70,7 @@ export function ActionSheet({g,action,close,reload}:{
   const [score,rate]=useState(0)
   const label=actionLabel(action,g,t)
   const review=action==='review'
+  const expired=review && !actions(g).includes('review')
   const responding=action==='accept'||action==='decline'||action==='retract'
   const ending=action==='cancel'||action==='accept'
   const last=g.events.at(-1)
@@ -82,7 +83,7 @@ export function ActionSheet({g,action,close,reload}:{
   const send=review?t('Pošaljite ocenu'):action==='object'?t('Pošaljite primedbu'):label
   const allowed=(!required||!!detail.trim()) && (!review||score>0)
   const submit=async()=>{
-    if (!allowed || pending) return
+    if (!allowed || pending || !actions(g).includes(action)) return
     const current=visit()
     const result=await run<AgreementReceipt>('agreements.'+action,agreementBody(g,action,detail,score,shareDetail))
     if (!result) return
@@ -119,7 +120,8 @@ export function ActionSheet({g,action,close,reload}:{
   }
   const note=required || review || action==='submit'
   return <Sheet visible unmountOnClose={!pending} testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
-    footer={<Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}/>}>
+    footer={expired?<Notice kind="info" text={t('Rok za ocenjivanje je istekao.')}/>:
+      <Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}/>}>
     <View style={s.context}>
       {person?.name ? <Portrait flat name={person.name} avatarId={person.avatarId} size={46}/> :
         <Art name="agreements" size={43}/>}
@@ -135,7 +137,7 @@ export function ActionSheet({g,action,close,reload}:{
         {!!score && <T tone="action" ink={color.green} accessibilityLiveRegion="polite">{score} / 5</T>}
       </View>
       <View style={s.stars} accessibilityRole="radiogroup" accessibilityLabel={t('Vaša ocena')}>
-        {[1,2,3,4,5].map(n=><Touch key={n} disabled={pending} testID={'rate-'+n} accessibilityRole="radio"
+        {[1,2,3,4,5].map(n=><Touch key={n} disabled={pending||expired} testID={'rate-'+n} accessibilityRole="radio"
           accessibilityLabel={n+' / 5'} accessibilityState={{checked:n===score}} style={[s.star,n===score&&s.chosen]}
           onPress={()=>{rate(n);clear()}}>
           <StarIcon size={34} weight={n<=score?'fill':'regular'} color={n<=score?color.orange:color.strongLine}/>
@@ -144,7 +146,7 @@ export function ActionSheet({g,action,close,reload}:{
     </View>}
     {note && <Field testID="agreement-note" label={review?t('Komentar (opciono)'):
       action==='object'?t('Šta još treba uraditi?'):t('Beleška (opciono)')}
-      multiline maxLength={review?800:1500} editable={!pending} value={detail}
+      multiline maxLength={review?800:1500} editable={!pending&&!expired} value={detail}
       onChangeText={edit} style={s.field}/>}
     {review && <T tone="detail" muted>{details(action,g,t)}</T>}
     {note && !review && (g.restricted

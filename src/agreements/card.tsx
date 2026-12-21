@@ -11,16 +11,19 @@ import { cardTitleLayout } from '@/ui/home-layout'
 import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import { formatDateTime } from '@/region'
-import { cancellationInfo, type Agreement } from './models'
+import { cancellationInfo, decisionDeadline, type Agreement } from './models'
+import { deadlinePassed } from '@/jobs/deadline'
 
 export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean}) {
   const {t} = useLocale()
   const state = item.state
   const ended = cancellationInfo(item)
+  const expired=deadlinePassed(decisionDeadline(item))
   const label = ended ? ended.kind==='MUTUAL' ? t('Sporazumni prekid') :
     ended.byMe ? t('Vi ste prekinuli dogovor') : t('Druga strana je prekinula dogovor') :
-    item.mayReview && !detail ? t('Ocenite saradnju') : agreementState(state,item.owner,t)
-  return <Tag tone={state==='CANCELLED' ? 'gray' :
+    state==='CANCEL_PENDING' && expired ? t('Predlog istekao') :
+    item.mayReview && !expired && !detail ? t('Ocenite saradnju') : agreementState(state,item.owner,t)
+  return <Tag tone={state==='CANCELLED' || (state==='CANCEL_PENDING' && expired) ? 'gray' :
     (state==='AWAITING' && item.owner) || state==='PROBLEM' || state==='CANCEL_PENDING' ? 'amber' : 'green'}
     label={label} tick={state==='DONE'} />
 }

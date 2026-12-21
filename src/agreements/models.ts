@@ -2,6 +2,7 @@ import type { Person } from '../account/models.ts'
 import type { AgreementState, Capacity, ExactJobPlace, JobCardData } from '../jobs/models.ts'
 import type { CurrencyCode } from '../region/index.ts'
 import { instantMillis } from '../region/index.ts'
+import { deadlinePassed } from '../jobs/deadline.ts'
 
 type Cancellation = {
   at:string; reason:string|null
@@ -48,11 +49,21 @@ export function agreementBody(g:Pick<Agreement,'id'|'version'|'restricted'>,acti
   return {...base,detail,shareDetail:shareDetail && !g.restricted}
 }
 
-export function actions(g:Pick<Agreement,'state'|'owner'|'restricted'|'cancelByMe'|'mayReview'>):AgreementAction[] {
-  if (g.state==='DONE') return g.mayReview ? ['review'] : []
+type Decision = Pick<Agreement,'state'|'mayReview'> & Partial<Pick<Agreement,'cancelUntil'|'reviewUntil'>>
+
+// dueAt is a maintenance target. Only the server can declare a job done.
+export function decisionDeadline(g:Decision) {
+  if (g.state==='CANCEL_PENDING') return g.cancelUntil
+  if (g.state==='DONE' && g.mayReview) return g.reviewUntil
+}
+
+export function actions(g:Decision & Pick<Agreement,'owner'|'restricted'|'cancelByMe'>,now=Date.now()):AgreementAction[] {
+  const expired=deadlinePassed(decisionDeadline(g),now)
+  if (g.state==='DONE') return g.mayReview && !expired ? ['review'] : []
   if (g.state==='CANCELLED') return []
   const choices:AgreementAction[] = []
   if (g.state==='CANCEL_PENDING') {
+    if (expired) return ['cancel']
     if (g.cancelByMe) choices.push('retract')
     else if (g.restricted) choices.push('decline')
     else choices.push('accept','decline')

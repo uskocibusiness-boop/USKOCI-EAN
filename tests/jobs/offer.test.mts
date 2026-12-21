@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applicationCapacity } from '../../src/jobs/apply-capacity.ts'
-import { applicationBody, applyStatus, offerActions, quotation, taskAction } from '../../src/jobs/offer.ts'
+import { applicationCapacity,capacityCorrection } from '../../src/jobs/apply-capacity.ts'
+import { applicationBody, applyStatus, offerActions, quotation, selectionBody, taskAction } from '../../src/jobs/offer.ts'
+import { applicationBadge } from '../../src/jobs/format.ts'
 import type { Application, Job } from '../../src/jobs/models.ts'
 
 const job = {
@@ -65,4 +66,34 @@ test('closing search after selecting one person never offers to cancel their agr
   assert.equal(taskAction({...initial,state:'FILLED',free:0}),undefined)
   assert.equal(taskAction({...initial,state:'CLOSED',free:1}),'reopen')
   assert.equal(taskAction({...initial,state:'CLOSED',closesAt:'2026-01-12T10:00:00Z'},Date.UTC(2026,0,12,10)),undefined)
+})
+
+test('istek važi i za raniji OPEN i ELIGIBLE, uz zadržavanje pristupa prijavi i dogovoru',t=>{
+  const limit=Date.UTC(2027,4,11,22)
+  const open={...job,closesAt:'2027-05-12T00:00:00+02:00'}
+  const offer:Application={id:'id',version:4,taskId:open.id,taskVersion:2,capacity:'PRIVATE',state:'PENDING',
+    worker:{id:'demo',name:'Primer',avatarId:null,rating:null,reviews:0},blocked:false,covers:1,amount:33334,
+    minimum:33333,basis:'TOTAL',currency:'RSD',note:null,appliedAt:'2027-05-11T09:00:00Z',
+    updatedAt:'2027-05-11T09:00:00Z',agreementId:null,agreementState:null,task:open,
+    selectionStatus:'ELIGIBLE',selectionAmount:33334,mine:false}
+  const mine:Application={...offer,mine:true,capacities:['PRIVATE','BUSINESS']}
+  t.mock.timers.enable({apis:['Date'],now:limit-1})
+  const body=()=>applicationBody(open,'PRIVATE',1,'','','sr-Latn')
+  assert.ok(body())
+  assert.ok(selectionBody(offer))
+  assert.ok(capacityCorrection(mine,'BUSINESS'))
+  t.mock.timers.tick(1)
+  assert.equal(body(),undefined)
+  assert.equal(applyStatus(open),'closed')
+  assert.equal(applyStatus({...open,applicationId:'sent'}),'applied')
+  assert.equal(applyStatus({...open,agreementId:'chosen'}),'agreed')
+  assert.equal(applyStatus({...open,closesAt:null}),'available')
+  assert.equal(applyStatus({...open,closesAt:'bad'}),'closed')
+  assert.equal(selectionBody(offer),undefined)
+  assert.deepEqual(offerActions(offer),[])
+  assert.deepEqual(offerActions(mine),[])
+  assert.equal(capacityCorrection(mine,'BUSINESS'),undefined)
+  assert.equal(applicationBadge(mine,s=>s).label,'Istekao rok')
+  assert.equal(applicationBadge({...mine,state:'WITHDRAWN'},s=>s).label,'Povučena')
+  assert.equal(applicationBadge({...mine,state:'SELECTED',agreementState:'ACTIVE'},s=>s).label,'Dogovoreno')
 })

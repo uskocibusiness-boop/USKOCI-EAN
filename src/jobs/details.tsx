@@ -19,6 +19,7 @@ import { Description } from './description'
 import { ownerStops } from './stops'
 import { jobState } from './format'
 import { applyStatus, taskAction, taskReads, type TaskAction } from './offer'
+import { useDeadline } from './use-deadline'
 import { issue } from './problem'
 import { ownerTabs, Sections, type SectionName } from './sections'
 import type { Job } from './models'
@@ -27,15 +28,16 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   const {t,language}=useLocale()
   const visit=useVisit()
   const {run,error,pending,clear}=useCommand()
-  const [confirm,choose]=useState<TaskAction>()
+  const [requested,choose]=useState<TaskAction>()
   const action=taskAction(job)
+  const confirm=requested===action ? requested : undefined
   const title=action==='close'?t('Zatvorite prijave'):action==='reopen'?t('Ponovo otvorite prijave'):t('Otkažite zadatak')
   const text=action==='close'?t('Preostale prijave se zatvaraju. Postojeći dogovori ostaju otvoreni.'):
     action==='reopen'?t('Zadatak će biti vidljiv dok ima slobodnih mesta i traje rok.'):
       t('Zadatak se uklanja iz pretrage. Sve prijave se zatvaraju.')
   function go(path:string) { close();router.push(path) }
   async function submit() {
-    if (!visible || pending || !confirm || confirm!==action) return
+    if (!visible || pending || !confirm || confirm!==taskAction(job)) return
     const current=visit()
     const receipt=await run('tasks.'+confirm,{id:job.id,version:job.version,confirm:true},taskReads)
     if (!current()) return
@@ -62,10 +64,11 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   </Sheet>
 }
 
-function Overview({job}: {job:Job}) {
+function Overview({job,expired}: {job:Job;expired:boolean}) {
   const {t,language}=useLocale()
   return <Reveal style={s.overview}>
     {job.state!=='OPEN' && <Tag tone="gray" label={jobState(job.state,t)}/>}
+    {job.state==='OPEN' && expired && <Tag tone="gray" label={t('Istekao rok')}/>}
     <T tone="title" accessibilityRole="header">{job.title}</T>
     <JobFacts job={job}/>
     {!job.mine ? <PersonName person={job.owner} detail={timeAgo(job.publishedAt,language,job.zone)}
@@ -85,8 +88,10 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   const initial=ownerTabs.find(key=>key===tab)??'overview'
   const [section,view]=useState<SectionName>(initial)
   const focused=useIsFocused()
+  const expired=useDeadline(job.state==='OPEN'||job.state==='CLOSED'?job.closesAt:null,focused)
   const [panel,setPanel]=useState<{kind:'menu'|'apply';key:number;visible:boolean;version:number}>()
   function open(kind:'menu'|'apply') {
+    if (kind==='apply' && applyStatus(job)!=='available') return
     setPanel(previous=>({kind,key:(previous?.key??0)+1,visible:true,version:job.version}))
   }
   const close=()=>setPanel(current=>current && {...current,visible:false})
@@ -94,7 +99,10 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   useEffect(()=>view(initial),[initial,applicationId])
   const options=()=>open('menu')
   const availability=applyStatus(job)
-  const currentPanel=focused && panel?.version===job.version && (panel.kind!=='apply'||availability==='available')
+  // Keep an open note readable when time alone runs out. A new revision,
+  // loss of access or another application still dismisses the form.
+  const timedOut=expired && availability==='closed' && job.state==='OPEN' && !job.restricted && job.free>0
+  const currentPanel=focused && panel?.version===job.version && (panel.kind!=='apply'||availability==='available'||timedOut)
   useEffect(()=>{
     if (panel?.visible && !currentPanel) close()
   },[panel?.visible,currentPanel])
@@ -112,7 +120,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
     counts={{applications:job.pending,agreements:job.agreementCount}}/>:undefined
   return <Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
-    {current==='overview' ? <Overview job={job}/> : current==='agreements' ? <AgreementList taskId={job.id}/> :
+    {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <AgreementList taskId={job.id}/> :
       current==='applications' ? <Applications job={job} focusId={applicationId}/> :
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
     {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={currentPanel && panel.visible}

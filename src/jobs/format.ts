@@ -3,6 +3,7 @@ import type { Translator } from '../i18n/index.tsx'
 import { formatDate, formatDateTime, formatMoney, localDateTime, type Language } from '../region/index.ts'
 import { localityName } from '../places/locality.ts'
 import { placeById, placeName } from '../places/index.ts'
+import { deadlinePassed } from './deadline.ts'
 import type { AgreementState, Application, ApplicationState, Basis, JobCardData, JobState, JobTime, Price } from './models.ts'
 
 export function priceUnit(basis: Basis | null, t: Translator) {
@@ -110,7 +111,7 @@ export function agreementState(state: AgreementState, owner: boolean, t: Transla
 }
 
 type ApplicationStatus = Pick<Application,'state'|'mine'> &
-  Partial<Pick<Application,'agreementState'|'selectionStatus'|'blocked'>>
+  Partial<Pick<Application,'agreementState'|'selectionStatus'|'blocked'|'task'>>
 type Badge = { label:string; tone:'green'|'amber'|'gray'|'red'; tick?:boolean }
 
 // Selection describes the application, not the current state of the job.
@@ -139,6 +140,7 @@ export function applicationBadge(item:ApplicationStatus,t:Translator):Badge {
     return {label:status || item.blocked?t('Prijava zatvorena'):applyState(state,t),tone:'gray'}
   if (item.blocked || (status!==undefined && status!=='ELIGIBLE'))
     return {label:t('Izbor trenutno nije moguć'),tone:'gray'}
+  if (deadlinePassed(item.task?.closesAt)) return {label:t('Istekao rok'),tone:'gray'}
   return {label:mine?t('Čeka se izbor'):t('Čeka vaš izbor'),tone:'amber'}
 }
 

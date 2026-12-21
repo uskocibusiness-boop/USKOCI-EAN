@@ -59,6 +59,9 @@ export class Revisions {
     const match: QueryMatch = ([operation, params]) => {
       if (domains.has('*')) return true
       if (operation === 'alerts.device') return domains.has('account')
+      // Work history, public reviews and completion counts share this
+      // profile projection. A new agreement does not edit work.profile.
+      if (operation === 'work.person' && domains.has('profile')) return true
       // The right to correct a pending declaration depends on the active
       // work profile. The declaration shown in lists does not change.
       if (operation === 'applications.get' && domains.has('work')) return true

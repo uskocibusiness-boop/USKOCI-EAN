@@ -5,6 +5,7 @@ import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/rea
 import { Revisions } from '../../src/auth/revisions.ts'
 import { watchRevisions } from '../../src/auth/revision-refresh.ts'
 import { needsRefresh } from '../../src/messages/models.ts'
+import { agreementReads } from '../../src/jobs/offer.ts'
 
 const room = ['messages.thread', { id: 'r' }]
 const list = ['messages.list', { unread: false }, 'pages']
@@ -94,6 +95,49 @@ test('five rapid messages use one refresh, other users, old revisions and the re
   tick()
   assert.equal(feed.reads.length, 2)
   assert.deepEqual(feed.data(), [6])
+})
+
+test('promena grupe, završetak i ocena stižu i prvom učesniku bez promene verzije dogovora',async t=>{
+  const {cache,accept,tick}=setup(t)
+  const counts=new Map<string,number>()
+  let group=false,done=0,reviews=0
+  const observe=(key:unknown[],get:()=>unknown)=>{
+    const observer=new QueryObserver(cache,{queryKey:key,queryFn:async()=>{
+      counts.set(String(key[0]),1+(counts.get(String(key[0]))??0))
+      return get()
+    }})
+    t.after(observer.subscribe(()=>{}))
+    return ()=>observer.getCurrentResult().data
+  }
+  const agreement=observe(['agreements.get',{id:'one'}],()=>({version:3,hasGroup:group}))
+  const profile=observe(['work.person',{userId:'me'}],()=>({completed:done,reviews}))
+  const ratings=observe(['agreements.reviews',{id:'me',direction:'RECEIVED'},'me'],()=>reviews)
+  const thread=observe(['messages.thread',{id:'task'}],()=>({writable:group}))
+  observe(['work.profile',{}],()=>true)
+  const hidden=['work.person',{userId:'other'}]
+  cache.setQueryData(hidden,{reviews:0})
+  await settle()
+  assert.deepEqual(agreement(),{version:3,hasGroup:false})
+  group=true
+  accept(signal(1,'agreements','one'));tick();await settle()
+  assert.deepEqual(agreement(),{version:3,hasGroup:true})
+  assert.deepEqual(thread(),{writable:true})
+  group=false;done=1
+  accept(signal(2,'agreements','one'));tick();await settle()
+  assert.deepEqual(thread(),{writable:false})
+  assert.deepEqual(profile(),{completed:1,reviews:0})
+  reviews=1
+  accept(signal(3,'agreements','one'));accept(signal(3,'agreements','one'));tick();await settle()
+  assert.deepEqual(profile(),{completed:1,reviews:1})
+  assert.equal(ratings(),1)
+  assert.equal(cache.getQueryState(hidden)?.isInvalidated,true)
+  accept(signal(4,'messages','task'));tick();await settle()
+  for(const op of ['work.person','agreements.reviews','agreements.get'] as const){
+    assert.ok(agreementReads.includes(op))
+    assert.equal(counts.get(op),4)
+  }
+  assert.equal(counts.get('work.profile'),1)
+  assert.equal(counts.get('messages.thread'),5)
 })
 
 test('separate windows during a slow read share one catch-up, including a later read receipt', async t => {

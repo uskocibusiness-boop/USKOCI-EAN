@@ -22,6 +22,7 @@ import { applicationBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
 import { canCorrectCapacity, capacityCorrection } from './apply-capacity'
+import { useDeadline } from './use-deadline'
 import { CapacityChoice, ApplyDeclaration } from './capacity-choice'
 import type { Application, Capacity, Job } from './models'
 
@@ -154,7 +155,7 @@ function CorrectCapacity({item,visible,close,reload,visit}:PanelProps) {
   const [next,pick]=useState<Capacity>(item.capacity)
   const body=capacityCorrection(item,next)
   const submit=async()=>{
-    if (!visible || !body || pending) return
+    if (!visible || !body || pending || !canCorrectCapacity(item)) return
     const current=visit()
     const result=await run('applications.capacity',body,['applications.get','applications.mine'])
     if (!current()) return
@@ -232,6 +233,7 @@ export function ApplicationDetail({id}: {id:string}) {
   }))
   const close=()=>choose(current=>current && current.key===action?.key ? {...current,visible:false} : current)
   const item=result.data
+  const expired=useDeadline(item?.state==='PENDING'?item.task?.closesAt:null,focused)
   const reload=()=>void result.refetch({cancelRefetch:false})
   const privateOnly=item?.mine && (item.blocked || !item.task || item.task.restricted || !item.task.owner?.id)
   const history=privateOnly ? ownSubmission(item,account.userId,account.profile.market,language) : undefined
@@ -244,7 +246,7 @@ export function ApplicationDetail({id}: {id:string}) {
   const submitted=history ? history.date && t('Podneta {date}',{date:history.date}) : submittedLabel(item,language,t)
   const note=history ? history.note : item.blocked ? undefined : item.note
   const contact=!item.blocked&&!!person
-  const suggestion=item.mine && contact && item.state==='PENDING' && !item.agreementId && job && !job.restricted
+  const suggestion=!expired && item.mine && contact && item.state==='PENDING' && !item.agreementId && job && !job.restricted
     ? item.suggestedService?.trim() : undefined
   const openWork=()=>{
     // Refetch only on return, including after a quick pause or edit.
@@ -293,7 +295,7 @@ export function ApplicationDetail({id}: {id:string}) {
           testID="application-suggest-service" onPress={openWork}/>}
         <Row art="document" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={()=>router.push('/zadatak/'+job.id)}/>
       </>}
-      {action?.visible && !current && <Notice kind="warning" text={t('Podaci su se promenili. Proverite prijavu.')}/>}
+      {action?.visible && !current && !expired && <Notice kind="warning" text={t('Podaci su se promenili. Proverite prijavu.')}/>}
     </Reveal>
     {action && current && (action.name==='capacity' ?
       <CorrectCapacity key={action.key} item={item} visible={action.visible && focused} close={close} reload={reload} visit={visit}/> :

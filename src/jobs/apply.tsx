@@ -13,6 +13,7 @@ import { Fact, PriceLine } from './card'
 import { applicationCapacity } from './apply-capacity'
 import { ApplyDeclaration, CapacityChoice } from './capacity-choice'
 import { applicationBody, quotation, taskReads } from './offer'
+import { deadlinePassed } from './deadline.ts'
 import { issue } from './problem'
 import type { Capacity, Job } from './models'
 
@@ -35,10 +36,11 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
     if (!visible) { write('');amount('') }
   },[visible])
   const open=job.priceMode==='OFFERS'
+  const expired=deadlinePassed(job.closesAt)
   const price=quotation(job,covers,offer,language)
   const body=applicationBody(job,capacity,covers,offer,note,language)
   async function submit() {
-    if (!visible || !body || pending) return
+    if (!visible || !body || pending || deadlinePassed(job.closesAt)) return
     Keyboard.dismiss()
     const current=visit()
     const sent=await run('applications.apply',body,taskReads)
@@ -48,7 +50,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
       router.replace('/prijava/'+sent.id)
     } else reload()
   }
-  const action=<View>
+  const action=expired ? <Notice kind="info" text={t('Zadatak više ne prima prijave.')}/> : <View>
     <ApplyDeclaration capacity={capacity}/>
     <Button testID="apply-send" label={open?t('Pošaljite ponudu'):t('Pošaljite prijavu')}
       disabled={!body} loading={pending} onPress={submit}/>
@@ -56,19 +58,19 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   return <Sheet testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
     footer={scrollAction?undefined:action}>
     <Fact art="applications"><T tone="action">{job.title}</T></Fact>
-    <CapacityChoice available={job.capacities} value={capacity} disabled={pending} choose={key=>{choose(key);clear()}}/>
+    <CapacityChoice available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
     {job.people>1 && <View style={[s.people,narrow && s.stack]}>
       <T style={!narrow && s.grow}>{t('Koliko vas radi na zadatku?')}</T>
-      {job.free>1 ? <View style={s.counter}>
+      {job.free>1 && !expired ? <View style={s.counter}>
         <IconButton icon={MinusIcon} plain ink={color.green} label={t('Jedna osoba manje')} disabled={pending||covers<=1}
           testID="apply-minus" onPress={()=>{seat(n=>Math.max(1,n-1));clear()}}/>
         <T tone="price" style={s.total} accessibilityLiveRegion="polite"
           accessibilityLabel={countText('person',covers,language)}>{covers}</T>
         <IconButton icon={PlusIcon} plain ink={color.green} label={t('Još jedna osoba')} disabled={pending||covers>=job.free}
           testID="apply-plus" onPress={()=>{seat(n=>Math.min(job.free,n+1));clear()}}/>
-      </View> : <T>{countText('person',1,language)}</T>}
+      </View> : <T>{countText('person',covers,language)}</T>}
     </View>}
-    {open && <Field testID="apply-offer" value={offer} editable={!pending} maxLength={25} inputMode="decimal"
+    {open && <Field testID="apply-offer" value={offer} editable={!pending&&!expired} maxLength={25} inputMode="decimal"
       label={t('Ukupan iznos ponude')} suffix={<T tone="detail" style={s.currency} muted>{job.currency}</T>}
       onChangeText={value=>{amount(value);clear()}} onBlur={()=>check(true)}
       error={checked && offer.trim() && !price ? t('Proverite iznos i valutu.') : undefined}/>}
@@ -76,7 +78,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
       <PriceLine price={price} minimum={price.minimum}/>
       <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
     </View>}
-    <Field label={t('Poruka uz prijavu (opciono)')} multiline maxLength={1000} editable={!pending}
+    <Field label={t('Poruka uz prijavu (opciono)')} multiline maxLength={1000} editable={!pending&&!expired}
       testID="apply-note" style={{minHeight:77}} value={note} onChangeText={value=>{write(value);clear()}}/>
     <Notice text={issue(error,t,language)}/>
     {scrollAction && action}

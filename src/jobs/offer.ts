@@ -1,19 +1,21 @@
 import { parseMoney, type Language } from '../region/index.ts'
 import type { Application, Job, Capacity } from './models.ts'
 import { knownCapacity } from '../account/capacity.ts'
+import { deadlinePassed } from './deadline.ts'
 
 export type TaskAction = 'reopen'|'close'|'cancel'
 export type OfferAction = 'select'|'withdraw'|'decline'
 
 export function taskAction(job:Job, now=Date.now()):TaskAction|undefined {
   if (!job.mine || job.restricted) return
-  const inTime = !job.closesAt || Date.parse(job.closesAt)>now
+  const inTime = !deadlinePassed(job.closesAt,now)
   if (job.state==='CLOSED' && inTime && job.free>0) return 'reopen'
   if (job.state==='OPEN' && inTime && job.free>0) return job.free===job.people ? 'cancel' : 'close'
 }
 
-export function offerActions(a:Application):OfferAction[] {
+export function offerActions(a:Application,now=Date.now()):OfferAction[] {
   if (a.state!=='PENDING' || a.agreementId) return []
+  if (a.selectionStatus==='EXPIRED' || deadlinePassed(a.task?.closesAt,now)) return []
   if (a.mine) return ['withdraw']
   if ((a.selectionStatus!==undefined && a.selectionStatus!=='ELIGIBLE') ||
       a.blocked || !a.worker || !a.task || a.task.restricted || a.task.state!=='OPEN' ||
@@ -41,11 +43,11 @@ export function sameOffer(previous:ReturnType<typeof offerSnapshot>,current:Appl
     previous.selectionAmount===current.selectionAmount && previous.selectionStatus===current.selectionStatus
 }
 
-export function applyStatus(job:Job) {
+export function applyStatus(job:Job,now=Date.now()) {
   if (job.mine) return 'owner'
   if (job.agreementId) return 'agreed'
   if (job.applicationId) return 'applied'
-  if (job.restricted || job.state!=='OPEN' || job.free<1) return 'closed'
+  if (job.restricted || job.state!=='OPEN' || job.free<1 || deadlinePassed(job.closesAt,now)) return 'closed'
   if (job.calendarConflict) return 'conflict'
   if (!job.capacities.length) return 'unavailable'
   return job.workActive ? 'available' : 'profile'
@@ -72,4 +74,4 @@ export function applicationBody(job:Job,capacity:Capacity|undefined,covers:numbe
 export const taskReads=['tasks.search','tasks.get','tasks.mine','applications.mine','applications.list',
   'applications.get','home.feed','questions.list'] as const
 export const agreementReads=[...taskReads,'agreements.get','agreements.list','agreements.earnings',
-  'agreements.reviews','schedule.days','schedule.list','schedule.get','messages.thread','messages.list'] as const
+  'agreements.reviews','work.person','schedule.days','schedule.list','schedule.get','messages.thread','messages.list'] as const

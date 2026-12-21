@@ -12,6 +12,7 @@ import { JobFacts, PersonName } from '@/jobs/card'
 import { Description } from '@/jobs/description'
 import { agreementStops } from '@/jobs/stops'
 import { ownerTabs, Sections, workerTabs, type SectionName } from '@/jobs/sections'
+import { useDeadline } from '@/jobs/use-deadline'
 import { Room } from '@/messages/room'
 import { formatDateTime } from '@/region'
 import { Button, IconButton, LinkButton, Row, T } from '@/ui/controls'
@@ -21,7 +22,7 @@ import { color } from '@/ui/theme'
 import { ActionSheet, actionLabel } from './action'
 import { AgreementTag, CancellationInfo } from './card'
 import { agreementAccess, detailFreshness, hideAgreement, observeAccess } from './refresh'
-import { actions, type AgreementAction, type AgreementDetail, type AgreementEvent } from './models'
+import { actions, decisionDeadline, type AgreementAction, type AgreementDetail, type AgreementEvent } from './models'
 
 function past(e:AgreementEvent,t:Translator) {
   switch (e.kind) {
@@ -121,11 +122,14 @@ function Detail({g,section,choose,reload,access}:{
   }
   const heading=(menu?:()=>void)=><Sections current={owner?'agreements':g.restricted?'overview':section} select={select}
     sections={owner?ownerTabs:g.restricted?['overview']:workerTabs} options={menu}/>
+  const expired=useDeadline(decisionDeadline(g),access!=='hidden')
   const steps=actions(g)
   const direct=steps.filter(a=>['submit','review','confirm','accept','decline','object'].includes(a) &&
     (a!=='object'||g.state==='AWAITING'))
   const other=steps.filter(a=>!direct.includes(a))
-  const action=panel && panel!=='menu' && panel!=='history' && steps.includes(panel)?panel:undefined
+  // Keep a typed review available to its author until they close it.
+  const reviewExpired=expired && panel==='review' && g.state==='DONE' && g.mayReview
+  const action=panel && panel!=='menu' && panel!=='history' && (steps.includes(panel)||reviewExpired)?panel:undefined
   const group=g.hasGroup?<Row art="people" testID="agreement-group" label={t('Zajednički razgovor')}
     onPress={()=>go('/razgovor/'+g.taskId)}/>:undefined
   if (!owner && section==='messages' && !g.restricted) {
@@ -140,7 +144,10 @@ function Detail({g,section,choose,reload,access}:{
     })}</>:undefined}>
     <Reveal style={{gap:17}}>
       <T tone="title" accessibilityRole="header">{job.title}</T>
-      <Status g={g}/>
+      {expired ? <View style={[s.line,{flexWrap:'wrap'}]}>
+        <AgreementTag item={g} detail/>
+        {g.state==='CANCEL_PENDING' && <LinkButton label={t('Osvežite prikaz')} onPress={reload} disabled={access!=='active'}/>}
+      </View> : <Status g={g}/>}
       {g.person ? <PersonName person={g.person} link detail={job.people>1?countText('person',g.covers,language):undefined}/> :
         <T muted>{t('Kontakt nije dostupan')}</T>}
       {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner} active={g.state==='ACTIVE'}/>}
