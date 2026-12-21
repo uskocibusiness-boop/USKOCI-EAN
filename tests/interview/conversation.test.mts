@@ -111,7 +111,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.equal(detail.facts.priceMode,'OFFERS')
   }
   const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
-  for (const key of ['time','payment']) {
+  for (const key of ['time','payment','duration']) {
     assert.ok(schema.required.includes(key))
     assert.deepEqual(schema.properties[key].type,['object','null'])
   }
