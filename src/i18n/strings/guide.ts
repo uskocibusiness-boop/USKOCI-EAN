@@ -14,9 +14,15 @@ export const guide = {
     sl:'Oglejte si kratek vodnik', mk:'Погледнете го краткиот водич',
     sq:'Shihni udhëzuesin e shkurtër', en:'Open the quick guide',
   },
-  'Ne prikazuj ponovo': {
-    'sr-Cyrl':'Не приказуј поново', bs:'Ne prikazuj ponovo', hr:'Ne prikazuj ponovno', sl:'Ne prikaži več',
-    mk:'Не прикажувај повторно', sq:'Mos e shfaq përsëri', en:'Don’t show again',
+  'Dalje': {
+    'sr-Cyrl':'Даље', bs:'Dalje', hr:'Dalje', sl:'Naprej', mk:'Понатаму', sq:'Vazhdo', en:'Next',
+  },
+  'Gotovo': {
+    'sr-Cyrl':'Готово', bs:'Gotovo', hr:'Gotovo', sl:'Končano', mk:'Готово', sq:'Përfundo', en:'Done',
+  },
+  'Korak {n} od {total}': {
+    'sr-Cyrl':'Корак {n} од {total}', bs:'Korak {n} od {total}', hr:'Korak {n} od {total}',
+    sl:'Korak {n} od {total}', mk:'Чекор {n} од {total}', sq:'Hapi {n} nga {total}', en:'Step {n} of {total}',
   },
   'Preskočite vodič': {
     'sr-Cyrl':'Прескочите водич', bs:'Preskočite vodič', hr:'Preskočite vodič', sl:'Preskočite vodnik',
@@ -40,14 +46,14 @@ export const guide = {
     sq:'Gjeni punë pranë jush ose në distancë dhe aplikoni.',
     en:'Find nearby or remote work and apply.',
   },
-  'Proverite termin i prijavite ili potvrdite završetak posla.': {
-    'sr-Cyrl':'Проверите термин и пријавите или потврдите завршетак посла.',
-    bs:'Provjerite termin i prijavite ili potvrdite završetak posla.',
-    hr:'Provjerite termin i prijavite ili potvrdite završetak posla.',
-    sl:'Preverite termin in sporočite ali potrdite, da je delo končano.',
-    mk:'Проверете го терминот и пријавете или потврдете дека работата е завршена.',
-    sq:'Kontrolloni orarin dhe njoftoni ose konfirmoni se puna ka përfunduar.',
-    en:'Check the schedule and mark work as done or confirm completion.',
+  'Pre izbora osobe otvorite njenu prijavu i pitajte je za detalje.': {
+    'sr-Cyrl':'Пре избора особе отворите њену пријаву и питајте је за детаље.',
+    bs:'Prije izbora osobe otvorite njenu prijavu i pitajte je za detalje.',
+    hr:'Prije odabira osobe otvorite njezinu prijavu i pitajte je za pojedinosti.',
+    sl:'Pred izbiro odprite prijavo osebe in jo vprašajte za podrobnosti.',
+    mk:'Пред да изберете некого, отворете ја пријавата и прашајте за детали.',
+    sq:'Para se të zgjidhni dikë, hapni aplikimin dhe pyesni për hollësi.',
+    en:'Before choosing someone, open their application and ask for details.',
   },
   'Dodirnite sliku gore desno za prijave, raspored i radni profil.': {
     'sr-Cyrl':'Додирните слику горе десно за пријаве, распоред и радни профил.',

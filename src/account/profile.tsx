@@ -12,13 +12,14 @@ import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
 import { localeTags } from '@/region'
-import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import { accountId, visibleWork } from './logic.ts'
 import type { PersonView } from './models.ts'
 import { back, Group, Portrait, Retry, Section, useContactChange } from './shared.tsx'
+import { PersonDialog } from './person-dialog'
 import { useWorkDrafts, WorkDetails } from './work.tsx'
 
 function photo() { router.push('/profil/fotografija') }
@@ -127,6 +128,11 @@ function PublicProfile({ target }: { target: string }) {
   const block = async () => {
     if (await action.save('account.block', target)) show('blocked')
   }
+  const dismiss = () => { if (!action.pending) { show(null); action.clear() } }
+  const report = () => {
+    dismiss()
+    router.push('/podrska?personId=' + target)
+  }
   return <Screen onBack={back} title={t('Javni profil')} wash testID="public-profile"
     end={!own && !!person && mode !== 'blocked' ? <IconButton label={t('Opcije profila')}
       icon={DotsThreeIcon} plain onPress={() => show('menu')} testID="public-profile-actions" /> : undefined}>
@@ -155,22 +161,22 @@ function PublicProfile({ target }: { target: string }) {
           {!!person.reviews && <LinkButton label={t('Sve ocene')} onPress={() => ratings(person.id)} />}
         </Section>
       </>}
-    {!own && <Sheet visible={mode === 'menu' || mode === 'block'} title={mode === 'block' ?
-      t('Blokirajte osobu') : t('Opcije profila')} onClose={() => { if (!action.pending) { show(null); action.clear() } }}>
-      {mode === 'menu' ? <View>
-        <Row icon={FlagIcon} label={t('Prijavite profil ili fotografiju')} onPress={() => {
-          show(null)
-          router.push('/podrska?personId=' + target)
-        }} />
-        <Row icon={ProhibitIcon} label={t('Blokirajte osobu')} danger onPress={() => show('block')} />
-      </View> : <>
-        <T>{t('Ova osoba više neće moći da vam šalje nove poruke i prijave.')}</T>
-        <T muted>{t('Ako imate dogovor u toku, možete se obratiti podršci.')}</T>
-        <Notice text={explain(t, action.error)} />
-        <Button variant="destructive" label={t('Blokirajte osobu')} onPress={block} loading={action.pending}
-          testID="block-confirm" />
-      </>}
+    {!own && <Sheet visible={mode === 'menu'} title={t('Opcije profila')} onClose={dismiss}>
+      <View>
+        <Row icon={FlagIcon} label={t('Prijavite profil ili fotografiju')} onPress={report} />
+        <Row icon={ProhibitIcon} label={t('Blokirajte osobu')} testID="block-open" onPress={() => show('block')} />
+      </View>
     </Sheet>}
+    {!own && person && mode === 'block' && <PersonDialog person={person} testID="block-dialog" submitID="block-confirm"
+      label={t('Blokirajte osobu')} onClose={dismiss} onSubmit={block} pending={action.pending}
+      error={explain(t, action.error)} destructive>
+      <T tone="action">{t('Nećete moći da šaljete jedno drugom privatne poruke ni prijave za zadatke.')}</T>
+      <View>
+        <T>{t('Blokiranje ne prekida postojeći dogovor. Podrška je dostupna i u podešavanjima.')}</T>
+        <LinkButton label={t('Pomoć i podrška')} disabled={action.pending} testID="block-support"
+          onPress={() => { dismiss(); router.push('/podrska') }} />
+      </View>
+    </PersonDialog>}
   </Screen>
 }
 

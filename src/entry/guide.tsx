@@ -1,45 +1,82 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useIsFocused } from 'expo-router'
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler'
+import Animated, { FadeIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import { scheduleOnRN } from 'react-native-worklets'
 import { ArrowRightIcon, XIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
 import { Art, type Subject } from '@/ui/art'
-import { IconButton, T, Touch } from '@/ui/controls'
-import { Rule, Sheet } from '@/ui/page'
+import { Button, IconButton, T, Touch } from '@/ui/controls'
+import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { guide, guideKey } from './guide-origin'
+import { guideStep } from './guide-steps'
 
-function Step({ art, title, text }: { art: Subject; title: string; text: string }) {
-  return <View style={s.step} accessible accessibilityLabel={title + '. ' + text}>
-    <Art name={art} size={40} />
-    <View style={s.copy}>
-      <T tone="action">{title}</T>
-      <T tone="detail" muted>{text}</T>
-    </View>
-  </View>
-}
-
-function GuideContent() {
-  const t = useT()
-  return <>
-    <Step art="publish" title={t('Početna')} text={t('Opišite šta vam treba i proverite detalje pre objave.')} />
-    <Step art="tasks" title={t('Zadaci')} text={t('Pronađite posao u blizini ili na daljinu i prijavite se.')} />
-    <Step art="agreements" title={t('Dogovori')} text={t('Proverite termin i prijavite ili potvrdite završetak posla.')} />
-    <Step art="chat" title={t('Poruke')} text={t('Ovde ćete pronaći razgovore uz prijave i dogovore.')} />
-    <Rule />
-    <Step art="people" title={t('Moj profil')} text={t('Dodirnite sliku gore desno za prijave, raspored i radni profil.')} />
-    <T tone="small" muted style={s.note}>{t('Vodič možete ponovo otvoriti u podešavanjima.')}</T>
-  </>
-}
-
-function GuideSheet({ open, close, first }: { open: boolean; close: () => void; first?: boolean }) {
-  const t = useT()
+function GuideSheet({ open, close }: { open: boolean; close: () => void }) {
   const focused = useIsFocused()
   useEffect(() => { if (!focused && open) close() },[focused,open,close])
-  return <Sheet testID="guide-sheet" visible={focused && open} onClose={close} title={t('Kratak vodič')}
-    dismissLabel={first ? t('Ne prikazuj ponovo') : undefined}>
-    <GuideContent />
+  return focused && open ? <GuidePager close={close} /> : null
+}
+
+function GuidePager({ close }: { close: () => void }) {
+  const t = useT()
+  const [page,select] = useState(0)
+  const steps: { art: Subject; title: string; text: string }[] = [
+    {art:'publish',title:t('Objavi zadatak'),text:t('Opišite šta vam treba i proverite detalje pre objave.')},
+    {art:'money',title:t('Uskoči i zaradi'),text:t('Pronađite posao u blizini ili na daljinu i prijavite se.')},
+    {art:'chat',title:t('Poruke'),text:t('Pre izbora osobe otvorite njenu prijavu i pitajte je za detalje.')},
+    {art:'workProfile',title:t('Moj profil'),text:t('Dodirnite sliku gore desno za prijave, raspored i radni profil.')},
+  ]
+  const { width, height, fontScale } = useWindowDimensions()
+  const size = Math.round(Math.max(76,Math.min(176,width * .44,height * .21 / Math.max(1,fontScale * .8))))
+  const { art, title, text } = steps[page]
+  const total = steps.length
+  const last = page === total - 1
+  const reduced = useReducedMotion()
+  const offset = useSharedValue(0)
+  const motion = useAnimatedStyle(() => ({ transform:[{translateX:reduced ? 0 : offset.get()}] }))
+  const pan = usePanGesture({
+    activeOffsetX:[-14,14], failOffsetY:[-12,12], maxPointers:1,
+    onUpdate: event => {
+      'worklet'
+      if (!reduced) offset.set(Math.max(-28,Math.min(28,event.translationX * .3)))
+    },
+    onDeactivate: event => {
+      'worklet'
+      const next = guideStep(page,total,width,event.translationX,event.velocityX,event.canceled)
+      if (next !== page) scheduleOnRN(select,next)
+    },
+    onFinalize: () => {
+      'worklet'
+      offset.set(reduced ? 0 : withTiming(0,{duration:160}))
+    },
+  })
+  return <Sheet testID="guide-sheet" visible unmountOnClose onClose={close} title={t('Kratak vodič')}
+    dismissLabel={last ? t('Gotovo') : undefined} footer={<>
+      <View style={s.dots}>
+        {steps.map((item,i) => <Touch key={item.art} quiet style={s.target} testID={'guide-step-' + (i+1)}
+          accessibilityLabel={t('Korak {n} od {total}',{n:i+1,total}) + '. ' + item.title}
+          accessibilityState={{selected:page === i}} onPress={() => select(i)}>
+          <View style={[s.dot,page === i && s.active]}/>
+        </Touch>)}
+      </View>
+      {!last && <Button label={t('Dalje')} testID="guide-next" onPress={() => select(page + 1)} />}
+    </>}>
+    <GestureDetector gesture={pan}>
+      <Animated.View collapsable={false} style={motion}>
+        <Animated.View key={art} entering={reduced ? undefined : FadeIn.duration(190)}
+          style={s.step} accessible accessibilityLiveRegion="polite">
+          <Art name={art} size={size} />
+          <View style={[s.caption,{minHeight:Math.ceil(123 * Math.max(1,fontScale))}]}>
+            <T tone="title" style={s.center}>{title}</T>
+            <T muted style={s.center}>{text}</T>
+            {last && <T tone="small" muted style={s.center}>{t('Vodič možete ponovo otvoriti u podešavanjima.')}</T>}
+          </View>
+        </Animated.View>
+      </Animated.View>
+    </GestureDetector>
   </Sheet>
 }
 
@@ -83,7 +120,7 @@ export function GuideInvitation({ margin }: { margin: number }) {
       <IconButton plain icon={XIcon} label={t('Preskočite vodič')} ink={color.secondary}
         testID="guide-skip" size={20} onPress={close} />
     </View>}
-    <GuideSheet first open={open && offered} close={close} />
+    <GuideSheet open={open && offered} close={close} />
   </>
 }
 
@@ -102,6 +139,11 @@ const s = StyleSheet.create({
   copy: { flex:1, minWidth:0, gap:3 },
   link: { flexDirection:'row', alignItems:'center', gap:6 },
   label: { flexShrink:1 },
-  step: { flexDirection:'row', alignItems:'flex-start', gap:14, paddingVertical:3 },
-  note: { textAlign:'center', paddingVertical:8 },
+  step: { alignItems:'center', gap:16, paddingTop:8 },
+  caption: { width:'100%', maxWidth:380, gap:8, alignItems:'center' },
+  center: { textAlign:'center' },
+  dots: { flexDirection:'row', justifyContent:'center', paddingBottom:6 },
+  target: { width:44, height:44, alignItems:'center', justifyContent:'center' },
+  dot: { width:9, height:9, borderRadius:6, backgroundColor:color.strongLine },
+  active: { width:24, backgroundColor:color.green },
 })

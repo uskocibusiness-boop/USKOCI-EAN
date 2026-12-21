@@ -1,10 +1,26 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createGuidePolicy } from '../../src/entry/guide-policy.ts'
+import { guideStep } from '../../src/entry/guide-steps.ts'
 import { introOrdinaryLaunch } from '../../src/entry/launch-policy.ts'
 
 const first = 'guide.test.first'
 const other = 'guide.test.other'
+
+test('a deliberate swipe changes only one guide step, without wrapping or closing', () => {
+  assert.equal(guideStep(0,4,420,-260,-400,false),1)
+  assert.equal(guideStep(2,4,320,49,80,false),1)
+  assert.equal(guideStep(2,4,420,18,600,false),1)
+  assert.equal(guideStep(0,4,420,100,800,false),0)
+  assert.equal(guideStep(3,4,420,-120,-770,false),3)
+})
+
+test('short, reversed and canceled gestures leave the guide on the same step', () => {
+  assert.equal(guideStep(2,4,420,34,205,false),2)
+  assert.equal(guideStep(2,4,420,-12,-770,false),2)
+  assert.equal(guideStep(2,4,420,-21,650,false),2)
+  assert.equal(guideStep(2,4,420,-109,-770,true),2)
+})
 
 function local() {
   const values = new Map<string,string>()

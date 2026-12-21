@@ -134,7 +134,7 @@ function Detail({g,section,choose,reload,access}:{
   return <Screen testID="agreement-detail" header={heading(()=>open('menu'))}
     footer={direct.length?<>{direct.map((step,i)=>{
       const label=actionLabel(step,g,t)
-      return i===0?<Button key={step} label={label} testID={'step-'+step} variant={step==='accept'?'destructive':'primary'}
+      return i===0?<Button key={step} label={label} testID={'step-'+step}
         onPress={()=>open(step)}/>:<LinkButton key={step} label={label} testID={'step-'+step}
           style={{alignSelf:'center'}} onPress={()=>open(step)}/>
     })}</>:undefined}>
@@ -165,7 +165,7 @@ function Detail({g,section,choose,reload,access}:{
         <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
         {dateActive && <Row icon={CalendarBlankIcon} label={t('Moj raspored')}
           onPress={()=>go('/raspored?agreementId='+g.id)}/>}
-        {other.map(step=><Row key={step} testID={'step-'+step} danger={step==='cancel'}
+        {other.map(step=><Row key={step} testID={'step-'+step}
           label={actionLabel(step,g,t)} onPress={()=>open(step)}/>)}
         <Row icon={FlagIcon} label={t('Prijavite problem podršci')} onPress={()=>go('/podrska?agreementId='+g.id)}/>
       </View>
