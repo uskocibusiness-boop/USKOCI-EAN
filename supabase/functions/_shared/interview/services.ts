@@ -5,6 +5,7 @@ import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
 type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
+  |'title'|'description'|'bio'|'privateTitle'|'privateDescription'|'privateBio'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {

@@ -169,3 +169,16 @@ test('a mode-only edit retains the original transfer for a remote workshop, but 
   const local=await respond({services:[{modes:['ON_SITE']}]},{facts:again.facts})
   assert.equal(local.facts.services[0]?.handoff,undefined)
 })
+
+test('an unsafe public field reports only its category and never the generated text',async()=>{
+  for (const field of ['title','description']) {
+    const privateText='Bulevar Izmišljeni 71'
+    await assert.rejects(respond({[field]:privateText}),err=>{
+      assert.ok(err instanceof Error && err.message==='INVALID_MODEL_RESPONSE')
+      assert.ok('section' in err)
+      assert.equal(err.section,field==='title'?'privateTitle':'privateDescription')
+      assert.ok(!JSON.stringify(err).includes(privateText))
+      return true
+    })
+  }
+})

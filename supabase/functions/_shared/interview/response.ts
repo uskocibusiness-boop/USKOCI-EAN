@@ -48,9 +48,10 @@ function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration'
   return n
 }
 
-function publicField(value: unknown, max: number) {
+function publicField(value: unknown, max: number, name:'title'|'description'|'bio') {
   check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
-    && value.trim().length >= 2 && !privacyReason(value),'details')
+    && value.trim().length >= 2,name)
+  check(!privacyReason(value),name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio')
   return value.trim()
 }
 
@@ -128,8 +129,8 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
           facts.mapRequest.queries.every((query,i) => !query || stops.includes(i+1))) delete facts.mapRequest
     }
   }
-  if ('title' in patch) facts.title = publicField(patch.title,160)
-  if ('description' in patch) facts.description = publicField(patch.description,4000)
+  if ('title' in patch) facts.title = publicField(patch.title,160,'title')
+  if ('description' in patch) facts.description = publicField(patch.description,4000,'description')
   if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
   if ('duration' in patch) {
     fields(patch.duration,['minutes'])
@@ -173,7 +174,7 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     else if (field === 'bio') delete facts.bio
     else check(false)
   }
-  if ('bio' in patch) facts.bio = publicField(patch.bio,1500)
+  if ('bio' in patch) facts.bio = publicField(patch.bio,1500,'bio')
   mergeWorkerExclusions(index,facts,patch.excludedRefs,clear.includes('exclusions'))
   if ('places' in patch) {
     check(Array.isArray(patch.places))
