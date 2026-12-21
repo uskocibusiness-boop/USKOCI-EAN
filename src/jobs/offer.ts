@@ -15,7 +15,8 @@ export function taskAction(job:Job, now=Date.now()):TaskAction|undefined {
 export function offerActions(a:Application):OfferAction[] {
   if (a.state!=='PENDING' || a.agreementId) return []
   if (a.mine) return ['withdraw']
-  if (a.blocked || !a.worker || !a.task || a.task.restricted || a.task.state!=='OPEN' ||
+  if ((a.selectionStatus!==undefined && a.selectionStatus!=='ELIGIBLE') ||
+      a.blocked || !a.worker || !a.task || a.task.restricted || a.task.state!=='OPEN' ||
       !Number.isSafeInteger(a.selectionAmount) || !a.selectionAmount || a.selectionAmount < 1 ||
       !knownCapacity(a.capacity)) return ['decline']
   return ['select','decline']
@@ -29,14 +30,15 @@ export function selectionBody(item:Application) {
 
 // Compare only the part being confirmed. Closing a sheet must not keep
 // another person's note, profile or location in a second copy of the row.
-export function offerSnapshot({id,version,taskVersion,blocked,selectionAmount,capacity,mine,state,agreementId}:Application) {
-  return {id,version,taskVersion,blocked,selectionAmount,capacity,mine,state,agreementId}
+export function offerSnapshot({id,version,taskVersion,blocked,selectionAmount,selectionStatus,capacity,mine,state,agreementId}:Application) {
+  return {id,version,taskVersion,blocked,selectionAmount,selectionStatus,capacity,mine,state,agreementId}
 }
 
 export function sameOffer(previous:ReturnType<typeof offerSnapshot>,current:Application) {
   return previous.id===current.id && previous.version===current.version && previous.taskVersion===current.taskVersion &&
     previous.mine===current.mine && previous.state===current.state && previous.agreementId===current.agreementId &&
-    previous.blocked===current.blocked && previous.capacity===current.capacity && previous.selectionAmount===current.selectionAmount
+    previous.blocked===current.blocked && previous.capacity===current.capacity &&
+    previous.selectionAmount===current.selectionAmount && previous.selectionStatus===current.selectionStatus
 }
 
 export function applyStatus(job:Job) {

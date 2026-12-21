@@ -3,7 +3,7 @@ import type { Translator } from '../i18n/index.tsx'
 import { formatDate, formatDateTime, formatMoney, localDateTime, type Language } from '../region/index.ts'
 import { localityName } from '../places/locality.ts'
 import { placeById, placeName } from '../places/index.ts'
-import type { AgreementState, ApplicationState, Basis, JobCardData, JobState, JobTime, Price } from './models.ts'
+import type { AgreementState, Application, ApplicationState, Basis, JobCardData, JobState, JobTime, Price } from './models.ts'
 
 export function priceUnit(basis: Basis | null, t: Translator) {
   if (basis === 'HOURLY') return t('po satu po osobi')
@@ -107,4 +107,42 @@ export function agreementState(state: AgreementState, owner: boolean, t: Transla
     case 'CANCELLED': return t('Prekinuto')
     case 'DONE': return t('Završeno')
   }
+}
+
+type ApplicationStatus = Pick<Application,'state'|'mine'> &
+  Partial<Pick<Application,'agreementState'|'selectionStatus'|'blocked'>>
+type Badge = { label:string; tone:'green'|'amber'|'gray'|'red'; tick?:boolean }
+
+// Selection describes the application, not the current state of the job.
+// A later reopening cannot restore an old offer or undo a withdrawal.
+export function applicationBadge(item:ApplicationStatus,t:Translator):Badge {
+  const {state,mine,agreementState:agreement,selectionStatus:status}=item
+  if (agreement) {
+    const label=agreementState(agreement,!mine,t)
+    if (agreement==='ACTIVE' || agreement==='DONE') return {label,tone:'green',tick:true}
+    return {label,tone:agreement==='CANCELLED'?'gray':agreement==='PROBLEM'?'red':'amber'}
+  }
+  if (state==='SELECTED') return {label:applyState(state,t),tone:'green',tick:true}
+  if (state==='DECLINED' || state==='WITHDRAWN')
+    return {label:state==='DECLINED' && !mine?t('Odbijena'):applyState(state,t),tone:'gray'}
+  if (!item.blocked) {
+    switch (status) {
+      case 'TASK_CANCELLED': return {label:t('Zadatak otkazan'),tone:'gray'}
+      case 'FILLED': return {label:t('Sva mesta su popunjena'),tone:'gray'}
+      case 'NOT_ENOUGH_PLACES': return {label:t('Nedovoljno slobodnih mesta'),tone:'gray'}
+      case 'CLOSED': return {label:t('Potraga zatvorena'),tone:'gray'}
+      case 'EXPIRED': return {label:t('Istekao rok'),tone:'gray'}
+      case 'ENDED': return {label:t('Prijava zatvorena'),tone:'gray'}
+    }
+  }
+  if (state==='EXPIRED')
+    return {label:status || item.blocked?t('Prijava zatvorena'):applyState(state,t),tone:'gray'}
+  if (item.blocked || (status!==undefined && status!=='ELIGIBLE'))
+    return {label:t('Izbor trenutno nije moguć'),tone:'gray'}
+  return {label:mine?t('Čeka se izbor'):t('Čeka vaš izbor'),tone:'amber'}
+}
+
+export function submittedLabel(item:Pick<Application,'appliedAt'|'task'>,language:Language,t:Translator) {
+  if (!item.task || !item.appliedAt) return
+  return t('Podneta {date}',{date:formatDateTime(item.appliedAt,item.task.zone,language)})
 }

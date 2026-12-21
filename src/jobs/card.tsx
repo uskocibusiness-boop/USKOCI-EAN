@@ -12,7 +12,7 @@ import { card, color } from '@/ui/theme'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
 import type { JobCardData, Price } from './models'
-import { amountText, applyState, jobState, ownerSummary, placeText, priceUnit, scheduleLabel } from './format'
+import { amountText, applicationBadge, jobState, ownerSummary, placeText, priceUnit, scheduleLabel } from './format'
 
 export function Tag({ label, tone = 'green', tick }: {
   label: string; tone?: 'green' | 'gray' | 'amber' | 'red'; tick?: boolean
@@ -133,7 +133,7 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
       <View style={{ gap: 7, paddingRight: onDismiss ? 38 : 0 }}>
         {own ? <Tag label={jobState(job.state,t)} tone={job.state === 'OPEN' ? 'green' : 'gray'} /> :
           job.mine ? <Tag label={t('Moj oglas')} /> :
-          job.applied ? <Tag label={applyState(job.applied,t)} tick={job.applied === 'SELECTED'} /> : null}
+          job.applied ? <Tag {...applicationBadge({state:job.applied,mine:true},t)}/> : null}
         <T tone="card" numberOfLines={fontScale > 1.25 ? undefined : compact && !selected && align ? 2 : 3}
           style={fixed ? { minHeight: Math.ceil(50*fontScale) } : undefined}>{job.title}</T>
       </View>

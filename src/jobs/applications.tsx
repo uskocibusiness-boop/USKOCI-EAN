@@ -4,8 +4,9 @@ import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { BriefcaseIcon, CaretDownIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
-import { ProviderDisclosure } from '@/account/service-capacity'
+import { capacityLabel, ProviderDisclosure } from '@/account/service-capacity'
 import { back, Retry, useVisit } from '@/account/shared'
+import { useAccount } from '@/auth/account'
 import { useCommand, useRead } from '@/data/requests'
 import { usePages } from '@/data/pages'
 import { useLocale, type Translator } from '@/i18n'
@@ -15,8 +16,9 @@ import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { card, color } from '@/ui/theme'
 import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './applicant-order'
+import { ownSubmission } from './application-history'
 import { Fact, JobFacts, PersonName, PriceLine, Tag } from './card'
-import { applyState, agreementState } from './format'
+import { applicationBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
 import { canCorrectCapacity, capacityCorrection } from './apply-capacity'
@@ -25,10 +27,7 @@ import type { Application, Capacity, Job } from './models'
 
 function OfferLabel({item}: {item:Application}) {
   const {t}=useLocale()
-  const state=item.state
-  const title=item.agreementState?agreementState(item.agreementState,!item.mine,t):
-    state==='DECLINED' && !item.mine ? t('Odbijena') : state==='PENDING' && !item.mine?t('Nova prijava'):applyState(state,t)
-  return <Tag label={title} tick={state==='SELECTED'} tone={state==='SELECTED'||state==='PENDING'?'green':'gray'}/>
+  return <Tag {...applicationBadge(item,t)}/>
 }
 
 const Candidate=memo(function Candidate({item,job,linked}: {item:Application;job:Job;linked:boolean}) {
@@ -44,7 +43,7 @@ const Candidate=memo(function Candidate({item,job,linked}: {item:Application;job
           <T tone="small" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
         {!!item.note && <T numberOfLines={3}>{item.note}</T>}
       </>}
-      {item.state!=='PENDING' && <OfferLabel item={item}/>}
+      {(item.state!=='PENDING' || item.selectionStatus==='UNAVAILABLE') && <OfferLabel item={item}/>}
     </Touch>
     {!item.blocked && <View style={s.declaration}><ProviderDisclosure capacity={item.capacity} compact/></View>}
   </View>
@@ -217,6 +216,7 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
 
 export function ApplicationDetail({id}: {id:string}) {
   const {t,language}=useLocale()
+  const {account}=useAccount()
   const focused=useIsFocused()
   const cache=useQueryClient()
   // A change notification may update the row and remove a sheet before
@@ -233,12 +233,16 @@ export function ApplicationDetail({id}: {id:string}) {
   const close=()=>choose(current=>current && current.key===action?.key ? {...current,visible:false} : current)
   const item=result.data
   const reload=()=>void result.refetch({cancelRefetch:false})
-  if (!item || item.id!==id || result.isError) return <Screen title={t('Prijava')} onBack={back}>
+  const privateOnly=item?.mine && (item.blocked || !item.task || item.task.restricted || !item.task.owner?.id)
+  const history=privateOnly ? ownSubmission(item,account.userId,account.profile.market,language) : undefined
+  if (!item || item.id!==id || result.isError || (privateOnly && !history)) return <Screen title={t('Prijava')} onBack={back}>
     {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
-  const job=item.task
-  const person=item.mine?job?.owner:item.worker
+  const job=history ? null : item.task
+  const person=item.blocked?null:item.mine?job?.owner:item.worker
   const available=offerActions(item)
+  const submitted=history ? history.date && t('Podneta {date}',{date:history.date}) : submittedLabel(item,language,t)
+  const note=history ? history.note : item.blocked ? undefined : item.note
   const contact=!item.blocked&&!!person
   const suggestion=item.mine && contact && item.state==='PENDING' && !item.agreementId && job && !job.restricted
     ? item.suggestedService?.trim() : undefined
@@ -265,16 +269,23 @@ export function ApplicationDetail({id}: {id:string}) {
           onPress={()=>present(item,'decline')}/>}
       </>:undefined}>
     <Reveal style={{gap:16}}>
-      {(item.mine||item.state!=='PENDING') && <OfferLabel item={item}/>}
+      <View style={s.status}>
+        <OfferLabel item={item}/>
+        {!!submitted && <T tone="small" muted>{submitted}</T>}
+      </View>
       {!!job && <T tone="title" accessibilityRole="header">{job.title}</T>}
       {person ? <PersonName person={person} link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
+      {contact && available.includes('select') &&
+        <Row icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
       {contact && <ProviderDisclosure capacity={item.capacity} mine={item.mine}/>}
+      {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t)})}</T>}
       {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
         onPress={()=>present(item,'capacity')}/>}
       {job && <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>}
-      {!item.blocked && !!item.note && <View style={s.message}>
+      {!!history?.price && <PriceLine price={history.price} minimum={history.minimum} proposal/>}
+      {!!note && <View style={s.message}>
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
-        <T selectable>{item.note}</T>
+        <T selectable>{note}</T>
       </View>}
       {job && <>
         <Rule/>
@@ -291,6 +302,7 @@ export function ApplicationDetail({id}: {id:string}) {
   </Screen>
 }
 const s=StyleSheet.create({
+  status:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:10,rowGap:5},
   item:{paddingHorizontal:17,paddingTop:17,paddingBottom:7,gap:13},
   declaration:{paddingHorizontal:17,paddingBottom:6},
   linked:{borderColor:color.green},

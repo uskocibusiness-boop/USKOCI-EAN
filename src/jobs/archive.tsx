@@ -28,7 +28,7 @@ export function Archive({mine}: {mine:boolean}) {
   return <Screen title={title} onBack={back} scroll={false} end={mine?
     <IconButton plain icon={PlusIcon} label={t('Objavi zadatak')} testID="archive-post" onPress={create}/>:undefined}>
     <SwitchTabs prefix={mine?'mine':'applications'} active={active} change={select}
-      first={feminine?t('Aktivne'):t('Aktivni')} second={feminine?t('Prethodne'):t('Prethodni')}/>
+      first={feminine?t('Aktivne'):t('Aktivni')} second={!mine?t('Istorija'):feminine?t('Prethodne'):t('Prethodni')}/>
     {result.isPending?<ListLoading/>:result.isError&&!result.isFetchNextPageError?
       <Retry error={result.error} reload={()=>void result.refetch()}/>:<Reveal key={String(active)} style={{flex:1}}>
         <FlatList data={result.items} testID="archive" keyExtractor={item=>item.id} contentContainerStyle={s.list}

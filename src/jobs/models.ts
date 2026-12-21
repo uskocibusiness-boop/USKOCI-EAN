@@ -7,6 +7,8 @@ import type { ServicePlan } from '../../supabase/functions/_shared/interview/typ
 export type Capacity = 'PRIVATE' | 'BUSINESS'
 export type JobState = 'OPEN' | 'CLOSED' | 'CANCELLED' | 'FILLED' | 'FINISHED' | 'EXPIRED'
 export type ApplicationState = 'PENDING' | 'SELECTED' | 'DECLINED' | 'WITHDRAWN' | 'EXPIRED'
+export type SelectionStatus = 'ELIGIBLE' | 'UNAVAILABLE' | 'TASK_CANCELLED' | 'FILLED' |
+  'NOT_ENOUGH_PLACES' | 'CLOSED' | 'EXPIRED' | 'ENDED'
 export type AgreementState = 'ACTIVE' | 'AWAITING' | 'PROBLEM' | 'CANCEL_PENDING' | 'CANCELLED' | 'DONE'
 export type Basis = 'TOTAL' | 'PER_PERSON' | 'HOURLY'
 
@@ -78,6 +80,7 @@ export type Application = {
   currency: CurrencyCode
   note: string | null
   state: ApplicationState
+  selectionStatus?: SelectionStatus
   appliedAt: string
   updatedAt: string
   agreementId: string | null
