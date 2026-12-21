@@ -43,7 +43,15 @@ Na podržanoj instalaciji aplikacija traži sistemsku dozvolu jednom posle uvoda
 
 Migracija `20261221160201_work_task_alerts.sql` uključuje preporuke zadataka za nove naloge, kao i ostale tri vrste obaveštenja. Zatečeni izbori i tihi period postojećih naloga ostaju isti. Preporuka zahteva aktivan odgovarajući radni profil i uključenu kategoriju pri objavi i pri obradi. Korisnik je menja u Podešavanjima pod Obaveštenja → Preporuke zadataka. Bez registrovanog telefona preporuka se i dalje vidi u sandučetu. Isključivanje preporuka ne uklanja odgovarajuće zadatke iz pretrage.
 
-Tihi period važi u vremenskoj zoni tržišta naloga, za Srbiju `Europe/Belgrade`. Može da pređe preko ponoći. Sistem proverava period pri upisu i neposredno pre predaje. Događaj ostaje u sandučetu, dok pokušaj sa razlogom `QUIET` ne ide na telefon ni naknadno. Sledeći događaj izvan tihog perioda može se isporučiti preko iste registracije, bez nove dozvole.
+### Tihi sati
+
+U Srbiji se primenjuje vreme `Europe/Belgrade`. Period može da pređe preko ponoći. Za izbor 22–07, događaj u 22 časa odmah je dostupan u sandučetu, dok obaveštenje na telefonu čeka do 7 ujutru. Pri prelasku na letnje vreme nepostojeći završetak u 02.30 prelazi na 03.00. Pri prelasku na zimsko vreme uzima se drugo pojavljivanje 02.30.
+
+Od migracije `20261221163001_quiet_delivery.sql` događaj nastao tokom tišine čuva jednu tada važeću registraciju uređaja. Red ostaje u stanju `SUPPRESSED` sa razlogom `QUIET`. Oznaka `quiet_since` razlikuje nova odlaganja od ranije završenih stavki i događaja bez registrovanog telefona. Naknadna registracija ne pokreće staru dostavu. Promena perioda menja vreme čekanja, a isključivanje vrste obaveštenja ukida odložene isporuke te vrste.
+
+Svako preuzimanje za slanje proverava do 25 dospelih odlaganja. Prvi naredni prolazi funkcije `push` obrađuju samo još važeće i nepročitane događaje. Ponovo proveravaju nalog, sesiju i istu registraciju, prava, blokade, podešavanja i aktivnost zadatka. Rok za pokušaje od kraja tišine je do šest sati za izbor, dva sata za poruke i jedan sat za ostalo. Kraći stvarni rok događaja ostaje na snazi. Ako tišina počne pred ponovni pokušaj nakon izričitog ograničenja provajdera, taj pokušaj takođe čeka. Neizvestan ishod se ne ponavlja.
+
+Za niz poruka u istom razgovoru prikazuje se jedno obaveštenje na telefonu za najnoviju dostupnu nepročitanu poruku, čak i kada poruke u sandučetu čine više grupa. Drugi razgovori ostaju nezavisni. Za stvarnu dostavu potrebno je pokretanje radnika `push`. Sama migracija ne zakazuje njegovo pokretanje.
 
 `useAlertRuntime()` iz `@/alerts/runtime` povezuje se jednom ispod `AccountGate`. Ekran je `/obavestenja`. Prefiks `alerts` koristi delegiranje u `private.read_alerts` i `private.write_alerts`. Obaveštenje u prvom planu se ponovo proverava i prigušuje za otvoreni razgovor. Realtime osvežava prikaz bez dodatnog zvuka. Nakon dodira odredište se gradi isključivo iz odgovora `alerts.open` za aktivni nalog.
 
@@ -86,7 +94,7 @@ Uzastopne nepročitane poruke u istom razgovoru istog naloga, sa razmakom do 45 
 - `alerts.read` potvrđuje grupu do izabranog reda. `alerts.readAll` prima oznaku najnovijeg prikazanog reda. Kasnije pristigle poruke ostaju nepročitane. Otvaranje obaveštenja ne potvrđuje drugoj osobi da je sadržaj razgovora pročitan.
 - `messages.focus` vezuje prisustvo za nalog, sesiju, razgovor i nasumičnu oznaku posete. Aplikacija ga produžava na 55 sekundi sa `renew:true`. Zakašnjeli poziv ili `messages.leave` iz starog razgovora ne prepisuje novu posetu. Posle prekida veze prisustvo ističe za 80 sekundi.
 - `messages.seen` se šalje tek kad je poslednja poruka zaista prikazana pri dnu liste i prikaz se zadrži 380 milisekundi. Skrolovanje kroz istoriju, meni, uvećana fotografija, spušten panel obaveštenja i pozadina zaustavljaju potvrdu.
-- Samo privremeni razlog `VISIBLE` može vratiti odloženu poruku u red. Pri izlasku iz razgovora ili po isteku prisustva radnik pri sledećoj proveri ponovo proverava čitanje, rok, prava, registraciju uređaja, blokade, vrste obaveštenja i tihe sate. Dok razgovor ostaje otvoren, ponovna provera tog posla odlaže se za 20 sekundi. Otvoren drugi razgovor nema uticaja.
+- Razlog `VISIBLE` odlaže poruku dok je razgovor otvoren na nekom od uređaja, uključujući trenutak završetka tihih sati. Pri izlasku iz razgovora ili po isteku prisustva radnik pri sledećoj proveri ponovo proverava čitanje, rok, prava, registraciju uređaja, blokade, vrste obaveštenja i tihe sate. Dok razgovor ostaje otvoren, ponovna provera tog posla odlaže se za 20 sekundi. Otvoren drugi razgovor nema uticaja.
 - Za prikaz u prvom planu traži se `present:true` iz `alerts.open`, isti aktivni nalog, važeća sesija odabranog uređaja i zatvoren ciljni razgovor. Dodir u pozadini čeka povratak u aplikaciju. Pri odjavi se sklanjaju sistemska obaveštenja i prethodni dodir.
 
 ## Izolovane provere
@@ -100,6 +108,6 @@ Get-Content -Raw tests/alerts/queue.sql | docker --context desktop-linux exec -i
 @('begin;', (Get-Content -Raw tests/database/00_fixture.sql), (Get-Content -Raw tests/alerts/current.sql), 'rollback;') | docker --context desktop-linux exec -i supabase_db_uskociproizvod psql -X -w -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres
 ```
 
-Ugovori `36_alert_groups.sql` i `37_alert_delivery.sql` pokrivaju grupisanje, čitanje po stranicama, vidljivost, rokove, promenu uređaja i privatan sadržaj. `86_application_notices.sql` proverava obaveštavanje pri povlačenju prijave i otkazu zadatka. `89_work_task_alerts.sql` prolazi kroz `account.accept`, prvi radni profil, preporuku u sandučetu bez telefona, pauzu i nastavak posle tihog perioda. Proverava i raniji izbor korisnika. Testovi transporta koriste lokalne programske odgovore.
+Ugovori `36_alert_groups.sql` i `37_alert_delivery.sql` pokrivaju grupisanje, čitanje po stranicama, vidljivost, rokove, promenu uređaja i privatan sadržaj. `86_application_notices.sql` proverava obaveštavanje pri povlačenju prijave i otkazu zadatka. `89_work_task_alerts.sql` prolazi kroz `account.accept`, prvi radni profil, preporuku u sandučetu bez telefona i raniji izbor korisnika. `92_quiet_delivery.sql` proverava tihe sate, promenu vremena i dozvola, dva telefona, odustajanje od isporuke i grupisanje 50 poruka. Testovi transporta koriste lokalne programske odgovore.
 
 Za završnu proveru na telefonu pratite prijem dok je aplikacija otvorena, u pozadini, zatvorena i posle prekida mreže. Proverite i dva korisnika na istom telefonu, sistemsku dozvolu, odbijanje bez ponovljenog pitanja, blokadu pre predaje, brzu promenu razgovora, odjavu, istek akcije, dvostruki dodir, zakasneli odgovor provajdera i sadržaj zaključanog ekrana.

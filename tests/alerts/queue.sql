@@ -38,7 +38,7 @@ begin
     (a,'Alerts Uno','RS','sr-Latn'),(b,'Alerts Due','RS','hr');
   insert into private.acceptances(user_id,market,language,terms_version,privacy_version,confirmed_adult)
     values(a,'RS','sr-Latn','alerts','alerts',true),(b,'RS','hr','alerts','alerts',true);
-  insert into private.preferences(user_id) values(a),(b);
+  insert into private.preferences(user_id,tasks) values(a,false),(b,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',a,'session_id',s,'role','authenticated')::text,true);
   if private.uid()<>a then raise exception 'Auth fixture unavailable'; end if;
   old_id:=private.notify(a,'MESSAGE',msg,'before-enrollment');
@@ -59,12 +59,17 @@ begin
   if (private.read_alerts(b,'alerts.list','{}')->>'unread')::int<>0 then raise exception 'Cross-account inbox'; end if;
 
   ev:=private.notify(a,'TASK_MATCH',jsonb_build_object('taskId',gen_random_uuid()),'no-task-permission');
-  if (select reason from private.push_queue where event_id=ev)<>'PREFERENCE' then raise exception 'Preference ignored'; end if;
+  if (select reason from private.push_queue where event_id=ev) is distinct from 'PREFERENCE' then raise exception 'Preference ignored'; end if;
   update private.preferences set quiet_from=(now() at time zone 'Europe/Belgrade')::time-interval '1 hour',
     quiet_until=(now() at time zone 'Europe/Belgrade')::time+interval '1 hour' where user_id=a;
   ev:=private.notify(a,'ACCOUNT','{}','quiet');
-  if (select reason from private.push_queue where event_id=ev)<>'QUIET' then raise exception 'Quiet hours ignored'; end if;
+  if (select reason from private.push_queue where event_id=ev) is distinct from 'QUIET' then raise exception 'Quiet hours ignored'; end if;
+  perform private.write_alerts(a,'alerts.read',jsonb_build_object('id',ev));
   update private.preferences set quiet_from=null,quiet_until=null where user_id=a;
+  result:=private.next_push(false);
+  if result is not null or
+     (select reason from private.push_queue where event_id=ev) is distinct from 'ALREADY_READ'
+    then raise exception 'Read event returned after quiet hours'; end if;
   perform set_config('test.alert_visible','open',true);
   ev:=private.notify(a,'MESSAGE',msg,'visible');
   if (select reason from private.push_queue where event_id=ev)<>'VISIBLE' then raise exception 'Visible thread rang'; end if;
