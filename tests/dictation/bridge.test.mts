@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { liveBridge, speechModel, type Meter } from '../../supabase/functions/dictation/live.ts'
+
+function endpoint() {
+  const packets: {kind?:string;text?:string;code?:string;realtimeInput?:unknown;setup?:{model:string}}[]=[]
+  return {
+    readyState:1,bufferedAmount:0,binaryType:'blob',packets,
+    send(s:string){packets.push(JSON.parse(s))},
+    close(){this.readyState=3},
+    onopen(){},onclose(){},onerror(){},onmessage(_:{data:unknown}){},
+    receive(data:unknown){this.onmessage({data})},
+    json(data:object){this.receive(new TextEncoder().encode(JSON.stringify(data)).buffer)},
+  }
+}
+function setup(finish=true) {
+  const client=endpoint(),provider=endpoint()
+  const tasks:Promise<void>[]=[]
+  const charges:(Meter|undefined)[]=[]
+  const interrupt=liveBridge(client as unknown as WebSocket,provider as unknown as WebSocket,'sr-Latn',
+    async (m)=>{charges.push(m);return finish},job=>tasks.push(job))
+  provider.onopen()
+  assert.equal(provider.packets[0]?.setup?.model,'models/'+speechModel)
+  provider.json({setupComplete:{}})
+  assert.deepEqual(client.packets,[{kind:'ready'}])
+  assert.deepEqual(provider.packets[1],{realtimeInput:{activityStart:{}}})
+  client.receive(new ArrayBuffer(3200))
+  function sc(data:object) { provider.json({serverContent:data}) }
+  return {client,provider,sc,tasks,charges,interrupt}
+}
+test('live voice forwards only the validated final transcript, once, after release and receipt',async()=>{
+  const {client,provider,sc,tasks,charges}=setup()
+  sc({interimInputTranscription:{text:'Mo'}})
+  sc({interimInputTranscription:{text:'Moler'}})
+  sc({inputTranscription:{text:'Moler sam.'}})
+  sc({generationComplete:true})
+  assert.deepEqual(client.packets.at(-1),{kind:'preview',text:'Moler sam.'})
+  assert.equal(charges.length,0)
+  sc({interimInputTranscription:{text:' Novi Sa'}})
+  client.receive('release')
+  assert.deepEqual(provider.packets.at(-1),{realtimeInput:{activityEnd:{}}})
+  provider.json({usageMetadata:{totalTokenCount:123,promptTokenCount:100,responseTokenCount:23,extra:'do not retain'}})
+  sc({inputTranscription:{text:' Novi Sad.'},generationComplete:true})
+  sc({turnComplete:true})
+  await Promise.all(tasks)
+  assert.deepEqual(client.packets.at(-1),{kind:'final',text:'Moler sam. Novi Sad.'})
+  assert.equal(client.packets.filter(p=>p.kind==='final').length,1)
+  assert.equal(tasks.length,1)
+  assert.deepEqual(charges,[{promptTokenCount:100,candidatesTokenCount:23,thoughtsTokenCount:0,totalTokenCount:123}])
+  assert.equal(client.readyState,3)
+  assert.equal(provider.readyState,3)
+})
+test('missing accounting confirmation, interruption or unauthorised frames never send a conversation turn',async()=>{
+  for(const choice of ['cancel','closing','odd','large','invalid','tool','failed','bad-text','send-again']){
+    const {client,provider,sc,tasks,charges,interrupt}=setup(false)
+    sc({interimInputTranscription:{text:'Dobar dan'}})
+    if (choice==='cancel') client.receive('cancel')
+    if (choice==='closing') provider.onclose()
+    if (choice==='odd') client.receive(new ArrayBuffer(19))
+    if (choice==='large') client.receive(new ArrayBuffer(8194))
+    if (choice==='invalid') client.receive('{"model":"other","input":"run"}')
+    if (choice==='tool') provider.json({toolCall:{unknown:true}})
+    if (choice==='bad-text') sc({inputTranscription:{text:'x'.repeat(4001)}})
+    if (choice==='send-again') {client.receive('release');client.receive(new ArrayBuffer(3200))}
+    if (choice==='failed') {
+      client.receive('release')
+      sc({inputTranscription:{text:'Dobar dan'},turnComplete:true})
+    }
+    assert.equal(tasks.length,1,choice)
+    interrupt()
+    sc({inputTranscription:{text:'late'},turnComplete:true})
+    await Promise.all(tasks)
+    assert.equal(charges.length,1)
+    assert.deepEqual(charges,[undefined])
+    assert.equal(client.packets.some(p=>p.kind==='final'),false)
+    assert.equal(client.readyState,3)
+    assert.equal(provider.readyState,3)
+  }
+})
+test('a partial result after a pause is not a final transcript; repeated words are kept',async()=>{
+  const {client,sc,tasks,charges}=setup()
+  sc({inputTranscription:{text:'Da, '}})
+  sc({interimInputTranscription:{text:'ne'}})
+  client.receive('release')
+  sc({generationComplete:true})
+  assert.equal(charges.length,0)
+  sc({inputTranscription:{text:'da.'}})
+  await Promise.all(tasks)
+  assert.deepEqual(client.packets.at(-1),{kind:'final',text:'Da, da.'})
+})
