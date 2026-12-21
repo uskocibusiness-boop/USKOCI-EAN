@@ -127,7 +127,12 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
   if ('payment' in patch) {
     fields(patch.payment, ['mode','currency','minor','basis'])
-    const {mode,currency,minor,basis} = patch.payment
+    const {mode,currency} = patch.payment
+    // A price correction can change just the amount or just the unit.
+    // Only the same monetary mode in the same saved draft can supply the rest.
+    const prior = mode === 'MY_PRICE' && facts.priceMode === mode && facts.price?.currency === input.currency
+    const minor = patch.payment.minor ?? (prior ? facts.price?.minor : undefined)
+    const basis = patch.payment.basis ?? (prior ? facts.priceBasis : undefined)
     check(mode === 'OFFERS' || mode === 'MY_PRICE')
     // Preserve the denomination provided by Gemini. Never turn an amount
     // into a local price by attaching the currency of the market.
@@ -347,13 +352,21 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
-    if (input.requestId && status==='ASK' && (newLookup || !missing.includes('address')) &&
-      facts.locations?.length && typeof patch.afterMap==='string'
-      && clean(patch.afterMap,600) && !privacyReason(patch.afterMap,'assistant')
-      && patch.afterMap.trim()!==reply.trim() && (facts.locationChange || newLookup ||
-        (input.confirmedPlaces??0)<facts.locations.length ||
-        JSON.stringify(facts.locations)!==JSON.stringify(initial.locations))) {
-      facts.afterMap={turnId:input.requestId,reply:patch.afterMap.trim()}
+    const next=patch.afterMap
+    const waitingForMap=input.requestId && facts.locations?.length &&
+      (newLookup || facts.locationChange || (input.confirmedPlaces??0)<facts.locations.length)
+    // Only a model decision can select preview or the next question. Do not
+    // infer readiness from a sentence. The independent point proof and all
+    // publication checks still have to succeed before the user can publish.
+    if (waitingForMap && isPlain(next) && intent==='REQUEST' && next.step==='READY'
+        && missing.every(k=>k==='pin' || (newLookup && k==='address'))) {
+      ready(index,input,facts)
+      return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
+    } else if (waitingForMap && input.requestId && status==='ASK' && (newLookup || !missing.includes('address'))
+        && isPlain(next) && next.step==='ASK' && typeof next.question==='string'
+        && clean(next.question,600) && !privacyReason(next.question,'assistant')
+        && next.question.trim()!==reply.trim()) {
+      facts.afterMap={turnId:input.requestId,reply:next.question.trim()}
     }
   } else workerFields(index,input,facts,patch,clear)
   if (status === 'READY') {

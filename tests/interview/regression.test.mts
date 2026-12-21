@@ -77,3 +77,16 @@ test('an untrusted structured result cannot replace a saved service implicitly o
     assert.equal(invoked,false)
   }
 })
+
+test('changing a quote preserves only compatible components of a previous explicit amount',async()=>{
+  const old=(await respond({...task,payment:{...task.payment,basis:'HOURLY'},duration:{minutes:120}})).facts
+  const change=async(payment:unknown,facts=old)=>respond({status:'READY',payment},{facts})
+  const number=(await change({mode:'MY_PRICE',currency:'RSD',minor:900000})).facts
+  assert.equal(number.priceBasis,'HOURLY')
+  const basis=(await change({mode:'MY_PRICE',currency:'RSD',basis:'TOTAL'},number)).facts
+  assert.equal(basis.price?.minor,900000)
+  const offers=(await change({mode:'OFFERS'},basis)).facts
+  assert.equal(offers.price,undefined)
+  await assert.rejects(change({mode:'MY_PRICE',currency:'RSD',basis:'TOTAL'},offers))
+  await assert.rejects(change({mode:'MY_PRICE',currency:'EUR',minor:5000}))
+})

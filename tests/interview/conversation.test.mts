@@ -66,9 +66,9 @@ test('optional blanks cannot erase published facts or waive validation of non-em
 test('the assistant can wait for an address, then ask its next question only after pin confirmation',async()=>{
   const next='Da li odgovara da majstor donese boju?'
   const city=await respond({reply:'Gde tačno u Novom Sadu?',places:['Novi Sad'],missing:['address'],
-    services:task.services,afterMap:next},{requestId:'city'})
+    services:task.services,afterMap:{step:'ASK',question:next}},{requestId:'city'})
   assert.equal(city.facts.afterMap,undefined)
-  const pin=await respond({reply:'Pogledajte lokaciju na mapi.',missing:['pin','price'],afterMap:next},
+  const pin=await respond({reply:'Pogledajte lokaciju na mapi.',missing:['pin','price'],afterMap:{step:'ASK',question:next}},
     {facts:city.facts,text:'Ne znam tačno, Detelinara.',requestId:'pin'})
   assert.equal(pin.facts.afterMap?.reply,next)
   const context=(count:number)=>contextOf(modelRequest({...base,facts:pin.facts,confirmedPlaces:count}).request)

@@ -196,7 +196,7 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
     assert.ok(schema.required.includes('afterMap') && schema.required.includes('missing'))
-    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',afterMap:ask})
+    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',afterMap:{step:'ASK',question:ask}})
   })
   assert.deepEqual(second.facts.afterMap,{turnId:'next',reply:ask})
   const context=contextOf(modelRequest({...input,facts:second.facts,confirmedPlaces:1}).request)
@@ -212,7 +212,7 @@ test('a manual replacement in the same city discards the whole stale lookup when
       requestId:'move',locationAllowed},async body=>{
       assert.ok(!JSON.stringify(body).includes(street))
       // An ungrounded old phrase must not count as a fresh lookup either.
-      return envelope({...decision,lookup:locationAllowed?[stop]:[],changedStops:[1],missing:['pin'],afterMap:ask})
+      return envelope({...decision,lookup:locationAllowed?[stop]:[],changedStops:[1],missing:['pin'],afterMap:{step:'ASK',question:ask}})
     },undefined,async()=>{calls++;return unique})
     assert.equal(updated.facts.mapRequest,undefined)
     assert.deepEqual(updated.facts.locationChange,{turnId:'move',stops:[1]})
@@ -235,7 +235,7 @@ test('a new Gemini request for a pin releases an inconclusive search without a s
     }),undefined,find)
     assert.deepEqual(first.facts.mapRequest?.suggestions,[outcome])
     const next={...input,facts:first.facts,requestId:'manual',text:'Ne znam tačnije, samo Novi Sad.'}
-    const ask={intent:'REQUEST',status:'ASK',reply:'Označite mesto na mapi.',missing:['pin'],afterMap}
+    const ask={intent:'REQUEST',status:'ASK',reply:'Označite mesto na mapi.',missing:['pin'],afterMap:{step:'ASK',question:afterMap}}
     const updated=await runInterview(next,async body=>{
       assert.doesNotMatch(JSON.stringify(body),/Vidikovca/)
       return envelope(outcome==='missing'?ask:{...ask,places:['Novi Sad'],changedStops:[],lookup:[]})
@@ -278,7 +278,7 @@ test('a pin transition targets only unresolved stops and does not renew a neighb
     runInterview({...input,requestId:'manual',text:'Ručno.',facts,
       ...(placeIndex!==undefined && {focus:{field:'places',placeIndex}})},async body=>{
       assert.doesNotMatch(JSON.stringify(body),/Izmišljena|Bulevar Tih|privateLabel|resolutionId/)
-      return envelope({status:'ASK',reply:'Označite mesto.',missing:['pin'],afterMap:normal,...change})
+      return envelope({status:'ASK',reply:'Označite mesto.',missing:['pin'],afterMap:{step:'ASK',question:normal},...change})
     },undefined,async()=>{calls++;return unique})
   for (const destination of ['Novi Sad','Detelinara, Novi Sad']) {
     const result=await manual(first.facts,{places:['Novi Sad',destination]})
@@ -330,7 +330,7 @@ test('two stops in one city keep the original proof envelope only for an unchang
 test('the map confirmation takes precedence over stale chat history and never leaks a street', async () => {
   const reply=stop.ifOnMap
   const followup='Koliko zidova treba okrečiti?'
-  const first=await runInterview(input,async()=>envelope({...decision,afterMap:followup,missing:['pin','details']}),
+  const first=await runInterview(input,async()=>envelope({...decision,afterMap:{step:'ASK',question:followup},missing:['pin','details']}),
     undefined,async()=>unique)
   assert.equal(first.reply,reply)
   assert.deepEqual(first.facts.afterMap,{turnId:'a',reply:followup})
@@ -348,4 +348,20 @@ test('the map confirmation takes precedence over stale chat history and never le
   assert.ok(!JSON.stringify(context(1)).includes(street))
   const changed={...first.facts,locations:['Novi Sad','Beograd']}
   assert.equal(contextOf(modelRequest({...next,confirmedPlaces:1,facts:changed}).request).mapState,undefined)
+})
+
+test('Gemini can offer a review after a proposed map without another conversation turn',async()=>{
+  const ready={...task,status:'ASK',reply:normal,lookup:[stop],missing:['pin'],afterMap:{step:'READY'}}
+  const result=await runInterview(input,async()=>envelope(ready),undefined,async()=>unique)
+  assert.equal(result.status,'READY')
+  assert.equal(result.reply,stop.ifOnMap)
+  assert.equal(result.facts.afterMap,undefined)
+  assert.deepEqual(result.facts.mapRequest?.suggestions,[unique])
+  const stillMissing=await runInterview(input,async()=>envelope({...ready,missing:['payment']}))
+  assert.equal(stillMissing.status,'ASK')
+  assert.equal(stillMissing.facts.priceMode,undefined)
+  const other=await runInterview(input,async()=>envelope({...ready,intent:'OFFER'}))
+  assert.equal(other.status,'ASK')
+  assert.equal(other.facts.locations,undefined)
+  await assert.rejects(runInterview(input,async()=>envelope({...ready,people:null})))
 })
