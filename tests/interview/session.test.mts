@@ -438,7 +438,7 @@ test('a published draft does not count as a confirmed delete, reusing the origin
 test('the same failed state preserves safe specific explanations and never exposes arbitrary provider errors',async()=>{
   for (const code of ['MESSAGE_SIZE','MODEL_BUDGET','CONTENT_REVIEW','INVALID_MODEL_RESPONSE','INVALID_COVERAGE',
     'INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS','CONFLICTING_STATUS','INCOMPLETE_RESPONSE',
-    'MODEL_UNAVAILABLE','untrusted details']) {
+    'MODEL_UNAVAILABLE','MODEL_TIMEOUT','untrusted details']) {
     const app=fixture()
     const page=await app.open()
     app.io.send=async p=>({id:p.draftId,state:'FAILED',draft:app.record(p,'FAILED'),code})
@@ -447,6 +447,33 @@ test('the same failed state preserves safe specific explanations and never expos
     assert.equal(page.snapshot().text,'Proba')
     assert.equal(page.snapshot().pending,undefined)
   }
+})
+test('a confirmed model timeout leaves input editable and never triggers a second send',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  app.io.send=async p=>{
+    app.sent.push(p)
+    app.record(p,'FAILED')
+    return {id:p.draftId,state:'FAILED',code:'MODEL_TIMEOUT'}
+  }
+  page.addChatPhotos(['slika'])
+  await page.send('Pitanje')
+  assert.deepEqual(page.snapshot().issue,fail('MODEL_TIMEOUT'))
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(page.snapshot().unreceived,false)
+  assert.equal(page.snapshot().text,'Pitanje')
+  assert.deepEqual(page.snapshot().chatMediaIds,['slika'])
+  await page.checkAgain()
+  await page.refocus()
+  assert.equal(app.sent.length,1)
+  assert.deepEqual(app.statuses,[])
+  assert.deepEqual(page.snapshot().chatMediaIds,['slika'])
+  app.io.send=async p=>app.success(p)
+  await page.send(page.snapshot().text)
+  assert.equal(app.sent.length,2)
+  assert.notEqual(app.sent[0]?.requestId,app.sent[1]?.requestId)
+  assert.deepEqual(app.sent[1]?.chatMediaIds,['slika'])
+  page.close()
 })
 test('a confirmed FAILED stays editable after the following history fetch goes offline',async()=>{
   const app=fixture()

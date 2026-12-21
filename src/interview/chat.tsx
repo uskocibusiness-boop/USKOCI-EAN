@@ -26,6 +26,7 @@ import { interruptedEdit } from './recovery'
 import { DraftReview, fieldName } from './review'
 import { AnswerFace, PendingAnswer } from './pending'
 import { useDraftSession } from './session'
+import { fault } from './submit'
 
 const answerEntry = FadeIn.duration(170).easing(Easing.out(Easing.cubic))
 const successEntry = FadeIn.duration(200).easing(Easing.bezier(.23,1,.32,1))
@@ -105,7 +106,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const typing = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving || session.busy
-  const error = issue(session.issue,t,language)
+  const error = session.issue && fault(session.issue) && session.issue.code==='MODEL_TIMEOUT'
+    ? t('Odgovor nije stigao. Možete ponovo poslati poruku.') : issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
@@ -157,15 +159,24 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   // Settle the final answer and its card together. A refocus, a status poll
   // or a re-render must not rewind the conversation while reading history.
   const endSeen=useRef<string|undefined>(undefined)
-  const end=sending ? pending.packet.requestId : d && progress==='idle' && !pending && !saving && !typing && !speech && !locationEditing
+  const awaitingHistory=useRef(true)
+  const settled=progress==='idle' && !pending && !saving && !speech && !locationEditing
+  const historyReady=settled && !!d?.turns.length && !session.loadFailed && !session.sentId
+  const end=sending ? pending.packet.requestId : d && settled && !typing
     ? [d.id,d.version,step].join('/') : undefined
   useEffect(() => {
     if (view) { endSeen.current=undefined;cancelScroll();return }
+    // The first layout can precede both the history and the restored input.
+    // Only that initial fill may follow the last answer with a nonempty editor.
+    if (historyReady && awaitingHistory.current) {
+      awaitingHistory.current=false
+      if (typing && follow.current) toBottom()
+    }
     if (!end && (typing || speech)) endSeen.current=undefined
     if (!end || endSeen.current===end) return
     endSeen.current=end
     if (follow.current) toBottom(sending || arriving || fresh)
-  },[end,view,sending,arriving,fresh,typing,speech,toBottom,cancelScroll])
+  },[end,historyReady,view,sending,arriving,fresh,typing,speech,toBottom,cancelScroll])
   const edit = (field?: InterviewFocus) => {
     review(false)
     session.dismiss()
@@ -253,7 +264,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={s.conversation}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing) toBottom()}}
-      onScrollBeginDrag={()=>{follow.current=false;cancelScroll()}} onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
+      onScrollBeginDrag={()=>{awaitingHistory.current=false;follow.current=false;cancelScroll()}}
+      onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
       {initial && !failedLoad && !speech ? <Reveal style={s.greeting}>
         {typing ? <AssistantFace work={work} size={114} pose="attention"/> :
           <Assistant work={work} height={heroSize} paused={speech || !!menu || photos.busy}/>}

@@ -4,7 +4,7 @@ import { InvalidModelResponse } from '../_shared/interview/services.ts'
 import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
 import { GeoFault } from '../_shared/places/geo-provider.ts'
-import { hostedProject, modelTransport } from '../_shared/interview/transport.ts'
+import { hostedProject, ModelTimeout, modelTransport } from '../_shared/interview/transport.ts'
 import { loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
 const cache = new InterviewCatalog()
@@ -88,13 +88,15 @@ Deno.serve(async req => {
       } : undefined)
     } catch (error) {
       // Expose only a finite diagnostic code, never provider text or stack traces.
-      const code = error instanceof Error && ['INVALID_REPLY','PRIVATE_REPLY','CONFLICTING_STATUS','CONTENT_REVIEW',
+      const code = error instanceof ModelTimeout ? 'MODEL_TIMEOUT' :
+        error instanceof Error && ['INVALID_REPLY','PRIVATE_REPLY','CONFLICTING_STATUS','CONTENT_REVIEW',
         'INCOMPLETE_FIELDS','MESSAGE_SIZE','MODEL_BUDGET','MODEL_UNAVAILABLE','INVALID_COVERAGE','INVALID_MODEL_RESPONSE',
         'MISSING_USAGE','INVALID_USAGE','CATALOG_UNAVAILABLE','INCOMPLETE_RESPONSE'].includes(error.message)
         ? error.message : 'INTERRUPTED'
       // Only categorical outcomes. Never include account IDs, request data,
       // model text, addresses, storage paths, or exception strings.
-      const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse ? error.section : undefined
+      const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse || error instanceof ModelTimeout
+        ? error.section : undefined
       console.warn(JSON.stringify({event:'interview_failed',code,section,metered:!!replyUsage}))
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.

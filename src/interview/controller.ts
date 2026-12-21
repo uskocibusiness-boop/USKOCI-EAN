@@ -23,7 +23,7 @@ const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
 const failedCode = (code?:string) =>
   code && ['MESSAGE_SIZE','MODEL_BUDGET','CONTENT_REVIEW','INVALID_MODEL_RESPONSE','INVALID_COVERAGE',
     'INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS','CONFLICTING_STATUS','INCOMPLETE_RESPONSE',
-    'MODEL_UNAVAILABLE'].includes(code) ? code : 'INTERVIEW_INTERRUPTED'
+    'MODEL_UNAVAILABLE','MODEL_TIMEOUT'].includes(code) ? code : 'INTERVIEW_INTERRUPTED'
 
 // The controller owns the input and its receipt together. A button, a focus
 // event and a timer cannot each start work from the same stale render.

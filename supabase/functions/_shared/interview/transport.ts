@@ -16,21 +16,52 @@ export function validModel(model?: string): model is string {
   return !!model && /^gemini-[a-z0-9.-]{2,55}$/.test(model)
 }
 
+export class ModelTimeout extends Error {
+  readonly section: 'headers' | 'body'
+  constructor(section: 'headers' | 'body') {
+    super('MODEL_TIMEOUT')
+    this.section = section
+  }
+}
+
 export async function sendToModel(
   key: string, model: string, body: string, send: typeof fetch = fetch, signal?: AbortSignal,
 ): Promise<unknown> {
   if (!key || !validModel(model)) throw new Error('MODEL_UNAVAILABLE')
   const timeout = AbortSignal.timeout(23_000)
-  const response = await send('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
-    redirect: 'error', signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+  const until = signal ? AbortSignal.any([signal, timeout]) : timeout
+  until.throwIfAborted()
+  let section: 'headers' | 'body' = 'headers'
+  // A single deadline spans both phases, even if the body reader does not
+  // immediately reject on abort. Only our own deadline means MODEL_TIMEOUT.
+  let stop!: () => void
+  const stopped = new Promise<never>((_,reject) => {
+    stop = () => reject(until.reason)
+    until.addEventListener('abort',stop,{once:true})
   })
-  if (!response.ok) {
-    // Never log provider bodies, user text or authenticated URLs.
-    console.warn(JSON.stringify({ event:'model_http', status:response.status }))
-    throw new Error('MODEL_UNAVAILABLE')
+  async function request() {
+    const response = await send('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
+      redirect: 'error', signal: until,
+    })
+    if (until.aborted || !response.ok) {
+      void response.body?.cancel().catch(()=>{})
+      until.throwIfAborted()
+      // Never log provider bodies, user text or authenticated URLs.
+      console.warn(JSON.stringify({ event:'model_http', status:response.status }))
+      throw new Error('MODEL_UNAVAILABLE')
+    }
+    section = 'body'
+    return response.json()
   }
-  return response.json()
+  try {
+    return await Promise.race([request(),stopped])
+  } catch (error) {
+    if (timeout.aborted && until.reason === timeout.reason) throw new ModelTimeout(section)
+    throw error
+  } finally {
+    until.removeEventListener('abort',stop)
+  }
 }
 
 // Every new user turn requires one approved provider request. Recovery
