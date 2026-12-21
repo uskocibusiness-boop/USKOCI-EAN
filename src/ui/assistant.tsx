@@ -3,7 +3,7 @@ import { AppState, StyleSheet, View } from 'react-native'
 import { Image } from 'expo-image'
 import { useIsFocused } from 'expo-router'
 import LottieView from 'lottie-react-native'
-import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedProps, useReducedMotion, useSharedValue,
+import Animated, { cancelAnimation, Easing, FadeIn, useAnimatedProps, useAnimatedStyle, useReducedMotion, useSharedValue,
   withRepeat, withSequence, withTiming, type SharedValue } from 'react-native-reanimated'
 
 const motion = require('../../assets/brand/assistant/assistant.lottie')
@@ -27,9 +27,23 @@ const arrive = FadeIn.duration(145).easing(Easing.out(Easing.cubic))
 
 type HeroProps = { work?: boolean; height: number; paused?: boolean; level?: SharedValue<number> }
 
-// Both roles share the original embedded artwork. One 324-frame track per role,
-// 30 fps. Move the playhead on the UI thread. Audio only drives frames 159–194.
 export const Assistant = memo(function Assistant({ work, height, paused, level }: HeroProps) {
+  return level ? <ListeningFace work={work} height={height} level={level}/> :
+    <Greeting work={work} height={height} paused={paused}/>
+})
+
+// Use the microphone's existing meter on the UI thread. The original Lottie
+// voice segment looks straight ahead, so show the listening portrait instead.
+function ListeningFace({work,height,level}:HeroProps & {level:SharedValue<number>}) {
+  const reduced=useReducedMotion()
+  const nod=useAnimatedStyle(()=>({transform:[{translateY:reduced?0:-2.5*level.get()}]}))
+  return <Animated.View pointerEvents="none" style={[{height,justifyContent:'center'},nod]}>
+    <AssistantFace work={work} pose="attention" size={height}/>
+  </Animated.View>
+}
+
+// Both roles share the original embedded artwork. One 324-frame track per role, 30 fps.
+function Greeting({ work, height, paused }: HeroProps) {
   const role = work ? 1 : 0
   const reduced = useReducedMotion()
   const focused = useIsFocused()
@@ -38,16 +52,13 @@ export const Assistant = memo(function Assistant({ work, height, paused, level }
   const frame = useSharedValue(0)
   const greeted = useRef(false)
   const play = state === 'playing' && !reduced && !paused && active && focused
-  const props = useAnimatedProps(() => {
-    const local = level ? 159 + 35 * level.get() : frame.get()
-    return { progress: (324 * role + local) / 648 }
-  })
+  const props = useAnimatedProps(() => ({progress:(324 * role + frame.get()) / 648}))
   useEffect(() => {
     const sub = AppState.addEventListener('change', next => foreground(next === 'active'))
     return () => sub.remove()
   }, [])
   useEffect(() => {
-    if (!play || level) return
+    if (!play) return
     const idle = withRepeat(withTiming(159, {duration:3500,easing:Easing.linear}), -1, false)
     if (greeted.current) {
       frame.set(54)
@@ -57,7 +68,7 @@ export const Assistant = memo(function Assistant({ work, height, paused, level }
       frame.set(withSequence(withTiming(54,{duration:1800,easing:Easing.linear}), idle))
     }
     return () => cancelAnimation(frame)
-  }, [frame,play,level])
+  }, [frame,play])
   return <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
     style={{ height, width:height*936/984, alignSelf:'center' }} testID={work?'assistant-work':'assistant-task'}>
     {!reduced && state !== 'failed' && <Player style={StyleSheet.absoluteFill} testID="assistant-motion"
@@ -66,7 +77,7 @@ export const Assistant = memo(function Assistant({ work, height, paused, level }
     {(state !== 'playing' || reduced) && <Image testID="assistant-poster" style={StyleSheet.absoluteFill}
       contentFit="contain" source={posters[role]} cachePolicy="memory"/>}
   </View>
-})
+}
 
 type FaceProps = { work?:boolean; pose?:keyof typeof portraits[number]; size?:number }
 export const AssistantFace = memo(function AssistantFace({ work, pose='normal', size=42 }: FaceProps) {

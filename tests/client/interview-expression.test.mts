@@ -1,0 +1,156 @@
+// Actual composer, face, waiting row and voice panel with an in-memory draft,
+// synthetic mic states and a local clock. No native permissions or network.
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {createRequire} from 'node:module'
+import {readFileSync} from 'node:fs'
+import React, {act,createElement as h} from 'react'
+import ts from 'typescript'
+
+const require=createRequire(import.meta.url)
+const {createRoot}=require('react-dom/client')
+type Props={testID?:string;visible?:boolean;accessibilityRole?:string;children?:React.ReactNode
+  header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onBlur?():void
+  onChangeText?(value:string):void;onAccessibilityAction?(event:{nativeEvent:{actionName:string}}):void}
+const noop=()=>null
+const removable=()=>({remove:noop})
+const source=(file:string)=>ts.transpileModule(readFileSync(new URL('../../src/'+file,import.meta.url),'utf8'),{
+  fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+}).outputText
+
+test('both interview headings leave space for Serbian capitals at small and large Android font scales',()=>{
+  const output={} as typeof import('../../src/ui/theme.ts')
+  new Function('exports',source('ui/theme.ts'))(output)
+  for (const key of ['display','title','section','card'] as const) {
+    const {fontSize,lineHeight}=output.type[key]
+    assert.ok(fontSize && lineHeight)
+    for(const scale of [1,1.15,1.3,1.5,1.65,2]) for(const density of [1,1.5,2,2.625,2.75,3,3.5,4]) {
+      // Uskoci Sans hhea, then RN CustomLineHeightSpan.chooseHeight.
+      const size=Math.ceil(fontSize*scale*density)
+      const ascent=Math.round(.881*size),descent=Math.round(.234*size)
+      const baseline:number=ascent+Math.ceil((Math.ceil(lineHeight*scale*density)-ascent-descent)/2)
+      for(const high of [1.025,1.065]) assert.ok(baseline>=Math.ceil(high*size),[key,scale,density].join('/'))
+    }
+  }
+  assert.deepEqual(['body','detail','action','small','label','price'].map(
+    key=>output.type[key as keyof typeof output.type].lineHeight),[23,21,22,18,18,25])
+})
+
+test('only a real edit or live microphone looks down, send smiles then winks once and map questions stay friendly',async()=>{
+  const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
+  doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true,
+    requestAnimationFrame:()=>1,cancelAnimationFrame:noop})
+  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
+  const nodes=new Set<Props>()
+  function Text(p:Props) {
+    React.useLayoutEffect(()=>{nodes.add(p);return ()=>{nodes.delete(p)}})
+    return null
+  }
+  function View(p:Props) {
+    React.useLayoutEffect(()=>{nodes.add(p);return ()=>{nodes.delete(p)}})
+    return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)
+  }
+  const get=(id:string)=>{const node=[...nodes].find(p=>p.testID===id); assert.ok(node,id); return node}
+  const poses=()=>[...nodes].map(p=>p.testID).filter(id=>/^assistant-(normal|attention|wink|smile|task|work)$/.test(id??'')).sort()
+  const ask=(...which:string[])=>assert.deepEqual(poses(),which.map(name=>'assistant-'+name).sort())
+  const timers=new Map<()=>void,number>()
+  let now=0
+  const later=(cb:()=>void,ms:number)=>{timers.set(cb,now+ms);return cb}
+  const advance=(ms:number)=>act(async()=>{
+    now+=ms
+    for(const [cb,at] of [...timers]) if(at<=now){timers.delete(cb);cb()}
+  })
+  const changes=new Set<(state:string)=>void>()
+  let voice:{render(phase:string):void;close(text?:string):void}
+  let reduced=false,question=false
+  const draft={id:'chat',version:1,stage:'ASK',facts:{},turns:[{requestId:'before',state:'DONE',text:'X',reply:'Još nešto?'}]}
+  const session={text:'',progress:'idle',busy:false,chatMediaIds:[] as string[],draft:undefined as typeof draft|undefined,
+    sentId:undefined as string|undefined,pending:undefined as undefined|{kind:string;packet:{requestId:string;text:string}},
+    write:(text:string)=>{session.text=text},
+    send:async(text:string)=>{session.pending={kind:'interview',packet:{requestId:'new',text}};session.sentId='new';session.busy=true}}
+  const anim={duration:()=>anim,easing:()=>anim}
+  const modules:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View,ScrollView:View,TextInput:View,ActivityIndicator:noop,StyleSheet:{create:(s:unknown)=>s},
+      Keyboard:{dismiss:noop},Platform:{OS:'android'},AccessibilityInfo:{addEventListener:removable,isScreenReaderEnabled:async()=>false},
+      AppState:{currentState:'active',addEventListener:(type:string,fn:(state:string)=>void)=>{
+        if(type==='change')changes.add(fn)
+        return {remove:()=>changes.delete(fn)}
+      }},useWindowDimensions:()=>({width:320,height:610})},
+    'react-native-reanimated':{__esModule:true,default:{View,createAnimatedComponent:()=>noop},FadeIn:anim,
+      Easing:{out:noop,bezier:noop},useReducedMotion:()=>reduced,useSharedValue:(n:number)=>React.useMemo(()=>({get:()=>n,set:noop}),[]),
+      withRepeat:noop,withTiming:noop,cancelAnimation:noop,useAnimatedProps:noop,useAnimatedStyle:(fn:()=>unknown)=>fn()},
+    'expo-router':{useIsFocused:()=>true,useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
+    'expo-image':{Image:noop},'expo-crypto':{randomUUID:()=> 'sample'},'@/ui/page':{Screen:View,Sheet:noop,Header:noop,useBack:noop},
+    '@/ui/controls':{T:Text,IconButton:View,LinkButton:View,Button:View,Notice:noop,Touch:View},
+    '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:View},
+    '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'}),useT:()=>String},
+    '@/privacy/ai':{useAiChoice:()=>({ready:true,isAllowed:()=>true,request:(_:string,run:()=>void)=>run()})},
+    '@/data/client':{build:{target:'staging'},backend:()=>({auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe:noop}}})}})},
+    '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'./network':{liveEndpoint:()=>true},
+    './live':{liveDictation:(ports:typeof voice)=>{voice=ports;return {begin:async()=>ports.render('permission'),cancel:noop}}},
+    './session':{useDraftSession:()=>session},'./submit':{fault:noop},'@/jobs/problem':{issue:noop},
+    './draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},'./map-choice':{useMapChoice:()=>({state:'manual'})},
+    './point-flow':{inlinePointTurn:noop,shouldPresentPoint:noop,mapQuestionAt:()=>question?'Kada?':undefined,
+      visibleAfterMap:()=>question?{turnId:'before'}:undefined},
+    './photos':{AddPhotos:noop,PrivateChatPhoto:noop,ChatPhotosComposer:noop,
+      useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,reportChatError:noop})},
+  }
+  for(const [name,path] of Object.entries({'@/ui/theme':'ui/theme.ts','@/ui/assistant':'ui/assistant.tsx',
+    './pending':'interview/pending.tsx','@/dictation':'dictation/index.tsx','./chat':'interview/chat.tsx'})){
+    const result={}
+    new Function('exports','require','setTimeout','clearTimeout',source(path))(result,(key:string)=>modules[key]??{},later,
+      (cb:()=>void)=>timers.delete(cb))
+    modules[name]=result
+  }
+  const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
+  let role:'NEED'|'WORKER'='NEED'
+  const render=(run?:()=>void)=>act(async()=>{run?.();root.render(h(Interview,{role,key:role}))})
+  const edit=(text:string)=>render(()=>get('interview-input').onChangeText!(text))
+  try{
+    for (role of ['NEED','WORKER'] as const) {
+      await render()
+      ask(role==='NEED'?'task':'work')
+      assert.ok([...nodes].some(n=>n.accessibilityRole==='header' && n.children===(role==='NEED'?'Šta vam treba?':'Čime se bavite?')))
+      if(role==='NEED') {
+        session.chatMediaIds=['photo']
+        await render();ask('normal');get('interview-send')
+        session.chatMediaIds=[]
+      }
+      session.text='Sačuvano'
+      await render();ask('normal')
+      await edit('Pišem');ask('attention')
+      await advance(1100);await edit('Pišem još');await advance(600);ask('attention')
+      await advance(900);ask('normal');get('interview-send')
+      await edit('Nastavak');ask('attention')
+      await render(()=>get('interview-input').onBlur!());ask('normal')
+      await edit('Još nešto');await render(()=>changes.forEach(f=>f('background')));ask('normal')
+      await edit('');ask(role==='NEED'?'task':'work')
+      await render(()=>get('dictation-begin').onAccessibilityAction!({nativeEvent:{actionName:'activate'}}));ask()
+      await render(()=>voice.render('capture'));ask('attention')
+      await render(()=>voice.render('waiting'));ask()
+      await render(()=>voice.render('confirmed'));ask()
+      await render(()=>voice.close('Prepis'));ask('normal')
+      await edit('Novi tekst');ask('attention')
+      await render(()=>get('interview-send').onPress!());ask('smile')
+      await advance(480);ask('wink')
+      await render();await advance(280);ask('normal')
+      await advance(5000);ask('normal')
+      session.pending=undefined;session.busy=false;session.text='';session.sentId=undefined
+    }
+    role='NEED';session.draft=draft;question=true
+    await render();get('after-map');ask('normal','normal')
+    await edit('Odgovor');ask('normal','normal')
+    question=false
+    await edit('Dopuna');ask('attention')
+    await edit('');session.draft=undefined
+    reduced=true
+    await edit('Bez animacije');await render(()=>get('interview-send').onPress!());ask('normal')
+    await advance(490);ask('normal')
+    await advance(400);ask('normal')
+  }finally{
+    await act(async()=>root.unmount())
+    assert.equal(timers.size,0)
+  }
+})

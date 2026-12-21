@@ -127,7 +127,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const sending = pending?.kind === 'interview'
   const {width,height} = useWindowDimensions()
   const heroSize = Math.max(126,Math.min(240,width*.62,height*.29))
-  const typing = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
+  const hasInput = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving || session.busy || !!mapChoice.saving
   const code=fault(session.issue) ? session.issue.code : undefined
@@ -139,10 +139,33 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
+  // Only the native editor can start a glance. Restoring a draft, attaching
+  // a photo or receiving a transcript must not simulate a keystroke.
+  const [typing,markTyping]=useState(false)
+  const pause=useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const stopTyping=useCallback(()=>{
+    clearTimeout(pause.current)
+    pause.current=undefined
+    markTyping(false)
+  },[])
+  const inputActive=!!text.trim() && !locked && !view && !menu && !reportId && !ai.dialog && !locationEditing && !pending
+  useEffect(()=>{if (!inputActive) stopTyping()},[inputActive,stopTyping])
+  useFocusEffect(useCallback(()=>{
+    const listener=AppState.addEventListener('change',state=>{if(state!=='active') stopTyping()})
+    return ()=>{listener.remove();stopTyping()}
+  },[stopTyping,write]))
+  const changeText=(value:string)=>{
+    write(value)
+    if (!value.trim()) return stopTyping()
+    clearTimeout(pause.current)
+    markTyping(true)
+    pause.current=setTimeout(stopTyping,1400)
+  }
+  const looking=typing && inputActive
   const shown=useRef<string|undefined>(undefined)
   const pins=useRef<PointSubmission|undefined>(undefined)
   const follow=useRef(true)
-  const step=!view && !locationEditing && !focus && !typing && !speech && !saving && !pending && !session.loadFailed &&
+  const step=!view && !locationEditing && !focus && !hasInput && !speech && !saving && !pending && !session.loadFailed &&
     !session.removed && !session.published &&
     (progress==='idle' || (progress==='loading' && shown.current===d?.id)) ? proposal : undefined
   const arriving=!!d && step==='ready' && firstArrival(d,shown.current,session.sentId,pins.current)
@@ -190,7 +213,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const awaitingHistory=useRef(true)
   const settled=progress==='idle' && !pending && !saving && !speech && !locationEditing
   const historyReady=settled && !!d?.turns.length && !session.loadFailed && !session.sentId
-  const end=sending ? pending.packet.requestId : d && settled && !typing
+  const end=sending ? pending.packet.requestId : d && settled && !hasInput
     ? [d.id,d.version,step].join('/') : undefined
   useEffect(() => {
     if (view) { endSeen.current=undefined;cancelScroll();return }
@@ -198,13 +221,13 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     // Only that initial fill may follow the last answer with a nonempty editor.
     if (historyReady && awaitingHistory.current) {
       awaitingHistory.current=false
-      if (typing && follow.current) toBottom()
+      if (hasInput && follow.current) toBottom()
     }
-    if (!end && (typing || speech)) endSeen.current=undefined
+    if (!end && (hasInput || speech)) endSeen.current=undefined
     if (!end || endSeen.current===end) return
     endSeen.current=end
     if (follow.current) toBottom(sending || arriving || fresh)
-  },[end,historyReady,view,sending,arriving,fresh,typing,speech,toBottom,cancelScroll])
+  },[end,historyReady,view,sending,arriving,fresh,hasInput,speech,toBottom,cancelScroll])
   const edit = (field?: InterviewFocus) => {
     review(false)
     session.dismiss()
@@ -251,7 +274,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     // for React to commit the visible text or sending a stale previous message.
     const content = (transcript ?? text).trim()
     if (photos.busy || saving || session.busy || mapChoice.saving || (speech && !transcript)
-      || (!content && !typing) || mapChoice.state==='loading') return
+      || (!content && !hasInput) || mapChoice.state==='loading') return
+    stopTyping()
     withAssistant(selected=>{
       const allow=decision ?? selected
       if (allow===undefined && searchOption && content) {
@@ -273,7 +297,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (viewing && d)
     return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
-  const interrupted = !focus && !typing ? interruptedEdit(d) : undefined
+  const interrupted = !focus && !hasInput ? interruptedEdit(d) : undefined
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
   const afterMap=visibleAfterMap(d,locationEditing,pending)
@@ -310,7 +334,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           {!work && !speech && <ChatPhotosComposer photos={photos} disabled={locked}/>}
           <View style={speech?s.speaking:s.composer}>
             {!speech && !work && !focus && <AddPhotos photos={photos} chat compact disabled={locked} />}
-            {!speech && <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={write}
+            {!speech && <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={changeText} onBlur={stopTyping}
               maxLength={8192} multiline textAlignVertical="center" editable={!locked && mapChoice.state!=='loading'}
               accessibilityLabel={hint} selectionColor={color.green} placeholderTextColor={color.secondary}
               onFocus={() => {follow.current=true;toBottom()}} placeholder={focus ? t('Unesite izmenu') : hint} />}
@@ -329,7 +353,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                 write(content)
                 if (sendNow) send(undefined,content)
               }} />}
-            {typing && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
+            {hasInput && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
                 ink={color.paper} plain disabled={locked || !ai.ready} onPress={() => send()} />}
           </View>
         </>}
@@ -340,15 +364,15 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
       {staleInput && <T selectable testID="stale-map-input">{text}</T>}
       {initial && !failedLoad && !speech ? <Reveal style={s.greeting}>
-        {typing ? <AssistantFace work={work} size={114} pose="attention"/> :
+        {hasInput ? <AssistantFace work={work} size={114} pose={looking?'attention':'normal'}/> :
           <Assistant work={work} height={heroSize} paused={speech || !!menu || photos.busy}/>}
-        {!typing && <T tone="title" accessibilityRole="header" style={s.center}>
+        {!hasInput && <T tone="title" accessibilityRole="header" style={s.center}>
           {work?t('Čime se bavite?'):t('Šta vam treba?')}
         </T>}
-        {!typing && <T muted tone="detail" style={s.center}>{work ?
+        {!hasInput && <T muted tone="detail" style={s.center}>{work ?
           t('Napišite koje usluge nudite i gde možete da radite.') :
           t('Recite šta vam treba, gde i kada. Detalje možete dodati kasnije.')}</T>}
-        {!typing && <Touch testID="about-ai" accessibilityHint={t('USKOČI · AI pomoćnik')} style={s.transparent} onPress={() => open('info')}>
+        {!hasInput && <Touch testID="about-ai" accessibilityHint={t('USKOČI · AI pomoćnik')} style={s.transparent} onPress={() => open('info')}>
           <T tone="small" ink={color.green}>{t('Kako radi AI pomoćnik?')}</T>
         </Touch>}
       </Reveal> : null}
@@ -361,7 +385,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
               (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>
             {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply ? answerEntry : undefined}>
-              <AnswerFace work={work} typing={reply===turn && typing}
+              <AnswerFace work={work} typing={reply===turn && looking && !question}
                 fresh={reply===turn && session.sentId===turn.requestId && !error}/>
               <T selectable style={{ flex:1,lineHeight:24 }} accessibilityLiveRegion={turn===reply?'polite':'none'}>{turn.reply}</T>
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
@@ -371,13 +395,13 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             {d && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
-              active={!view && !menu && !speech && (!typing || locationEditing) && !saving && !session.busy}
+              active={!view && !menu && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
               onEditing={editLocation} onSave={savePoints}/>}
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
-              <AssistantFace work={work} size={34} pose="attention"/>
+              <AssistantFace work={work} size={34}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>
             </View>}
-            {!!redirect && reply===turn && !typing && !speech && !saving && !sending &&
+            {!!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&
               <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}
                 onPress={()=>router.push(redirect.to)}/>}
             {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
@@ -390,7 +414,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
           <UserTurn text={pending.packet.text} chatMediaIds={pending.packet.chatMediaIds}/>}
         {sending && !checking && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
-          <PendingAnswer work={work} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
+          <PendingAnswer key={pending.packet.requestId} work={work} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
         {d?.stage==='REVIEW' && <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
         {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
           draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}

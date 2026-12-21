@@ -13,11 +13,16 @@ export const font = {
 const face = (family: keyof typeof font, fontSize: number, lineHeight: number, letterSpacing = 0): TextStyle =>
   ({ color: color.ink, fontFamily: font[family], fontSize, lineHeight, letterSpacing, includeFontPadding: false })
 
+// Uskoci Sans reaches 1.065 em above the baseline on Ć. Android shares the
+// extra space above and below the text, so headings need a 1.5 em line.
+const heading = (family: 'bold'|'semibold', size: number, spacing: number) =>
+  face(family,size,Math.ceil(size*1.5),spacing)
+
 export const type = {
-  display: face('bold', 30, 38, -1.05),
-  title: face('bold', 25, 32, -.8),
-  section: face('semibold', 21, 28, -.55),
-  card: face('bold', 19, 25, -.52),
+  display: heading('bold', 30, -1.05),
+  title: heading('bold', 25, -.8),
+  section: heading('semibold', 21, -.55),
+  card: heading('bold', 19, -.52),
   price: { ...face('bold', 19, 25, -.5), fontVariant: ['tabular-nums'] } as TextStyle,
   action: face('bold', 16, 22, -.3),
   body: face('medium', 16, 23, -.22),

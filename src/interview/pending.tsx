@@ -30,12 +30,13 @@ export function PendingAnswer({work,fresh}:{work:boolean;fresh:boolean}) {
   const t=useT()
   const phase=useSharedValue(0)
   const reduced=useReducedMotion()
-  const [wink,show]=useState(fresh && !reduced)
+  const [pose,show]=useState<'smile'|'wink'|'normal'>('smile')
   useEffect(()=>{
-    if(!wink) return
-    const timer=setTimeout(()=>show(false),420)
-    return ()=>clearTimeout(timer)
-  },[wink])
+    if (!fresh || reduced) return
+    const wink=setTimeout(()=>show('wink'),460)
+    const open=setTimeout(()=>show('normal'),720)
+    return ()=>{clearTimeout(wink);clearTimeout(open)}
+  },[fresh,reduced])
   useEffect(()=>{
     if(reduced) {phase.set(0);return}
     phase.set(withRepeat(withTiming(1,{duration:1050,easing:Easing.linear}),-1,false))
@@ -43,7 +44,7 @@ export function PendingAnswer({work,fresh}:{work:boolean;fresh:boolean}) {
   },[reduced,phase])
   return <View style={s.row} accessible accessibilityLabel={t('Čekanje odgovora…')}
     accessibilityLiveRegion="polite" accessibilityState={{busy:true}}>
-    <AssistantFace work={work} pose={wink && fresh?'wink':'attention'}/>
+    <AssistantFace work={work} pose={fresh && !reduced?pose:'normal'}/>
     <View style={s.dots}>{[0,.14,.28].map(start=><Dot key={start} phase={phase} start={start}/>)}</View>
   </View>
 }

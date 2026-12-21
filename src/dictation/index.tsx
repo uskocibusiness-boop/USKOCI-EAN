@@ -284,7 +284,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
       </ScrollView>}
     {controls && <View collapsable={false} style={s.row}>
       {!!phase && <View style={s.wing}>
-        {recording || confirmed ? <Assistant work={work} height={66} level={level}/> : null}
+        {recording && !busy ? <Assistant work={work} height={66} level={level}/> : null}
       </View>}
       <View key="voice" style={[s.trigger,phase && s.large,disabled && s.muted]} accessible
         testID={!phase ? 'dictation-begin' : 'dictation-stop'}
