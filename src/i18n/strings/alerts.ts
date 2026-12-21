@@ -107,4 +107,13 @@ export const alerts = {
     hr: 'Prikažite ranije obavijesti', sl: 'Prikažite starejša obvestila', mk: 'Прикажете постари известувања',
     sq: 'Shfaqni njoftimet e mëparshme', en: 'Show earlier notifications',
   },
+  'Nismo mogli da potvrdimo ovaj telefon. Obaveštenja možete da čitate u aplikaciji. Pokušajte ponovo kasnije.': {
+    'sr-Cyrl': 'Нисмо могли да потврдимо овај телефон. Обавештења можете да читате у апликацији. Покушајте поново касније.',
+    bs: 'Nismo mogli potvrditi ovaj telefon. Obavještenja možete čitati u aplikaciji. Pokušajte ponovo kasnije.',
+    hr: 'Nismo uspjeli potvrditi ovaj telefon. Obavijesti možete čitati u aplikaciji. Pokušajte ponovno kasnije.',
+    sl: 'Telefona ni bilo mogoče potrditi. Obvestila lahko berete v aplikaciji. Poskusite znova pozneje.',
+    mk: 'Не успеавме да го потврдиме телефонот. Известувањата можете да ги читате во апликацијата. Обидете се повторно подоцна.',
+    sq: 'Nuk mundëm ta verifikonim këtë telefon. Njoftimet mund t’i lexoni në aplikacion. Provoni përsëri më vonë.',
+    en: 'We couldn’t verify this phone. You can still read notifications in the app. Try again later.',
+  },
 } satisfies FeatureStrings

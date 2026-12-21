@@ -29,7 +29,7 @@ export function PreferencesScreen() {
   const categories = [
     ['messages', t('Poruke, podrška i nalog')],
     ['tasks', t('Preporuke zadataka')],
-    ['agreements', t('Prijave i dogovori')],
+    ['agreements', t('Pitanja, prijave i dogovori')],
     ['reminders', t('Podsetnici')],
   ] as const
 

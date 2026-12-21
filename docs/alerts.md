@@ -14,6 +14,14 @@
 
 Tabele nemaju direktan pristup iz mobilne aplikacije. Podatak o instalaciji zaštićen je nasumičnom vrednošću u SecureStore-u. Baza čuva njen sažetak. Posle odjave uklanja se registracija vezana za sesiju. Promena vlasnika ili tokena poništava stare pokušaje. Token je dostupan samo pri ovlašćenoj predaji transportu. Nikada ga ne upisivati u logove, izvoze za korisnike ili analitiku.
 
+### Promena naloga i obnova instalacije
+
+Pre isporuke ovog klijenta potrebna je [migracija za dodelu uređaja](../supabase/migrations/20261221180501_push_assignment.sql). `alerts.device` prima `installationKey`, a aplikacija proverava odgovor na osnovu naloga, sesije i baš te instalacije. Ključ ostaje izvan keša upita. Starijem klijentu ostaje čitanje po sesiji. `alerts.register` i `alerts.unregister` pri uspehu vraćaju `id` naloga i `enabled`.
+
+Na istom telefonu promena naloga menja generaciju registracije i vraća pregled na `SUMMARY`. Ako se isti Expo token pojavi uz drugi ključ instalacije, server obustavlja sporne rute i vraća `{"enabled":false,"error":"DEVICE_UNAVAILABLE"}`. Rezultat se čuva uz zahtev. Ponavljanje istog zahteva ne premešta registraciju. Prethodno predate poruke se ne mogu povući od provajdera.
+
+Obaveštenja ostaju dostupna u aplikaciji. Novi token omogućava oporavak. Ako je nakon ponovne instalacije prethodna sesija i dalje aktivna na korisnikovom nalogu, korisnik može otvoriti „Aktivne sesije“. Opcija „Završite ostale sesije“ odjavljuje taj nalog sa svih drugih uređaja i traži zasebnu potvrdu. Po uklanjanju prethodne registracije korisnik može ponovo uključiti obaveštenja na ovom telefonu. Raniji događaji se ne prenose na novu registraciju. Poruka o neuspehu ne prikazuje podatke drugih korisnika.
+
 ## Uključivanje na serveru
 
 1. Primenite istoriju migracija redom prema [lokalnom uputstvu](local.md). Glavna šema je `20261220072337_alerts.sql`. Razgovori uvode prisustvo i proveru prava. `20261220073244_alert_relevance.sql` dodatno isključuje zastarele prilike i izbore. Proverite najnoviji `private.alert_target_allowed` pri svakoj dopuni domena. Bez veze sa ovlašćenim odredištem događaj se ne otvara.
@@ -23,19 +31,34 @@ Tabele nemaju direktan pristup iz mobilne aplikacije. Podatak o instalaciji zaš
 
 ## Kada se obrađuju događaji
 
-Objava upisuje kandidate u `private.publication_matches`. Tek ovlašćeni poziv `maintenance` pokreće `tick`, proverava do 100 kandidata i za one koji i dalje ispunjavaju uslove pravi događaje `TASK_MATCH`. Isti prolaz obrađuje dospele podsetnike, prelaze Dogovora i objavljivanje pojedinačne ocene po isteku roka. SQL provera traje najviše devet sekundi na strani klijenta funkcije. Za [dodatno čišćenje](cleanup.md) postoji zaseban prekidač i do 15 sekundi.
+Objava upisuje kandidate u `private.publication_matches`. Prva četiri se proveravaju odmah u transakciji objave. Ako ostane posla, odgovor sadrži `dispatchPending:true`. Klijent može zatražiti nastavak preko `match-dispatch`, koji obrađuje do 150 grupa od po 100 kandidata za istu objavu, unutar 40 sekundi. Događaj `TASK_MATCH` nastaje samo za primaoca koji i dalje ispunjava uslove.
 
-Prijava i poruka mogu odmah upisati događaj i red za slanje. Realtime osvežava aplikaciju. Upis u red, postavljanje Edge funkcije i izvršavanje `maintenance` sami po sebi ne pozivaju `push`. Potreban je poseban ovlašćeni poziv i kada u međuvremenu nije pristigao novi događaj. Poruka dospeva najranije posle dve sekunde. Tokom pregleda razgovora ostaje odložena. Ako korisnik izađe bez čitanja, naredna provera može ponovo odobriti slanje.
+Ovlašćeni poziv `maintenance` pokreće `tick` koji proverava do 100 preostalih kandidata, dospele podsetnike, prelaze Dogovora i objavljivanje pojedinačne ocene po isteku roka. SQL provera traje najviše devet sekundi na strani klijenta funkcije. Za [dodatno čišćenje](cleanup.md) postoji zaseban prekidač i do 15 sekundi.
 
-Jedan prolaz `push` preuzima do 12 poslova slanja i 16 dospelih provera potvrda, sa najviše četiri istovremena zahteva. Jedan tok je rezervisan za potvrde, tri ostala pomažu čim završe slanja. To su gornje granice. Izmerite koliko dugo čeka najstariji dospeli posao u svakom redu i koliko kandidata ostaje posle prolaza `maintenance`.
+Prijava i poruka mogu odmah upisati događaj i red za slanje. Realtime osvežava aplikaciju. Za isporuku na telefon treba zasebno pozvati `push`, uključujući provere potvrda i izlazak iz tihih sati. Poruka dospeva najranije posle dve sekunde. Dok je razgovor otvoren, ostaje odložena.
 
-Ako Expo odgovori na HTTP zahtev statusom 401, 403 ili 429, ovaj prolaz prestaje da preuzima nove poslove i evidentira ishode već preuzetih. Radnik vraća HTTP 503 uz zbirne brojeve i polje `stopped`. Za `CREDENTIALS` prvo proverite ovlašćenja. Za `RATE_LIMIT` sačekajte pre novog poziva. Prekid važi za taj prolaz. Pojedinačna odbijanja u uspešnom HTTP odgovoru obrađuju se po uređaju.
+### Jedan pokretač po Expo projektu
 
-Expo potvrđuje prijem zahteva identifikatorom. Zatim se proverava ishod predaje ka FCM-u ili APNs-u, prvi put posle 15 minuta. Provera bez odgovora može se ponavljati do 23 sata. Uspešna potvrda provajdera još ne dokazuje da je osoba videla poruku. [Expo postupak za zahteve i potvrde](https://docs.expo.dev/push-notifications/sending-notifications/).
+1. Popišite sva okruženja i procese koji dele isti Expo projekat. Dodelite pokretanje samo jednom poverljivom serverskom procesu. Probni i produkcioni projekti treba da imaju odvojene registracije i pristupne podatke.
+2. Na strani pokretača ograničite broj istovremenih izvršavanja na jedan po projektu. Ako postoji više izvršilaca, koristite zajedničko zaključavanje prema oznaci projekta. Drugi izvršilac treba da preskoči poziv dok traje prvi. Zaključavanje u memoriji jedne Edge instance ne obuhvata druge instance. SQL rezervacija štiti svaki događaj zasebno, a ukupan broj poruka po projektu zavisi od svih pošiljalaca.
+3. Sačekajte završetak prethodnog HTTP poziva i ostavite najmanje sekundu razmaka pre narednog. Pri izgubljenom odgovoru izbegnite odmah ponovljen poziv. Računajte sa rokom radnika od 35 sekundi i rokom rezervacije od 60 sekundi od preuzimanja pojedine grupe. Pri prebacivanju na drugi proces isključite stari izvor poziva, sačekajte završetak tekućeg rada i tek tada predajte ovlašćenje. Kada ishod nije poznat, konzervativan razmak je 95 sekundi od poslednjeg pokretanja.
+4. Proverite da se izvršavanja ne preklapaju preko zbirnih vremena početka i kraja i broja odgovora. Merite starost najstarije dospele stavke za slanje i potvrdu. Izostavite tela zahteva, tokene, identifikatore događaja i tikete. Ovaj repozitorijum ne postavlja raspored niti zaključavanje između izvršilaca.
 
-Kod jasnog odbijanja zbog brzine postoji do pet pokušaja sa rastućim razmakom i ponovnom proverom prava. Ako je odgovor na slanje izgubljen, ostaje `UNCERTAIN`. Ponovno slanje bi moglo da napravi duplikat. Opoziv tokena važi samo za tačno onu verziju registracije koja je odbijena. Otpremljena obaveštenja se ne mogu pouzdano povući sa drugih uređaja. Podaci za usmeravanje nose jedino `eventId`. Na Androidu se za zamenu obaveštenja iz iste grupe koristi nasumičan `tag`. On ne otkriva oznaku razgovora ili naloga. Grupisanje pre predaje radi u bazi za obe platforme. [Expo polja za isporuku](https://docs.expo.dev/push-notifications/sending-notifications/#message-request-format)
+### Grupno slanje i potvrde
 
-Jedan prolaz ima ukupno do 35 sekundi. Za sledeće preuzimanje mora ostati najmanje 28 sekundi za preuzimanje, predaju provajderu i do dva pokušaja evidentiranja odgovora. Prekid tokom slanja vodi u neizvestan ishod. Posle prekida provere potvrde ista potvrda može ponovo da se proveri.
+Pre postavljanja novog radnika potrebna je [migracija za grupe](../supabase/migrations/20261221165501_push_batches.sql). Jedan prolaz ima dva nezavisna toka i najviše dva istovremena zahteva. `send_batch` preuzima najviše 10 grupa po 100, a `receipt_batch` do 12 grupa po 100 zbog kasnijih provera. Preskočene stavke takođe zauzimaju mesto. Potvrde se odnose na ranije poslata obaveštenja.
+
+Expo prima do 100 zasebnih poruka istog projekta u jednom zahtevu i do 1.000 oznaka u zahtevu za potvrde. Radnik zadržava grupe od najviše 100 i za potvrde jer toliko SQL može da rezerviše i razreši odjednom. Pre nove grupe za slanje čeka da od početka prethodne predaje prođe najmanje 250 ms. To daje do 400 poruka u sekundi po radniku. Expo ograničava projekat na 600 u sekundi. [Expo zahtevi i odgovori](https://docs.expo.dev/push-notifications/sending-notifications/) i [ograničenje po projektu](https://docs.expo.dev/push-notifications/faq/).
+
+Svaka poruka ima jedan uređaj, svoj jezik, dozvoljeni prikaz i rok. Redosled tiketa mora odgovarati redosledu zaista poslatih poruka. Ako se broj ne slaže, radnik upisuje `UNCERTAIN` za poslate stavke. Neispravan ili ponovljen tiket pogađa samo odgovarajuće pozicije. Provere se povezuju isključivo po oznaci tiketa. Nepostojeća potvrda ostaje `PENDING`. Prva provera dospeva nakon 15 minuta, a naknadne do 23 sata. Prijem kod FCM-a ili APNs-a ne dokazuje prikaz na telefonu. [Expo potvrde](https://docs.expo.dev/push-notifications/sending-notifications/#push-receipts).
+
+`finish_batch` vraća ishod po rezervaciji. Ako odgovor izostane, radnik može jednom ponoviti isti upis ishoda. Izgubljeni odgovor na slanje ostaje `UNCERTAIN`. Kada izostane odgovor za celu grupu, radnik zaustavlja preuzimanje novih slanja u tom prolazu. Pri prekidu samog radnika isteklu rezervaciju slanja SQL takođe prevodi u `UNCERTAIN`, dok se provera ranijeg tiketa može ponoviti. Opoziv tokena važi samo za odbijenu verziju registracije.
+
+Ako Expo vrati HTTP 401, 403 ili 429, oba toka prestaju da preuzimaju nove poslove i evidentiraju ishode započetih grupa. Radnik pri uspešnom evidentiranju vraća HTTP 503 uz zbirne brojeve i `stopped`. Za `CREDENTIALS` proverite ovlašćenja. Za `RATE_LIMIT` sačekajte pre novog poziva. Pojedinačna greška u uspešnom odgovoru obrađuje se po uređaju. Posle izričitog odbijanja zbog brzine SQL dopušta ukupno do pet pokušaja sa rastućim razmakom i novom proverom prava.
+
+Jedan prolaz ima do 35 sekundi. Nova grupa traži još 15 sekundi za preuzimanje, predaju i dva eventualna upisa ishoda, uz rezervu od 250 ms za završetak. Dok vremena ima, SQL poziv dobija do šest sekundi, a predaja do deset. Preostale stavke čekaju sledeći prolaz. Zbirni odgovor sadrži `tickets` za evidentirane prijeme kod Expo, `receipts` za potvrđene predaje, `skipped` za preskočene stavke i `deferred` za ostale ishode. Poslednji broj obuhvata i konačna odbijanja, pa ne predstavlja veličinu reda.
+
+Otpremljena obaveštenja se ne mogu pouzdano povući s drugih uređaja. Podaci za usmeravanje nose jedino `eventId`. Android koristi nasumičan `tag` za zamenu obaveštenja iz iste grupe bez otkrivanja oznake razgovora ili naloga. Grupisanje pre predaje radi u bazi za obe platforme. [Expo polja](https://docs.expo.dev/push-notifications/sending-notifications/#message-request-format)
 
 ## Uključivanje na telefonu
 
@@ -49,7 +72,7 @@ U Srbiji se primenjuje vreme `Europe/Belgrade`. Period može da pređe preko pon
 
 Od migracije `20261221163001_quiet_delivery.sql` događaj nastao tokom tišine čuva jednu tada važeću registraciju uređaja. Red ostaje u stanju `SUPPRESSED` sa razlogom `QUIET`. Oznaka `quiet_since` razlikuje nova odlaganja od ranije završenih stavki i događaja bez registrovanog telefona. Naknadna registracija ne pokreće staru dostavu. Promena perioda menja vreme čekanja, a isključivanje vrste obaveštenja ukida odložene isporuke te vrste.
 
-Svako preuzimanje za slanje proverava do 25 dospelih odlaganja. Prvi naredni prolazi funkcije `push` obrađuju samo još važeće i nepročitane događaje. Ponovo proveravaju nalog, sesiju i istu registraciju, prava, blokade, podešavanja i aktivnost zadatka. Rok za pokušaje od kraja tišine je do šest sati za izbor, dva sata za poruke i jedan sat za ostalo. Kraći stvarni rok događaja ostaje na snazi. Ako tišina počne pred ponovni pokušaj nakon izričitog ograničenja provajdera, taj pokušaj takođe čeka. Neizvestan ishod se ne ponavlja.
+Pri preuzimanju grupe od 100, SQL proverava do četiri puta po 25 dospelih odlaganja. Kratka grupa zato ne dokazuje da su sva odlaganja obrađena. Naredni prolazi funkcije `push` obrađuju samo još važeće i nepročitane događaje. Ponovo proveravaju nalog, sesiju i istu registraciju, prava, blokade, podešavanja i aktivnost zadatka. Rok za pokušaje od kraja tišine je do šest sati za izbor, dva sata za poruke i jedan sat za ostalo. Kraći stvarni rok događaja ostaje na snazi. Ako tišina počne pred ponovni pokušaj nakon izričitog ograničenja provajdera, taj pokušaj takođe čeka. Neizvestan ishod se ne ponavlja.
 
 Za niz poruka u istom razgovoru prikazuje se jedno obaveštenje na telefonu za najnoviju dostupnu nepročitanu poruku, čak i kada poruke u sandučetu čine više grupa. Drugi razgovori ostaju nezavisni. Za stvarnu dostavu potrebno je pokretanje radnika `push`. Sama migracija ne zakazuje njegovo pokretanje.
 
@@ -75,7 +98,7 @@ Ime učesnika, poruka, korisnička beleška, privatna cena, tačna lokacija i ad
 |---|---|
 | Novi zadatak za vašu uslugu · Krečenje stana · 7.500 RSD ukupno · Kragujevac | Zadatak. Ovaj primer traži `PLACE` |
 | Nova prijava za vaš zadatak · Nova ponuda za vaš zadatak | Pojedinačna prijava `/prijava/[id]`. Isti ekran radi za autora i izvršioca |
-| Proverite prijavu | Odbijanje, povlačenje prijave i otkazivanje zadatka vide se tek u aplikaciji. Sistem ne prikazuje naslov, cenu ili mesto |
+| Proverite prijavu | Odbijanje, povlačenje, otkazivanje i nedostupnost zadatka ili prijave vide se tek u aplikaciji. Sistem ne prikazuje naslov, cenu ni mesto |
 | Vaša prijava je izabrana · Izvršilac je prijavio završetak · Autor zadatka je potvrdio završetak | Pregled konkretnog dogovora |
 | Proverite Dogovor | Kod problema ili prekida se detalji i odluka vide samo u aplikaciji |
 | Nova poruka | Tačan privatni ili grupni razgovor |
@@ -99,6 +122,8 @@ Uzastopne nepročitane poruke u istom razgovoru istog naloga, sa razmakom do 45 
 
 ## Izolovane provere
 
+[SQL provera 96](../tests/database/96_push_assignment.sql) pokriva promenu naloga na istom uređaju, sporni token dve instalacije, ranije odobrenu predaju, zakašneli odgovor provajdera i oporavak. [Provera klijenta](../tests/alerts/native.test.mts) koristi simulirane Android i iOS dozvole, sesije i odgovore servera.
+
 Pokrenite iz korena izdvojenog lokalnog projekta bez poslova koji čekaju isporuku. SQL provere koriste privremene naloge i završavaju se sa `ROLLBACK`.
 
 ```powershell
@@ -109,5 +134,7 @@ Get-Content -Raw tests/alerts/queue.sql | docker --context desktop-linux exec -i
 ```
 
 Ugovori `36_alert_groups.sql` i `37_alert_delivery.sql` pokrivaju grupisanje, čitanje po stranicama, vidljivost, rokove, promenu uređaja i privatan sadržaj. `86_application_notices.sql` proverava obaveštavanje pri povlačenju prijave i otkazu zadatka. `89_work_task_alerts.sql` prolazi kroz `account.accept`, prvi radni profil, preporuku u sandučetu bez telefona i raniji izbor korisnika. `92_quiet_delivery.sql` proverava tihe sate, promenu vremena i dozvola, dva telefona, odustajanje od isporuke i grupisanje 50 poruka. Testovi transporta koriste lokalne programske odgovore.
+
+[SQL provera 93](../tests/database/93_push_batches.sql) pokriva rezervacije, ovlašćenja i nezavisne ishode u grupi. [Provera transporta](../tests/alerts/transport.test.mts) koristi simulirani SQL i Expo, sa stvarnim vremenskim razmacima. Za 1.037 spremnih slanja i 1.000 starijih potvrda proverava 10 grupnih predaja, 10 grupnih provera i 41 SQL poziv uključujući poslednju praznu proveru. U redu ostaje 37 slanja. Za zasebnih 1.234 provere ostaju 34. Lokalno trajanje meri raspored i obradu, bez stvarnog vremena mreže, SQL-a ili isporuke.
 
 Za završnu proveru na telefonu pratite prijem dok je aplikacija otvorena, u pozadini, zatvorena i posle prekida mreže. Proverite i dva korisnika na istom telefonu, sistemsku dozvolu, odbijanje bez ponovljenog pitanja, blokadu pre predaje, brzu promenu razgovora, odjavu, istek akcije, dvostruki dodir, zakasneli odgovor provajdera i sadržaj zaključanog ekrana.

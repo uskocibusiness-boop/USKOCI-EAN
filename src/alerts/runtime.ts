@@ -7,7 +7,7 @@ import { useAccount } from '@/auth/account'
 import { backend } from '@/data/client'
 import { commit, Failure, read } from '@/data/rpc'
 import { hint, isUuid, routeFor, type Destination } from './routes'
-import { firstPermission, stopDeviceUpdates, supportsPush, syncDevice } from './native'
+import { deviceWarningKey, firstPermission, readDevice, stopDeviceUpdates, supportsPush, syncDevice } from './native'
 import { ForegroundAlerts } from './presence'
 
 export async function openAlert(id: string,owner: string,active: () => boolean) {
@@ -59,12 +59,22 @@ export function useAlertRuntime(permissionReady:boolean) {
     const current=()=>live && !signedOut.current && AppState.currentState==='active'
     const synchronize=(token?:Notifications.DevicePushToken)=>{
       if (!current() || !onlineManager.isOnline()) { observed=undefined;return }
-      void syncDevice(owner,current,()=>observed,async()=>
-        (await read<{enabled:boolean}>('alerts.device')).enabled,token).then(result=>{
+      void syncDevice(owner,current,()=>observed,async()=>(await readDevice(owner)).enabled,token).then(result=>{
         if (!live) return
         observed=result?.allowed
-        if (result?.changed) void cache.invalidateQueries({queryKey:['alerts.device']})
-      }).catch(()=>{ observed=undefined })
+        if (result?.changed) {
+          cache.setQueryData(deviceWarningKey(owner),false)
+          void cache.invalidateQueries({queryKey:['alerts.device']})
+        }
+      }).catch(error=>{
+        if (!live || signedOut.current) return
+        const blocked=error instanceof Failure && error.code==='DEVICE_UNAVAILABLE'
+        // Don't repeatedly request the same contested token on foreground.
+        // Settings, OS permission changes and token rotation can still recover.
+        observed=blocked ? true : undefined
+        if (blocked) cache.setQueryData(deviceWarningKey(owner),true)
+        void cache.invalidateQueries({queryKey:['alerts.device']})
+      })
     }
     const rotated=Notifications.addPushTokenListener(synchronize)
     const state=AppState.addEventListener('change',value=>{ if (value==='active') synchronize() })

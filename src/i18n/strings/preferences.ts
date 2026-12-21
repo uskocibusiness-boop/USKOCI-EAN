@@ -10,10 +10,10 @@ export const preferences = {
     'sr-Cyrl': 'Препоруке задатака', bs: 'Preporuke zadataka', hr: 'Preporuke zadataka',
     sl: 'Predlagane naloge', mk: 'Препорачани задачи', sq: 'Detyrat e rekomanduara', en: 'Task recommendations',
   },
-  'Prijave i dogovori': {
-    'sr-Cyrl': 'Пријаве и договори', bs: 'Prijave i dogovori', hr: 'Prijave i dogovori',
-    sl: 'Prijave in dogovori', mk: 'Пријави и договори', sq: 'Aplikimet dhe marrëveshjet',
-    en: 'Applications and agreements',
+  'Pitanja, prijave i dogovori': {
+    'sr-Cyrl': 'Питања, пријаве и договори', bs: 'Pitanja, prijave i dogovori', hr: 'Pitanja, prijave i dogovori',
+    sl: 'Vprašanja, prijave in dogovori', mk: 'Прашања, пријави и договори', sq: 'Pyetjet, aplikimet dhe marrëveshjet',
+    en: 'Questions, applications and agreements',
   },
   'Podsetnici': {
     'sr-Cyrl': 'Подсетници', bs: 'Podsjetnici', hr: 'Podsjetnici', sl: 'Opomniki', mk: 'Потсетници',

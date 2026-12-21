@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { alertCopy } from '../../supabase/functions/_shared/alert-copy.ts'
 import { languages } from '../../supabase/functions/_shared/region/markets.ts'
 import {
-  envelope, transport, worker, type Receipt, type Send, type WorkerConfig,
+  envelope, transport, worker, type Outcome, type Receipt, type Send, type WorkerConfig,
 } from '../../supabase/functions/push/transport.ts'
 
 const send: Send = {
@@ -77,7 +77,7 @@ test('all supported events have eight localized headlines, sensitive actions sta
   const cues = [
     'MESSAGE','TASK_MATCH','APPLICATION','OFFER','SELECTION','AGREEMENT','QUESTION','ANSWER',
     'REVIEW','REMINDER','SUPPORT','ACCOUNT','DECLINED','SUBMITTED','CONFIRMED','AUTO_CONFIRMED',
-    'WITHDRAWN','TASK_CANCELLED',
+    'WITHDRAWN','TASK_CANCELLED','TASK_UNAVAILABLE','APPLICATION_UNAVAILABLE',
     'PROBLEM','CANCEL_PROPOSED','CANCEL_ACCEPTED','CANCELLED','CANCEL_DECLINED','CANCEL_EXPIRED','CANCEL_RETRACTED',
   ]
   for (const language of languages) {
@@ -90,7 +90,10 @@ test('all supported events have eight localized headlines, sensitive actions sta
         assert.equal(locked,alertCopy({ cue:'AGREEMENT' },language).headline)
         assert.notEqual(locked,inbox)
       }
-      if (cue === 'DECLINED' || cue === 'WITHDRAWN' || cue === 'TASK_CANCELLED') {
+      if (['DECLINED','WITHDRAWN','TASK_CANCELLED','TASK_UNAVAILABLE','APPLICATION_UNAVAILABLE'].includes(cue)) {
+        const device=alertCopy({...summary,cue},language,'PLACE')
+        assert.equal(device.detail,'')
+        assert.equal(device.headline,locked)
         assert.notEqual(locked,inbox)
         if (language === 'sr-Latn') assert.equal(locked,'Proverite prijavu')
         else if (language === 'sr-Cyrl') assert.equal(locked,'Проверите пријаву')
@@ -100,23 +103,80 @@ test('all supported events have eight localized headlines, sensitive actions sta
   }
 })
 
-test('tickets, provider receipts and ambiguous responses have separate outcomes', async () => {
-  const ticket = { status: 'ok',id: receipt.ticket }
-  assert.deepEqual(await transport(send,'test',mock({ data: ticket })),{ result: 'TICKET',ticket: receipt.ticket })
-  assert.deepEqual(await transport(receipt,'test',mock({ data: { [receipt.ticket]: { status: 'ok' } } })),
-    { result: 'PROVIDER_ACCEPTED' })
-  for (const response of [mock({ data: {} }),mock({},502),async () => { throw Error('offline') }]) {
-    assert.equal((await transport(send,'test',response)).result,'UNCERTAIN')
-    assert.equal((await transport(receipt,'test',response)).result,'PENDING')
+const id = (i:number) => '0a234567-89ab-cdef-0123-' + String(i).padStart(12,'0')
+function message(i:number):Send {
+  return { ...send,eventId:id(i),lease:id(i+5000),priority:i%3,language:languages[i%languages.length],
+    token:'ExpoPushToken[synthetic_device_'+i+']',preview:i%2?'PLACE':'SUMMARY',
+    summary:{ ...summary,title:i%3?'Osvežavanje zidova':'Prenos stvari',cue:i%3?'TASK_MATCH':'MESSAGE' } }
+}
+function prior(i:number):Receipt {
+  return {eventId:id(i+10000),lease:id(i+15000),ticket:'old-ticket-'+i}
+}
+
+test('one message uses the batch path and supports either documented ticket representation',async()=>{
+  const ticket = { status:'ok',id:receipt.ticket }
+  for(const data of [ticket,[ticket]])
+    assert.deepEqual(await transport('send',[send],'test',mock({data})),[{result:'TICKET',ticket:receipt.ticket}])
+  for(const response of [mock({data:{}}),mock({},502),async()=>{throw Error('offline')}]) {
+    assert.deepEqual(await transport('send',[send],'test',response),[{result:'UNCERTAIN'}])
+    assert.deepEqual(await transport('receipt',[receipt],'test',response),[{result:'PENDING'}])
   }
-  assert.equal((await transport(send,'test',mock({},429))).result,'RATE_LIMIT')
-  for (const [error,result] of Object.entries({
-    DeviceNotRegistered: 'DEVICE_GONE', MessageRateExceeded: 'RATE_LIMIT',
-    MessageTooBig: 'PAYLOAD', InvalidCredentials: 'CREDENTIALS', Unknown: 'REJECTED',
+  assert.deepEqual(await transport('send',[send],'test',mock({},400)),[{result:'REJECTED'}])
+  assert.deepEqual(await transport('send',[send],'test',mock({},429)),[{result:'RATE_LIMIT'}])
+})
+
+test('rejection and malformed inputs never shift later outcomes or enter another envelope',async()=>{
+  const jobs = [message(1),{...message(2),ttl:0},message(3),{...message(4),token:'private'},message(5)]
+  const bodies:unknown[]=[]
+  const network:typeof fetch=async(_url,init)=>{
+    bodies.push(JSON.parse(String(init?.body)))
+    return Response.json({data:[{status:'ok',id:'first-ticket'},{status:'error',details:{error:'DeviceNotRegistered'}},
+      {status:'ok',id:'fifth-ticket'}]})
+  }
+  assert.deepEqual(await transport('send',jobs,'test',network),[
+    {result:'TICKET',ticket:'first-ticket'},{result:'REJECTED'},{result:'DEVICE_GONE'},
+    {result:'REJECTED'},{result:'TICKET',ticket:'fifth-ticket'},
+  ])
+  assert.deepEqual(bodies,[[envelope(jobs[0]),envelope(jobs[2]),envelope(jobs[4])]])
+  assert.doesNotMatch(JSON.stringify(bodies),/private|hidden|lease|765432109|45\.25|19\.86/)
+  for(const invalid of [[{...send,lease:'bad'}],[{...send,eventId:'bad'}],[receipt],[send,send],
+    Array.from({length:101},(_,i)=>message(i))]) {
+    assert.ok((await transport('send',invalid,'test',network)).every(({result})=>result==='UNCERTAIN'))
+  }
+  await transport('receipt',[send,{...receipt,ticket:'?'}],'test',network)
+  await transport('send',[send],'',network)
+  assert.equal(bodies.length,1)
+})
+
+test('untrustworthy send responses cannot reassign a ticket or revoke the wrong device',async()=>{
+  const jobs=[message(1),message(2),message(3)]
+  const a={status:'ok',id:'receipt-first'},b={status:'ok',id:'receipt-last'}
+  const bad={status:'error',details:{error:'DeviceNotRegistered'}}
+  for(const data of [[bad,a],[bad,a,b,a],bad,{0:bad,1:a,2:b}]) {
+    const reports=await transport('send',jobs,'test',mock({data}))
+    assert.deepEqual(reports.map(x=>x.result),['UNCERTAIN','UNCERTAIN','UNCERTAIN'])
+  }
+  const duplicate=await transport('send',jobs,'test',mock({data:[a,b,a]}))
+  assert.deepEqual(duplicate,[{result:'UNCERTAIN'},{result:'TICKET',ticket:b.id},{result:'UNCERTAIN'}])
+  const partial=await transport('send',jobs,'test',mock({data:[a,null,b]}))
+  assert.deepEqual(partial,[{result:'TICKET',ticket:a.id},{result:'UNCERTAIN'},{result:'TICKET',ticket:b.id}])
+})
+
+test('receipts are matched by ID even when unordered, missing, extraneous or rejected',async()=>{
+  const jobs=[prior(1),prior(2),prior(3),prior(4)]
+  const data={
+    [jobs[3].ticket]:{status:'ok'},other:{status:'ok'},[jobs[2].ticket]:{status:'error',details:{error:'DeviceNotRegistered'}},
+    [jobs[0].ticket]:{status:'ok'},
+  }
+  assert.deepEqual((await transport('receipt',jobs,'test',mock({data}))).map(x=>x.result),
+    ['PROVIDER_ACCEPTED','PENDING','DEVICE_GONE','PROVIDER_ACCEPTED'])
+  for(const [error,result] of Object.entries({
+    DeviceNotRegistered:'DEVICE_GONE',MessageRateExceeded:'RATE_LIMIT',MessageTooBig:'PAYLOAD',
+    MismatchSenderId:'CREDENTIALS',InvalidCredentials:'CREDENTIALS',Unknown:'REJECTED',
   })) {
-    const entry = { status: 'error',details: { error } }
-    assert.equal((await transport(send,'test',mock({ data: entry }))).result,result)
-    assert.equal((await transport(receipt,'test',mock({ data: { [receipt.ticket]: entry } }))).result,result)
+    const entry={status:'error',details:{error}}
+    assert.deepEqual(await transport('send',[send],'test',mock({data:[entry]})),[{result}])
+    assert.deepEqual(await transport('receipt',[receipt],'test',mock({data:{[receipt.ticket]:entry}})),[{result}])
   }
 })
 
@@ -141,150 +201,243 @@ test('off by default, rejects wrong secret, local endpoint and missing setup bef
   assert.equal(calls,0)
 })
 
-test('a lost queue acknowledgement retries only the acknowledgement', async () => {
-  let count = 0
-  let claimed = false
-  let confirmations = 0
-  const network: typeof fetch = async (url,init) => {
-    const data = JSON.parse(String(init?.body))
-    if (String(url) === 'https://exp.host/--/api/v2/push/send') {
-      ++count
-      assert.deepEqual(data,envelope(send))
-      return Response.json({ data: { status: 'ok',id: receipt.ticket } })
+test('a lost finish retries only the identical lease list, stale acknowledgements are not counted',async()=>{
+  const jobs=[message(1),message(2)]
+  const attempts:unknown[]=[]
+  const uploads:unknown[]=[]
+  let claimed=false
+  const network:typeof fetch=async(url,init)=>{
+    const data=JSON.parse(String(init?.body))
+    if (String(url).endsWith('/send')) {
+      uploads.push(data)
+      return Response.json({data:[{status:'ok',id:'first-ticket'},{status:'ok',id:'last-ticket'}]})
     }
-    assert.equal(String(url),config.base + '/rest/v1/rpc/uskoci_push_service')
-    if (data.action === 'send' && !claimed) { claimed = true; return Response.json(send) }
-    if (data.action === 'finish') {
-      if (++confirmations === 1) throw Error('Acknowledgement lost')
-      assert.deepEqual(data.body,{ ...receipt,result: 'TICKET' })
-      return Response.json({ recorded: true })
+    if (data.action==='send_batch' && !claimed) {
+      claimed=true
+      return Response.json([jobs[0],{skipped:true},jobs[1]])
     }
-    return Response.json(null)
+    if (data.action==='finish_batch') {
+      attempts.push(data.body.items)
+      if (attempts.length===1) throw Error('Acknowledgement lost')
+      return Response.json([{recorded:false},{recorded:true}])
+    }
+    return Response.json([])
   }
-  const response = await worker(request(),{ ...config,network })
+  const response=await worker(request(),{...config,network})
+  const rows=jobs.map(({eventId,lease},i)=>({eventId,lease,result:'TICKET',ticket:i?'last-ticket':'first-ticket'}))
+  assert.deepEqual(uploads,[jobs.map(envelope)])
+  assert.deepEqual(attempts,[rows,rows])
   assert.equal(response.status,200)
-  assert.equal(count,1)
-  assert.equal(confirmations,2)
-  assert.deepEqual(await response.json(),{ tickets: 1, receipts: 0, skipped: 0, deferred: 0 })
+  assert.deepEqual(await response.json(),{tickets:1,receipts:0,skipped:1,deferred:1})
 })
 
-test('a stalled delivery is acknowledged once as uncertain and a receipt can still be checked',
-  { timeout: 5000 }, async () => {
-    let claimed = false
-    let delivered = 0
-    const finishes: unknown[] = []
-    let stopped = false
-    const network: typeof fetch = async (url, init) => {
-      if (String(url).startsWith('https://exp.host/')) {
-        delivered++
-        init?.signal?.addEventListener('abort', () => { stopped = true })
-        return new Promise<Response>(() => {})
+test('a lost response for the wave is uncertain once, never resent or followed by another claim',
+  {timeout:5000}, async()=>{
+    for (const loss of ['headers','body','broken']) {
+      let sent=0, claimed=0, aborted=false
+      const finishes:unknown[]=[]
+      const jobs=Array.from({length:100},(_,i)=>message(i))
+      if (loss==='broken') jobs[12].token='invalid'
+      const network:typeof fetch=async(url,init)=>{
+        if (String(url).startsWith('https://exp.host/')) {
+          sent++
+          init?.signal?.addEventListener('abort',()=>{aborted=true})
+          if (loss==='headers') return new Promise<Response>(()=>{})
+          if (loss==='body') return new Response(new ReadableStream({start(){}}))
+          return new Response('not json')
+        }
+        const data=JSON.parse(String(init?.body))
+        if (data.action==='send_batch') {claimed++;return Response.json(jobs)}
+        if (data.action==='finish_batch') {
+          finishes.push(data.body.items)
+          return Response.json(jobs.map(()=>({recorded:true})))
+        }
+        return Response.json([])
       }
-      const data = JSON.parse(String(init?.body))
-      if (data.action === 'send' && !claimed) { claimed = true; return Response.json(send) }
-      if (data.action === 'finish') {
-        finishes.push(data.body)
-        return Response.json({ recorded: true })
-      }
-      return Response.json(null)
+      const response=await worker(request(),{...config,network,budgetMs:1050})
+      assert.equal(response.status,200)
+      assert.equal(aborted,loss!=='broken')
+      assert.equal(sent,1)
+      assert.equal(claimed,1)
+      assert.deepEqual(finishes,[jobs.map(({eventId,lease,token})=>
+        ({eventId,lease,result:token==='invalid'?'REJECTED':'UNCERTAIN'}))])
     }
-    const response = await worker(request(), { ...config, network, budgetMs: 1050 })
-    assert.equal(response.status, 200)
-    assert.equal(stopped, true)
-    assert.equal(delivered, 1)
-    assert.deepEqual(finishes, [{ eventId: send.eventId, lease: send.lease, result: 'UNCERTAIN' }])
-    const stalled: typeof fetch = async () => new Promise<Response>(() => {})
-    assert.equal((await transport(receipt, 'test', stalled, undefined, 50)).result, 'PENDING')
+    const stalled:typeof fetch=async()=>new Promise<Response>(()=>{})
+    assert.deepEqual(await transport('receipt',[receipt],'test',stalled,{timeoutMs:50}),[{result:'PENDING'}])
   })
 
-test('scheduler cancellation before delivery never starts an Expo request', async () => {
-  const cancel = new AbortController()
-  let sent = 0
-  const network: typeof fetch = async url => {
+test('a lost acknowledgement twice cannot claim or submit another group',async()=>{
+  const counts={claims:0,uploads:0,finishes:0}
+  const network:typeof fetch=async(url,init)=>{
+    if (String(url).startsWith('https://exp.host/')) {
+      counts.uploads++
+      return Response.json({data:[{status:'ok',id:'one-ticket'}]})
+    }
+    const {action}=JSON.parse(String(init?.body))
+    if (action==='send_batch') {counts.claims++;return Response.json([send])}
+    if (action==='finish_batch') {counts.finishes++;return Response.json([])}
+    return Response.json([])
+  }
+  const response=await worker(request(),{...config,network})
+  assert.equal(response.status,503)
+  assert.deepEqual(counts,{claims:1,uploads:1,finishes:2})
+})
+
+test('caller cancellation before delivery never starts an Expo request', async()=>{
+  const cancel=new AbortController()
+  let sent=0
+  const network:typeof fetch=async url=>{
     if (String(url).startsWith('https://exp.host/')) sent++
     cancel.abort()
-    return Response.json(send)
+    return Response.json([send])
   }
-  const response = await worker(new Request(request(), { signal: cancel.signal }), { ...config, network })
-  assert.equal(response.status, 503)
-  await new Promise(resolve => setTimeout(resolve, 0))
-  assert.equal(sent, 0)
+  const response=await worker(new Request(request(),{signal:cancel.signal}),{...config,network})
+  assert.equal(response.status,503)
+  await new Promise(resolve=>setTimeout(resolve,0))
+  assert.equal(sent,0)
 })
 
-// No timers or network services. Simulate separate queues of fresh events
-// and older tickets whose first check or recheck has already fallen due.
-async function wave(sends: number, checks: number, refusal?: number | string) {
-  const claimed = new Set<string>()
-  const outcomes = new Map<string,string>()
-  let calls = 0, active = 0, peak = 0, sent = 0, checked = 0, rpc = 0
-  const network: typeof fetch = async (url,init) => {
-    peak = Math.max(peak,++active)
+test('a malformed SQL batch or lost queue request is not claimed a second time',async()=>{
+  for(const mode of ['oversized','network','missingLease']) {
+    let attempts=0, external=0
+    const network:typeof fetch=async(url,init)=>{
+      if (String(url).startsWith('https://exp.host/')) external++
+      const {action}=JSON.parse(String(init?.body))
+      if (action!=='send_batch') return Response.json([])
+      attempts++
+      if (mode==='network') throw Error('Lost claim')
+      return Response.json(mode==='missingLease'?[{eventId:id(1)}]:Array.from({length:101},(_,i)=>message(i)))
+    }
+    const response=await worker(request(),{...config,network})
+    assert.equal(response.status,503)
+    assert.equal(attempts,1)
+    assert.equal(external,0)
+  }
+})
+
+// Two independent synthetic queues. No native registration or external traffic.
+async function wave(sends:number,checks:number,refusal?:number|string,budgetMs?:number) {
+  const claimed=new Map<string,Send|Receipt>()
+  const outcomes=new Map<string,Outcome>()
+  const posts:number[]=[],lookups:number[]=[]
+  const started=performance.now()
+  let active=0,peak=0,sent=0,checked=0,rpc=0
+  const network:typeof fetch=async(url,init)=>{
+    const entered=performance.now()-started
+    peak=Math.max(peak,++active)
     await Promise.resolve()
     active--
-    const body = JSON.parse(String(init?.body))
+    const data=JSON.parse(String(init?.body))
+    assert.equal(init?.redirect,'error')
+    const headers=new Headers(init?.headers)
     if (String(url).startsWith('https://exp.host/')) {
-      calls++
-      if (body.ids) checked++
-      else sent++
-      if (typeof refusal === 'number') return new Response(null,{ status:refusal })
-      const entry = refusal ? { status:'error',details:{ error:refusal } }
-        : { status:'ok',id:'issued-ticket-' + calls }
-      return Response.json({ data:body.ids ? { [body.ids[0]]:entry } : entry })
+      assert.equal(headers.get('authorization'),'Bearer '+config.access)
+      assert.equal(headers.get('apikey'),null)
+      const isCheck=String(url).endsWith('/getReceipts')
+      if (isCheck) {
+        lookups.push(data.ids.length)
+        assert.deepEqual(Object.keys(data),['ids'])
+        for(const ticket of data.ids) assert.equal(ticket,prior(checked++).ticket)
+      } else {
+        posts.push(entered)
+        assert.equal(String(url),'https://exp.host/--/api/v2/push/send')
+        assert.ok(Array.isArray(data) && data.length>0 && data.length<=100)
+        for(const entry of data) assert.deepEqual(entry,envelope(message(sent++)))
+      }
+      if (typeof refusal==='number') return new Response(null,{status:refusal})
+      const entry=(key:string)=>refusal ? {status:'error',details:{error:refusal}} : {status:'ok',id:'issued-'+key}
+      return Response.json({data:isCheck
+        ? Object.fromEntries(data.ids.map((ticket:string)=>[ticket,entry(ticket)]).reverse())
+        : data.map((value:{data:{eventId:string}})=>entry(value.data.eventId))})
     }
     rpc++
-    if (body.action === 'finish') {
-      assert.ok(claimed.has(body.body.eventId))
-      assert.equal(outcomes.has(body.body.eventId),false)
-      outcomes.set(body.body.eventId,body.body.result)
-      return Response.json({ recorded:true })
+    assert.equal(String(url),config.base+'/rest/v1/rpc/uskoci_push_service')
+    assert.equal(headers.get('authorization'),'Bearer '+config.service)
+    assert.equal(headers.get('apikey'),config.service)
+    if(data.action==='finish_batch') {
+      const {items}=data.body
+      assert.ok(items.length>0 && items.length<=100)
+      for(const item of items) {
+        assert.ok(claimed.has(item.eventId))
+        assert.equal(item.lease,claimed.get(item.eventId)?.lease)
+        assert.equal(outcomes.has(item.eventId),false)
+        const fields=['eventId','lease','result']
+        if(item.result==='TICKET') {
+          fields.push('ticket')
+          assert.equal(item.ticket,'issued-'+item.eventId)
+        }
+        assert.deepEqual(Object.keys(item).sort(),fields)
+        outcomes.set(item.eventId,item)
+      }
+      return Response.json(items.map(()=>({recorded:true})))
     }
-    const isSend = body.action === 'send'
-    if (isSend ? !sends : !checks) return Response.json(null)
-    const eventId = crypto.randomUUID()
-    claimed.add(eventId)
-    return Response.json(isSend ? { ...send,eventId,lease:crypto.randomUUID(),priority:--sends % 3 }
-      : { ...receipt,eventId,lease:crypto.randomUUID(),ticket:'earlier-ticket-' + --checks })
+    const isSend=data.action==='send_batch'
+    assert.ok(isSend || data.action==='receipt_batch')
+    assert.deepEqual(data.body,{limit:100})
+    const rows=Array.from({length:Math.min(100,isSend?sends-sent:checks-checked)},(_,i)=>
+      isSend?message(sent+i):prior(checked+i))
+    for (const row of rows) {
+      assert.equal(claimed.has(row.eventId),false)
+      claimed.set(row.eventId,row)
+    }
+    return Response.json(rows)
   }
-  const response = await worker(request(),{ ...config,network })
-  assert.equal(peak <= 4,true)
+  const response=await worker(request(),{...config,network,budgetMs})
+  const summary=await response.json()
+  assert.equal(response.headers.get('cache-control'),'no-store')
+  assert.ok(peak<=2)
   assert.equal(claimed.size,outcomes.size)
-  assert.equal(claimed.size,calls)
-  return { sent,checked,rpc,status:response.status,summary:await response.json(),outcomes:[...outcomes.values()] }
+  assert.equal(claimed.size,sent+checked)
+  return {sent,checked,rpc,posts,lookups,elapsed:Math.round(performance.now()-started),peak,status:response.status,
+    summary,outcomes:[...outcomes.values()].map(x=>x.result)}
 }
 
-test('one wave covers every first check for a full send wave and has bounded room for rechecks',async () => {
-  const mixed = await wave(12,12)
-  assert.equal(mixed.status,200)
-  assert.deepEqual(mixed.summary,{ tickets:12,receipts:12,skipped:0,deferred:0 })
-  for (const pending of [0,40]) {
-    const full = await wave(pending,40)
-    assert.equal(full.sent,Math.min(12,pending))
-    assert.equal(full.checked,16)
+test('1,000 sends and 1,000 older receipts use independent batches and leave excess work unclaimed',async t=>{
+  const run=await wave(1037,1000)
+  assert.equal(run.status,200)
+  assert.deepEqual(run.summary,{tickets:1000,receipts:1000,skipped:0,deferred:0})
+  assert.equal(run.posts.length,10)
+  assert.deepEqual(run.lookups,Array(10).fill(100))
+  assert.equal(run.rpc,41) // 20 claims, 20 acknowledgements, one empty receipt read
+  assert.equal(1037-run.sent,37)
+  for (let i=1;i<run.posts.length;i++) {
+    assert.ok(run.posts[i]-run.posts[i-1]>=245)
+    if (i>=6) assert.ok(run.posts[i]-run.posts[i-6]>=1000)
   }
-  assert.equal((await wave(0,0)).rpc,4)
-  assert.equal((await wave(12,0)).rpc,25)
+  t.diagnostic(JSON.stringify({sent:run.sent,checked:run.checked,providerPosts:run.posts.length+run.lookups.length,
+    rpc:run.rpc,left:1037-run.sent,peak:run.peak,elapsedMs:run.elapsed,startsMs:run.posts.map(Math.round)}))
+  const delayed=await wave(0,1234)
+  assert.equal(delayed.checked,1200)
+  assert.equal(1234-delayed.checked,34)
+  assert.equal((await wave(0,0)).rpc,2)
 })
 
-test('systemic HTTP refusal stops claims, settles in-flight requests and reports only the reason',async () => {
-  for (const code of [401,403,429]) for (const [pending,due] of [[12,0],[0,12],[12,12]]) {
-    const result = await wave(pending,due,code)
-    const stopped = code === 429 ? 'RATE_LIMIT' : 'CREDENTIALS'
+test('late starts leave time for both acknowledgements and preserve unclaimed jobs',async()=>{
+  const run=await wave(1000,0,undefined,1400)
+  assert.equal(run.status,200)
+  assert.ok(run.sent>=200 && run.sent<=400)
+  assert.equal(run.summary.tickets,run.sent)
+})
+
+test('systemic HTTP refusal stops both lanes, settles in-flight leases and reports only the reason',async()=>{
+  for(const code of [401,403,429]) for(const [pending,due] of [[250,0],[0,250],[250,250]]) {
+    const result=await wave(pending,due,code)
+    const stopped=code===429?'RATE_LIMIT':'CREDENTIALS'
     assert.equal(result.status,503)
-    assert.equal(result.sent,pending ? 3 : 0)
-    // Idle send lanes may already have claimed checks before the first refusal.
-    assert.ok(result.checked >= (due ? 1 : 0) && result.sent + result.checked <= 4)
-    assert.deepEqual(result.summary,{ tickets:0,receipts:0,skipped:0,deferred:result.sent+result.checked,stopped })
-    assert.equal(result.outcomes.filter(x => x === 'PENDING').length,result.checked)
-    assert.equal(result.outcomes.filter(x => x === stopped).length,result.sent)
+    assert.equal(result.sent,Math.min(pending,100))
+    assert.equal(result.checked,Math.min(due,100))
+    assert.deepEqual(result.summary,{tickets:0,receipts:0,skipped:0,deferred:result.sent+result.checked,stopped})
+    assert.equal(result.outcomes.filter(x=>x==='PENDING').length,result.checked)
+    assert.equal(result.outcomes.filter(x=>x===stopped).length,result.sent)
   }
 })
 
-test('a device-specific error does not prevent other claims in the wave',async () => {
-  for (const reason of ['DeviceNotRegistered','MessageRateExceeded','InvalidCredentials']) {
-    const result = await wave(12,12,reason)
+test('individual device errors do not stop the batch or other devices',async()=>{
+  for(const reason of ['DeviceNotRegistered','MessageRateExceeded','InvalidCredentials']) {
+    const result=await wave(103,102,reason)
     assert.equal(result.status,200)
-    assert.equal(result.sent,12)
-    assert.equal(result.checked,12)
-    assert.deepEqual(result.summary,{ tickets:0,receipts:0,skipped:0,deferred:24 })
+    assert.equal(result.sent,103)
+    assert.equal(result.checked,102)
+    assert.deepEqual(result.summary,{tickets:0,receipts:0,skipped:0,deferred:205})
   }
 })

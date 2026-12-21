@@ -1,20 +1,26 @@
 import { useCallback, useRef, useState } from 'react'
 import { AppState, Linking, View } from 'react-native'
-import { useFocusEffect, useIsFocused } from 'expo-router'
+import { router, useFocusEffect, useIsFocused } from 'expo-router'
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
 import { BellIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
-import { useRead } from '@/data/requests'
+import { Failure } from '@/data/rpc'
 import { useT } from '@/i18n'
 import { Button, Chip, LinkButton, Notice, T } from '@/ui/controls'
 import type { Preview } from '../../supabase/functions/_shared/alert-copy'
-import { chooseDevice, localPermission, setPreview, supportsPush } from './native'
+import { chooseDevice, deviceWarningKey, localPermission, readDevice, setPreview, supportsPush } from './native'
 
 export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   const t = useT()
   const { account } = useAccount()
   const owner = account.userId
   const focused = useIsFocused()
-  const device = useRead<{ enabled: boolean; preview: Preview }>('alerts.device',{},supportsPush && focused,0)
+  const cache = useQueryClient()
+  const device = useQuery({
+    queryKey:['alerts.device',owner],queryFn:({signal})=>readDevice(owner,signal),
+    enabled:supportsPush && focused,staleTime:0,
+  })
+  const warning = useQuery<boolean>({queryKey:deviceWarningKey(owner), queryFn:skipToken})
   const [allowed, setAllowed] = useState<boolean>()
   const [busy,setBusy] = useState(false)
   const [denied,setDenied] = useState(false)
@@ -33,8 +39,8 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   },[owner]))
   if (!supportsPush) return compact ? null :
     <T tone="detail" muted>{t('Na ovom uređaju obaveštenja možete da čitate u aplikaciji.')}</T>
-  const enabled = !!device.data?.enabled
-  if (compact && !error && (device.isLoading || (enabled && allowed !== false))) return null
+  const enabled = !device.isError && !!device.data?.enabled
+  if (compact && !error && !warning.data && (device.isLoading || (enabled && allowed !== false))) return null
   const choices: Record<Preview,string> = {
     SUMMARY:t('Samo vrsta obaveštenja'), TASK:t('Zadatak i javna cena'), PLACE:t('Zadatak, javna cena i mesto'),
   }
@@ -50,15 +56,26 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
     setDenied(false)
     try {
       if (preview) await setPreview(owner,preview)
-      else if (!await chooseDevice(owner,active,!enabled) && active()) setDenied(true)
+      else if (!await chooseDevice(owner,active,!enabled)) {
+        if (active()) setDenied(true)
+        return
+      }
       if (active()) {
         const permission = await localPermission()
         if (active()) setAllowed(permission)
         const latest = await device.refetch()
-        if (active() && (latest.isError || (preview && latest.data?.preview !== preview))) setError(true)
+        if (!active()) return
+        const wanted = preview ? true : !enabled
+        if (latest.isError || latest.data?.enabled !== wanted || (wanted && !permission) ||
+            (preview && latest.data.preview !== preview)) setError(true)
+        else cache.setQueryData(deviceWarningKey(owner),false)
       }
-    } catch {
-      if (active()) setError(true)
+    } catch (failure) {
+      if (!active()) return
+      if (failure instanceof Failure && failure.code==='DEVICE_UNAVAILABLE') {
+        cache.setQueryData(deviceWarningKey(owner),true)
+      } else setError(true)
+      void device.refetch()
     } finally {
       working.current = false
       setBusy(false)
@@ -72,7 +89,11 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
         void Linking.openSettings().catch(() => setError(true))
       }} />
     </>}
-    {error && <Notice text={t('Promena nije sačuvana. Pokušajte ponovo.')} />}
+    {warning.data && <>
+      <Notice text={t('Nismo mogli da potvrdimo ovaj telefon. Obaveštenja možete da čitate u aplikaciji. Pokušajte ponovo kasnije.')} />
+      <LinkButton label={t('Aktivne sesije')} onPress={() => router.push('/podesavanja/pristup')} />
+    </>}
+    {error && !warning.data && <Notice text={t('Promena nije sačuvana. Pokušajte ponovo.')} />}
     {!compact && enabled && allowed && !device.isError && <>
       <T tone="detail" muted>{t('Pregled na zaključanom ekranu')}</T>
       <View style={{ flexDirection:'row',flexWrap:'wrap',gap:7 }}>

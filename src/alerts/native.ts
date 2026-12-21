@@ -81,6 +81,27 @@ async function installationKey() {
   return fresh
 }
 
+export type DeviceState = { enabled: boolean; preview: Preview }
+export const deviceWarningKey = (owner:string) => ['push-assignment',owner] as const
+
+// The secret is never a query key. A session can also have a different
+// installation, so its most recent device is not proof for this phone.
+export async function readDevice(owner:string,signal?:AbortSignal):Promise<DeviceState> {
+  const installationKey = await vault.getItem(storageKey)
+  if (!installationKey || !/^[0-9a-f]{64}$/.test(installationKey)) return {enabled:false,preview:'SUMMARY'}
+  const {data:{session}} = await backend().auth.getSession()
+  if (session?.user.id !== owner) throw new Failure('SESSION_EXPIRED')
+  const request = backend().rpc('uskoci_read',{
+    op:'alerts.device',body:{installationKey},
+  }).setHeader('Authorization','Bearer '+session.access_token)
+  if (signal) request.abortSignal(signal)
+  const {data,error} = await request
+  if (error || typeof data?.enabled !== 'boolean' || !['SUMMARY','TASK','PLACE'].includes(data?.preview)) {
+    throw new Failure('NETWORK')
+  }
+  return {enabled:data.enabled,preview:data.enabled ? data.preview : 'SUMMARY'}
+}
+
 export async function localPermission() {
   if (!supportsPush) return false
   const permission = await Notifications.getPermissionsAsync()
@@ -105,7 +126,17 @@ async function change(owner: string, token?: string, preview?: Preview, current?
     body: preview ? { installationKey: installation,preview } : { installationKey: installation,token },
     request_id: randomUUID(),
   }).setHeader('Authorization','Bearer ' + session.access_token)
-  if (error || data?.id !== owner) throw new Failure('NETWORK')
+  if (!error && data?.enabled===false && data?.error==='DEVICE_UNAVAILABLE') {
+    // A provider token alone cannot transfer a registration. In particular,
+    // don't keep Expo's automatic rotation after this attempt was refused.
+    await stopUpdates()
+    if (current?.()) {
+      await Notifications.dismissAllNotificationsAsync().catch(()=>{})
+      Notifications.clearLastNotificationResponse()
+    }
+    throw new Failure('DEVICE_UNAVAILABLE')
+  }
+  if (error || data?.id !== owner || (!preview && data.enabled !== !!token)) throw new Failure('NETWORK')
 }
 
 export async function register(owner: string, stillCurrent: () => boolean, rotated?: Notifications.DevicePushToken) {
@@ -181,6 +212,8 @@ export function syncDevice(owner:string,current:()=>boolean,previous:()=>boolean
       if (!await register(owner,current,rotated)) return
     } else if (!wanted && enabled) await unregister(owner,current)
     else return {allowed,changed:false}
+    if (!current()) return
+    if (await registered() !== wanted) throw new Failure('DEVICE_UNAVAILABLE')
     return {allowed,changed:true}
   })
 }

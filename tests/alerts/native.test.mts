@@ -15,6 +15,7 @@ type State = {
   channelDisabled?: boolean; provisional?: boolean; loseFocus?: boolean; differentUser?: boolean
   initial?:boolean; allow?:boolean; channel?:boolean; stored?:string; choice?:string; registered?:boolean
   failToken?:boolean; tokenReady?:Promise<void>; signedOut?:boolean; loseAfterChannel?:boolean
+  disputed?:boolean; mismatch?:boolean; malformedRead?:boolean; staleReceipt?:boolean
 }
 function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
   const events: string[] = []
@@ -24,30 +25,31 @@ function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
   const notifications = {
     AndroidImportance:{ NONE:0,HIGH:4 }, AndroidNotificationVisibility:{ PRIVATE:0 },
     IosAuthorizationStatus:{ NOT_DETERMINED:0,PROVISIONAL:3 },
-    async setNotificationChannelAsync() {
+    setNotificationChannelAsync() {
       state.channel=true
       if (state.loseAfterChannel) active=false
       events.push('channel')
+      return Promise.resolve()
     },
-    async getNotificationChannelAsync() {
+    getNotificationChannelAsync() {
       events.push('check channel')
-      return state.channel ? { importance:state.channelDisabled ? 0 : 4 } : null
+      return Promise.resolve(state.channel ? { importance:state.channelDisabled ? 0 : 4 } : null)
     },
-    async getPermissionsAsync() {
+    getPermissionsAsync() {
       events.push('permission')
       if (state.loseFocus) active=false
-      return { granted:granted(), canAskAgain:true,
+      return Promise.resolve({ granted:granted(), canAskAgain:true,
         status:granted()?'granted':system==='ios' && state.initial?'undetermined':'denied',
-        ios:system==='ios'?{status:state.initial?0:state.provisional?3:state.denied?1:2}:undefined }
+        ios:system==='ios'?{status:state.initial?0:state.provisional?3:state.denied?1:2}:undefined })
     },
-    async requestPermissionsAsync(options: unknown) {
+    requestPermissionsAsync(options: unknown) {
       if (system==='ios') assert.deepEqual(JSON.parse(JSON.stringify(options)),{
         ios:{ allowAlert:true, allowSound:true, allowBadge:false },
       })
       events.push('request')
       state.initial=false
       state.denied=!state.allow
-      return {granted:granted()}
+      return Promise.resolve({granted:granted()})
     },
     async getExpoPushTokenAsync() {
       events.push('token')
@@ -55,29 +57,51 @@ function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
       if (state.failToken) throw Error('NETWORK')
       return { data:'ExpoPushToken[synthetic_sample]' }
     },
-    async dismissAllNotificationsAsync(){events.push('dismiss')},
+    dismissAllNotificationsAsync(){events.push('dismiss');return Promise.resolve()},
     clearLastNotificationResponse(){events.push('clear')},
-    async setAutoServerRegistrationEnabledAsync(enabled:boolean){assert.equal(enabled,false);events.push('stop')},
+    setAutoServerRegistrationEnabledAsync(enabled:boolean){
+      assert.equal(enabled,false);events.push('stop');return Promise.resolve()
+    },
   }
   const mock = {
     build:{ target, androidPush:state.firebase!==false, eas:state.hasProject===false ? undefined : { projectId:owner } },
     vault:{
-      async getItem(key:string){return (key.includes('.choice.')?state.choice:state.stored)??null},
-      async setItem(key:string,value:string){if(key.includes('.choice.'))state.choice=value;else state.stored=value},
+      getItem(key:string){return Promise.resolve((key.includes('.choice.')?state.choice:state.stored)??null)},
+      setItem(key:string,value:string){
+        if(key.includes('.choice.'))state.choice=value;else state.stored=value
+        return Promise.resolve()
+      },
     },
     backend: () => ({
-      auth:{ getSession:async () => ({data:{session:state.signedOut?null:{user:{id:state.differentUser ? 'another' : owner}}}}) },
-      rpc:(_:string,{op}:{op:string}) => ({ setHeader: async () => {
-        state.registered=op==='alerts.register'
+      auth:{ getSession:() => Promise.resolve({data:{session:state.signedOut?null:{
+        user:{id:state.differentUser ? 'another' : owner},access_token:'synthetic',
+      }}}) },
+      rpc:(kind:string,{op,body}:{op:string;body:{installationKey:string}}) => ({ setHeader:(name:string,value:string)=>{
+        assert.equal(name,'Authorization')
+        assert.equal(value,'Bearer synthetic')
+        assert.equal(body.installationKey,state.stored)
         events.push(op.slice(7))
-        return { data:{ id:owner } }
+        if (op==='alerts.device') {
+          assert.equal(kind,'uskoci_read')
+          assert.deepEqual(Object.keys(body),['installationKey'])
+          return {data:state.malformedRead ? {enabled:true} : {enabled:!!state.registered,preview:'SUMMARY'},
+            abortSignal(){events.push('signal')}}
+        }
+        assert.equal(kind,'uskoci_commit')
+        if (op==='alerts.register' && state.disputed) {
+          state.registered=false
+          return {data:{enabled:false,error:'DEVICE_UNAVAILABLE'}}
+        }
+        const enabled=op==='alerts.register'
+        state.registered=state.mismatch ? !enabled : enabled
+        return {data:state.staleReceipt ? {id:owner} : {id:owner,enabled}}
       } }),
     }),
   }
   const modules: Record<string,unknown> = {
     'react-native':{ Platform:{ OS:system,Version:state.version ?? 36 } },
     'expo-device':{ isDevice:state.physical!==false },
-    'expo-crypto':{ randomUUID:()=>owner,getRandomBytesAsync:async()=>new Uint8Array(32) },
+    'expo-crypto':{ randomUUID:()=>owner,getRandomBytesAsync:()=>Promise.resolve(new Uint8Array(32)) },
     'expo-notifications':notifications,
     '@/data/client':mock,
     '@/data/rpc':{ Failure:Error },
@@ -88,7 +112,7 @@ function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
     { timeout:2000 })
   return { ...native, events, owner, active:()=>active, show:()=>{active=true},
     sync:(previous?:boolean,token?:{type:'android'|'ios';data:string})=>native.syncDevice(owner,()=>active,()=>previous,
-      async()=>{events.push('device');return !!state.registered},token) }
+      async()=>(await native.readDevice(owner)).enabled,token) }
 }
 
 test('the installed OS, target, physical device and provisioned transport all agree', () => {
@@ -258,4 +282,56 @@ test('logout while a token is in flight stops rotation and never registers anoth
   await stop
   assert.equal(app.events.at(-1),'stop')
   assert.ok(!app.events.includes('register'))
+})
+
+for (const os of ['android','ios'] as const) {
+  test(os+' refuses a contested route, keeps the choice and can recover on rotation',async()=>{
+    const state:State={choice:'auto',stored:'f'.repeat(64),channel:true,disputed:true}
+    const app=device(os,'staging',state)
+    await assert.rejects(app.sync(),/DEVICE_UNAVAILABLE/)
+    assert.deepEqual(app.events.slice(-4),['register','stop','dismiss','clear'])
+    assert.equal(state.registered,false)
+    assert.equal(state.choice,'auto')
+    const fence=app.events.length
+    await app.sync(true)
+    assert.ok(!app.events.slice(fence).includes('token'))
+    state.disputed=false
+    assert.equal((await app.sync(true,{type:os,data:'rotated'}))?.changed,true)
+    assert.deepEqual(app.events.slice(-3),['token','register','device'])
+    assert.equal(state.registered,true)
+  })
+  test(os+' does not treat a stale write or inconsistent server state as a successful registration',async()=>{
+    const state:State={choice:'auto',channel:true,mismatch:true}
+    const app=device(os,'staging',state)
+    await assert.rejects(app.sync(),/DEVICE_UNAVAILABLE/)
+    state.mismatch=false
+    state.staleReceipt=true
+    await assert.rejects(app.chooseDevice(app.owner,app.active,true),/NETWORK/)
+    state.staleReceipt=false
+    state.disputed=true
+    state.choice='off'
+    await assert.rejects(app.chooseDevice(app.owner,app.active,true),/DEVICE_UNAVAILABLE/)
+    assert.equal(state.choice,'off')
+    state.disputed=false
+    assert.equal(await app.chooseDevice(app.owner,app.active,true),true)
+    assert.equal(state.choice,'auto')
+  })
+}
+
+test('device reads require a key and an authenticated owner, never another installation in the same session',async()=>{
+  const state:State={registered:true}
+  const app=device('ios','appstore',state)
+  assert.equal((await app.readDevice(app.owner)).enabled,false)
+  assert.deepEqual(app.events,[])
+  state.stored='a'.repeat(64)
+  state.differentUser=true
+  await assert.rejects(app.readDevice(app.owner),/SESSION_EXPIRED/)
+  assert.deepEqual(app.events,[])
+  state.differentUser=false
+  const response=await app.readDevice(app.owner,new AbortController().signal)
+  assert.deepEqual(app.events,['device','signal'])
+  assert.deepEqual(Object.keys(response).sort(),['enabled','preview'])
+  assert.equal(response.enabled,true)
+  state.malformedRead=true
+  await assert.rejects(app.readDevice(app.owner),/NETWORK/)
 })
