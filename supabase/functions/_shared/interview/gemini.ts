@@ -233,7 +233,7 @@ export function modelRequest(input: InterviewInput) {
     contents:[{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,locationAllowed,confirmed,!!pending,proposed),
-      thinkingConfig:{thinkingLevel:'minimal'},maxOutputTokens:2304,candidateCount:1,
+      thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },
   }
   // The transport knows the model, actual attachments and measured token
