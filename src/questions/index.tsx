@@ -59,8 +59,8 @@ function Questions({ job }: { job:Job }) {
   }
   return <View testID="public-questions" style={{ gap:14 }}>
     <View style={s.heading}>
-      <T tone="section" accessibilityRole="header">{t('Pitanja i odgovori')}</T>
-      {!denied && writable(job) && <LinkButton label={t('Postavite pitanje')} testID="ask-question" onPress={() => open()} />}
+      <T tone="section" accessibilityRole="header" style={s.headingText}>{t('Pitanja i odgovori')}</T>
+      {!denied && writable(job) && <LinkButton label={t('Postavite pitanje')} style={s.headingText} testID="ask-question" onPress={() => open()} />}
     </View>
     {posted && <Notice kind="info" text={posted==='answer' ? t('Odgovor je objavljen.') : t('Pitanje je objavljeno.')} />}
     {enabled && page.isPending && !page.isPaused && !items.length && <ListLoading count={1} variant="messages"/>}
@@ -94,6 +94,7 @@ export function PublicQuestions({ job }: { job:Job }) {
 }
 
 const s = StyleSheet.create({
+  headingText:{ maxWidth:'100%',flexShrink:1 },
   heading:{ flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:12 },
   line:{ flexDirection:'row',alignItems:'center',gap:10 },
   response:{ marginLeft:16,paddingLeft:14,borderLeftWidth:2,borderLeftColor:color.line,marginTop:6 },

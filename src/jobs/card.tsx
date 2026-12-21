@@ -56,14 +56,14 @@ export function PersonName({ person, detail, small, more, link }: {
   const name = person.name || t('Bivši korisnik')
   const content = <>
     <Portrait name={name} avatarId={person.avatarId} flat size={small ? 38 : 44} />
-    <View style={{ flex: 1, gap: 2 }}>
+    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <T tone={small ? 'detail' : 'body'} numberOfLines={link ? undefined : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
           <StarIcon weight="fill" size={14} color={color.amber} />
-          <T tone="small">{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
-        </> : <T tone="small" muted>{t('Još nema ocena')}</T>}
-        {detail && <T tone="small" muted>· {detail}</T>}
+          <T tone="small" style={s.personDetail}>{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
+        </> : <T tone="small" muted style={s.personDetail}>{t('Još nema ocena')}</T>}
+        {detail && <T tone="small" muted style={s.personDetail}>· {detail}</T>}
       </View>
     </View>
     {more}
@@ -154,6 +154,7 @@ const s = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },
   flex: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 45 },
+  personDetail: { flexShrink: 1, maxWidth: '100%' },
   slots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   tag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5,
     paddingHorizontal: 11, paddingVertical: 4, borderRadius: 15, maxWidth: '100%' },
