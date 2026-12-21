@@ -83,6 +83,7 @@ async function phone(options:Options={}) {
   }
   const modules={
     'react-native':{Platform:{OS:'ios'},AppState:{currentState:'active',addEventListener:event}},
+    'expo': { requireOptionalNativeModule:()=>assert.fail('iOS never loads the Android capability module') },
     'expo-device':{isDevice:options.physical!==false},'expo-crypto':{randomUUID:()=>owner},
     'expo-notifications':notifications,'@/data/rpc':{Failure:Error},'./routes':routes,
     '@/data/client':{backend:()=>client,bindPushSignOut:bind,build:{target:'appstore',eas:{projectId:owner}},

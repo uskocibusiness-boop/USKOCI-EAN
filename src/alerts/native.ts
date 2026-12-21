@@ -1,4 +1,5 @@
 import { Platform } from 'react-native'
+import { requireOptionalNativeModule } from 'expo'
 import { isDevice } from 'expo-device'
 import { randomUUID, getRandomBytesAsync } from 'expo-crypto'
 import * as Notifications from 'expo-notifications'
@@ -13,10 +14,22 @@ const storageKey = 'uskoci.push.installation.' + build.target
 const choiceKey = 'uskoci.push.choice.' + build.target
 type Choice = 'auto' | 'legacy' | 'off'
 const androidChannels = Platform.OS === 'android' && Number(Platform.Version) >= 26
-export const supportsPush = isDevice && isUuid(build.eas?.projectId) && (
+// A configured build may have a previous registration to detach even when
+// Play services are temporarily disabled. Check availability separately.
+export const supportsPush = isUuid(build.eas?.projectId) && (
   (Platform.OS === 'android' && build.androidPush === true && (build.target === 'play' || build.target === 'staging'))
-  || (Platform.OS === 'ios' && (build.target === 'appstore' || build.target === 'staging'))
+  || (Platform.OS === 'ios' && isDevice && (build.target === 'appstore' || build.target === 'staging'))
 )
+const playServices = supportsPush && Platform.OS === 'android'
+  ? requireOptionalNativeModule<{isAvailable():Promise<boolean>}>('UskociPushCapability') : null
+
+export async function pushAvailable() {
+  if (!supportsPush) return false
+  if (Platform.OS === 'ios') return true
+  try { return await playServices?.isAvailable() === true }
+  catch { return false }
+}
+
 let pendingSecret: Promise<string> | undefined
 let writes=Promise.resolve()
 let registeredOwner:string|undefined
@@ -52,6 +65,7 @@ export function firstPermission(active:()=>boolean) {
     if (!active()) return false
     const previous=await vault.getItem(choiceKey)
     if (previous!==null && previous!=='preparing') return true
+    if (Platform.OS==='android' && supportsPush && (!await pushAvailable() || !active())) return false
     const legacy=!!await vault.getItem(storageKey)
     const existing=androidChannels && await Notifications.getNotificationChannelAsync('activity')
     const permission=await Notifications.getPermissionsAsync()
@@ -174,7 +188,12 @@ export function detachDevice(owner:string,access:string,signal:AbortSignal) {
 }
 
 export async function register(owner: string, stillCurrent: () => boolean, rotated?: Notifications.DevicePushToken) {
-  if (!supportsPush || !stillCurrent()) throw new Failure('UNAVAILABLE')
+  if (!stillCurrent() || !await pushAvailable()) throw new Failure('UNAVAILABLE')
+  return registerAvailable(owner,stillCurrent,rotated)
+}
+
+async function registerAvailable(owner:string,stillCurrent:()=>boolean,rotated?: Notifications.DevicePushToken) {
+  if (!stillCurrent()) return false
   if (rotated && rotated.type !== Platform.OS) return false
   if (!rotated && androidChannels && !await Notifications.getNotificationChannelAsync('activity')) await channel()
   if (!stillCurrent() || !await localPermission() || !stillCurrent()) return false
@@ -229,7 +248,9 @@ export function chooseDevice(owner:string,current:()=>boolean,enabled:boolean) {
 export function syncDevice(owner:string,current:()=>boolean,previous:()=>boolean|undefined,
   registered:()=>Promise<boolean>,rotated?:Notifications.DevicePushToken) {
   return inOrder(async()=>{
-    if (!supportsPush || !current()) return
+    // Missing services are not a revocation. Do not unregister, overwrite
+    // the user's choice or remember a negative grant across a resume.
+    if (!current() || !await pushAvailable() || !current()) return
     const allowed=await localPermission()
     if (!current()) return
     if (!rotated && previous()===allowed) return {allowed,changed:false}
@@ -243,7 +264,7 @@ export function syncDevice(owner:string,current:()=>boolean,previous:()=>boolean
     const wanted=allowed && (setting==='auto' || (setting==='legacy' && enabled))
     if (!current()) return
     if (wanted && (!enabled || rotated)) {
-      if (!await register(owner,current,rotated)) return
+      if (!await registerAvailable(owner,current,rotated)) return
     } else if (!wanted && enabled) await unregister(owner,current)
     else return {allowed,changed:false}
     if (!current()) return

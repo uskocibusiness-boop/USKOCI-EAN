@@ -12,6 +12,7 @@ const source = ts.transpileModule(readFileSync(new URL('../../src/alerts/native.
 
 type State = {
   physical?: boolean; version?: number; firebase?: boolean; hasProject?: boolean; denied?: boolean
+  gms?: 'disabled'|'missing'|'error'; leaveDuringCheck?:boolean
   channelDisabled?: boolean; provisional?: boolean; loseFocus?: boolean; differentUser?: boolean
   initial?:boolean; allow?:boolean; channel?:boolean; stored?:string; choice?:string; registered?:boolean
   failToken?:boolean; tokenReady?:Promise<void>; signedOut?:boolean; loseAfterChannel?:boolean
@@ -100,6 +101,15 @@ function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
   }
   const modules: Record<string,unknown> = {
     'react-native':{ Platform:{ OS:system,Version:state.version ?? 36 } },
+    'expo':{requireOptionalNativeModule:(name:string)=>{
+      assert.equal(name,'UskociPushCapability')
+      assert.equal(system,'android')
+      return state.gms==='missing' ? null : {async isAvailable(){
+        if (state.leaveDuringCheck) active=false
+        if (state.gms==='error') throw Error('unavailable')
+        return state.gms!=='disabled'
+      }}
+    }},
     'expo-device':{ isDevice:state.physical!==false },
     'expo-crypto':{ randomUUID:()=>owner,getRandomBytesAsync:()=>Promise.resolve(new Uint8Array(32)) },
     'expo-notifications':notifications,
@@ -115,10 +125,10 @@ function device(system: 'android' | 'ios', target: Channel, state: State = {}) {
       async()=>(await native.readDevice(owner)).enabled,token) }
 }
 
-test('the installed OS, target, physical device and provisioned transport all agree', () => {
+test('the installed OS, target and provisioned transport agree, Android checks services separately', () => {
   for (const platform of ['android','ios'] as const) {
     assert.equal(device(platform,'local').supportsPush,false)
-    assert.equal(device(platform,'staging',{physical:false}).supportsPush,false)
+    assert.equal(device(platform,'staging',{physical:false}).supportsPush,platform==='android')
     assert.equal(device(platform,'staging',{hasProject:false}).supportsPush,false)
     assert.equal(device(platform,'staging').supportsPush,true)
   }
@@ -126,6 +136,71 @@ test('the installed OS, target, physical device and provisioned transport all ag
   assert.equal(device('ios','staging',{firebase:false}).supportsPush,true)
   assert.equal(device('android','appstore').supportsPush,false)
   assert.equal(device('ios','play').supportsPush,false)
+})
+
+test('a Google Play AVD gets the same single prompt and enrollment as a supported Android phone',async()=>{
+  for (const target of ['play','staging'] as const) {
+    const state:State={physical:false,initial:true,allow:true}
+    const app=device('android',target,state)
+    assert.equal(await app.pushAvailable(),true)
+    assert.equal(await app.firstPermission(app.active),true)
+    assert.equal((await app.sync())?.changed,true)
+    await app.firstPermission(app.active)
+    assert.equal((await app.sync(true))?.changed,false)
+    assert.deepEqual(app.events.filter(e=>['request','token','register'].includes(e)),['request','token','register'])
+    assert.equal(state.registered,true)
+  }
+  assert.equal(await device('ios','appstore',{physical:false}).pushAvailable(),false)
+})
+
+test('missing, disabled or failing Play services never trigger an Android prompt, token or registration',async()=>{
+  for (const physical of [false,true]) for (const gms of ['disabled','missing','error'] as const) {
+    const state:State={physical,gms,initial:true,allow:true}
+    const app=device('android','play',state)
+    assert.equal(await app.pushAvailable(),false)
+    assert.equal(await app.firstPermission(app.active),false)
+    assert.equal(await app.sync(),undefined)
+    await app.sync(true,{type:'android',data:'rotated'})
+    await assert.rejects(app.chooseDevice(app.owner,app.active,true),/UNAVAILABLE/)
+    assert.deepEqual(app.events,[])
+    assert.equal(state.choice,undefined)
+    assert.equal(state.stored,undefined)
+  }
+})
+
+test('resume checks services again without a new choice, losing an enrollment or undoing manual off',async()=>{
+  const state:State={gms:'disabled',initial:true,allow:true}
+  const app=device('android','play',state)
+  assert.equal(await app.firstPermission(app.active),false)
+  state.gms=undefined
+  assert.equal(await app.firstPermission(app.active),true)
+  assert.equal((await app.sync())?.changed,true)
+  const key=state.stored
+  state.gms='disabled'
+  assert.equal(await app.sync(true),undefined)
+  assert.equal(state.choice,'auto')
+  assert.equal(state.stored,key)
+  assert.equal(state.registered,true)
+  state.gms=undefined
+  assert.equal((await app.sync())?.changed,false)
+  assert.deepEqual(app.events.filter(e=>['request','token','register','unregister'].includes(e)),['request','token','register'])
+  state.gms='disabled'
+  assert.equal(await app.chooseDevice(app.owner,app.active,false),true)
+  state.gms=undefined
+  assert.equal((await app.sync())?.changed,false)
+  assert.equal(state.registered,false)
+  assert.equal(state.choice,'off')
+  assert.equal(app.events.filter(e=>e==='register').length,1)
+})
+
+test('leaving during the native check cannot enroll the previous account or present a prompt',async()=>{
+  const app=device('android','play',{initial:true,allow:true,leaveDuringCheck:true})
+  assert.equal(await app.firstPermission(app.active),false)
+  app.show()
+  assert.equal(await app.sync(),undefined)
+  app.show()
+  assert.equal(await app.chooseDevice(app.owner,app.active,true),false)
+  assert.deepEqual(app.events,[])
 })
 
 test('Apple delivery never touches Android channels and token registration cannot prompt', async () => {

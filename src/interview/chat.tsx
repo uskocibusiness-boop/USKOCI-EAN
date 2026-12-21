@@ -3,7 +3,7 @@ import { AppState, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, use
   type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { MapPinIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
+import { MapPinIcon, InfoIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
@@ -433,10 +433,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     <Sheet title={menu==='map' || menu==='sendMap' || menu==='retryMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
       visible={!!menu} onClose={close}>
       {menu==='menu' ? <>
-        <Row icon={ClockCounterClockwiseIcon} label={t('AI razgovori')} onPress={() => { close();router.push('/nacrti') }} />
-        {!work && !completed && <Row icon={MapPinIcon} label={t('Mesto na mapi')} disabled={locked}
+        {!work && !completed && <Row icon={MapPinIcon} label={t('Automatska pretraga mesta')} disabled={locked}
           testID="map-assist-options" onPress={() => open('map')} />}
-        <Row art="symbol" label={t('Kako radi AI pomoćnik?')} onPress={() => open('info')}/>
+        <Row icon={InfoIcon} label={t('Kako radi AI pomoćnik?')} onPress={() => open('info')}/>
         {d && <Row icon={TrashIcon} danger disabled={locked} label={t('Obrišite razgovor')} onPress={() => open('remove')}/>}
       </> : menu==='map' || menu==='sendMap' || menu==='retryMap' ? <>
         <MapNotice/>

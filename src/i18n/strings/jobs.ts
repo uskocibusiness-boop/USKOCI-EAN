@@ -712,14 +712,14 @@ export const jobs = {
     sq: 'Shikoni aplikimin',
     en: 'View application',
   },
-  'Potvrdite dogovor': {
-    'sr-Cyrl': 'Потврдите договор',
-    bs: 'Potvrdite dogovor',
-    hr: 'Potvrdite dogovor',
-    sl: 'Potrdite dogovor',
-    mk: 'Потврдете го договорот',
-    sq: 'Konfirmoni marrëveshjen',
-    en: 'Confirm agreement',
+  'Potvrdite izbor': {
+    'sr-Cyrl': 'Потврдите избор',
+    bs: 'Potvrdite izbor',
+    hr: 'Potvrdite izbor',
+    sl: 'Potrdite izbiro',
+    mk: 'Потврдете го изборот',
+    sq: 'Konfirmoni zgjedhjen',
+    en: 'Confirm selection',
   },
   'Povucite prijavu': {
     'sr-Cyrl': 'Повуците пријаву',

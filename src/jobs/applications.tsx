@@ -178,7 +178,7 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
   const {run,pending,error}=useCommand()
   const select=action==='select'
   const cancel=action==='withdraw'
-  const label=select?t('Potvrdite dogovor'):cancel?t('Povucite prijavu'):t('Odbijte prijavu')
+  const label=select?t('Potvrdite izbor'):cancel?t('Povucite prijavu'):t('Odbijte prijavu')
   const person=item.blocked?null:item.mine?item.task?.owner:item.worker
   const submit=async()=>{
     if (!visible || pending || !offerActions(item).includes(action)) return

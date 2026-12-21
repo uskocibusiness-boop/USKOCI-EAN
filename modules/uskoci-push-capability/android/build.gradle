@@ -1,0 +1,16 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'rs.uskoci.pushcapability'
+version = '1.0.0'
+
+android {
+  namespace 'expo.modules.uskocipushcapability'
+}
+
+dependencies {
+  // Already included by the Play services libraries used by expo-location.
+  implementation 'com.google.android.gms:play-services-base:18.1.0'
+}

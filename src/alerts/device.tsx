@@ -8,7 +8,7 @@ import { Failure } from '@/data/rpc'
 import { useT } from '@/i18n'
 import { Button, Chip, LinkButton, Notice, T } from '@/ui/controls'
 import type { Preview } from '../../supabase/functions/_shared/alert-copy'
-import { chooseDevice, deviceWarningKey, localPermission, readDevice, setPreview, supportsPush } from './native'
+import { chooseDevice, deviceWarningKey, localPermission, pushAvailable, readDevice, setPreview, supportsPush } from './native'
 
 export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   const t = useT()
@@ -21,6 +21,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
     enabled:supportsPush && focused,staleTime:0,
   })
   const warning = useQuery<boolean>({queryKey:deviceWarningKey(owner), queryFn:skipToken})
+  const [available,setAvailable] = useState<boolean>()
   const [allowed, setAllowed] = useState<boolean>()
   const [busy,setBusy] = useState(false)
   const [denied,setDenied] = useState(false)
@@ -30,16 +31,27 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   useFocusEffect(useCallback(() => {
     const epoch = ++visit.current
     if (!supportsPush) return
-    const refresh = () => void localPermission().then(value => {
-      if (visit.current === epoch) { setAllowed(value);if (value) setDenied(false) }
-    }).catch(() => { if (visit.current === epoch) setError(true) })
+    let check = 0
+    const refresh = () => {
+      const attempt = ++check
+      const current = () => visit.current === epoch && check === attempt
+      void pushAvailable().then(async ready => {
+        if (!current()) return
+        setAvailable(ready)
+        const value = ready ? await localPermission() : undefined
+        if (current()) { setAllowed(value);if (value) setDenied(false) }
+      }).catch(() => { if (current()) setError(true) })
+    }
     refresh()
     const watch = AppState.addEventListener('change',next => { if (next === 'active') refresh() })
     return () => { ++visit.current;watch.remove() }
   },[owner]))
-  if (!supportsPush) return compact ? null :
-    <T tone="detail" muted>{t('Na ovom uređaju obaveštenja možete da čitate u aplikaciji.')}</T>
   const enabled = !device.isError && !!device.data?.enabled
+  if (supportsPush && available === undefined) return null
+  const inboxOnly = !available &&
+    <T tone="detail" muted>{t('Na ovom uređaju obaveštenja možete da čitate u aplikaciji.')}</T>
+  // An already registered phone can still be switched off while Play services are down.
+  if (!available && (compact || !enabled)) return compact ? null : inboxOnly
   if (compact && !error && !warning.data && (device.isLoading || (enabled && allowed !== false))) return null
   const choices: Record<Preview,string> = {
     SUMMARY:t('Samo vrsta obaveštenja'), TASK:t('Zadatak i javna cena'), PLACE:t('Zadatak, javna cena i mesto'),
@@ -83,7 +95,8 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   }
   return <View style={{ gap: 8 }}>
     <T tone="card">{t('Obaveštenja na ovom telefonu')}</T>
-    {(denied || allowed === false) && <>
+    {inboxOnly}
+    {available && (denied || allowed === false) && <>
       <T tone="detail" muted>{t('Telefon ne dozvoljava obaveštenja.')}</T>
       <LinkButton label={t('Otvorite podešavanja telefona')} onPress={() => {
         void Linking.openSettings().catch(() => setError(true))
@@ -94,7 +107,7 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
       <LinkButton label={t('Aktivne sesije')} onPress={() => router.push('/podesavanja/pristup')} />
     </>}
     {error && !warning.data && <Notice text={t('Promena nije sačuvana. Pokušajte ponovo.')} />}
-    {!compact && enabled && allowed && !device.isError && <>
+    {!compact && available && enabled && allowed && !device.isError && <>
       <T tone="detail" muted>{t('Pregled na zaključanom ekranu')}</T>
       <View style={{ flexDirection:'row',flexWrap:'wrap',gap:7 }}>
         {(Object.keys(choices) as Preview[]).map(key => <Chip key={key} label={choices[key]}
