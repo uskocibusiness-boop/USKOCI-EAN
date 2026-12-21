@@ -76,7 +76,8 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const reposition = (pin: MapPoint,center = false) => {
     if (!choice) return
     notify(undefined)
-    const next=movedPin(choice,pin)
+    const next=movedPin(choice,pin,center)
+    if (!next.provided) return
     manualCity(false)
     setChoice(next)
     lookup.resolve(next)

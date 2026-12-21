@@ -4,7 +4,7 @@ import { anchorFor } from '../../src/places/anchor.ts'
 import { placeById } from '../../src/places/index.ts'
 import { settlementCenters, settlementFor } from '../../src/interview/pick-area.ts'
 import {
-  associateCity, choicesFor, confirmPin, localLabel, localPin, manualPoint, manualSearchMode, matchReading, movedPin,
+  areaView, associateCity, choicesFor, confirmPin, localLabel, localPin, manualPoint, manualSearchMode, matchReading, movedPin,
   pinTitle, searchPin, startingPin,
 } from '../../src/interview/geo.ts'
 
@@ -146,5 +146,21 @@ test('a public settlement search can only recenter the viewport once, shared acr
     assert.equal(await lookup(town),null)
     assert.equal(await lookup(town),null)
     assert.equal(count,1)
+  }
+})
+
+test('suggested city, district and search areas require an actual choice rather than zoom alone',()=>{
+  for (const view of [startingPin('Novi Sad','RS',false,null)!,
+    startingPin('Detelinara, Novi Sad','RS',false,null)!,areaView({...result,label:'Detelinara, Novi Sad'})]) {
+    assert.equal(view.provided,false)
+    const drift={...view.pin,longitude:view.pin.longitude+0.0000001}
+    for (const point of [view.pin,drift]) {
+      const still=movedPin(view,point)
+      assert.equal(still,view)
+      assert.equal(matchReading(still,'RS',{...result,...view.pin}),null)
+      assert.equal(confirmPin(still,false,''),'CITY')
+    }
+    assert.ok(movedPin(view,{...view.pin,latitude:view.pin.latitude+0.0002}).provided)
+    assert.ok(movedPin(view,view.pin,true).provided)
   }
 })

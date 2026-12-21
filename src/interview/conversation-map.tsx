@@ -62,6 +62,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   const reposition = (point:MapPoint) => {
     if (!choice || !canAct) return
     const changed = movedPin(choice,point)
+    if (!changed.provided) return
     setChoice(changed)
     lookup.resolve(changed)
   }

@@ -81,6 +81,11 @@ export function startingPin(label: string,market: MarketCode,work: boolean,previ
   return view ? {place:null,settlement,pin:view.center,zoom:view.zoom,provided:false} : null
 }
 
+/** A single town or neighbourhood result only moves the map. */
+export function areaView(item: GeoCandidate): PinChoice {
+  return {pin:asPoint(item),zoom:14,place:null,privateLabel:item.label,provided:false}
+}
+
 export function searchPin(item: GeoCandidate): PinChoice {
   return {pin:asPoint(item),zoom:17,place:null,privateLabel:item.label,provided:true}
 }
@@ -96,7 +101,12 @@ export function manualSearchMode(choice:PinChoice|null):PlaceSearchMode {
   return choice?.provided && !choice.receipt ? 'assign' : 'find'
 }
 
-export function movedPin(current: PinChoice,pin: MapPoint): PinChoice {
+export function movedPin(current: PinChoice,pin: MapPoint,device = false): PinChoice {
+  // MapLibre reports a zoom-only gesture as user interaction. Sub-metre
+  // camera noise must not turn the initial view into an address. A real GPS
+  // reading can happen to lie at the centre and is still the user's choice.
+  if (!device && !current.provided && Math.abs(current.pin.latitude-pin.latitude)<0.000005 &&
+      Math.abs(current.pin.longitude-pin.longitude)<0.000005) return current
   if (same(current.pin,pin) && current.provided) return current
   // Never keep a distant old city, street label or verification receipt.
   const place=current.place && municipalDistance(current.place,pin)<=
@@ -105,7 +115,7 @@ export function movedPin(current: PinChoice,pin: MapPoint): PinChoice {
 }
 
 export function matchReading(current: PinChoice,market: MarketCode,reading: GeoReading): PinChoice | null {
-  if (!reading || !validPoint(reading) || !same(current.pin,reading)) return null
+  if (!current.provided || !reading || !validPoint(reading) || !same(current.pin,reading)) return null
   const place = placeById(reading.placeId)
   if (place?.market !== market || !reading.resolutionId || !reading.city?.trim()) return null
   const {resolutionId,city,area,label} = reading

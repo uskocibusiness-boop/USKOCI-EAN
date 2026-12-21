@@ -11,7 +11,7 @@ import { settlementCenters } from './pick-area'
 import { Button, Field, Notice, Row, T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import {
-  choicesFor, localLabel, matchReading, searchPin, type GeoCandidate, type GeoReading, type LocalChoice, type PinChoice,
+  choicesFor, localLabel, areaView, matchReading, searchPin, type GeoCandidate, type GeoReading, type LocalChoice, type PinChoice,
 } from './geo'
 
 export function GeoCredit({compact=false}:{compact?:boolean}) {
@@ -88,7 +88,7 @@ export function usePinLabel(enabled:boolean,market:MarketCode,apply:(point:PinCh
   const resolve=(choice:PinChoice)=>{
     stop()
     report(undefined)
-    if (!available() || choice.receipt) return
+    if (!available() || !choice.provided || choice.receipt) return
     const {latitude,longitude}=choice.pin
     working(true)
     requests.current.schedule(choice.pin,async()=>{
@@ -131,7 +131,7 @@ export function GeoSearch({ initial,market,manual,assign,onLocal,onCandidate }: 
     working(true)
     report(undefined)
     try {
-      const found=await invoke<{candidates:GeoCandidate[];verified?:GeoReading}>('geo',{
+      const found=await invoke<{candidates:GeoCandidate[];areaOnly?:boolean;verified?:GeoReading}>('geo',{
         mode:'SEARCH',confirm:true,inline:true,text:text.trim(),
       })
       if (ticket!==serial.current || AppState.currentState!=='active') return
@@ -140,6 +140,7 @@ export function GeoSearch({ initial,market,manual,assign,onLocal,onCandidate }: 
         report(t('Za preciznije rezultate dodajte grad.'))
         return
       }
+      if (found.areaOnly) return onCandidate(areaView(only))
       const point=searchPin(only)
       const verified=found.verified && matchReading(point,market,found.verified)
       if (verified) onCandidate(verified)
