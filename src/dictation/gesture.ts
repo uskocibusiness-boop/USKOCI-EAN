@@ -20,10 +20,10 @@ export function releaseVoice(touch: VoiceTouch, event: Point, phase: Phase, read
   if (!Number.isFinite(elapsed) || elapsed < 0 || swipedAway(touch,event)) return 'cancel'
   if (!touch.stopping && elapsed < 400) return 'latch'
   if (phase === 'confirmed' || phase === 'capture' || (phase === 'device' && ready)) return 'finish'
-  // A late permission, probe or native start must not outlive a held gesture.
+  // Permission or native startup must not outlive a held gesture. Once
+  // capture has started, a release can finish while the socket gets ready.
   if (phase === 'checking' || phase === 'permission' || phase === 'speechPermission' ||
       phase === 'starting' || phase === 'device') return 'cancel'
-  // In particular, never treat a release as consent to upload a recording
-  // that already reached its time limit.
+  // An interrupted or expired take only offers editing.
   return 'ignore'
 }

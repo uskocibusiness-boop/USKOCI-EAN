@@ -14,13 +14,13 @@ test('a quick tap keeps listening, a second tap or held release finishes only th
   assert.equal(releaseVoice(first,at(860),'capture',false),'finish')
 })
 
-test('a held release cancels setup, and never stands in for network consent', () => {
+test('a held release cancels setup and cannot submit interrupted or incomplete text', () => {
   const first = voiceTouch('b',false,at(10))
   for (const phase of ['checking','permission','speechPermission','starting','device'] as const) {
     assert.equal(releaseVoice(first,at(80),phase,false),'latch')
     assert.equal(releaseVoice(first,at(980),phase,false),'cancel')
   }
-  for (const phase of ['consent','recorded','sending','waiting','denied','incomplete'] as const)
+  for (const phase of ['partial','connection','waiting','denied','incomplete'] as const)
     assert.equal(releaseVoice(first,at(900),phase,true),'ignore')
 })
 

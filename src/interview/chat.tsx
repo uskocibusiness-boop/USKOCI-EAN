@@ -7,7 +7,7 @@ import { MapPinIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, Do
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
-import { Dictation } from '@/dictation'
+import { Dictation, DictationNotice } from '@/dictation'
 import { Art } from '@/ui/art'
 import { Assistant, AssistantFace } from '@/ui/assistant'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
@@ -90,6 +90,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const photos = useDraftPhotos(session,viewing)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
   const [speech,listening] = useState(false)
+  const [voiceUsed,markVoiceUsed] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
   const reduced = useReducedMotion()
@@ -250,7 +251,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               onFocus={() => {follow.current=true;toBottom()}} placeholder={focus ? t('Unesite izmenu') : hint} />}
             {!text.trim() && <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
               disabled={photos.busy || saving || session.busy || mapChoice.state==='loading'}
-              onBusy={active=>{if (active) Keyboard.dismiss();listening(active)}}
+              onBusy={active=>{
+                if (active) { Keyboard.dismiss(); markVoiceUsed(true) }
+                listening(active)
+              }}
               onText={(phrase,sendNow) => {
                 const content=phrase.trim().slice(0,8192)
                 if (!content) return
@@ -260,6 +264,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             {typing && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
                 ink={color.paper} plain disabled={locked} onPress={() => void send()} />}
           </View>
+          {!voiceUsed && !text.trim() && !speech && <DictationNotice />}
         </>}
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={s.conversation}

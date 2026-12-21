@@ -1,0 +1,217 @@
+// The real React component and Expo capture adapter run against synthetic
+// native events. No permission dialog, server, actual microphone or account.
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import fs from 'node:fs'
+import ts from 'typescript'
+import {createRequire} from 'node:module'
+import React, {act,createElement as h} from 'react'
+
+const require = createRequire(import.meta.url)
+const {createRoot}=require('react-dom/client')
+const no=()=>null, clean=()=>({remove:no})
+type Control = {testID?:string; children?:React.ReactNode}
+const controls=new Map()
+function capture(p:Control){
+ React.useLayoutEffect(()=>{const key=p.testID;if(key){controls.set(key,p);return ()=>{controls.delete(key)}}})
+}
+function View(p:Control){capture(p);return p.children??null}
+function T(p:Control){capture(p);return null}
+const code=(path:string)=>ts.transpileModule(fs.readFileSync(new URL('../../src/dictation/'+path,import.meta.url),'utf-8'),{
+  fileName:path,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022}
+}).outputText
+const panel=code('index.tsx'),microphone=code('capture.ts')
+
+type Root = {render(element: React.ReactNode):void; unmount():void}
+async function exercise(root:Root,os:string,target='staging',work=false){
+ let grants=0,allowed=false,sessionReads=0,nativeSpeech=0,streams=0,uuid=0
+ let stream!:Stream,socket!:Socket,authChange!:(event:string,user:null)=>void
+ let modal=false,delay=false,wake!:()=>void,granted=false
+ type Listener=(value:string)=>void
+ const callbacks=new Map<string,Set<Listener>>(),received:[string,boolean][]=[],busy:boolean[]=[],calls:string[]=[]
+ const state={currentState:'active',addEventListener:(name:string,callback:(value:string)=>void)=>{
+  const listeners=callbacks.get(name)??new Set<Listener>()
+  callbacks.set(name,listeners)
+  listeners.add(callback)
+  return {remove:()=>listeners.delete(callback)}
+ }}
+ function status(value:string){state.currentState=value;callbacks.get('change')?.forEach(cb=>cb(value))}
+ class Stream{
+  isStreaming=false
+  released=false
+  listeners:Record<string,(data:unknown)=>void>={}
+  constructor(options:{encoding:string}){assert.equal(options.encoding,'int16');stream=this;streams++}
+  addListener(key:string,fn:(data:unknown)=>void){this.listeners[key]=fn;return {remove:()=>delete this.listeners[key]}}
+  async start(){if(delay)await new Promise<void>(resolve=>{wake=resolve});this.isStreaming=true}
+  stop(){this.isStreaming=false}
+  release(){this.released=true}
+  buffer(){
+   const rate=os==='ios'?44100:48000
+   const data=new Int16Array(rate/5).fill(11).buffer
+   this.listeners.audioStreamBuffer?.({channels:1,sampleRate:rate,data})
+   assert.equal(new Int16Array(data)[0],0)
+  }
+ }
+ class Socket{
+  readyState=1
+  sent:(string|ArrayBuffer)[]=[]
+  onmessage?:((event:{data:string})=>void)
+  constructor(url:string,protocols:string[],options:{headers:Record<string,string>}){
+   assert.equal(url,'wss://fixture.supabase.co/functions/v1/dictation')
+   assert.deepEqual(protocols,[])
+   assert.equal(options.headers['x-dictation-language'],'sr-Latn')
+   assert.equal(options.headers.Authorization,'Bearer fixture')
+   assert.equal(options.headers.apikey,'fixture')
+   socket=this;calls.push(options.headers['x-dictation-request'])
+  }
+  send(frame:string|ArrayBuffer){this.sent.push(typeof frame==='string'?frame:frame.slice(0))}
+  event(kind:string,text?:string){this.onmessage?.({data:JSON.stringify({kind,text})})}
+  close(){this.readyState=3}
+ }
+ const mods:Record<string,unknown>={
+  react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+  'react-native':{Platform:{OS:os,Version:target==='local'?34:26},AppState:state,View,ScrollView:View,ActivityIndicator:no,Keyboard:{dismiss:no},
+    useWindowDimensions:()=>({height:720,width:360}),StyleSheet:{create:(s:unknown)=>s},AccessibilityInfo:{isScreenReaderEnabled:async()=>false,addEventListener:clean}},
+  'react-native-reanimated':{__esModule:true,default:{View},withSequence:(a:number)=>a,withTiming:(a:number)=>a,withDelay:no,useAnimatedStyle:(fn:()=>unknown)=>fn(),useReducedMotion:()=>false,
+   useSharedValue:(a:number)=>React.useMemo(()=>({get:()=>a,set:no}),[])},
+  'expo':{requireOptionalNativeModule:()=>{nativeSpeech++;return null}},
+  'expo-audio':{AudioModule:{AudioStream:Stream},setAudioModeAsync:async()=>{},
+    getRecordingPermissionsAsync:async()=>({granted,canAskAgain:true}),
+    requestRecordingPermissionsAsync:async()=>{
+      grants++
+      if(modal)status('inactive')
+      granted=allowed
+      return {granted}
+    }},
+  'expo-crypto':{randomUUID:()=>String(++uuid)},'expo-router':{useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
+  '@/ui/icons':new Proxy({},{get:()=>no}),'@/ui/theme':{color:{}},'@/ui/page':{useBack:no},
+  '@/ui/controls':{Button:T,LinkButton:T,IconButton:T,T},'@/ui/assistant':{Assistant:no},
+  '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'@/i18n':{useLocale:()=>({language:'sr-Latn',t:(s:string)=>s})},
+  '@/data/client':{build:{target,url:'https://fixture.supabase.co',publishableKey:'fixture'},backend:()=>({auth:{
+   onAuthStateChange:(cb:typeof authChange)=>{authChange=cb;return {data:{subscription:{unsubscribe:no}}}},
+   getSession:async()=>{sessionReads++;return {data:{session:{user:{id:'fixture'},access_token:'fixture'}}}}
+  }})},
+ }
+ const load=(source:string)=>{
+  const result={}
+  new Function('exports','require','WebSocket',source)(result,(id:string)=>mods[id]??require('../../src/dictation/'+id+'.ts'),Socket)
+  return result
+ }
+ mods['./capture']=load(microphone)
+ const {Dictation,DictationNotice}=load(panel) as typeof import('../../src/dictation/index.tsx')
+ const render=(key:string)=>act(async()=>root.render(h(React.Fragment,null,h(DictationNotice),h(Dictation,{work,conversationKey:key,onText:(t,send)=>received.push([t,send]),onBusy:v=>busy.push(v)}))))
+ const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
+ const click=(id:string,method='onPress',ms=0,y=520)=>act(async()=>get(id)[method]({nativeEvent:{pageX:280,pageY:y,timestamp:ms,touches:[{}],identifier:1}}))
+ const press=()=>click('begin','onResponderGrant',0)
+ const up=(ms:number)=>click('stop','onResponderRelease',ms)
+ await render('one')
+ assert.deepEqual([grants,sessionReads,streams,calls.length],[0,0,0,0])
+ await press()
+ if(target==='local'){
+   assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[1,0,0,0,0])
+   await click('cancel')
+ }else{
+   assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[0,1,0,0,0])
+   await click('cancel')
+   allowed=true
+   delay=true
+   modal=os==='ios'
+   await press()
+   if(modal){
+     assert.equal(streams,0)
+     await act(async()=>status('active'))
+     modal=false
+   }
+   await click('stop','onResponderMove',410,410)
+   await act(async()=>wake())
+   assert.equal(sessionReads,0)
+   assert.equal(stream.isStreaming,false)
+   assert.equal(stream.released,true)
+   delay=false
+   await press()
+   await act(async()=>stream.buffer())
+   assert.equal(socket.sent.length,0)
+   await click('stop','onResponderMove',410,410)
+   assert.equal(socket.sent.length,1)
+   assert.equal(socket.sent[0],'cancel')
+   assert.ok(stream.released)
+   await press()
+   await up(79)
+   await act(async()=>{stream.buffer();socket.event('ready');socket.event('preview','Prvi');socket.event('preview','Други')})
+   assert.equal(get('preview').children,'Drugi')
+   await click('stop','onResponderGrant',1000)
+   await up(1060)
+   assert.equal(socket.sent.at(-1),'release')
+   assert.equal(socket.sent.filter(v=>typeof v!=='string').reduce((sum,v)=>sum+v.byteLength,0),6400)
+   await act(async()=>socket.event('final','Порука'))
+   assert.deepEqual(received,[['Poruka',true]])
+   await press()
+   await act(async()=>stream.buffer())
+   await up(630)
+   assert.equal(socket.sent.length,0)
+   await act(async()=>socket.event('ready'))
+   assert.equal(socket.sent.at(-1),'release')
+   await act(async()=>socket.event('final','Pustio'))
+   assert.deepEqual(received.at(-1),['Pustio',true])
+   await press()
+   await up(120)
+   await act(async()=>{socket.event('ready');stream.buffer();socket.event('preview','Provera')})
+   await click('edit')
+   await act(async()=>socket.event('final','Ispravka'))
+   assert.deepEqual(received.at(-1),['Ispravka',false])
+   await press()
+   await act(async()=>{socket.event('ready');stream.buffer();socket.event('preview','Delimicno');status('background')})
+   assert.equal(socket.sent.at(-1),'cancel')
+   await act(async()=>status('active'))
+   assert.equal(received.length,3)
+   await click('edit')
+   assert.deepEqual(received.at(-1),['Delimicno',false])
+   if(os==='android'){
+     await press()
+     await act(async()=>{
+       socket.event('ready')
+       stream.buffer()
+       socket.event('preview','Измена')
+       callbacks.get('blur')?.forEach(cb=>cb('blur'))
+       socket.event('final','Late')
+     })
+     assert.equal(state.currentState,'active')
+     assert.equal(socket.sent.at(-1),'cancel')
+     assert.equal(stream.isStreaming,false)
+     assert.equal(get('preview').children,'Izmena')
+     await click('cancel')
+     assert.equal(received.length,4)
+   }
+   await press()
+   await act(async()=>{socket.event('ready');stream.buffer()})
+   await up(610)
+   const late=socket.onmessage!
+   await act(async()=>{authChange('SIGNED_OUT',null);late({data:JSON.stringify({kind:'final',text:'Late'})})})
+   assert.equal(received.length,4)
+   await press()
+   await act(async()=>{socket.event('ready');stream.buffer();socket.event('preview','Second')})
+   await render('another')
+   assert.equal(socket.sent.at(-1),'cancel')
+   assert.equal(received.length,4)
+   assert.equal(busy.at(-1),false)
+   assert.equal(calls.length,new Set(calls).size)
+   assert.equal(calls.length,sessionReads)
+   assert.equal(grants,2,'only the initial denial and explicit grant prompt the system')
+ }
+ if(target!=='local')assert.deepEqual(received.map(a=>a[1]),[true,true,false,false])
+ await act(async()=>root.render(null))
+}
+test('React microphone gestures, permission denial, delayed ready, editing, interruption and logout',async()=>{
+ const doc={nodeType:9,addEventListener:no,removeEventListener:no,activeElement:null,body:null,defaultView:{}}
+ doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+ Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
+ const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:no,removeEventListener:no})
+ try {
+  await exercise(root,'android')
+  await exercise(root,'ios','staging',true)
+  await exercise(root,'android','local')
+ } finally {
+  await act(async()=>root.unmount())
+  for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis,key)
+ }
+})

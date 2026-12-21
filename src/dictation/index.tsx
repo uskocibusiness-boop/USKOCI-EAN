@@ -3,19 +3,23 @@ import { AccessibilityInfo, ActivityIndicator, AppState, Keyboard, Linking, Plat
   StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native'
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
 import { requireOptionalNativeModule } from 'expo'
-import { requestRecordingPermissionsAsync, useAudioStream } from 'expo-audio'
+import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect } from 'expo-router'
 import { ArrowUpIcon, MicrophoneIcon, StopIcon, XIcon } from '@/ui/icons'
-import { backend } from '@/data/client'
+import { backend, build } from '@/data/client'
+import { useAccount } from '@/auth/account'
 import { useLocale } from '@/i18n'
 import { Button, IconButton, LinkButton, T } from '@/ui/controls'
 import { Assistant } from '@/ui/assistant'
 import { useBack } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { dictationSession, type LocalSpeech, type Phase } from './session'
+import { dictationSession, type LocalSpeech, type Phase, type Session } from './session'
 import { levelFromPCM, boundedLevel } from './level'
-import { networkSpeech } from './network'
+import { liveEndpoint, openLiveSocket, type VoiceSocket } from './network'
+import { liveDictation } from './live'
+import { liveSeconds } from './pcm'
+import { microphone } from './capture'
 import { shouldCancel, waitForForeground } from './foreground'
 import { releaseVoice, swipedAway, voiceTouch, type VoiceTouch } from './gesture'
 
@@ -26,18 +30,28 @@ type Props = {
   onText(text: string, sendNow: boolean): void
   onBusy?(active: boolean): void
 }
-type Session = ReturnType<typeof dictationSession>
-
 const ios = Platform.OS === 'ios'
-const native = ios || (Platform.OS === 'android' && Number(Platform.Version) >= 31)
+type SocketConstructor = new (url:string, protocols:string[], options:{headers:Record<string,string>}) => VoiceSocket
+const hosted = (ios || Platform.OS === 'android') && !!liveEndpoint(build)
+const native = build.target === 'local' && (ios || (Platform.OS === 'android' && Number(Platform.Version) >= 31))
   ? requireOptionalNativeModule<LocalSpeech>('UskociDictation') ?? undefined : undefined
 const local = ios && !native?.authorizeSpeech ? undefined : native
+
+export function DictationNotice() {
+  const { t } = useLocale()
+  return hosted ? <T muted tone="detail" style={s.center}>{t('Google Gemini prepisuje dok govorite.')}</T> : null
+}
 
 // Only the interview owns its turn, location choice and attachments. Dictation
 // hands back a validated final transcript and the user's intent, never audio.
 export function Dictation({ work, conversationKey, disabled, onText, onBusy }: Props) {
   const { t, language } = useLocale()
+  const { account: { userId } } = useAccount()
   const { height } = useWindowDimensions()
+  const context = [userId,conversationKey,language,work].join('/')
+  const scope = useRef(context)
+  scope.current = context
+  const focused = useRef(false)
   const [phase, setPhase] = useState<Phase>()
   const [seconds, setSeconds] = useState(0)
   const job = useRef<Session | null>(null)
@@ -47,7 +61,6 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
   const live = useRef(false)
   const [reader, setReader] = useState(false)
   const review = useRef(false)
-  const explained = useRef(false)
   const [partial, preview] = useState('')
   const words = useRef<ComponentRef<typeof ScrollView>>(null)
   const level = useSharedValue(0)
@@ -90,57 +103,51 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     })
     return () => { start?.remove(); sub?.remove(); sound?.remove() }
   }, [meter,reduced])
-  const streamOwner = useRef<string | undefined>(undefined)
   const callbacks = useRef({ onText, onBusy })
   callbacks.current = { onText, onBusy }
-  const { stream } = useAudioStream({
-    channels: 1, sampleRate: 16000, encoding: 'int16',
-    onBuffer: frame => {
-      const current = job.current
-      current?.buffer(frame)
-      if (reduced || current?.phase() !== 'capture' || AppState.currentState !== 'active') return
-      const now = performance.now()
-      if (now - lastSample.current < 50) return
-      lastSample.current = now
-      meter(levelFromPCM(frame.data))
-    },
-  })
   const recording = phase === 'device' || phase === 'capture'
   useEffect(() => {
     if (!recording) return
     const start = Date.now()
     setSeconds(0)
-    const timer = setInterval(() => setSeconds(Math.min(30, Math.floor((Date.now() - start) / 1000))),250)
+    const timer = setInterval(() => setSeconds(Math.min(hosted ? liveSeconds : 30, Math.floor((Date.now() - start) / 1000))),250)
     return () => clearInterval(timer)
   },[recording])
 
   const cancel = useCallback(() => job.current?.cancel(),[])
+  const interrupt = useCallback(() => {
+    const current = job.current
+    if (current?.interrupt) current.interrupt()
+    else current?.cancel()
+    touch.current = undefined
+    hold(false)
+  },[])
   useBack(phase ? cancel : undefined)
   useEffect(() => { if (disabled) cancel() },[disabled,cancel])
+  useEffect(() => {
+    const { data } = backend().auth.onAuthStateChange((action,current) => {
+      if (action === 'SIGNED_OUT' || action === 'SIGNED_IN' || (current && current.user.id !== userId)) cancel()
+    })
+    return () => { data.subscription.unsubscribe(); cancel() }
+  },[cancel,userId,context])
   useFocusEffect(useCallback(() => {
+    focused.current = true
     const state = AppState.addEventListener('change', value => {
-      if (shouldCancel(value,job.current?.phase(),ios)) cancel()
+      if ((hosted && value==='background') || shouldCancel(value,job.current?.phase(),ios)) interrupt()
     })
     const blur = Platform.OS === 'android' ? AppState.addEventListener('blur',() => {
-      if (job.current?.phase() !== 'permission') cancel()
+      if (job.current?.phase() !== 'permission') interrupt()
     }) : undefined
-    const { data } = backend().auth.onAuthStateChange(action => {
-      if (action === 'SIGNED_OUT' || action === 'SIGNED_IN') {
-        explained.current = false
-        cancel()
-      }
-    })
     return () => {
+      focused.current = false
       state.remove()
       blur?.remove()
-      data.subscription.unsubscribe()
-      explained.current = false
-      cancel()
+      interrupt()
     }
-  },[cancel,language,conversationKey,work]))
+  },[interrupt]))
 
   function begin() {
-    if (disabled || job.current || AppState.currentState !== 'active') return
+    if (disabled || !focused.current || job.current || AppState.currentState !== 'active') return
     Keyboard.dismiss()
     const id = randomUUID()
     level.set(0)
@@ -150,31 +157,27 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     sessionId.current = id
     preview('')
     setSeconds(0)
-    const active: Session = dictationSession({
-      id, language, local, remote: networkSpeech(),
-      permission: async () => (await requestRecordingPermissionsAsync()).granted,
-      foreground: signal => waitForForeground(AppState,signal,ios),
-      start: async () => {
-        if (streamOwner.current) throw Error('BUSY')
-        streamOwner.current = id
-        await stream.start()
+    const valid = () => focused.current && sessionId.current === id && context === scope.current &&
+      AppState.currentState === 'active'
+    const shared = {
+      permission: async () => {
+        const status = await getRecordingPermissionsAsync()
+        if (!valid()) return false
+        if (status.granted || !status.canAskAgain) return status.granted
+        return (await requestRecordingPermissionsAsync()).granted
       },
-      stop: () => {
-        if (streamOwner.current !== id) return
-        streamOwner.current = undefined
-        stream.stop()
-      },
-      render: next => {
-        if (job.current !== active) return
-        if (next === 'consent' || next === 'recorded') {
+      foreground: (signal: AbortSignal) => waitForForeground(AppState,signal,ios),
+      render: (next: Phase) => {
+        if (sessionId.current !== id) return
+        if (next === 'partial' || next === 'connection' || next === 'incomplete' || next === 'denied') {
           touch.current = undefined
           hold(false)
         }
         setPhase(next)
       },
-      confirmed: preview,
-      close: (text,sendNow) => {
-        if (job.current !== active) return
+      close: (text?: string,sendNow?: boolean) => {
+        if (sessionId.current !== id) return
+        const allowed = valid()
         sessionId.current = undefined
         touch.current = undefined
         hold(false)
@@ -183,9 +186,26 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
         job.current = null
         setPhase(undefined)
         callbacks.current.onBusy?.(false)
-        if (text && AppState.currentState === 'active') callbacks.current.onText(text,!!sendNow)
+        if (text && allowed) callbacks.current.onText(text,!!sendNow)
       },
-    })
+    }
+    const active = hosted ? liveDictation({
+      ...shared,
+      language,
+      active: valid,
+      preview,
+      microphone: (buffer,interrupted) => microphone(frame => {
+        if (!valid()) return interrupted()
+        if (!reduced && performance.now() - lastSample.current >= 50) {
+          lastSample.current = performance.now()
+          meter(levelFromPCM(frame.data))
+        }
+        buffer(frame)
+      },interrupted),
+      connect: signal => openLiveSocket(build,userId,id,language,signal,
+        async () => (await backend().auth.getSession()).data.session,
+        (url,headers) => new (WebSocket as unknown as SocketConstructor)(url,[],{headers})),
+    }) : dictationSession({...shared,id,language,local,confirmed:preview})
     job.current = active
     callbacks.current.onBusy?.(true)
     void active.begin().catch(active.cancel)
@@ -195,12 +215,11 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
   const busy = phase === 'checking' || phase === 'permission' || phase === 'speechPermission' ||
     phase === 'starting' || (phase === 'device' && !ready)
   const confirmed = phase === 'confirmed'
-  const consent = phase === 'consent'
   const capture = phase === 'capture'
   const denied = phase === 'denied' || phase === 'speechDenied'
-  const closing = denied || phase === 'unavailable' || phase === 'incomplete'
-  const waiting = phase === 'waiting' || phase === 'sending'
-  const controls = !phase || busy || recording || consent || confirmed
+  const closing = denied || phase === 'unavailable' || phase === 'incomplete' || phase === 'connection'
+  const waiting = phase === 'waiting'
+  const controls = !phase || busy || recording || confirmed
 
   function press(explicit: boolean) {
     if (disabled || AppState.currentState !== 'active' || touch.current) return
@@ -210,11 +229,6 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
       return begin()
     }
     if (phase !== current.phase()) return
-    if (phase === 'consent') {
-      review.current = explicit
-      void current.record().catch(cancel)
-      return sessionId.current
-    }
     if (busy || waiting || !controls) return
     if (explicit) current.stop(false)
     return sessionId.current
@@ -222,7 +236,7 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
 
   function down({ nativeEvent }: GestureResponderEvent) {
     if (nativeEvent.touches.length !== 1) return cancel()
-    const stopping = !!job.current && job.current.phase() !== 'consent'
+    const stopping = !!job.current
     const id = press(false)
     if (!id) return
     touch.current = voiceTouch(id,stopping,nativeEvent)
@@ -238,28 +252,21 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     if (action === 'cancel') cancel()
     if (action === 'finish') active.stop(!review.current && !reader)
   }
-  function transcribe(sendNow: boolean) {
-    const active = job.current
-    if (active?.phase() !== 'recorded' || AppState.currentState !== 'active') return
-    explained.current = true
-    void active.send(sendNow).catch(cancel)
-  }
-
   const edit = reader || review.current
-  const tip = busy ? t('Učitavanje') : consent ? t('Snimite za prepis') :
-    capture ? t('Završite snimanje') : edit ? confirmed ? t('Izmenite tekst') : t('Govorite. Tekst možete ispraviti pre slanja.') :
+  const tip = busy ? hosted ? t('Google Gemini prepisuje dok govorite.') : t('Učitavanje') :
+    edit ? confirmed ? t('Izmenite tekst') : t('Govorite. Tekst možete ispraviti pre slanja.') :
     holding ? t('Pustite za slanje. Povucite nagore za otkazivanje.') : t('Dodirnite za slanje')
   const hint = phase === 'speechDenied' ? t('Za diktiranje dozvolite prepoznavanje govora.') :
     phase === 'denied' ? t('Za diktiranje dozvolite pristup mikrofonu.') :
     phase === 'unavailable' ? t('Telefon ne podržava diktiranje na ovom jeziku. Možete kucati ili koristiti mikrofon na tastaturi ako ga imate.') :
     phase === 'incomplete' ? t('Nismo dobili jasan prepis. Pokušajte ponovo ili unesite tekst.') :
-    consent ? explained.current ? t('Snimak za Google Gemini · do 30 sekundi') :
-      t('Na telefonu nema prepisa za ovaj jezik. Možete snimiti do 30 sekundi i zatim izabrati da li da pošaljete snimak servisu Google Gemini. USKOČI ne čuva snimak.') :
-    phase === 'recorded' ? t('Pošaljite snimak servisu Google Gemini za prepis.') :
+    phase === 'partial' ? t('Prepis nije potpun. Proverite tekst pre slanja.') :
+    phase === 'connection' ? t('Veza za diktiranje nije dostupna. Pokušajte ponovo.') :
+    capture && !partial ? t('Google Gemini prepisuje dok govorite.') :
     waiting ? t('Pripremamo tekst…') : undefined
   const active = (recording && !busy) || confirmed
-  const Mark = !active ? MicrophoneIcon : capture || edit ? StopIcon : ArrowUpIcon
-  const button = !phase ? t('Diktirajte tekst') : consent ? t('Snimite za prepis') :
+  const Mark = !active ? MicrophoneIcon : edit ? StopIcon : ArrowUpIcon
+  const button = !phase ? t('Diktirajte tekst') :
     busy ? t('Učitavanje') : confirmed ? t('Izmenite tekst') : t('Završite snimanje')
   const limit = Math.max(72, Math.min(150, height * .23))
   return <View collapsable={false} testID={phase ? 'dictation-panel' : undefined} style={phase && s.panel}
@@ -267,7 +274,7 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     {!!hint && <ScrollView style={{ maxHeight:limit }} contentContainerStyle={s.info}>
       <T tone="detail" style={s.center} accessibilityLiveRegion="polite">{hint}</T>
     </ScrollView>}
-    {!!partial && (recording || confirmed || phase === 'waiting') &&
+    {!!partial && (recording || confirmed || waiting || phase === 'partial') &&
       <ScrollView ref={words} style={[s.transcript,{maxHeight:height < 560 ? 66 : 92}]}
         contentContainerStyle={s.words} onContentSizeChange={() => words.current?.scrollToEnd({animated:false})}>
         <T testID="dictation-preview" accessibilityLiveRegion="polite">{partial}</T>
@@ -277,9 +284,9 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
         {recording || confirmed ? <Assistant work={work} height={66} level={level}/> : null}
       </View>}
       <View key="voice" style={[s.trigger,phase && s.large,disabled && s.muted]} accessible
-        testID={!phase ? 'dictation-begin' : consent ? 'dictation-record' : 'dictation-stop'}
+        testID={!phase ? 'dictation-begin' : 'dictation-stop'}
         accessibilityRole="button" accessibilityLabel={button} accessibilityState={{ disabled:!!disabled,busy }}
-        accessibilityHint={phase ? undefined : t('Dodirnite ili držite dok govorite.')}
+        accessibilityHint={phase ? undefined : hosted ? t('Google Gemini prepisuje dok govorite.') : t('Dodirnite ili držite dok govorite.')}
         accessibilityActions={[{name:'activate'}]}
         onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') press(true) }}
         onStartShouldSetResponder={() => !disabled && !busy && !reader}
@@ -293,26 +300,20 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
         onResponderTerminationRequest={() => true}>
         {recording && !reduced && <Animated.View pointerEvents="none" style={[s.ring, ring]}/>}
         {busy ? <ActivityIndicator color={color.paper} /> :
-          <Mark size={phase ? 34 : 26} weight={active && (edit || capture) ? 'fill' : 'regular'} color={color.paper}/>}
+          <Mark size={phase ? 34 : 26} weight={active && edit ? 'fill' : 'regular'} color={color.paper}/>}
       </View>
       {!!phase && <View style={s.wing}>
         <IconButton plain icon={XIcon} onPress={cancel} testID="dictation-cancel"
-          label={consent ? t('Odustanite') : t('Otkažite snimanje')}/>
+          label={t('Otkažite snimanje')}/>
       </View>}
     </View>}
     {!!phase && controls && <View style={s.status}>
       {(recording || confirmed) && !busy &&
-        <T tone="label" style={s.timer}>0:{String(seconds).padStart(2,'0')}</T>}
+        <T tone="label" style={s.timer}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}</T>}
       <T tone="detail" muted style={s.center} accessibilityLiveRegion="polite">{tip}</T>
     </View>}
-    {confirmed && !edit && <LinkButton label={t('Izmenite tekst')} style={s.link}
+    {((confirmed || capture) && !edit || phase === 'partial') && <LinkButton label={t('Izmenite tekst')} style={s.link}
       onPress={() => job.current?.stop(false)} testID="dictation-edit" />}
-    {phase === 'recorded' && <>
-      <Button label={t('Prepišite i pošaljite poruku')} testID="dictation-transcribe-send"
-        onPress={() => transcribe(true)} />
-      <Button label={t('Samo prepišite')} variant="secondary" testID="dictation-transcribe"
-        onPress={() => transcribe(false)} />
-    </>}
     {denied && <Button label={t('Otvorite podešavanja telefona')} variant="secondary"
       onPress={() => { cancel(); void Linking.openSettings().catch(() => {}) }} />}
     {waiting && <ActivityIndicator color={color.green}/>}
