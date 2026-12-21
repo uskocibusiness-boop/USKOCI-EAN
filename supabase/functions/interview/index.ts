@@ -14,9 +14,13 @@ type Turn = InterviewInput & {
   chatFiles?: {mediaId:string;bytes:number;sha256:string}[]
   draft?: unknown
 }
+type Receipt = { state: string; draft?: unknown }
 
 Deno.serve(async req => {
   try {
+    // Leave room for delivery inside the phone's 50 s network deadline.
+    // This budget only controls a second attempt to persist a paid result.
+    const retryUntil = performance.now() + 48_000
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
     const chatMediaIds = data.chatMediaIds === undefined ? [] : data.chatMediaIds
@@ -34,8 +38,8 @@ Deno.serve(async req => {
       throw new PublicFault('INVALID_INPUT')
     }
     const session = await verifiedSession(req)
-    const step = <T>(phase: string, extra: Record<string, unknown> = {}) => privilegedRpc<T>(
-      'uskoci_interview_step', { ...session, step: phase, args: { requestId, draftId, ...extra } },
+    const step = <T>(phase: string, extra: Record<string, unknown> = {}, signal?: AbortSignal) => privilegedRpc<T>(
+      'uskoci_interview_step', { ...session, step: phase, args: { requestId, draftId, ...extra } }, signal,
     )
     const known = cache.latest
     const mapEnabled = role === 'NEED' && data.locationAllowed === true
@@ -73,7 +77,7 @@ Deno.serve(async req => {
         searchSignal ??= AbortSignal.any([req.signal,AbortSignal.timeout(4_000)])
         try {
           const found = await processGeo({mode:'SEARCH',text:query,confirm:true,inline:true},
-            (step,args)=>privilegedRpc('uskoci_geo_step',{...session,step,args}),{
+            (step,args)=>privilegedRpc('uskoci_geo_step',{...session,step,args},searchSignal),{
               enabled:Deno.env.get('USKOCI_GEO'),token:Deno.env.get('LOCATIONIQ_ACCESS_TOKEN'),
               signal:searchSignal,transport:fetch,
             })
@@ -100,14 +104,23 @@ Deno.serve(async req => {
       console.warn(JSON.stringify({event:'interview_failed',code,section,metered:!!replyUsage}))
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.
-      const receipt = await step<{state:string}>('fail', replyUsage ? { usage:replyUsage } : {}).catch(() => null)
-      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED',code,section})
+      const receipt = await step<Receipt>('fail', {includeDraft:true,...(replyUsage && {usage:replyUsage})}).catch(() => null)
+      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED',code,section,draft:receipt.draft})
       if (receipt?.state === 'DONE') return json(receipt)
       throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
     }
-    // If saving returns an indeterminate network result, never re-run the
-    // provider call. The client can check this same requestId after reconnecting.
-    const receipt = await step<{state:string}>('finish', { result })
+    // Only persistence may be replayed. The same session, turn and result
+    // return the existing receipt when the first commit lost its response.
+    const finish = (signal?: AbortSignal) => step<Receipt>('finish', {result,includeDraft:true}, signal)
+    const receipt = await finish().catch(async error => {
+      const remaining = Math.floor(retryUntil - performance.now())
+      if (!(error instanceof PublicFault && error.transient) || remaining < 500) throw error
+      // No fail after an uncertain commit. Even a rejected second attempt
+      // cannot prove the first did not commit. Let the client read its receipt.
+      return finish(AbortSignal.timeout(Math.min(2500, remaining))).catch(() => {
+        throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
+      })
+    })
     return json(receipt.state === 'FAILED' ? {id:draftId,...receipt} : receipt)
   } catch (error) { return failure(error) }
 })

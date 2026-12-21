@@ -37,6 +37,19 @@ test('lost acknowledgement does one read of the exact request, then verifies the
   assert.equal(result.state,'DONE')
   assert.deepEqual(log,['session','send','status:request','get:first'])
 })
+test('a verified FAILED draft returns editable input immediately, old responses still read the owned draft',async()=>{
+  const failed:Draft = {...draft,version:packet.version,turns:[{...turn,state:'FAILED',reply:null,chatMediaIds:undefined}]}
+  const receipt = {state:'FAILED' as const,id:packet.draftId,code:'MODEL_TIMEOUT'}
+  const owned = callbacks({send:async()=>({...receipt,draft:failed})})
+  assert.deepEqual(await owned.run(),{state:'FAILED',code:receipt.code,draft:failed})
+  assert.deepEqual(owned.log,['session'])
+  const legacy = callbacks({send:async()=>receipt,get:async id=>{legacy.log.push('get:'+id);return failed}})
+  assert.deepEqual(await legacy.run(),{state:'FAILED',code:receipt.code,draft:failed})
+  assert.deepEqual(legacy.log,['session','get:first'])
+  const wrong = callbacks({send:async()=>({...receipt,draft:{...failed,id:'foreign'}})})
+  assert.equal((await wrong.run()).state,'DONE')
+  assert.deepEqual(wrong.log,['session','status:request','get:first'])
+})
 test('an unavailable read, mismatched draft or unsupported status cannot cause a second automatic send',async()=>{
   for (const overrides of [
     {status:async()=>network()},

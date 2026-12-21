@@ -44,7 +44,7 @@ async function execute(send:typeof fetch,lostReceipt=false) {
   }
   const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',GEMINI_API_KEY:'fixture',
     USKOCI_INTERVIEW_MODEL:'gemini-fixture'}
-  runInNewContext(source,{exports:{},require:(id:string)=>modules[id],Error,fetch:send,
+  runInNewContext(source,{exports:{},require:(id:string)=>modules[id],Error,fetch:send,performance,
     console:{warn:(value:string)=>logs.push(JSON.parse(value))},
     Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
   })
@@ -68,7 +68,7 @@ for (const phase of ['headers','body'] as const) {
     assert.equal(calls,1)
     assert.deepEqual(result,{id:'draft',state:'FAILED',code:'MODEL_TIMEOUT',section:phase})
     assert.deepEqual(logs,[{event:'interview_failed',code:'MODEL_TIMEOUT',section:phase,metered:false}])
-    assert.deepEqual(failArgs,{requestId:'request',draftId:'draft'})
+    assert.deepEqual(failArgs,{requestId:'request',draftId:'draft',includeDraft:true})
   })
 }
 

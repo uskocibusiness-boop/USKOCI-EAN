@@ -1,0 +1,154 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {runInNewContext} from 'node:vm'
+import ts from 'typescript'
+import * as deadline from '../../supabase/functions/_shared/deadline.ts'
+import * as interview from '../../supabase/functions/_shared/interview/index.ts'
+import * as services from '../../supabase/functions/_shared/interview/services.ts'
+import * as response from '../../supabase/functions/_shared/interview/response.ts'
+import * as transport from '../../supabase/functions/_shared/interview/transport.ts'
+import * as geo from '../../supabase/functions/_shared/places/geo.ts'
+import * as provider from '../../supabase/functions/_shared/places/geo-provider.ts'
+import {base,envelope,task} from './dialogue.mts'
+
+// Execute the real RPC transport and Edge handler against a closed synthetic wire.
+function compile(file:string) {
+  return ts.transpileModule(readFileSync(new URL('../../supabase/functions/'+file,import.meta.url),'utf8'),{
+    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS},
+  }).outputText
+}
+const edge=compile('_shared/edge.ts'), entry=compile('interview/index.ts')
+const street='Ulica Izmišljena'
+const decision={status:'ASK',reply:'Koliko zidova treba okrečiti?',services:task.services,places:['Novi Sad']}
+const lookup={stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifMissing:'Koji objekat je blizu?'}
+const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
+  address:{country_code:'rs',city:'Novi Sad',road:street}}
+const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
+type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
+type Scenario = {failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+
+async function run({failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+  const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
+  let now=0,stopped=false
+  const clock=new AbortController(), retry=new AbortController()
+  const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    GEMINI_API_KEY:'fixture',USKOCI_INTERVIEW_MODEL:'gemini-fixture',USKOCI_GEO:'enabled',LOCATIONIQ_ACCESS_TOKEN:'fixture'}
+  const packet={requestId:'request',draftId:'draft',text:street,role:'NEED',version:0,inlineLookup:!!map,locationAllowed:!!map}
+  let handle!:(req:{signal:AbortSignal})=>Promise<Response>
+  const stall=(controller:AbortController,init:RequestInit)=>{
+    controller.abort()
+    stopped=init.signal?.aborted===true
+    return new Promise<never>(()=>{})
+  }
+  const fetch=async (url:URL|string,init:RequestInit)=>{
+    if (String(url).endsWith(':generateContent')) {
+      steps.push('model')
+      if (fail) return Response.json(envelope({},'MAX_TOKENS'))
+      return Response.json(envelope({...decision,...(map && {lookup:[lookup]})}))
+    }
+    if (init.method==='GET') {
+      steps.push('location')
+      return Response.json([hit])
+    }
+    const wire=String(init.body)
+    const {step}=JSON.parse(wire)
+    steps.push(step)
+    switch (step) {
+      case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[]})
+      case 'reserve':return Response.json({allowed:true})
+      case 'BEGIN':return map==='BEGIN'?stall(clock,init):Response.json({market:'RS',language:'sr-Latn'})
+      case 'RESOLVE':return map==='RESOLVE'?Object.assign(new Response(),{json:()=>stall(clock,init)}):
+        Response.json({resolutionId:'11111111-2222-4333-8444-555555555555',placeId:'gn:3194360'})
+      case 'fail':return Response.json({state:'FAILED',draft:{id:'draft',version:0},extra:'hidden'})
+      case 'finish':{
+        const failure=failures[commits.length]
+        commits.push(wire)
+        now=elapsed
+        if (failure==='disconnect') throw new TypeError('connection reset')
+        if (failure==='timeout') throw new DOMException('timeout','TimeoutError')
+        if (failure==='stall') return stall(retry,init)
+        if (failure==='stale') return Response.json({code:'P0001',message:'STALE'},{status:409})
+        if (failure) return Response.json({message:'hidden'},{status:failure})
+        return Response.json(receipt)
+      }
+      default:throw Error('unexpected RPC')
+    }
+  }
+  const shared:Record<string,unknown>={}
+  const modules:Record<string,unknown>={
+    './deadline.ts':deadline,'./body.ts':{},'../_shared/edge.ts':shared,
+    '../_shared/interview/index.ts':interview,'../_shared/interview/services.ts':services,
+    '../_shared/interview/response.ts':response,'../_shared/interview/transport.ts':transport,
+    '../_shared/places/geo.ts':geo,'../_shared/places/geo-provider.ts':provider,
+    '../_shared/media/private-jpeg.ts':{photoId:()=>false},
+  }
+  const runtime={fetch,Response,Error,TypeError,require:(name:string)=>modules[name],
+    AbortSignal:{any:(signals:AbortSignal[])=>AbortSignal.any(signals),timeout:(ms:number)=>{
+      timers.push(ms)
+      return ms===4000?clock.signal:retry.signal
+    }},
+    console:{warn:(line:string)=>logs.push(line)},performance:{now:()=>now},
+    Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
+  }
+  runInNewContext(edge,{...runtime,exports:shared})
+  Object.assign(shared,{inputObject:async()=>packet,uuidPattern:/^(request|draft)$/,
+    verifiedSession:async()=>({actor:'owner',session_key:'session'})})
+  runInNewContext(entry,{...runtime,exports:{}})
+  const result=await handle({signal:new AbortController().signal})
+  const body=await result.json()
+  assert.equal(steps.filter(s=>s==='model').length,1)
+  assert.equal(steps.filter(s=>s==='reserve').length,1)
+  assert.doesNotMatch(JSON.stringify({body,logs}),/hidden|fixture|session|Izmišljena|connection reset/)
+  return {body,status:result.status,steps,timers,commits,stopped}
+}
+
+test('only a transient final write retries once, byte-for-byte under the original identity',async()=>{
+  for (const problem of ['disconnect','timeout',408,502,503,504] as const) {
+    const out=await run({failures:[problem]})
+    assert.deepEqual(out.steps,['begin','reserve','model','finish','finish'])
+    assert.equal(out.commits[0],out.commits[1])
+    assert.deepEqual(out.body,receipt)
+    assert.deepEqual(out.timers,[2500])
+  }
+  for (const problem of ['stale',400,401,403,409,429,500] as const) {
+    const out=await run({failures:[problem]})
+    assert.deepEqual(out.steps,['begin','reserve','model','finish'])
+    assert.equal(out.status,problem==='stale'?409:503)
+  }
+})
+
+test('a second failure remains uncertain, spends only time left and never fails the paid turn',async()=>{
+  for (const next of ['stale',503,'stall'] as const) {
+    const out=await run({failures:[503,next],elapsed:47_300})
+    assert.deepEqual(out.steps,['begin','reserve','model','finish','finish'])
+    assert.deepEqual(out.timers,[700])
+    assert.equal(out.stopped,next==='stall')
+    assert.equal(out.status,503)
+    assert.deepEqual(out.body,{error:'INTERVIEW_INTERRUPTED'})
+  }
+  const late=await run({failures:[503],elapsed:47_501})
+  assert.deepEqual(late.steps,['begin','reserve','model','finish'])
+  assert.deepEqual(late.timers,[])
+  assert.equal(late.status,503)
+})
+
+test('the same 4 s map deadline covers RPC headers and bodies, without abandoning the paid turn',async()=>{
+  for (const map of ['BEGIN','RESOLVE','ok'] as const) {
+    const out=await run({map})
+    assert.deepEqual(out.steps,['begin','reserve','model','BEGIN',...(map==='BEGIN'?[]:['location','RESOLVE']),'finish'])
+    assert.deepEqual(out.timers,[4000])
+    assert.equal(out.stopped,map!=='ok')
+    assert.deepEqual(out.body,receipt)
+    const {args}=JSON.parse(out.commits[0]!)
+    const [suggestion]=args.result.facts.mapRequest.suggestions
+    assert.equal(map==='ok'?suggestion.city:suggestion,map==='ok'?'Novi Sad':'unavailable')
+    assert.equal(args.result.reply,decision.reply)
+  }
+})
+
+test('the optional failure draft is forwarded with the safe reason, no extra SQL details',async()=>{
+  const out=await run({fail:true})
+  assert.deepEqual(out.steps,['begin','reserve','model','fail'])
+  assert.deepEqual(out.body,{id:'draft',state:'FAILED',draft:{id:'draft',version:0},code:'INCOMPLETE_RESPONSE'})
+})

@@ -1,9 +1,10 @@
 import { rawBody } from './body.ts'
+import { bounded } from './deadline.ts'
 
 // Deno runtime. Keep public errors independent of third-party responses and
 // Postgres internals. The client's identity only comes from the verified JWT.
 export class PublicFault extends Error {
-  constructor(readonly code: string, readonly http = 400) { super(code) }
+  constructor(readonly code: string, readonly http = 400, readonly transient = false) { super(code) }
 }
 
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -59,18 +60,36 @@ export async function verifiedSession(req: Request) {
   return { actor: user.id as string, session_key: claims.session_id as string }
 }
 
-export async function privilegedRpc<T>(name: string, args: Record<string, unknown>): Promise<T> {
+export async function privilegedRpc<T>(name: string, args: Record<string, unknown>, parent?: AbortSignal): Promise<T> {
   const key = env('SUPABASE_SERVICE_ROLE_KEY')
-  const res = await fetch(env('SUPABASE_URL') + '/rest/v1/rpc/' + name, {
-    method: 'POST', body: JSON.stringify(args), redirect: 'error', signal: AbortSignal.timeout(8500),
-    headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-  })
-  if (!res.ok) {
-    const e = await res.json().catch(() => null)
-    if (e?.code === 'P0001' && /^[A-Z_]{2,48}$/.test(e.message)) {
-      throw new PublicFault(e.message, e.message === 'SESSION_EXPIRED' ? 401 : e.message === 'TOO_FAST' ? 429 : 409)
+  const url = env('SUPABASE_URL') + '/rest/v1/rpc/' + name
+  const body = JSON.stringify(args)
+  // Includes body consumption, even when a reader fails to react to abort.
+  return bounded(parent, 8500, async signal => {
+    const res = await fetch(url, {
+      method: 'POST', body, redirect: 'error', signal,
+      headers: { apikey: key, Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+    })
+    if (signal.aborted) {
+      void res.body?.cancel().catch(() => {})
+      signal.throwIfAborted()
     }
-    throw new PublicFault('SERVICE_UNAVAILABLE', 503)
-  }
-  return await res.json() as T
+    if (!res.ok) {
+      const e = await res.json().catch(() => null)
+      if (e?.code === 'P0001' && /^[A-Z_]{2,48}$/.test(e.message)) {
+        throw new PublicFault(e.message, e.message === 'SESSION_EXPIRED' ? 401 : e.message === 'TOO_FAST' ? 429 : 409)
+      }
+      throw new PublicFault('SERVICE_UNAVAILABLE', 503, [408,502,503,504].includes(res.status))
+    }
+    return await res.json() as T
+  }).catch(error => {
+    if (error instanceof PublicFault || parent?.aborted) throw error
+    // Keep missing configuration, permission errors and SQL rejections distinct
+    // from a transport failure. This helper never repeats an RPC itself.
+    if (error instanceof TypeError || error instanceof Error &&
+        (error.message === 'INTERRUPTED' || error.name === 'TimeoutError' || error.name === 'NetworkError')) {
+      throw new PublicFault('SERVICE_UNAVAILABLE', 503, true)
+    }
+    throw error
+  })
 }
