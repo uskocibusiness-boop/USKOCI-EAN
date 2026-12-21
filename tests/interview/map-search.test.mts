@@ -130,3 +130,46 @@ test('an oversized Cyrillic history sheds only oldest exchanges before a single 
   assert.deepEqual(ctx.known,contextOf(short).known)
   assert.ok(reservationSize(JSON.stringify(request),request.generationConfig.maxOutputTokens)<=turnCeiling)
 })
+
+test('when a street precedes its city, only Gemini can continue the authorized search on the next turn',async()=>{
+  const first=await runInterview(input,async ()=>envelope({...decision,places:[],missing:['address'],reply:'U kom gradu?'}))
+  assert.equal(first.facts.pendingStreet?.stop,1)
+  assert.equal(first.facts.mapRequest,undefined)
+  assert.ok(!JSON.stringify(first.facts).includes(street))
+  const next={...input,text:'Novi Sad',facts:first.facts,requestId:'b',history:[
+    {role:'user' as const,text:street},{role:'assistant' as const,text:first.reply}]}
+  const look={...stop,extend:true,phrase:''}
+  const calls:string[]=[]
+  const find=async(q:string)=>{calls.push(q);return unique}
+  const ready=await runInterview(next,async req=>{
+    assert.equal(contextOf(req).pendingStreetStop,1)
+    assert.ok(!JSON.stringify(req).includes(street))
+    return envelope({...decision,lookup:[look]})
+  },undefined,find)
+  assert.equal(ready.facts.pendingStreet,undefined)
+  assert.deepEqual(calls,[street.toLowerCase()+', Novi Sad'])
+  for(const variant of [{locationAllowed:false},{now:'2026-12-20T12:16:00Z'},{history:[]}]) {
+    const ignored=await runInterview({...next,...variant},async ()=>envelope({...decision,lookup:[look]}),undefined,find)
+    assert.equal(ignored.facts.mapRequest,undefined)
+    assert.equal(ignored.facts.pendingStreet,undefined)
+  }
+  await runInterview(next,async()=>envelope({...decision,lookup:[]}),undefined,find)
+  assert.equal(calls.length,1)
+})
+
+test('replacing a stop inside one town cannot reuse an earlier suggestion or lose a confirmed neighbor',async()=>{
+  const places=['Novi Sad','Novi Sad']
+  const first=await runInterview({...input,text:street+', Bulevar Tih 12'},async()=>envelope({...decision,
+    places,lookup:[stop,{...stop,stop:2,phrase:'Bulevar Tih 12'}]}),undefined,async()=>unique)
+  for(const confirmedPlaces of [0,2]){
+    const result=await runInterview({...input,facts:first.facts,requestId:'b',confirmedPlaces},async()=>envelope({
+      ...decision,places,changedStops:confirmedPlaces?[1]:[2,2,3,0],lookup:[stop],
+    }),undefined,async()=>unique)
+    assert.deepEqual(result.facts.locationChange,{turnId:'b',stops:[confirmedPlaces?1:2]})
+    assert.deepEqual(result.facts.mapRequest?.queries,[street+', Novi Sad',null])
+    assert.deepEqual(result.facts.mapRequest?.suggestions,[unique,null])
+    const follow=await runInterview({...input,text:'U redu',facts:result.facts,requestId:'c'},
+      async()=>envelope({reply:'Proverite mesto.',status:'ASK'}))
+    assert.equal(follow.facts.locationChange,undefined)
+  }
+})

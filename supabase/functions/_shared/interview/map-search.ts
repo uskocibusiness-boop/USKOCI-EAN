@@ -19,6 +19,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     if (!query) {
       // Keep unresolved or verified stops of the same route without sending
       // their earlier private addresses again. A changed stop starts fresh.
+      if ((input.confirmedPlaces??0)>0 || result.facts.locationChange?.stops.includes(index+1)) continue
       const previous = input.facts?.mapRequest
       const kept = previous?.suggestions?.[index]
       if (kept && previous?.queries[index] && input.facts?.locations?.[index] === result.facts.locations?.[index]) {
