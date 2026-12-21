@@ -85,6 +85,8 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     for (const i of removed) deleted.add(take(i))
   }
   const additions: ServicePlan[] = []
+  const newModes: ServicePlan[] = []
+  const previousModes: ServicePlan[] = []
   for (const item of raw) {
     check(isPlain(item))
     const {replaceIndex,...fields} = item
@@ -109,6 +111,24 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
       // Keep its exact order for a set-preserving edit, never for a switch.
       if (old.modes.length===next.modes.length && old.modes.every(m=>next.modes.includes(m)))
         next.modes = [...old.modes]
+      // Resolving the first mode or narrowing an offer retains its declaration.
+      // A new mode on an already scoped offer needs one of its own.
+      if (old.modes.length && !next.capacity) {
+        const added = next.modes.filter(m=>!old.modes.includes(m))
+        if (added.length) {
+          const fresh = {...next,modes:added}
+          if (!added.includes('REMOTE')) delete fresh.handoff
+          newModes.push(fresh)
+          previousModes.push(old)
+          next.modes = next.modes.filter(m=>old.modes.includes(m))
+          if (!next.modes.length) {
+            rows[i] = fresh
+            continue
+          }
+          if (!next.modes.includes('REMOTE')) delete next.handoff
+          rows.push(fresh)
+        }
+      }
       if (old.capacity && !next.capacity) next.capacity = old.capacity
       if (old.handoff && next.modes.includes('REMOTE') && !('ship' in fields) && !('exchangeCity' in fields))
         next.handoff = old.handoff
@@ -116,6 +136,15 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     rows[i] = next
   }
   const merged = rows.filter((_,i)=>!deleted.has(i))
+  // A surviving row may already own exactly this mode. If two rows traded
+  // positions, keep each declaration with its mode. Removed rows never enter
+  // previousModes, and an address belongs only to a remote handoff.
+  for (const fresh of newModes) {
+    const sameMode = (s:ServicePlan)=>s!==fresh && identity(s)===identity(fresh) && s.modes.includes(fresh.modes[0]!)
+    const sibling = merged.find(sameMode) ?? previousModes.find(sameMode)
+    if (sibling?.capacity) fresh.capacity = sibling.capacity
+    if (sibling?.handoff && !fresh.handoff && fresh.modes.includes('REMOTE')) fresh.handoff = sibling.handoff
+  }
   for (const addition of additions) append(merged,addition)
   const result = distinctOffers(merged)
   check(result.length<=maximum)

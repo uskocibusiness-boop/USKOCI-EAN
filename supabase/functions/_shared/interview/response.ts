@@ -299,7 +299,10 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
   }
   if (Array.isArray(patch.services)) patch.services=patch.services.map(s=>{
     if (!isPlain(s)) return s
-    const item={...s}
+    // The model describes the skill before choosing its public identity.
+    // This descriptor is never a lookup key or part of a stored plan.
+    const {work,...item}=s
+    if (work!==undefined) check(typeof work==='string')
     for (const k of ['ref','path','ship','exchangeCity','capacity','replaceIndex']) if (item[k]===null) delete item[k]
     if (typeof item.exchangeCity==='string' && !item.exchangeCity.trim()) delete item.exchangeCity
     if (Array.isArray(item.path) && !item.path.length) delete item.path

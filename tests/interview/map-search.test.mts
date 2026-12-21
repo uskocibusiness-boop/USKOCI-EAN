@@ -96,10 +96,13 @@ test('a search plan includes a separate continuation selected by Gemini in the s
     assert.deepEqual(schema.properties.map.anyOf[1].required,['action','stops','afterMap'])
     assert.ok(schema.properties.map.anyOf[1].properties.stops.items.required.includes('lookup'))
     const steps=schema.properties.map.anyOf[1].properties.afterMap.anyOf
-    assert.deepEqual(steps.map((s:any)=>s.required),[['step'],['step','question']])
+    assert.deepEqual(steps.map((s:any)=>s.required),[['step'],['step','topic','question']])
+    const topics=steps[1].properties.topic.enum
+    assert.ok(topics.includes('details') && !topics.includes('address') && !topics.includes('places'))
+    assert.equal(Object.keys(schema.properties.map.anyOf[1].properties)[0],'afterMap')
     return envelope({intent:'REQUEST',status:'ASK',reply:normal,missing:['address','details'],
       services:task.services,map:{stops:[{city:'Novi Sad',neighborhood:'Detelinara',
-        lookup:{phrase:street,ifSeveral:stop.ifSeveral,ifOnMap:stop.ifOnMap}}],afterMap:{step:'ASK',question}}})
+        lookup:{phrase:street,ifSeveral:stop.ifSeveral,ifOnMap:stop.ifOnMap}}],afterMap:{step:'ASK',topic:'details',question}}})
   },undefined,async()=>unique)
   assert.equal(answer.reply,stop.ifOnMap)
   assert.equal(answer.facts.afterMap?.reply,question)

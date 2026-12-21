@@ -147,3 +147,18 @@ test('all named areas and radius coverage come exclusively from the structured m
   await assert.rejects(respond({...job,places:['Vojvodina'],radiusKm:15},input))
   await assert.rejects(respond({...job,territoryIds:['fake']},input))
 })
+
+test('the skill description only guides Gemini, the selected reference alone binds the plan',async()=>{
+  for (const role of ['NEED','WORKER'] as const) {
+    const old=role==='NEED'?task:job
+    const first=await respond({...old,services:[{
+      work:'Pripremam neravne zidove',ref:plaster,path:[],modes:site,
+      ...(role==='WORKER'?{capacity:'PRIVATE'}:{}),
+    }]},{role})
+    assert.equal(first.facts.services[0]?.id,byRef(plaster).id)
+    assert.ok(!JSON.stringify(first.facts).includes('Pripremam neravne zidove'))
+    assert.ok(!('work' in first.facts.services[0]!))
+    const update=modelRequest({...base,role,facts:first.facts}).request
+    assert.ok(!JSON.stringify(update).includes('Pripremam neravne zidove'))
+  }
+})

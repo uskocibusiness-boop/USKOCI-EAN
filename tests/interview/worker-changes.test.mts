@@ -62,6 +62,73 @@ test('the same identity can have two modes without copying declarations between 
   assert.deepEqual(change(both,[teaching]),both)
 })
 
+test('an indexed extra mode stays undeclared until explicitly confirmed, just like an addition',async()=>{
+  const worker={role:'WORKER' as const,businessEnabled:true}
+  const initial=await respond({...job,services:[teaching]},worker)
+  const add={ref:teaching.ref,path:[],modes:['REMOTE','ON_SITE'],capacity:null}
+  const input={...worker,facts:initial.facts}
+  const indexed={services:[{...add,replaceIndex:0}]}
+  const partial=await respond({...indexed,missing:['capacity']},input)
+  const appended=await respond({services:[add],missing:['capacity']},input)
+  assert.deepEqual(partial.facts.services,appended.facts.services)
+  assert.deepEqual(partial.facts.services.map(r=>[r.modes,r.capacity]),[
+    [['ON_SITE'],'BUSINESS'],[['REMOTE'],undefined],
+  ])
+  await assert.rejects(respond({...indexed,status:'READY'},input),
+    (error:any)=>error.message==='INCOMPLETE_FIELDS' && error.section==='capacity')
+  const complete=await respond({status:'READY',services:[{
+    ref:teaching.ref,replaceIndex:1,modes:[],capacity:'PRIVATE',
+  }]},{...worker,facts:partial.facts})
+  assert.deepEqual(complete.facts.services.map(r=>r.capacity),['BUSINESS','PRIVATE'])
+  assert.deepEqual(complete.facts.areas,initial.facts.areas)
+})
+
+test('switching modes keeps row order and no old declaration, narrowing or resolving the first keeps it',()=>{
+  for (const capacity of ['PRIVATE','BUSINESS']) {
+    for (const [existing,other] of [['ON_SITE','REMOTE'],['REMOTE','ON_SITE']]) {
+      const current={...teaching,modes:[existing],capacity}
+      const edit={ref:teaching.ref,replaceIndex:0,modes:[other]}
+      const rows=change([],[current,painter])
+      const before=structuredClone(rows)
+      const moved=change(rows,[edit])
+      assert.deepEqual(moved.map(r=>r.modes),[[other],['ON_SITE']])
+      assert.equal(moved[0]?.capacity,undefined)
+      assert.deepEqual(moved[1],rows[1])
+      assert.deepEqual(rows,before)
+      assert.equal(change(rows,[{...edit,capacity}])[0]?.capacity,capacity)
+      const both=change([],[{...current,modes:[existing,other]}])
+      assert.equal(change(both,[edit])[0]?.capacity,capacity)
+      const pending=change([],[{...current,modes:[]}])
+      assert.equal(change(pending,[edit])[0]?.capacity,capacity)
+    }
+  }
+})
+
+test('separate declarations and handoff survive overlap but not removal or transfer to a visit',()=>{
+  const visit={ref:repair.ref,modes:['ON_SITE'],capacity:'PRIVATE'}
+  const expand={ref:repair.ref,replaceIndex:0,modes:['ON_SITE','REMOTE']}
+  const rows=change([],[visit,repair])
+  assert.deepEqual(change(rows,[expand]),rows)
+  assert.deepEqual(change(rows,[{...expand,replaceIndex:1}]),rows)
+  assert.deepEqual(change(rows,[{...expand,modes:['REMOTE']}]),[rows[1]])
+  assert.deepEqual(change(rows,[{...expand,modes:['REMOTE']},
+    {...expand,replaceIndex:1,modes:['ON_SITE']}]),[rows[1],rows[0]])
+  assert.throws(()=>change(rows,[{...expand,exchangeCity:'Beograd'}]),/INVALID_MODEL_RESPONSE/)
+  const reset=change(rows,[expand],[1])
+  assert.deepEqual(reset[0],rows[0])
+  assert.equal(reset[1]?.capacity,undefined)
+  assert.equal(reset[1]?.handoff,undefined)
+  const expanded=change([rows[1]!],[expand])
+  assert.deepEqual(expanded[0],rows[1])
+  assert.deepEqual(expanded[1]?.modes,['ON_SITE'])
+  assert.equal(expanded[1]?.capacity,undefined)
+  assert.equal(expanded[1]?.handoff,undefined)
+  const delivery=change([rows[0]!],[{...expand,exchangeCity:'Niš'}])
+  assert.deepEqual(delivery[0],rows[0])
+  assert.equal(delivery[1]?.capacity,undefined)
+  assert.equal(delivery[1]?.handoff?.localExchange?.city,'Niš')
+})
+
 test('replaceIndex and removeIndices refer to the original order, even when edits arrive out of order',()=>{
   const before=change([],[painter,repair,teaching])
   const result=change(before,[{...web,replaceIndex:2},{...plaster,replaceIndex:0},novel],[1])
