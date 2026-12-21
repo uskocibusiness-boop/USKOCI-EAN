@@ -96,6 +96,7 @@ function matched(row: PhotoResult | undefined, id: string): PhotoResult {
 // silently resubmits bytes on network loss or app resume.
 export async function reviewSelection(
   ids: string[], known: Checks, transport: PhotoTransport, record: (item: Check) => void,
+  interrupted?: () => void,
 ) {
   const work = [...new Set(ids)]
   if (!work.length || work.length > 6) throw Error('INVALID_PHOTOS')
@@ -132,7 +133,12 @@ export async function reviewSelection(
     }
   }
   const complete = await Promise.allSettled([worker(),worker()])
-  if (complete.some(x=>x.status==='rejected')) throw Error('INTERRUPTED')
+  if (complete.some(x=>x.status==='rejected')) {
+    // A failed status read for one ID must not discard a verified sibling.
+    // The caller still sees the interruption. No failed ID is promoted.
+    if (!interrupted || !work.some(id=>canAttach(state[id]?.result) || blocked(state[id]?.result))) throw Error('INTERRUPTED')
+    interrupted()
+  }
   return state
 }
 

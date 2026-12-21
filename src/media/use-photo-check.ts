@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { randomUUID } from 'expo-crypto'
 import { AppState } from 'react-native'
 import { useIsFocused } from 'expo-router'
@@ -6,44 +6,49 @@ import { invoke } from '@/data/edge'
 import { mayCheck, photoState, reviewSelection, type Check, type Checks, type DraftPhoto, type PhotoResult } from './photo-decisions'
 
 const empty: DraftPhoto[] = []
-export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, describe = false, visible = true) {
+export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, describe = false, visible = true, scope?:object) {
   const allowedIds = useRef(ids)
   const focused = useIsFocused() && visible
-  const enabled = useRef(false)
-  const epoch = useRef(0)
-  const [busy, working] = useState(false)
+  const [foreground,setForeground] = useState<object | undefined>(()=>AppState.currentState==='active'?{}:undefined)
+  const activation = focused ? foreground : undefined
+  const visit = useMemo(()=>({}),[activation,scope])
+  const activeVisit = useRef<object | undefined>(undefined)
+  const [checking, working] = useState<string[]>([])
   const [failure, failed] = useState(false)
-  const [local, remember] = useState<Checks>({})
-  const running = useRef(false)
+  const [local, remember] = useState<{scope?:object;rows:Checks}>({rows:{}})
+  const running = useRef<symbol | undefined>(undefined)
   const recorded = useMemo(() => Object.fromEntries(
     existing.map(row => [row.mediaId,photoState(row,Date.now())]),
   ),[existing])
   const known: Checks = {}
   for (const id of ids) {
     const saved = recorded[id]
-    const recent = local[id]
+    const recent = local.scope===scope ? local.rows[id] : undefined
     if (saved && ['ALLOW','BLOCK','REVIEW'].includes(saved.result.state)) known[id] = saved
     else if (recent || saved) known[id] = recent ?? saved
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     allowedIds.current = ids
   },[ids])
-  useEffect(() => {
-    enabled.current = focused && AppState.currentState === 'active'
-    const stop = () => { enabled.current = false;epoch.current++ }
+  useLayoutEffect(() => {
+    activeVisit.current = activation ? visit : undefined
+    working(previous=>previous.length ? [] : previous)
+    failed(false)
+    const stop = () => { activeVisit.current = undefined; running.current = undefined }
     const observer = AppState.addEventListener('change',s => {
       if (s !== 'active') stop()
-      else enabled.current = focused
+      // A fast background/foreground pair can be batched into one render.
+      setForeground(prior=>s==='active' ? prior ?? {} : undefined)
     })
     return () => { observer.remove();stop() }
-  },[focused])
+  },[visit,activation])
   async function check(chosen: string[], consent: boolean) {
-    if (running.current || !enabled.current || chosen.some(id=>!ids.includes(id)) || !mayCheck(chosen,known,consent)) return
-    const at = epoch.current
-    const active = () => enabled.current && epoch.current === at &&
+    if (running.current || activeVisit.current!==visit || chosen.some(id=>!ids.includes(id)) || !mayCheck(chosen,known,consent)) return
+    const token = Symbol()
+    const active = () => running.current===token && activeVisit.current===visit &&
       chosen.every(id => allowedIds.current.includes(id))
-    running.current = true
-    working(true)
+    running.current = token
+    working(chosen)
     failed(false)
     try {
       const result = await reviewSelection(chosen,known,{
@@ -54,15 +59,19 @@ export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, des
         status: async targets => (await invoke<{items:PhotoResult[]}>('photo-review',{
           op:'statuses',mediaIds:targets,
         })).items,
-      },(row: Check) => remember(current => ({...current,[row.result.mediaId]:row})))
+      },(row: Check) => remember(prior => ({
+        scope,rows:{...(prior.scope===scope ? prior.rows : {}),[row.result.mediaId]:row},
+      })),()=>{ if (active()) failed(true) })
       if (active()) return result
     } catch { if (active()) failed(true) }
     finally {
-      running.current = false
-      working(false)
+      if (running.current===token) {
+        running.current = undefined
+        working([])
+      }
     }
   }
-  return { known,busy,failure,check,reset:()=>failed(false) }
+  return { known,busy:!!checking.length,checking,activation,failure,check,reset:()=>failed(false) }
 }
 
 export type PhotoCheck = ReturnType<typeof usePhotoCheck>

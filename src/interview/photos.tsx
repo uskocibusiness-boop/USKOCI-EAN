@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { CheckCircleIcon, XIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
@@ -18,40 +18,50 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
   const d = session.draft
   const ids = d?.mediaIds ?? []
   const saved = d?.publicMediaIds ?? []
-  const checks = usePhotoCheck(ids,d?.photoStates,false,reviewing)
+  const scope = useMemo(()=>({}),[session.mutate,d?.id,d?.version])
+  const visit = useMemo(()=>({}),[scope,reviewing])
+  const checks = usePhotoCheck(ids,d?.photoStates,false,reviewing,scope)
   const pendingChatIds=session.chatMediaIds ?? []
   const [sizes,setSizes] = useState<Record<string,number>>({})
   const [chatError,reportChatError] = useState<string>()
-  const [upload,uploading] = useState(false)
+  const [upload,setUpload] = useState<object>()
   const attached = chosenPhotos(ids,saved,checks.known)
-  const [recent,setRecent] = useState<{draftId:string;ids:string[]}>()
+  const [recent,setRecent] = useState<{
+    draftId:string;ids:string[];version:number;expected:string[];selected:string[];owner:SessionState['mutate']
+  }>()
   const [jump,highlight] = useState<{id:string}>()
-  const active = useRef({id:d?.id,version:d?.version,reviewing})
-  useEffect(()=>{
-    active.current={id:d?.id,version:d?.version,reviewing}
-  },[d?.id,d?.version,reviewing])
-  const checking = session.busy || upload || checks.busy
-  const batch = publicationBatch(ids,recent,d?.id)
+  const active = useRef<object | undefined>(undefined)
+  const opened = useRef<{id:string;activation:object} | undefined>(undefined)
+  useLayoutEffect(()=>{
+    active.current=visit
+    return ()=>{ active.current=undefined }
+  },[visit])
+  const checking = session.busy || upload===visit || (reviewing && checks.busy)
+  const batch = recent && recent.owner===session.mutate && d?.version===recent.version &&
+    sameIds(ids,recent.expected) && sameIds(saved,recent.selected)
+    ? publicationBatch(ids,recent,d.id) : []
   const busy = checking || (reviewing && !!batch.length)
   const unresolved = ids.filter(id=>!attached.includes(id))
+  const inChat=(id:string)=>pendingChatIds.includes(id) || d?.turns.some(turn=>turn.chatMediaIds?.includes(id))
   function save(next:string[],chosen:string[],known:Checks) {
-    if (session.busy || d?.role!=='NEED' || d.stage!=='READY') return
+    if (active.current!==visit || !reviewing || session.busy || d?.role!=='NEED' || d.stage!=='READY') return
     const body=photoPayload(next,chosen,known)
+    if (body.publicMediaIds.some(inChat)) return
     if (!sameIds(ids,next) || !sameIds(saved,body.publicMediaIds)) void session.mutate('drafts.photos',body)
   }
   function remove(id:string) {
-    if (busy || !ids.includes(id)) return
+    if (active.current!==visit || busy || !ids.includes(id)) return
     checks.reset()
     save(ids.filter(value=>value!==id),attached,checks.known)
   }
   async function inspect(targets:string[],consent:boolean) {
-    if (!reviewing || checking || !targets.length || !d || d.stage!=='READY' || d.role!=='NEED') return
+    if (active.current!==visit || !reviewing || checking || !targets.length || !d || d.stage!=='READY' || d.role!=='NEED'
+        || targets.some(inChat)) return
     // Never send a different set after reopening, changing a draft or a lost response.
     const known = await checks.check(targets,consent)
-    const current = active.current
-    if (!known || !current.reviewing || current.id!==d.id || current.version!==d.version) return
+    if (!known || active.current!==visit) return
     const allowed = chosenPhotos(ids,[...attached,...targets],known)
-    const incomplete = targets.find(id=>!allowed.includes(id))
+    const incomplete = targets.find(id=>blocked(known[id]?.result)) ?? targets.find(id=>!allowed.includes(id))
     if (incomplete) highlight({id:incomplete})
     save(ids,allowed,known)
   }
@@ -67,10 +77,24 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
     setRecent(undefined)
     if (batch.length) void inspect(batch,true)
   },[recent,reviewing,d?.id,d?.stage,checking,batch])
+  useEffect(()=>{
+    // A return can read an outstanding result once. It cannot authorize a
+    // new review, select a restored file or replay the previous picker event.
+    if (!checks.activation || d?.role!=='NEED' || d.stage!=='READY') {
+      opened.current=undefined
+      return
+    }
+    if (checking || (opened.current?.id===d.id && opened.current.activation===checks.activation)) return
+    opened.current={id:d.id,activation:checks.activation}
+    if (recent) return
+    const pending=ids.filter(id=>checks.known[id]?.result.state==='PENDING')
+    if (pending.length) void checks.check(pending,false)
+  },[checks,checking,recent,d,ids])
   return {
-    ids, attached, unresolved, checks, busy, jump, uploading, remove,
+    ids, attached, unresolved, checks, busy, jump, remove,
+    uploading:(next:boolean)=>setUpload(prior=>next ? visit : prior===visit ? undefined : prior),
     retry:(id:string)=>{
-      if (busy || !unresolved.includes(id) || blocked(checks.known[id]?.result)) return
+      if (active.current!==visit || busy || !unresolved.includes(id) || blocked(checks.known[id]?.result)) return
       const plan=selectionPlan([id],checks.known,Date.now())
       if (plan.action==='save') save(ids,[...attached,id],checks.known)
       else if (plan.action!=='wait') void inspect([id],plan.action==='review')
@@ -78,7 +102,7 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
     pendingChatIds, chatError, reportChatError,
     remainingBytes: messagePhotoBudget(pendingChatIds,sizes),
     addPending(batch:string[], bytes:Record<string,number>) {
-      if (!session.addChatPhotos(batch)) return
+      if (active.current!==visit || reviewing || !session.addChatPhotos(batch)) return
       reportChatError(undefined)
       // Preserve sizes across an uncertain send, then forget the previous turn.
       const nextSizes = { ...bytes }
@@ -86,16 +110,18 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
       setSizes(nextSizes)
     },
     removePending(id:string) {
-      if (busy || !session.removeChatPhoto(id)) return
+      if (active.current!==visit || reviewing || busy || !session.removeChatPhoto(id)) return
       reportChatError(undefined)
       void discardMedia(id).catch(() => {})
     },
     add: (batch: string[]) => {
-      if (!d || !batch.length || d.role!=='NEED' || d.stage!=='READY') return
+      if (active.current!==visit || !reviewing || !d || !batch.length || d.role!=='NEED' || d.stage!=='READY') return
+      if (batch.some(inChat)) return
+      const expected=[...ids,...batch]
       checks.reset()
       highlight({id:batch[0]})
-      setRecent({draftId:d.id,ids:batch})
-      save([...ids,...batch],attached,checks.known)
+      setRecent({draftId:d.id,ids:batch,version:d.version+1,expected,selected:attached,owner:session.mutate})
+      save(expected,attached,checks.known)
     },
   }
 }
@@ -150,20 +176,46 @@ export function PrivateChatPhoto({ id, index = 0 }: {id:string; index?:number}) 
   </>
 }
 
+// Keep the decision and its action on the same page as the image. Native
+// scrolling can move it into view before the momentum callback changes dots.
+function ReviewStatus({photos,disabled,id,index,visible}:Props & {id:string;index:number;visible:boolean}) {
+  const t=useT()
+  const {ids,checks,busy,attached}=photos
+  const value=checks.known[id]
+  const accepted=attached.includes(id)
+  const denied=blocked(value?.result)
+  const plan=selectionPlan([id],checks.known,Date.now())
+  const delay=useRetryTime(plan.retryAt)
+  const retry=plan.action==='status' ? t('Proverite ishod') : plan.action==='save' ?
+    t('Dodajte uz objavu') : t('Proverite i dodajte')
+  return <View style={s.status} testID={visible?'review-photo-status':undefined}
+    accessibilityElementsHidden={!visible} importantForAccessibility={visible?'auto':'no-hide-descendants'}>
+    {accepted ? <>
+      <CheckCircleIcon weight="fill" size={18} color={color.green}/>
+      <T tone="small" ink={color.green} accessibilityLiveRegion="polite">{t('Uz objavu')}</T>
+    </> : checks.checking.includes(id) && !denied ? <>
+      <ActivityIndicator color={color.green} size="small"/>
+      <T tone="small" muted accessibilityLiveRegion="polite">{t('Provera fotografije je u toku.')}</T>
+    </> : <View style={s.note}>
+      <PhotoNotice value={value} brief={!denied}/>
+      {!denied && !busy && <>
+        {delay>0 ? <T tone="small" muted>{t('Pokušajte ponovo za {n} s.',{n:delay})}</T> :
+          <LinkButton label={retry} onPress={()=>photos.retry(id)}
+            testID={visible?'review-photo-retry':undefined} style={s.start} disabled={disabled}/>}
+      </>}
+    </View>}
+    {ids.length>1 && <T muted tone="small">{(index+1)+' / '+ids.length}</T>}
+  </View>
+}
+
 /** Page in place, with a remove control outside the image's touch target. */
 export function ReviewPhotos({ photos, disabled }: Props) {
   const t=useT()
-  const {ids,checks,busy,attached,jump}=photos
+  const {ids,checks,busy,jump}=photos
   const list=useRef<ComponentRef<typeof ScrollView>>(null)
   const [width,measure]=useState(0)
   const [selected,select]=useState(0)
   const index=Math.max(0,Math.min(selected,ids.length-1))
-  const current=ids[index]
-  const value=checks.known[current]
-  const accepted=attached.includes(current)
-  const denied=blocked(value?.result)
-  const plan=selectionPlan(current?[current]:[],checks.known,Date.now())
-  const delay=useRetryTime(plan.retryAt)
   const lastJump=useRef<typeof jump>(undefined)
   useEffect(()=>{
     if (!width || !ids.length) { select(0);return }
@@ -173,8 +225,6 @@ export function ReviewPhotos({ photos, disabled }: Props) {
     select(page)
     list.current?.scrollTo({x:width*page,animated:false})
   },[width,ids.length,jump])
-  const retry=plan.action==='status' ? t('Proverite ishod') : plan.action==='save' ?
-    t('Dodajte uz objavu') : t('Proverite i dodajte')
   return <View style={s.gallery} testID="review-photos"
     onLayout={e=>measure(e.nativeEvent.layout.width)}>
     {ids.length>0 && width>0 && <>
@@ -190,6 +240,7 @@ export function ReviewPhotos({ photos, disabled }: Props) {
               style={s.delete}>
               <View style={s.close}><XIcon size={18} weight="bold" color={color.ink}/></View>
             </Touch>
+            <ReviewStatus photos={photos} disabled={disabled} id={id} index={i} visible={index===i}/>
           </View>
         })}
       </ScrollView>
@@ -197,23 +248,6 @@ export function ReviewPhotos({ photos, disabled }: Props) {
         {ids.map((id,i)=><View key={id} style={[s.dot,index===i && s.active,
           blocked(checks.known[id]?.result) && {backgroundColor:color.amber}]}/>)}
       </View>}
-      <View style={s.status} testID="review-photo-status">
-        {accepted ? <>
-          <CheckCircleIcon weight="fill" size={18} color={color.green}/>
-          <T tone="small" ink={color.green} accessibilityLiveRegion="polite">{t('Uz objavu')}</T>
-        </> : checks.busy && !denied ? <>
-          <ActivityIndicator color={color.green} size="small"/>
-          <T tone="small" muted accessibilityLiveRegion="polite">{t('Provera fotografije je u toku.')}</T>
-        </> : <View style={s.note}>
-          <PhotoNotice value={value} brief={!denied}/>
-          {!denied && !busy && <>
-            {delay>0 ? <T tone="small" muted>{t('Pokušajte ponovo za {n} s.',{n:delay})}</T> :
-              <LinkButton label={retry} onPress={()=>photos.retry(current)}
-                testID="review-photo-retry" style={s.start} disabled={disabled}/>}
-          </>}
-        </View>}
-        {ids.length>1 && <T muted tone="small">{(index+1)+' / '+ids.length}</T>}
-      </View>
     </>}
     {checks.failure && photos.unresolved.length>0 &&
       <Notice text={t('Provera fotografije nije završena. Pokušajte ponovo.')} kind="warning"/>}
@@ -229,8 +263,8 @@ const s = StyleSheet.create({
   note:{gap:5,flexShrink:1},
   strip:{gap:10,alignItems:'center',paddingVertical:3},
   large:{width:'100%',aspectRatio:1,borderRadius:17,backgroundColor:color.wash},
-  pager:{flexGrow:0,borderRadius:18,overflow:'hidden',backgroundColor:color.wash},
-  frame:{width:'100%',borderRadius:18},
+  pager:{flexGrow:0,overflow:'hidden'},
+  frame:{width:'100%',borderRadius:18,backgroundColor:color.wash},
   delete:{position:'absolute',right:3,top:3,width:48,height:48,alignItems:'center',justifyContent:'center'},
   close:{backgroundColor:color.paper,width:34,height:34,borderRadius:17,alignItems:'center',justifyContent:'center'},
   dots:{flexDirection:'row',justifyContent:'center',gap:5,paddingVertical:3},
@@ -241,6 +275,6 @@ const s = StyleSheet.create({
   remove:{position:'absolute',top:0,right:0,width:44,height:44,padding:3,alignItems:'flex-end'},
   cross:{backgroundColor:color.paper,width:23,height:23,borderRadius:12,alignItems:'center',justifyContent:'center'},
   asset:{alignSelf:'flex-end',maxWidth:'100%'},
-  status:{flexDirection:'row',gap:6,alignItems:'center',justifyContent:'flex-start',minHeight:22},
+  status:{marginTop:8,flexDirection:'row',gap:6,alignItems:'center',justifyContent:'flex-start',minHeight:22},
   photo:{width:188,maxWidth:'100%',height:153,borderRadius:18,backgroundColor:color.wash},
 })
