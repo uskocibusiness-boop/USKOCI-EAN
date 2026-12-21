@@ -91,7 +91,7 @@ function nameSpan(source:string, name:string, redact=false) {
 export function mentionsPhrase(sentence:string, value:string, bareStreet=false) {
   const name=cyrillic(normalize(value)), text=cyrillic(normalize(sentence))
   if (name.length<3) return false
-  if (text.includes(name)) return true
+  if (literalSpan(text,name)) return true
   if (name.length>120) return false
   // Dropping the house number is not a safe way to repeat a private street.
   const last=bareStreet ? name.lastIndexOf(' ') : -1
@@ -116,9 +116,9 @@ export function copiesLookupName(value:string, phrase:string, locations:readonly
   let name=last>0 && houseNumber.test(full.slice(last+1)) ? full.slice(0,last) : full
   const dash=name.lastIndexOf('-')
   if (dash>=3 && !name.includes(' ') && declined(name.slice(0,dash),name)) name=name.slice(0,dash)
-  if ((name.match(/\p{L}/gu)?.length ?? 0)<4) return false
   const text=cyrillic(normalize(value))
   if (full!==name && (literalSpan(text,full) || nameSpan(text,full,true))) return true
+  if ((name.match(/\p{L}/gu)?.length ?? 0)<4) return false
   for (const location of locations) for (const part of location.split(',')) {
     const town=cyrillic(normalize(part))
     const span=nameSpan(town,name,true)

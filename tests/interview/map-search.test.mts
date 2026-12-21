@@ -579,3 +579,38 @@ test('a fuller landmark name can include the same word without sending it twice'
     undefined,async q=>{sent.push(q);return unique})
   assert.deepEqual(sent,[full+', Novi Sad'])
 })
+
+test('private suggestions cannot be copied by the default reply, a later question or a correction',async()=>{
+  for (const place of ['Ogled 24','Ispitni most','Ada 24']) {
+    const current={...input,text:place}
+    const copied='Da li je to '+place+'?'
+    const privateResult={...decision,reply:copied,lookup:[{...stop,phrase:place,ifMissing:copied}]}
+    let calls=0
+    const missing=async()=>{calls++;return 'missing' as const}
+    await assert.rejects(runInterview(current,async()=>envelope(privateResult),undefined,missing),/PRIVATE_REPLY/)
+    const safe=await runInterview(current,async()=>envelope({...privateResult,reply:normal,
+      missing:['pin','details'],afterMap:{step:'ASK',question:copied}}),undefined,missing)
+    assert.equal(safe.reply,normal)
+    assert.equal(safe.facts.afterMap,undefined)
+    for(const locationAllowed of [true,false]) {
+      const next={...current,facts:safe.facts,text:'Još jedan detalj.',requestId:'b',locationAllowed}
+      for(const key of ['reply','title','description']) {
+        await assert.rejects(runInterview(next,async body=>{
+          assert.ok(!JSON.stringify(body.contents).includes(place))
+          return envelope({status:'ASK',intent:'REQUEST',reply:normal,[key]:copied})
+        },undefined,missing),key==='reply' ? /PRIVATE_REPLY/ : /INVALID_MODEL_RESPONSE/)
+      }
+    }
+    assert.equal(calls,2)
+  }
+})
+
+test('a short landmark is a whole word, never part of a normal follow-up sentence',async()=>{
+  const question='Kada Vam odgovara?'
+  const ifOnMap='Sada izaberite pin.'
+  const result=await runInterview({...input,text:'Ada'},async()=>envelope({...decision,
+    lookup:[{...stop,phrase:'Ada',ifOnMap}],afterMap:{step:'ASK',question},missing:['pin','details']}),
+    undefined,async()=>unique)
+  assert.equal(result.reply,ifOnMap)
+  assert.equal(result.facts.afterMap?.reply,question)
+})

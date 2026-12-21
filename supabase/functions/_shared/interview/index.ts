@@ -4,7 +4,7 @@ import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/mar
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
 import { pendingStreet } from './map-request.ts'
-import { resolveMap, type SearchMap } from './map-search.ts'
+import { repeatsStop, resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
 import { decodeTurn, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
@@ -174,7 +174,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
     // Only the selected Gemini sentence leaves this function. A discarded
     // alternative may contain a private address. Never return or store it.
-    if (privacyReason(result.reply,'assistant')) throw Error('PRIVATE_REPLY')
+    if (privacyReason(result.reply,'assistant') || repeatsStop(result.reply,protectedStops)) throw Error('PRIVATE_REPLY')
     return result
   }
 
