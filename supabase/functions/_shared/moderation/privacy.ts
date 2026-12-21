@@ -54,11 +54,12 @@ function phoneLike(raw: string): boolean {
 const contactIntent = /\b(?:posalji(?:te)?|daj(?:te)?|ostavi(?:te)?|napisi(?:te)?|podeli(?:te)?|poslji|prati|isprati|send|give|share|leave|dergo)\b.{0,30}\b(?:broj(?! (?:potrebnih |ukupnih |slobodnih )?(?:kutija|ljudi|osoba|radnika|spratova|stvari|paketa|komada|sati|stranica))|telefon\w*|mobitel\w*|kontakt\w*|mejl\w*|email\w*|e mail|poruku na|number(?! of )|contact|phone|numer\w*)\b/
 const offPlatform = /\b(?:pozovi(?:te)? me|nazovi(?:te)? me|zovi(?:te)? me|zovite na|pisite mi na|javi(?:te)? (?:mi )?se na|van aplikacije|mimo aplikacije|bez aplikacije|mimo platforme|van platforme|direktno na broj|kontaktiraj\w* me|poklici me|poklicite me|javi mi se privatno|javi se vo inbox|javi mi se na|na broj telefona|moj broj|moj kontakt|telefon(?:om|ski) se|javi(?:te)?(?: mi)? telefonom|dobiti na telefonu|telefonski broj|broj mobitela|broj telefona|phone number|contact number|whats ?app\w*|v(?:ai|aj|i)ber\w*|telegram\w*|watsapp\w*|vatsap\w*|wa me|t me|telegram me|dm me|call me|text me|contact me|off platform|outside (?:this |the )?app|numer telefoni|me telefono|celulari)\b/
 const social = /\b(?:instagram|facebook|fejsbuk|insta|linkedin|snapchat|signal|skype|ig|fb)\b/
-const socialRequest = /\b(?:na|preko|kontakt\w*|pisi|javi|moj profil|moj|nalog mi je|dodaj|zaprati|prati|find|follow|message|via|on|at|username|handle|dm)\b/
+const socialRequest = /\b(?:preko|kontakt\w*|pisi(?:te)?|javi(?:te)?|moj profil|moj|nalog mi je|dodaj|zaprati|prati|find|follow|message|via|username|reach me|write to me|handle|dm)\b/
 const socialHandle = /^(?:instagram|facebook|insta|linkedin|snapchat|skype|ig|fb)\s+(?!profil\b|marketing\b|nalog\b|oglas\w*|stranic\w*|objav\w*)[\w.-]{3,}\s*$/
 const duration = String.raw`[1-9]\d{0,3}\s*(?:min|minut[ae]?|sek|sekund[aeiu]?|sat[ai]?)\b`
-const platformPurpose = new RegExp(String.raw`\bza ${social.source}(?=$| (?:na(?: osnovu)?|sa?|od|za|do) ${duration})`)
-const timePhrase = new RegExp(String.raw`\bna (?:osnovu )?${duration}`,'g')
+const platformPurpose = new RegExp(String.raw`\b(?:za|for)\s+${social.source}(?:\s+(?:i|ili|and|or)\s+${social.source})*(?=$|[.!?,;](?:\s|$)|\s+(?:(?:od|do|sa?|u|i|ili|za|uz|bez|iz|je|su|se|in|with|for|to|of|from|and|or|is|are)\b|na(?: osnovu)? ${duration}))`,'g')
+const socialAccount = /\b(?:profil\w*|nalog\w*|account\w*|user\w*|korisnicko ime|na ime)\b|[a-z]\d|_|[a-z]\.[a-z]|(?:^|[.!?,;]\s*)(?:na|on|at)\s+[a-z]+(?:-[a-z]+)+(?=$|[.!?,;])/
+const socialPreposition = /\b(?:na|on|at)\b/
 const link = /(?:@|\b(?:https?|hxxps?|mailto|tel)\s*[:/]|(?:^|\s)(?:www|wa|t|bit)\s*\.\s*[a-z]|[a-z\d_-]\.(?:com|net|org|io|biz|info|app|xyz|ly|rs|ba|hr|si|me|mk|al|co|eu|dev|de|uk|ch|at|it|us|social|online|invalid)\b)/
 const disguised = /\b(?:gmail|yahoo|hotmail|outlook|protonmail|icloud)\s*(?:\.|dot|tacka|tocka|pika|pike)?\s*(?:com|net|org|rs|hr|me)\b|\b(?:at|et|majmunsko a|kukuruz|manki)\b.{0,32}\b(?:dot|tacka|tocka|pika|pike)\b|\b(?:dot|tacka|tocka|pika|pike)\s+(?:com|org|net|rs|ba|hr|si|me|mk|al|io)\b/
 const moneyData = /\b(?:iban|swift kod|jmbg|oib|emso|maticni broj|pasos broj|broj licne karte|bank account|credit card|cvv|otp|lozinka|password|broj kartice|broj racuna|pin kartice|pin kod|shifra|numer llogarie)\b/
@@ -69,10 +70,11 @@ export function hasContact(value: string): boolean {
   if (link.test(raw) || disguised.test(raw) || disguised.test(t) || phoneLike(raw)) return true
   if (offPlatform.test(t) || contactIntent.test(t)) return true
   if (social.test(t)) {
-    // A duration is not a request to contact a platform. Never mask the
-    // platform itself, an adjacent handle, or a second contact instruction.
-    const intent = social.test(t.replace(platformPurpose,' ')) ? t : t.replace(timePhrase,' ')
-    if (socialHandle.test(raw) || socialRequest.test(intent) || /(?:[:=]\s*[\w.-]+)/.test(raw)) return true
+    // A preposition elsewhere in the text is not a contact request if
+    // every platform is an explicit destination ("za"/"for"). Check all
+    // handles and direct requests on the original, including later sentences.
+    const ambiguous = socialPreposition.test(t) && (socialAccount.test(raw) || social.test(key(raw.replace(platformPurpose,' '))))
+    if (socialHandle.test(raw) || socialRequest.test(t) || ambiguous || /(?:[:=]\s*[\w.-]+)/.test(raw)) return true
   }
   if (/\b(?:tel|mob|kontakt|email|mejl|telefon)\s*[:=]\s*\S/i.test(raw)) return true
   return /\b(?:v i b e r|w h a t s a p p|i n s t a g r a m|t e l e g r a m)\b/.test(t)

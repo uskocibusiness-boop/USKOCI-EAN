@@ -56,6 +56,51 @@ test('a technical error number and the duration of material for a platform are n
   }
 })
 
+test('an unrelated preposition never turns an explicit platform destination into a contact',async()=>{
+  const source='Imamo 40 minuta snimaka treninga sa dva telefona. Treba napraviti kratak isečak za Instagram do jednog minuta.'
+  for (const text of [
+    source, source+' Trebaju titlovi na srpskom i naziv na kraju.',
+    'Treba mi verzija za Instagram. Na početku hoću kadar terena sa tribine, na kraju naš logo. Titlovi na srpskom, bez muzike. Uračunajte jednu ispravku.',
+    'Od 40 minuta video-materijala napraviti kratak isečak za Instagram do jednog minuta sa titlovima na srpskom i nazivom na kraju.',
+    'На видео-материјал додати назив, ово је за Инстаграм.',
+    'Priprema audio-vizuelnog sadržaja za Facebook. Na kraju treba dodati naziv.',
+    'Treba napraviti kratak isečak do jednog minuta. Trebaju titlovi na srpskom i naziv na kraju.',
+    'Isečak za Instagram do jednog minuta sa titlovima na srpskom i nazivom na kraju.',
+    'Titlovi na srpskom i naziv na kraju za Instagram.',
+    'За Инстаграм са титловима на српском и именом на крају.',
+    'Potrebni su titlovi na srpskom. Montaža za Instagram, do jednog minuta.',
+    'Snimak za Instagram i Facebook sa natpisom na početku.',
+    'A short video for Instagram with subtitles on screen at the end.',
+    'Text on screen for Facebook. Add the logo at the end.',
+  ]) {
+    assert.deepEqual(scrubInterviewText(text),{text,removed:[]},text)
+    assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
+    assert.equal(checkPublicText(text).reason,'OK',text)
+    const result=await respond({...readyTask,description:text},{text})
+    assert.equal(result.facts.description,text)
+  }
+})
+
+test('a platform destination cannot authorize a contact elsewhere or disguise an ambiguous account',async()=>{
+  for(const text of [
+    'Na Instagram','Na Instagram probni','On Instagram','At Facebook','Na IG ime.prezime',
+    'Za Instagram. Pišite na moj nalog.','Za Instagram. Moj nalog je primer.',
+    'Za Instagram. Javite mi se na primer.', 'За Инстаграм. Јавите се на ИГ пример.',
+    'Za Instagram. Pišite na primer.','Za Instagram. Korisničko ime primer na kraju.',
+    'Za Instagram na primer','Za Instagram na probni-korisnik','Za Instagram na ime.prezime',
+    'Za Instagram. Na probni-korisnik.','Za Instagram. Pišite na probni-korisnik.',
+    'Za Instagram. Nalog je probni-korisnik na mreži.','Na Instagram probni-korisnik',
+    'Montaža za Instagram primer123 na srpskom','Za Instagram na 30 sekundi. Profil je primer123.',
+    'Montaža za Instagram. Na IG primer.','Montaža za Instagram. IG:primer',
+    'For Instagram. Reach me at testuser.','For Instagram. Write to me on Facebook.',
+    'Za Instagram do jednog minuta, na kraju @primer','Za Instagram. Javite se na 060 123 4567.',
+  ]) {
+    assert.equal(privacyReason(text),'CONTACT',text)
+    assert.equal(checkPublicText(text).reason,'CONTACT',text)
+    await assert.rejects(respond({...readyTask,description:text},{text}),{message:'INVALID_MODEL_RESPONSE',section:'privateDescription'})
+  }
+})
+
 test('measurement exceptions cannot hide a street, a unit, a contact or a second social account',()=>{
   for(const text of [
     'Ulica Greška 404','Адреса Грешка 404','Ulica Visina 3 metra','Bulevar Količina 2 kutije',
