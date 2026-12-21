@@ -77,6 +77,7 @@ test('all supported events have eight localized headlines, sensitive actions sta
   const cues = [
     'MESSAGE','TASK_MATCH','APPLICATION','OFFER','SELECTION','AGREEMENT','QUESTION','ANSWER',
     'REVIEW','REMINDER','SUPPORT','ACCOUNT','DECLINED','SUBMITTED','CONFIRMED','AUTO_CONFIRMED',
+    'WITHDRAWN','TASK_CANCELLED',
     'PROBLEM','CANCEL_PROPOSED','CANCEL_ACCEPTED','CANCELLED','CANCEL_DECLINED','CANCEL_EXPIRED','CANCEL_RETRACTED',
   ]
   for (const language of languages) {
@@ -89,10 +90,10 @@ test('all supported events have eight localized headlines, sensitive actions sta
         assert.equal(locked,alertCopy({ cue:'AGREEMENT' },language).headline)
         assert.notEqual(locked,inbox)
       }
-      if (cue === 'DECLINED') {
+      if (cue === 'DECLINED' || cue === 'WITHDRAWN' || cue === 'TASK_CANCELLED') {
         assert.notEqual(locked,inbox)
-        if (language === 'sr-Latn') assert.equal(locked,'Novosti o prijavi')
-        else if (language === 'sr-Cyrl') assert.equal(locked,'Новости о пријави')
+        if (language === 'sr-Latn') assert.equal(locked,'Proverite prijavu')
+        else if (language === 'sr-Cyrl') assert.equal(locked,'Проверите пријаву')
         else assert.equal(locked,alertCopy({ cue:'APPLICATION' },language).headline)
       }
     }

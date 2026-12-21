@@ -32,7 +32,7 @@ test('sensitive decisions have only a neutral category outside the signed-in inb
   for (const cue of ['DECLINED','PROBLEM','CANCEL_PROPOSED','CANCEL_ACCEPTED','CANCELLED',
     'CANCEL_DECLINED','CANCEL_EXPIRED','CANCEL_RETRACTED']) {
     assert.deepEqual(locked(cue),{
-      headline:cue === 'DECLINED' ? 'Novosti o prijavi' : 'Novosti o dogovoru',detail:'',
+      headline:cue === 'DECLINED' ? 'Proverite prijavu' : 'Proverite Dogovor',detail:'',
     })
     assert.notEqual(inbox(cue).headline,locked(cue).headline)
     assert.equal(inbox(cue).detail,'Krečenje stana · Kragujevac')
@@ -40,9 +40,40 @@ test('sensitive decisions have only a neutral category outside the signed-in inb
   assert.equal(inbox('PROBLEM').headline,'Druga strana je prijavila problem')
   assert.equal(inbox('SUBMITTED').headline,'Izvršilac je prijavio završetak')
   assert.equal(inbox('CONFIRMED').headline,'Autor zadatka je potvrdio završetak')
-  assert.equal(inbox('APPLICATION').headline,'Stigla vam je prijava')
-  assert.equal(inbox('OFFER').headline,'Stigla vam je ponuda')
-  assert.equal(inbox('SELECTION').headline,'Izabrani ste za zadatak')
+  assert.equal(inbox('APPLICATION').headline,'Nova prijava za vaš zadatak')
+  assert.equal(inbox('OFFER').headline,'Nova ponuda za vaš zadatak')
+  assert.equal(inbox('SELECTION').headline,'Vaša prijava je izabrana')
+  assert.equal(inbox('REVIEW').headline,'Objavljena je ocena saradnje')
+})
+
+test('only the signed-in inbox distinguishes a withdrawal, a cancelled task and a declined application',()=>{
+  for (const [cue,description] of [
+    ['WITHDRAWN','Korisnik je povukao prijavu za vaš zadatak'],
+    ['TASK_CANCELLED','Otkazan je zadatak za koji ste se prijavili'],
+    ['DECLINED','Autor zadatka nije prihvatio vašu prijavu'],
+  ] as const) {
+    assert.deepEqual(inbox(cue),{headline:description,detail:'Krečenje stana · Kragujevac'})
+    for(const preview of ['SUMMARY','TASK','PLACE'] as const) {
+      const packet=envelope({summary:{...fields,cue},language:'sr-Latn',preview,eventId:'event',
+        token:'fixture',lease:'fixture',priority:2,ttl:20})
+      assert.equal(packet.title,'USKOČI')
+      assert.equal(packet.body,'Proverite prijavu')
+      assert.deepEqual(packet.data,{eventId:'event'})
+    }
+    assert.equal(alertCopy({...fields,cue},'sr-Cyrl','TASK').headline,'Проверите пријаву')
+  }
+})
+
+test('a match shows the published budget only at the chosen level, never a private bid or an address',()=>{
+  const job={eventId:'event',token:'fixture',lease:'fixture',priority:2,ttl:20,language:'sr-Latn',
+    summary:{...fields,cue:'TASK_MATCH'}}
+  assert.equal(envelope(job).body,'Novi zadatak za vašu uslugu')
+  assert.equal(envelope({...job,preview:'TASK'}).body,'Krečenje stana · 7.500 RSD ukupno')
+  assert.equal(envelope({...job,preview:'PLACE'}).body,'Krečenje stana · 7.500 RSD ukupno · Kragujevac')
+  for (const title of ['Трећи спрат','Достава на Кеј','Dostava u Aleji','Javi se Viberom']) {
+    const packet=envelope({...job,preview:'PLACE',summary:{...job.summary,title}})
+    assert.equal(packet.body,'Novi zadatak za vašu uslugu')
+  }
 })
 
 test('private conversations and decisions never turn the public price into a personal offer or fee', () => {

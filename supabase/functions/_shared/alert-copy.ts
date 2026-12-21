@@ -21,23 +21,23 @@ const labels = {
     'Novo sporočilo', 'Нова порака', 'Mesazh i ri', 'New message',
   ],
   TASK_MATCH: [
-    'Novi zadatak za vas', 'Нови задатак за вас', 'Zadatak za vas', 'Zadatak za vas',
+    'Novi zadatak za vašu uslugu', 'Нови задатак за вашу услугу', 'Zadatak za vas', 'Zadatak za vas',
     'Naloga za vas', 'Задача за вас', 'Detyrë për ju', 'A task for you',
   ],
   APPLICATION: [
-    'Novosti o prijavi', 'Новости о пријави', 'Novosti o prijavi', 'Novosti o prijavi',
+    'Proverite prijavu', 'Проверите пријаву', 'Novosti o prijavi', 'Novosti o prijavi',
     'Novosti glede prijave', 'Новости за пријавата', 'Të reja për aplikimin', 'Application update',
   ],
   OFFER: [
-    'Stigla vam je ponuda', 'Стигла вам је понуда', 'Novosti o ponudi', 'Novosti o ponudi',
+    'Nova ponuda za vaš zadatak', 'Нова понуда за ваш задатак', 'Novosti o ponudi', 'Novosti o ponudi',
     'Novosti glede ponudbe', 'Новости за понудата', 'Të reja për ofertën', 'Offer update',
   ],
   SELECTION: [
-    'Izabrani ste za zadatak', 'Изабрани сте за задатак', 'Vaša prijava je izabrana', 'Vaša prijava je odabrana',
+    'Vaša prijava je izabrana', 'Ваша пријава је изабрана', 'Vaša prijava je izabrana', 'Vaša prijava je odabrana',
     'Vaša prijava je izbrana', 'Вашата пријава е избрана', 'Aplikimi juaj u përzgjodh', 'Your application was selected',
   ],
   AGREEMENT: [
-    'Novosti o dogovoru', 'Новости о договору', 'Novosti o dogovoru', 'Novosti o dogovoru',
+    'Proverite Dogovor', 'Проверите Договор', 'Novosti o dogovoru', 'Novosti o dogovoru',
     'Novosti glede dogovora', 'Новости за договорот', 'Të reja për marrëveshjen', 'Agreement update',
   ],
   QUESTION: [
@@ -49,7 +49,7 @@ const labels = {
     'Odgovor na vaše vprašanje', 'Одговор на вашето прашање', 'Përgjigje për pyetjen tuaj', 'Your question has an answer',
   ],
   REVIEW: [
-    'Objavljena je ocena', 'Објављена је оцена', 'Novosti o ocjeni', 'Novosti o ocjeni',
+    'Objavljena je ocena saradnje', 'Објављена је оцена сарадње', 'Novosti o ocjeni', 'Novosti o ocjeni',
     'Novosti glede ocene', 'Новости за оцената', 'Të reja për vlerësimin', 'Review update',
   ],
   REMINDER: [
@@ -67,6 +67,18 @@ const labels = {
   DECLINED: [
     'Autor zadatka nije prihvatio vašu prijavu', 'Аутор задатка није прихватио вашу пријаву', 'Prijava nije prihvaćena', 'Prijava nije prihvaćena',
     'Prijava ni sprejeta', 'Пријавата не е прифатена', 'Aplikimi nuk u pranua', 'Application declined',
+  ],
+  WITHDRAWN: [
+    'Korisnik je povukao prijavu za vaš zadatak', 'Корисник је повукао пријаву за ваш задатак',
+    'Korisnik je povukao prijavu za vaš zadatak', 'Korisnik je povukao prijavu za vaš zadatak',
+    'Uporabnik je umaknil prijavo za vašo nalogo', 'Корисникот ја повлече пријавата за вашата задача',
+    'Përdoruesi e tërhoqi aplikimin për detyrën tuaj', 'An applicant withdrew from your task',
+  ],
+  TASK_CANCELLED: [
+    'Otkazan je zadatak za koji ste se prijavili', 'Отказан је задатак за који сте се пријавили',
+    'Otkazan je zadatak za koji ste se prijavili', 'Otkazan je zadatak za koji ste se prijavili',
+    'Naloga, na katero ste se prijavili, je preklicana', 'Задачата за која се пријавивте е откажана',
+    'Detyra për të cilën aplikuat është anuluar', 'The task you applied for was cancelled',
   ],
   SUBMITTED: [
     'Izvršilac je prijavio završetak', 'Извршилац је пријавио завршетак', 'Provjerite završetak zadatka', 'Provjerite završetak zadatka',
@@ -134,11 +146,11 @@ type Cue = keyof typeof labels
 // dispute, dismissal or request to end an agreement outside the inbox.
 function lockCue(cue: Cue): Cue {
   if (cue.startsWith('CANCEL') || cue === 'PROBLEM') return 'AGREEMENT'
-  return cue === 'DECLINED' ? 'APPLICATION' : cue
+  return cue === 'DECLINED' || cue === 'WITHDRAWN' || cue === 'TASK_CANCELLED' ? 'APPLICATION' : cue
 }
 
-const contactWords = /^(?:kontakt.*|pozovi.*|zovite|javite|vajber|viber|whatsapp|telegram|instagram|imejl|mejl|email|контакт.*|позови.*|зовите|јавите|вајбер|телеграм|инстаграм|имејл|мејл)$/i
-const addressWords = /^(ul|ulic.*|bulevar.*|trg.*|adres.*|ulaz.*|sprat.*|broj.*|bb|cesta|naselj.*|blok.*|rrug.*|street|avenue|road|floor|apartment|flat|https?|www|улиц.*|ул|булевар.*|трг.*|адрес.*|улаз.*|влез.*|кат|број|блок.*|плоштад.*|насел.*)$/i
+const contactWords = /^(?:kontakt.*|pozovi.*|zovite|javi(?:te)?|(?:vajber|viber|whatsapp|telegram|instagram|imejl|mejl|email).*|контакт.*|позови.*|зовите|јави(?:те)?|(?:вајбер|телеграм|инстаграм|имејл|мејл).*)$/i
+const addressWords = /^(ul|ulic.*|bulevar.*|bul|alej.*|avenij.*|kej|trg.*|adres.*|ulaz.*|sprat.*|broj.*|bb|cesta|naselj.*|blok.*|rrug.*|street|avenue|road|floor|apartment|flat|https?|www|улиц.*|ул|булевар.*|бул|алеј.*|авениј.*|кеј|трг.*|адрес.*|улаз.*|спрат.*|влез.*|кат|број|блок.*|плоштад.*|насел.*)$/i
 
 // The DB already restricts these fields to public task data. Reject
 // unexpected contact, address, invisible character or coordinate syntax.
@@ -164,10 +176,10 @@ export function alertCopy(summary: AlertSummary | undefined, rawLanguage: string
   const language = isLanguage(rawLanguage) ? rawLanguage : 'en'
   const cue = typeof summary?.cue === 'string' && Object.hasOwn(labels,summary.cue) ? summary.cue as Cue : 'NOTICE'
   const shown = inbox ? cue : lockCue(cue)
-  // A declined application is also an APPLICATION on the lock screen. Do
-  // not tell a worker they received a new applicant or expose the decision.
-  const headline = cue === 'APPLICATION' && language === 'sr-Latn' ? 'Stigla vam je prijava'
-    : cue === 'APPLICATION' && language === 'sr-Cyrl' ? 'Стигла вам је пријава'
+  // Only the original recipient of a new application gets this headline.
+  // A withdrawal, cancellation or rejection shares its neutral lock cue.
+  const headline = cue === 'APPLICATION' && language === 'sr-Latn' ? 'Nova prijava za vaš zadatak'
+    : cue === 'APPLICATION' && language === 'sr-Cyrl' ? 'Нова пријава за ваш задатак'
     : labels[shown][locale[language]]
   if (!summary || shown !== cue || cue === 'NOTICE' || cue === 'SUPPORT' || cue === 'ACCOUNT'
     || (preview !== 'TASK' && preview !== 'PLACE')) return { headline, detail:'' }
