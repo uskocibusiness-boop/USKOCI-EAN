@@ -1,13 +1,75 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
-import { base, contextOf } from './dialogue.mts'
+import { base, contextOf, respond, task as readyTask } from './dialogue.mts'
 import { privacyReason, scrubInterviewText, scrubPublicText } from '../../supabase/functions/_shared/moderation/privacy.ts'
 import { checkPublicText } from '../../supabase/functions/_shared/moderation/policy.ts'
 
 const enabled = { role:'NEED', locationAllowed:true } as const
 const address = 'Ulica Izmišljena 123'
 const task = 'Treba mi moler u Novom Sadu'
+
+test('counts and carrying conditions survive manual input, history and a model-authored description',async()=>{
+  for (const text of [
+    'Prevoz dve kutije na dve adrese u Novom Sadu','Превоз две кутије на две адресе у Новом Саду.',
+    'dve adrese','Prevoz sa pet adresa po 2 kutije.','Dostava na više adresa za 2 osobe.',
+    'Pomoć oko iznošenja sa 4. sprata','Прва адреса је на 4. спрату без лифта.',
+    'Iznošenje sa 4. sprata bez lifta i unošenje na 2. sprat.','Prevoz kutija sa 4. sprata zgrade na 2. sprat.',
+    'Količina 2 kutije','Висина 3 метра','Broj spratova 4','Količina 2 komada',
+  ]) {
+    const ctx=contextOf(modelRequest({...base,text,history:[{role:'user',text}]}).request)
+    assert.equal(ctx.text,text,text)
+    assert.equal(ctx.history[0]?.text,text,text)
+    assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
+    assert.equal(checkPublicText(text).reason,'OK',text)
+    const result=await respond({...readyTask,description:text},{text})
+    assert.equal(result.facts.description,text)
+  }
+})
+
+test('manual route counts cannot conceal a name, an address, a number or a private note',()=>{
+  for(const text of [
+    'Dve adrese u Ulici Izmišljenoj','Dve adrese u Novom Sadu, Ulica Izmišljena 17',
+    'Ulica Izmišljena na dve adrese','Измишљена 17 на две адресе','Testne 19 na dve adrese',
+    'Primer Primerić na dve adrese','Šifra je probna za dve adrese','Ulaz B na dve adrese',
+    'Dve adrese u Novom Sadu, pozovite 060 123 4567','Stan 8 na 4. spratu bez lifta',
+    'Prevoz iz Ulice Izmišljene do 4. sprata i na 2. sprat.','Količina 2 kutije, kontakt@example.invalid',
+  ]) {
+    const reduced=scrubInterviewText(text)
+    assert.ok(reduced.removed.length,text)
+    assert.doesNotMatch(reduced.text,/Izmiš|Измиш|Testne|Primer|Šifra|Ulaz B|060|Stan 8|@/i,text)
+  }
+})
+
+test('a technical error number and the duration of material for a platform are not a private address or a contact',async()=>{
+  for (const text of [
+    'Otklanjanje greške 404 na kontakt stranici','greška 404','Грешка 404 на контакт страници.',
+    'Montaža videa za Instagram sa 40 min materijala','Montaža videa za Instagram na osnovu 40 min materijala',
+    'Montaža za Instagram od 40 min materijala na 30 sekundi.','Монтажа за Инстаграм на основу 40 минута материјала.',
+  ]) {
+    assert.deepEqual(scrubInterviewText(text),{text,removed:[]},text)
+    assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
+    assert.equal(checkPublicText(text).reason,'OK',text)
+    const result=await respond({...readyTask,title:text,description:text},{text})
+    assert.equal(result.facts.title,text)
+    assert.equal(result.facts.description,text)
+  }
+})
+
+test('measurement exceptions cannot hide a street, a unit, a contact or a second social account',()=>{
+  for(const text of [
+    'Ulica Greška 404','Адреса Грешка 404','Ulica Visina 3 metra','Bulevar Količina 2 kutije',
+    'Greška 404a','Greška 404/3','Mihajla Pupina 25 kutija','Količina 2 kutije, Ulica Izmišljena 18',
+    'Broj spratova 4, stan 13','Prevoz na više adresa za 2 osobe, stan 14',
+    'Prva adresa je na 4. spratu. Ulaz 3.','Prevoz sa adrese Ulica Izmišljena 17 na 4. sprat',
+  ]) assert.equal(privacyReason(text),'PRIVATE_ADDRESS',text)
+  for(const text of [
+    'Montaža za Instagram na 30 sekundi, javite se na IG primer','Za Instagram primer123 na 30 sekundi',
+    'Montaža za Instagram na 30 sekundi, Instagram: primer','Za Instagram od 40 min na 30 sekundi, piši mi',
+    'Montaža za Instagram na 30 sekundi, @primer','Za Instagram od 40 min na 30 sekundi, 060 123 4567',
+    'Greška 404 na kontakt stranici primer@example.invalid',
+  ]) assert.equal(privacyReason(text),'CONTACT',text)
+})
 
 test('floor and lift conditions survive a direct answer with or without map consent', () => {
   for (const text of [

@@ -56,6 +56,9 @@ const offPlatform = /\b(?:pozovi(?:te)? me|nazovi(?:te)? me|zovi(?:te)? me|zovit
 const social = /\b(?:instagram|facebook|fejsbuk|insta|linkedin|snapchat|signal|skype|ig|fb)\b/
 const socialRequest = /\b(?:na|preko|kontakt\w*|pisi|javi|moj profil|moj|nalog mi je|dodaj|zaprati|prati|find|follow|message|via|on|at|username|handle|dm)\b/
 const socialHandle = /^(?:instagram|facebook|insta|linkedin|snapchat|skype|ig|fb)\s+(?!profil\b|marketing\b|nalog\b|oglas\w*|stranic\w*|objav\w*)[\w.-]{3,}\s*$/
+const duration = String.raw`[1-9]\d{0,3}\s*(?:min|minut[ae]?|sek|sekund[aeiu]?|sat[ai]?)\b`
+const platformPurpose = new RegExp(String.raw`\bza ${social.source}(?=$| (?:na(?: osnovu)?|sa?|od|za|do) ${duration})`)
+const timePhrase = new RegExp(String.raw`\bna (?:osnovu )?${duration}`,'g')
 const link = /(?:@|\b(?:https?|hxxps?|mailto|tel)\s*[:/]|(?:^|\s)(?:www|wa|t|bit)\s*\.\s*[a-z]|[a-z\d_-]\.(?:com|net|org|io|biz|info|app|xyz|ly|rs|ba|hr|si|me|mk|al|co|eu|dev|de|uk|ch|at|it|us|social|online|invalid)\b)/
 const disguised = /\b(?:gmail|yahoo|hotmail|outlook|protonmail|icloud)\s*(?:\.|dot|tacka|tocka|pika|pike)?\s*(?:com|net|org|rs|hr|me)\b|\b(?:at|et|majmunsko a|kukuruz|manki)\b.{0,32}\b(?:dot|tacka|tocka|pika|pike)\b|\b(?:dot|tacka|tocka|pika|pike)\s+(?:com|org|net|rs|ba|hr|si|me|mk|al|io)\b/
 const moneyData = /\b(?:iban|swift kod|jmbg|oib|emso|maticni broj|pasos broj|broj licne karte|bank account|credit card|cvv|otp|lozinka|password|broj kartice|broj racuna|pin kartice|pin kod|shifra|numer llogarie)\b/
@@ -65,7 +68,12 @@ export function hasContact(value: string): boolean {
   const t = key(raw)
   if (link.test(raw) || disguised.test(raw) || disguised.test(t) || phoneLike(raw)) return true
   if (offPlatform.test(t) || contactIntent.test(t)) return true
-  if (social.test(t) && (socialHandle.test(raw) || socialRequest.test(t) || /(?:[:=]\s*[\w.-]+)/.test(raw))) return true
+  if (social.test(t)) {
+    // A duration is not a request to contact a platform. Never mask the
+    // platform itself, an adjacent handle, or a second contact instruction.
+    const intent = social.test(t.replace(platformPurpose,' ')) ? t : t.replace(timePhrase,' ')
+    if (socialHandle.test(raw) || socialRequest.test(intent) || /(?:[:=]\s*[\w.-]+)/.test(raw)) return true
+  }
   if (/\b(?:tel|mob|kontakt|email|mejl|telefon)\s*[:=]\s*\S/i.test(raw)) return true
   return /\b(?:v i b e r|w h a t s a p p|i n s t a g r a m|t e l e g r a m)\b/.test(t)
 }
@@ -76,6 +84,11 @@ const addressEnding = /\b(?:[a-z]{3,}(?:ovic[ae]|evic[ae]|ick[aeiou]|sk[aeiou]|o
 const addressEnglish = /\b\d{1,5}\s+(?:[a-z'-]+\s+){1,5}(?:street|road|avenue|lane|drive|boulevard|st|rd|ave)\b/
 const unitCode = /\b(?:stan|apartman|ulaz|interfon|sifra ulaza|vhod|vvlez|apartment|apt|flat|hyrja)\s*(?:(?:br|broj|nr|no)\.?\s*)?[#:]?\s*\d{1,5}[a-z]?\b(?![.,]\d|\s*(?:km|m2|m²|kg|kvadrata|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
 const coordinates = /(?:^|\s)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,}\b/
+
+// Only disambiguate words whose endings resemble a street name. Explicit
+// street markers, door numbers, coordinates and contacts use the original.
+const countUnit = String.raw`[1-9]\d{0,3}\s+(?:kutij[aeu]|paket[ae]?|komad[ae]?|osob[aeu]|radnika?)\b`
+const measuredLabel = new RegExp(String.raw`\b(?:gresk[aeiu](?=\s+[1-5]\d{2}(?:\s|[.,;:!?](?:\s|$)|$))|broj spratova(?=\s+[1-9]\d?[.!?]?$)|kolicina(?=\s+${countUnit})|visina(?=\s+[1-9]\d{0,2}\s+(?:metar|metra|metara)\b)|na osnovu(?=\s+${duration}))\b`,'g')
 
 const privateAccess = /\b(?:sifr\w*|lozink\w*|kod za (?:ulaz\w*|interfon\w*|vrat\w*|lift\w*)|broj (?:ulaza|stana)|koji (?:je )?ulaz|ime na (?:interfon\w*|vrat\w*)|entry code|door code)\b/
 const contactQuestion = /\b(?:koji (?:je )?(?:vas )?(?:kontakt|telefon|broj telefona)|(?:ostavite|navedite|posaljite) (?:mi )?(?:vas )?(?:kontakt|telefon|broj telefona))\b/
@@ -91,8 +104,8 @@ export function privacyReason(value: string, context: 'public' | 'assistant' = '
   // The task interview may ask where the job is. A public post may not
   // request an exact address. Do not prescribe how the model asks in private.
   // Actual address lines, contacts, entry details and coordinates stay private.
-  if (coordinates.test(raw) || (context === 'public' && exactRequest.test(t)) || addressLine.test(address) || addressEnglish.test(address)
-    || addressEnding.test(address) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
+  if (coordinates.test(raw) || (context === 'public' && exactRequest.test(t)) || addressLine.test(address.replace(stopCondition,'mesto')) || addressEnglish.test(address)
+    || addressEnding.test(address.replace(measuredLabel,'mera')) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
   if (hasContact(value)) return 'CONTACT'
 }
 
@@ -148,8 +161,27 @@ type InterviewPrivacy = { role: 'NEED' | 'WORKER'; locationAllowed: boolean }
 const floor = String.raw`(?:[1-9]\d?\.?|(?:prv|drug|trec|cetvrt|pet|sest|sedm|osm|devet|deset)(?:i|og|om|eg|em))\s+sprat(?:a|u)?`
 const lift = String.raw`(?:bez lifta|sa? liftom|nema lifta|ima lift|lift (?:ne )?radi)`
 const floorWithAccess = String.raw`(?:${floor}(?:\s+${lift})?|sprat\s+[1-9]\d?\.?\s+${lift})`
+// A condition stated about a stop, with no name or other text after it.
+const stopCondition = new RegExp(String.raw`\badresa(?= (?:(?:je )?(?:na|sa?|do|od) ${floorWithAccess}|(?:po|za) ${countUnit})[.!?]?$)`)
 const carrying = new RegExp(String.raw`(?:^|\s)${floorWithAccess}(?=\s*(?:[,;!?]|\.(?:\s|$)|$))`, 'g')
 const carryingOnly = new RegExp(String.raw`^(?:(?:na|sa?|od|do|iz|za)\s+)?(?:${floorWithAccess}|${lift})[.!?]?$`)
+const carryToFloor = new RegExp(String.raw`\b(?:na|sa?|od|do) ${floorWithAccess}(?=[ .!?]|$)`, 'g')
+const countedStops = new RegExp(String.raw`\b(?:[1-9]\d?|dve|tri|cetiri|pet|sest|sedam|osam|devet|deset|vise|nekoliko) adres[ae](?: u ([a-z ]+)| (?:po|za) ${countUnit})?[.!?]?$`)
+
+// In manual mode and history, a count of stops may end with a known
+// town, never an arbitrary name. Do not excuse other numbers or notes.
+function onlyConditions(value:string, raw:string):boolean {
+  if (/^broj spratova [1-9]\d?[.!?]?$/.test(raw)) return true
+  if (privateDetail.test(raw) || codeMarker.test(raw) || identityMarker.test(raw)) return false
+  const stops = countedStops.exec(raw)
+  if (stops?.[1] && !knownTown(stops[1])) return false
+  const prefix = stops ? raw.slice(0,stops.index) : raw
+  const words = prefix.trim().split(/\s+/).length
+  if (value.trim().split(/\s+/).slice(1,words).some(w=>/\p{Lu}/u.test(w))) return false
+  const rest = prefix.replace(stopCondition,'mesto').replace(carryToFloor,' ')
+  return (stops!=null || rest!==raw) && /^[a-z ]*[.!?]?$/.test(rest) &&
+    !addressMarker.test(rest) && !entryDetail.test(rest)
+}
 
 function safeCarryingPart(part: string) {
   if (carryingOnly.test(normalized(part))) return true
@@ -268,6 +300,7 @@ export function scrubInterviewText(value: string, context?: InterviewPrivacy): R
   const raw = normalized(value)
   const street = base.removed.includes('PRIVATE_ADDRESS') || containsStreet(raw) || bareStreet.test(raw)
   if (!street && (!entryDetail.test(raw) || base.removed.length)) return base
+  if (!base.removed.length && onlyConditions(value,raw)) return base
   const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)(?!\s+(?:sprat|спрат))/iu)
     .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet)
   const kept: string[] = []
