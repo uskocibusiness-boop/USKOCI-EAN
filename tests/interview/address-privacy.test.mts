@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
+import { base, contextOf } from './dialogue.mts'
 import { privacyReason, scrubInterviewText, scrubPublicText } from '../../supabase/functions/_shared/moderation/privacy.ts'
 import { checkPublicText } from '../../supabase/functions/_shared/moderation/policy.ts'
 
@@ -145,4 +147,36 @@ test('ordinary text stays intact and the private exception cannot approve a publ
   assert.equal(privacyReason(value),'PRIVATE_ADDRESS')
   assert.equal(checkPublicText(value).decision,'BLOCK')
   assert.deepEqual(scrubPublicText(value),{text:'',removed:['PRIVATE_ADDRESS']})
+})
+
+test('a visit without a street keeps the actual worker statement and its exceptions in current and past input',()=>{
+  for (const text of [
+    'Bavim se samo gletovanjem u Novom Sadu. Dolazim na adresu, radim kao fizičko lice privatno.',
+    'Kao preduzetnik radim sve molerske poslove na teritoriji cele Srbije, dolazim na adresu. Izuzetak je gletovanje, to ne prihvatam.',
+    'Долазим на адресу клијента, радим приватно.',
+    'Dolazimo na dogovorenu adresu.',
+    'Čistim kancelarije na adresi klijenta. Radim privatno.',
+  ]) {
+    const request=modelRequest({...base,text,role:'WORKER',history:[{role:'user',text}]}).request
+    const ctx=contextOf(request)
+    assert.equal(ctx.text,text)
+    assert.deepEqual(ctx.redacted,[])
+    assert.equal(ctx.history[0]?.text,text)
+    assert.equal(ctx.locationAllowed,false)
+  }
+})
+
+test('a generic visit never opens a profile exception for an actual street, contact or access detail',()=>{
+  for(const suffix of [
+    ' Ulica Izmišljena 17.', ', Izmišljena 17.', ', Kralja Petra.', ', ulaz 3, stan 12.',
+    '. Šifra ulaza je 3456.', ', radim privatno, Ulica Izmišljena.', ', radim privatno, tel. 0601234567',
+    ' klijenta: Izmišljena 17.', ', radim privatno. Interfon Test.',
+  ]) {
+    const text='Dolazim na adresu'+suffix
+    for(const context of [undefined,{role:'NEED',locationAllowed:false} as const,{role:'WORKER',locationAllowed:true} as const]) {
+      const safe=scrubInterviewText(text,context)
+      assert.ok(safe.removed.length,text)
+      assert.doesNotMatch(safe.text,/Izmišljena|Kralja|stan 12|ulaz 3|3456|0601234567|Interfon Test/)
+    }
+  }
 })

@@ -233,6 +233,25 @@ function permittedTaskTurn(value: string): ReturnType<typeof scrubPublicText> {
   return {text:text.trim(),removed:[...removed]}
 }
 
+// A visit to a customer's address describes how the work is performed.
+// Mask that generic expression only in the street detector, never in the
+// text sent to the model. A following name, number or access detail still
+// takes the private path, as does any other street marker in the message.
+const visit = /\b(?:(?:dolazim(?:o)?|dolazak|izlazim(?:o)?|dostavljam(?:o)?) na (?:(?:dogovorenu|vasu|navedenu) )?adresu(?: (?:narucioca|klijenta|korisnika|musterije))?|na adresi (?:narucioca|klijenta|korisnika|musterije))\b/g
+function containsStreet(raw:string) {
+  if (!addressMarker.test(raw)) return false
+  if (/\d/.test(raw) || entryDetail.test(raw) || codeMarker.test(raw)) return true
+  const rest=raw.replace(visit,(phrase,offset:number)=>{
+    const tail=raw.slice(offset+phrase.length).trim()
+    if (/^[.!?;]*$/.test(tail)) return ' '
+    if (!/^[,.!?;]\s+/.test(tail)) return phrase
+    const next=tail.slice(1).trimStart()
+    return requestStart.test(next) || /^(?:izuzetak je|privatno|ne radim|ne nudim|prihvatam)\b/.test(next)
+      ? ' ' : phrase
+  })
+  return addressMarker.test(rest)
+}
+
 function separateStreet(part: string): string[] {
   const words = part.split(' ')
   const start = words.findIndex(word => streetLead.test(key(word)))
@@ -250,7 +269,7 @@ export function scrubInterviewText(value: string, context?: InterviewPrivacy): R
   if (context?.role === 'NEED' && context.locationAllowed === true) return permittedTaskTurn(value)
   const base = scrubPublicText(value)
   const raw = normalized(value)
-  const street = base.removed.includes('PRIVATE_ADDRESS') || addressMarker.test(raw) || bareStreet.test(raw)
+  const street = base.removed.includes('PRIVATE_ADDRESS') || containsStreet(raw) || bareStreet.test(raw)
   if (!street && (!entryDetail.test(raw) || base.removed.length)) return base
   const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)(?!\s+(?:sprat|спрат))/iu)
     .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet)
