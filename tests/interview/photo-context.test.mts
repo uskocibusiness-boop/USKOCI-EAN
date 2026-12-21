@@ -99,3 +99,91 @@ test('a true oversize or an invalid token count cannot send images or spend a re
   assert.equal(paid,0)
   assert.equal(attempts,3)
 })
+
+const history=Array.from({length:4},(_,i)=>[
+  {role:'user' as const,text:'Опис '+i+' '+('Соба и ходник. '.repeat(15)).trim()},
+  {role:'assistant' as const,text:'Питање '+i+' '+('Која боја? '.repeat(10)).trim()},
+]).flat()
+const photos=Array.from({length:6},(_,i)=>({mimeType:'image/jpeg' as const,data:'image-'+i}))
+const current={...base,text:'Потребно кречење и припрема зидова. '.repeat(40).trim(),
+  facts:{services:[],description:'Сачуван опис.'},history,requestId:'synthetic',locationAllowed:true,chatImageCount:6}
+
+test('a necessary prefix count preserves all eight recent messages and six images, trimming only to the exact limit',async()=>{
+  const make=(keep:number)=>modelRequest({...current,history:history.slice(8-keep)}).request
+  const request=make(8), original=JSON.stringify(request)
+  const prefix=request.systemInstruction.parts[0]!.text
+  const cost=(keep:number)=>reservationSize(JSON.stringify(make(keep)),2304,6)
+  assert.ok(cost(0)>turnCeiling)
+  assert.deepEqual(contextOf(request).history,history)
+  for (const keep of [8,4]) {
+    const variable=cost(keep)-Buffer.byteLength(prefix)
+    const count=keep===8?9800:turnCeiling-variable
+    const calls:string[]=[]
+    const execute=modelTransport('fixture','gemini-context-'+keep,async(_,amount)=>{
+      assert.equal(amount,variable+count)
+      assert.ok(amount<=turnCeiling)
+      calls.push('reserve')
+      return true
+    },async(url,init)=>{
+      const wire=JSON.parse(String(init?.body))
+      if(String(url).endsWith(':countTokens')) {
+        calls.push('count')
+        assert.deepEqual(wire,{contents:[{role:'user',parts:[{text:prefix}]}]})
+        return Response.json({totalTokens:count})
+      }
+      calls.push('generate')
+      const parts=wire.contents[0].parts
+      assert.deepEqual(parts.slice(0,6),photos.map(inlineData=>({inlineData})))
+      const context=JSON.parse(parts[6].text)
+      assert.deepEqual(context,{...contextOf(request),history:history.slice(8-keep)})
+      assert.equal(context.text,current.text)
+      assert.equal(context.known.description,current.facts.description)
+      return Response.json({})
+    },photos)!
+    await execute(request)
+    await assert.rejects(execute(request),/ALREADY_SENT/)
+    assert.deepEqual(calls,['count','reserve','generate'])
+    assert.equal(JSON.stringify(request),original)
+  }
+})
+
+test('if trimming history alone suffices, no prefix request is added',async()=>{
+  const input={...base,history,chatImageCount:5}
+  const request=modelRequest(input).request
+  const saved=contextOf(request).history
+  assert.ok(saved.length>0 && saved.length<history.length && saved.length%2===0)
+  assert.deepEqual(saved,history.slice(-saved.length))
+  const calls:string[]=[]
+  await modelTransport('fixture','gemini-no-count',async(_,amount)=>{
+    assert.equal(amount,reservationSize(JSON.stringify(request),2304,5))
+    calls.push('reserve')
+    return true
+  },async url=>{
+    calls.push(String(url).endsWith(':generateContent')?'generate':'unexpected')
+    return Response.json({})
+  },photos.slice(0,5))!(request)
+  assert.deepEqual(calls,['reserve','generate'])
+})
+
+test('a stalled prefix body expires once for all waiters and cannot poison the next turn',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const request=modelRequest(current).request
+  let counts=0,charges=0,generated=0,started!:()=>void,signal:AbortSignal|null|undefined
+  const reading=new Promise<void>(resolve=>{started=resolve})
+  const create=()=>modelTransport('fixture','gemini-paused-prefix',async()=>{charges++;return true},async(url,init)=>{
+    if(!String(url).endsWith(':countTokens')){generated++;return Response.json({})}
+    if(++counts!==1) return Response.json({totalTokens:9800})
+    signal=init?.signal
+    return Object.assign(new Response(),{json:()=>{started();return new Promise<never>(()=>{})}})
+  },photos)!
+  const both=[create()(request),create()(request)].map(p=>assert.rejects(p,/MODEL_UNAVAILABLE/))
+  await reading
+  t.mock.timers.tick(3999)
+  assert.equal(signal?.aborted,false)
+  t.mock.timers.tick(1)
+  await Promise.all(both)
+  assert.equal(signal?.aborted,true)
+  assert.deepEqual([counts,charges,generated],[1,0,0])
+  await create()(request)
+  assert.deepEqual([counts,charges,generated],[2,1,1])
+})

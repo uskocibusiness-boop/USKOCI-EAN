@@ -1,4 +1,5 @@
-import type { GeminiTransport } from './types.ts'
+import { bounded } from '../deadline.ts'
+import type { GeminiRequest, GeminiTransport } from './types.ts'
 
 export function hostedModelEnabled(flag: string | undefined, origin: string | undefined): boolean {
   return flag === 'enabled' && hostedProject(origin)
@@ -75,6 +76,37 @@ export function reservationSize(body:string, maxOutput:number, imageCount = 0) {
   return bytes.encode(body).length + maxOutput + 512 + imageCount * 1200
 }
 
+/** Keep the most recent complete exchanges. Never rewrite the current input,
+ * confirmed facts or schema. A counted prefix replaces only its raw UTF-8
+ * bytes; JSON escaping and all variable data still have their full allowance. */
+export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit = 0) {
+  const pack = (candidate: GeminiRequest) => {
+    const text = JSON.stringify(candidate)
+    const ceiling = reservationSize(text, candidate.generationConfig.maxOutputTokens, imageCount) - prefixCredit
+    return {request:candidate,text,ceiling}
+  }
+  let fitted = pack(request)
+  const message = request.contents[0]
+  if (fitted.ceiling <= turnCeiling || request.contents.length !== 1 || message?.parts.length !== 1) return fitted
+  // The context is already scrubbed by modelRequest. Work on a private copy,
+  // so a failed byte-only fit leaves a complete candidate for prefix counting.
+  let context: {history: {role:string}[]}
+  try { context = JSON.parse(message.parts[0]!.text) }
+  catch { return fitted } // Unstructured contents have no removable history.
+  if (!Array.isArray(context?.history) || !context.history.length) return fitted
+  const withHistory = (history: typeof context.history) => pack({...request,contents:[{
+    ...message,parts:[{text:JSON.stringify({...context,history})}],
+  }]})
+  const minimum = withHistory([])
+  if (minimum.ceiling >= turnCeiling) return minimum
+  while (context.history.length && fitted.ceiling > turnCeiling) {
+    const first = context.history.shift()
+    if (first?.role === 'user' && context.history[0]?.role === 'assistant') context.history.shift()
+    fitted = context.history.length ? withHistory(context.history) : minimum
+  }
+  return fitted
+}
+
 // The JSON wire format counts every UTF-8 byte as a token. When it alone
 // would refuse a legitimate long turn, count just the fixed public prefix.
 // No user text, addresses, history, images or keys are ever kept in this map.
@@ -83,17 +115,20 @@ function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
   const id=model+'\n'+prefix
   const known=prefixCounts.get(id)
   if (known) return known
-  const result=(async()=>{
+  const result=bounded(undefined,4000,async signal=>{
     const response=await send('https://generativelanguage.googleapis.com/v1beta/models/'+model+':countTokens',{
       method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':key},
       body:JSON.stringify({contents:[{role:'user',parts:[{text:prefix}]}]}),
-      redirect:'error',signal:AbortSignal.timeout(4000),
+      redirect:'error',signal,
     })
-    if (!response.ok) throw Error('MODEL_UNAVAILABLE')
+    if (signal.aborted || !response.ok) {
+      void response.body?.cancel().catch(()=>{})
+      throw Error('MODEL_UNAVAILABLE')
+    }
     const n=(await response.json())?.totalTokens
     if (!Number.isSafeInteger(n) || n<1) throw Error('MODEL_UNAVAILABLE')
     return n as number
-  })()
+  }).catch(()=>{throw Error('MODEL_UNAVAILABLE')})
   if (prefixCounts.size>=2) prefixCounts.delete(prefixCounts.keys().next().value as string)
   prefixCounts.set(id,result)
   void result.catch(()=>{if(prefixCounts.get(id)===result) prefixCounts.delete(id)})
@@ -111,26 +146,26 @@ export function modelTransport(
   return async request => {
     if (sent) throw new Error('ALREADY_SENT')
     sent = true
-    const textOnly = JSON.stringify(request)
-    let ceiling = reservationSize(textOnly,request.generationConfig.maxOutputTokens,images.length)
     if (images.length > 6) throw new Error('MESSAGE_SIZE')
-    if (ceiling>turnCeiling) {
+    let fitted = fitHistory(request,images.length)
+    if (fitted.ceiling>turnCeiling) {
       const prefix=request.systemInstruction.parts[0]?.text ?? ''
-      const remaining=ceiling-bytes.encode(prefix).length
-      if (!prefix || remaining>=turnCeiling) throw Error('MESSAGE_SIZE')
-      // All variable input remains conservatively charged by bytes, with
-      // the same image budget, output allowance and wire overhead.
-      ceiling=remaining+await countPrefix(key,model,prefix,send)
-      if (ceiling>turnCeiling) throw Error('MESSAGE_SIZE')
+      const prefixBytes=bytes.encode(prefix).length
+      const minimum=fitted.ceiling-prefixBytes
+      if (!prefix || minimum>=turnCeiling) throw Error('MESSAGE_SIZE')
+      const counted=await countPrefix(key,model,prefix,send)
+      if (counted>turnCeiling-minimum) throw Error('MESSAGE_SIZE')
+      fitted=fitHistory(request,images.length,prefixBytes-counted)
+      if (fitted.ceiling>turnCeiling) throw Error('MESSAGE_SIZE')
     }
-    const body = !images.length ? textOnly : JSON.stringify({
-      ...request, contents:[{role:'user',parts:[
+    const body = !images.length ? fitted.text : JSON.stringify({
+      ...fitted.request, contents:[{role:'user',parts:[
         ...images.map(({mimeType,data}) => ({inlineData:{mimeType,data}})),
-        ...request.contents[0]!.parts,
+        ...fitted.request.contents[0]!.parts,
       ]}],
     })
     if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')
-    if (!await reserve(model, ceiling)) throw new Error('MODEL_BUDGET')
+    if (!await reserve(model, fitted.ceiling)) throw new Error('MODEL_BUDGET')
     return sendToModel(key, model, body, send)
   }
 }
