@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import { router, useIsFocused } from 'expo-router'
 import {
   BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon, SignOutIcon,
-  WrenchIcon, ListChecksIcon, PaperPlaneTiltIcon, CalendarBlankIcon,
+  BriefcaseIcon, ListChecksIcon, PaperPlaneTiltIcon, CalendarBlankIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
@@ -104,7 +104,7 @@ export function MainHeader({ title, tools, count, search }: {
           <CaretRightIcon size={19} color={color.secondary} />
         </Touch>
         <Rule />
-        <Row label={t('Radni profil')} icon={WrenchIcon} onPress={() => go('/radni-profil')} />
+        <Row label={t('Radni profil')} icon={BriefcaseIcon} onPress={() => go('/radni-profil')} />
         <Row label={t('Moji zadaci')} icon={ListChecksIcon} onPress={() => go('/moji-zadaci')} />
         <Row label={t('Moje prijave')} icon={PaperPlaneTiltIcon} onPress={() => go('/moje-prijave')} />
         <Row label={t('Moj raspored')} icon={CalendarBlankIcon} onPress={() => go('/raspored')} />

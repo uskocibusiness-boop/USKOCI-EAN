@@ -8,6 +8,7 @@ import { backend } from '@/data/client'
 import { invoke } from '@/data/edge'
 import { commit, Failure, read } from '@/data/rpc'
 import { createDraftController } from './controller'
+import { invalidateInterview } from './home-resume'
 import { interviewJournal } from './journal'
 import type { Draft, Outcome, Role } from './models'
 
@@ -29,12 +30,7 @@ export function useDraftSession(role:Role, existing?:string) {
     status:requestId=>read<Outcome>('drafts.turn',{requestId}),
     get:id=>read<Draft>('drafts.get',{id}),
     commit:op=>commit(op.op,op.body,op.requestId),
-    invalidate(all) {
-      if (!all) void query.invalidateQueries({queryKey:['drafts.list']})
-      else void query.invalidateQueries({predicate:q=>
-        (role==='WORKER' && q.queryKey[0]==='applications.get') ||
-        ['tasks','drafts','work','home'].includes(String(q.queryKey[0]).split('.')[0])})
-    },
+    invalidate:all=>invalidateInterview(query,role,all),
   }),[userId,role,existing,query])
   const state = useSyncExternalStore(controller.subscribe,controller.snapshot)
   const {progress,pending,issue,unreceived,delayMs,loadFailed} = state

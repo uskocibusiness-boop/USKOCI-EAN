@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { CameraIcon } from '@/ui/icons'
+import { BriefcaseIcon, CameraIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { explain } from '@/data/errors'
 import { useT } from '@/i18n'
@@ -54,7 +54,7 @@ export function PersonalScreen() {
       autoComplete="nickname" hint={t('Ovako vas vide drugi korisnici.')} editable={!action.pending}
       error={invalid ? t('Upišite ime od 2 do 60 znakova, bez brojeva i adrese.') : undefined}
       onChangeText={value => { setText(value); setInvalid(false); action.clear() }} />
-    <Row art="tool" label={t('Radni profil')} detail={t('O meni, usluge i područje rada')}
+    <Row icon={BriefcaseIcon} label={t('Radni profil')} detail={t('O meni, usluge i područje rada')}
       onPress={() => router.push('/radni-profil')} disabled={action.pending} />
   </Screen>
 }

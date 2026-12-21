@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router'
 import {
   CameraIcon, DotsThreeIcon, FlagIcon, GearSixIcon,
-  PencilSimpleIcon, ProhibitIcon, StarIcon, CalendarBlankIcon, ListChecksIcon, WrenchIcon,
+  PencilSimpleIcon, ProhibitIcon, StarIcon, CalendarBlankIcon, ListChecksIcon, BriefcaseIcon,
   PaperPlaneTiltIcon, WalletIcon, ChatCircleIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
@@ -83,7 +83,7 @@ export function ProfileScreen() {
       {detail.isError ? <Retry error={detail.error} reload={() => void detail.refetch()} /> :
         data ? <Stats data={data} personal /> : <ListLoading variant="messages" count={1} />}
       <Rule />
-      <Row icon={WrenchIcon} label={t('Radni profil')} detail={status} onPress={() => router.push('/radni-profil')} />
+      <Row icon={BriefcaseIcon} label={t('Radni profil')} detail={status} onPress={() => router.push('/radni-profil')} />
     </Group>
     <Section title={t('Moje aktivnosti')}>
       <Row icon={ListChecksIcon} label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />

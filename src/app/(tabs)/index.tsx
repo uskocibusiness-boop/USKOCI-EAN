@@ -3,6 +3,7 @@ import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } fro
 import { router, useIsFocused } from 'expo-router'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
+import { ArrowRightIcon } from '@/ui/icons'
 import { Screen } from '@/ui/page'
 import { MainHeader } from '@/ui/main-header'
 import { GuideInvitation } from '@/entry/guide'
@@ -11,6 +12,7 @@ import { lift, color } from '@/ui/theme'
 import { homeLayout } from '@/ui/home-layout'
 import { useRead } from '@/data/requests'
 import { Retry } from '@/account/shared'
+import { accountId } from '@/account/logic'
 import { ListLoading, Reveal } from '@/ui/loading'
 import type { Agreement } from '@/agreements/models'
 import { AgreementCard } from '@/agreements/card'
@@ -18,7 +20,28 @@ import { JobCard } from '@/jobs/card'
 import { ApplicationCard } from '@/jobs/application-card'
 import type { JobCardData, Application } from '@/jobs/models'
 
-type Feed={ agreements:Agreement[]; suggestions:JobCardData[]; tasks:JobCardData[]; applications:Application[] }
+type Resume={id:string;role:'NEED'|'WORKER';stage:'ASK'|'READY'}
+type Feed={ agreements:Agreement[]; suggestions:JobCardData[]; tasks:JobCardData[]; applications:Application[]; resume?:Resume }
+
+function ResumeLine({draft,margin}:{draft:Resume;margin:number}) {
+  const t=useT()
+  const id=accountId(draft.id)
+  if (!id || (draft.role!=='NEED' && draft.role!=='WORKER') ||
+      (draft.stage!=='ASK' && draft.stage!=='READY')) return null
+  const work=draft.role==='WORKER'
+  const kind=work?t('Radni profil'):t('Zadatak')
+  const action=t('Nastavite razgovor')
+  return <Touch quiet testID="home-resume" accessibilityLabel={kind+'. '+action}
+    style={[s.resume,{marginHorizontal:margin}]}
+    onPress={()=>router.push('/nova?role='+draft.role+'&draftId='+id)}>
+    <Art name={work ? "workProfile" : "resume"} size={33} />
+    <View style={s.resumeCopy}>
+      <T tone="detail" style={{flexShrink:1}}>{kind}</T>
+      <T tone="action" ink={color.green} style={{flexShrink:1}}>{action}</T>
+    </View>
+    <ArrowRightIcon size={17} weight="bold" color={color.green} />
+  </Touch>
+}
 
 function Rail<T extends {id:string}>({ heading,link,to,items,render }: {
   heading:string; link:string; to:string; items:T[]; render:(item:T,align:boolean)=>ReactNode
@@ -69,6 +92,8 @@ export default function Home() {
           </Touch>
         })}
       </View>
+      {feed?.resume && !result.isError && (!result.isRefetching || manual) &&
+        <ResumeLine draft={feed.resume} margin={margin} />}
       <GuideInvitation margin={margin} />
       {result.isPending ? <View style={{paddingHorizontal:18}}><ListLoading count={1}/></View> :
         !feed || result.isError ? <Retry error={result.error} reload={() => void result.refetch()}/> :
@@ -91,5 +116,8 @@ const s = StyleSheet.create({
   link:{minHeight:46,justifyContent:'center',alignItems:'flex-start',flexShrink:1},
   rail:{paddingTop:6,paddingBottom:8},
   launch: { flexDirection: 'row', paddingTop: 10, maxWidth: 720, alignSelf: 'center', width: '100%' },
+  resume:{flexDirection:'row',alignItems:'center',gap:10,minHeight:50,borderRadius:17,
+    backgroundColor:color.tint,paddingHorizontal:14,paddingVertical:9},
+  resumeCopy:{flex:1,flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:10,rowGap:1},
   door: { ...lift, paddingVertical: 14, paddingHorizontal: 8, gap: 9, alignItems: 'center', justifyContent: 'center' },
 })

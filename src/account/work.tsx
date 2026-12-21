@@ -38,7 +38,11 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
     return <View key={service.id + '-' + i}>
       {i > 0 && <Rule />}
       <View style={s.offer}>
-        <Art name={modes.includes('ON_SITE') ? 'tool' : 'remote'} size={prominent ? 37 : 31} />
+        <View>
+          <Art name={modes.includes('ON_SITE') ? 'map' : 'remote'} size={prominent ? 37 : 31} />
+          {modes.includes('ON_SITE') && modes.includes('REMOTE') &&
+            <View style={s.both}><Art name="remote" size={prominent ? 20 : 17}/></View>}
+        </View>
         <View style={s.copy}>
           <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
           <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity}/></View>
@@ -86,6 +90,7 @@ function OfferSummary({ work }: { work: WorkProfile }) {
         <T tone="card">{account.profile.name}</T>
         <T tone="detail" ink={color.green}>{t('Pogledajte javni profil')}</T>
       </View>
+      <Art name="workProfile" size={39}/>
     </Touch>
     <Rule />
     <Services items={services.slice(0, 2)} prominent />
@@ -151,7 +156,7 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
 function DraftLink({ draft, disabled }: { draft: WorkerDraft; disabled: boolean }) {
   const t = useT()
   return <Group>
-    <Row art="chat" label={t('Nastavite nacrt')} testID="worker-continue"
+    <Row art="resume" label={t('Nastavite nacrt')} testID="worker-continue"
       detail={draft.stage === 'READY' ? t('Spremno za pregled') : t('AI razgovori')}
       disabled={disabled} onPress={() => openWorker(draft.id)} />
   </Group>
@@ -213,7 +218,7 @@ export function WorkScreen() {
       </Reveal> : draft ? <>
         <DraftLink draft={draft} disabled={busy || stale} />
         <T tone="detail" muted>{t('Vaše usluge nisu vidljive drugima.')}</T>
-      </> : <Empty art="tool" title={t('Šta možete da radite?')}
+      </> : <Empty art="workProfile" title={t('Šta možete da radite?')}
         detail={t('Opišite usluge i područje rada. Profil postaje vidljiv tek posle vaše potvrde.')}
         action={t('Napravite radni profil')} onPress={() => { if (!busy) openWorker() }} />}
     {!!drafts.data && drafts.data.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
@@ -241,6 +246,7 @@ const s = StyleSheet.create({
   owner: {flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
   parts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},
   copy: { flex: 1, minWidth: 0, gap: 4 },
+  both: { position:'absolute',right:-4,bottom:-3,padding:1,borderRadius:14,backgroundColor:color.paper },
   offer: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13 },
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },
   bio: { paddingVertical: 13 },

@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { CaretDownIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
+import { BriefcaseIcon, CaretDownIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
 import { ProviderDisclosure } from '@/account/service-capacity'
 import { back, Retry, useVisit } from '@/account/shared'
@@ -278,7 +278,7 @@ export function ApplicationDetail({id}: {id:string}) {
       </View>}
       {job && <>
         <Rule/>
-        {suggestion && <Row art="tool" label={t('Dopunite radni profil')} detail={suggestion}
+        {suggestion && <Row icon={BriefcaseIcon} label={t('Dopunite radni profil')} detail={suggestion}
           testID="application-suggest-service" onPress={openWork}/>}
         <Row art="document" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={()=>router.push('/zadatak/'+job.id)}/>
       </>}
