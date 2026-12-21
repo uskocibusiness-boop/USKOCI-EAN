@@ -19,17 +19,33 @@ Tabele nemaju direktan pristup iz mobilne aplikacije. Podatak o instalaciji zaš
 1. Primenite istoriju migracija redom prema [lokalnom uputstvu](local.md). Glavna šema je `20261220072337_alerts.sql`. Razgovori uvode prisustvo i proveru prava. `20261220073244_alert_relevance.sql` dodatno isključuje zastarele prilike i izbore. Proverite najnoviji `private.alert_target_allowed` pri svakoj dopuni domena. Bez veze sa ovlašćenim odredištem događaj se ne otvara.
 2. Poziv odbacuje blokiranog učesnika. Pre slanja se ponavljaju provere dozvole, registracije, čitanja, vidljivog razgovora, roka i prava na odredište. `SELECTION` ima prednost u redu i odmah otvara Dogovor. Ne zahteva dodatno prihvatanje. Rok predaje push-a ograničen je na šest sati za izbor, dva sata za poruku i sat za ostale događaje. Ako poslovni rok ističe ranije, on ima prednost. Za `REMINDER` pošaljite `expiresAt` sa vremenskom zonom.
 3. Uspostavite funkciju `supabase/functions/push` uz `verify_jwt = true`. Funkcija se pokreće samo putem POST-a iz poverljivog serverskog procesa. Zahteva važeće zaglavlje Supabase za mrežni prolaz i posebno zaglavlje `x-uskoci-job` sa tajnom `USKOCI_PUSH_JOB_TOKEN` od najmanje 32 nasumična znaka. `SUPABASE_SERVICE_ROLE_KEY` ostaje unutar servera. Kao transport se koristi samo Expo sa uključenom dodatnom proverom i serverskom tajnom `EXPO_ACCESS_TOKEN`. Aktivacija traži `USKOCI_PUSH_ENABLED=true` i odgovarajući HTTPS Supabase projekat. Podrazumevano je isključena. Lokalna adresa ne može aktivirati slanje.
-4. U kontrolisanom okruženju obezbedite jednog vlasnika poziva radnika. Posle transakcije pokrenite ga odmah za nove odluke i ponavljajte za dospele zadatke i potvrde. Jedan prolaz ima do 12 predaja i četiri provere potvrda. Pri većem obimu posebno merite zaostatak i učestalost odgovora 429. Za probu su potrebni odobreni Expo projekat, odgovarajuća izgradnja sa potpisom i podešeni FCM za Android ili APNs za iPhone. Testovi u ovom modulu ne uključuju udaljenu isporuku.
+4. U kontrolisanom okruženju obezbedite jednog vlasnika poziva radnika. Posle transakcije pokrenite ga za dospele odluke i ponavljajte za nove zadatke i potvrde. Za probu su potrebni odobreni Expo projekat, odgovarajuća izgradnja sa potpisom i podešeni FCM za Android ili APNs za iPhone. Testovi u ovom modulu ne uključuju udaljenu isporuku.
+
+## Kada se obrađuju događaji
+
+Objava upisuje kandidate u `private.publication_matches`. Tek ovlašćeni poziv `maintenance` pokreće `tick`, proverava do 100 kandidata i za one koji i dalje ispunjavaju uslove pravi događaje `TASK_MATCH`. Isti prolaz obrađuje dospele podsetnike, prelaze Dogovora i objavljivanje pojedinačne ocene po isteku roka. SQL provera traje najviše devet sekundi na strani klijenta funkcije. Za [dodatno čišćenje](cleanup.md) postoji zaseban prekidač i do 15 sekundi.
+
+Prijava i poruka mogu odmah upisati događaj i red za slanje. Realtime osvežava aplikaciju. Upis u red, postavljanje Edge funkcije i izvršavanje `maintenance` sami po sebi ne pozivaju `push`. Potreban je poseban ovlašćeni poziv i kada u međuvremenu nije pristigao novi događaj. Poruka dospeva najranije posle dve sekunde. Tokom pregleda razgovora ostaje odložena. Ako korisnik izađe bez čitanja, naredna provera može ponovo odobriti slanje.
+
+Jedan prolaz `push` preuzima do 12 poslova slanja i 16 dospelih provera potvrda, sa najviše četiri istovremena zahteva. Jedan tok je rezervisan za potvrde, tri ostala pomažu čim završe slanja. To su gornje granice. Izmerite koliko dugo čeka najstariji dospeli posao u svakom redu i koliko kandidata ostaje posle prolaza `maintenance`.
+
+Ako Expo odgovori na HTTP zahtev statusom 401, 403 ili 429, ovaj prolaz prestaje da preuzima nove poslove i evidentira ishode već preuzetih. Radnik vraća HTTP 503 uz zbirne brojeve i polje `stopped`. Za `CREDENTIALS` prvo proverite ovlašćenja. Za `RATE_LIMIT` sačekajte pre novog poziva. Prekid važi za taj prolaz. Pojedinačna odbijanja u uspešnom HTTP odgovoru obrađuju se po uređaju.
 
 Expo potvrđuje prijem zahteva identifikatorom. Zatim se proverava ishod predaje ka FCM-u ili APNs-u, prvi put posle 15 minuta. Provera bez odgovora može se ponavljati do 23 sata. Uspešna potvrda provajdera još ne dokazuje da je osoba videla poruku. [Expo postupak za zahteve i potvrde](https://docs.expo.dev/push-notifications/sending-notifications/).
 
 Kod jasnog odbijanja zbog brzine postoji do pet pokušaja sa rastućim razmakom i ponovnom proverom prava. Ako je odgovor na slanje izgubljen, ostaje `UNCERTAIN`. Ponovno slanje bi moglo da napravi duplikat. Opoziv tokena važi samo za tačno onu verziju registracije koja je odbijena. Otpremljena obaveštenja se ne mogu pouzdano povući sa drugih uređaja. Podaci za usmeravanje nose jedino `eventId`. Na Androidu se za zamenu obaveštenja iz iste grupe koristi nasumičan `tag`. On ne otkriva oznaku razgovora ili naloga. Grupisanje pre predaje radi u bazi za obe platforme. [Expo polja za isporuku](https://docs.expo.dev/push-notifications/sending-notifications/#message-request-format)
 
-Jedan prolaz ima ukupno do 35 sekundi. Pre sledećeg preuzimanja mora ostati vremena za predaju provajderu i evidentiranje odgovora. Prekid tokom slanja vodi u neizvestan ishod. Posle prekida provere potvrde ista potvrda može ponovo da se proveri.
+Jedan prolaz ima ukupno do 35 sekundi. Za sledeće preuzimanje mora ostati najmanje 28 sekundi za preuzimanje, predaju provajderu i do dva pokušaja evidentiranja odgovora. Prekid tokom slanja vodi u neizvestan ishod. Posle prekida provere potvrde ista potvrda može ponovo da se proveri.
 
 ## Uključivanje na telefonu
 
-`useAlertRuntime()` iz `@/alerts/runtime` treba pozvati jednom ispod `AccountGate`. Ekran je `/obavestenja`. Prefiks `alerts` koristi delegiranje u `private.read_alerts` i `private.write_alerts`. Uređaj se prijavljuje samo na zahtev korisnika. Android od verzije 8 prvo dobija kanal `activity`. Na iPhone uređaju traže se prikaz i zvuk. Privremeno odobrenje `PROVISIONAL` može dati tihu isporuku. Obaveštenje u prvom planu se ponovo proverava i prigušuje za otvoreni razgovor. Realtime osvežava prikaz bez dodatnog zvuka. Nakon dodira odredište se gradi isključivo iz odgovora `alerts.open` za aktivni nalog. [Expo obaveštenja](https://docs.expo.dev/versions/latest/sdk/notifications/) · [Android dozvole](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+Na podržanoj instalaciji aplikacija traži sistemsku dozvolu jednom posle uvoda. Prijava i povratak iz pozadine ne ponavljaju pitanje. Korisnik može promeniti dozvolu u podešavanjima telefona. Registracija za dostavu zahteva aktivan nalog, podržan fizički uređaj, odgovarajuću konfiguraciju i dozvolu. Android od verzije 8 koristi kanal `activity`. Na iPhone uređaju traže se prikaz i zvuk. Privremeno odobrenje `PROVISIONAL` može dati tihu isporuku. [Expo obaveštenja](https://docs.expo.dev/versions/latest/sdk/notifications/) · [Android dozvole](https://developer.android.com/develop/ui/views/notifications/notification-permission).
+
+Migracija `20261221160201_work_task_alerts.sql` uključuje preporuke zadataka za nove naloge, kao i ostale tri vrste obaveštenja. Zatečeni izbori i tihi period postojećih naloga ostaju isti. Preporuka zahteva aktivan odgovarajući radni profil i uključenu kategoriju pri objavi i pri obradi. Korisnik je menja u Podešavanjima pod Obaveštenja → Preporuke zadataka. Bez registrovanog telefona preporuka se i dalje vidi u sandučetu. Isključivanje preporuka ne uklanja odgovarajuće zadatke iz pretrage.
+
+Tihi period važi u vremenskoj zoni tržišta naloga, za Srbiju `Europe/Belgrade`. Može da pređe preko ponoći. Sistem proverava period pri upisu i neposredno pre predaje. Događaj ostaje u sandučetu, dok pokušaj sa razlogom `QUIET` ne ide na telefon ni naknadno. Sledeći događaj izvan tihog perioda može se isporučiti preko iste registracije, bez nove dozvole.
+
+`useAlertRuntime()` iz `@/alerts/runtime` povezuje se jednom ispod `AccountGate`. Ekran je `/obavestenja`. Prefiks `alerts` koristi delegiranje u `private.read_alerts` i `private.write_alerts`. Obaveštenje u prvom planu se ponovo proverava i prigušuje za otvoreni razgovor. Realtime osvežava prikaz bez dodatnog zvuka. Nakon dodira odredište se gradi isključivo iz odgovora `alerts.open` za aktivni nalog.
 
 ### Pregled poruke na uređaju
 
@@ -49,14 +65,14 @@ Ime učesnika, poruka, korisnička beleška, privatna cena, tačna lokacija i ad
 
 | Primer na telefonu | Šta se otvara nakon provere prava |
 |---|---|
-| Novi zadatak za vas · Krečenje stana · 7.500 RSD ukupno · Kragujevac | Zadatak. Ovaj primer traži `PLACE` |
-| Stigla vam je prijava · Stigla vam je ponuda | Pojedinačna prijava `/prijava/[id]`. Isti ekran radi za autora i izvršioca |
-| Novosti o prijavi | Kod odbijanja se odluka vidi tek u aplikaciji. Nema naslova, cene ili mesta u sistemskom pregledu |
-| Izabrani ste za zadatak · Izvršilac je prijavio završetak · Autor zadatka je potvrdio završetak | Pregled konkretnog dogovora |
-| Novosti o dogovoru | Kod problema ili prekida se detalji i odluka vide samo u aplikaciji |
+| Novi zadatak za vašu uslugu · Krečenje stana · 7.500 RSD ukupno · Kragujevac | Zadatak. Ovaj primer traži `PLACE` |
+| Nova prijava za vaš zadatak · Nova ponuda za vaš zadatak | Pojedinačna prijava `/prijava/[id]`. Isti ekran radi za autora i izvršioca |
+| Proverite prijavu | Odbijanje, povlačenje prijave i otkazivanje zadatka vide se tek u aplikaciji. Sistem ne prikazuje naslov, cenu ili mesto |
+| Vaša prijava je izabrana · Izvršilac je prijavio završetak · Autor zadatka je potvrdio završetak | Pregled konkretnog dogovora |
+| Proverite Dogovor | Kod problema ili prekida se detalji i odluka vide samo u aplikaciji |
 | Nova poruka | Tačan privatni ili grupni razgovor |
 | Pitanje o vašem zadatku · Autor je odgovorio na vaše pitanje | Pregled zadatka sa javnim pitanjima |
-| Objavljena je ocena | Pregled dogovora sa dostupnim ocenama |
+| Objavljena je ocena saradnje | Pregled dogovora sa dostupnim ocenama |
 | Podsetnik iz vašeg rasporeda | Lični unos za dogovor, ili raspored kada nema oznake dogovora |
 | Poruka podrške · Novosti o nalogu | Predmet podrške ili profil, bez dodatnog sadržaja na telefonu |
 
@@ -84,4 +100,6 @@ Get-Content -Raw tests/alerts/queue.sql | docker --context desktop-linux exec -i
 @('begin;', (Get-Content -Raw tests/database/00_fixture.sql), (Get-Content -Raw tests/alerts/current.sql), 'rollback;') | docker --context desktop-linux exec -i supabase_db_uskociproizvod psql -X -w -qAt -v ON_ERROR_STOP=1 -h 127.0.0.1 -U postgres -d postgres
 ```
 
-Ugovori `36_alert_groups.sql` i `37_alert_delivery.sql` pokrivaju grupisanje, čitanje po stranicama, vidljivost, rokove, promenu uređaja i privatan sadržaj. Testovi transporta koriste lokalne programske odgovore. Za završnu proveru na telefonu pratite prijem dok je aplikacija otvorena, u pozadini, zatvorena i posle prekida mreže. Proverite i dva korisnika na istom telefonu, blokadu pre predaje, brzu promenu razgovora, odjavu, istek akcije, dvostruki dodir, zakasneli odgovor provajdera i sadržaj zaključanog ekrana.
+Ugovori `36_alert_groups.sql` i `37_alert_delivery.sql` pokrivaju grupisanje, čitanje po stranicama, vidljivost, rokove, promenu uređaja i privatan sadržaj. `86_application_notices.sql` proverava obaveštavanje pri povlačenju prijave i otkazu zadatka. `89_work_task_alerts.sql` prolazi kroz `account.accept`, prvi radni profil, preporuku u sandučetu bez telefona, pauzu i nastavak posle tihog perioda. Proverava i raniji izbor korisnika. Testovi transporta koriste lokalne programske odgovore.
+
+Za završnu proveru na telefonu pratite prijem dok je aplikacija otvorena, u pozadini, zatvorena i posle prekida mreže. Proverite i dva korisnika na istom telefonu, sistemsku dozvolu, odbijanje bez ponovljenog pitanja, blokadu pre predaje, brzu promenu razgovora, odjavu, istek akcije, dvostruki dodir, zakasneli odgovor provajdera i sadržaj zaključanog ekrana.
