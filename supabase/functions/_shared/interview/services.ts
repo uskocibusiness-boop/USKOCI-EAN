@@ -4,8 +4,19 @@ import { availableModes, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
-export function requireValue(value: unknown): asserts value {
-  if (!value) throw Error('INVALID_MODEL_RESPONSE')
+type ModelField = 'service'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
+
+// Classify an invalid model value without retaining its contents or source text.
+export class InvalidModelResponse extends Error {
+  readonly section: ModelField
+  constructor(section: ModelField) {
+    super('INVALID_MODEL_RESPONSE')
+    this.section = section
+  }
+}
+
+export function requireValue(value: unknown, section: ModelField='shape'): asserts value {
+  if (!value) throw new InvalidModelResponse(section)
 }
 
 export function fields(value: unknown, allowed: string[]): asserts value is Record<string,unknown> {
@@ -13,12 +24,12 @@ export function fields(value: unknown, allowed: string[]): asserts value is Reco
 }
 
 export function checkedReference(index: Index, ref: unknown) {
-  requireValue(typeof ref === 'number' && Number.isSafeInteger(ref) && ref>=0 && ref<index.rows.length)
+  requireValue(typeof ref === 'number' && Number.isSafeInteger(ref) && ref>=0 && ref<index.rows.length,'service')
   return index.rows[ref]!
 }
 
 export function cleanPlace(input: unknown) {
-  requireValue(clean(input,120) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input))
+  requireValue(clean(input,120) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input),'places')
   return input.trim()
 }
 
@@ -43,22 +54,22 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     && modes.every(mode=>mode==='ON_SITE'||mode==='REMOTE'))
   let value: ServicePlan
   if ('ref' in raw) {
-    requireValue(!('parent' in raw) && !('path' in raw))
+    requireValue(!('parent' in raw) && !('path' in raw),'service')
     const node = checkedReference(index,raw.ref)
-    requireValue(node.kind === 'SERVICE' && modes.every(mode=>availableModes(index,node).includes(mode)))
+    requireValue(node.kind === 'SERVICE' && modes.every(mode=>availableModes(index,node).includes(mode)),'service')
     value = {id:node.id,label:node.label,modes:[...modes] as Mode[]}
   } else {
     // The branch, parent and leaf are chosen by Gemini. Only resolve
     // identities and validate against the exact snapshot used for this turn.
     const parent = checkedReference(index,raw.parent)
-    requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8)
+    requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'service')
     const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
       fields(item,['kind','label'])
-      requireValue((item.kind==='SERVICE' || item.kind==='GROUP') && pathLabel(index,item.label))
+      requireValue((item.kind==='SERVICE' || item.kind==='GROUP') && pathLabel(index,item.label),'service')
       return {kind:item.kind,label:item.label}
     })
     const bound = resolvePath(index,parent.id,path,modes as Mode[])
-    requireValue(bound)
+    requireValue(bound,'service')
     value = bound
   }
   if ('capacity' in raw) {

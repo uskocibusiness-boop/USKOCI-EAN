@@ -15,15 +15,17 @@ type Schedule = NonNullable<InterviewFacts['schedule']>
 // The provider supplies local calendar components. The market owns its zone,
 // including both DST transitions. An ambiguous time has no implicit offset.
 function instant(value: unknown, zone: string, end: boolean, dayAllowed: boolean): string {
-  check(typeof value === 'string')
+  check(typeof value === 'string','schedule')
   if (dayAllowed && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const day = localDayRange(value, zone)
-    check(day)
+    check(day,'schedule')
     return end ? day.endsAt : day.startsAt
   }
-  check(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value))
-  const point = resolveLocalTime(value.slice(0,10), value.slice(11), zone)
-  check(point.kind === 'unique')
+  // A local full minute can be spelled with zero seconds. Never round
+  // seconds or reinterpret a UTC/offset value as local time.
+  check(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::00(?:\.0{1,6})?)?$/.test(value),'schedule')
+  const point = resolveLocalTime(value.slice(0,10), value.slice(11,16), zone)
+  check(point.kind === 'unique','schedule')
   return point.instant
 }
 
@@ -37,14 +39,14 @@ function schedule(value: unknown, zone: string): Schedule {
   return result
 }
 
-function positive(n: unknown, max = 2_147_483_647): number {
-  check(typeof n === 'number' && Number.isSafeInteger(n) && n >= 1 && n <= max)
+function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration' = 'details'): number {
+  check(typeof n === 'number' && Number.isSafeInteger(n) && n >= 1 && n <= max,section)
   return n
 }
 
 function publicField(value: unknown, max: number) {
   check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
-    && value.trim().length >= 2 && !privacyReason(value))
+    && value.trim().length >= 2 && !privacyReason(value),'details')
   return value.trim()
 }
 
@@ -85,7 +87,7 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
   if ('duration' in patch) {
     fields(patch.duration,['minutes'])
-    facts.durationMinutes = positive(patch.duration.minutes)
+    facts.durationMinutes = positive(patch.duration.minutes,undefined,'duration')
   }
   if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
   if ('payment' in patch) {
@@ -96,14 +98,14 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     facts.priceMode = mode
     if (mode === 'MY_PRICE') {
       if (minor !== undefined) {
-        check(isPriceMinor(minor))
+        check(isPriceMinor(minor),'price')
         facts.price = {minor,currency:input.currency}
       }
       if (basis !== undefined) {
         check(basis === 'TOTAL' || basis === 'PER_PERSON' || basis === 'HOURLY')
         facts.priceBasis = basis
       }
-    } else check(minor === undefined && basis === undefined)
+    } else check(minor === undefined && basis === undefined,'price')
   }
 }
 

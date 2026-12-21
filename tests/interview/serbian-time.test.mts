@@ -61,3 +61,16 @@ test('only the model interprets duration, and omitted or pending terms stay open
     {text:'Za datum još nisam siguran.',facts:next.facts})
   assert.equal(later.facts.durationMinutes,120)
 })
+
+test('local zero seconds preserve the supplied minute and offsets or nonzero seconds are not guessed',async()=>{
+  const when='2026-12-22T16:00'
+  for (const suffix of ['',':00',':00.000']) {
+    const d=await respond({...task,time:{kind:'FIXED_WINDOW',from:when+suffix,until:'2026-12-22T17:30'+suffix}})
+    assert.equal(d.facts.schedule?.startsAt,'2026-12-22T15:00:00.000Z')
+    assert.equal(d.facts.schedule?.endsAt,'2026-12-22T16:30:00.000Z')
+  }
+  for (const suffix of [':01',':00.0001',':00Z',':00+01:00','Z']) {
+    await assert.rejects(respond({...task,time:{kind:'FLEXIBLE',until:when+suffix}}),
+      {message:'INVALID_MODEL_RESPONSE',section:'schedule'})
+  }
+})
