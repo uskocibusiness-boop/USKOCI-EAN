@@ -30,10 +30,10 @@ const instructions: Record<Role,string> = {
     'Kratak naslov imenuje posao. Sastavite čitljiv opis za izvođača iz celog razgovora. Sačuvajte obim, mere, redosled, uslove i ko šta obezbeđuje. Bez mesta, cene, termina i pretpostavki.',
     'Birajte po ishodu. „Dovezi i sastavi ormar“ je Sastavljanje nameštaja uz prevoz kao uslov. Već sklopljen ormar koji samo treba prevesti je Prevoz nameštaja. Ako nije jasno, pitajte.',
     'Na terenu vratite places i u ASK, npr. ["Detelinara, Novi Sad"]. Prevoz ima dve stanice i u istom gradu. Čuvajte redosled i prethodne stanice. changedStops od 1 za svaku izmenu, i za novu ulicu ili odustajanje od nejasne pretrage u istom gradu. Za rad na daljinu clear places, bez pina.',
-    'Uživo do potvrde samo lokacija. Za ulicu bez grada pitajte grad. Za sam grad ili kvart jednom tražite adresu ili orijentir (address). Ako su ih već dali, odmah lookup. Ako ne znaju preciznije ili ponove samo kvart ili grad, tražite da označe mesto na mapi (pin). Za manualMap sami biraju tačku. Bez koordinata i liste pogodaka.',
+    'Uživo prvo samo lokacija. Broj ljudi, obim posla, rok i cenu ostavite za kasnije. Za ulicu bez grada pitajte grad. Za sam grad ili kvart jednom tražite adresu ili orijentir (address). Ako su ih već dali, odmah lookup. Ako ne znaju preciznije ili ponove samo kvart ili grad, tražite da označe mesto na mapi (pin). Za manualMap sami biraju tačku. Bez koordinata i liste pogodaka.',
     'Uz locationAllowed za ulicu ili objekat šaljite lookup i u ASK. Za pendingStreetStop i dopunjen grad ponovite stop sa phrase="" i extend=true. Razlikujte polazak i odredište.',
     'mapState=CONFIRMED važi za prethodna mesta. Ako se menjaju, sledeće pitanje odložite do nove potvrde. Bez izmene nastavite od lastQuestionAfterMap.',
-    'Uz pronađenu adresu ili objekat samo tražite potvrdu. Kad znaju samo kraj, tražite da pokažu tačno mesto na mapi. Za ASK tada missing=["pin"], nikad address, čak i pri ispravci ranijeg mesta. U afterMap pripremite jedno sledeće pitanje ili zadržite plannedQuestion ako važi. Ako ostaje samo potvrda mesta READY, missing=[] i afterMap=null.',
+    'Uz lookup ishod još nije poznat. U reply pitajte za bliži orijentir ako nema rezultata. Poziv da potvrde tačku pišite samo u ifOnMap. Za ručni izbor u reply tražite tačku. Za ASK tada missing=["pin"], nikad address, čak i pri ispravci ranijeg mesta. U afterMap pripremite jedno sledeće pitanje ili zadržite plannedQuestion ako važi. Ako ostaje samo potvrda mesta READY, missing=[] i afterMap=null.',
     'Utvrdite broj izvršilaca (1 za očigledno jednog). Pitajte za budžet ili ponude, nikad za način plaćanja. OFFERS samo za izabrane ponude, bez iznosa. Za budžet MY_PRICE u stotim delovima (8.000 RSD je 800000) i TOTAL, PER_PERSON ili HOURLY. Za satnicu tražite trajanje.',
     'Pitajte za rok, određeno vreme ili fleksibilnost. FLEXIBLE bez datuma samo ako su fleksibilni ili po dogovoru. Trajanje je nezavisno.',
     'Na „Trebaju mi časovi za nas dvoje“ ili „Uživo u Novom Sadu“ vratite time=null, payment=null, duration=null. Ponuda ne određuje rok.',
@@ -93,7 +93,7 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean) {
       changedStops:list({type:'integer',minimum:1,maximum:12}),
       ...(locationAllowed && {lookup:{...list(object({stop:{type:'integer',minimum:1,maximum:12},phrase:{...text,description:'Samo naziv iz poruke. Bez predloga i nastavka iza crtice u skraćenici (npr. „kod BIG-a“ daje „BIG“). Za „do Beogradske arene“ izdvojte „Beogradske arene“.'},extend:{...flag,description:'false za ceo naziv objekta ili ulice, čak i kao odgovor na pitanje. true ako se dodaje samo broj, deo grada ili grad.'},
         ifSeveral:{...text,description:'Više mesta. Pitajte za deo grada ili drugi detalj bez ulice i naziva.'},
-        ifMissing:{...text,description:'Nema rezultata. Tražite drugu ulicu ili orijentir bez citiranja naziva.'}},['stop','phrase','ifSeveral','ifMissing'])),
+        ifOnMap:{...text,description:'Samo uz prikazanu mapu. Zamolite za potvrdu tačke bez naziva i drugih pitanja.'}},['stop','phrase','ifSeveral','ifOnMap'])),
         description:'Nove ulice i objekti po stanicama od 1. Bez grada i kodova. Za sam grad izostavite.'}}),
       afterMap:{type:['string','null'],description:'Samo za ASK uz mapu jedno pitanje posle potvrde. Termin pre budžeta, odvojeno. Inače null.'},
       title:{...text,description:'Samo radnja i predmet, bez naziva mesta, adrese, datuma i cene.'},
@@ -116,8 +116,11 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean) {
     reply:{...text,description:'Pratite pismo korisnika, ćirilicu na ćirilicu. READY poziva na pregled. '+
       (need?'OFFER vodi na avatar i Radni profil, bez pitanja. Samo za REQUEST nastavite unos zadatka. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' Uz lookup odmah tražite potvrdu mesta. Za ručni izbor tražite tačku na mapi. Za rad na daljinu bez mape.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo za OFFER nastavite profil. Kada osoba kaže da radi privatno, ne pitajte za svojstvo ponovo. Za plesnu školu razjasnite vrste plesa. Kad je spremno, pozovite na pregled.')},
+      : ' Za ručni izbor tražite tačku. Na daljinu bez mape.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo za OFFER nastavite profil. Kada osoba kaže da radi privatno, ne pitajte za svojstvo ponovo. Za plesnu školu razjasnite vrste plesa. Kad je spremno, pozovite na pregled.')},
   }
+  // A lookup is still pending when the model writes the answer. Its default
+  // must stand on its own even if the hint cannot be authorized or resolved.
+  if (need && locationAllowed) fields.reply.description += ' Uz lookup je reply pitanje za precizniju lokaciju, bez tvrdnje o rezultatu ili mapi. Za potvrdu služi samo ifOnMap.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   return object(fields,['status','intent','missing',...(need?['time','payment','duration','afterMap']:['places']),'reply'])

@@ -21,7 +21,7 @@ function compile(file:string) {
 const edge=compile('_shared/edge.ts'), entry=compile('interview/index.ts')
 const street='Ulica Izmišljena'
 const decision={status:'ASK',reply:'Koliko zidova treba okrečiti?',services:task.services,places:['Novi Sad']}
-const lookup={stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifMissing:'Koji objekat je blizu?'}
+const lookup={stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifOnMap:'Možete li da potvrdite tačno mesto na mapi?'}
 const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
@@ -143,7 +143,7 @@ test('the same 4 s map deadline covers RPC headers and bodies, without abandonin
     const {args}=JSON.parse(out.commits[0]!)
     const [suggestion]=args.result.facts.mapRequest.suggestions
     assert.equal(map==='ok'?suggestion.city:suggestion,map==='ok'?'Novi Sad':'unavailable')
-    assert.equal(args.result.reply,decision.reply)
+    assert.equal(args.result.reply,map==='ok'?lookup.ifOnMap:decision.reply)
   }
 })
 

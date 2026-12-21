@@ -9,9 +9,9 @@ import type { Draft } from '../../src/interview/models.ts'
 import { base, contextOf, envelope, ref, task } from './dialogue.mts'
 
 const street = 'Ulica Izmišljena'
-const stop = {stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifMissing:'Koji objekat je blizu?'}
+const stop = {stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifOnMap:'Možete li da potvrdite tačno mesto na mapi?'}
 const input = {...base,text:street,locationAllowed:true,requestId:'a'}
-const normal = 'Koliko zidova treba okrečiti?'
+const normal = 'Možete li da navedete obližnji objekat?'
 const decision = {status:'ASK',reply:normal,services:task.services,places:['Novi Sad'],lookup:[stop]}
 const unique = {latitude:45,longitude:20,city:'Novi Sad',area:'Grbavica',privateLabel:'Ulica Izmišljena 17',
   resolutionId:'r',placeId:'p'}
@@ -29,7 +29,7 @@ test('one private search and one model call, never projected as a public or conf
   const {mapRequest,...coarse} = result.facts
   assert.ok(!JSON.stringify(coarse).includes(street))
   assert.deepEqual(coarse.locations,['Novi Sad'])
-  assert.equal(result.reply,normal)
+  assert.equal(result.reply,stop.ifOnMap)
   await runInterview({...input,requestId:'b',text:'Tri.',facts:result.facts},async body=>{
     assert.ok(!JSON.stringify(contextOf(body)).includes(street))
     return envelope({status:'ASK',reply:'Kada bi Vam odgovaralo?'})
@@ -40,7 +40,7 @@ test('one private search and one model call, never projected as a public or conf
 for (const outcome of ['several','missing'] as const) {
   test(outcome+' uses only Gemini wording and a literal supplement from the next turn', async () => {
     const result = await runInterview(input,async ()=>envelope(decision),undefined,async ()=>outcome)
-    assert.equal(result.reply, outcome==='several'?stop.ifSeveral:stop.ifMissing)
+    assert.equal(result.reply, outcome==='several'?stop.ifSeveral:normal)
     assert.deepEqual(result.missing,['address'])
     let queries:string[]=[]
     const extend = async (text:string,phrase:string,facts:InterviewFacts) =>
@@ -54,9 +54,21 @@ for (const outcome of ['several','missing'] as const) {
     assert.deepEqual(queries,[])
     const updated = await extend('Broj 17','17',result.facts)
     assert.deepEqual(queries,[street+' 17, Novi Sad'])
-    assert.equal(updated.reply,normal)
+    assert.equal(updated.reply,stop.ifOnMap)
   })
 }
+
+test('a confirmation never takes the place of a missing, ambiguous or unavailable stop',async()=>{
+  for (const outcome of ['missing','several','unavailable'] as const) {
+    const second={...stop,stop:2,phrase:'Drugi trg',ifSeveral:'Da li je to Drugi trg?'}
+    let calls=0
+    const res=await runInterview({...input,text:street+' i Drugi trg'},async()=>envelope({...decision,
+      places:['Novi Sad','Beograd'],lookup:[stop,second]}),undefined,async()=>++calls===1?unique:outcome)
+    assert.deepEqual(res.facts.mapRequest?.suggestions,[unique,outcome])
+    assert.equal(res.reply,normal)
+    assert.equal(calls,2)
+  }
+})
 
 test('no lookup on opting out, a provider refusal or injected phrase', async () => {
   let calls = 0
@@ -316,17 +328,18 @@ test('two stops in one city keep the original proof envelope only for an unchang
 })
 
 test('the map confirmation takes precedence over stale chat history and never leaks a street', async () => {
-  const reply='Proverite označeno mesto.'
-  const first=await runInterview(input,async()=>envelope({...decision,reply,afterMap:normal,missing:['address','details']}),
+  const reply=stop.ifOnMap
+  const followup='Koliko zidova treba okrečiti?'
+  const first=await runInterview(input,async()=>envelope({...decision,afterMap:followup,missing:['pin','details']}),
     undefined,async()=>unique)
   assert.equal(first.reply,reply)
-  assert.deepEqual(first.facts.afterMap,{turnId:'a',reply:normal})
+  assert.deepEqual(first.facts.afterMap,{turnId:'a',reply:followup})
   const next={...input,text:'Tri zida.',facts:first.facts,requestId:'b',history:[{role:'assistant' as const,text:reply}]}
   const context=(confirmedPlaces:number)=>contextOf(modelRequest({...next,confirmedPlaces}).request)
   assert.equal(context(0).mapState,undefined)
   assert.equal(context(0).lastQuestionAfterMap,undefined)
   assert.equal(context(1).mapState,'CONFIRMED')
-  assert.equal(context(1).lastQuestionAfterMap,normal)
+  assert.equal(context(1).lastQuestionAfterMap,followup)
   assert.equal(context(0).known.address,undefined)
   assert.equal(context(1).known.address,'CONFIRMED_PRIVATE')
   const [pending,confirmed]=[0,1].map(confirmedPlaces=>modelRequest({...next,confirmedPlaces}).request)

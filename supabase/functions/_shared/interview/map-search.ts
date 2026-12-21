@@ -13,7 +13,10 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     || input.role !== 'NEED' || !Array.isArray(raw) || request.suggestions
     || (result.status !== 'ASK' && result.status !== 'READY')) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
-  let asked = false
+  const exposesPhrase = (sentence:string) => raw.some(h => isPlain(h) && typeof h.phrase==='string' &&
+    h.phrase.length>2 && sentence.toLowerCase().includes(h.phrase.toLowerCase()))
+  let unresolved = false
+  let onMap: string | undefined
   let offline = false
   for (const [index,query] of request.queries.entries()) {
     if (!query) {
@@ -42,16 +45,19 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
       offline = true
       continue
     }
-    if (asked || (found !== 'several' && found !== 'missing')) continue
-    // READY only unlocks the preview. A validated pin is separately required
-    // for publication. Choosing it manually must not require another model call.
-    if (result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
-    const question = found === 'several' ? hint.ifSeveral : hint.ifMissing
-    if (typeof question !== 'string' || !clean(question,600) || privacyReason(question,'assistant')
-      || (typeof hint.phrase === 'string' && hint.phrase.length>2
-        && question.toLowerCase().includes(hint.phrase.toLowerCase()))) continue
-    result.reply = question
-    asked = true
+    if (unresolved) continue
+    // The default reply asks for clarification. A confirmation may only be
+    // shown after every lookup returned a point, including retained stops.
+    if (found === 'several' || found === 'missing') {
+      unresolved = true
+      if (result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
+      if (found === 'missing') continue
+    }
+    const question = found === 'several' ? hint.ifSeveral : hint.ifOnMap
+    if (typeof question !== 'string' || !clean(question,600) || privacyReason(question,'assistant') || exposesPhrase(question)) continue
+    if (found === 'several') result.reply = question
+    else onMap ??= question
   }
+  if (onMap && !suggestions.some(s=>typeof s==='string')) result.reply = onMap
   request.suggestions = suggestions
 }
