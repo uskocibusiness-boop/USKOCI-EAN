@@ -7,6 +7,14 @@ import { markets, type Language } from '../region/index.ts'
 import { activeTurn, stops, type Draft } from './models.ts'
 import { pointName, usablePin } from './point-flow.ts'
 
+// Matches the publish check. A flexible start may be in the past. Only
+// a stated end can expire it. Neither boundary is the age of a draft.
+export function publishCutoff(d:Draft):number|undefined {
+  const schedule=d.role==='NEED' ? d.facts.schedule : undefined
+  const at=schedule?.kind==='FIXED_WINDOW' ? schedule.startsAt : schedule?.endsAt
+  return at ? Date.parse(at) : undefined
+}
+
 // READY is the server's decision. Hints, map search results and local picks
 // are not saved points. A named work territory has no centre to confirm.
 export function reviewStep(d?:Draft):'points'|'ready'|undefined {

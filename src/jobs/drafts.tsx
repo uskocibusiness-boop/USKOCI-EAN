@@ -29,13 +29,14 @@ function DraftLine({item,remove}: {item:DraftSummary;remove:()=>void}) {
   const published=item.stage==='PUBLISHED'
   const kind=work?t('Radni profil'):t('Zadatak')
   const stage=published?(work?t('Potvrđeno'):t('Objavljen')):t('Nacrt')
+  const when=timeAgo(item.updatedAt,language,markets[item.market].timeZone)
   return <View style={s.row}>
     <Touch quiet style={[s.row,{flex:1,paddingVertical:15}]} testID={'draft-'+item.id}
       onPress={()=>router.push('/nova?role='+item.role+'&draftId='+item.id)}>
       <DraftIcon work={work}/>
       <View style={{flex:1,gap:5}}>
         <T tone="action" numberOfLines={2}>{item.title||kind}</T>
-        <T tone="small" muted>{stage} · {timeAgo(item.updatedAt,language,markets[item.market].timeZone)}</T>
+        <T tone="small" muted>{stage} · {published ? when : t('Poslednja izmena {time}',{time:when})}</T>
       </View>
     </Touch>
     <IconButton plain icon={TrashSimpleIcon} size={21} testID={'remove-'+item.id} label={t('Obrišite razgovor')}

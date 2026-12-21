@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draftSummary, firstArrival, reviewStep } from '../../src/interview/draft-summary.ts'
+import { draftSummary, firstArrival, publishCutoff, reviewStep } from '../../src/interview/draft-summary.ts'
+import { pastDeadline } from '../../src/interview/map-suggestions.ts'
 import type { Confirmed, Draft } from '../../src/interview/models.ts'
 import { catalog } from '../../src/i18n/catalog.ts'
 
@@ -97,4 +98,24 @@ test('only the first local answer or acknowledged selection animates, never a lo
   assert.equal(firstArrival(task,task.id,undefined,saved),false)
   assert.equal(firstArrival(task,undefined,undefined,{...saved,id:'other'}),false)
   assert.equal(firstArrival(task,undefined,undefined,{...saved,version:task.version}),false)
+})
+
+test('a past appointment can be corrected without expiring the draft or suggesting publication',()=>{
+  const startsAt='2026-12-26T10:00:00+01:00', endsAt='2026-12-26T12:30:00+01:00'
+  const fixed:Draft={...task,updatedAt:'2026-10-01T08:00:00Z',facts:{
+    ...task.facts,schedule:{kind:'FIXED_WINDOW',startsAt,endsAt},durationMinutes:150,
+  }}
+  const start=Date.parse('2026-12-26T09:00:00Z'), end=Date.parse('2026-12-26T11:30:00Z')
+  assert.equal(pastDeadline(publishCutoff(fixed),start-1),false)
+  assert.equal(pastDeadline(publishCutoff(fixed),start),true)
+  assert.equal(reviewStep(fixed),'ready')
+  const display=draftSummary(fixed,'sr-Latn',t).facts.find(f=>f.art==='calendar')?.text
+  assert.match(display ?? '',/26.*(?:dec|12).*2026.*10:00.*12:30.*2 h 30 min/u)
+  const flexible:Draft={...fixed,facts:{...fixed.facts,schedule:{kind:'FLEXIBLE',startsAt,endsAt}}}
+  assert.equal(pastDeadline(publishCutoff(flexible),end-1),false)
+  assert.equal(pastDeadline(publishCutoff(flexible),end),true)
+  assert.equal(publishCutoff({...flexible,facts:{...flexible.facts,schedule:{kind:'FLEXIBLE',startsAt}}}),undefined)
+  assert.equal(publishCutoff(task),undefined)
+  assert.equal(publishCutoff(work),undefined)
+  assert.equal(reviewStep({...fixed,points:[]}), 'points')
 })

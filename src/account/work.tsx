@@ -157,7 +157,6 @@ function DraftLink({ draft, disabled }: { draft: WorkerDraft; disabled: boolean 
   const t = useT()
   return <Group>
     <Row art="resume" label={t('Nastavite nacrt')} testID="worker-continue"
-      detail={draft.stage === 'READY' ? t('Spremno za pregled') : t('AI razgovori')}
       disabled={disabled} onPress={() => openWorker(draft.id)} />
   </Group>
 }

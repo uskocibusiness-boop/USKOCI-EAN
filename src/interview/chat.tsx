@@ -208,7 +208,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (progress === 'loading' && !d && draftId)
     return <Screen header={<Header title="" back={back}/>}><ListLoading variant="chat" count={1}/></Screen>
   if (viewing && d)
-    return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={()=>edit()} />
+    return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
   const interrupted = !focus && !typing ? interruptedEdit(d) : undefined
   const failedLoad = session.loadFailed

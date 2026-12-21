@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { AppState, StyleSheet, View } from 'react-native'
 import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from '@/ui/icons'
 import { useLocale, type Translator } from '@/i18n'
 import { CapacityDeclaration, CapacityHelp, capacityConfirmed, capacityLabel } from '@/account/service-capacity'
@@ -20,6 +20,9 @@ import { issue } from '@/jobs/problem'
 import { selectedPoints, readyPoints, stops, type Confirmed, type Draft, type InterviewFocus } from './models'
 import type { SessionState } from './session'
 import { PointEditor } from './point-editor'
+import { publishCutoff } from './draft-summary'
+import { deadlineAlarm, pastDeadline } from './map-suggestions'
+import { fault } from './submit'
 
 export function fieldName(field: InterviewFocus['field'], t: Translator) {
   switch (field) {
@@ -50,7 +53,7 @@ function Detail({label,children,art}: {label:string;children:ReactNode;art?:Subj
 }
 
 export function DraftReview({ assist, draft:d, session, photos, onBack, change }: {
-  assist:boolean; draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: () => void
+  assist:boolean; draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: (focus?:InterviewFocus) => void
 }) {
   const { language,t } = useLocale()
   const a = d.facts
@@ -61,6 +64,14 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const sameAsTitle = (value?:string|null) => !work && !!a.title && value?.trim().toLowerCase() === a.title.trim().toLowerCase()
   const [index,edit] = useState<number>()
   const [localPins, remember] = useState<(Confirmed|null)[] | null>(null)
+  const cutoff = publishCutoff(d)
+  const [,redraw] = useState(0)
+  useEffect(() => {
+    if (cutoff===undefined || pastDeadline(cutoff)) return
+    const alarm=deadlineAlarm(cutoff,()=>redraw(value=>value+1))
+    const sub=AppState.addEventListener('change',state=>{if (state==='active') alarm.check()})
+    return ()=>{sub.remove();alarm.stop()}
+  },[cutoff])
   const anchors = stops(d)
   const points = localPins ?? selectedPoints(d)
   const dirty = anchors.length > 0 && (localPins != null || d.points.length !== anchors.length)
@@ -89,31 +100,44 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   })
   const confirmPoints = dirty && !matched
   const activating = work && missing < 0 && !confirmPoints
-  const blocked = disabled || held || (activating && !capacityConfirmed(a.services))
+  const serverExpired = fault(session.issue) && session.issue.code==='TIME_EXPIRED'
+  const changeTime = !work && missing < 0 && !confirmPoints && !session.pending && (serverExpired || pastDeadline(cutoff))
+  const blocked = disabled || (held && !changeTime) || (activating && !capacityConfirmed(a.services))
   const done = () => {
     if (blocked) return
     if (missing >= 0) edit(missing)
     else if (confirmPoints) void session.mutate('drafts.points',{points})
     else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true})
+    else if (changeTime || pastDeadline(cutoff)) change({field:'time'})
     else void session.mutate('tasks.publish')
   }
   const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject) =>
     <Detail label={fieldName(field,t)} art={art}>{value}</Detail>
+  const editTime = (field:'time'|'duration',value:string) => {
+    const action = field==='time' ? t('Izmenite termin') : t('Izmenite trajanje')
+    return <Touch quiet accessibilityLabel={action+', '+value} testID={'edit-draft-'+field}
+      disabled={disabled || confirmPoints} style={s.editTime} onPress={()=>change({field})}>
+      <View style={{flex:1}}>{row(field,value,field==='time'?'calendar':'clock')}</View>
+      <PencilSimpleIcon size={19} color={color.green}/>
+    </Touch>
+  }
   const label = missing >= 0 ? work ? t('Odaberite područje') : t('Odredite mesto na mapi') :
-    confirmPoints ? t('Potvrdite mesto') : work ? t('Sačuvajte i aktivirajte profil') : t('Objavi zadatak')
+    confirmPoints ? t('Potvrdite mesto') : work ? t('Sačuvajte i aktivirajte profil') :
+      changeTime ? t('Izmenite termin') : t('Objavi zadatak')
   return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
     end={<IconButton plain testID="edit-draft" disabled={disabled} label={t('Izmenite kroz razgovor')}
-      icon={PencilSimpleIcon} size={21} ink={color.green} onPress={change}/>}
+      icon={PencilSimpleIcon} size={21} ink={color.green} onPress={()=>change()}/>}
     onBack={onBack} style={{gap:8,paddingTop:6}} footer={<>
-      {held && !disabled && <T tone="small" ink={color.amber} accessibilityLiveRegion="polite">
+      {held && !disabled && !changeTime && <T tone="small" ink={color.amber} accessibilityLiveRegion="polite">
         {refused ? t('Uklonite fotografiju koja nije odobrena.') : t('Dovršite proveru fotografija.')}
       </T>}
       {activating && <CapacityDeclaration services={a.services}/>}
+      {changeTime && !session.issue && <Notice kind="warning" text={t('Izabrano vreme je prošlo. Unesite novi termin.')} />}
       <Notice text={issue(session.issue,t,language)} />
       {session.pending && (session.issue || session.unreceived) ? <Button onPress={() => void session.retry()}
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
-          testID={missing>=0 ? 'choose-location' : 'accept-draft'} />}
+          testID={missing>=0 ? 'choose-location' : changeTime ? 'correct-draft-time' : 'accept-draft'} />}
     </>}>
     {!work && <>
       <T tone="title">{a.title}</T>
@@ -150,9 +174,9 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         currency:market.currency,basis:a.priceMode==='MY_PRICE'? a.priceBasis ?? null : null }}
         offersLabel={t('Tražite ponude')}/>)}
       {row('people',countText('person',a.people ?? 1,language),'people')}
-      {a.schedule && row('time',scheduleLabel({timeKind:a.schedule.kind,startsAt:a.schedule.startsAt ?? null,
-        endsAt:a.schedule.endsAt ?? null,zone:market.timeZone,durationMinutes:a.durationMinutes ?? null},language,t),'calendar')}
-      {!!a.durationMinutes && row('duration',minutesLabel(a.durationMinutes),'clock')}
+      {a.schedule && editTime('time',scheduleLabel({timeKind:a.schedule.kind,startsAt:a.schedule.startsAt ?? null,
+        endsAt:a.schedule.endsAt ?? null,zone:market.timeZone,durationMinutes:a.durationMinutes ?? null},language,t))}
+      {!!a.durationMinutes && editTime('duration',minutesLabel(a.durationMinutes))}
     </>}
     {anchors.length>0 && <>
       <Rule />
@@ -188,5 +212,6 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
 const s = StyleSheet.create({
   body:{lineHeight:25,marginBottom:4},
   detail:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:5,minHeight:49},
+  editTime:{flexDirection:'row',alignItems:'center',gap:10},
   map:{ height:193,borderRadius:21,overflow:'hidden',backgroundColor:color.wash },
 })
