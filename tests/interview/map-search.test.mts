@@ -58,6 +58,30 @@ for (const outcome of ['several','missing'] as const) {
   })
 }
 
+test('a district and city are one location while two real stops can share a town',async()=>{
+  const city='Novi Sad'
+  const first=await runInterview({...input,text:'Potrebna pomoć u centru grada.'},async()=>envelope({
+    ...decision,places:[{city,area:'Detelinara'}],missing:['pin'],lookup:[],
+  }))
+  assert.deepEqual(first.facts.locations,['Detelinara, Novi Sad'])
+  const pin=startingPin(first.facts.locations![0]!,'RS',false,null)
+  assert.ok(pin?.district)
+  assert.equal(pin?.provided,false)
+  const next=await runInterview({...input,requestId:'b',facts:first.facts},async()=>envelope({
+    ...decision,places:[{city},{city}],lookup:[],
+  }))
+  assert.deepEqual(next.facts.locations,[city,city])
+  const other=await runInterview(input,async()=>envelope({
+    ...decision,places:[{city,area:city}],lookup:[],
+  }))
+  assert.deepEqual(other.facts.locations,[city])
+  for(const place of [{city,area:'Ulica Izmišljena 17'},{city,street},{city:17}]) {
+    await assert.rejects(runInterview(input,async()=>envelope({
+      ...decision,places:[place],lookup:[],
+    })),/INVALID_MODEL_RESPONSE/)
+  }
+})
+
 test('a confirmation never takes the place of a missing, ambiguous or unavailable stop',async()=>{
   for (const outcome of ['missing','several','unavailable'] as const) {
     const second={...stop,stop:2,phrase:'Drugi trg',ifSeveral:'Da li je to Drugi trg?'}

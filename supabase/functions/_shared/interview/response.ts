@@ -77,6 +77,17 @@ function manualStops(input: InterviewInput, facts: InterviewFacts, patch: Record
     (selected===undefined || selected===i) ? [i+1] : [])
 }
 
+// A task has one entry per stop. City and district travel together in
+// the existing draft label. Never collapse two visits to the same town.
+function stopLabel(value:unknown) {
+  if (typeof value==='string') return cleanPlace(value)
+  fields(value,['city','area'])
+  const city=cleanPlace(value.city)
+  if (value.area==null || value.area==='') return city
+  const area=cleanPlace(value.area)
+  return key(area)===key(city) ? city : cleanPlace(area+', '+city)
+}
+
 function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>, clear: string[]) {
   for (const field of clear) {
     if (field === 'places') delete facts.locations
@@ -89,7 +100,7 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   }
   if ('places' in patch) {
     check(Array.isArray(patch.places) && patch.places.length <= 12)
-    if (patch.places.length) facts.locations = patch.places.map(cleanPlace)
+    if (patch.places.length) facts.locations = patch.places.map(stopLabel)
     else if (facts.services.some(s=>s.modes.includes('REMOTE'))) delete facts.locations
   }
   const remote = facts.services.some(s => s.modes.includes('REMOTE'))
