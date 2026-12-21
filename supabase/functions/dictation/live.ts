@@ -12,13 +12,17 @@ const locales: Record<Language,string> = {
 }
 // Public terms only. No user history, location or account data. Recognition
 // stays with Gemini, including words that sound like the terms below.
-const workVocabulary = [
+const serbianVocabulary = [
   'USKOČI', 'radni profil', 'moler', 'molerski radovi', 'gletovanje', 'krečenje', 'krečim',
   'keramičar', 'vodoinstalater', 'električar', 'tapetar', 'bravar', 'automehaničar',
   'stolar', 'majstor', 'parketar', 'klima uređaj', 'gipsarski radovi', 'zidar',
   'utovar', 'istovar', 'selidba', 'montaža', 'prevoz', 'dostava', 'računovođa',
   'čuvanje dece', 'šetanje pasa', 'održavanje', 'časovi', 'prevod', 'podučavanje',
-  'fotografisanje', 'kozmetičar', 'maser', 'negovateljica', 'krojačica',
+  'kozmetičar', 'maser', 'negovateljica', 'krojačica',
+  'Detelinara', 'Detelinari', 'Grbavica', 'Grbavici', 'Liman', 'Telep', 'Podbara', 'SPENS',
+  'Veternik', 'Veterniku', 'Petrovaradin', 'Dorćol', 'Voždovac', 'Zvezdara', 'Čukarica',
+  'Karaburma', 'Vračar', 'Mirijevo', 'Banjica', 'Pantelej', 'Palilula', 'Medijana',
+  'Bubanj', 'Aerodrom', 'Bresnica', 'Palić', 'Prozivka', 'Aleksinac', 'Višnjica',
 ]
 export type Meter = {
   promptTokenCount: number; candidatesTokenCount: number; thoughtsTokenCount: number; totalTokenCount: number
@@ -149,7 +153,7 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
       generationConfig:{responseModalities:['TEXT'],candidateCount:1,maxOutputTokens:4096},
       realtimeInputConfig:{automaticActivityDetection:{disabled:true},activityHandling:'NO_INTERRUPTION'},
       inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM',
-        ...(language==='sr-Latn' || language==='sr-Cyrl' ? {customVocabulary:workVocabulary} : {})},
+        ...(language==='sr-Latn' || language==='sr-Cyrl' ? {customVocabulary:serbianVocabulary} : {})},
     }
     if (!send(provider,{setup})) end('SERVICE')
   }

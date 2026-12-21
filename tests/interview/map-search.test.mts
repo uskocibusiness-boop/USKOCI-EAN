@@ -188,6 +188,55 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
   assert.equal(context.lastQuestionAfterMap,ask)
 })
 
+test('a manual replacement in the same city discards the whole stale lookup when no other stop needs it',async()=>{
+  const first=await runInterview(input,async()=>envelope(decision),undefined,async()=>unique)
+  const ask='Kada Vam odgovara?'
+  let calls=0
+  for (const locationAllowed of [false,true]) {
+    const updated=await runInterview({...input,facts:first.facts,text:'Označiću drugo mesto u istom gradu.',
+      requestId:'move',locationAllowed},async body=>{
+      assert.ok(!JSON.stringify(body).includes(street))
+      // An ungrounded old phrase must not count as a fresh lookup either.
+      return envelope({...decision,lookup:locationAllowed?[stop]:[],changedStops:[1],missing:['pin'],afterMap:ask})
+    },undefined,async()=>{calls++;return unique})
+    assert.equal(updated.facts.mapRequest,undefined)
+    assert.deepEqual(updated.facts.locationChange,{turnId:'move',stops:[1]})
+    assert.deepEqual(updated.facts.afterMap,{turnId:'move',reply:ask})
+    assert.deepEqual(updated.facts.locations,['Novi Sad'])
+    assert.ok(!JSON.stringify(updated).includes(street))
+  }
+  assert.equal(calls,0)
+  assert.deepEqual(first.facts.mapRequest?.suggestions?.[0],unique)
+})
+
+test('two stops in one city keep the original proof envelope only for an unchanged search, without a new lookup',async()=>{
+  const places=['Novi Sad','Novi Sad']
+  const destination={...stop,stop:2,phrase:'Bulevar Tih 12'}
+  const text=street+', '+destination.phrase
+  let searches=0
+  const change=async (facts:InterviewFacts,changedStops:number[])=>runInterview({
+    ...input,facts,requestId:'manual',text:'Odredište ću označiti na mapi.',
+  },async body=>{
+    assert.doesNotMatch(JSON.stringify(body),/Izmišljena|Bulevar Tih|resolutionId|privateLabel/)
+    return envelope({...decision,places,lookup:[],changedStops,missing:['pin']})
+  },undefined,async()=>{searches++;return unique})
+  const both=await runInterview({...input,text},async()=>envelope({...decision,places,lookup:[stop,destination]}),
+    undefined,async query=>query.startsWith(street)?unique:'several')
+  const original=both.facts.mapRequest!
+  original.expiresAt=Date.parse(input.now)+120_000
+  const second=await change(both.facts,[2])
+  assert.deepEqual(second.facts.locationChange,{turnId:'manual',stops:[2]})
+  // A partial edit of that old object in Edge would look like a new lookup
+  // to SQL. Contract 74 verifies per-stop removal and the original expiry.
+  assert.deepEqual(second.facts.mapRequest,original)
+  assert.equal((await change(both.facts,[1,2])).facts.mapRequest,undefined)
+  const one=await runInterview({...input,text},async()=>envelope({...decision,places,lookup:[destination]}),
+    undefined,async()=> 'several')
+  assert.deepEqual(one.facts.mapRequest?.queries,[null,'Bulevar Tih 12, Novi Sad'])
+  assert.equal((await change(one.facts,[2])).facts.mapRequest,undefined)
+  assert.equal(searches,0)
+})
+
 test('the map confirmation takes precedence over stale chat history and never leaks a street', async () => {
   const reply='Proverite označeno mesto.'
   const first=await runInterview(input,async()=>envelope({...decision,reply,afterMap:normal,missing:['address','details']}),

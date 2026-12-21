@@ -85,6 +85,13 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     }
     const mapRequest = clear.includes('places') ? undefined : newMapRequest(input,facts,patch.lookup)
     if (mapRequest) facts.mapRequest = mapRequest
+    else if (facts.locationChange && facts.mapRequest) {
+      // Drop an obsolete private search even when the new pin is in the same city.
+      // If another stop still needs its proof, pass the original request intact:
+      // track_route_changes removes just the changed slots without renewing expiry.
+      const {stops} = facts.locationChange
+      if (facts.mapRequest.queries.every((query,i) => !query || stops.includes(i+1))) delete facts.mapRequest
+    }
   }
   if ('title' in patch) facts.title = publicField(patch.title,160)
   if ('description' in patch) facts.description = publicField(patch.description,4000)
