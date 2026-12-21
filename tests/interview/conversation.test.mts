@@ -111,13 +111,22 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.equal(detail.facts.priceMode,'OFFERS')
   }
   const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
-  for (const key of ['time','payment','duration']) {
+  for (const key of ['time','duration']) {
     assert.ok(schema.required.includes(key))
     assert.deepEqual(schema.properties[key].type,['object','null'])
   }
   assert.equal(schema.properties.services.maxItems,1)
   assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
-  for (const prop of ['time','payment','duration']) assert.ok(!('quote' in schema.properties[prop].properties))
+  for (const prop of ['time','duration']) assert.ok(!('quote' in schema.properties[prop].properties))
+  assert.ok(schema.required.includes('payment'))
+  const [unchanged,offers,price]=schema.properties.payment.anyOf
+  assert.equal(unchanged.type,'null')
+  assert.deepEqual(offers.properties.mode.enum,['OFFERS'])
+  assert.deepEqual(Object.keys(offers.properties),['mode'])
+  assert.equal(offers.additionalProperties,false)
+  assert.deepEqual(price.properties.mode.enum,['MY_PRICE'])
+  assert.equal(price.properties.minor.minimum,1)
+  assert.ok(!('quote' in price.properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
   assert.ok(work.required.includes('places'))
   assert.deepEqual(work.properties.places.items,{type:'string'})
