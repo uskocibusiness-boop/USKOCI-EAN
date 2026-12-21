@@ -3,6 +3,7 @@ import test from 'node:test'
 import {runInterview, type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import type {SearchMap} from '../../supabase/functions/_shared/interview/map-search.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {InvalidModelResponse} from '../../supabase/functions/_shared/interview/services.ts'
 import {base,contextOf,envelope,task} from './dialogue.mts'
 
 const samples=[
@@ -23,8 +24,19 @@ function first(phrase:string) {
     stops:[{city:null,lookup:{...outcomes,phrase,ifSeveral:reply,ifMissing:cityQuestion}}]}}
 }
 function begin(text:string):InterviewInput {return {...base,text,requestId:'a',locationAllowed:true}}
-function next(city:string,action='RESUME',lookup:unknown=outcomes) {
+function next(city:string) {
+  return {...decision,map:{action:'RESUME',city,...outcomes,afterMap}}
+}
+function fresh(city:string,action:string,lookup:unknown) {
   return {...decision,map:{action,afterMap,stops:[stop(city,lookup)]}}
+}
+function invalid(section:string) {
+  return (error:unknown)=>{
+    assert.ok(error instanceof InvalidModelResponse)
+    assert.equal(error.message,'INVALID_MODEL_RESPONSE')
+    assert.deepEqual(JSON.parse(JSON.stringify(error)),{section})
+    return true
+  }
 }
 function allowed(input:InterviewInput) {
   const {request}=modelRequest(input)
@@ -36,6 +48,23 @@ async function continuing():Promise<InterviewInput> {
   const a=await runInterview(input,()=>Promise.resolve(envelope(first(phrase))))
   return {...input,facts:a.facts,text:city,requestId:'b',history:[{role:'user',text},{role:'assistant',text:a.reply}]}
 }
+
+test('the offered RESUME schema accepts exactly one flat city, Gemini outcomes and continuation',async()=>{
+  const input=await continuing()
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  assert.equal(JSON.stringify(schema).includes('"extend"'),false)
+  const fields=schema.properties as {map:{anyOf:{
+    properties?:{action?:{enum:string[]}},additionalProperties?:boolean,required?:string[]
+  }[]}}
+  const choices=fields.map.anyOf.filter(s=>s.properties?.action?.enum.includes('RESUME'))
+  assert.equal(choices.length,1)
+  const branch=choices[0]!
+  assert.deepEqual(branch.properties?.action?.enum,['RESUME'])
+  assert.equal(branch.additionalProperties,false)
+  const keys=Object.keys(next(input.text).map).sort()
+  assert.deepEqual(Object.keys(branch.properties!).sort(),keys)
+  assert.deepEqual(branch.required?.slice().sort(),keys)
+})
 
 test('the private first address gets one Gemini town question and only an explicit RESUME may look it up later',async()=>{
   for(const [text,phrase,city,source=phrase] of samples) {
@@ -79,6 +108,25 @@ test('the private first address gets one Gemini town question and only an explic
   }
 })
 
+test('a resumed search uses exactly the corresponding Gemini outcome and does not reuse its private span',async()=>{
+  const input=await continuing()
+  const answer=next(input.text)
+  for(const outcome of ['missing','several','unavailable'] as const){
+    const queries:string[]=[]
+    const result=await runInterview(input,()=>Promise.resolve(envelope(answer)),undefined,query=>{
+      queries.push(query)
+      return Promise.resolve(outcome)
+    })
+    assert.deepEqual(queries,['bulevar oslobođenja 81, Novi Sad'])
+    assert.equal(result.reply,outcomes[({missing:'ifMissing',several:'ifSeveral',unavailable:'ifUnavailable'} as const)[outcome]])
+    assert.deepEqual(result.facts.mapRequest?.suggestions,[outcome])
+    assert.equal(result.facts.pendingStreet,undefined)
+    const other={...input,facts:result.facts,requestId:'c'}
+    assert.equal(allowed(other),false)
+    await assert.rejects(runInterview(other,()=>Promise.resolve(envelope(answer))),invalid('resumeContext'))
+  }
+})
+
 test('only the strict one-stop SEARCH with a null town may use the Gemini town alternative',async()=>{
   const [text,phrase]=samples[0]
   const input=begin(text)
@@ -111,22 +159,31 @@ test('the pending route is bound to one authorized stop, its history, expiry and
   ]){
     const invalid={...input,...changed}
     assert.equal(allowed(invalid),false)
-    await assert.rejects(run(invalid,next(city)),/INVALID_MODEL_RESPONSE/)
+    await assert.rejects(run(invalid,next(city)),{message:'INVALID_MODEL_RESPONSE',section:'resumeContext'})
   }
   const resume=next(city)
-  for(const stops of [[stop(city),stop('Beograd')],[stop('')],[stop(city,null)],
-    [stop(city,{...outcomes,phrase:'Druga 83'})],[stop(city,{...outcomes,extend:false})],
-    [stop(city,{...outcomes,ifMissing:undefined})],[{...stop(city),neighborhood:'Liman'}]]) {
-    await assert.rejects(run(input,{...resume,map:{...resume.map,stops}}),/INVALID_MODEL_RESPONSE/)
+  for(const change of [{changedStops:[2]},{intent:'OFFER'},{clear:['places']}]) {
+    await assert.rejects(run(input,{...resume,...change}),invalid('resumeContext'))
   }
-  await assert.rejects(run(input,{...resume,changedStops:[2]}),/INVALID_MODEL_RESPONSE/)
+  for(const value of ['',null,0,undefined])
+    await assert.rejects(run(input,{...resume,map:{...resume.map,city:value}}),invalid('resumeCity'))
+  for(const change of [{stops:[stop(city),stop('Beograd')]},{stops:[stop(city)]},{lookup:null},
+    {phrase:'Druga 83'},{extend:false},{neighborhood:'Liman'},{afterMap:undefined},
+    ...Object.keys(outcomes).map(k=>({[k]:undefined}))]) {
+    await assert.rejects(run(input,{...resume,map:{...resume.map,...change}}),invalid('resumeLookup'))
+  }
+  // The earlier nested format must not authorize reusing an address.
+  await assert.rejects(run(input,fresh(city,'RESUME',outcomes)),invalid('resumeLookup'))
+  await assert.rejects(run(input,{...resume,lookup:[{stop:1,extend:true,phrase:''}]}),invalid('resumeLookup'))
+  await assert.rejects(run(input,fresh(city,'INVALID',outcomes)),invalid('mapAction'))
+  await assert.rejects(run(input,{...decision,map:{action:'SEARCH',stops:42}}),invalid('mapStops'))
   for(const action of ['DETAIL','PICK','SEARCH']){
-    const ignored=await run(input,next(city,action,{...outcomes,phrase:'',extend:true}))
+    const ignored=await run(input,fresh(city,action,{...outcomes,phrase:'',extend:true}))
     assert.equal(ignored.facts.mapRequest,undefined)
     assert.equal(ignored.facts.pendingStreet,undefined)
   }
   assert.equal(queries.length,0)
-  const changed=await run({...input,text:'Druga 83, Novi Sad'},next(city,'SEARCH',{...outcomes,phrase:'Druga 83'}))
+  const changed=await run({...input,text:'Druga 83, Novi Sad'},fresh(city,'SEARCH',{...outcomes,phrase:'Druga 83'}))
   assert.equal(changed.reply,outcomes.ifMissing)
   assert.deepEqual(queries,['Druga 83, Novi Sad'])
 })

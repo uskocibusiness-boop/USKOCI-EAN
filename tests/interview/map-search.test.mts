@@ -39,15 +39,21 @@ test('one private search and one model call, never projected as a public or conf
 
 for (const outcome of ['several','missing'] as const) {
   test(outcome+' uses only Gemini wording and a literal supplement from the next turn', async () => {
-    const result = await runInterview(input,async ()=>envelope(decision),undefined,async ()=>outcome)
+    const result = await runInterview(input,()=>Promise.resolve(envelope(decision)),undefined,()=>Promise.resolve(outcome))
     assert.equal(result.reply, outcome==='several'?stop.ifSeveral:normal)
     assert.deepEqual(result.missing,['address'])
-    let queries:string[]=[]
-    const extend = async (text:string,phrase:string,facts:InterviewFacts) =>
-      runInterview({...input,facts,text,requestId:'c'},async body=>{
+    const queries:string[]=[]
+    const extend = (text:string,phrase:string,facts:InterviewFacts) =>
+      runInterview({...input,facts,text,requestId:'c'},body=>{
         assert.ok(!JSON.stringify(contextOf(body)).includes(street))
-        return envelope({...decision,lookup:[{...stop,phrase,extend:true}]})
-      },undefined,async q=>{queries.push(q);return unique})
+        const schema=JSON.stringify(body.generationConfig.responseJsonSchema)
+        assert.equal(schema.includes('"extend"'),!!facts.mapRequest)
+        assert.equal(schema.includes('"RESUME"'),false)
+        const lookup={phrase,extend:true,ifOnMap:stop.ifOnMap,ifSeveral:stop.ifSeveral,
+          ifMissing:normal,ifUnavailable:'Označite mesto na mapi.'}
+        return Promise.resolve(envelope({status:'ASK',intent:'REQUEST',reply:normal,
+          map:{action:'SEARCH',stops:[{city:'Novi Sad',lookup}],afterMap:{step:'ASK',question:'Kada je potrebno?'}}}))
+      },undefined,q=>{queries.push(q);return Promise.resolve(unique)})
     await extend('Broj 17','7',result.facts)
     await extend('Broj 17','81',result.facts)
     await extend('Broj 17','17',{...result.facts,mapRequest:undefined})
@@ -249,7 +255,7 @@ test('an oversized Cyrillic history sheds only oldest exchanges before a single 
 })
 
 test('when a street precedes its city, only Gemini can continue the authorized search on the next turn',async()=>{
-  const first=await runInterview(input,async ()=>envelope({...decision,places:[],missing:['address'],reply:'U kom gradu?'}))
+  const first=await runInterview(input,()=>Promise.resolve(envelope({...decision,places:[],missing:['address'],reply:'U kom gradu?'})))
   assert.equal(first.facts.pendingStreet?.stop,1)
   assert.equal(first.facts.mapRequest,undefined)
   assert.ok(!JSON.stringify(first.facts).includes(street))
@@ -257,20 +263,24 @@ test('when a street precedes its city, only Gemini can continue the authorized s
     {role:'user' as const,text:street},{role:'assistant' as const,text:first.reply}]}
   const look={...stop,extend:true,phrase:''}
   const calls:string[]=[]
-  const find=async(q:string)=>{calls.push(q);return unique}
-  const ready=await runInterview(next,async req=>{
+  const find=(q:string)=>{calls.push(q);return Promise.resolve(unique)}
+  const continued={status:'ASK',intent:'REQUEST',reply:normal,map:{action:'RESUME',city:'Novi Sad',
+    ifOnMap:stop.ifOnMap,ifSeveral:stop.ifSeveral,ifMissing:normal,ifUnavailable:'Označite mesto na mapi.',
+    afterMap:{step:'ASK',question:'Kada je potrebno?'}}}
+  const ready=await runInterview(next,req=>{
     assert.equal(contextOf(req).pendingStreetStop,1)
     assert.ok(!JSON.stringify(req).includes(street))
-    return envelope({...decision,lookup:[look]})
+    return Promise.resolve(envelope(continued))
   },undefined,find)
   assert.equal(ready.facts.pendingStreet,undefined)
   assert.deepEqual(calls,[street.toLowerCase()+', Novi Sad'])
   for(const variant of [{locationAllowed:false},{now:'2026-12-20T12:16:00Z'},{history:[]}]) {
-    const ignored=await runInterview({...next,...variant},async ()=>envelope({...decision,lookup:[look]}),undefined,find)
-    assert.equal(ignored.facts.mapRequest,undefined)
-    assert.equal(ignored.facts.pendingStreet,undefined)
+    await assert.rejects(runInterview({...next,...variant},()=>Promise.resolve(envelope(continued)),undefined,find),
+      {message:'INVALID_MODEL_RESPONSE',section:'resumeContext'})
   }
-  await runInterview(next,async()=>envelope({...decision,lookup:[]}),undefined,find)
+  await assert.rejects(runInterview(next,()=>Promise.resolve(envelope({...decision,lookup:[look]})),undefined,find),
+    {message:'INVALID_MODEL_RESPONSE',section:'resumeLookup'})
+  await runInterview(next,()=>Promise.resolve(envelope({...decision,lookup:[]})),undefined,find)
   assert.equal(calls.length,1)
 })
 

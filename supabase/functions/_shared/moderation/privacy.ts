@@ -100,7 +100,10 @@ const coordinates = /(?:^|\s)[+-]?\d{1,2}\.\d{4,}\s*[,;/ ]\s*[+-]?\d{1,3}\.\d{4,
 // Only disambiguate words whose endings resemble a street name. Explicit
 // street markers, door numbers, coordinates and contacts use the original.
 const countUnit = String.raw`[1-9]\d{0,3}\s+(?:kutij[aeu]|paket[ae]?|komad[ae]?|osob[aeu]|radnika?)\b`
-const measuredLabel = new RegExp(String.raw`\b(?:gresk[aeiu](?=\s+[1-5]\d{2}(?:\s|[.,;:!?](?:\s|$)|$))|broj spratova(?=\s+[1-9]\d?[.!?]?$)|kolicina(?=\s+${countUnit})|visina(?=\s+[1-9]\d{0,2}\s+(?:metar|metra|metara)\b)|na osnovu(?=\s+${duration}))\b`,'g')
+// Closing quotes and parentheses are common in a quoted error message.
+// A digit, letter, slash or hyphen continuing the number is not punctuation.
+const technicalLabel = String.raw`gresk[aeiu](?=\s+(?:(?:br\.?|broj)\s+)?[1-5]\d{2}[.,;:!?)\]}"'“”’»›]{0,6}(?:\s|$))`
+const measuredLabel = new RegExp(String.raw`\b(?:${technicalLabel}|broj spratova(?=\s+[1-9]\d?[.!?]?$)|kolicina(?=\s+${countUnit})|visina(?=\s+[1-9]\d{0,2}\s+(?:metar|metra|metara)\b)|na osnovu(?=\s+${duration}))\b`,'g')
 
 const privateAccess = /\b(?:sifr\w*|lozink\w*|kod za (?:ulaz\w*|interfon\w*|vrat\w*|lift\w*)|broj (?:ulaza|stana)|koji (?:je )?ulaz|ime na (?:interfon\w*|vrat\w*)|entry code|door code)\b/
 const contactQuestion = /\b(?:koji (?:je )?(?:vas )?(?:kontakt|telefon|broj telefona)|(?:ostavite|navedite|posaljite) (?:mi )?(?:vas )?(?:kontakt|telefon|broj telefona))\b/

@@ -7,7 +7,7 @@ import { pendingStreet } from './map-request.ts'
 import { resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
 import { decodeTurn } from './response.ts'
-import { fields, storedService } from './services.ts'
+import { fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -29,39 +29,49 @@ const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
 // A map and the next conversational step are one decision from Gemini.
 // Unpack it here so the draft and the client keep the same wire format.
 function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
-  if (input.role!=='NEED' || !('map' in payload)) return payload
+  if (input.role!=='NEED') return payload
+  // An empty extension is internal to RESUME. Never accept it directly
+  // from the model in place of an explicit, authorized continuation.
+  if (input.facts?.pendingStreet && Array.isArray(payload.lookup))
+    check(!payload.lookup.some(h=>isPlain(h) && h.extend===true && h.phrase===''),'resumeLookup')
+  if (!('map' in payload)) return payload
   const {map,...turn}=payload
   if (map===null) return turn
-  fields(map,['action','stops','afterMap'])
+  check(isPlain(map),'mapAction')
   const action=map.action
-  const resume=action==='RESUME'
-  if (action!==undefined && action!=='DETAIL' && action!=='SEARCH' && action!=='PICK' && !resume)
-    throw Error('INVALID_MODEL_RESPONSE')
-  if (!Array.isArray(map.stops) || map.stops.length>12) throw Error('INVALID_MODEL_RESPONSE')
-  // Only a model decision for the same single pending stop may re-use the
-  // previous authorized span. A new search must supply its own phrase.
-  if (resume && (pendingStreet(input)?.stop!==1 || map.stops.length!==1 || turn.intent!=='REQUEST' ||
-      (Array.isArray(turn.changedStops) && turn.changedStops.some(n=>n!==1))))
-    throw Error('INVALID_MODEL_RESPONSE')
+  if (action==='RESUME') {
+    // The model sees only the pending stop number. It neither repeats the
+    // private span nor gets to choose a different stop, phrase or lookup.
+    check(pendingStreet(input)?.stop===1 && turn.intent==='REQUEST' &&
+      (turn.changedStops===undefined || (Array.isArray(turn.changedStops) && turn.changedStops.every(n=>n===1))) &&
+      !(Array.isArray(turn.clear) && turn.clear.includes('places')),'resumeContext')
+    check(Object.keys(map).every(k=>['action','city','afterMap',...outcomes].includes(k)) &&
+      !('places' in turn || 'lookup' in turn || 'afterMap' in turn),'resumeLookup')
+    check(clean(map.city,120),'resumeCity')
+    check(outcomes.every(k=>clean(map[k],600)) && isPlain(map.afterMap) &&
+      (map.afterMap.step==='READY' || (map.afterMap.step==='ASK' && clean(map.afterMap.question,600))),'resumeLookup')
+    const {city,afterMap,ifOnMap,ifSeveral,ifMissing,ifUnavailable}=map
+    return {...turn,places:[{city}],afterMap,lookup:[
+      {stop:1,phrase:'',extend:true,ifOnMap,ifSeveral,ifMissing,ifUnavailable},
+    ]}
+  }
+  fields(map,['action','stops','afterMap'])
+  check(action===undefined || action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
+  check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
   const places:{city:string;area?:unknown}[]=[]
   for (const [index,stop] of map.stops.entries()) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
     // never change that address or be appended to its search twice.
-    const search=action==null || action==='SEARCH' || resume
-    if (search && (resume || stop.lookup!=null)) {
+    const search=action==null || action==='SEARCH'
+    if (search && stop.lookup!=null) {
       const hint=stop.lookup
       fields(hint,['phrase','extend',...outcomes])
-      if (resume) {
-        if (!clean(stop.city,120) || (stop.neighborhood!=null && stop.neighborhood!=='') ||
-            (hint.phrase!==undefined && hint.phrase!=='') || (hint.extend!==undefined && hint.extend!==true) ||
-            !outcomes.every(key=>clean(hint[key],600))) throw Error('INVALID_MODEL_RESPONSE')
-        lookup.push({...hint,stop:1,phrase:'',extend:true})
-      } else if (hint.phrase!=='' || hint.extend!==true) lookup.push({...hint,stop:index+1})
+      if (hint.phrase!=='' || hint.extend!==true) lookup.push({...hint,stop:index+1})
     }
     if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) continue
-    if (typeof stop.city!=='string') throw Error('INVALID_MODEL_RESPONSE')
+    check(typeof stop.city==='string','mapStops')
     places.push({city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
   }
   // Do not shift numbered stops when one town on a route is still unknown.
