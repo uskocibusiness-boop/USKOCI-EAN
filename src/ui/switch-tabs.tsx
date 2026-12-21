@@ -26,7 +26,7 @@ export function SwitchTabs({ first,second,active,change,prefix }: {
       const selected = active === (i===0)
       return <Touch key={i} quiet testID={prefix+(i===0?'-current':'-previous')} accessibilityRole="tab"
         accessibilityState={{selected}} onPress={() => { if (!selected) change(i===0) }} style={s.tab}>
-        <T tone="action" maxFontSizeMultiplier={Math.max(1.4,screen / 200)}
+        <T tone="action" maxFontSizeMultiplier={Math.max(1.3,screen / 230)}
           ink={selected?color.green:color.secondary} style={s.text}>{label}</T>
       </Touch>
     })}
@@ -35,7 +35,7 @@ export function SwitchTabs({ first,second,active,change,prefix }: {
 }
 const s=StyleSheet.create({
   line:{flexDirection:'row',borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  tab:{flex:1,minHeight:49,alignItems:'center',justifyContent:'center',paddingHorizontal:6,paddingVertical:10},
+  tab:{flex:1,minHeight:49,alignItems:'center',justifyContent:'center',paddingHorizontal:2,paddingVertical:10},
   text:{textAlign:'center',flexShrink:1},
   marker:{position:'absolute',bottom:0,left:'7%',width:'36%',height:3,borderRadius:2,backgroundColor:color.green},
 })

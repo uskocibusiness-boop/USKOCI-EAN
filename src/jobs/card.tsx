@@ -91,6 +91,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
     t('manje od 1 km') : t('oko {n} km',{ n: Math.round(job.meters/1000) })
   const label = location ?? placeText(job,language,t)
   const date = time ?? scheduleLabel(job,language,t)
+  const { width } = useWindowDimensions()
   return <View style={{ gap: compact ? 5 : 9 }}>
     <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed && !compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />
@@ -100,7 +101,8 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
       </T>
     </Fact>
     <Fact art="calendar" small={compact}>
-      <T tone={compact ? 'detail' : 'body'} muted numberOfLines={compact ? 2 : undefined}>{date}</T>
+      <T tone={compact ? 'detail' : 'body'} maxFontSizeMultiplier={Math.max(1.7,width / 184)}
+        muted numberOfLines={compact ? 2 : undefined}>{date}</T>
       {extra}
     </Fact>
   </View>

@@ -42,8 +42,10 @@ type Action = {
 export function Button({ label, onPress, disabled, loading, variant = 'primary', testID, style, icon: Mark }: Action &
   { variant?: 'primary' | 'secondary' | 'destructive' | 'soft' }) {
   const ink = variant === 'secondary' ? color.ink : variant === 'soft' ? color.green : color.paper
+  const { width, fontScale } = useWindowDimensions()
   const backgroundColor = { primary: color.green, destructive: color.danger, secondary: color.paper, soft: color.tint }[variant]
-  return <Touch style={[s.button, variant === 'secondary' && card, { backgroundColor, borderRadius: 16 }, style]}
+  return <Touch style={[s.button, variant === 'secondary' && card, { backgroundColor, borderRadius: 16 },
+    width / fontScale < 200 && { paddingHorizontal: 9 }, style]}
     testID={testID} accessibilityLabel={label} accessibilityState={{ busy: loading }} onPress={onPress} disabled={disabled || loading}>
     {loading ? <ActivityIndicator color={ink} /> : Mark ? <Mark size={22} color={ink} /> : null}
     <T tone="action" ink={ink} style={s.centerText}>{label}</T>
@@ -117,11 +119,13 @@ export function Row({ label, detail, icon: Mark, art, danger, onPress, trailing,
 }) {
   const { width, fontScale } = useWindowDimensions()
   const style = [s.row, width / fontScale < 200 && { gap: 6 }]
+  const maxScale = Math.max(1.6, width / 190)
   const ink = danger ? color.danger : color.ink
   const inner = <>
     {art ? <Art name={art} size={32} /> : Mark ? <Mark color={ink} size={23} /> : null}
     <View style={{ flex: 1, gap: 3 }}>
-      <T ink={ink}>{label}</T>{detail ? <T tone="detail" muted>{detail}</T> : null}
+      <T ink={ink} maxFontSizeMultiplier={maxScale}>{label}</T>
+      {detail ? <T tone="detail" maxFontSizeMultiplier={maxScale} muted>{detail}</T> : null}
     </View>
     {trailing ?? (onPress && <CaretRightIcon size={19} color={color.secondary} />)}
   </>

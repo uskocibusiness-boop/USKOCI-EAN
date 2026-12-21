@@ -90,7 +90,7 @@ function OfferSummary({ work }: { work: WorkProfile }) {
       <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 46 : 54} flat/>
       <View style={s.copy}>
         <T tone="card">{account.profile.name}</T>
-        <T tone="detail" ink={color.green}>{t('Pogledajte javni profil')}</T>
+        <T tone="detail" maxFontSizeMultiplier={compact ? 1.7 : undefined} ink={color.green}>{t('Pogledajte javni profil')}</T>
       </View>
       <Art name="workProfile" size={39}/>
     </Touch>

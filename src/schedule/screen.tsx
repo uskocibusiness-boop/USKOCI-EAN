@@ -84,7 +84,7 @@ function Planner() {
       </View>
     </View>
     {marks.isError ? <Retry error={marks.error} reload={() => void marks.refetch()} />
-      : !!marks.data?.flexible && <Touch quiet style={s.flexible} testID="schedule-flexible"
+      : !!marks.data?.flexible && <Touch quiet style={[s.flexible, compact && {gap:6}]} testID="schedule-flexible"
         onPress={() => show('FLEXIBLE')} accessibilityLabel={t('Bez tačnog termina') + ', ' + marks.data.flexible}>
         <Art name="clock" size={28} />
         <T style={s.grow}>{t('Bez tačnog termina')}</T>

@@ -28,8 +28,9 @@ export function Header({ title, back, end, large }: {
   const t = useT()
   const { width, fontScale } = useWindowDimensions()
   const compact = !!title && width / fontScale < 290
-  const separate = !!title && !!back && !!end && (width - 122) / fontScale < 140
+  const separate = !!title && !!back && !!end && (width - 122) / fontScale < 160
   const heading = title ? <T tone={large ? 'title' : 'section'} accessibilityRole="header"
+    maxFontSizeMultiplier={separate ? undefined : Math.max(1.6, width / 190)}
     style={[separate ? s.below : s.fill, width / fontScale < 210 && s.smallTitle]}>{title}</T> : null
   return <>
     <View style={[s.header, compact && s.compact]}>
@@ -209,7 +210,8 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
             <View collapsable={false}>
               <View style={s.handle} />
               <View style={[s.header, width / fontScale < 240 && s.compact]}>
-                <T tone="section" style={[s.fill, width / fontScale < 210 && s.smallTitle]} accessibilityRole="header">{title}</T>
+                <T tone="section" style={[s.fill, width / fontScale < 210 && s.smallTitle]}
+                  maxFontSizeMultiplier={Math.max(1.6, width / 190)} accessibilityRole="header">{title}</T>
                 <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={() => request()} />
               </View>
             </View>

@@ -398,11 +398,11 @@ const styles = StyleSheet.create({
   column: { gap: 6, flexShrink: 1 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 9, flexWrap: 'wrap' },
   choose: {
-    flexDirection: 'row', minHeight: 54, alignItems: 'center', justifyContent: 'center',
+    flexDirection: 'row', flexWrap: 'wrap', minHeight: 54, alignItems: 'center', justifyContent: 'center',
     gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: color.tint, borderRadius: 16,
   },
   compact: { minHeight: 46, width: 46, paddingHorizontal: 0, borderRadius: 23 },
-  label: { flexShrink: 1 },
+  label: { maxWidth: '100%', flexShrink: 1, textAlign: 'center' },
   placeholder: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.danger },
 })

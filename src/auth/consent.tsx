@@ -142,12 +142,12 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, documen
       <Touch quiet style={s.option} disabled={fixed || locked}
         accessibilityLabel={t('Zemlja naloga') + ', ' + marketName(value.market,language)} onPress={() => pick('market')}>
         <GlobeHemisphereEastIcon size={19} color={color.secondary}/>
-        <T tone="detail" muted>{marketName(value.market,language)}</T>
+        <T tone="detail" style={{flexShrink:1}} muted>{marketName(value.market,language)}</T>
       </Touch>
       <Touch quiet style={s.option} disabled={locked}
         accessibilityLabel={t('Jezik aplikacije') + ', ' + languageNames[language]} onPress={() => pick('language')}>
         <TranslateIcon size={19} color={color.secondary}/>
-        <T tone="detail" muted>{languageNames[language]}</T>
+        <T tone="detail" style={{flexShrink:1}} muted>{languageNames[language]}</T>
       </Touch>
     </View>
     <LanguageSheet visible={picker === 'language'} onClose={() => pick(null)} onSelect={selectLanguage} />
@@ -211,5 +211,5 @@ const s = StyleSheet.create({
   document:{ minHeight:44,justifyContent:'center',maxWidth:'100%',paddingHorizontal:3 },
   underlined:{ textAlign:'center',textDecorationLine:'underline' },
   locale:{ flexDirection:'row',flexWrap:'wrap',columnGap:22,alignItems:'center' },
-  option:{ minHeight:44,alignItems:'center',flexDirection:'row',gap:6 },
+  option:{ maxWidth:'100%',minHeight:44,alignItems:'center',flexDirection:'row',gap:6 },
 })
