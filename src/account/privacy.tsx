@@ -122,8 +122,6 @@ export function BlockedScreen() {
 
 export function AboutScreen() {
   const t = useT()
-  const { account } = useAccount()
-  const market = account.markets.find(item => item.id === account.profile.market)
   const [url, setUrl] = useState<string>()
   function follow(link: string) {
     setUrl(undefined)
@@ -132,7 +130,7 @@ export function AboutScreen() {
   return <Screen title={t('O aplikaciji')} wash onBack={back} testID="about">
     <View style={s.logo}>
       <Logo width={155} />
-      <T muted tone="small">{market?.state === 'TRIAL' ? t('Lokalna proba') : t('Verzija')} · {Constants.expoConfig?.version}</T>
+      <T muted tone="small">{t('Verzija')} · {Constants.expoConfig?.version}</T>
     </View>
     <Documents />
     <Group>

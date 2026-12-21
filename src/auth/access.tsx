@@ -6,6 +6,7 @@ import { backend, build, recoveryClient } from '@/data/client'
 import { confirmationCode, confirmationTarget } from './confirmation'
 import { marketsForSignup } from '@/data/rpc'
 import { explain } from '@/data/errors'
+import { displayName } from '@/account/logic'
 import { useLocale } from '@/i18n'
 import { entryLayout } from '@/entry/layout'
 import { Button, Field, LinkButton, Notice, T } from '@/ui/controls'
@@ -204,8 +205,9 @@ export function Access() {
         if (result.error) throw result.error
         return
       }
-      const { name, adult, agreed } = registration
-      if (name.trim().length < 2 || /[0-9@:/<>{}#]/.test(name)) {
+      const { adult, agreed } = registration
+      const name = displayName(registration.name)
+      if (!name) {
         setError(t('Upišite ime od 2 do 60 znakova, bez brojeva i adrese.')); return
       }
       if (!adult || !agreed) { setError(t('Pročitajte uslove i potvrdite da ste punoletni.')); return }
@@ -220,7 +222,7 @@ export function Access() {
           t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.'))
         return
       }
-      await saveRegistration({ name: name.trim(), market:market.id, adult, agreed, email, language, at: Date.now(),
+      await saveRegistration({ name, market:market.id, adult, agreed, email, language, at: Date.now(),
         termsVersion:market.termsVersion, privacyVersion:market.privacyVersion, proof:registration.proof,
         previewKey:registration.previewKey })
       const result = await backend().auth.signUp({ email, password, options: { emailRedirectTo, data: { language } } })

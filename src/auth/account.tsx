@@ -12,6 +12,7 @@ import { useRead } from '@/data/requests'
 import { Button, LinkButton, Notice, T } from '@/ui/controls'
 import { Empty, Loading, Screen, useBack } from '@/ui/page'
 import { ClosureAction, ExportAction } from '@/account/rights-actions'
+import { displayName } from '@/account/logic'
 import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
 import { acceptance, clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
@@ -60,8 +61,14 @@ function Activation({ account, session, open }: {
 
   async function activate(details: typeof value, lang: typeof language) {
     if (pending.current) return
+    const name = account.profile?.name ?? displayName(details.name)
+    if (!name) {
+      wait(false)
+      setProblem(t('Upišite ime od 2 do 60 znakova, bez brojeva i adrese.'))
+      return
+    }
     const policy = account.markets.find(m => m.id === details.market)
-    const accepted = acceptance(details,lang,policy)
+    const accepted = acceptance({...details,name},lang,policy)
     if (!accepted || !policy) {
       wait(false)
       setProblem(t('Proverite važeće uslove i potvrdite da ste punoletni.'))
