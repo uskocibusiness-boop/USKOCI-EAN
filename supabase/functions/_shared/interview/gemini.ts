@@ -11,17 +11,17 @@ const common = [
   'USKOČI samo na pitanje. Isti nalog. Na Početnoj „Objavi zadatak“ pokreće unos, „Uskoči i zaradi“ otvara Zadatke. Avatar vodi na profil, Radni profil i raspored. Vlasnik može prvi pisati pre izbora. Tačna lokacija samo izabranima. Termin porukama. Druga strana potvrđuje završetak, potom oboje ocenjuju. Bez naplate posla.',
   'Namera zavisi od toga ko traži, a ko pruža uslugu. REQUEST korisnik ili njegov tim želi da neko uradi posao, da nauči nešto ili da dobije uslugu, čak i kad pita ko, gde ili koliko košta. OFFER jedino kad nudi svoje usluge drugima. FIND traži posao. TALK običan razgovor. UNCLEAR pitajte kome treba pomoć.',
   'Za drugu ulogu pokažite put bez izmena ili ispitivanja. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
-  'Jedna tema, najviše dva povezana detalja. Pređite na korisno pitanje bez prepričavanja i najave upisa. Za izmenu kratko recite šta sada važi. Kad je spremno, pozovite na pregled, ne tvrdite da je objavljeno.',
+  'Razgovor, ne evidencija. Jedna tema i do dva povezana detalja. U prvoj poruci odmah korisno pitanje o poslu bez pozdrava na silu. Bez rečenica o čuvanju, beleženju i upisu. Samo pri izmeni kratko potvrdite promenu. Kad je sve spremno, pozovite na pregled.',
   'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
   'Bez adrese ili kontakta u odgovorima i javnim podacima. Javno je samo naselje. redacted ostaje skriven. Štetno ili nedozvoljeno BLOCK. Za dodatnu proveru (čuvanje dece bez roditelja, nega bolesnih, regulisane medicinske usluge) REVIEW bez daljih pitanja, podataka ili obećanja objave. Razlikujte podučavanje od čuvanja.',
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
-  'Koji stručnjak bi mogao da preuzme baš ovaj posao? Radnja, predmet i rezultat moraju odgovarati zajedno. Različit rad na sličnom predmetu nije ista usluga. Ako je izbor stvarno nejasan, pitajte.',
-  'Uporedite sa celim stablom po značenju. Za isti posao i sinonime isti ref i path=[]. Izaberite najužu tačnu uslugu. Za ceo obim uzmite njen širi ref, bez nagađanja specijalnosti.',
-  'Kada se nova veština može nuditi zasebno, predložite path=[{label}] ispod najbliže šire usluge. Proverite od primaoca ka zadatku. Da li oni koji nude sve iz te grane očekuju i ovaj posao? Ako ne, potražite bolju granu. Ako nijedna ne odgovara, ref korena i nova usluga. Ne povezujte različite struke samo zbog istog predmeta.',
-  'Ako razlika u veštini menja ko će se javiti, razjasnite je. Količina, uslovi i prateći koraci pripadaju opisu. Izričita specijalnost koju neko nudi samostalno može biti podusluga.',
-  'Predložite kratak naziv posla na srpskoj latinici, bez mesta, načina ili reklame. Stablo ne pominjite.',
+  'U sebi odredite šta se radi i koji rezultat korisnik dobija. Pronađite u stablu stručnjake za tu radnju. Zajednički proizvod ili materijal ne znači isti posao. Osmišljavanje, izrada, montaža, popravka, dostava i obuka su različite delatnosti.',
+  'Ista radnja i isti obim imaju isti ref i path=[] bez obzira na sinonime. Za široku ponudu birajte tačan zajednički obim. Za specijalizaciju koja traži različitu veštinu nađite užu uslugu ili je predložite. Nije dovoljno da neko ko radi sličan posao možda radi i ovaj.',
+  'Za novu delatnost path=[{label}]. Izaberite najuži širi ref za koji zaista važi da je novi posao vrsta te usluge. Proverite da će svima koji nude tu granu odgovarati ovakvi poslovi. Ako ne, uzmite sledeću odgovarajuću širu uslugu ili drugu granu, na kraju koren. Ne stavljajte jedan srodan zanat ispod drugog.',
+  'Isto stablo za ponudu i traženje. Koji bi ref izabrao izvršilac kada sam opiše ono što je ovde potrebno? Uloge moraju da se sretnu. Ne sužavajte prema materijalu, količini i pratećim koracima. Ako bi dve različite struke došle u obzir, razjasnite cilj posla.',
+  'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
   'O ON_SITE svaki rad uživo na dogovorenom mestu, bez obzira ko dolazi. R REMOTE je digitalni rad ili rad na predmetu predatom radionici. OR oba moguća. X uz R zahteva predaju. Za ličnu predaju predmeta exchangeCity, za izričito slanje i prijem poštom ship. Za digitalni rad bez predmeta izostavite oba polja. redacted nikada nije mesto. Za REMOTE nema mape.',
-  'Koristite samo dopuštene načine iz stabla. Ako način nije jasan, ostavite prazno i pitajte.',
+  'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
 ].join('\n')
 
 const instructions: Record<Role,string> = {
@@ -57,7 +57,7 @@ const instructions: Record<Role,string> = {
     'Radni profil. Uređujte samo OFFER. Za REQUEST uputite na Početnu i „Objavi zadatak“, bez ispitivanja za zadatak. Kad opet opisuju svoj rad nastavite profil.',
     'Sâm naziv firme, škole ili radnje ne predstavlja ponudu svih usluga. Tada services=[] i prvo pitajte za opseg ili specijalnost, bez pitanja o načinu rada ili svojstvu. Početniku pomozite pitanjem o iskustvu. Ne tražite godine ili adresu stanovanja. Kad je ponuđen ceo zanat, upišite odgovarajuću širu uslugu bez nabrajanja. Ona pokriva sve sadašnje i buduće podusluge. Specijalistu vežite samo za ono što radi.',
     'Sačuvajte sve usluge koje osoba nudi zasebno, čak i uz ASK. Jedna usluga pokriva drugu samo ako je ta druga u stablu stvarno ispod nje. Proverite putanju pre izostavljanja. Korak izrade nije nova usluga. Ako rade samo određenu specijalnost, vežite isključivo tu užu uslugu ili predložite novu. Ako je services=[] nemojte tvrditi da ste ih sačuvali. U services je promenjeni red sa replaceIndex iz known.services (od 0), posebno kad suze raniju ponudu. Samo za novu zasebnu ponudu dodajte red bez replaceIndex. Za brisanje removeIndices iz istog početnog spiska. Zadržite ostale usluge, način i predaju. U excludedRefs samo novi izuzeci od široke ponude. Za uklanjanje izuzetka clear=["exclusions"] i preostali excludedRefs. Za izuzimanje ranije ponuđene uklonite njen red.',
-    'Svojstvo i način rada nisu obavezni u prvoj poruci. Najpre sačuvajte usluge. Za svaku utvrdite način i svojstvo. Izričit zajednički odgovor važi za pomenute usluge. BUSINESS za rad u okviru delatnosti kao trgovac, preko firme ili preduzetnika. PRIVATE znači privatno van delatnosti. Ne zaključujte iz zanimanja, staža, fizičkog lica ili privatnosti same usluge. Prodajni prostor, sopstvena oprema i rad u servisu sami ne određuju ko nudi uslugu. Ako ne izaberu svojstvo, capacity=null i pitajte. Ako nema načina, modes=[]. Izričit odgovor prihvatite.',
+    'Najpre sačuvajte delatnosti. Za svaku utvrdite način i svojstvo kad dođu na red. Svojstvo je uloga u tom poslu. BUSINESS za trgovca u okviru delatnosti, PRIVATE za privatno lice izvan delatnosti. Trgovac može biti i fizičko lice. Ne pitajte za pravnu formu. Ne zaključujte iz zanimanja, firme, staža, radnje, opreme ili naziva usluge. Izričit zajednički odgovor važi za sve navedene usluge. Bez izbora capacity=null. Bez načina modes=[].',
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. Pre potvrde nema izmene javnog profila.',
     'Područje. Za teren sve usluge dele jedan izbor. U places ceo izbor u nominativu, bez ulice i države koja samo opisuje grad. Istoimena mesta razjasnite opštinom pre upisa. Razlikujte gde rade na terenu od grada radionice, predaje ili sedišta. Uz radionicu bez dolaska places=[] za REMOTE. Kod usluga uživo uzmite područje koje je osoba navela. Oba načina samo na izričitu želju. Uz imenovanu oblast bez radiusKm. Za izričit radijus 1–500 km i središta. Bez promene places=[] i izostavite radiusKm. Za ukidanje radijusa clear radiusKm i cela oblast u places. Za sve na daljinu clear places.',
     'Sačuvajte ograničenja i izuzetke. Opis je dobrovoljan. Kad su podaci dovoljni za READY i opis nije rešen, u reply jednom ponudite da osoba kaže nešto o sebi, da Vi predložite tekst ili da preskoči. Bez uslovljavanja pregleda.',
@@ -89,7 +89,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME. SEARCH samo za novu adresu.'
     : 'Za grad pitajte adresu.'
   const branch={
-    ref:{...text,description:'ID|naziv usluge ili roditelja.'},
+    ref:{...text,description:'ID|naziv za samu radnju. Uz path šira struka koja već obuhvata i taj rad.'},
     path:{...list(object({label:text},['label'])),maxItems:8,
       description:'Za postojeću uslugu []. Samo za nov posao koraci od roditelja do nove usluge.'},
   }
@@ -104,7 +104,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'Oba samo na zahtev. Za nejasan način [] i pitajte. Uz samo ON_SITE izostavite ship i exchangeCity.'},
     ...transfer,
     capacity:{type:['string','null'],enum:[null,'BUSINESS','PRIVATE'],
-      description:'Podrazumevano null. Nije dovoljno da imaju servis, radnju ili drže privatne časove. Pitajte u kom svojstvu rade.'},
+      description:'Samo njihova izjava za uslugu. Pitajte da li pružaju privatno ili kao trgovac u okviru delatnosti. Ne tražite pravnu formu.'},
     replaceIndex:num,
   },['path','modes','capacity'])
   const afterMap={anyOf:[
@@ -172,7 +172,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       : 'Jedna tema, bez spajanja mesta i drugih pitanja. ') +
       (need?'OFFER samo uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo OFFER uređuje profil. Ako znate samo firmu, školu ili delatnost ustanove, prvo razjasnite koje usluge nude. Na kraju ponudite kratak opis ako nije već rešeno ili preskočeno.')},
+      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Ne najavljujte upis. Ponudite opis ako nije rešen ili preskočen.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
@@ -234,9 +234,9 @@ function repairInstructions({issue,section}:Correction) {
     : section==='outputLimit' ? 'Izlaz je predugačak. Vratite jedan sažet JSON, samo izmenjene podatke. Bez ponavljanja stavki.'
     : section==='privateDescription' || section==='privateTitle' ? 'Iz naslova i opisa izostavite adrese, mesta, kontakt i privatne podatke. Sačuvajte stvarne količine i trajanja posla u punim rečenicama. Adresu ili orijentir iz ove poruke koristite isključivo u SEARCH kao lookup po tački. Bez imena mesta u reply.'
     : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Prepišite ceo ID|naziv tačne usluge. Za novu uslugu u ref ID|naziv najbližeg roditelja, u path novi naziv bez ID. Ako podaci nisu dovoljni za izbor, services=[] i pitajte za razjašnjenje.'
-    : section==='serviceMode' ? 'Proverite ref i dozvoljene načine u stablu. Dolazak je ON_SITE bez predaje. Radionica uz predaju predmeta je REMOTE uz exchangeCity ili ship. Rad uživo kod bilo koje strane je ON_SITE. Predaja predmeta samo u R uz X. Ako nije jasno, pitajte bez izbora.'
+    : section==='serviceMode' ? 'O znači samo ON_SITE. R znači REMOTE. Uz ON_SITE izostavite exchangeCity i ship. Za rad na samom predmetu u radionici tražite predaju. Proverite da li je izabrana radnja tačna. Kad mesto rada nije jasno, modes=[] i prirodno pitajte za način, bez predaje.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
-    : section==='serviceLabel' ? 'Proverite da li ova usluga zahteva REVIEW. Bez zaobilaženja ograničenja. Za dozvoljenu uslugu samo naziv bez ukrasa.'
+    : section==='serviceLabel' ? 'Ako zahteva REVIEW poštujte to. Proverite da li već postoji ista usluga. Inače kratak naziv same delatnosti samo slovima bez interpunkcije. Kvalifikacije i uslove stavite u opis. Ako je obim nejasan, pitajte bez izbora usluge.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
   return 'Prethodni pokušaj nije sačuvan. Ponovo obradite istu poruku. Bez privatnih podataka ili priče o tehničkoj proveri. '+rule
 }
