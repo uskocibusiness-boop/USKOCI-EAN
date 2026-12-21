@@ -151,3 +151,15 @@ test('the model can leave a declaration open and then add one business with a co
   assert.equal(ready.facts.territoryIds?.length,1)
   assert.deepEqual(ready.facts.excludedServiceIds,[identity(plaster.ref)])
 })
+
+test('a premature hand-off exposes a fixed stage with no profile values',async()=>{
+  const worker={role:'WORKER' as const,businessEnabled:true}
+  for (const [fields,section] of [
+    [{services:[painter]},'coverage'],
+    [{services:[{...painter,capacity:null}],places:['Novi Sad']},'capacity'],
+    [{services:[painter],excludedRefs:[painter.ref],places:['Srbija']},'exclusions'],
+  ] as const) {
+    await assert.rejects(respond({status:'READY',...fields},worker),(e:any)=>
+      e.message==='INCOMPLETE_FIELDS' && e.section===section && JSON.stringify(e)===JSON.stringify({section}))
+  }
+})

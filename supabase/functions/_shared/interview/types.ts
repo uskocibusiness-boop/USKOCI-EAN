@@ -118,7 +118,7 @@ export interface GeminiRequest {
   generationConfig: {
     responseMimeType: 'application/json'
     responseJsonSchema: Record<string, unknown>
-    thinkingConfig: { thinkingLevel: 'minimal' | 'low' }
+    thinkingConfig: { thinkingLevel: 'minimal' }
     maxOutputTokens: number
     candidateCount: 1
   }

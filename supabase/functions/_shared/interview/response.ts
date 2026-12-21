@@ -143,47 +143,61 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
   }
 }
 
+type Section = 'service'|'modes'|'capacity'|'exclusions'|'handoff'|'coverage'|'places'|'details'|'price'|'duration'|'schedule'
+
+// Only a fixed section code can leave this boundary, never a user's values.
+export class IncompleteDraft extends Error {
+  readonly section: Section
+  constructor(section: Section) {
+    super('INCOMPLETE_FIELDS')
+    this.section=section
+  }
+}
+function complete(section:Section,value:unknown): asserts value {
+  if (!value) throw new IncompleteDraft(section)
+}
+
 function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   const work = input.role === 'WORKER'
-  check(facts.services.length && (work || facts.services.length === 1))
-  validateServicePlans(index,facts.services)
+  complete('service',facts.services.length && (work || facts.services.length === 1))
+  try { validateServicePlans(index,facts.services) } catch { throw new IncompleteDraft('service') }
   const selected = new Set<string>()
   for (const row of facts.services) {
     const node = index.byId.get(row.id ?? row.parentId ?? '')
-    check(node && row.modes.length && (work || row.modes.length === 1))
+    complete('modes',node && row.modes.length && (work || row.modes.length === 1))
     if (work) {
-      check(row.capacity === 'PRIVATE' || (row.capacity === 'BUSINESS' && input.businessEnabled))
-      check(!row.id || !facts.excludedServiceIds?.includes(row.id))
+      complete('capacity',row.capacity === 'PRIVATE' || (row.capacity === 'BUSINESS' && input.businessEnabled))
+      complete('exclusions',!row.id || !facts.excludedServiceIds?.includes(row.id))
     }
     for (const mode of row.modes) {
       const identity = (row.id ?? key(row.label)) + ':' + mode
-      check(!selected.has(identity) && (node.kind !== 'SERVICE' || availableModes(index,node).includes(mode)))
+      complete('modes',!selected.has(identity) && (node.kind !== 'SERVICE' || availableModes(index,node).includes(mode)))
       selected.add(identity)
-      if (mode === 'REMOTE' && node.exchange) check(row.handoff?.required)
+      if (mode === 'REMOTE' && node.exchange) complete('handoff',row.handoff?.required)
     }
   }
   const onSite = facts.services.some(s => s.modes.includes('ON_SITE'))
   if (work) {
-    checkWorkerExclusions(index,facts)
-    if (onSite) check(!coverageIssues(input,facts).length)
-    else check(!facts.areas?.length && !facts.territoryIds?.length && facts.radiusKm == null)
+    try { checkWorkerExclusions(index,facts) } catch { throw new IncompleteDraft('exclusions') }
+    if (onSite) complete('coverage',!coverageIssues(input,facts).length)
+    else complete('coverage',!facts.areas?.length && !facts.territoryIds?.length && facts.radiusKm == null)
     return
   }
-  if (onSite) check(facts.locations?.length)
-  else check(!facts.locations?.length)
-  check(facts.title && facts.description && facts.people && facts.schedule && facts.priceMode)
+  if (onSite) complete('places',facts.locations?.length)
+  else complete('places',!facts.locations?.length)
+  complete('details',facts.title && facts.description && facts.people && facts.schedule && facts.priceMode)
   if (facts.priceMode === 'MY_PRICE') {
-    check(facts.priceBasis && facts.price?.currency === input.currency && isPriceMinor(facts.price.minor,
+    complete('price',facts.priceBasis && facts.price?.currency === input.currency && isPriceMinor(facts.price.minor,
       facts.priceBasis === 'TOTAL' ? facts.people : 1))
-    if (facts.priceBasis === 'HOURLY') check(facts.durationMinutes)
+    if (facts.priceBasis === 'HOURLY') complete('duration',facts.durationMinutes)
   }
   const {startsAt,endsAt,kind} = facts.schedule
   const now = Date.parse(input.now)
-  if (kind === 'FIXED_WINDOW') check(startsAt && endsAt && Date.parse(startsAt) > now)
-  if (endsAt) check(Date.parse(endsAt) > now)
+  if (kind === 'FIXED_WINDOW') complete('schedule',startsAt && endsAt && Date.parse(startsAt) > now)
+  if (endsAt) complete('schedule',Date.parse(endsAt) > now)
   if (startsAt && endsAt) {
     const span = Date.parse(endsAt) - Date.parse(startsAt)
-    check(span > 0 && (!facts.durationMinutes || span >= facts.durationMinutes * 60_000))
+    complete('duration',span > 0 && (!facts.durationMinutes || span >= facts.durationMinutes * 60_000))
   }
 }
 
@@ -291,7 +305,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   } else workerFields(index,input,facts,patch,clear)
   if (status === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')
-    try { ready(index,input,facts) } catch { throw Error('INCOMPLETE_FIELDS') }
+    ready(index,input,facts)
   }
   return {source:'GEMINI',reply,usage,status,missing,facts}
 }

@@ -1,5 +1,6 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
 import { runInterview, validFocus, InterviewCatalog, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
 import { GeoFault } from '../_shared/places/geo-provider.ts'
 import { hostedProject, modelTransport } from '../_shared/interview/transport.ts'
@@ -92,11 +93,12 @@ Deno.serve(async req => {
         ? error.message : 'INTERRUPTED'
       // Only categorical outcomes. Never include account IDs, request data,
       // model text, addresses, storage paths, or exception strings.
-      console.warn(JSON.stringify({event:'interview_failed',code,metered:!!replyUsage}))
+      const section = error instanceof IncompleteDraft ? error.section : undefined
+      console.warn(JSON.stringify({event:'interview_failed',code,section,metered:!!replyUsage}))
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.
       const receipt = await step<{state:string}>('fail', replyUsage ? { usage:replyUsage } : {}).catch(() => null)
-      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED',code})
+      if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED',code,section})
       if (receipt?.state === 'DONE') return json(receipt)
       throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
     }
