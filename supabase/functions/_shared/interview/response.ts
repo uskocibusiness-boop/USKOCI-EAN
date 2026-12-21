@@ -279,9 +279,11 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     needFields(input,facts,changes,clear)
     if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
-    if (input.requestId && status==='ASK' && !missing.includes('address') && facts.locations?.length && typeof patch.afterMap==='string'
+    const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
+    if (input.requestId && status==='ASK' && (newLookup || !missing.includes('address')) &&
+      facts.locations?.length && typeof patch.afterMap==='string'
       && clean(patch.afterMap,600) && !privacyReason(patch.afterMap,'assistant')
-      && patch.afterMap.trim()!==reply.trim() && (facts.locationChange || facts.mapRequest?.turnId===input.requestId ||
+      && patch.afterMap.trim()!==reply.trim() && (facts.locationChange || newLookup ||
         (input.confirmedPlaces??0)<facts.locations.length ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations))) {
       facts.afterMap={turnId:input.requestId,reply:patch.afterMap.trim()}

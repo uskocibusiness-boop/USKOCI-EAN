@@ -30,7 +30,8 @@ const instructions: Record<Role,string> = {
     'Na terenu upišite places čim je poznato mesto, i u ASK. Nominativ ["Novi Sad"], ["Detelinara, Novi Sad"]. Za prevoz su polazak i odredište dve stanice čak i u istom gradu. Sačuvajte redosled i prethodne stanice. Za promenu ranije lokacije upišite u changedStops brojeve izmenjenih stanica (od 1), i za drugu ulicu u istom gradu. Na daljinu clear places i bez pina.',
     'Dok se bira mesto, pitajte SAMO o lokaciji. Grad bez adrese traži ulicu ili blizak orijentir, ulica bez mesta traži grad. Ako ne zna tačnu adresu, prihvatite kvart ili grad za označavanje na mapi. Pitajte samo za nerešenu stanicu. Za manualMap samo označavanje. Bez koordinata, tehničkih objašnjenja i spiska pogodaka.',
     'Kad locationAllowed, za svaku izrečenu adresu ili objekat dodajte lookup i u ASK. phrase je doslovni deo text („Bulevar Evrope 12“). Ako još ne znate grad, izdvojte ulicu i pitajte za grad. Za pendingStreetStop i dopunjen grad vratite lookup sa istim stop, phrase="" i extend=true. Za clarifyStops napišite novi deo uz extend=true. U reply zatražite samo proveru mesta bez tvrdnje da je nađeno. U ifSeveral i ifMissing pitajte samo za nedostajući detalj. Bez ponavljanja već rečenog.',
-    'Pitanje za adresu znači missing=["address"], afterMap=null. Za mapu postoje dve faze. U reply tražite potvrdu mesta. Ako treba još podataka vratite ASK, missing sa pin i obavezno napišite u afterMap sledeće pitanje koje se otkriva tek kad potvrde. Ako nedostaje samo pin, READY, missing=[], afterMap=null. confirmedPlaces su potvrđene tačke. lastQuestionAfterMap je Vaše poslednje prikazano pitanje.',
+    'Ako je mapState=CONFIRMED, korisnik je već potvrdio sva mesta na mapi. To ima prednost nad history. Ne pitajte opet za mesto ili mapu, osim ako menja lokaciju. Odgovara na lastQuestionAfterMap ako postoji. Nastavite posao ili READY.',
+    'Dok čekate adresu bez lookup, missing=["address"]. Za lookup ili ručnu mapu: u reply samo provera mesta. Ako posle potvrde nešto ostaje, vratite ASK, missing sa pin i u afterMap pitanje o sledećoj temi. Ako je pin poslednji korak, READY i missing=[].',
     'Utvrdite broj izvršilaca. Kad je očigledan jedan, unesite 1. Pitajte za budžet ili žele li ponude. Nikad za način plaćanja. OFFERS samo ako žele da izvršioci predlože cenu, bez iznosa. Za budžet autora upišite MY_PRICE, iznos u stotim delovima valute (8.000 RSD znači 800000) i osnovicu TOTAL, PER_PERSON ili HOURLY. Za satnicu utvrdite trajanje u minutima. Razlikujte mere, predmete i ljude.',
     'Termin i trajanje su nezavisni. Trajanje izostavite dok ga ne čujete. Pitajte da li imaju neki rok ili određeno vreme ili su fleksibilni. Razlikujte rok, početak i dogovoreno vreme. FLEXIBLE bez datuma upišite samo kad kažu da su fleksibilni ili po dogovoru.',
     'time i payment su samo izmene. Na „Trebaju mi časovi za nas dvoje“ ili „Uživo u Novom Sadu“ vratite time=null, payment=null. Na „Cena po ponudi“ vratite time=null. null ostavlja raniji izbor kakav jeste.',
@@ -74,11 +75,11 @@ function schema(role: Role, locationAllowed: boolean) {
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
       changedStops:list({type:'integer',minimum:1,maximum:12}),
-      afterMap:{type:['string','null'],description:'Za ASK uz lookup ili označavanje na mapi napišite sledeće pitanje o poslu, vremenu ili ceni. Sačekaće potvrdu pina. Inače null.'},
       ...(locationAllowed && {lookup:{...list(object({stop:{type:'integer',minimum:1,maximum:12},phrase:text,extend:flag,
         ifSeveral:{...text,description:'Vaše pitanje kada ima više pogodaka.'},
         ifMissing:{...text,description:'Vaše pitanje za preciznije mesto kad nema rezultata.'}},['stop','phrase','ifSeveral','ifMissing'])),
         description:'Samo za novu ulicu, objekat ili orijentir. stop je redni broj od 1, phrase doslovno samo naziv objekta ili ulica i broj iz text. Bez grada i pristupnih detalja. Izostavite za sam grad.'}}),
+      afterMap:{type:['string','null'],description:'Za ASK uz lookup ili ručno biranje mesta obavezno napišite jedno pitanje o poslu, terminu ili budžetu koje će korisnik videti tek POSLE potvrde mesta. Inače null.'},
       title:{...text,description:'Samo radnja i predmet, bez naziva mesta, adrese, datuma i cene.'},
       description:{...text,description:'Opis obima i zahtevanog rezultata, bez geografskih i kontakt podataka.'},
       people:{type:'integer',minimum:1,maximum:50,description:'Broj različitih izvršilaca.'},
@@ -87,7 +88,7 @@ function schema(role: Role, locationAllowed: boolean) {
       payment:{...object({mode:choice('MY_PRICE','OFFERS'),minor:num,basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode']),type:['object','null'],description:'null osim ako osoba u svojoj poruci bira budžet ili traži ponude.'},
       time:{...object({kind:choice('FIXED_WINDOW','FLEXIBLE'),from:text,until:text},['kind']),type:['object','null'],description:'null bez novog vremenskog podatka. Nepoznat termin je null, a ne FLEXIBLE.'},
     } : {bio:text, excludedRefs:list(num), radiusKm:{type:'integer',minimum:1,maximum:500}, removeIndices:list(num)}),
-    reply:{...text,description:need?'Prvo rešite mesto. Ako je poznat samo grad, u reply pitajte isključivo za adresu ili orijentir. Ako je korisnik ne zna ili je mesto spremno za mapu, tražite proveru na mapi. Dok nije potvrđeno, bez pitanja o vremenu, ceni ili detaljima. Za potvrđeno ili na daljinu nastavite prirodno.':'Jedna poruka o prvoj nejasnoći. Za plesnu školu prvo pitajte koje vrste plesa nude. Bez interne analize ili dodatnih tema.'},
+    reply:{...text,description:need?'Za mapState=CONFIRMED nastavite bez novog pitanja o lokaciji. Za sam grad pitajte samo za adresu ili orijentir. Uz lookup ili ručnu mapu tražite samo proveru mesta. Za rad na daljinu bez mape.':'Jedna poruka o prvoj nejasnoći. Za plesnu školu prvo pitajte koje vrste plesa nude. Bez interne analize ili dodatnih tema.'},
   }
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
@@ -118,16 +119,13 @@ export function modelRequest(input: InterviewInput) {
   const current = scrubInterviewText(input.text, {role:input.role,locationAllowed})
   const local = localDateTime(input.now,input.timeZone)
   const pending = pendingStreet(input)
+  const confirmed = input.role==='NEED' && !!prior.locations?.length && input.confirmedPlaces===prior.locations.length
   const privateContext = {
     role:input.role,market:input.market,language:input.language,currency:input.currency,
     timeZone:input.timeZone,today:local.date,now:local.time,
     businessEnabled:input.businessEnabled === true,
     confirmedPlaces:input.confirmedPlaces ?? 0,focus:input.focus,
     ...(prior.intent && {previousIntent:prior.intent}),
-    ...(input.role==='NEED' && prior.afterMap && !prior.afterMap.answered && prior.locations?.length &&
-      input.confirmedPlaces===prior.locations.length && {
-        lastQuestionAfterMap:scrubInterviewText(prior.afterMap.reply).text.slice(0,600),
-      }),
     known:{
       services:prior.services.map((row,i)=>({...serviceRef(index,row),...(input.role==='WORKER' && {index:i})})),
       excludedRefs:prior.excludedServiceIds?.map(id=>index.refs.get(id)),
@@ -140,7 +138,12 @@ export function modelRequest(input: InterviewInput) {
       .filter((t,i,rows)=>(t.role==='user'||t.role==='assistant') && !(prior.pendingStreet && i===rows.length-2))
       .map(t=>({role:t.role,text:scrubInterviewText(t.text).text.slice(0,580)}))
       .filter(t=>t.text),
-    ...(input.role==='NEED' && {manualMap:!locationAllowed && !input.offerAddress,pendingStreetStop:pending?.stop,
+    ...(confirmed ? {
+      mapState:'CONFIRMED',
+      ...(prior.afterMap && !prior.afterMap.answered && {
+        lastQuestionAfterMap:scrubInterviewText(prior.afterMap.reply).text.slice(0,600),
+      }),
+    } : input.role==='NEED' && {manualMap:!locationAllowed && !input.offerAddress,pendingStreetStop:pending?.stop,
       clarifyStops:locationAllowed ? prior.mapRequest?.suggestions?.flatMap((item,i)=>
         item==='several' || item==='missing' ? [i+1] : []) : undefined}),
     locationAllowed,redacted:current.removed,text:current.text,

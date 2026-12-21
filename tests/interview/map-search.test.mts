@@ -187,3 +187,20 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
   const context=contextOf(modelRequest({...input,facts:second.facts,confirmedPlaces:1}).request)
   assert.equal(context.lastQuestionAfterMap,ask)
 })
+
+test('the map confirmation takes precedence over stale chat history and never leaks a street', async () => {
+  const reply='Proverite označeno mesto.'
+  const first=await runInterview(input,async()=>envelope({...decision,reply,afterMap:normal,missing:['address','details']}),
+    undefined,async()=>unique)
+  assert.equal(first.reply,reply)
+  assert.deepEqual(first.facts.afterMap,{turnId:'a',reply:normal})
+  const next={...input,text:'Tri zida.',facts:first.facts,requestId:'b',history:[{role:'assistant' as const,text:reply}]}
+  const context=(confirmedPlaces:number)=>contextOf(modelRequest({...next,confirmedPlaces}).request)
+  assert.equal(context(0).mapState,undefined)
+  assert.equal(context(0).lastQuestionAfterMap,undefined)
+  assert.equal(context(1).mapState,'CONFIRMED')
+  assert.equal(context(1).lastQuestionAfterMap,normal)
+  assert.ok(!JSON.stringify(context(1)).includes(street))
+  const changed={...first.facts,locations:['Novi Sad','Beograd']}
+  assert.equal(contextOf(modelRequest({...next,confirmedPlaces:1,facts:changed}).request).mapState,undefined)
+})
