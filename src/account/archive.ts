@@ -7,6 +7,38 @@ export type ExportFile = {
 
 export class PartialExport extends Error {}
 
+export type ExportScope = { owner: string; sessionId: string; until: number }
+
+// A local hint can only narrow retries. The RPC remains the authority on
+// ownership, the authenticated session and the lifetime of each snapshot.
+export function exportScope(session: { user:{id:string}; access_token:string } | null, now=Date.now()): ExportScope | undefined {
+  if (!session) return
+  try {
+    const payload = session.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')
+    const { sub, session_id, exp } = JSON.parse(atob(payload.padEnd(Math.ceil(payload.length/4)*4,'=')))
+    if (sub !== session.user.id || typeof session_id !== 'string' ||
+        !/^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i.test(session_id) ||
+        !Number.isSafeInteger(exp) || exp*1000<=now) return
+    return { owner:sub, sessionId:session_id, until:Math.min(exp*1000,now+7*24*3600_000) }
+  } catch { return }
+}
+
+export function sameExportSession(a:ExportScope, b?:ExportScope) {
+  return a.owner===b?.owner && a.sessionId===b.sessionId
+}
+
+// An interrupted page can stall after the headers arrive. Stop waiting
+// immediately, but never close the file underneath a native write.
+function nextPage(read:Promise<ExportPage>, signal:AbortSignal) {
+  let stop:()=>void
+  const cancelled = new Promise<never>((_,reject)=>{
+    stop=()=>reject(new Error('CANCELLED'))
+    if (signal.aborted) stop()
+    else signal.addEventListener('abort',stop)
+  })
+  return Promise.race([read,cancelled]).finally(()=>signal.removeEventListener('abort',stop))
+}
+
 function validate(page: ExportPage, cursor: number | undefined) {
   if (!page || !Array.isArray(page.rows) || page.rows.some(row =>
     !row || typeof row.kind !== 'string' || !row.kind || row.data === undefined)) {
@@ -34,7 +66,7 @@ export async function writeExport({
   try {
     for (;;) {
       check()
-      const next = await page(cursor)
+      const next = await nextPage(page(cursor), signal)
       check()
       validate(next, cursor)
       const prefix = file ? '' : '{"rows":['

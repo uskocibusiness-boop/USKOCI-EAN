@@ -12,7 +12,7 @@ import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { Button, Check, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
-import { PartialExport, writeExport, type ExportFile, type ExportPage } from './archive.ts'
+import { exportScope, sameExportSession, PartialExport, writeExport, type ExportFile, type ExportPage, type ExportScope } from './archive.ts'
 import { markClosing } from './closure.ts'
 
 // This panel also works before the authenticated router is mounted. Never
@@ -49,68 +49,112 @@ export function ExportAction({userId,back,focused=true}: RightsProps) {
   const t = useT()
   const visit = useVisit(focused)
   const retry = useRef<string | undefined>(undefined)
+  const scope = useRef<ExportScope | undefined>(undefined)
+  const interrupted = useRef<(ExportScope & {id:string}) | undefined>(undefined)
+  const ownerVisit = useRef(0)
   const active = useRef<AbortController | null>(null)
   const [pending, wait] = useState(false)
   const [result, show] = useState<{ kind: 'error' | 'info'; text: string }>()
   useEffect(() => {
     if (!focused) return
+    const reset = () => {
+      ownerVisit.current++
+      active.current?.abort()
+      retry.current = undefined
+      scope.current = undefined
+      if (!active.current) show(undefined)
+      interrupted.current = undefined
+    }
     const { data } = backend().auth.onAuthStateChange((event, session) => {
-      if (event === 'SIGNED_OUT' || (session && session.user.id !== userId)) active.current?.abort()
+      if (event === 'SIGNED_OUT' || !session || session.user.id !== userId) return reset()
+      const next = exportScope(session)
+      if (scope.current && !sameExportSession(scope.current,next)) reset()
+      scope.current = next
     })
-    return () => { data.subscription.unsubscribe(); active.current?.abort() }
+    return () => { data.subscription.unsubscribe(); reset() }
   }, [userId,focused])
   async function start() {
-    if (active.current) return
-    const current = visit()
+    if (active.current || !focused) return
+    const visible = visit()
+    const started = ownerVisit.current
+    const current = () => visible() && started === ownerVisit.current
     const job = new AbortController()
     const { signal } = job
     active.current = job
     wait(true)
-    show(undefined)
-    const name = 'uskoci-' + new Date().toISOString().slice(0, 10) + '-' + randomUUID().slice(0, 8) + '.json'
+    let name = ''
+    let snapshot:typeof interrupted.current
     try {
       const directory = await Directory.pickDirectoryAsync()
       if (!directory || signal.aborted || !current()) return
-      retry.current ??= randomUUID()
-      const receipt = await commitForAccount('account.export', {
-        userId, active: () => current() && !signal.aborted,
-      }, retry.current, signal)
-      retry.current = undefined
+      show(undefined)
+      name = 'uskoci-' + new Date().toISOString().slice(0, 10) + '-' + randomUUID().slice(0, 8) + '.json'
+      // A retry is always a new file, from page one, after a fresh choice
+      // of folder. Never retain a URI, bytes or credentials for recovery.
+      const previous = interrupted.current
+      interrupted.current = undefined
+      let id:string
+      if (previous) {
+        const {data,error} = await backend().auth.getSession()
+        if (signal.aborted || !current()) return
+        if (error || !data.session) throw new Failure('SESSION_EXPIRED')
+        if (previous.until<=Date.now()) throw new Failure('UNAVAILABLE')
+        if (!sameExportSession(previous,exportScope(data.session))) throw new Failure('ACCOUNT_CHANGED')
+        snapshot = previous
+        id = previous.id
+      } else {
+        const owner = scope.current
+        retry.current ??= randomUUID()
+        const receipt = await commitForAccount('account.export', {
+          userId, active: () => current() && !signal.aborted,
+        }, retry.current, signal)
+        retry.current = undefined
+        id = receipt.id
+        if (owner && sameExportSession(owner,scope.current)) snapshot = {...owner,id}
+      }
       if (signal.aborted || !current()) return
       await writeExport({
         signal,
         create: () => createFile(directory, name),
         page: cursor => read<ExportPage>('account.page',
-          cursor === undefined ? { id: receipt.id } : { id: receipt.id, cursor }, signal),
+          cursor === undefined ? { id } : { id, cursor }, signal),
       })
-      show({ kind: 'info', text: t('Sačuvano u izabranoj fascikli · {name}', { name }) })
+      if (current()) show({ kind: 'info', text: t('Sačuvano u izabranoj fascikli · {name}', { name }) })
     } catch (error) {
+      if (!current()) return
       if (error instanceof Failure && !error.uncertain) retry.current = undefined
       if (error instanceof PartialExport) {
         show({ kind: 'error', text: t('Obrišite nepotpunu datoteku iz izabrane fascikle · {name}', { name }) })
       } else if (!signal.aborted && error instanceof Failure) {
-        const text = error.code === 'UNAVAILABLE' ? t('Pokrenite novi izvoz podataka.') : explain(t, error)
+        if (error.code==='NETWORK' && snapshot && snapshot.until>Date.now() && sameExportSession(snapshot,scope.current)) {
+          interrupted.current=snapshot
+          show({kind:'error',text:t('Veza je prekinuta. Ponovo izaberite fasciklu da sačuvate istu kopiju.')})
+          return
+        }
+        const text = error.code === 'UNAVAILABLE' ? t('Pokrenite novi izvoz podataka.') :
+          error.code === 'TOO_FAST' ? t('Možete pokrenuti tri izvoza za deset minuta. Pokušajte kasnije.') : explain(t, error)
         if (text) show({ kind: 'error', text })
       } else if (!signal.aborted && !(error && typeof error === 'object' && 'code' in error &&
-        error.code === 'ERR_PICKER_CANCELLED')) {
+        (error.code === 'ERR_PICKER_CANCELLED' || error.code === 'ERR_FILE_PICKING_CANCELLED'))) {
         show({ kind: 'error', text: t('Izvoz nije uspeo. Proverite vezu i pristup fascikli pa pokušajte ponovo.') })
       }
     } finally {
       active.current = null
+      if (!current()) show(undefined)
       wait(false)
     }
   }
-  return <Screen title={t('Izvoz podataka')} onBack={pending ? () => active.current?.abort() : back}
+  return <Screen key={result ? 'result' : 'export'} title={t('Izvoz podataka')} onBack={pending ? () => active.current?.abort() : back}
     testID="account-export" footer={<>
       <Button label={t('Izaberite fasciklu i sačuvajte')} onPress={start} loading={pending} testID="export-start" />
       {pending && <LinkButton label={t('Prekinite izvoz')} onPress={() => active.current?.abort()} style={s.center} />}
     </>}>
-    <View style={s.hero}><Art name="document" size={74} /></View>
+    {result ? <Notice text={result.text} kind={result.kind} /> :
+      <View style={s.hero}><Art name="document" size={74} /></View>}
     <T tone="card">{t('Kopija podataka sa naloga')}</T>
     <T>{t('Sačuvajte svoje podatke u JSON datoteci. Izaberite privatnu fasciklu kojoj samo vi imate pristup.')}</T>
     <T muted tone="detail">{t('Kopija sadrži podatke o prilozima, bez fotografija i glasovnih poruka.')}</T>
     <T muted tone="detail">{t('Kopija ostaje u izabranoj fascikli i posle odjave ili brisanja naloga.')}</T>
-    {result && <Notice text={result.text} kind={result.kind} />}
   </Screen>
 }
 
@@ -129,6 +173,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
   const lock = useRef(false)
   const requestId = useRef<string | undefined>(undefined)
   const blocked = problem instanceof Failure && problem.code === 'ACTIVE_AGREEMENTS'
+  const uncertain = phase === 'CHECK' && problem instanceof Failure && problem.code === 'NETWORK'
   const dismiss = useCallback(() => {
     show(false)
     enter('')
@@ -158,6 +203,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
         } catch (error) {
           if (error instanceof Failure && !error.uncertain) {
             requestId.current = undefined
+            check(false)
             throw error
           }
           // A timeout may hide a successful write. Only read until the account
@@ -202,24 +248,25 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
       <Button label={t('Zatražite brisanje naloga')} variant="destructive" testID="close-request"
         disabled={!agreed} loading={pending} onPress={() => { fail(undefined); show(true) }} />
 
-  return <Screen title={t('Brisanje naloga')} onBack={back} testID="account-close" footer={action}>
+  return <Screen key={problem ? 'problem' : phase} title={t('Brisanje naloga')} onBack={back} testID="account-close" footer={action}>
+    {!blocked && !uncertain && <Notice text={problem instanceof Failure && problem.code === 'STILL_ACTIVE'
+      ? t('Nalog je još aktivan. Pokušajte ponovo.') : explain(t, problem)} />}
     {phase === 'CLOSING' ? <Notice kind="info" text={t('Zatražili ste brisanje naloga.')} /> :
       phase === 'CHECK' ? <Notice kind="warning" text={t('Još nemamo potvrdu o prijemu zahteva.')} /> : <>
-        <T tone="card">{t('Pre slanja zahteva')}</T>
-        <T>{t('Prvo završite aktivne dogovore. Posle slanja zahteva izgubićete pristup nalogu.')}</T>
-        <T muted tone="detail">{t('Ako želite kopiju svojih podataka, sačuvajte je pre brisanja.')}</T>
+        {blocked ? <>
+          <Notice kind="warning" text={t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
+          {openAgreements && <LinkButton label={t('Dogovori')} onPress={openAgreements} />}
+        </> : <>
+          <T tone="card">{t('Pre slanja zahteva')}</T>
+          <T>{t('Završite aktivne dogovore. Gubite pristup čim primimo zahtev za brisanje. Obrada može potrajati.')}</T>
+        </>}
+        <T muted tone="detail">{t('Ako želite kopiju svojih podataka, sačuvajte je pre slanja zahteva.')}</T>
         <LinkButton label={t('Izvoz podataka')} onPress={openExport} />
         <Check label={t('Razumem da ću izgubiti pristup nalogu.')} checked={agreed} onChange={check}
           disabled={pending} testID="close-check" />
-        {blocked && <>
-          <Notice kind="warning" text={t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
-          {openAgreements && <LinkButton label={t('Dogovori')} onPress={openAgreements} />}
-        </>}
         {openSupport && <LinkButton label={t('Privatnost i moja prava')} onPress={openSupport} />}
       </>}
-    {!blocked && <Notice text={problem instanceof Failure && problem.code === 'STILL_ACTIVE'
-      ? t('Nalog je još aktivan. Pokušajte ponovo.') : explain(t, problem)} />}
-    <Sheet title={t('Potvrdite zahtev za brisanje')} visible={confirm} onClose={() => { if (!pending) dismiss() }}>
+    <Sheet title={t('Potvrdite zahtev za brisanje')} visible={confirm && phase==='READY'} onClose={() => { if (!pending) dismiss() }}>
       <T>{t('Zahtev se odnosi na ceo nalog i obe uloge.')}</T>
       <T muted tone="detail">{t('Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.')}</T>
       <Field label={t('E-pošta za prijavu')} value={email} testID="close-email"
