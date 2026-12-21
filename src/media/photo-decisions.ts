@@ -84,6 +84,7 @@ export type PhotoTransport = {
   check: (id: string) => Promise<PhotoResult>
   status: (ids: string[]) => Promise<PhotoResult[]>
   active: () => boolean
+  mayReview?: () => boolean
 }
 
 function matched(row: PhotoResult | undefined, id: string): PhotoResult {
@@ -117,7 +118,9 @@ export async function reviewSelection(
   }
   await statuses(pending)
   async function worker() {
-    while (queue.length && transport.active()) {
+    // Recheck for each new request. Withdrawal never prevents reading the
+    // outcome of a request that already started.
+    while (queue.length && transport.active() && (transport.mayReview?.() ?? true)) {
       const id = queue.shift()!
       // An interrupted foreground attempt still needs a status lookup
       // on return. Mark only requests that actually entered the queue.

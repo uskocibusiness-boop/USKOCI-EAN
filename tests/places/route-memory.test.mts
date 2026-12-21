@@ -30,15 +30,17 @@ function journal() {
   return {entries,scope:entries.scope('user','NEED'),storage,map}
 }
 
-test('a request for an address precedes the map and a later manual pin stays next to its own turn',()=>{
+test('address clarification offers a collapsed choice and the later manual pin follows its own turn',()=>{
   const pending={...d,missing:['address']}
-  assert.equal(inlinePointTurn(pending),undefined)
+  assert.equal(inlinePointTurn(pending),'a')
+  assert.equal(automaticStop(pending,[null,null]),undefined)
   const ready={...pending,missing:['pin'],turns:[turn('a'),{...turn('b'),placesChanged:true}]}
   assert.equal(inlinePointTurn(ready),'b')
   assert.equal(shouldPresentPoint(inlinePointTurn(pending),inlinePointTurn(ready),'b','b'),true)
   assert.equal(shouldPresentPoint('b','b','price','price'),false)
   const ambiguous={...pending,facts:{...d.facts,mapRequest:{turnId:'a',queries:['Lokacija',null]}}}
   assert.equal(inlinePointTurn(ambiguous),'a')
+  assert.equal(automaticStop(ambiguous,[null,null]),undefined)
 })
 
 test('an explicit change without a lookup revokes only the specified stop even in the same city',()=>{

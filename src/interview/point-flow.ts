@@ -7,21 +7,30 @@ import type { Language } from '../region/index.ts'
 import { readyPoints, selectedPoints, type Confirmed, type Draft, type Turn } from './models.ts'
 import type { Journal } from './entries.ts'
 
-/** Pin the map to the completed turn which changed the location. On restored
- * drafts older than the history window, keep the card at the first visible pair. */
+function needsDetail(draft:Draft,index:number) {
+  const result=draft.facts.mapRequest?.suggestions?.[index]
+  return result==='several' || result==='missing' || (!result && draft.missing.includes('address'))
+}
+
+/** A known city is enough to offer a manual pin. Keep the collapsed row
+ * beside the clarification, even when the initial city predates visible history. */
 export function inlinePointTurn(d?: Draft): string | undefined {
   if (!d || d.role !== 'NEED' || d.market !== 'RS' || (d.stage !== 'ASK' && d.stage !== 'READY')) return
   const labels = d.facts.locations
   if (!labels?.length || labels.length > 12 || labels.some(label => !label?.trim()) || d.missing.includes('locations')) return
-  if (d.missing.includes('address') && !d.facts.mapRequest && !d.points.length) return
   if (!d.facts.services.some(s => s.modes.length === 1 && s.modes[0] === 'ON_SITE')) return
   const answered = d.turns.filter(turn => turn.state === 'DONE' && turn.reply?.trim())
   if (!answered.length) return
+  if (!d.points.length && labels.some((_,i)=>needsDetail(d,i))) return answered.at(-1)?.requestId
   // A street correction within one city has the same locality label. Anchor
   // the map to the new address turn instead of leaving it above the fold.
-  return (answered.findLast(turn => turn.requestId===d.facts.mapRequest?.turnId ||
+  const anchor=answered.findLast(turn => turn.requestId===d.facts.mapRequest?.turnId ||
     turn.requestId===d.facts.locationChange?.turnId ||
-    turn.requestId===d.facts.afterMap?.turnId || turn.placesChanged) ?? answered[0])?.requestId
+    turn.requestId===d.facts.afterMap?.turnId || turn.placesChanged)
+  if (anchor) return anchor.requestId
+  const pending=!d.points.length && (d.missing.includes('pin') || d.facts.mapRequest || d.facts.locationChange ||
+    d.facts.afterMap || d.stage==='READY')
+  return (pending ? answered.at(-1) : answered[0])?.requestId
 }
 
 /** Offer the map on a newly actionable location, even if Gemini learned the
@@ -78,12 +87,8 @@ type Points = (Confirmed | null)[]
 export function automaticStop(draft:Draft,points:Points) {
   const first=points.findIndex(p=>!p)
   if (first===-1) return
-  const request=draft.facts.mapRequest
   for (let i=first;i<points.length;i++) {
-    if (points[i]) continue
-    const result=request?.suggestions?.[i]
-    if (result==='several' || result==='missing' ||
-        (!result && !request?.queries[i] && draft.missing.includes('address'))) return
+    if (!points[i] && needsDetail(draft,i)) return
   }
   return first
 }

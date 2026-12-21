@@ -42,7 +42,7 @@ export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, des
     })
     return () => { observer.remove();stop() }
   },[visit,activation])
-  async function check(chosen: string[], consent: boolean) {
+  async function check(chosen: string[], consent: boolean, mayReview?:()=>boolean) {
     if (running.current || activeVisit.current!==visit || chosen.some(id=>!ids.includes(id)) || !mayCheck(chosen,known,consent)) return
     const token = Symbol()
     const active = () => running.current===token && activeVisit.current===visit &&
@@ -52,7 +52,7 @@ export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, des
     failed(false)
     try {
       const result = await reviewSelection(chosen,known,{
-        active,
+        active,mayReview,
         check: id => invoke<PhotoResult>('photo-review',{
           op:'review',mediaId:id,requestId:randomUUID(),confirm:consent,describe,
         }),

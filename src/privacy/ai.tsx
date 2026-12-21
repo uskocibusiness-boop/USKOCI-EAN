@@ -1,0 +1,131 @@
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { AppState, Keyboard } from 'react-native'
+import { useIsFocused } from 'expo-router'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
+import { useAccount } from '@/auth/account'
+import { vault } from '@/data/client'
+import { useT, type Translator } from '@/i18n'
+import { Button, Check, LinkButton, Notice, T } from '@/ui/controls'
+import { Sheet } from '@/ui/page'
+import { aiChoices, type AiScope } from './ai-state.ts'
+
+const choices=new WeakMap<QueryClient,{owner:string;store:ReturnType<typeof aiChoices>}>()
+function onDevice(cache:QueryClient,owner:string) {
+  const slot=choices.get(cache)
+  if (slot?.owner===owner) return slot.store
+  const store=aiChoices(vault,owner)
+  choices.set(cache,{owner,store})
+  return store
+}
+
+export function purpose(scope:AiScope,t:Translator) {
+  if (scope==='assistant') return t('AI pomoćnik')
+  if (scope==='voice') return t('Diktiranje')
+  if (scope==='photos') return t('Fotografije uz zadatak')
+  return t('Javna pitanja i odgovori')
+}
+
+function explain(scope:AiScope,t:Translator) {
+  if (scope==='assistant') return t('Google Gemini koristi vaše poruke, deo razgovora i priložene fotografije da pripremi zadatak ili radni profil. Sami potvrđujete objavu.')
+  if (scope==='voice') return t('Google Gemini pretvara vaš glas u tekst dok govorite. Otkazivanje zaustavlja prenos, ali ne povlači već poslati zvuk. Za početak ponovo dodirnite mikrofon.')
+  if (scope==='photos') return t('Google Gemini proverava da li su fotografije koje izaberete prikladne za objavu uz zadatak.')
+  return t('Google Gemini po potrebi proverava javno pitanje i odgovor uz uslove zadatka.')
+}
+
+type Visit = { active:boolean }
+type Option = { label:string; detail:string }
+type Intent = {
+  visit:Visit; scope:AiScope; proceed:(selected?:boolean)=>void
+  option?:Option; selected?:boolean; approved?:boolean
+}
+
+export function useAiChoice(enabled=true) {
+  const t=useT()
+  const {account}=useAccount()
+  const cache=useQueryClient()
+  const store=onDevice(cache,account.userId)
+  const state=useSyncExternalStore(store.subscribe,store.snapshot)
+  const focused=useIsFocused() && enabled
+  const visit=useMemo<Visit>(()=>({active:focused}),[focused,store])
+  const intent=useRef<Intent|undefined>(undefined)
+  const generation=useRef(0)
+  const [prompt,show]=useState<AiScope>()
+  const [checked,setChecked]=useState(false)
+  const cancel=useCallback(()=>{
+    generation.current++
+    intent.current=undefined
+    show(undefined)
+  },[])
+  useLayoutEffect(()=>{
+    visit.active=focused
+    cancel()
+    if (!focused) return
+    const subscription=AppState.addEventListener('change',next=>{ if (next!=='active') cancel() })
+    return ()=>{visit.active=false;intent.current=undefined;subscription.remove()}
+  },[visit,focused,cancel])
+  useEffect(()=>{ if (focused) void store.load() },[focused,store])
+
+  // This check is live even from a picker or a previous render. It does not
+  // capture a copy of a grant that another screen might just have revoked.
+  const isAllowed=useCallback((scope:AiScope)=>visit.active && store.allowed(scope),[visit,store])
+  const request=useCallback((scope:AiScope,proceed:Intent['proceed'],option?:Option)=>{
+    if (!visit.active || AppState.currentState!=='active' || intent.current || !store.snapshot().ready) return
+    if (store.allowed(scope)) return proceed()
+    Keyboard.dismiss()
+    setChecked(false)
+    intent.current={visit,scope,proceed,option}
+    show(scope)
+  },[visit,store])
+
+  async function approve() {
+    const ticket=intent.current
+    if (!ticket || ticket.visit!==visit || ticket.approved || ticket.scope!==prompt) return
+    const current=()=>visit.active && ticket===intent.current && AppState.currentState==='active'
+    if (!await store.change(ticket.scope,true,current)) return
+    if (intent.current!==ticket || !isAllowed(ticket.scope)) return
+    ticket.selected=ticket.option ? checked : undefined
+    ticket.approved=true
+    show(undefined)
+  }
+  useEffect(()=>{
+    const ticket=intent.current
+    if (prompt || !ticket?.approved || ticket.visit!==visit) return
+    // Commit the removal of the sheet before another sheet or the OS picker.
+    const frame=requestAnimationFrame(()=>{
+      if (intent.current!==ticket) return
+      intent.current=undefined
+      if (isAllowed(ticket.scope) && AppState.currentState==='active') ticket.proceed(ticket.selected)
+    })
+    return ()=>cancelAnimationFrame(frame)
+  },[prompt,visit,isAllowed])
+
+  const failed=state.failed ? t('Izbor nije sačuvan. Pokušajte ponovo.') : undefined
+  const option=intent.current?.option
+  const dialog=prompt && focused ? <Sheet title={purpose(prompt,t)} visible onClose={cancel}
+    testID="ai-permission" footer={<>
+      <Button label={prompt==='assistant' ? t('Dozvolite i pošaljite') : t('Dozvolite')}
+        testID="ai-allow" loading={state.busy} onPress={()=>void approve()}/>
+      <LinkButton label={t('Odustanite')} testID="ai-cancel" onPress={cancel}/>
+    </>}>
+    {prompt==='voice' && !store.allowed('assistant') && <T>{explain('assistant',t)}</T>}
+    <T>{explain(prompt,t)}</T>
+    {option && <Check checked={checked} onChange={setChecked} label={option.label}
+      disabled={state.busy} testID="ai-optional"/>}
+    {option && checked && <T tone="detail" muted>{option.detail}</T>}
+    <T muted tone="detail">{t('Izbor za ovaj uređaj možete promeniti u odeljku Privatnost i bezbednost.')}</T>
+    <Notice text={failed}/>
+  </Sheet> : null
+
+  return {
+    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,
+    questionNotice:explain('questions',t),
+    async allowQuestion() {
+      const seen=generation.current
+      const current=()=>visit.active && generation.current===seen && AppState.currentState==='active'
+      return await store.change('questions',true,current) && current() && isAllowed('questions')
+    },
+    grants:state.grants,
+    revoke:(scope:AiScope)=>{ if (visit.active) void store.change(scope,false) },
+    retry:store.load,
+  }
+}

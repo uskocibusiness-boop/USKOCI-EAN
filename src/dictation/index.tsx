@@ -27,6 +27,8 @@ type Props = {
   work?: boolean
   conversationKey?: string
   disabled?: boolean
+  voiceAllowed(): boolean
+  requestVoice(): void
   onText(text: string, sendNow: boolean): void
   onBusy?(active: boolean): void
 }
@@ -37,20 +39,16 @@ const native = build.target === 'local' && (ios || (Platform.OS === 'android' &&
   ? requireOptionalNativeModule<LocalSpeech>('UskociDictation') ?? undefined : undefined
 const local = ios && !native?.authorizeSpeech ? undefined : native
 
-export function DictationNotice() {
-  const { t } = useLocale()
-  return hosted ? <T muted tone="detail" style={s.center}>{t('Google Gemini prepisuje dok govorite.')}</T> : null
-}
-
 // Only the interview owns its turn, location choice and attachments. Dictation
 // hands back a validated final transcript and the user's intent, never audio.
-export function Dictation({ work, conversationKey, disabled, onText, onBusy }: Props) {
+export function Dictation({ work, conversationKey, disabled, voiceAllowed, requestVoice, onText, onBusy }: Props) {
   const { t, language } = useLocale()
   const { account: { userId } } = useAccount()
   const { height } = useWindowDimensions()
   const context = [userId,conversationKey,language,work].join('/')
   const scope = useRef(context)
   scope.current = context
+  const permitted=!hosted || voiceAllowed()
   const focused = useRef(false)
   const [phase, setPhase] = useState<Phase>()
   const [seconds, setSeconds] = useState(0)
@@ -123,7 +121,7 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     hold(false)
   },[])
   useBack(phase ? cancel : undefined)
-  useEffect(() => { if (disabled) cancel() },[disabled,cancel])
+  useEffect(() => { if (disabled || !permitted) cancel() },[disabled,permitted,cancel])
   useEffect(() => {
     const { data } = backend().auth.onAuthStateChange((action,current) => {
       if (action === 'SIGNED_OUT' || action === 'SIGNED_IN' || (current && current.user.id !== userId)) cancel()
@@ -149,6 +147,12 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
   function begin() {
     if (disabled || !focused.current || job.current || AppState.currentState !== 'active') return
     Keyboard.dismiss()
+    // Granting access never starts the microphone. Tap or hold again so
+    // the release belongs to the gesture that actually began recording.
+    if (hosted && !voiceAllowed()) {
+      requestVoice()
+      return
+    }
     const id = randomUUID()
     level.set(0)
     live.current = false
@@ -157,7 +161,7 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     sessionId.current = id
     preview('')
     setSeconds(0)
-    const valid = () => focused.current && sessionId.current === id && context === scope.current &&
+    const valid = () => (!hosted || voiceAllowed()) && focused.current && sessionId.current === id && context === scope.current &&
       AppState.currentState === 'active'
     const shared = {
       permission: async () => {
@@ -253,7 +257,7 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     if (action === 'finish') active.stop(!review.current && !reader)
   }
   const edit = reader || review.current
-  const tip = busy ? hosted ? t('Google Gemini prepisuje dok govorite.') : t('Učitavanje') :
+  const tip = busy ? t('Učitavanje') :
     edit ? confirmed ? t('Izmenite tekst') : t('Govorite. Tekst možete ispraviti pre slanja.') :
     holding ? t('Pustite za slanje. Povucite nagore za otkazivanje.') : t('Dodirnite za slanje')
   const hint = phase === 'speechDenied' ? t('Za diktiranje dozvolite prepoznavanje govora.') :
@@ -262,7 +266,6 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
     phase === 'incomplete' ? t('Nismo dobili jasan prepis. Pokušajte ponovo ili unesite tekst.') :
     phase === 'partial' ? t('Prepis nije potpun. Proverite tekst pre slanja.') :
     phase === 'connection' ? t('Veza za diktiranje nije dostupna. Pokušajte ponovo.') :
-    capture && !partial ? t('Google Gemini prepisuje dok govorite.') :
     waiting ? t('Pripremamo tekst…') : undefined
   const active = (recording && !busy) || confirmed
   const Mark = !active ? MicrophoneIcon : edit ? StopIcon : ArrowUpIcon
@@ -286,7 +289,7 @@ export function Dictation({ work, conversationKey, disabled, onText, onBusy }: P
       <View key="voice" style={[s.trigger,phase && s.large,disabled && s.muted]} accessible
         testID={!phase ? 'dictation-begin' : 'dictation-stop'}
         accessibilityRole="button" accessibilityLabel={button} accessibilityState={{ disabled:!!disabled,busy }}
-        accessibilityHint={phase ? undefined : hosted ? t('Google Gemini prepisuje dok govorite.') : t('Dodirnite ili držite dok govorite.')}
+        accessibilityHint={phase ? undefined : !permitted ? t('Google Gemini prepisuje dok govorite.') : t('Dodirnite ili držite dok govorite.')}
         accessibilityActions={[{name:'activate'}]}
         onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') press(true) }}
         onStartShouldSetResponder={() => !disabled && !busy && !reader}

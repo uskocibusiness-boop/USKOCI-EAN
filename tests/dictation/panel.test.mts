@@ -98,8 +98,10 @@ async function exercise(root:Root,os:string,target='staging',work=false){
   return result
  }
  mods['./capture']=load(microphone)
- const {Dictation,DictationNotice}=load(panel) as typeof import('../../src/dictation/index.tsx')
- const render=(key:string)=>act(async()=>root.render(h(React.Fragment,null,h(DictationNotice),h(Dictation,{work,conversationKey:key,onText:(t,send)=>received.push([t,send]),onBusy:v=>busy.push(v)}))))
+ const {Dictation}=load(panel) as typeof import('../../src/dictation/index.tsx')
+ let voiceAllowed=false,requests=0
+ const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,conversationKey:key,voiceAllowed:()=>voiceAllowed,
+   requestVoice:()=>{requests++},onText:(t,send)=>received.push([t,send]),onBusy:v=>busy.push(v)})))
  const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
  const click=(id:string,method='onPress',ms=0,y=520)=>act(async()=>get(id)[method]({nativeEvent:{pageX:280,pageY:y,timestamp:ms,touches:[{}],identifier:1}}))
  const press=()=>click('begin','onResponderGrant',0)
@@ -108,9 +110,21 @@ async function exercise(root:Root,os:string,target='staging',work=false){
  assert.deepEqual([grants,sessionReads,streams,calls.length],[0,0,0,0])
  await press()
  if(target==='local'){
+   assert.equal(requests,0,'local recognition sends no voice to an external service')
    assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[1,0,0,0,0])
    await click('cancel')
  }else{
+   assert.equal(requests,1)
+   assert.deepEqual([grants,sessionReads,streams,calls.length,busy.length],[0,0,0,0,0])
+   await click('begin','onResponderRelease',560)
+   await render('one')
+   await act(async()=>get('begin').onAccessibilityAction({nativeEvent:{actionName:'activate'}}))
+   assert.equal(requests,2,'a dismissal needs a new explicit action')
+   voiceAllowed=true
+   await render('one')
+   await click('begin','onResponderRelease',950)
+   assert.deepEqual([grants,sessionReads,streams,calls.length,busy.length],[0,0,0,0,0])
+   await press()
    assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[0,1,0,0,0])
    await click('cancel')
    allowed=true
@@ -197,6 +211,20 @@ async function exercise(root:Root,os:string,target='staging',work=false){
    assert.equal(calls.length,new Set(calls).size)
    assert.equal(calls.length,sessionReads)
    assert.equal(grants,2,'only the initial denial and explicit grant prompt the system')
+   assert.equal(requests,2,'a remembered decision does not ask on every recording')
+   await press()
+   await act(async()=>{socket.event('ready');stream.buffer()})
+   const lateFinal=socket.onmessage!
+   voiceAllowed=false
+   await render('another')
+   assert.equal(socket.sent.at(-1),'cancel')
+   assert.equal(stream.isStreaming,false)
+   await act(async()=>lateFinal({data:JSON.stringify({kind:'final',text:'Late'})}))
+   assert.equal(received.length,4)
+   const before=[grants,sessionReads,streams,calls.length]
+   await press()
+   assert.equal(requests,3,'revocation gates the next recording')
+   assert.deepEqual([grants,sessionReads,streams,calls.length],before)
  }
  if(target!=='local')assert.deepEqual(received.map(a=>a[1]),[true,true,false,false])
  await act(async()=>root.render(null))

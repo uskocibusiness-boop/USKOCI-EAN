@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
-import { choosePoint, inlinePointTurn, mapQuestionAt, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
-import { startingPin } from '../../src/interview/geo.ts'
+import { automaticStop, choosePoint, inlinePointTurn, mapQuestionAt, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
+import { confirmPin, movedPin, startingPin } from '../../src/interview/geo.ts'
 
 const at = '2026-12-20T09:00:00Z'
 const turn = (requestId: string, text: string, extras?: Partial<Turn>): Turn => ({
@@ -49,6 +49,62 @@ test('a city can become actionable after a later service answer, without a secon
   assert.equal(shouldPresentPoint(anchor,'change','change','change'),true)
   assert.equal(shouldPresentPoint(anchor,'change','change','previous'),false)
   assert.equal(shouldPresentPoint(anchor,undefined,'remote','remote'),false)
+})
+
+test('a city or district is enough for a manual choice right beside the question, never a default pin',()=>{
+  for (const label of ['Novi Sad','Детелинара, Нови Сад']) {
+    const d=make([label],[
+      turn('city',label,{placesChanged:true}),turn('question','Krečenje.',{reply:'Ima li neki orijentir?'}),
+      turn('failed','',{state:'FAILED'}),turn('pending','',{state:'SENT',reply:null}),
+    ])
+    d.missing=['address','payment']
+    assert.equal(inlinePointTurn(d),'question')
+    assert.equal(automaticStop(d,[null]),undefined)
+    const flow=pointProgress(d)
+    assert.deepEqual(flow.points,[null])
+    assert.equal(choosePoint(d,flow,pin),undefined)
+    const camera=startingPin(label,'RS',false,null)!
+    assert.equal(confirmPin(camera,false,''),'CITY')
+    const choice=confirmPin(movedPin(camera,{...camera.pin,longitude:camera.pin.longitude+0.001}),false,'')
+    assert.ok(typeof choice==='object')
+    assert.deepEqual(choosePoint(d,{...flow,index:0},choice)?.save,[choice])
+    assert.deepEqual(d.points,[])
+  }
+})
+
+test('an inconclusive search leaves a manual path even when the original location turn left history',()=>{
+  const d=make(['Novi Sad'],[turn('older',''),turn('latest',''),turn('failed','',{state:'FAILED'})])
+  for (const outcome of ['missing','several'] as const) {
+    d.facts.mapRequest={turnId:'cropped',queries:['Primer'],suggestions:[outcome]}
+    for (const stage of ['ASK','READY'] as const) {
+      d.stage=stage
+      d.missing=stage==='ASK'?['address']:[]
+      assert.equal(inlinePointTurn(d),'latest')
+      assert.equal(shouldPresentPoint(undefined,'latest','latest',undefined),false)
+      assert.equal(automaticStop(d,[null]),undefined)
+      const flow=pointProgress(d)
+      assert.deepEqual(choosePoint(d,{...flow,index:0},pin)?.save,[pin])
+    }
+  }
+  delete d.facts.mapRequest
+  d.stage='ASK'
+  d.missing=['pin']
+  d.facts.locationChange={turnId:'cropped',stops:[1]}
+  assert.equal(inlinePointTurn(d),'latest')
+  d.turns.push(turn('manual','Sam ću označiti.',{placesChanged:true}))
+  d.facts.locationChange.turnId='manual'
+  assert.equal(inlinePointTurn(d),'manual')
+  assert.equal(shouldPresentPoint('latest',inlinePointTurn(d),'manual','manual'),true)
+  assert.equal(automaticStop(d,[null]),0)
+  assert.equal(visibleAfterMap(d,false),undefined)
+})
+
+test('a real map proposal still takes precedence over an address marked missing before lookup',()=>{
+  const {draft}=suggestedRoute()
+  draft.missing=['address']
+  assert.equal(automaticStop(draft,[null,null]),undefined)
+  assert.equal(automaticStop(draft,[null,pin]),0)
+  assert.equal(automaticStop(draft,[other,pin]),undefined)
 })
 
 test('an absent, remote, incomplete or non-task location never mounts a card in the chat', () => {

@@ -5,6 +5,7 @@ import test from 'node:test'
 import React, { act,createElement as h } from 'react'
 import ts from 'typescript'
 import * as decisions from '../../src/media/photo-decisions.ts'
+import { aiChoices } from '../../src/privacy/ai-state.ts'
 import type { DraftPhotos } from '../../src/interview/photos.tsx'
 
 const require=createRequire(import.meta.url)
@@ -19,10 +20,12 @@ const code=(name:string)=>ts.transpileModule(readFileSync(new URL('../../src/'+n
 }).outputText
 const hooks=code('media/use-photo-check.ts')
 const gallery=code('interview/photos.tsx')
+const controls=code('media/controls.tsx')
+const permissions=code('privacy/ai.tsx')
 
-// Real React, both production hooks and the gallery. The picker, timers,
+// Real React, gallery, picker button and shared choice hooks. Native APIs,
 // storage and remote calls are replaced by controlled synthetic events.
-async function fixture() {
+async function fixture(granted=true) {
   const doc={nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -34,6 +37,26 @@ async function fixture() {
   }}
   const calls:string[]=[]
   const writes:Array<Body & {id:string}>=[]
+  const cache={}
+  let raw=granted?'["photos"]':null
+  const vault={getItem:async()=>raw,setItem:async(_key:string,value:string)=>{raw=value},removeItem:async()=>{raw=null}}
+  const frames=new Map<number,()=>void>()
+  let frame=0
+  Object.assign(globalThis,{
+    requestAnimationFrame:(fn:()=>void)=>{frames.set(++frame,fn);return frame},
+    cancelAnimationFrame:(id:number)=>frames.delete(id),
+  })
+  let settings!:ReturnType<typeof import('../../src/privacy/ai.tsx').useAiChoice>
+  const choice={
+    requests:0,picks:0,next:['picked'],chat:[] as string[],
+    answer:async(allow:boolean)=>{
+      const press=buttons.get(allow?'ai-allow':'ai-cancel')
+      assert.ok(press)
+      await act(async()=>press())
+      await act(async()=>{for (const [id,fn] of frames) {frames.delete(id);fn()}})
+    },
+    revoke:()=>act(async()=>settings.revoke('photos')),
+  }
   const server=new Map<string,Result>()
   const remote={
     delay:false,
@@ -49,19 +72,43 @@ async function fixture() {
     return p.testID?.startsWith('review-photo-') && /^review-photo-\d+$/.test(p.testID)
       ? h(page.Provider,{value:p.testID},p.children) : p.children??null
   }
-  function LinkButton(p:{onPress:()=>void}) {
-    const id=React.useContext(page)
+  function LinkButton(p:{onPress:()=>void;testID?:string}) {
+    const current=React.useContext(page)
+    const id=p.testID?.startsWith('ai-') ? p.testID : current
     React.useLayoutEffect(()=>{buttons.set(id,p.onPress);return ()=>{buttons.delete(id)}})
+    return null
+  }
+  function Sheet(p:{title:string;footer:React.ReactNode;children:React.ReactNode}) {
+    assert.equal(p.title,'Fotografije uz zadatak')
+    React.useLayoutEffect(()=>{choice.requests++},[])
+    return h(React.Fragment,null,p.children,p.footer)
+  }
+  function Touch(p:{testID?:string;onPress:()=>void;disabled?:boolean}) {
+    React.useLayoutEffect(()=>{
+      if (p.testID!=='media-pick-photo' || p.disabled) return
+      buttons.set('picker',p.onPress)
+      return ()=>{buttons.delete('picker')}
+    })
     return null
   }
   let uuid=0
   const mods:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{AppState:app,ActivityIndicator:empty,View,ScrollView:View,StyleSheet:{create:(s:unknown)=>s}},
-    'expo-router':{useIsFocused:()=>true},'expo-crypto':{randomUUID:()=>String(++uuid)},
-    '@/ui/controls':{LinkButton,T:empty,Touch:View,Notice:empty},'@/ui/theme':{color:{}},
-    '@/ui/icons':{CheckCircleIcon:empty,XIcon:empty},'@/ui/page':{},'@/i18n':{useT:()=>String},
-    '@/media':{MediaPhoto:empty,PhotoButton:empty},'@/media/photo-notice':{PhotoNotice:empty,useRetryTime:()=>0},
+    'react-native':{AppState:app,ActivityIndicator:empty,Keyboard:{dismiss:empty},View,ScrollView:View,StyleSheet:{create:(s:unknown)=>s}},
+    'expo-router':{useIsFocused:()=>true,useFocusEffect:(fn:()=>()=>void)=>React.useEffect(fn,[fn])},
+    'expo-crypto':{randomUUID:()=>String(++uuid)},'expo-audio':{RecordingPresets:{HIGH_QUALITY:{}}},
+    '@/data/client':{vault,backend:()=>({auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe:empty}}})}})},
+    '@tanstack/react-query':{useQueryClient:()=>cache},'@/auth/account':{useAccount:()=>({account:{userId:'synthetic'}})},
+    './ai-state.ts':{aiChoices},
+    '../../supabase/functions/media/format':{},'@/ui/art':{Art:empty},
+    './client':{pickPhotos:async(kind:string)=>{
+      assert.equal(kind,'TASK_PHOTO')
+      choice.picks++
+      return {ids:choice.next,sizes:{}}
+    }},
+    '@/ui/controls':{Button:LinkButton,LinkButton,T:empty,Touch,Notice:empty},'@/ui/theme':{color:{}},
+    '@/ui/icons':{CheckCircleIcon:empty,XIcon:empty},'@/ui/page':{Sheet},'@/i18n':{useT:()=>String},
+    '@/media/photo-notice':{PhotoNotice:empty,useRetryTime:()=>0},
     '@/media/photo-decisions':decisions,'./photo-decisions':decisions,
     '@/data/edge':{invoke:async (route:string,data:{op:string;mediaId:string;mediaIds:string[];confirm:boolean;describe:boolean})=>{
       assert.equal(route,'photo-review')
@@ -84,7 +131,10 @@ async function fixture() {
     return out
   }
   mods['@/media/use-photo-check']=load(hooks)
-  const {useDraftPhotos,ReviewPhotos}=load(gallery) as typeof import('../../src/interview/photos.tsx')
+  const ai=load(permissions) as typeof import('../../src/privacy/ai.tsx')
+  mods['@/privacy/ai']=ai
+  mods['@/media']={MediaPhoto:empty,PhotoButton:(load(controls) as typeof import('../../src/media/controls.tsx')).PhotoButton}
+  const {useDraftPhotos,ReviewPhotos,AddPhotos}=load(gallery) as typeof import('../../src/interview/photos.tsx')
   let photos!:DraftPhotos,visible=true,busy=false,revision=1,draftId='A',saved:Body={mediaIds:[],publicMediaIds:[]}
   const mutate=(op:string,body:Body)=>{
     assert.equal(op,'drafts.photos')
@@ -95,15 +145,18 @@ async function fixture() {
     render()
   }
   function Host() {
+    settings=ai.useAiChoice()
     const draft={id:draftId,version:revision,stage:'READY',role:'NEED',turns:[{chatMediaIds:['private']}],...saved,
       photoStates:saved.mediaIds.map(id=>server.get(id)??row(id,'UNREVIEWED'))}
-    photos=useDraftPhotos({draft,busy,mutate,chatMediaIds:['editor']} as unknown as Parameters<typeof useDraftPhotos>[0],visible)
-    return visible?h(ReviewPhotos,{photos}):null
+    const addChatPhotos=(ids:string[])=>{choice.chat.push(...ids);return true}
+    photos=useDraftPhotos({draft,busy,mutate,addChatPhotos,chatMediaIds:['editor']} as unknown as Parameters<typeof useDraftPhotos>[0],visible)
+    return visible?h(ReviewPhotos,{photos}):h(AddPhotos,{photos,chat:true})
   }
   function render(){root.render(h(Host))}
   await act(async()=>render())
   return {
-    remote,server,calls,writes,buttons,get photos(){return photos},
+    remote,server,calls,writes,buttons,choice,get photos(){return photos},
+    pick:()=>act(async()=>{const press=buttons.get('picker');assert.ok(press);press()}),
     add:(ids:string[])=>act(async()=>photos.add(ids)),
     show:(value:boolean)=>act(async()=>{visible=value;render()}),
     open:(id:string,version:number,ids:string[])=>act(async()=>{
@@ -116,10 +169,94 @@ async function fixture() {
     close:async()=>{
       await act(async()=>root.unmount())
       assert.equal(events.size,0)
-      for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis,key)
+      for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','requestAnimationFrame','cancelAnimationFrame']) Reflect.deleteProperty(globalThis,key)
     },
   }
 }
+
+test('public photos ask before the picker, cancellation stops there and approval covers later additions',async t=>{
+  const app=await fixture(false)
+  t.after(app.close)
+  await app.pick()
+  assert.equal(app.choice.requests,1)
+  assert.equal(app.choice.picks,0)
+  await app.choice.answer(false)
+  assert.equal(app.choice.picks,0)
+  assert.deepEqual(app.calls,[])
+  assert.deepEqual(app.writes,[])
+  await app.pick()
+  await app.choice.answer(true)
+  assert.deepEqual(app.calls,['picked'])
+  assert.deepEqual(app.photos.attached,['picked'])
+  app.choice.next=['another']
+  await app.pick()
+  assert.equal(app.choice.requests,2)
+  assert.equal(app.choice.picks,2)
+  assert.deepEqual(app.calls,['picked','another'])
+  assert.deepEqual(app.photos.attached,['picked','another'])
+})
+
+test('leaving the prompt cancels the public action and the private chat picker needs no public choice',async t=>{
+  const app=await fixture(false)
+  t.after(app.close)
+  await app.pick()
+  assert.ok(app.buttons.has('ai-allow'))
+  await app.show(false)
+  assert.equal(app.buttons.has('ai-allow'),false)
+  app.choice.next=['chat-only']
+  await app.pick()
+  assert.deepEqual(app.choice.chat,['chat-only'])
+  await app.show(true)
+  assert.equal(app.buttons.has('ai-allow'),false)
+  assert.equal(app.choice.picks,1)
+  assert.equal(app.choice.requests,1)
+  assert.deepEqual(app.calls,[])
+  assert.deepEqual(app.writes,[])
+})
+
+test('withdrawal halts queued reviews, allows old results and gates a fresh manual attempt',async t=>{
+  const app=await fixture()
+  t.after(app.close)
+  const wait=Promise.withResolvers<void>()
+  app.remote.review=async id=>{await wait.promise;return row(id)}
+  app.choice.next=['started','also-started','queued']
+  await app.pick()
+  assert.deepEqual(app.calls,['started','also-started'])
+  await app.choice.revoke()
+  await act(async()=>wait.resolve())
+  assert.deepEqual(app.calls,['started','also-started'])
+  assert.deepEqual(app.photos.attached,[])
+  assert.equal(app.photos.checks.known.queued?.result.state,'UNREVIEWED')
+  await act(async()=>app.photos.retry('started'))
+  assert.deepEqual(app.photos.attached,['started'])
+  assert.equal(app.choice.requests,0)
+  await act(async()=>app.photos.retry('queued'))
+  await app.choice.answer(false)
+  assert.deepEqual(app.calls,['started','also-started'])
+  await act(async()=>app.photos.retry('queued'))
+  await app.choice.answer(true)
+  assert.deepEqual(app.calls,['started','also-started','queued'])
+  assert.deepEqual(app.photos.attached,['started','queued'])
+})
+
+test('withdrawal while saving stops automatic analysis and still permits status-only recovery',async t=>{
+  const app=await fixture()
+  t.after(app.close)
+  app.remote.delay=true
+  await app.pick()
+  await app.choice.revoke()
+  await app.open('A',2,['picked'])
+  assert.deepEqual(app.calls,[])
+  assert.deepEqual(app.photos.attached,[])
+  app.server.set('old',row('old','PENDING'))
+  await app.open('B',2,['old'])
+  assert.deepEqual(app.calls,['status:old'])
+  app.server.set('old',row('old'))
+  await act(async()=>app.photos.retry('old'))
+  assert.deepEqual(app.calls,['status:old','status:old'])
+  assert.deepEqual(app.photos.attached,['old'])
+  assert.equal(app.choice.requests,0)
+})
 
 test('a failed status read preserves only approved siblings and keeps private chat media out',async t=>{
   const app=await fixture()

@@ -26,6 +26,7 @@ import { earnings } from './strings/earnings.ts'
 import { preferences } from './strings/preferences.ts'
 import { security } from './strings/security.ts'
 import { privacy } from './strings/privacy.ts'
+import { ai } from './strings/ai.ts'
 import { portability } from './strings/portability.ts'
 import { discovery } from './strings/discovery.ts'
 import { areas } from './strings/areas.ts'
@@ -36,5 +37,5 @@ import { filters } from './strings/filters.ts'
 import { priceFilters } from './strings/priceFilters.ts'
 import { schedule } from './strings/schedule.ts'
 
-export const sections = { access, account, agreements, alerts, applications, areas, calendar, capacity, consent, controls, dictation, discovery, earnings, entry, errors, filters, geo, guide, interview, jobs, maps, media, menu, messages, portability, preferences, priceFilters, privacy, profile, questions, schedule, security, shared, support, welcome, work }
+export const sections = { access, account, agreements, ai, alerts, applications, areas, calendar, capacity, consent, controls, dictation, discovery, earnings, entry, errors, filters, geo, guide, interview, jobs, maps, media, menu, messages, portability, preferences, priceFilters, privacy, profile, questions, schedule, security, shared, support, welcome, work }
 export const catalog: TranslationCatalog = Object.assign(Object.create(null), ...Object.values(sections))

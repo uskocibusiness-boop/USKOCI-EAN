@@ -51,7 +51,8 @@ type PhotoButtonProps = {
   label?: string; compact?: boolean; disabled?: boolean; onBusyChange?: (busy: boolean) => void
   onPhotoError?: (message?: string) => void
 } & ({ kind: PhotoKind; onReady: (id: string) => void } |
-  { kind: 'TASK_PHOTO'; limit: number; maxBytes?: number; onReady: (ids: string[], sizes: Record<string,number>) => void })
+  { kind: 'TASK_PHOTO'; limit: number; maxBytes?: number; beforePick?: (proceed:()=>void)=>void
+    onReady: (ids: string[], sizes: Record<string,number>) => void })
 
 export function PhotoButton(props: PhotoButtonProps) {
   const { kind, label, disabled, compact = false, onBusyChange } = props
@@ -87,9 +88,11 @@ export function PhotoButton(props: PhotoButtonProps) {
       onBusyChange?.(false)
     }
   }
+  const request = 'beforePick' in props ? props.beforePick : undefined
   return <View style={styles.column}>
     <Touch style={[styles.choose, compact ? styles.compact : null]} disabled={busy || disabled}
-      accessibilityLabel={text} accessibilityState={{ busy }} onPress={choose} testID="media-pick-photo">
+      accessibilityLabel={text} accessibilityState={{ busy }} onPress={request ? ()=>request(choose) : choose}
+      testID="media-pick-photo">
       {busy ? <ActivityIndicator color={color.green} /> : <Art name="camera" size={compact ? 29 : 36} />}
       {!compact && <T tone="action" ink={color.green} style={styles.label}>{text}</T>}
     </Touch>

@@ -6,6 +6,7 @@ import { discardMedia, MediaPhoto, PhotoButton } from '@/media'
 import { blocked, chosenPhotos, messagePhotoBudget, photoPayload, publicationBatch, selectionPlan, type Checks } from '@/media/photo-decisions'
 import { PhotoNotice, useRetryTime } from '@/media/photo-notice'
 import { usePhotoCheck } from '@/media/use-photo-check'
+import { useAiChoice } from '@/privacy/ai'
 import { LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
@@ -21,6 +22,7 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
   const scope = useMemo(()=>({}),[session.mutate,d?.id,d?.version])
   const visit = useMemo(()=>({}),[scope,reviewing])
   const checks = usePhotoCheck(ids,d?.photoStates,false,reviewing,scope)
+  const ai = useAiChoice(reviewing && d?.role==='NEED' && d.stage==='READY')
   const pendingChatIds=session.chatMediaIds ?? []
   const [sizes,setSizes] = useState<Record<string,number>>({})
   const [chatError,reportChatError] = useState<string>()
@@ -54,12 +56,17 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
     checks.reset()
     save(ids.filter(value=>value!==id),attached,checks.known)
   }
+  const mayReview=()=>active.current===visit && reviewing && ai.isAllowed('photos')
+  function requestReview(proceed:()=>void) {
+    if (active.current!==visit || !reviewing || busy || !ai.ready || d?.role!=='NEED' || d.stage!=='READY') return
+    ai.request('photos',()=>{ if (mayReview()) proceed() })
+  }
   async function inspect(targets:string[],consent:boolean) {
     if (active.current!==visit || !reviewing || checking || !targets.length || !d || d.stage!=='READY' || d.role!=='NEED'
-        || targets.some(inChat)) return
+        || targets.some(inChat) || (consent && !mayReview())) return
     // Never send a different set after reopening, changing a draft or a lost response.
-    const known = await checks.check(targets,consent)
-    if (!known || active.current!==visit) return
+    const known = await checks.check(targets,consent,mayReview)
+    if (!known || active.current!==visit || (consent && !mayReview())) return
     const allowed = chosenPhotos(ids,[...attached,...targets],known)
     const incomplete = targets.find(id=>blocked(known[id]?.result)) ?? targets.find(id=>!allowed.includes(id))
     if (incomplete) highlight({id:incomplete})
@@ -92,12 +99,14 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
   },[checks,checking,recent,d,ids])
   return {
     ids, attached, unresolved, checks, busy, jump, remove,
+    choiceReady:ai.ready, choiceDialog:ai.dialog, requestReview,
     uploading:(next:boolean)=>setUpload(prior=>next ? visit : prior===visit ? undefined : prior),
     retry:(id:string)=>{
       if (active.current!==visit || busy || !unresolved.includes(id) || blocked(checks.known[id]?.result)) return
       const plan=selectionPlan([id],checks.known,Date.now())
       if (plan.action==='save') save(ids,[...attached,id],checks.known)
-      else if (plan.action!=='wait') void inspect([id],plan.action==='review')
+      else if (plan.action==='status') void inspect([id],false)
+      else if (plan.action==='review') requestReview(()=>void inspect([id],true))
     },
     pendingChatIds, chatError, reportChatError,
     remainingBytes: messagePhotoBudget(pendingChatIds,sizes),
@@ -133,9 +142,11 @@ export function AddPhotos({ photos, disabled, compact, chat }: Props & { compact
   const count = chat ? photos.pendingChatIds.length : photos.ids.length
   if (count >= 6) return null
   return <PhotoButton kind="TASK_PHOTO" compact={compact} limit={6-count}
+    beforePick={chat ? undefined : photos.requestReview}
     maxBytes={chat ? photos.remainingBytes : undefined}
     onPhotoError={chat ? photos.reportChatError : undefined}
-    onReady={chat ? photos.addPending : photos.add} onBusyChange={photos.uploading} disabled={disabled || photos.busy} />
+    onReady={chat ? photos.addPending : photos.add} onBusyChange={photos.uploading}
+    disabled={disabled || photos.busy || (!chat && !photos.choiceReady)} />
 }
 
 export function ChatPhotosComposer({ photos, disabled }: Props) {
@@ -201,7 +212,8 @@ function ReviewStatus({photos,disabled,id,index,visible}:Props & {id:string;inde
       {!denied && !busy && <>
         {delay>0 ? <T tone="small" muted>{t('Pokušajte ponovo za {n} s.',{n:delay})}</T> :
           <LinkButton label={retry} onPress={()=>photos.retry(id)}
-            testID={visible?'review-photo-retry':undefined} style={s.start} disabled={disabled}/>}
+            testID={visible?'review-photo-retry':undefined} style={s.start}
+            disabled={disabled || (plan.action==='review' && !photos.choiceReady)}/>}
       </>}
     </View>}
     {ids.length>1 && <T muted tone="small">{(index+1)+' / '+ids.length}</T>}
@@ -251,9 +263,8 @@ export function ReviewPhotos({ photos, disabled }: Props) {
     </>}
     {checks.failure && photos.unresolved.length>0 &&
       <Notice text={t('Provera fotografije nije završena. Pokušajte ponovo.')} kind="warning"/>}
-    {(ids.length<6 || photos.unresolved.length>0) &&
-      <T muted tone="small">{t('Izabrane slike šaljemo servisu Google Gemini da proveri da li su prikladne za objavu.')}</T>}
     <AddPhotos photos={photos} disabled={disabled}/>
+    {photos.choiceDialog}
   </View>
 }
 

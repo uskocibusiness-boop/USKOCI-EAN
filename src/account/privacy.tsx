@@ -11,10 +11,13 @@ import { previewMarket, type DocumentKind } from '@/auth/document-preview'
 import { explain } from '@/data/errors'
 import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
+import { MapPrivacy } from '@/interview/map-choice'
+import { purpose, useAiChoice } from '@/privacy/ai'
 import { placeAttribution } from '@/places'
 import { formatDateTime, languageNames, marketName, markets } from '@/region'
 import { Logo } from '@/ui/art'
-import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { color } from '@/ui/theme'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading } from '@/ui/loading'
 import type { Acceptance, BlockedPerson } from './models.ts'
@@ -65,6 +68,31 @@ function Acceptances() {
   </Section>
 }
 
+function AiPermissions() {
+  const t=useT()
+  const [open,show]=useState(false)
+  const ai=useAiChoice(open)
+  return <>
+    <Row art="symbol" label={t('Dozvole za Google Gemini')} onPress={()=>show(true)} testID="open-ai-permissions"/>
+    <Sheet title={t('Dozvole za Google Gemini')} visible={open} onClose={()=>show(false)} testID="ai-permissions">
+      {!ai.ready ? <T>{t('Učitavanje')}</T> : ai.grants.length ? <>
+        <T tone="detail">{t('Dozvole važe za ovaj nalog na ovom uređaju. Ako povučete dozvolu, pitaćemo vas pre sledećeg slanja.')}</T>
+        {ai.isAllowed('voice') && <T tone="detail" muted>{t('Ako isključite pomoćnika, isključićete i diktiranje.')}</T>}
+        {ai.grants.map(scope=><View key={scope}>
+          <Rule/>
+          <Touch quiet style={s.permission} disabled={ai.busy} onPress={()=>ai.revoke(scope)}
+            accessibilityLabel={purpose(scope,t)+', '+t('Povucite dozvolu')} testID={'ai-revoke-'+scope}>
+            <T style={s.permissionName}>{purpose(scope,t)}</T>
+            <T tone="action" ink={color.green} style={s.permissionAction}>{t('Povucite dozvolu')}</T>
+          </Touch>
+        </View>)}
+      </> : !ai.failed && <T accessibilityLiveRegion="polite">{t('Nema zapamćenih dozvola.')}</T>}
+      <Notice text={ai.failed}/>
+      {ai.failed && <LinkButton label={t('Pokušajte ponovo')} disabled={ai.busy} onPress={()=>void ai.retry()}/>}
+    </Sheet>
+  </>
+}
+
 export function PrivacyScreen() {
   const t = useT()
   const { account } = useAccount()
@@ -76,6 +104,10 @@ export function PrivacyScreen() {
       </View>
     </Section>
     <Group>
+      <AiPermissions />
+      <Rule />
+      <MapPrivacy />
+      <Rule />
       <Row icon={ProhibitIcon} label={t('Blokirane osobe')} onPress={() => router.push('/podesavanja/blokirani')} />
       <Rule />
       <Row icon={DownloadSimpleIcon} label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />
@@ -146,6 +178,9 @@ export function AboutScreen() {
 }
 
 const s = StyleSheet.create({
+  permission: { minHeight:50, flexDirection:'row', alignItems:'center', flexWrap:'wrap', gap:8, paddingTop:10 },
+  permissionName: { flexGrow:1, flexShrink:1, maxWidth:'100%', minWidth:0 },
+  permissionAction: { flexShrink:1, maxWidth:'100%', minWidth:0 },
   record: { paddingVertical: 13, gap: 5 },
   logo: { alignItems: 'center', gap: 12, paddingVertical: 20 },
 })

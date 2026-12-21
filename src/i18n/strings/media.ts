@@ -141,15 +141,6 @@ export const media = {
     sq: 'Detyrës do t’i bashkëngjiten {n} nga {total}.',
     en: '{n} of {total} will be attached to the task.',
   },
-  'Izabrane slike šaljemo servisu Google Gemini da proveri da li su prikladne za objavu.': {
-    'sr-Cyrl': 'Изабране слике шаљемо сервису Google Gemini да провери да ли су прикладне за објаву.',
-    bs: 'Izabrane slike šaljemo servisu Google Gemini da provjeri jesu li prikladne za objavu.',
-    hr: 'Odabrane slike šaljemo servisu Google Gemini da provjeri jesu li prikladne za objavu.',
-    sl: 'Izbrane fotografije pošljemo storitvi Google Gemini, da preveri primernost za objavo.',
-    mk: 'Избраните фотографии ги испраќаме до Google Gemini за да провери дали се соодветни за објавување.',
-    sq: 'Fotot e zgjedhura ia dërgojmë Google Gemini për të kontrolluar nëse janë të përshtatshme për publikim.',
-    en: 'We send the selected photos to Google Gemini to check whether they are suitable for publishing.',
-  },
   'Proverite i postavite': {
     'sr-Cyrl': 'Проверите и поставите',
     bs: 'Provjerite i postavite',
