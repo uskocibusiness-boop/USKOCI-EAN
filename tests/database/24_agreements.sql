@@ -2,7 +2,7 @@ create function pg_temp.act(actor uuid,target uuid,action text,detail text defau
 returns jsonb language sql as $$
   select private.write_domain(actor,'agreements.'||action,
     jsonb_build_object('id',target,'version',(select version from private.agreements where id=target),
-      'confirm',true,'detail',detail,'score',score))
+      'confirm',true,'detail',detail,'shareDetail',true,'score',score))
 $$;
 create function pg_temp.one_agreement(actor uuid,target uuid)
 returns jsonb language sql as $$

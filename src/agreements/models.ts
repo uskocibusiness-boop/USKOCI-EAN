@@ -39,7 +39,16 @@ export type AgreementDetail = Agreement & {
 }
 export type AgreementAction = 'submit'|'confirm'|'object'|'propose'|'accept'|'decline'|'retract'|'cancel'|'review'
 
-export function actions(g:Agreement):AgreementAction[] {
+export function agreementBody(g:Pick<Agreement,'id'|'version'|'restricted'>,action:AgreementAction,
+  text:string,score:number,shareDetail:boolean) {
+  const base={id:g.id,version:g.version,confirm:true}
+  const detail=text.trim()
+  if (action==='review') return {...base,score,...(detail?{detail}:{})}
+  if (!detail || !['object','cancel','propose','submit'].includes(action)) return base
+  return {...base,detail,shareDetail:shareDetail && !g.restricted}
+}
+
+export function actions(g:Pick<Agreement,'state'|'owner'|'restricted'|'cancelByMe'|'mayReview'>):AgreementAction[] {
   if (g.state==='DONE') return g.mayReview ? ['review'] : []
   if (g.state==='CANCELLED') return []
   const choices:AgreementAction[] = []

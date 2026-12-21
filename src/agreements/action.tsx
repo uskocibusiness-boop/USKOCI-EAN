@@ -9,15 +9,15 @@ import { formatDateTime } from '@/region'
 import { Art } from '@/ui/art'
 import { agreementReads } from '@/jobs/offer'
 import { issue } from '@/jobs/problem'
-import { Button, Field, Notice, T, Touch } from '@/ui/controls'
+import { Button, Check, Field, Notice, T, Touch } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import type { AgreementAction, AgreementDetail } from './models'
+import { agreementBody, type AgreementAction, type AgreementDetail } from './models'
 import { needsAgreementRead, refreshAgreement, type AgreementReceipt } from './refresh'
 
 export function actionLabel(action:AgreementAction,g:AgreementDetail,t:Translator) {
   switch(action) {
-    case 'submit': return g.problemAt ? t('Ponovo prijavite završetak') : t('Prijavite završetak')
+    case 'submit': return g.submittedAt ? t('Ponovo prijavite završetak') : t('Prijavite završetak')
     case 'confirm': return t('Potvrdite završetak')
     case 'object': return g.state==='AWAITING' ? t('Nije završeno') : t('Postoji problem')
     case 'propose': return t('Predložite prekid')
@@ -36,7 +36,9 @@ function details(action:AgreementAction,g:AgreementDetail,t:Translator) {
       return t('Autor ima 48 sati za proveru od prijave završetka, ali najranije od početka navedenog u zadatku. Bez primedbe, aplikacija označava dogovor kao završen.')
     case 'confirm': return g.restricted ? t('Potvrdite samo ako je posao završen.') :
       t('Potvrdite samo ako je posao završen. Nakon potvrde možete oceniti saradnju.')
-    case 'object': return t('Dogovor ostaje otvoren. Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.')
+    case 'object': return g.submittedAt
+      ? t('Dogovor ostaje otvoren. Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.')
+      : t('Posle primedbe završetak mora da potvrdi autor zadatka.')
     case 'propose': return t('Druga strana ima 48 sati da odgovori. Do tada dogovor ostaje otvoren.')
     case 'cancel': return t('Odmah zatvarate samo ovaj dogovor u aplikaciji.')
     case 'accept': return t('Zajedno zatvarate ovaj dogovor u aplikaciji bez ocenjivanja.')
@@ -62,6 +64,8 @@ export function ActionSheet({g,action,close,reload}:{
     if (needsAgreementRead(error)) reload()
   },[error,reload])
   const [detail,write]=useState('')
+  const [shareDetail,share]=useState(false)
+  useEffect(()=>{if (g.restricted) share(false)},[g.restricted])
   const [score,rate]=useState(0)
   const label=actionLabel(action,g,t)
   const review=action==='review'
@@ -78,8 +82,7 @@ export function ActionSheet({g,action,close,reload}:{
   const submit=async()=>{
     if (!allowed || pending) return
     const current=visit()
-    const result=await run<AgreementReceipt>('agreements.'+action,{id:g.id,version:g.version,confirm:true,
-      detail:note?detail.trim()||undefined:undefined,score:review?score:undefined})
+    const result=await run<AgreementReceipt>('agreements.'+action,agreementBody(g,action,detail,score,shareDetail))
     if (!result) return
     sync(true)
     try { await refreshAgreement(cache,result,agreementReads) }
@@ -120,11 +123,14 @@ export function ActionSheet({g,action,close,reload}:{
       </View>
     </View>}
     {note && <Field testID="agreement-note" label={review?t('Komentar (opciono)'):
-      action==='object'?t('Šta još treba uraditi?'):action==='cancel'?t('Razlog prekida'):t('Poruka (opciono)')}
+      action==='object'?t('Šta još treba uraditi?'):action==='cancel'?t('Razlog prekida'):t('Beleška (opciono)')}
       multiline maxLength={review?800:1500} editable={!pending} value={detail}
-      onChangeText={value=>{write(value);clear()}} style={s.field}/>}
+      onChangeText={value=>{write(value);if (!value.trim()) share(false);clear()}} style={s.field}/>}
     {review && <T tone="detail" muted>{details(action,g,t)}</T>}
-    {g.restricted && note && !review && <T muted tone="small">{t('Druga strana neće videti ovu belešku.')}</T>}
+    {note && !review && (g.restricted
+      ? <T muted tone="small">{t('Druga strana neće videti ovu belešku.')}</T>
+      : !!detail.trim() && <Check testID="agreement-share-note" checked={shareDetail} disabled={pending}
+        label={t('Podelite belešku sa drugom stranom')} onChange={value=>{share(value);clear()}}/>)}
     <Notice text={issue(error,t,language)}/>
   </Sheet>
 }

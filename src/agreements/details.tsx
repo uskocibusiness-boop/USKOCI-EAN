@@ -67,7 +67,8 @@ function Status({g}: {g:AgreementDetail}) {
   const clock=pending?g.dueAt:decision?g.cancelUntil:g.mayReview?g.reviewUntil:null
   const problem=g.state==='PROBLEM'
   const alert=!!(problem || decision || (pending&&g.owner))
-  const text=problem?t('Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.'):
+  const text=problem?g.submittedAt?t('Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.'):
+    t('Posle primedbe završetak mora da potvrdi autor zadatka.'):
     decision ? g.cancelByMe?t('Čeka se odgovor na vaš predlog.'):t('Druga strana predlaže prekid saradnje.'):
     pending ? g.dueAt ? t('Ako do tada nema primedbe, aplikacija označava dogovor kao završen.') :
       t('Posle primedbe završetak mora da potvrdi autor zadatka.') :
