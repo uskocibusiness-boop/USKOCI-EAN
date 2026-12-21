@@ -273,7 +273,7 @@ function suggestions(raw:Record<string,unknown>) {
     const item={...s}
     for (const k of ['ref','path','ship','exchangeCity','capacity','replaceIndex']) if (item[k]===null) delete item[k]
     if (typeof item.exchangeCity==='string' && !item.exchangeCity.trim()) delete item.exchangeCity
-    if ('ref' in item && Array.isArray(item.path) && !item.path.length) delete item.path
+    if (Array.isArray(item.path) && !item.path.length) delete item.path
     return item
   })
   return patch

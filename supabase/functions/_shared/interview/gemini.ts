@@ -18,7 +18,7 @@ const common = [
   'Usluge. Pregledajte celo stablo [ref,roditelj,vrsta,naziv,načini]. R koren, G grupa, S usluga. O=ON_SITE, R=REMOTE, OR oba, X uz REMOTE traži predaju predmeta. ref važi u ovoj verziji.',
   'Uporedite ishod, tehniku, predmet, smer i sve jezike. Ista usluga mora odgovarati u celini. Za drugi par ili drugačiju stručnost izaberite odgovarajuću susednu S ili napravite novu pod njihovom G.',
   'Kada se konkretna tehnika ili disciplina može samostalno nuditi i tražiti, to je posebna S. Kad postoji samo šira S, predložite poduslugu pod njom. Široka ponuda pokriva užu, obrnuto ne važi. Mera, boja, broj, nivo klijenta i uslovi ostaju detalji.',
-  'Postojeća S koristi svoj ref. Nova koristi ref najbliže šire S ili G i path od prvog novog čvora do SERVICE. Grupa G nikada nije usluga, uz nju obavezno path. Koren prima samo GROUP. Ispod S je uvek SERVICE. Nazivi na srpskoj latinici bez zagrada.',
+  'Za postojeću S koristite ref i path=[]. Za novu odaberite ref najbliže šire S ili grupe G i u path nove čvorove do SERVICE. Uz G prazan path nije moguć. Koren prima GROUP, S prima SERVICE. Naziv na srpskoj latinici bez zagrada.',
   'ON_SITE znači dolazak. REMOTE može biti rad kod sebe. Za predmet koji se predaje razjasnite slanje (ship=true) ili grad lične predaje (exchangeCity). Nedostajući način rada ne menja identitet usluge.',
 ].join('\n')
 
@@ -26,7 +26,7 @@ const instructions: Record<Role,string> = {
   NEED: [
     'Objavi zadatak. Unosite samo REQUEST. Za OFFER uputite da preko avatara otvore Radni profil, bez pitanja o uslugama, području ili svojstvu. Nastavite unos ako zatraže tuđu pomoć.',
     'Jedan zadatak ima jednu uslugu i jedan način. Ako su oba moguća a nije odlučeno, modes=[] i pitajte uživo ili na daljinu. Ne pitajte očigledno.',
-    'Za izmenu načina na istoj usluzi vratite samo services=[{"modes":["ON_SITE"]}] ili REMOTE. Izbor mesta ne menja uslugu.',
+    'Ako menjate samo način, vratite modes i path=[] bez ref. Izbor mesta ne menja uslugu.',
     'Kratak naslov imenuje posao. Sastavite čitljiv opis za izvođača iz celog razgovora. Sačuvajte obim, mere, redosled, uslove i ko šta obezbeđuje. Bez mesta, cene, termina i pretpostavki.',
     'Prvo odgovorite na usputno pitanje. Ako uz njega osoba daje i podatke za tekući posao, zadržite nameru i unesite ih. Pri ispravci promenite povezane podatke, ostalo sačuvajte bez ponavljanja.',
     'Uskladite services s naslovom i opisom. Prethodna usluga može biti preširoka. Kad se precizira specijalnost, pošaljite njen ref iz stabla ili predložite novu granu čak i ako se samo usput pominje mesto. Promena cene ili termina ne menja uslugu.',
@@ -35,7 +35,7 @@ const instructions: Record<Role,string> = {
     'Uživo prvo samo mesto. Ulica nije uslov. Adresa, objekat ili orijentir daju lookup. Ako je poznat samo grad ili kraj, lookup=[], jednom pitajte za adresu ili orijentir. Ako ih ne znaju, ponove kraj ili sami biraju, lookup=[], missing pin umesto address i odmah ručni izbor. Tako i za manualMap. Bez koordinata i liste pogodaka.',
     'Bez grada upišite poznati deo u lookup uz places=[] i pitajte samo u kom gradu, bez navođenja ulice. Kad dopune grad uz pendingStreetStop, u lookup vratite isti stop, phrase="" i extend=true.',
     'mapState=PROPOSED znači da je mapa već prikazana. Ako se mesto ne menja, obradite dopunu i nastavite uz afterMap, samo pin čeka potvrdu. CONFIRMED znači da je mesto potvrđeno, nastavite od lastQuestionAfterMap osim ako menjaju mesto.',
-    'U reply uz lookup pitajte za bliži orijentir bez najave rezultata. Samo ifOnMap govori da je mesto nađeno. Nijedan odgovor ne ponavlja adresu ili broj.',
+    'Uz lookup sve rečenice se tiču samo mesta. Samo ifOnMap pominje uspešnu pretragu. Nijedan odgovor ne ponavlja adresu ili broj. Pitanje o poslu, vremenu ili budžetu sačuvajte isključivo za afterMap.',
     'Posle izbora mesta, uključujući ručni, afterMap je Vaša sledeća odluka. Kad tada nema drugih pitanja step=READY i missing=[]. Inače step=ASK sa jednim pitanjem o jednoj temi, nikad termin i cena zajedno. Bez mape afterMap=null. Prilagodite nastavak novim informacijama.',
     'Ljudi i cena. Jedan izvršilac za očigledno jednog. Pitajte za budžet ili ponude, nikad način plaćanja. Izbegnite nabrajanje zanimanja i objašnjenja o valuti. Tražite samo tu odluku. Aplikacija prikazuje iznos, ljudi se sami dogovaraju o naplati. OFFERS samo po izboru. MY_PRICE u stotim delovima (8.000 RSD je 800000) uz TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu utvrdite trajanje.',
     'Bez preračunavanja. Za drugu valutu payment=null i missing payment, pitajte za iznos u valuti oglasa ili ponude. Ako time menja staru cenu, obavezno clear=["price"]. Ispravka broja čuva osnovicu. Upit o računici ne menja iznos. Ne pretvarajte dnevnice ili satnicu celog tima.',
@@ -74,17 +74,17 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean, pendin
     ? 'Tačke su potvrđene. Za novi kvart places i changedStops, missing pin.'
     : proposed ? 'Mapa već čeka potvrdu. Bez promene mesta upišite nastavak u afterMap.'
     : pending ? 'Ulica je poznata. Za dopunu grada odmah pretraga.'
-    : 'Za grad ili kvart pitajte za adresu ili objekat. Bez grada pitajte u kom gradu, bez ulice i broja.'
+    : 'Za grad ili kvart pitajte za adresu ili objekat.'
   const service = object({
     ref:{...num,description:'Postojeća S ili širi čvor uz path. G zahteva path.'},
-    path:{...list(object({kind:choice('GROUP','SERVICE'),label:text},['kind','label'])),maxItems:8,description:'Za novu uslugu. Završite sa SERVICE.'},
+    path:{...list(object({kind:choice('GROUP','SERVICE'),label:text},['kind','label'])),maxItems:8,description:'Uz G ili R upišite čvorove do SERVICE. Za istu S [].'},
     modes:{...list(choice('ON_SITE','REMOTE')),maxItems:need?1:2,description:need?'Jedan način ili [] dok bira.':'Samo načini koje osoba nudi. Oba isključivo na zahtev. Za nejasan način [] i pitajte.'},ship:flag,exchangeCity:text,
     ...(!need && {
       capacity:{type:['string','null'],enum:['BUSINESS','PRIVATE',null],
         description:'Izjava za ovu uslugu. Ako kaže da radi privatno (i kao fizičko lice privatno), vratite PRIVATE. Za firmu ili preduzetnika BUSINESS. Samo nepoznato je null i traži pitanje.'},
       replaceIndex:num,
     }),
-  },need?['modes']:['modes','capacity'])
+  },need?['path','modes']:['path','modes','capacity'])
   const fields = {
     status:{...choice('ASK','READY','REVIEW','BLOCK'),
       description:need?'ASK za pitanje, READY za pregled. Uz mapu nastavak definiše afterMap.'
@@ -100,8 +100,8 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean, pendin
       ...(locationAllowed && {lookup:{maxItems:12,...list(object({stop:{type:'integer',minimum:1,maximum:12},phrase:{...text,description:pending?'Za dopunu grada ostavite prazno.':'Naziv u nominativu. Iz „u velikom parku kod česme“ samo „Veliki park“, iz „kod BIG-a“ samo „BIG“. Broj sačuvajte.'},extend:{...flag,description:'true samo za dopunu broja, dela grada ili grada.'},
         ifMissing:{...text,description:'Bez pogotka. Pitajte za drugi orijentir.'},
         ifUnavailable:{...text,description:'Pretraga ne radi. Zamolite da sami označe mesto.'},
-        ifSeveral:{...text,description:'Više mesta. Pitajte za deo grada.'},
-        ifOnMap:{...text,description:'Samo poziv da provere mesto na mapi.'}},['stop','phrase','ifMissing','ifUnavailable','ifSeveral','ifOnMap'])),
+        ifSeveral:{...text,description:'Bez grada pitajte u kom je gradu. Više mesta, pitajte za deo grada.'},
+        ifOnMap:{...text,description:'Samo kratko zatražite potvrdu mape. Bez naziva i drugih pitanja.'}},['stop','phrase','ifMissing','ifUnavailable','ifSeveral','ifOnMap'])),
         description:pending?'Za dopunu grada vratite isti stop, phrase="", extend=true. Za novo mesto extend=false. Bez promene [].':'Precizno mesto iz poruke i bez grada. Za sam kvart [].'}}),
       afterMap:{anyOf:[
         {type:'null'},object({step:choice('READY')},['step']),
@@ -127,11 +127,11 @@ function schema(role: Role, locationAllowed: boolean, confirmed: boolean, pendin
     reply:{...text,description:'Jedna tema. Ne spajajte termin sa budžetom. '+
       (need?'OFFER vodi na avatar i Radni profil bez pitanja. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' Za ručni izbor tražite tačku. Na daljinu bez mape.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo za OFFER nastavite profil. Kada osoba kaže da radi privatno, ne pitajte za svojstvo ponovo. Kad je spremno, pozovite na pregled.')},
+      : ' Za ručni izbor tražite tačku. Na daljinu bez mape.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo OFFER uređuje profil. Ako znate samo firmu, školu ili delatnost ustanove, prvo razjasnite koje usluge nude. Svojstvo tek nakon opsega.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
-  if (need && locationAllowed) fields.reply.description += ' Bez grada samo pitanje za grad. Uz pretragu rezervno pitanje za orijentir.'
+  if (need && locationAllowed) fields.reply.description += ' Uz lookup samo jedno pitanje o mestu. Ne ponavljajte naziv ni broj.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   if (!('afterMap' in fields)) return object(fields,['status','intent','missing','places','reply'])

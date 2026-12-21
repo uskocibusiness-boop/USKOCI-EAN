@@ -121,6 +121,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   const service=schema.properties.services.items.properties
   assert.ok(service.ref && service.path && !('parent' in service))
   assert.equal(service.path.maxItems,8)
+  assert.ok(schema.properties.services.items.required.includes('path'))
   assert.equal(schema.properties.services.maxItems,1)
   assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))
@@ -144,7 +145,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
 test('a mode-only edit preserves the selected leaf without preventing a later change of service',async()=>{
   const parent=ref('Časovi plesa')
   const path=[{kind:'SERVICE',label:'Časovi latino plesa'}]
-  const mode={services:[{modes:['ON_SITE']}],places:['Novi Sad']}
+  const mode={services:[{modes:['ON_SITE'],path:[]}],places:['Novi Sad']}
   await assert.rejects(respond(mode),/INVALID_MODEL_RESPONSE/)
   for (const service of [{ref:parent,path},{ref:parent}]) {
     const first=await respond({services:[{...service,modes:[]}]})

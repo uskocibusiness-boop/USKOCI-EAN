@@ -190,6 +190,22 @@ test('when a street precedes its city, only Gemini can continue the authorized s
   assert.equal(calls.length,1)
 })
 
+test('a city clarification uses Gemini’s question without quoting the private street or calling the geocoder',async()=>{
+  const place='Bulevar Primera 12'
+  const city='U kojem gradu se obavlja posao?'
+  let calls=0
+  const provider=async()=>{calls++;return unique}
+  const answer={...decision,places:[],missing:['places'],reply:'Mislite na '+place+'?',
+    lookup:[{...stop,phrase:place,ifSeveral:city}]}
+  const first=await runInterview({...input,text:place},async()=>envelope(answer),undefined,provider)
+  assert.equal(calls,0)
+  assert.equal(first.reply,city)
+  assert.ok(first.facts.pendingStreet && !JSON.stringify(first).includes(place))
+  await assert.rejects(runInterview({...input,text:place},async()=>envelope({...answer,
+    lookup:[{...stop,phrase:place,ifSeveral:answer.reply}]}),undefined,provider),/PRIVATE_REPLY/)
+  assert.equal(calls,0)
+})
+
 test('replacing a stop inside one town cannot reuse an earlier suggestion or lose a confirmed neighbor',async()=>{
   const places=['Novi Sad','Novi Sad']
   const first=await runInterview({...input,text:street+', Bulevar Tih 12'},async()=>envelope({...decision,

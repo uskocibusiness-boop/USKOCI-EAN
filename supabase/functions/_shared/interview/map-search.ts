@@ -9,14 +9,24 @@ export type SearchMap = (query: string) => Promise<MapSuggestion>
  * Never invent text on the server or pass provider labels back to the model.
  * Only this turn's validated private phrases can cause a search. */
 export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown, search: SearchMap) {
-  const request = result.facts.mapRequest
-  if (!request || !input.locationAllowed || !input.requestId || request.turnId !== input.requestId
-    || input.role !== 'NEED' || !Array.isArray(raw) || request.suggestions
+  if (!input.locationAllowed || !input.requestId || input.role !== 'NEED' || !Array.isArray(raw)
     || (result.status !== 'ASK' && result.status !== 'READY')) return
-  const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   const pending = pendingStreet(input)
   const exposesPhrase = (sentence:string) => raw.some(h => isPlain(h) && typeof h.phrase==='string' &&
     mentionsPhrase(sentence,pending && h.stop===pending.stop && h.extend===true && h.phrase==='' ? pending.phrase : h.phrase))
+  // A street without a city is ambiguous even before a provider request.
+  // Use only the question Gemini supplied for the missing context.
+  if (result.facts.pendingStreet && !result.facts.locations?.length && result.status==='ASK') {
+    const hint=raw.find(h=>isPlain(h) && h.stop===result.facts.pendingStreet?.stop)
+    const clarify=isPlain(hint)?hint.ifSeveral:undefined
+    if ((privacyReason(result.reply,'assistant') || exposesPhrase(result.reply)) &&
+        typeof clarify==='string' && clean(clarify,600) && !privacyReason(clarify,'assistant') &&
+        !exposesPhrase(clarify)) result.reply=clarify
+    return
+  }
+  const request=result.facts.mapRequest
+  if (!request || request.turnId!==input.requestId || request.suggestions) return
+  const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   let unresolved = false
   let onMap: string | undefined
   let offline = false
