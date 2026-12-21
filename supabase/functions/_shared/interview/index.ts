@@ -1,3 +1,4 @@
+import { privacyReason } from '../moderation/privacy.ts'
 import { count, responsePayload, usageOf } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { validFocus } from './focus.ts'
@@ -50,5 +51,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
   const result = decodeTurn(index,input,facts,payload,usage)
   if (search) await resolveMap(input,result,payload.lookup,search)
+  // Only the selected Gemini sentence leaves this function. A discarded
+  // alternative may contain a private address. Never return or store it.
+  if (privacyReason(result.reply,'assistant')) throw Error('PRIVATE_REPLY')
   return result
 }

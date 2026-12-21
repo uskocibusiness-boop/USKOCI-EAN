@@ -289,7 +289,6 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     : ['bio','radiusKm','excludedRefs','removeIndices'])])
   const {reply,status} = patch
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
-  if (privacyReason(reply,'assistant')) throw Error('PRIVATE_REPLY')
   check(status === 'ASK' || status === 'READY' || status === 'REVIEW' || status === 'BLOCK')
   const facts = structuredClone(initial)
   if (need && initial.afterMap && initial.locations?.length &&

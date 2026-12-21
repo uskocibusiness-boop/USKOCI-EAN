@@ -51,11 +51,10 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     if (found === 'several' || found === 'missing') {
       unresolved = true
       if (result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
-      if (found === 'missing') continue
     }
-    const question = found === 'several' ? hint.ifSeveral : hint.ifOnMap
+    const question = found === 'missing' ? hint.ifMissing : found === 'several' ? hint.ifSeveral : hint.ifOnMap
     if (typeof question !== 'string' || !clean(question,600) || privacyReason(question,'assistant') || exposesPhrase(question)) continue
-    if (found === 'several') result.reply = question
+    if (unresolved) result.reply = question
     else onMap ??= question
   }
   if (onMap && !suggestions.some(s=>typeof s==='string')) result.reply = onMap
