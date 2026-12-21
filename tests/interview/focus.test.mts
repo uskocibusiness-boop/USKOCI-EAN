@@ -9,7 +9,7 @@ test('editing a single field preserves all unmentioned facts and the previous im
   for (const [field,text,patch,key] of [
     ['title','Promeni naslov',{title:'Krečenje uskog hodnika'},'title'],
     ['description','Dodaj da imam boju.',{description:'Hodnik od 12 m². Boja je već kupljena.'},'description'],
-    ['price','Ipak 7500.',{payment:{mode:'MY_PRICE',basis:'TOTAL',minor:750000}},'price'],
+    ['price','Ipak 7500.',{payment:{mode:'MY_PRICE',currency:'RSD',basis:'TOTAL',minor:750000}},'price'],
     ['people','Dvoje.',{people:2},'people'],
     ['time','Sutra u devet do podne.',{time:{kind:'FIXED_WINDOW',from:'2026-12-21T09:00',until:'2026-12-21T12:00'}},'schedule'],
   ] as const) {

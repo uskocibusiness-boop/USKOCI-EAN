@@ -36,7 +36,7 @@ export const task = {
   status:'READY', intent:'REQUEST', reply:'Pogledajte pripremljen zadatak.',
   services:[{ref:ref('Krečenje zidova'),modes:['ON_SITE']}],
   title:'Krečenje zidova',description:'Potrebno je okrečiti hodnik od 12 m².',
-  time:{kind:'FLEXIBLE'},places:['Novi Sad'],people:1,payment:{mode:'MY_PRICE',minor:600000,basis:'TOTAL'},
+  time:{kind:'FLEXIBLE'},places:['Novi Sad'],people:1,payment:{mode:'MY_PRICE',currency:'RSD',minor:600000,basis:'TOTAL'},
 }
 export const job = {
   status:'READY', intent:'OFFER', reply:'Možete da pregledate svoj radni profil.',

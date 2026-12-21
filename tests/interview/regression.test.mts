@@ -7,16 +7,33 @@ test('invalid price, duration or crew can never become a ready task through a mo
   for(const patch of [
     {people:0},{people:51},{people:2.5},{people:'1'},{duration:{minutes:0}},{duration:{minutes:2**31}},
     {payment:{...task.payment,minor:0}}, {payment:{...task.payment,minor:100000000000}},
-    {payment:{...task.payment,minor:1},people:2},{payment:{mode:'MY_PRICE',minor:2000}},
-    {payment:{mode:'MY_PRICE',basis:'PER_PERSON'}},{payment:{mode:'OFFERS',minor:2000}},
+    {payment:{...task.payment,minor:1},people:2},{payment:{mode:'MY_PRICE',currency:'RSD',minor:2000}},
+    {payment:{mode:'MY_PRICE',currency:'RSD',basis:'PER_PERSON'}},{payment:{mode:'OFFERS',minor:2000}},
     {payment:{...task.payment,basis:'HOURLY'}},{payment:{...task.payment,currency:'EUR'}},
+    {payment:{mode:'MY_PRICE',minor:10000,basis:'TOTAL'}}, {payment:{mode:'OFFERS',currency:'RSD'}},
     {time:{kind:'FIXED_WINDOW',from:'2027-01-02T14:00',until:'2027-01-02T15:15'},duration:{minutes:76}},
   ]) await assert.rejects(respond({...task,...patch},{text:'Potrebno je 76 minuta za krečenje.'}),JSON.stringify(patch).slice(0,100))
 })
 
+test('a budget in another denomination waits for Gemini to ask, then accepts a local offer or quotes',async()=>{
+  const saved=(await respond(task)).facts
+  const reply='Koliki biste iznos izdvojili u dinarima ili biste radije da dobijete ponude?'
+  const turn=await respond({reply,missing:['payment'],clear:['price'],payment:null},{facts:saved,text:'Ispravka, dajem 100 evra.'})
+  assert.equal(turn.reply,reply)
+  assert.equal(turn.status,'ASK')
+  assert.equal(turn.facts.price,undefined)
+  assert.equal(turn.facts.priceMode,undefined)
+  const facts=turn.facts
+  const local=await respond({status:'READY',payment:{...task.payment,minor:1200000}},{facts,text:'Dvanaest hiljada dinara ukupno.'})
+  assert.deepEqual(local.facts.price,{minor:1200000,currency:'RSD'})
+  const quotes=await respond({status:'READY',payment:{mode:'OFFERS'}},{facts,text:'Ipak želim ponude.'})
+  assert.equal(quotes.facts.priceMode,'OFFERS')
+  assert.equal(quotes.facts.price,undefined)
+})
+
 test('hourly, total, per-person and offers remain distinct, including the allowed maximum',async()=>{
   for (const basis of ['TOTAL','PER_PERSON','HOURLY']) {
-    const {facts}=await respond({...task,payment:{mode:'MY_PRICE',minor:99999999999,basis},people:50,duration:{minutes:40}},{text:'Za ovaj posao treba 40 minuta.'})
+    const {facts}=await respond({...task,payment:{mode:'MY_PRICE',currency:'RSD',minor:99999999999,basis},people:50,duration:{minutes:40}},{text:'Za ovaj posao treba 40 minuta.'})
     assert.equal(facts.priceBasis,basis)
     assert.equal(facts.price?.minor,99999999999)
     assert.equal(facts.durationMinutes,40)

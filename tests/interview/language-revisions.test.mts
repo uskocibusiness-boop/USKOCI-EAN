@@ -27,8 +27,8 @@ for(const language of Object.keys(corrections) as Language[]){
     const initial=language==='bs'?150:language==='hr'||language==='sl'?100:5000
     const prices=[initial,amount,amount]
     for(const [i,text] of corrections[language].entries()){
-      const patch=i===0?{...task,people:2,payment:{...task.payment,minor:initial*100}}:
-        i===1?{payment:{...task.payment,minor:amount*100}}:{people:3}
+      const patch=i===0?{...task,people:2,payment:{...task.payment,currency,minor:initial*100}}:
+        i===1?{payment:{...task.payment,currency,minor:amount*100}}:{people:3}
       const result = await runInterview({...base,market,language,currency,timeZone,text,facts},async request=>{
         const context=contextOf(request)
         assert.equal(context.language,language)

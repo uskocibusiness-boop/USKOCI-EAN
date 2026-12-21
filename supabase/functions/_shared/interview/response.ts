@@ -126,9 +126,12 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   }
   if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
   if ('payment' in patch) {
-    fields(patch.payment, ['mode','minor','basis'])
-    const {mode,minor,basis} = patch.payment
+    fields(patch.payment, ['mode','currency','minor','basis'])
+    const {mode,currency,minor,basis} = patch.payment
     check(mode === 'OFFERS' || mode === 'MY_PRICE')
+    // Preserve the denomination provided by Gemini. Never turn an amount
+    // into a local price by attaching the currency of the market.
+    check(mode === 'MY_PRICE' ? currency === input.currency : currency === undefined,'price')
     clearPrice(facts)
     facts.priceMode = mode
     if (mode === 'MY_PRICE') {
@@ -251,7 +254,7 @@ function suggestions(raw:Record<string,unknown>) {
     if (list===null) delete patch[key]
     else if (Array.isArray(list)) patch[key]=list.filter(v=>typeof v!=='string'||v.trim())
   }
-  for (const [k,keys] of [['time',['kind','from','until']],['payment',['mode','minor','basis']],['duration',['minutes']]] as const) {
+  for (const [k,keys] of [['time',['kind','from','until']],['payment',['mode','currency','minor','basis']],['duration',['minutes']]] as const) {
     const part=patch[k]
     if (part===null) { delete patch[k];continue }
     if (!isPlain(part)) continue

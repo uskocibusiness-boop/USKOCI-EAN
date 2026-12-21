@@ -128,6 +128,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.deepEqual(Object.keys(offers.properties),['mode'])
   assert.equal(offers.additionalProperties,false)
   assert.deepEqual(price.properties.mode.enum,['MY_PRICE'])
+  assert.ok(price.required.includes('currency'))
   assert.equal(price.properties.minor.minimum,1)
   assert.ok(!('quote' in price.properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
