@@ -142,3 +142,20 @@ test('review diagnostics distinguish the model stage from a rejected commit with
     assert.deepEqual(issues,[expected])
   }
 })
+
+test('a group can anchor a child, never substitute for a skill, in either role',()=>{
+  const group=live.byId.get(dance.parentId!)!
+  const root=updated.nodes.find(n=>n.kind==='ROOT')!
+  assert.equal(group.kind,'GROUP')
+  for (const role of ['NEED','WORKER'] as const) {
+    const skill={...plan('Poduka iz pokreta'),parentId:group.id,...(role==='WORKER'&&{capacity:'PRIVATE' as const})}
+    const old={...review,role,services:[skill]}
+    assert.deepEqual(reviewServices(live,old,single('CHILD',catalogRef(group))),[{...skill,proposedAt:live.version}])
+    assert.throws(()=>reviewServices(live,old,single('SAME',catalogRef(group))))
+    assert.throws(()=>reviewServices(live,old,single('CHILD',catalogRef(root))))
+    const path:NonNullable<ServicePlan['path']>=[{kind:'GROUP',label:'Nova grupa pokreta'},...skill.path!]
+    const nested={...skill,path}
+    assert.deepEqual(reviewServices(live,{...old,services:[nested]},single('CHILD',catalogRef(group))),
+      [{...nested,proposedAt:live.version}])
+  }
+})
