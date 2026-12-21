@@ -16,3 +16,22 @@ export function confirmationCode(raw: string, target: Channel): string | undefin
   const result = /^\/?\?code=([a-zA-Z0-9_-]{24,160})#?$/.exec(raw.slice(prefix.length))
   return result && result[0].length === raw.length - prefix.length ? result[1] : undefined
 }
+
+type SessionResult = { data: { session: object | null }; error: unknown }
+
+// A callback can arrive after another login. Exchange only after a successful
+// read of an empty session. The SDK keeps the verifier on this device.
+export async function exchangeConfirmation(auth: {
+  getSession(): Promise<SessionResult>
+  exchangeCodeForSession(code: string): Promise<SessionResult>
+}, code: string) {
+  try {
+    const current = await auth.getSession()
+    if (current.error || current.data.session === undefined) return 'FAILED'
+    if (current.data.session !== null) return 'ACTIVE'
+    const result = await auth.exchangeCodeForSession(code)
+    return result.error || !result.data.session ? 'FAILED' : 'SIGNED_IN'
+  } catch {
+    return 'FAILED'
+  }
+}

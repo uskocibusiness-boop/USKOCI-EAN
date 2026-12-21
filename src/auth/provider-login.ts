@@ -1,6 +1,6 @@
 import { openAuthSessionAsync } from 'expo-web-browser'
 import { backend, build } from '@/data/client'
-import { confirmationCode, confirmationTarget } from './confirmation'
+import { confirmationCode, confirmationTarget, exchangeConfirmation } from './confirmation'
 import type { Provider } from './providers'
 
 export async function providerLogin(provider:Provider) {
@@ -14,8 +14,5 @@ export async function providerLogin(provider:Provider) {
   if (response.type!=='success') return
   const code = confirmationCode(response.url,build.target)
   if (!code) throw new Error('INVALID_CALLBACK')
-  const current = await auth.getSession()
-  if (current.error || current.data.session) return
-  const result = await auth.exchangeCodeForSession(code)
-  if (result.error || !result.data.session) throw new Error('PROVIDER_LOGIN')
+  if (await exchangeConfirmation(auth,code) === 'FAILED') throw new Error('PROVIDER_LOGIN')
 }

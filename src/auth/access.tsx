@@ -3,7 +3,7 @@ import { Keyboard, Linking, ScrollView, StyleSheet, TextInput, useWindowDimensio
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { backend, build, recoveryClient } from '@/data/client'
-import { confirmationCode, confirmationTarget } from './confirmation'
+import { confirmationCode, confirmationTarget, exchangeConfirmation } from './confirmation'
 import { marketsForSignup } from '@/data/rpc'
 import { explain } from '@/data/errors'
 import { displayName } from '@/account/logic'
@@ -103,12 +103,7 @@ export function Access() {
       if (!live || !value || busy.current || processed.current === value) return
       processed.current = value
       void once(async () => {
-        const api = backend().auth
-        const existing = await api.getSession()
-        if (existing.error || existing.data.session) return
-        // The verifier stays in device-only storage. An intent never supplies a session.
-        const result = await api.exchangeCodeForSession(value)
-        if (result.error || !result.data.session) {
+        if (await exchangeConfirmation(backend().auth, value) === 'FAILED') {
           setInfo(t('Ako ste već potvrdili adresu, prijavite se lozinkom. U suprotnom zatražite novu poruku.'))
         }
       })
