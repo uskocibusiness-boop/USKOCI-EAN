@@ -6,10 +6,10 @@ import { indexCatalog } from './catalog.ts'
 import { pendingStreet } from './map-request.ts'
 import { resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
-import { decodeTurn } from './response.ts'
-import { fields, requireValue as check, storedService } from './services.ts'
+import { decodeTurn, IncompleteDraft } from './response.ts'
+import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
-import type { GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
+import type { Correction, GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
 export type * from './types.ts'
 export { serviceMatches, InterviewCatalog } from './catalog.ts'
@@ -89,8 +89,27 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   return {...turn,places:complete?places:[],lookup:complete||waitingForTown?lookup:[],afterMap:map.afterMap}
 }
 
+// Only a completed, metered model decision can be corrected. A network
+// failure, refusal, safety stop or unknown error must never issue a retry.
+function correctionFor(error:unknown):Correction|undefined {
+  if (error instanceof InvalidModelResponse)
+    return {issue:'INVALID_MODEL_RESPONSE',section:error.section,reason:error.reason}
+  if (error instanceof IncompleteDraft) return {issue:'INCOMPLETE_FIELDS',section:error.section}
+  if (!(error instanceof Error)) return
+  switch(error.message) {
+    case 'INCOMPLETE_FIELDS':
+    case 'CONFLICTING_STATUS':
+    case 'INVALID_COVERAGE':
+    case 'INVALID_REPLY':
+    case 'PRIVATE_REPLY':
+      return {issue:error.message}
+  }
+}
+
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
-  account?: (usage: Usage)=>void, search?: SearchMap): Promise<InterviewResult> {
+  account?: (usage: Usage)=>void, search?: SearchMap,
+  correct?: (feedback: Correction, usage: Usage) => GeminiTransport|undefined,
+): Promise<InterviewResult> {
   if (!transport) throw Error('MODEL_UNAVAILABLE')
   const count = input.chatImageCount ?? 0
   if (!Number.isSafeInteger(count) || count < 0 || count > 6 || (count && input.role !== 'NEED')
@@ -106,22 +125,40 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   if (facts.excludedServiceIds?.some(id=>index.byId.get(id)?.kind !== 'SERVICE')) throw Error('STALE_SERVICE')
   if (input.focus != null && !validFocus(input.focus,input.role,facts)) throw Error('INVALID_FOCUS')
 
-  const {request} = modelRequest({...input, facts})
-  const raw = await transport(request)
-  const usage = metering(raw)
-  // Bill the actual usage even if the provider refused to answer or the
-  // structured result cannot safely be committed to this draft.
-  account?.(usage)
-  const decision=responsePayload(raw)
-  const payload = unpackMap(input,decision)
-  // A provider safety stop is an interface state, never a replacement assistant message.
-  if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
-  const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
-    Array.isArray(payload.places) && payload.places.length>0
-  const result = decodeTurn(index,input,facts,payload,usage,offerManual)
-  if (search || result.facts.pendingStreet) await resolveMap(input,result,payload.lookup,search,decision.map)
-  // Only the selected Gemini sentence leaves this function. A discarded
-  // alternative may contain a private address. Never return or store it.
-  if (privacyReason(result.reply,'assistant')) throw Error('PRIVATE_REPLY')
-  return result
+  const context={...input,facts}
+  let searched=false
+  const lookup=search && ((query:string)=>{searched=true;return search(query)})
+  const decide = async (send:GeminiTransport,feedback?:Correction) => {
+    const {request}=modelRequest(context,feedback)
+    const raw=await send(request)
+    const usage=metering(raw)
+    account?.(usage)
+    return {decision:responsePayload(raw),usage}
+  }
+  const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>) => {
+    const payload = unpackMap(input,decision)
+    // A provider safety stop is an interface state, never a replacement assistant message.
+    if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
+    const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
+      Array.isArray(payload.places) && payload.places.length>0
+    const result = decodeTurn(index,input,facts,payload,usage,offerManual)
+    await resolveMap(input,result,payload.lookup,lookup,decision.map)
+    // Only the selected Gemini sentence leaves this function. A discarded
+    // alternative may contain a private address. Never return or store it.
+    if (privacyReason(result.reply,'assistant')) throw Error('PRIVATE_REPLY')
+    return result
+  }
+
+  const first=await decide(transport)
+  try { return await accept(first) }
+  catch (error) {
+    if (searched || !correct || (first.decision.status!=='ASK' && first.decision.status!=='READY')) throw error
+    const feedback=correctionFor(error)
+    if (!feedback) throw error
+    const retry=correct(feedback,first.usage)
+    if (!retry) throw error
+    // Start from the same approved input. The rejected patch is never
+    // applied or shown, and the correction goes through the same checks.
+    return accept(await decide(retry,feedback))
+  }
 }

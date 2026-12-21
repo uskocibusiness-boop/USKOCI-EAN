@@ -92,6 +92,8 @@ test('the private first address gets one Gemini town question and only an explic
     const b=await runInterview(follow,req=>{
       calls++
       assert.equal(contextOf(req).pendingStreetStop,1)
+      assert.equal(contextOf(req).mapState,'AWAITING_CITY')
+      assert.equal(contextOf(req).known.address,'PRIVATE_NEEDS_CITY')
       assert.ok(!JSON.stringify(req).toLowerCase().includes(source.toLowerCase()))
       return Promise.resolve(envelope(next(city)))
     },undefined,search)

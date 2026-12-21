@@ -85,12 +85,12 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
   if ('ship' in raw) requireValue(typeof raw.ship==='boolean')
   if ('exchangeCity' in raw) requireValue(typeof raw.exchangeCity==='string')
   if (raw.ship || raw.exchangeCity) {
-    requireValue(modes.includes('REMOTE'))
+    requireValue(modes.includes('REMOTE'),'serviceMode')
     // Match private.valid_service_exchange before a draft can become ready.
     const city = raw.exchangeCity ? cleanPlace(raw.exchangeCity) : undefined
     if (city) {
       const length = [...city].length
-      requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city))
+      requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city),'places')
     }
     value.handoff = { required:true,
       ...(raw.ship ? {shippingCountries:[input.market]} : {}),

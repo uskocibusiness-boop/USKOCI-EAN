@@ -93,7 +93,7 @@ export interface InterviewInput {
   facts?: InterviewFacts
   /** A review action still uses one versioned, conversational turn. */
   focus?: InterviewFocus
-  history?: { role: 'user' | 'assistant'; text: string }[]
+  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true }[]
   catalog?: Catalog
   businessEnabled?: boolean
   /** Verified images attached to the current private message only. */
@@ -102,6 +102,14 @@ export interface InterviewInput {
   locationAllowed?: boolean
   offerAddress?: boolean
   requestId?: string
+}
+
+/** A closed classification from our decoder. No previous output, logs or
+ * arbitrary exception strings are ever included in the follow-up request. */
+export type Correction = {
+  issue: 'INCOMPLETE_FIELDS'|'INVALID_MODEL_RESPONSE'|'CONFLICTING_STATUS'|'INVALID_COVERAGE'|'INVALID_REPLY'|'PRIVATE_REPLY'
+  section?: string
+  reason?: string
 }
 
 export interface Usage {

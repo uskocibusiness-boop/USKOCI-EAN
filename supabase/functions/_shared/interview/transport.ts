@@ -28,10 +28,10 @@ export class ModelTimeout extends Error {
 }
 
 export async function sendToModel(
-  key: string, model: string, body: string, send: typeof fetch = fetch, signal?: AbortSignal,
+  key: string, model: string, body: string, send: typeof fetch = fetch, signal?: AbortSignal, timeoutMs = 23_000,
 ): Promise<unknown> {
   if (!key || !validModel(model)) throw new Error('MODEL_UNAVAILABLE')
-  const timeout = AbortSignal.timeout(23_000)
+  const timeout = AbortSignal.timeout(timeoutMs)
   const until = signal ? AbortSignal.any([signal, timeout]) : timeout
   until.throwIfAborted()
   let section: 'headers' | 'body' = 'headers'
@@ -67,8 +67,13 @@ export async function sendToModel(
   }
 }
 
-// Every new user turn requires one approved provider request. Recovery
-// looks up the same receipt and cannot resubmit this transport.
+// A slow generation can use spare time within the phone's 50 s request.
+// Keep 2 s for transit, 8.5 s for the final database call and, if enabled,
+// the shared 4 s map lookup. Other features keep their existing deadline.
+export function generationWindow(elapsedMs:number, inlineMap:boolean) {
+  return Math.max(0,Math.min(34_000,Math.floor(48_000-elapsedMs-8_500-(inlineMap?4_000:0))))
+}
+
 /** Same conservative byte ceiling used for the Lab reservation. The database
  * remains authoritative for actual per-turn and daily allowances. */
 export const turnCeiling = 42_000
@@ -166,6 +171,7 @@ export function modelTransport(
   reserve: (model: string, tokens: number) => Promise<boolean>,
   send: typeof fetch = fetch,
   images: readonly {mimeType:'image/jpeg'; data:string}[] = [],
+  remainingMs?: () => number,
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
@@ -195,7 +201,7 @@ export function modelTransport(
     })
     if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')
     if (!await reserve(model, fitted.ceiling)) throw new Error('MODEL_BUDGET')
-    const response=await sendToModel(key, model, body, send)
+    const response=await sendToModel(key, model, body, send,undefined,remainingMs?.())
     observePrompt(model,id,prefixBytes,fitted.ceiling,response)
     return response
   }

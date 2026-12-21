@@ -108,6 +108,25 @@ function literalSpan(source:string, phrase:string) {
   }
 }
 
+// A public field needs a whole, distinctive lookup name. Reuse the same
+// script and case comparisons as the authorized lookup, never a substring.
+export function copiesLookupName(value:string, phrase:string, locations:readonly string[]) {
+  const full=cyrillic(normalize(phrase))
+  const last=full.lastIndexOf(' ')
+  let name=last>0 && houseNumber.test(full.slice(last+1)) ? full.slice(0,last) : full
+  const dash=name.lastIndexOf('-')
+  if (dash>=3 && !name.includes(' ') && declined(name.slice(0,dash),name)) name=name.slice(0,dash)
+  if ((name.match(/\p{L}/gu)?.length ?? 0)<4) return false
+  const text=cyrillic(normalize(value))
+  if (full!==name && (literalSpan(text,full) || nameSpan(text,full,true))) return true
+  for (const location of locations) for (const part of location.split(',')) {
+    const town=cyrillic(normalize(part))
+    const span=nameSpan(town,name,true)
+    if (town===name || (span?.start===0 && span.size===town.length)) return false
+  }
+  return !!(literalSpan(text,name) || nameSpan(text,name,true))
+}
+
 /** A street may arrive one turn before the city. Keep only offsets into the
  * preceding authorized user turn, never a second copy of its private text.
  * The response, permissions and turn order must all confirm the continuation. */

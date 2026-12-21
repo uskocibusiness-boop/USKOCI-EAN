@@ -1,9 +1,18 @@
 import { privacyReason } from '../moderation/privacy.ts'
-import { mentionsPhrase, pendingStreet } from './map-request.ts'
+import { copiesLookupName, mentionsPhrase, pendingStreet } from './map-request.ts'
+import { InvalidModelResponse } from './services.ts'
 import { clean, isPlain } from './text.ts'
-import type { InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
+import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
 
 export type SearchMap = (query: string) => Promise<MapSuggestion>
+
+function checkPublicCopy(input:InterviewInput, facts:InterviewFacts, phrase:string) {
+  for (const field of ['title','description'] as const) {
+    const value=facts[field]
+    if (value && value!==input.facts?.[field] && copiesLookupName(value,phrase,facts.locations??[]))
+      throw new InvalidModelResponse(field==='title'?'privateTitle':'privateDescription','PRIVATE_ADDRESS')
+  }
+}
 
 /** The model supplies its own sentences for the actual outcomes of a lookup.
  * Never invent text on the server or pass provider labels back to the model.
@@ -11,6 +20,18 @@ export type SearchMap = (query: string) => Promise<MapSuggestion>
 export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown, search?: SearchMap, map?:unknown) {
   if (!input.locationAllowed || !input.requestId || input.role !== 'NEED' || !Array.isArray(raw)
     || (result.status !== 'ASK' && result.status !== 'READY')) return
+  // Only newMapRequest can issue a pending marker or a query for this
+  // turn. Inspect every authorized stop before sending even the first one.
+  const {facts}=result
+  const request=facts.mapRequest
+  if (facts.pendingStreet && raw.length===1 && isPlain(raw[0]) && typeof raw[0].phrase==='string')
+    checkPublicCopy(input,facts,raw[0].phrase)
+  if (request?.turnId===input.requestId && !request.suggestions) {
+    for (const [index,query] of request.queries.entries()) {
+      const city=facts.locations?.[index]
+      if (city && query?.endsWith(', '+city)) checkPublicCopy(input,facts,query.slice(0,-city.length-2))
+    }
+  }
   const pending = pendingStreet(input)
   const exposesPhrase = (sentence:string) => raw.some(h => {
     if (!isPlain(h) || typeof h.phrase!=='string') return false
@@ -32,7 +53,6 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     result.reply=question
     return
   }
-  const request=result.facts.mapRequest
   if (!search || !request || request.turnId!==input.requestId || request.suggestions) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   let unresolved = false

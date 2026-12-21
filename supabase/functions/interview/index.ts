@@ -1,10 +1,10 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
-import { runInterview, validFocus, InterviewCatalog, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { runInterview, validFocus, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
 import { InvalidModelResponse } from '../_shared/interview/services.ts'
 import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
 import { GeoFault } from '../_shared/places/geo-provider.ts'
-import { hostedProject, ModelTimeout, modelTransport } from '../_shared/interview/transport.ts'
+import { generationWindow, hostedProject, ModelTimeout, modelTransport } from '../_shared/interview/transport.ts'
 import { loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
 const cache = new InterviewCatalog()
@@ -52,6 +52,7 @@ Deno.serve(async req => {
     let firstSearch: number | undefined
     let result
     let replyUsage: Usage | undefined
+    let corrected: Correction | undefined
     try {
       const catalog = cache.bind(known, started.catalog)
       if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
@@ -65,6 +66,30 @@ Deno.serve(async req => {
       const images = files.length ? await loadTurnPhotos(files,{
         base,service:Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '',send:fetch,
       },req.signal) : []
+      const inline=mapEnabled && data.inlineLookup===true
+      const windowMs=()=>generationWindow(performance.now()-received,inline)
+      const generate=(feedback?:Correction,initial?:Usage)=>{
+        if (!hosted || (feedback && (windowMs()<10_000 || req.signal.aborted))) return
+        return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),
+          async (model,reserve)=>{
+            if (!feedback) {
+              const permission=await step<{allowed:boolean}>('reserve',{model,reserve})
+              modelStart=performance.now()
+              return permission.allowed===true
+            }
+            if (!initial || windowMs()<8_000 || req.signal.aborted) return false
+            // A lost acknowledgement may mean that the first usage was
+            // already settled. Never bill it against the second grant.
+            replyUsage=undefined
+            const permission=await step<{allowed:boolean}>('correct',{
+              model,reserve,usage:initial,issue:feedback.issue,
+            })
+            if (permission.allowed===false) replyUsage=initial
+            if (permission.allowed!==true) return false
+            corrected=feedback
+            return true
+          },fetch,images,()=>Math.max(feedback?1:23_000,windowMs()))
+      }
       let searchSignal: AbortSignal | undefined
       result = await runInterview({
         requestId, locationAllowed:mapEnabled, offerAddress:role==='NEED' && data.offerAddress===true,
@@ -73,13 +98,7 @@ Deno.serve(async req => {
         history: started.history.flat(), catalog, focus: started.focus,
         businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
         chatImageCount:images.length,
-      }, hosted ? modelTransport(Deno.env.get('GEMINI_API_KEY'), Deno.env.get('USKOCI_INTERVIEW_MODEL'),
-        async (model, reserve) => {
-          const permission=await step<{ allowed: boolean }>('reserve', { model, reserve })
-          modelStart=performance.now()
-          return permission.allowed
-        },fetch,images) : undefined,
-      usage => { modelEnd=performance.now(); replyUsage = usage }, mapEnabled && data.inlineLookup === true ? async query => {
+      },generate(),usage => { modelEnd=performance.now(); replyUsage=usage }, inline ? async query => {
         // One shared deadline for all stops. A map outage never loses a paid turn.
         firstSearch ??= performance.now()
         searchSignal ??= AbortSignal.any([req.signal,AbortSignal.timeout(4_000)])
@@ -99,7 +118,7 @@ Deno.serve(async req => {
           return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
             ? 'missing' : 'unavailable'
         }
-      } : undefined)
+      } : undefined,generate)
     } catch (error) {
       // Expose only a finite diagnostic code, never provider text or stack traces.
       const code = error instanceof ModelTimeout ? 'MODEL_TIMEOUT' :
@@ -112,7 +131,7 @@ Deno.serve(async req => {
       const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse || error instanceof ModelTimeout
         ? error.section : undefined
       const {reason,contact} = error instanceof InvalidModelResponse ? error : {}
-      console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,metered:!!replyUsage}))
+      console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,metered:!!replyUsage,...(corrected && {corrected:true})}))
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.
       const receipt = await step<Receipt>('fail', {includeDraft:true,...(replyUsage && {usage:replyUsage})}).catch(() => null)
@@ -136,6 +155,8 @@ Deno.serve(async req => {
     // Slow successful requests only. Keep durations, never requests,
     // identifiers, model output, search phrases, or per-user traces.
     const done=performance.now()
+    if (corrected && receipt.state==='DONE')
+      console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section}))
     if (done-received>=5000 && receipt.state==='DONE') {
       console.info(JSON.stringify({event:'interview_slow',
         setupMs:Math.round(modelStart-received),generateMs:Math.round(modelEnd-modelStart),

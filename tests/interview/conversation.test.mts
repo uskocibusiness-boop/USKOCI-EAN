@@ -118,12 +118,21 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.deepEqual(deadline.required,['kind','until'])
   assert.deepEqual(fixed.required,['kind','from','until'])
   assert.equal(deadline.additionalProperties,false)
-  const service=schema.properties.services.items.properties
-  assert.ok(service.ref && service.path && !('parent' in service))
-  assert.equal(service.path.maxItems,8)
-  assert.ok(schema.properties.services.items.required.includes('path'))
   assert.equal(schema.properties.services.maxItems,1)
-  assert.equal(schema.properties.services.items.properties.modes.maxItems,1)
+  const [local,remote]=schema.properties.services.items.anyOf
+  for(const row of [local,remote]) {
+    const service=row.properties
+    assert.ok(service.ref && service.path && !('parent' in service))
+    assert.equal(service.path.maxItems,8)
+    assert.ok(row.required.includes('path') && row.required.includes('modes'))
+    assert.equal(row.additionalProperties,false)
+    assert.equal(service.modes.maxItems,1)
+  }
+  assert.deepEqual(local.properties.modes.items.enum,['ON_SITE'])
+  assert.ok(!('ship' in local.properties) && !('exchangeCity' in local.properties))
+  assert.deepEqual(remote.properties.modes.items.enum,['REMOTE'])
+  assert.equal(remote.properties.modes.minItems,1)
+  assert.ok(remote.properties.ship && remote.properties.exchangeCity)
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))
   assert.ok(schema.required.includes('payment'))
   const [unchanged,offers,price]=schema.properties.payment.anyOf

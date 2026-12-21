@@ -60,7 +60,10 @@ for (const role of ['NEED','WORKER'] as const) {
 test('only current private context is variable, with focus and no account, gallery or map data', () => {
   const request = modelRequest({...base, text:'Imam dvorište. Javite se na kontakt@example.org.',
     focus:{field:'price'},confirmedPlaces:1,...{photoCount:3,selectedPhotoCount:2},
-    history:Array.from({length:10},(_,i)=>({role:'user',text:i===9?'0601112233':'poruka '+i})),
+    history:Array.from({length:13},(_,i)=>[
+      {role:'user' as const,text:i===12?'0601112233':'poruka '+i},
+      {role:'assistant' as const,text:'Odgovor '+i},
+    ]).flat(),
     ...{latitude:45.230012,photos:['private/blob'],rawEmail:'user@invalid.test'},
   }).request
   const current=contextOf(request)
@@ -70,7 +73,8 @@ test('only current private context is variable, with focus and no account, galle
   assert.equal(current.selectedPhotoCount,undefined)
   assert.deepEqual(current.redacted,['CONTACT'])
   assert.equal(current.text,'Imam dvorište.')
-  assert.ok(current.history.length<=8)
+  assert.equal(current.history.length,24)
+  assert.equal(current.history[0].text,'poruka 1')
   assert.equal(current.today,'2026-12-20')
   assert.doesNotMatch(JSON.stringify(request),/kontakt@example|0601112233|private\/blob|user@invalid|45\.230012|poruka 0/)
   assert.equal(modelRequest({...base,role:'NEED'}).request.systemInstruction.parts[0]!.text.includes('photoCount'),false)
@@ -183,4 +187,17 @@ test('prior turns retain their speaker while only the current message carries th
   assert.equal(active.text,last)
   assert.equal(active.history,undefined)
   assert.equal(JSON.stringify(calls).split(extra).length,2)
+})
+
+test('early requirements stay available in a long dialogue without repeating private map exchanges',()=>{
+  const history=Array.from({length:11},(_,i)=>[
+    {role:'user' as const,text:i===1?'[skriven unos]':i===0?'Bez skraćivanja pauza.':'Nastavak '+i},
+    {role:'assistant' as const,text:i===1?'[skriven odgovor]':'Odgovor '+i,...(i===1 && {privateMap:true as const})},
+  ]).flat()
+  const request=modelRequest({...base,text:'Dopuna.',history}).request
+  const ctx=contextOf(request)
+  assert.equal(ctx.history.length,20)
+  assert.equal(ctx.history[0].text,'Bez skraćivanja pauza.')
+  assert.equal(ctx.history.at(-1).text,'Odgovor 10')
+  assert.doesNotMatch(JSON.stringify(request.contents),/skriven|privateMap/)
 })

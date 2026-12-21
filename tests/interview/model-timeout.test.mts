@@ -16,10 +16,16 @@ const source=ts.transpileModule(readFileSync(new URL('../../supabase/functions/i
 }).outputText
 class Fault extends Error {}
 
-async function execute(send:typeof fetch,lostReceipt=false) {
+async function execute(send:typeof fetch,lostReceipt=false,options:{
+  correct?:'allow'|'decline'|'lost'
+  finish?:boolean
+  elapsed?:number
+}={}) {
   const steps:string[]=[],logs:unknown[]=[]
   let failArgs:Record<string,unknown>|undefined
-  let handle!:()=>Promise<unknown>
+  let handle!:(request:Request)=>Promise<unknown>
+  let corrected:Record<string,unknown>|undefined,finished:Record<string,unknown>|undefined
+  let now=0
   const modules:Record<string,unknown>={
     '../_shared/edge.ts':{
       inputObject:async()=>({role:'NEED',version:0,text:'synthetic input',requestId:'request',draftId:'draft'}),
@@ -29,6 +35,12 @@ async function execute(send:typeof fetch,lostReceipt=false) {
         steps.push(step)
         if (step==='begin') return {...base,state:'ACQUIRED',history:[]}
         if (step==='reserve') {assert.ok(Number(args.reserve)>0);return {allowed:true}}
+        if (step==='correct') {
+          corrected=args
+          if (options.correct==='lost') throw Error('disconnected')
+          return {allowed:options.correct==='allow'}
+        }
+        if (step==='finish') {finished=args;return {id:'draft',state:'DONE'}}
         if (step==='fail') {
           failArgs=args
           if (lostReceipt) throw Error('offline')
@@ -44,19 +56,24 @@ async function execute(send:typeof fetch,lostReceipt=false) {
   }
   const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',GEMINI_API_KEY:'fixture',
     USKOCI_INTERVIEW_MODEL:'gemini-fixture'}
-  runInNewContext(source,{exports:{},require:(id:string)=>modules[id],Error,fetch:send,performance,
-    console:{warn:(value:string)=>logs.push(JSON.parse(value))},
+  const invoke:typeof fetch=(url,init)=>{
+    now=options.elapsed??0
+    return send(url,init)
+  }
+  runInNewContext(source,{exports:{},require:(id:string)=>modules[id],Error,fetch:invoke,performance:{now:()=>now},
+    console:{info:(line:string)=>logs.push(JSON.parse(line)),warn:(value:string)=>logs.push(JSON.parse(value))},
     Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
   })
-  const result=await handle()
-  assert.deepEqual(steps,['begin','reserve','fail'])
-  return {result:JSON.parse(JSON.stringify(result)),logs,failArgs:JSON.parse(JSON.stringify(failArgs))}
+  const result=await handle(new Request('https://fixture.invalid'))
+  assert.deepEqual(steps,['begin','reserve',...(options.correct?['correct']:[]),options.finish?'finish':'fail'])
+  const copy=(arg:unknown)=>arg&&JSON.parse(JSON.stringify(arg))
+  return {result:copy(result),logs,failArgs:copy(failArgs),corrected:copy(corrected),finished:copy(finished)}
 }
 
 for (const phase of ['headers','body'] as const) {
   test('only the generation deadline while waiting for '+phase+' reports MODEL_TIMEOUT',async t=>{
     const deadline=new AbortController()
-    t.mock.method(AbortSignal,'timeout',(ms:number)=>{assert.equal(ms,23_000);return deadline.signal})
+    t.mock.method(AbortSignal,'timeout',(ms:number)=>{assert.equal(ms,34_000);return deadline.signal})
     let calls=0
     const {result,logs,failArgs}=await execute(async (_url,init)=>{
       calls++
@@ -94,7 +111,7 @@ test('no final timeout receipt is issued if fail could not be confirmed',async t
   assert.deepEqual(result,{error:'INTERVIEW_INTERRUPTED'})
 })
 
-test('a provider HTTP 504 is not the local 23 second deadline and never logs its body',async t=>{
+test('a provider HTTP 504 is not the local deadline and never logs its body',async t=>{
   const logs:string[]=[]
   t.mock.method(console,'warn',(value:string)=>logs.push(value))
   const failure=await execute(async()=>new Response('synthetic details',{status:504}))
@@ -127,7 +144,7 @@ test('a refused public field counts the rule without exposing model text in logs
   ]) {
     const result=await execute(async()=>Response.json(envelope({
       status:'ASK',intent:'REQUEST',reply:'Pitanje za razgovor.',description,
-    })))
+    })),false,{elapsed:32_000})
     assert.deepEqual(result.logs,[{
       event:'interview_failed',code:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason,...(contact && {contact}),metered:true,
     }])
@@ -135,4 +152,70 @@ test('a refused public field counts the rule without exposing model text in logs
     assert.deepEqual(result.failArgs.usage,usage)
     assert.equal(JSON.stringify(result.failArgs).includes(description),false)
   }
+})
+
+const rejected={status:'ASK',intent:'REQUEST',title:'stari naslov',reply:'Odbačeni odgovor',description:'Ulica Izmišljena 71'}
+const correctedUsage={...usage,candidatesTokenCount:132,totalTokenCount:7646}
+const revised={status:'ASK',intent:'REQUEST',description:'Obrada snimka.',missing:['details'],
+  reply:'Koliko ukupno traje snimak?'}
+
+test('only Gemini may revise a rejected decision, against the original state and a distinct grant',async()=>{
+  const sent:string[]=[]
+  const received=await execute(async (_url,init)=>{
+    sent.push(String(init?.body))
+    return Response.json(sent.length===1?envelope(rejected):envelope(revised,'STOP',correctedUsage))
+  },false,{correct:'allow',finish:true})
+  assert.equal(sent.length,2)
+  assert.ok(!sent[0]!.includes('privateDescription'))
+  assert.doesNotMatch(sent[1]!,/Odbačeni odgovor|Izmišljena|stari naslov/)
+  const current=(s:string)=>JSON.parse(JSON.parse(s).contents.at(-1).parts.at(-1).text)
+  const {correction,...rest}=current(sent[1]!)
+  assert.deepEqual(correction,{issue:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason:'PRIVATE_ADDRESS'})
+  assert.deepEqual(rest,current(sent[0]!))
+  assert.deepEqual(received.corrected.usage,usage)
+  assert.ok(received.corrected.reserve>0)
+  assert.deepEqual(received.finished.result.usage,correctedUsage)
+  assert.equal(received.finished.result.reply,revised.reply)
+  assert.equal(received.finished.result.facts.title,undefined)
+  assert.doesNotMatch(JSON.stringify(received),/Odbačeni odgovor|Izmišljena|stari naslov/)
+})
+
+test('a second unusable answer is final and settles only its own counters',async()=>{
+  let calls=0
+  const out=await execute(async()=>Response.json(envelope(rejected,'STOP',++calls===1?usage:correctedUsage)),
+    false,{correct:'allow'})
+  assert.equal(calls,2)
+  assert.deepEqual(out.corrected.usage,usage)
+  assert.deepEqual(out.failArgs.usage,correctedUsage)
+  assert.equal(out.result.code,'INVALID_MODEL_RESPONSE')
+  assert.doesNotMatch(JSON.stringify(out),/Izmišljena|Odbačeni/)
+})
+
+test('reservation refusal or uncertain grant never causes another provider call',async()=>{
+  for (const correct of ['decline','lost'] as const) {
+    let calls=0
+    const out=await execute(async()=>{calls++;return Response.json(envelope(rejected))},false,{correct})
+    assert.equal(calls,1)
+    assert.deepEqual(out.corrected.usage,usage)
+    assert.deepEqual(out.failArgs.usage,correct==='decline'?usage:undefined)
+  }
+})
+
+test('a content stop never triggers a correction, nor does a successful normal turn',async()=>{
+  for (const reason of ['SAFETY','BLOCKLIST','SPII','PROHIBITED_CONTENT']) {
+    const stopped=await execute(async()=>Response.json(envelope({},reason)))
+    assert.equal(stopped.result.code,'CONTENT_REVIEW')
+  }
+  for (const status of ['BLOCK','REVIEW','ASK']) {
+    const out=await execute(async()=>Response.json(envelope({...revised,status})),false,{finish:true})
+    assert.equal(out.finished.result.status,status)
+    assert.equal(out.finished.result.reply,revised.reply)
+  }
+})
+
+test('only a slow interview can use spare time before the client request expires',()=>{
+  assert.equal(transport.generationWindow(0,true),34_000)
+  assert.equal(transport.generationWindow(7500,false),32_000)
+  assert.equal(transport.generationWindow(7500,true),28_000)
+  assert.equal(transport.generationWindow(50_000,true),0)
 })
