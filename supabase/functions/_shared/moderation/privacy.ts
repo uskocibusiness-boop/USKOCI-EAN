@@ -1,3 +1,4 @@
+import { foldDecimalDigits } from './decimal.ts'
 import { fold, key } from './normalize.ts'
 import { anchorFor } from '../places/anchor.ts'
 import type { PublicReason } from './types.ts'
@@ -19,8 +20,7 @@ const spoken = [
 const digits = new Map(spoken.flatMap((group, digit) => group.split('|').map(word => [word, String(digit)] as const)))
 
 function normalized(value: string): string {
-  return fold(value.normalize('NFKC').replace(/[\p{Cf}\uFE00-\uFE0F]/gu, ''))
-    .replace(/[٠-٩۰-۹]/gu, d => String(d.charCodeAt(0) & 15))
+  return foldDecimalDigits(fold(value.normalize('NFKC').replace(/[\p{Cf}\uFE00-\uFE0F]/gu, '')))
 }
 
 // Remove only well-formed common public numbers from the temporary detector
