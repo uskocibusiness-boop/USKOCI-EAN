@@ -62,6 +62,10 @@ Otpremljena obaveštenja se ne mogu pouzdano povući s drugih uređaja. Podaci z
 
 ## Uključivanje na telefonu
 
+Za Android postavite `USKOCI_GOOGLE_SERVICES` na putanju do klijentskog JSON-a, relativnu u odnosu na koren projekta ili apsolutnu, uključujući privremenu EAS datoteku. Pre nativne pripreme `app.config.ts` proverava da lista Android klijenata sadrži tačan paket `rs.uskoci.staging` za probu ili `rs.uskoci` za Play. Datoteka samo za `.preview` i privatni ključ servisnog naloga ne prolaze. Probni paket bez datoteke i dalje radi sa sandučetom u aplikaciji.
+
+Za stvarni prijem prethodno proverite da `USKOCI_EAS_PROJECT_ID` pripada odgovarajućem Expo projektu sa FCM v1 ovlašćenjem za isti Firebase projekat. Provera naziva paketa ne utvrđuje tu vezu. Posle promene konfiguracije ponovite nativnu pripremu za isti cilj. Serverska ovlašćenja ostaju van mobilnog paketa.
+
 Na podržanoj instalaciji aplikacija traži sistemsku dozvolu jednom posle uvoda. Prijava i povratak iz pozadine ne ponavljaju pitanje. Korisnik može promeniti dozvolu u podešavanjima telefona. Registracija za dostavu zahteva aktivan nalog, podržan fizički uređaj, odgovarajuću konfiguraciju i dozvolu. Android od verzije 8 koristi kanal `activity`. Na iPhone uređaju traže se prikaz i zvuk. Privremeno odobrenje `PROVISIONAL` može dati tihu isporuku. [Expo obaveštenja](https://docs.expo.dev/versions/latest/sdk/notifications/) · [Android dozvole](https://developer.android.com/develop/ui/views/notifications/notification-permission).
 
 Migracija `20261221160201_work_task_alerts.sql` uključuje preporuke zadataka za nove naloge, kao i ostale tri vrste obaveštenja. Zatečeni izbori i tihi period postojećih naloga ostaju isti. Preporuka zahteva aktivan odgovarajući radni profil i uključenu kategoriju pri objavi i pri obradi. Korisnik je menja u Podešavanjima pod Obaveštenja → Preporuke zadataka. Bez registrovanog telefona preporuka se i dalje vidi u sandučetu. Isključivanje preporuka ne uklanja odgovarajuće zadatke iz pretrage.

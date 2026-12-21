@@ -1,5 +1,6 @@
 import type { ExpoConfig } from 'expo/config';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const target = process.env.USKOCI_TARGET ?? 'local';
 if (!['local', 'staging', 'play', 'appstore'].includes(target)) throw new Error('Unknown USKOCI_TARGET');
@@ -17,7 +18,8 @@ const url = local ? localUrl : process.env.USKOCI_API_URL;
 const publishableKey = local ? dev?.publishableKey ?? '' : process.env.USKOCI_PUBLISHABLE_KEY;
 const projectId = local ? undefined : process.env.USKOCI_EAS_PROJECT_ID?.toLowerCase();
 const iosPush = !play && !!projectId;
-const androidPush = !appStore && !!projectId && !!process.env.USKOCI_GOOGLE_SERVICES;
+const googleServicesFile = local || appStore ? undefined : process.env.USKOCI_GOOGLE_SERVICES || undefined;
+const androidPush = !!projectId && !!googleServicesFile;
 const iosBuild = process.env.USKOCI_IOS_BUILD_NUMBER ?? '1';
 const versionCode = Number(process.env.USKOCI_VERSION_CODE ?? 45);
 
@@ -31,7 +33,24 @@ if (!play && !/^[1-9]\d{0,3}(?:\.\d{1,2}){0,2}$/.test(iosBuild)) throw new Error
 if ((production || projectId) && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(projectId ?? '')) {
   throw new Error('Provide a valid EAS project ID for push notifications');
 }
-if (play && !process.env.USKOCI_GOOGLE_SERVICES) throw new Error('A Play build requires Firebase configuration');
+if (play && !googleServicesFile) throw new Error('A Play build requires Firebase configuration');
+
+// Follow Expo's project-relative path semantics, including absolute EAS file
+// variables. A single Firebase download may contain several Android apps.
+if (googleServicesFile) {
+  type Client = { client_info?: { android_client_info?: { package_name?: string } } };
+  let file: { type?: string; private_key?: unknown; client?: Client[] } | null;
+  try {
+    file = JSON.parse(readFileSync(resolve(__dirname, googleServicesFile), 'utf8').replace(/^\uFEFF/, ''));
+  } catch {
+    // Never propagate a path, OS error or JSON fragment to build logs.
+    throw new Error(`USKOCI_GOOGLE_SERVICES must point to a readable Firebase client JSON for ${identifier}`);
+  }
+  if (!file || file.type === 'service_account' || file.private_key != null || !Array.isArray(file.client) ||
+      !file.client.some(client => client?.client_info?.android_client_info?.package_name === identifier)) {
+    throw new Error(`USKOCI_GOOGLE_SERVICES requires an Android client for ${identifier}`);
+  }
+}
 
 const config: ExpoConfig = {
   name: production ? 'USKOČI' : local ? 'USKOČI · Lokalno' : 'USKOČI · Test',
@@ -65,7 +84,7 @@ const config: ExpoConfig = {
       backgroundImage: './assets/brand/adaptive-background.png',
       foregroundImage: './assets/brand/adaptive-foreground.png',
     },
-    ...(local ? {} : { googleServicesFile: process.env.USKOCI_GOOGLE_SERVICES }),
+    ...(googleServicesFile ? { googleServicesFile } : {}),
     blockedPermissions: [
       'android.permission.READ_EXTERNAL_STORAGE', 'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.READ_MEDIA_IMAGES', 'android.permission.READ_MEDIA_VIDEO',

@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
@@ -17,14 +19,28 @@ const example = {
   USKOCI_EAS_PROJECT_ID:'22222222-2222-4222-8222-222222222222',
 }
 const play = { ...example, USKOCI_GOOGLE_SERVICES:'fixture.json' }
+const folder = fileURLToPath(root)
+const services = (...packages: string[]) => JSON.stringify({
+  project_info: { project_number:'100000000000', project_id:'synthetic' },
+  client: packages.map((package_name,index) => ({
+    client_info: { mobilesdk_app_id:'1:100000000000:android:000'+index, android_client_info:{ package_name } },
+  })),
+})
+const fixture = services('rs.uskoci.preview','rs.uskoci.staging','rs.uskoci')
 
 // No reference to process.env, real native folders, the filesystem client or a real service.
-function config(target: string, vars: Record<string,string> = {}): ExpoConfig {
+function config(target: string, vars: Record<string,string> = {}, android: string|null = fixture): ExpoConfig {
   const exports: { default?: ExpoConfig } = {}
-  runInNewContext(code,{ exports, process:{ env:{ ...vars, USKOCI_TARGET:target } },
+  runInNewContext(code,{ exports, __dirname:folder, process:{ env:{ ...vars, USKOCI_TARGET:target } },
     require(name: string) {
       if (name === './scripts/ios-locales.json') return locales
-      if (name === 'node:fs') return { readFileSync: () => assert.fail('Unexpected client file') }
+      if (name === 'node:path') return { resolve }
+      if (name === 'node:fs') return { readFileSync: (path:string) => {
+        assert.ok(vars.USKOCI_GOOGLE_SERVICES)
+        assert.equal(path,resolve(folder,vars.USKOCI_GOOGLE_SERVICES))
+        if (android===null) throw Error('private-fixture-path')
+        return android
+      } }
       throw Error('Unexpected dependency')
     },
   },{ timeout:2000 })
@@ -66,6 +82,41 @@ test('app stores use separate native targets and production redirects, never tri
     }
   }
   assert.equal(confirmationTarget('appstore'),'uskociapp://auth')
+})
+
+test('Android only accepts an exact package in the supplied Firebase client list',()=>{
+  for (const [target,id,wrong] of [
+    ['staging','rs.uskoci.staging','rs.uskoci'],['play','rs.uskoci','rs.uskoci.staging'],
+  ] as const) {
+    for (const input of [services('rs.uskoci.preview'),services(wrong),services(id+'.other'),services(id.toUpperCase()),
+      services(),JSON.stringify({client:[{client_info:{package_name:id}}]}),
+      JSON.stringify({type:'service_account',private_key:'private-fixture-value',...JSON.parse(services(id))}),
+      '{private-fixture-value','null',null]) {
+      assert.throws(()=>config(target,play,input),(error:Error)=>{
+        assert.ok(error.message.includes('USKOCI_GOOGLE_SERVICES'))
+        assert.ok(error.message.includes(id))
+        assert.doesNotMatch(error.message,/private-fixture|fixture\.json|\.preview/)
+        return true
+      })
+    }
+    for(const file of ['./config/test-services.json',resolve(folder,'..','tmp','eas-file')]) {
+      const build=config(target,{...play,USKOCI_GOOGLE_SERVICES:file},'\uFEFF'+services(wrong,id))
+      assert.equal(build.android?.googleServicesFile,file)
+      assert.equal(build.extra?.androidPush,true)
+      assert.doesNotMatch(JSON.stringify(build),/mobilesdk_app_id|100000000000/)
+    }
+  }
+})
+
+test('optional trial setup stays optional and non-Android targets do not read a stray file',()=>{
+  assert.equal(config('local',play,null).android?.googleServicesFile,undefined)
+  assert.equal(config('appstore',play,null).android,undefined)
+  const trial=config('staging',example,null)
+  assert.equal(trial.android?.googleServicesFile,undefined)
+  assert.equal(trial.extra?.androidPush,false)
+  const noProject={...play,USKOCI_EAS_PROJECT_ID:''}
+  assert.equal(config('staging',noProject,services('rs.uskoci.staging')).extra?.androidPush,false)
+  assert.throws(()=>config('staging',noProject,services('rs.uskoci.preview')),/USKOCI_GOOGLE_SERVICES/)
 })
 
 test('only local builds accept local networking, remote notifications need platform setup', () => {
