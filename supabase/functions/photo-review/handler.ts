@@ -80,7 +80,11 @@ function enabled(config: PhotoService): config is PhotoService & { service: stri
 }
 
 async function generate(config: PhotoService, payload: PhotoRequest, signal: AbortSignal) {
-  const body = JSON.stringify(payload)
+  // This endpoint classifies a single image into a closed set of codes.
+  // Keep the default for models that may not accept this setting.
+  const body = JSON.stringify(config.model==='gemini-3.6-flash' ? {
+    ...payload, generationConfig:{ ...payload.generationConfig, thinkingConfig:{ thinkingLevel:'low' } },
+  } : payload)
   if (signal.aborted || body.length > 7_100_000) throw invalid()
   const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + config.model + ':generateContent'
   const response = await config.send(url,{

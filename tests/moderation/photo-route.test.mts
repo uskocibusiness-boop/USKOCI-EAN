@@ -240,3 +240,16 @@ test('caller cancellation and lost finish receipts never cause another send', as
   assert.equal(fetches.filter(item => item.init?.method === 'POST').length,1)
   assert.ok(!calls.some(item => item.step === 'abort'))
 })
+
+test('only the configured Flash classifier receives a reduced thinking level', async () => {
+  for (const model of ['gemini-3.6-flash','gemini-fixture']) {
+    const {config,run,fetches}=await setup()
+    config.model=model
+    await run()
+    assert.equal(fetches.length,2)
+    const payload=JSON.parse(String(fetches[1]?.init?.body))
+    assert.deepEqual(payload.generationConfig.thinkingConfig,model==='gemini-3.6-flash'?{thinkingLevel:'low'}:undefined)
+    assert.match(payload.systemInstruction.parts[0].text,/BLOCK and PHONE/)
+    assert.equal(payload.generationConfig.candidateCount,1)
+  }
+})
