@@ -1,4 +1,4 @@
-import { memo, useCallback, useState, type ReactNode } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native'
 import { router } from 'expo-router'
 import { ImageIcon, MicrophoneIcon } from '@/ui/icons'
@@ -6,7 +6,7 @@ import { useLocale, useT, type Translator } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
 import { Portrait, Retry } from '@/account/shared'
 import { Art } from '@/ui/art'
-import { Chip, T, Touch } from '@/ui/controls'
+import { Chip, Row, T, Touch } from '@/ui/controls'
 import { MainHeader } from '@/ui/main-header'
 import { ListLoading } from '@/ui/loading'
 import { SearchBar } from '@/ui/search'
@@ -14,7 +14,7 @@ import { Empty, Loading, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { Receipt } from './bubble'
 import { useResults } from './use-results'
-import { compactTime, delivery, threadLink, type Conversation } from './models'
+import { compactTime, delivery, inboxChannels, threadLink, type Conversation } from './models'
 
 function preview(item:Conversation,t:Translator) {
   const p = item.last
@@ -70,7 +70,7 @@ const ConversationLine = memo(function ConversationLine({ item, context, narrow,
   </Touch>
 })
 
-export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:ReactNode; search?:{ open:boolean; value:string } }) {
+export function Inbox({ taskId, hasGroup=false, search }: { taskId?:string; hasGroup?:boolean; search?:{ open:boolean; value:string } }) {
   const t = useT()
   const [text,change] = useState('')
   const [unread,select] = useState(false)
@@ -83,8 +83,9 @@ export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:Re
   const searching = query!==term.trim()
   const result = usePages<Conversation>('messages.list',{taskId,unread,query:query||undefined},
     last => ({beforeAt:last.last?.at,beforeId:last.id}),{staleTime:15_000,enabled:!searching})
-  const data = result.items
   const filtered = !!query || unread
+  const {rows:data,starter}=useMemo(()=>inboxChannels(result.items,taskId,hasGroup,filtered),
+    [result.items,taskId,hasGroup,filtered])
   const filterKey=JSON.stringify([taskId,query,unread])
   const list=useResults(result,filterKey,data.length,searching)
   const renderRow=useCallback<ListRenderItem<Conversation>>(({item})=>
@@ -95,7 +96,6 @@ export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:Re
     unread ? t('Pročitali ste sve poruke.') : taskId ? t('Razgovor možete započeti uz prijavu ili dogovor.') :
     t('Ovde ćete pronaći razgovore uz prijave i dogovore.')
   return <View style={s.fill}>
-    {starter}
     <View style={[s.tools,!search&&stack&&s.stack]}>
       {!search ? <View style={stack?s.full:s.fill}><SearchBar text={text} change={change} limit={120}
         testID="messages-search" hint={taskId?t('Ime osobe'):t('Ime ili zadatak')} /></View> :
@@ -109,6 +109,8 @@ export function Inbox({ taskId, starter, search }: { taskId?:string; starter?:Re
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={10}
         contentContainerStyle={s.list} onRefresh={list.refresh} refreshing={list.refreshing}
         onEndReached={list.more} onEndReachedThreshold={.45} ItemSeparatorComponent={divider}
+        ListHeaderComponent={starter && !searching ? <Row testID="task-group" label={t('Zajednički razgovor')}
+          art="people" onPress={()=>router.push('/razgovor/'+taskId)}/> : undefined}
         ListEmptyComponent={searching?undefined:<Empty title={empty} detail={explanation} art={filtered?undefined:'chat'}
           action={filtered&&!search?.value?t('Svi razgovori'):undefined} onPress={()=>{change('');select(false)}}/>}
         ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?

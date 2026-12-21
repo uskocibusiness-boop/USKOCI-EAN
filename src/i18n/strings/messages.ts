@@ -109,6 +109,15 @@ export const messages = {
     sq: '{name}: {text}',
     en: '{name}: {text}',
   },
+  'Grupa': {
+    'sr-Cyrl': 'Група',
+    bs: 'Grupa',
+    hr: 'Grupa',
+    sl: 'Skupina',
+    mk: 'Група',
+    sq: 'Grupi',
+    en: 'Group',
+  },
   'Zajednički razgovor': {
     'sr-Cyrl': 'Заједнички разговор',
     bs: 'Zajednički razgovor',

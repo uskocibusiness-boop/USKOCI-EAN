@@ -114,9 +114,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
     {current==='overview' ? <Overview job={job}/> : current==='agreements' ? <AgreementList taskId={job.id}/> :
       current==='applications' ? <Applications job={job} focusId={applicationId}/> :
-      <Inbox taskId={job.id} starter={job.hasGroup?<View style={{paddingHorizontal:20}}>
-        <Row testID="task-group" label={t('Zajednički razgovor')} art="people" onPress={()=>router.push('/razgovor/'+job.id)}/>
-      </View>:undefined}/>}
+      <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
     {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={currentPanel && panel.visible}
       close={close} reload={reload}/>}
     {panel?.kind==='apply' && <Apply key={panel.key} job={job} visible={currentPanel && panel.visible}

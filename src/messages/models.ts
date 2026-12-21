@@ -96,6 +96,31 @@ export function postSelection(posts:Post[], id?:string, direct=false) {
 export function threadLink(item: Pick<Conversation,'kind'|'id'>) {
   return '/razgovor/' + item.id
 }
+
+// A task has at most one group. It exists before the first message and
+// may fall on a later inbox page. Never invent a match for a filter.
+export function inboxChannels(items:Conversation[],taskId:string|undefined,hasGroup:boolean,filtered:boolean) {
+  if (!taskId) return {rows:items,starter:false}
+  let group:Conversation|undefined
+  const rows=items.filter(item=>{
+    if (item.taskId!==taskId) return false
+    if (item.kind!=='GROUP') return true
+    if (!hasGroup || item.id!==taskId || group) return false
+    group=item
+    return filtered
+  })
+  if (group && !filtered) rows.unshift(group)
+  return {rows,starter:hasGroup && !filtered && !group}
+}
+
+// Only a worker's own embedded agreement can supply a group shortcut.
+// Read-only groups can still have history. The group authorizes it afresh.
+export function agreementGroup(thread:Conversation,id:string,groupId?:string) {
+  if (groupId && thread.taskId===groupId && thread.id===id && thread.applicationId===id
+    && thread.agreementId && thread.kind==='AGREEMENT' && !thread.owner && !thread.restricted)
+    return '/razgovor/'+groupId
+}
+
 export function contextLink(item: Conversation) {
   if (item.agreementId) return '/dogovor/' + item.agreementId
   if (item.canOpenTask && item.owner && item.applicationId) return '/zadatak/' + item.taskId + '?tab=applications&applicationId='+item.applicationId

@@ -15,7 +15,7 @@ import { ListLoading } from '@/ui/loading'
 import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet } from '@/ui/page'
 import { color, lift } from '@/ui/theme'
-import { contextLink, delivery, postSelection, postTime, type Post, type Thread } from './models'
+import { agreementGroup, contextLink, delivery, postSelection, postTime, type Post, type Thread } from './models'
 import { Bubble } from './bubble'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
@@ -45,6 +45,29 @@ function RoomTitle({ thread, menu }: { thread:Thread; menu:()=>void }) {
       </View>
     </Touch>
     <IconButton testID="thread-menu" icon={DotsThreeIcon} size={27} label={t('Opcije razgovora')} plain onPress={menu}/>
+  </View>
+}
+
+function AgreementTitle({thread,menu,groupPath}:{thread:Thread;menu:()=>void;groupPath?:string}) {
+  const t=useT()
+  const {width,fontScale}=useWindowDimensions()
+  const compact=width/fontScale<310
+  const person=thread.restricted?null:thread.partner
+  const name=thread.restricted?t('Kontakt nije dostupan'):person?.name || t('Bivši korisnik')
+  return <View style={[s.header,s.channels]}>
+    <Touch quiet style={[s.headline,compact&&s.tight]} onPress={menu}
+      accessibilityLabel={[name,t('Privatan razgovor'),t('Opcije razgovora')].join(', ')}>
+      <Portrait name={name} avatarId={person?.avatarId??null} size={compact?36:42} flat/>
+      <View style={{flex:1,gap:1}}>
+        <T tone="action" numberOfLines={compact?2:1}>{name}</T>
+        <T tone="small" muted>{t('Privatan razgovor')}</T>
+      </View>
+    </Touch>
+    {groupPath && <Touch testID="thread-group" quiet accessibilityLabel={t('Zajednički razgovor')}
+      style={s.groupLink} onPress={()=>{Keyboard.dismiss();router.push(groupPath)}}>
+      <Art name="people" size={28}/>
+      {!compact && <T tone="label" ink={color.green}>{t('Grupa')}</T>}
+    </Touch>}
   </View>
 }
 
@@ -150,12 +173,16 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     </Screen>
   }
   const path=contextLink(thread)
+  const groupPath=navigation && agreementGroup(thread,id,groupId)
   const him=thread.partner
   const waiting=thread.kind==='APPLICATION' && !thread.owner && !thread.last && !thread.restricted
   const reportAction=target && !target.mine ?
     <Row danger icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>open('/podrska?messageId='+target.id)}/> : null
   return <Screen testID="room" keyboard scroll={false} style={s.surface}
-    header={navigation?.(showMenu)??<RoomTitle thread={thread} menu={showMenu}/>}
+    header={navigation ? <>
+      {navigation(showMenu)}
+      <AgreementTitle thread={thread} menu={showMenu} groupPath={groupPath}/>
+    </> : <RoomTitle thread={thread} menu={showMenu}/>}
     footer={composer ??
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
@@ -201,7 +228,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
             onPress={()=>select(p.id)}/>)}
         </> : <>
           {!thread.restricted && <T tone="card">{thread.title}</T>}
-          {groupId && <Row art="people" label={t('Zajednički razgovor')} onPress={()=>open('/razgovor/'+groupId)}/>}
+          {groupPath && <Row art="people" label={t('Zajednički razgovor')} onPress={()=>open(groupPath)}/>}
           {path && !navigation && <Row label={thread.agreementId?t('Pogledajte dogovor'):t('Pogledajte zadatak')}
             art={thread.agreementId?'agreements':'document'} onPress={()=>open(path)} />}
           {him?.name && <Row icon={UserIcon} label={him.name} onPress={()=>open('/osoba/'+him.id)}/>}
@@ -220,6 +247,9 @@ const s=StyleSheet.create({
   header:{flexDirection:'row',paddingHorizontal:7,paddingVertical:5,alignItems:'center',gap:4,
     borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
   headline:{flexDirection:'row',alignItems:'center',flex:1,gap:10,minHeight:48},
+  channels:{paddingHorizontal:14,gap:8},
+  groupLink:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,
+    minWidth:44,minHeight:44,paddingHorizontal:9,borderRadius:24,backgroundColor:color.tint},
   tight:{gap:7},
   surface:{backgroundColor:color.paper},
   list:{paddingHorizontal:12,paddingTop:12,paddingBottom:18,maxWidth:750,width:'100%',alignSelf:'center'},
