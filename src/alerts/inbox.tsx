@@ -16,7 +16,7 @@ import { Empty, Loading, Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { DeviceAlerts } from './device'
 import { inboxCopy } from './entry'
-import { openAlert } from './runtime'
+import { openAlert, refreshInbox } from './runtime'
 import { nextAlertPage, type AlertCursor, type AlertItem, type AlertKind, type AlertPage } from './routes'
 
 const subjects: Record<AlertKind,Icon> = {
@@ -58,7 +58,7 @@ export function AlertsScreen() {
     try {
       if (all) await commit('alerts.readAll',{ id })
       else await openAlert(id,account.userId,current)
-      void cache.invalidateQueries({ predicate: q => String(q.queryKey[0]).startsWith('alerts.') })
+      refreshInbox(cache,account.userId)
     } catch (error) {
       if (current()) setFailure(error)
     } finally {

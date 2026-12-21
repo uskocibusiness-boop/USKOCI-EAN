@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { router } from 'expo-router'
 import * as Notifications from 'expo-notifications'
-import { onlineManager, useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { backend, bindPushSignOut } from '@/data/client'
 import type { Account } from '@/data/models'
@@ -10,6 +10,12 @@ import { commit, Failure, read } from '@/data/rpc'
 import { hint, isUuid, routeFor, type Destination } from './routes'
 import { detachDevice, deviceWarningKey, firstPermission, readDevice, stopDeviceUpdates, supportsPush, syncDevice } from './native'
 import { ForegroundAlerts } from './presence'
+
+// An inbox event does not change the installation or its permission.
+export function refreshInbox(cache: QueryClient, owner: string) {
+  void cache.invalidateQueries({ predicate: ({queryKey:[op,id]}) =>
+    op === 'alerts.unread' || (op === 'alerts.list' && id === owner) })
+}
 
 export async function openAlert(id: string,owner: string,active: () => boolean) {
   if (!isUuid(id)) throw new Failure('UNAVAILABLE')
@@ -100,7 +106,7 @@ export function useAlertRuntime(permissionReady:boolean) {
     }
     let release=bind()
     const refresh = () => {
-      if (live) void cache.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('alerts.') })
+      if (live && !signedOut.current) refreshInbox(cache,owner)
     }
     function clear() {
       live = false
@@ -167,7 +173,9 @@ export function useAlertRuntime(permissionReady:boolean) {
       })
     }
     const receive = Notifications.addNotificationReceivedListener(refresh)
-    const dropped = Notifications.addNotificationsDroppedListener(refresh)
+    const dropped = Notifications.addNotificationsDroppedListener(() => {
+      if (live && !signedOut.current) void cache.invalidateQueries({ predicate: query => String(query.queryKey[0]).startsWith('alerts.') })
+    })
     const taps = Notifications.addNotificationResponseReceivedListener(open)
     const state = AppState.addEventListener('change',value => {
       if (value !== 'active' || !live) return

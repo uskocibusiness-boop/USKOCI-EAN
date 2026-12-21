@@ -4,10 +4,12 @@ import { setImmediate } from 'node:timers/promises'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { createClient } from '@supabase/supabase-js'
+import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import ts from 'typescript'
 import { deviceSignOut } from '../../src/data/device-signout.ts'
 import * as routes from '../../src/alerts/routes.ts'
 import { ForegroundAlerts } from '../../src/alerts/presence.ts'
+import { Revisions } from '../../src/auth/revisions.ts'
 
 // Real client modules and installed SDK, isolated transports and OS surfaces.
 function compile(name:string) {
@@ -29,7 +31,7 @@ const owner='12121212-1212-4212-8212-121212121212'
 type Options={ physical?:boolean; stored?:string|null; choice?:string; enabled?:boolean; offline?:boolean; switched?:boolean
   unavailable?:boolean; stalled?:boolean; logoutError?:boolean; closing?:boolean }
 
-async function phone(options:Options={}) {
+async function phone(options:Options={}, cache?: QueryClient) {
   const seen:string[]=[]
   let login=0,enabled=options.enabled??true
   const secret=options.stored===undefined ? 'e'.repeat(64) : options.stored
@@ -74,8 +76,11 @@ async function phone(options:Options={}) {
     if (error) throw error
   })
   const event=()=>({remove(){}})
+  let receive=()=>{}, dropped=()=>{}
   const notifications={
-    addNotificationReceivedListener:event,addNotificationsDroppedListener:event,addNotificationResponseReceivedListener:event,
+    addNotificationReceivedListener:(fn:()=>void)=>{receive=fn;return event()},
+    addNotificationsDroppedListener:(fn:()=>void)=>{dropped=fn;return event()},
+    addNotificationResponseReceivedListener:event,
     setNotificationHandler(){},getLastNotificationResponse(){return null},
     clearLastNotificationResponse(){seen.push('clear')},
     dismissAllNotificationsAsync(){seen.push('dismiss');return Promise.resolve()},
@@ -96,15 +101,51 @@ async function phone(options:Options={}) {
     './native':native,'./presence':{ForegroundAlerts},'expo-router':{},
     react:{useRef:(current:boolean)=>({current}),useEffect:(run:()=>()=>void)=>{unmount=run()}},
     '@/auth/account':{useAccount:()=>({account:{userId:owner},session})},
-    '@tanstack/react-query':{onlineManager:{isOnline:()=>!options.offline},useQueryClient:()=>({
+    '@tanstack/react-query':{onlineManager:{isOnline:()=>!options.offline},useQueryClient:()=>cache??({
       getQueryData:()=>({profile:{id:owner,status:options.closing?'CLOSING':'ACTIVE'}}),
     })},
   })
   runtime.useAlertRuntime(false)
   await setImmediate()
   return {seen,signOut,session:async()=>(await client.auth.getSession()).data.session,enter,unmount,
-    check:()=>native.readDevice(owner)}
+    check:()=>native.readDevice(owner),receive,dropped,afterRead:()=>runtime.refreshInbox(cache!,owner)}
 }
+
+test('inbox arrivals and reads spare the device, while gaps and account changes still recheck it',async()=>{
+  const cache=new QueryClient({defaultOptions:{queries:{gcTime:Infinity,retry:false}}})
+  const app=await phone({},cache)
+  const key=['alerts.device',owner]
+  const current=['alerts.list',owner], other=['alerts.list','other'], count=['alerts.unread',{}]
+  const stop=new QueryObserver(cache,{queryKey:key,queryFn:app.check}).subscribe(()=>{})
+  try {
+    await setImmediate()
+    assert.deepEqual(app.seen,['alerts.device'])
+    for (const refresh of [app.receive,app.afterRead]) {
+      for (const k of [current,other,count]) cache.setQueryData(k,{})
+      refresh()
+      await setImmediate()
+      assert.equal(cache.getQueryState(current)?.isInvalidated,true)
+      assert.equal(cache.getQueryState(count)?.isInvalidated,true)
+      assert.equal(cache.getQueryState(other)?.isInvalidated,false)
+      assert.deepEqual(app.seen,['alerts.device'])
+    }
+    app.dropped()
+    await setImmediate()
+    assert.deepEqual(app.seen,['alerts.device','alerts.device'])
+    const revisions=new Revisions(owner,0)
+    revisions.accept({user_id:owner,revision:1,topic:'account',ref:null})
+    const match=revisions.drain()!
+    await cache.invalidateQueries({predicate:q=>match(q.queryKey)})
+    assert.deepEqual(app.seen,['alerts.device','alerts.device','alerts.device'])
+    await app.signOut()
+    cache.setQueryData(current,{})
+    app.receive()
+    app.dropped()
+    await setImmediate()
+    assert.equal(cache.getQueryState(current)?.isInvalidated,false)
+    assert.equal(app.seen.filter(e=>e==='alerts.device').length,3)
+  } finally {stop();app.unmount();cache.clear()}
+})
 
 test('active local and global exits detach exactly once, then clear native notifications',async()=>{
   for (const scope of ['local','global'] as const) {
