@@ -210,3 +210,81 @@ test('scheduler cancellation before delivery never starts an Expo request', asyn
   await new Promise(resolve => setTimeout(resolve, 0))
   assert.equal(sent, 0)
 })
+
+// No timers or network services. Simulate separate queues of fresh events
+// and older tickets whose first check or recheck has already fallen due.
+async function wave(sends: number, checks: number, refusal?: number | string) {
+  const claimed = new Set<string>()
+  const outcomes = new Map<string,string>()
+  let calls = 0, active = 0, peak = 0, sent = 0, checked = 0, rpc = 0
+  const network: typeof fetch = async (url,init) => {
+    peak = Math.max(peak,++active)
+    await Promise.resolve()
+    active--
+    const body = JSON.parse(String(init?.body))
+    if (String(url).startsWith('https://exp.host/')) {
+      calls++
+      if (body.ids) checked++
+      else sent++
+      if (typeof refusal === 'number') return new Response(null,{ status:refusal })
+      const entry = refusal ? { status:'error',details:{ error:refusal } }
+        : { status:'ok',id:'issued-ticket-' + calls }
+      return Response.json({ data:body.ids ? { [body.ids[0]]:entry } : entry })
+    }
+    rpc++
+    if (body.action === 'finish') {
+      assert.ok(claimed.has(body.body.eventId))
+      assert.equal(outcomes.has(body.body.eventId),false)
+      outcomes.set(body.body.eventId,body.body.result)
+      return Response.json({ recorded:true })
+    }
+    const isSend = body.action === 'send'
+    if (isSend ? !sends : !checks) return Response.json(null)
+    const eventId = crypto.randomUUID()
+    claimed.add(eventId)
+    return Response.json(isSend ? { ...send,eventId,lease:crypto.randomUUID(),priority:--sends % 3 }
+      : { ...receipt,eventId,lease:crypto.randomUUID(),ticket:'earlier-ticket-' + --checks })
+  }
+  const response = await worker(request(),{ ...config,network })
+  assert.equal(peak <= 4,true)
+  assert.equal(claimed.size,outcomes.size)
+  assert.equal(claimed.size,calls)
+  return { sent,checked,rpc,status:response.status,summary:await response.json(),outcomes:[...outcomes.values()] }
+}
+
+test('one wave covers every first check for a full send wave and has bounded room for rechecks',async () => {
+  const mixed = await wave(12,12)
+  assert.equal(mixed.status,200)
+  assert.deepEqual(mixed.summary,{ tickets:12,receipts:12,skipped:0,deferred:0 })
+  for (const pending of [0,40]) {
+    const full = await wave(pending,40)
+    assert.equal(full.sent,Math.min(12,pending))
+    assert.equal(full.checked,16)
+  }
+  assert.equal((await wave(0,0)).rpc,4)
+  assert.equal((await wave(12,0)).rpc,25)
+})
+
+test('systemic HTTP refusal stops claims, settles in-flight requests and reports only the reason',async () => {
+  for (const code of [401,403,429]) for (const [pending,due] of [[12,0],[0,12],[12,12]]) {
+    const result = await wave(pending,due,code)
+    const stopped = code === 429 ? 'RATE_LIMIT' : 'CREDENTIALS'
+    assert.equal(result.status,503)
+    assert.equal(result.sent,pending ? 3 : 0)
+    // Idle send lanes may already have claimed checks before the first refusal.
+    assert.ok(result.checked >= (due ? 1 : 0) && result.sent + result.checked <= 4)
+    assert.deepEqual(result.summary,{ tickets:0,receipts:0,skipped:0,deferred:result.sent+result.checked,stopped })
+    assert.equal(result.outcomes.filter(x => x === 'PENDING').length,result.checked)
+    assert.equal(result.outcomes.filter(x => x === stopped).length,result.sent)
+  }
+})
+
+test('a device-specific error does not prevent other claims in the wave',async () => {
+  for (const reason of ['DeviceNotRegistered','MessageRateExceeded','InvalidCredentials']) {
+    const result = await wave(12,12,reason)
+    assert.equal(result.status,200)
+    assert.equal(result.sent,12)
+    assert.equal(result.checked,12)
+    assert.deepEqual(result.summary,{ tickets:0,receipts:0,skipped:0,deferred:24 })
+  }
+})

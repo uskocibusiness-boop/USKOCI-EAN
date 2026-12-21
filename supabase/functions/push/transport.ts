@@ -15,6 +15,7 @@ type Result = 'TICKET' | 'PENDING' | 'PROVIDER_ACCEPTED' | 'RATE_LIMIT' | 'DEVIC
 export type Outcome = { result: Result; ticket?: string }
 type ExpoResult = { status?: string; id?: unknown; details?: { error?: string } }
 type Task = Send | Receipt
+type ProviderStop = 'CREDENTIALS' | 'RATE_LIMIT'
 
 const endpoint = 'https://exp.host/--/api/v2/push/'
 const ticketId = /^[a-zA-Z0-9_-]{8,160}$/
@@ -45,6 +46,7 @@ export function envelope(job: Send) {
 
 export async function transport(
   job: Task, access: string, network: typeof fetch, parent?: AbortSignal, timeoutMs = 10_000,
+  stop?: (reason: ProviderStop) => void,
 ): Promise<Outcome> {
   const check = 'ticket' in job
   const unknown: Outcome = { result: check ? 'PENDING' : 'UNCERTAIN' }
@@ -68,10 +70,14 @@ export async function transport(
       body: JSON.stringify(check ? { ids: [job.ticket] } : envelope(job)),
     })
     if (!response.ok) {
+      // HTTP failures apply to the transport, unlike per-device errors
+      // inside a successful Expo response. Leave unclaimed work in SQL.
+      const reason = response.status === 429 ? 'RATE_LIMIT'
+        : response.status === 401 || response.status === 403 ? 'CREDENTIALS' : undefined
+      if (reason) stop?.(reason)
       await response.body?.cancel()
       if (check) return unknown
-      if (response.status === 429) return { result: 'RATE_LIMIT' }
-      if ([401,403].includes(response.status)) return { result: 'CREDENTIALS' }
+      if (reason) return { result: reason }
       if (response.status === 400) return { result: 'REJECTED' }
       return unknown
     }
@@ -134,15 +140,29 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
   })
 
   const counters = { tickets: 0, receipts: 0, skipped: 0, deferred: 0 }
-  // Separate capacity for receipts avoids starving them during a busy wave.
+  let stopped: ProviderStop | undefined
+  const stop = (reason: ProviderStop) => { stopped ??= reason }
+  // One lane always checks receipts. After sending, the other three help
+  // check a full wave of 12 new tickets plus up to four delayed checks.
+  const receiptLimit = 16
+  let receiptSlots = receiptLimit
+  let receiptsDue = false
   async function lane(action: 'send' | 'receipt') {
-    for (let i = 0; i < 4; i++) {
-      if (parent.aborted || end - performance.now() < reserve) return
+    for (let i = 0; i < (action === 'send' ? 4 : receiptLimit); i++) {
+      if (stopped || parent.aborted || end - performance.now() < reserve) return
+      if (action === 'receipt') {
+        if (receiptSlots === 0) return
+        receiptSlots--
+      }
       const job: Task | { skipped: true } | null = await rpc(action)
+      if (action === 'receipt') {
+        if (!job) receiptSlots = 0
+        else receiptsDue = true
+      }
       if (!job) return
       if ('skipped' in job) { counters.skipped++; continue }
       if (('ticket' in job) !== (action === 'receipt')) throw new Error('WRONG_OPERATION')
-      const report = await transport(job,config.access,config.network,parent,deliveryMs)
+      const report = await transport(job,config.access,config.network,parent,deliveryMs,stop)
       const fields = { eventId: job.eventId, lease: job.lease, ...report }
       // Retrying this acknowledgement cannot result in another HTTP send.
       let confirmation
@@ -154,7 +174,13 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
       else counters.deferred++
     }
   }
-  const lanes = await Promise.allSettled([lane('send'),lane('send'),lane('send'),lane('receipt')])
+  async function sendLane() {
+    await lane('send')
+    if (receiptsDue) await lane('receipt')
+  }
+  const lanes = await Promise.allSettled([lane('receipt'),sendLane(),sendLane(),sendLane()])
   if (lanes.some(x => x.status === 'rejected')) return new Response(null,{ status: 503 })
-  return Response.json(counters,{ headers: { 'Cache-Control': 'no-store' } })
+  return Response.json(stopped ? { ...counters,stopped } : counters,{
+    status: stopped ? 503 : 200, headers: { 'Cache-Control': 'no-store' },
+  })
 }
