@@ -19,6 +19,7 @@ import { contextLink, delivery, postSelection, postTime, type Post, type Thread 
 import { Bubble } from './bubble'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
+import { pauseComposer } from './refresh'
 import { originalPost, resolveReply, sameOriginal, targetFor, type Original, type ReplyTarget } from './reply'
 
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
@@ -90,7 +91,11 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const picture=target?.kind==='MESSAGE_PHOTO'?target.mediaId:undefined
   const sheetPostId=target?.id
   const partner=thread?.partner?.name ?? null
-  const writable=!!thread?.writable
+  const writable=!!thread?.writable && thread.id===id
+  const paused=!thread && pauseComposer(id,result,result.data?.pages[0])
+  useEffect(()=>{
+    if (!writable && !paused) replyTo(undefined)
+  },[writable,paused])
   const reducedList=useMemo(()=>reporting?posts.filter(p=>!p.mine):[],[reporting,posts])
   const close=()=>{setMenu(false);select(undefined);report(false);openOriginal(undefined)}
   const latest=useCallback(() => {
@@ -136,8 +141,10 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     if (result.active && result.hasNextPage && !result.isFetching && !result.isError && !near)
       void result.fetchNextPage({ cancelRefetch:false })
   }
+  const composer=(writable || paused) ? <Composer id={id} paused={paused} sent={afterSend} input={input} ready={ready}
+    reply={answer} partner={partner} clearReply={()=>replyTo(undefined)}/> : undefined
   if (!thread) {
-    return <Screen header={navigation?.()} title={t('Poruke')} onBack={back}>
+    return <Screen header={navigation?.()} title={t('Poruke')} onBack={back} footer={composer}>
       {result.isPending || result.isFetching ? <ListLoading count={1} variant="chat"/> :
         <Retry error={result.error} reload={()=>void result.refetch({cancelRefetch:false})}/>}
     </Screen>
@@ -149,8 +156,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     <Row danger icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>open('/podrska?messageId='+target.id)}/> : null
   return <Screen testID="room" keyboard scroll={false} style={s.surface}
     header={navigation?.(showMenu)??<RoomTitle thread={thread} menu={showMenu}/>}
-    footer={thread.writable ? <Composer id={id} sent={afterSend} input={input} ready={ready}
-      reply={answer} partner={partner} clearReply={()=>replyTo(undefined)}/> :
+    footer={composer ??
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
     {!posts.length ? <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}

@@ -5,6 +5,19 @@ import { Revisions } from '../../src/auth/revisions.ts'
 const row = (revision: number, topic: string, ref: string | null = null, user_id = 'mine') =>
   ({ revision, topic, ref, user_id })
 
+test('a profile change refreshes application edit rights, not the rows or the agreement declaration', () => {
+  const queue = new Revisions('mine',0)
+  queue.accept(row(1,'work'))
+  const profile = queue.drain()!
+  for (const key of ['applications.get','tasks.get','work.profile']) assert.ok(profile([key]))
+  for (const key of ['applications.mine','applications.list','agreements.get','messages.list']) {
+    assert.equal(profile([key]),false)
+  }
+  queue.accept(row(2,'tasks'))
+  const correction = queue.drain()!
+  for (const key of ['applications.get','applications.mine','applications.list']) assert.ok(correction([key]))
+})
+
 test('a receipt or message in one conversation only refreshes that room, the inbox and alert counters', () => {
   const queue = new Revisions('mine', 12)
   assert.equal(queue.accept(row(13, 'messages', 'a', 'other')), false)

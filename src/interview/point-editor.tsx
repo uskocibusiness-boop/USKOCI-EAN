@@ -8,13 +8,16 @@ import { Art } from '@/ui/art'
 import { Button, Field, IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { associateCity, confirmPin, localPin, manualPoint, movedPin, pinTitle, searchPin, startingPin,
-  type PinChoice } from './geo'
-import { GeoCredit, GeoPrompt, GeoSearch } from './geo-lookup'
+import { associateCity, confirmPin, localPin, movedPin, pinTitle, startingPin,
+  type PinChoice, type PlaceSearchMode } from './geo'
+import { GeoCredit, GeoSearch, useCenters, usePinLabel, useTownView, type Centers } from './geo-lookup'
 import { expiredProof } from './map-suggestions'
 import { stops, type Confirmed, type Draft } from './models'
 
 type EditorProps = {
+  assist:boolean
+  centers?:Centers
+  initialSearch?:PlaceSearchMode
   draft: Draft; index: number; previous: Confirmed | null; more?: boolean; initial?: PinChoice
   onClose: () => void; onSave: (pin: Confirmed) => void
 }
@@ -30,7 +33,7 @@ export function PointEditor(props: EditorProps) {
   </Modal>
 }
 
-function StopEditor({ draft, index, previous, initial, more, onClose, onSave, close }: EditorProps & {
+function StopEditor({ assist, draft, index, previous, initial, more, onClose, onSave, close, centers, initialSearch }: EditorProps & {
   close: { current: () => void }
 }) {
   const { t,language } = useLocale()
@@ -45,8 +48,8 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
     index === 0 ? t('Polazište') : index === anchors.length-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
   const hint = anchors[index] ?? ''
   const [choice,setChoice] = useState(() => initial ?? startingPin(hint,draft.market,work,previous))
-  const [editing,edit] = useState<'find'|'assign'|undefined>(choice ? undefined : 'find')
-  const [checking,check] = useState(false)
+  const [editing,edit] = useState<PlaceSearchMode|undefined>(choice ? initialSearch : 'find')
+  const lookup = usePinLabel(assist && !work && !editing,draft.market,setChoice)
   const [offline,manualCity] = useState(false)
   const [memo,annotate] = useState(previous?.note || '')
   const [typing,openNote] = useState(false)
@@ -55,12 +58,14 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
   const [locating,locate] = useState(false)
   const [command,fly] = useState<MapCommand>()
   const [problem,notify] = useState<string>()
-  const [advanced,manual] = useState(false)
-  const [latitude,lat] = useState('')
-  const [longitude,lon] = useState('')
   const [ready,status] = useState<'loading'|'ready'|'error'>('loading')
-  const entered = manualPoint(latitude,longitude)
+  const enabled=assist && !work && !draft.facts.mapRequest?.queries[index] && !draft.missing.includes('address')
+  const localCenters=useCenters(enabled && !centers,draft.id)
+  const centered=useTownView(choice,enabled && !editing && !moving && !locating ? centers ?? localCenters : undefined,setChoice,fly)
+  const positioned=!!choice && (choice.provided || (work && !choice.settlement && ready==='ready'))
   const select = (next: PinChoice) => {
+    lookup.stop()
+    lookup.report(undefined)
     notify(undefined)
     fly(undefined)
     setChoice(next)
@@ -71,9 +76,10 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
   const reposition = (pin: MapPoint,center = false) => {
     if (!choice) return
     notify(undefined)
-    check(false)
+    const next=movedPin(choice,pin)
     manualCity(false)
-    setChoice(movedPin(choice,pin))
+    setChoice(next)
+    lookup.resolve(next)
     if (center) fly({key:Date.now(),center:pin,zoom:16})
   }
   const here = async () => {
@@ -86,9 +92,13 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
     } finally { if (active.current) locate(false) }
   }
   const accept = () => {
-    if (!choice || !active.current || moving || locating || expiredProof(draft,choice.receipt?.resolutionId)) return
+    if (!choice || !positioned || !active.current || moving || locating || lookup.busy || expiredProof(draft,choice.receipt?.resolutionId)) return
     const pin = confirmPin(choice,work,memo)
-    check(false)
+    if (assist && !work && !offline && !choice.receipt) {
+      if (lookup.problem) edit('assign')
+      else lookup.resolve(choice)
+      return
+    }
     if (pin === 'CITY' || pin === 'FAR') {
       if (pin === 'FAR') notify(t('Pin je daleko od izabranog mesta. Pronađite bliži grad ili opštinu.'))
       edit('assign')
@@ -99,44 +109,48 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
   }
   const dismiss = () => {
     if (typing) openNote(false)
-    else if (advanced) manual(false)
-    else if (checking) check(false)
     else if (editing && choice) { edit(undefined); notify(undefined); status('loading') }
     else { active.current = false; onClose() }
   }
   useLayoutEffect(() => { close.current = dismiss })
   const expired=expiredProof(draft,choice?.receipt?.resolutionId)
   const shown = !editing && !expired && choice
+  const choosingCity=shown && shown.provided && (!shown.place || (assist && !work && !offline && !shown.receipt && !!lookup.problem))
   return <>
     <Screen title={title} onBack={dismiss} scroll={false} testID="point-editor" keyboard={!!editing}
       footer={shown ? <>
-        <Notice text={problem} />
+        <Notice text={problem ?? lookup.problem} />
         <T muted tone="small">{work ? t('Drugi vide samo područje rada. Centar ostaje privatan.') :
           t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
-        <Button testID="confirm-pin" label={work ? t('Potvrdite područje') :
+        <Button testID="confirm-pin" label={choosingCity ? t('Izaberite mesto') : work ? t('Potvrdite područje') :
           more && (offline || shown.receipt) ? t('Potvrdite i nastavite') : t('Potvrdite mesto')}
-          onPress={work || offline || shown.receipt ? accept : () => check(true)}
-          disabled={moving || locating || (!shown.provided && ready !== 'ready')} />
+          onPress={accept} loading={lookup.busy}
+          disabled={moving || locating || lookup.busy || !positioned} />
       </> : undefined}>
       {!shown ? <>
         <Notice text={expired ? t('Predlog je istekao. Ponovo odredite mesto.') : problem} />
-        <GeoSearch initial={choice && !expired ? '' : hint} market={draft.market} manual={work || editing === 'assign'}
+        <GeoSearch initial={choice && !expired ? '' : hint} market={draft.market} manual={work || !assist || editing === 'assign'}
           assign={editing === 'assign'}
           onLocal={p => select(editing === 'assign' && choice ? associateCity(choice,p.place) : localPin(p,work))}
-          onCandidate={p => select(searchPin(p))} />
+          onCandidate={select} />
       </> :
         <View style={s.body}>
           <Touch testID="edit-place" style={s.place} quiet disabled={locating || moving}
             accessibilityLabel={pinTitle(shown,language) || t('Izaberite mesto')}
-            onPress={() => {notify(undefined);edit('find')}}>
+            onPress={() => {lookup.stop();notify(undefined);edit('find')}}>
             <Art name="pin" size={32} />
-            <T numberOfLines={2} style={{flex:1}}>{pinTitle(shown,language) || t('Izaberite mesto')}</T>
+            <View style={{flex:1,gap:2}}>
+              <T numberOfLines={2} style={{flexShrink:1}} accessibilityLiveRegion="polite">
+                {lookup.busy ? t('Pronalazim mesto…') : shown.privateLabel || pinTitle(shown,language) || t('Izaberite mesto')}
+              </T>
+              {!!shown.privateLabel && !!shown.receipt && <T muted tone="small" numberOfLines={1}>{pinTitle(shown,language)}</T>}
+            </View>
             <PencilSimpleIcon size={21} color={color.green} />
           </Touch>
           <View style={s.map}>
             <TaskMap mode="pick" testID="map-pick" pinRole={index===anchors.length-1 && index>0 ? 'end' : 'start'}
               initialCamera={{center:shown.pin,zoom:shown.zoom}} command={command} onCommandHandled={() => fly(undefined)}
-              interactive={!checking && !locating} onMoving={setMoving} onPick={p => reposition(p)}
+              interactive={!locating} onMoving={moving=>{setMoving(moving);if (moving && !command) lookup.stop()}} onPick={p => reposition(p)}
               onStatus={next => {status(next); if (next === 'error') setMoving(false)}} />
             <IconButton style={s.gps} icon={CrosshairIcon} disabled={locating || moving}
               label={t('Koristite moju lokaciju')} onPress={() => void here()} />
@@ -146,23 +160,16 @@ function StopEditor({ draft, index, previous, initial, more, onClose, onSave, cl
           <View style={s.actions}>
             {!work && <LinkButton style={{flexShrink:1,maxWidth:'68%'}}
               label={memo || t('Ulaz, sprat ili napomena')} onPress={() => {setNote(memo);openNote(true)}} />}
-            {ready === 'error' && <LinkButton label={t('Koordinate')} onPress={() => manual(true)} />}
-            {!!shown.privateLabel && <GeoCredit />}
+            {ready === 'error' && <LinkButton label={t('Izaberite mesto')} onPress={()=>edit('find')} />}
+            {lookup.problem && <LinkButton label={t('Pokušajte ponovo')} onPress={()=>lookup.resolve(shown)} />}
+            {(!!shown.privateLabel || lookup.used || centered) && <GeoCredit compact/>}
           </View>
-          {checking && <GeoPrompt mode="REVERSE" choice={shown} market={draft.market} more={more} onClose={() => check(false)}
-            onVerified={setChoice} onManual={accept} onSave={accept} />}
         </View>}
     </Screen>
     <Sheet title={t('Kako da vas nađu?')} visible={typing} onClose={() => openNote(false)}>
       <Field label={t('Ulaz, sprat ili napomena')} multiline maxLength={250} value={note}
         onChangeText={setNote} autoFocus placeholder={t('Na primer, drugi ulaz sa leve strane')} />
       <Button label={t('Sačuvajte')} onPress={() => {annotate(note.trim());openNote(false)}} />
-    </Sheet>
-    <Sheet title={t('Koordinate')} visible={advanced} onClose={() => manual(false)}>
-      <Field label={t('Geografska širina')} keyboardType="decimal-pad" value={latitude} onChangeText={lat} />
-      <Field label={t('Geografska dužina')} keyboardType="decimal-pad" value={longitude} onChangeText={lon} />
-      <Button label={t('Sačuvajte')} disabled={!entered}
-        onPress={() => {if (entered) {reposition(entered,true);manual(false)}}} />
     </Sheet>
   </>
 }

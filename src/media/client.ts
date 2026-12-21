@@ -9,6 +9,7 @@ import {
   cleanPhoto, cleanVoice, photoLimit, voiceLimit, type MediaKind, type PhotoKind,
 } from '../../supabase/functions/media/format'
 import { inSession, type MediaSession } from './session'
+import { prepareBatch } from './photo-batch'
 import { isPrivateMediaCacheFile } from './cache-name'
 
 const validId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -108,7 +109,7 @@ function clearGenerated(uri: string) {
 
 export class PhotoBytesExceeded extends Error {}
 
-async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, signal: AbortSignal, remaining: number) {
+async function encodePhoto(kind: PhotoKind, uri: string, signal: AbortSignal, remaining: number) {
   const max = kind === 'AVATAR' ? 768 : 1920
   const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
   try {
@@ -121,7 +122,7 @@ async function encodePhoto(kind: PhotoKind, uri: string, current: MediaSession, 
         if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
         const data = cleanPhoto(await file.bytes(),kind === 'AVATAR')
         if (data.byteLength > remaining) throw new PhotoBytesExceeded()
-        return { id:await upload(kind,data,current,signal),bytes:data.byteLength }
+        return data
       } finally {
         clearGenerated(output.uri)
       }
@@ -150,15 +151,20 @@ export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1
   const ids: string[] = []
   try {
     if (selected.assets.length > limit) throw new Failure('INVALID_INPUT')
-    for (const source of selected.assets) {
-      if (signal.aborted) throw new Failure('UNAVAILABLE')
-      const { id,bytes } = await encodePhoto(kind,source.uri,current,signal,remaining)
-      ids.push(id)
-      sizes[id] = bytes
-      remaining -= bytes
-    }
+    const ordered = await prepareBatch(selected.assets,remaining,
+      async (source,room) => {
+        if (signal.aborted) throw new Failure('UNAVAILABLE')
+        return encodePhoto(kind,source.uri,signal,room)
+      },
+      async data => {
+        if (signal.aborted) throw new Failure('UNAVAILABLE')
+        const id = await upload(kind,data,current,signal)
+        ids.push(id) // Cleanup journal includes late successes after a sibling failed.
+        sizes[id] = data.byteLength
+        return id
+      })
     if (signal.aborted) throw new Failure('UNAVAILABLE')
-    return { ids,sizes }
+    return { ids:ordered,sizes }
   } catch (error) {
     // No partial batch is attached. A session change leaves expiry cleanup
     // to the server instead of issuing a discard from a different account.

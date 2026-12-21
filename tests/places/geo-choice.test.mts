@@ -2,8 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { anchorFor } from '../../src/places/anchor.ts'
 import { placeById } from '../../src/places/index.ts'
+import { settlementCenters, settlementFor } from '../../src/interview/pick-area.ts'
 import {
-  associateCity, choicesFor, confirmPin, localLabel, localPin, manualPoint, matchReading, movedPin,
+  associateCity, choicesFor, confirmPin, localLabel, localPin, manualPoint, manualSearchMode, matchReading, movedPin,
   pinTitle, searchPin, startingPin,
 } from '../../src/interview/geo.ts'
 
@@ -87,4 +88,63 @@ test('manual coordinates retain precision and reject impossible map centers', ()
   assert.equal(manualPoint('45.2a','19.8143'),null)
   assert.equal(manualPoint('45.232','180.500'),null)
   assert.equal(manualPoint('90.000','19.8143'),null)
+})
+
+test('known labels use the official viewport and never provide a task pin without a gesture',()=>{
+  for (const label of ['Grad Novi Sad','Novi Sad, Srbija','Град Нови Сад, Србија']) {
+    const view=startingPin(label,'RS',false,null)!
+    assert.equal(view.place?.id,ns)
+    assert.equal(view.zoom,12)
+    assert.equal(view.provided,false)
+    assert.equal(confirmPin(view,false,''),'CITY')
+  }
+  assert.equal(startingPin('Општина Земун, Београд','RS',false,null)?.place?.id,'gn:783920')
+  assert.equal(startingPin('Zemun, Novi Sad','RS',false,null),null)
+  assert.equal(startingPin('Beograd, Novi Sad','RS',false,null),null)
+  assert.equal(startingPin('Novi Sad, Hrvatska','RS',false,null),null)
+  const view=startingPin('Футог','RS',false,null)!
+  assert.equal(view.provided,false)
+  assert.equal(pinTitle(view,'sr-Latn'),'Futog, Novi Sad')
+  assert.ok(view.zoom<9)
+  assert.equal(confirmPin(view,true,''),'CITY')
+  assert.equal(confirmPin(view,false,''),'CITY')
+  assert.equal(startingPin('Bukovac','RS',false,null),null)
+  assert.equal(startingPin('Bukovac (Novi Sad)','RS',false,null)?.place?.id,ns)
+  assert.equal(startingPin('Bukovac (Novi Sad)','BA',false,null),null)
+  const far={latitude:44.804,longitude:20.465}
+  const moved=movedPin(view,far)
+  assert.equal(manualSearchMode(null),'find')
+  assert.equal(manualSearchMode(view),'find')
+  assert.equal(manualSearchMode(moved),'assign')
+  assert.equal(manualSearchMode(matchReading(searchPin(result),'RS',result)),'find')
+  assert.equal(moved.place,null)
+  assert.equal(pinTitle(moved,'sr-Latn'),undefined)
+  assert.equal(confirmPin(moved,false,''),'CITY')
+  const assigned=associateCity(moved,placeById('gn:792680')!)
+  assert.deepEqual(confirmPin(assigned,false,''),{...far,confirmed:true,placeId:'gn:792680'})
+})
+
+test('a public settlement search can only recenter the viewport once, shared across stops and expansion',async()=>{
+  const town=settlementFor('Futog','RS')!
+  const requests:string[]=[]
+  const center={latitude:45.24,longitude:19.71}
+  const request=settlementCenters(async name=>{
+    requests.push(name)
+    return {candidates:[{...center,label:'Футог, Нови Сад, Србија'}]}
+  })
+  assert.deepEqual(await Promise.all([request(town),request(town)]),[center,center])
+  assert.deepEqual(await request(settlementFor('Футог, Нови Сад','RS')!),center)
+  assert.deepEqual(requests,['Futog, Novi Sad'])
+  assert.equal(settlementFor('Futog, Primer 18','RS'),null)
+  assert.equal(settlementFor('Primer 18','RS'),null)
+  assert.equal(settlementFor('Futog','HR'),null)
+  assert.equal(settlementFor('Bukovac','RS'),null)
+  const hit={...center,label:'Futog, Novi Sad'}
+  for (const candidates of [[],[hit,hit],[{...hit,label:'Novi Sad'}],[{...hit,latitude:40}],[{...hit,latitude:NaN}]]) {
+    let count=0
+    const lookup=settlementCenters(async()=>{count++;return {candidates}})
+    assert.equal(await lookup(town),null)
+    assert.equal(await lookup(town),null)
+    assert.equal(count,1)
+  }
 })

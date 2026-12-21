@@ -1,22 +1,26 @@
-import { validPoint } from '../map/geometry.ts'
+import { fitPoints, validPoint } from '../map/geometry.ts'
 import type { MapPoint } from '../map/types.ts'
 import { anchorFor, neighborhoods, type PlaceAnchor } from '../places/anchor.ts'
 import { placeById, placeLabel, placeName, searchPlaces, type Place } from '../places/index.ts'
+import { sources } from '../places/data.ts'
 import { localityName } from '../places/locality.ts'
 import { searchKey } from '../places/names.ts'
 import type { Language, MarketCode } from '../region/index.ts'
 import type { Confirmed } from './models.ts'
+import { municipalDistance, namedAnchor, settlementFor, type Settlement } from './pick-area.ts'
 
 export type GeoCandidate = MapPoint & { label: string }
+export type PlaceSearchMode = 'find' | 'assign'
 type Receipt = { resolutionId: string; city: string; area: string | null }
 export type GeoReading = GeoCandidate & Receipt & { placeId: string; privateLabel?: string }
-export type LocalChoice = { place: Place; district?: PlaceAnchor }
+export type LocalChoice = { place: Place; district?: PlaceAnchor; settlement?:Settlement }
 export type PinChoice = {
   pin: MapPoint
   zoom: number
   place: Place | null
   provided: boolean
   district?: PlaceAnchor
+  settlement?:Settlement
   /** Display only. The server binds a verified street to its own receipt. */
   privateLabel?: string
   receipt?: Receipt
@@ -30,8 +34,10 @@ export function choicesFor(text: string,market: MarketCode,citiesOnly = false): 
   if (citiesOnly || market !== 'RS') return places
   const value = searchKey(text)
   if (value.length < 2) return places
-  const exact = anchorFor(text,market)
+  const exact = namedAnchor(text,market)
   if (exact?.kind === 'neighborhood') return [{place:exact.place,district:exact}]
+  const area=!exact && settlementFor(text,market)
+  if (area && area.place) return [{place:area.place,settlement:area},...places.filter(p=>p.place.id!==area.place?.id)]
   const districts = neighborhoods.filter(n =>
     [n.label,...n.aliases].some(form => searchKey(form).startsWith(value)))
     .map(n => anchorFor(n.label,market)!)
@@ -39,15 +45,17 @@ export function choicesFor(text: string,market: MarketCode,citiesOnly = false): 
   return [...places,...districts]
 }
 
-export function localLabel({place,district}: LocalChoice,language: Language) {
+export function localLabel({place,district,settlement}: LocalChoice,language: Language) {
+  if (settlement) return localityName({city:settlement.municipality,area:settlement.name},language)
   if (!district) return placeLabel(place,language)
   return localityName({city:placeName(place,language),area:district.label},language)
 }
 
-export function localPin({place,district}: LocalChoice,work: boolean): PinChoice {
+export function localPin({place,district,settlement}: LocalChoice,work: boolean): PinChoice {
+  if (settlement) return {place,settlement,pin:asPoint(place),zoom:7.5,provided:false}
   return {
     place,district,pin:asPoint(district?.center ?? place),
-    zoom:district?.zoom ?? (work ? 12 : 14),provided:false,
+    zoom:district?.zoom ?? (work || !place.parent ? 12 : 13),provided:false,
   }
 }
 
@@ -61,8 +69,16 @@ export function startingPin(label: string,market: MarketCode,work: boolean,previ
         ...(previous.privateLabel ? {privateLabel:previous.privateLabel} : {})}
     }
   }
-  const hint = anchorFor(label,market)
-  return hint ? localPin({ place:hint.place,district:hint.kind === 'neighborhood' ? hint : undefined },work) : null
+  const hint = namedAnchor(label,market)
+  if (hint) return localPin({ place:hint.place,district:hint.kind === 'neighborhood' ? hint : undefined },work)
+  const settlement=settlementFor(label,market)
+  if (settlement?.place) return localPin({place:settlement.place,settlement},work)
+  if (!settlement) return null
+  // An uncovered municipality has no supported map anchor. Start wide and
+  // require a gesture and either a verified reading or an explicit city.
+  const cities=sources.flatMap(([,code,,latitude,longitude])=>code===market ? [{latitude,longitude}] : [])
+  const view=fitPoints(cities,{width:320,height:320})
+  return view ? {place:null,settlement,pin:view.center,zoom:view.zoom,provided:false} : null
 }
 
 export function searchPin(item: GeoCandidate): PinChoice {
@@ -74,9 +90,18 @@ export function associateCity(current: PinChoice,place: Place): PinChoice {
   return {pin:current.pin,zoom:current.zoom,place,provided:true}
 }
 
+/** Failure to identify a hand-placed pin leads straight to manual city
+ * assignment. Searching from scratch would lose the chosen coordinates. */
+export function manualSearchMode(choice:PinChoice|null):PlaceSearchMode {
+  return choice?.provided && !choice.receipt ? 'assign' : 'find'
+}
+
 export function movedPin(current: PinChoice,pin: MapPoint): PinChoice {
-  if (same(current.pin,pin)) return {...current,provided:true}
-  return {pin:asPoint(pin),zoom:16,place:current.place,provided:true}
+  if (same(current.pin,pin) && current.provided) return current
+  // Never keep a distant old city, street label or verification receipt.
+  const place=current.place && municipalDistance(current.place,pin)<=
+    (current.place.parent ? 7.5 : 15) ? current.place : null
+  return {pin:asPoint(pin),zoom:16,place,provided:true}
 }
 
 export function matchReading(current: PinChoice,market: MarketCode,reading: GeoReading): PinChoice | null {
@@ -89,6 +114,7 @@ export function matchReading(current: PinChoice,market: MarketCode,reading: GeoR
 
 export function pinTitle(choice: PinChoice,language: Language) {
   if (choice.receipt) return localityName(choice.receipt,language)
+  if (choice.settlement) return localityName({city:choice.settlement.municipality,area:choice.settlement.name},language)
   if (choice.place) return localLabel({place:choice.place,district:choice.district},language)
   return choice.privateLabel
 }
@@ -103,11 +129,9 @@ export function manualPoint(latitude: string,longitude: string): MapPoint | null
  * The reverse geocoder can select a different valid city for a task. */
 export function confirmPin(current: PinChoice,work: boolean,note: string): Confirmed | 'CITY' | 'FAR' {
   const {pin,place,receipt} = current
-  if (!place || !validPoint(pin)) return 'CITY'
+  if (!place || !validPoint(pin) || (!current.provided && (!work || current.settlement))) return 'CITY'
   if (work || !receipt) {
-    const distance = Math.hypot((pin.latitude-place.latitude)*111,
-      (pin.longitude-place.longitude)*111*Math.cos(place.latitude*Math.PI/180))
-    if (distance > 74.95) return 'FAR'
+    if (municipalDistance(place,pin) > 74.95) return 'FAR'
   }
   return {
     ...asPoint(pin),placeId:place.id,confirmed:true,

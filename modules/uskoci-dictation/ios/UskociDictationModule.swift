@@ -9,7 +9,7 @@ public final class UskociDictationModule: Module {
 
   public func definition() -> ModuleDefinition {
     Name("UskociDictation")
-    Events("onPreview", "onLevel")
+    Events("onPreview", "onLevel", "onReady")
 
     AsyncFunction("available") { [speech] (_: String, tag: String) -> [String: String] in
       MainActor.assumeIsolated { speech.available(tag) }
@@ -45,6 +45,7 @@ public final class UskociDictationModule: Module {
 private typealias Reply = [String: String]
 
 private enum DictationEvent: Sendable {
+  case ready
   case preview(String)
   case level(Double)
 }
@@ -62,6 +63,7 @@ private final class DictationEvents: @unchecked Sendable {
 
   @MainActor func send(_ event: DictationEvent) {
     switch event {
+    case .ready: module?.sendEvent("onReady", ["id": id])
     case .preview(let text): module?.sendEvent("onPreview", ["id": id, "text": text])
     case .level(let level): module?.sendEvent("onLevel", ["id": id, "level": level])
     }
@@ -307,6 +309,7 @@ private final class SpeechCapture {
       engine.prepare()
       try engine.start()
       configuration = watch(.AVAudioEngineConfigurationChange, object: engine)
+      emit(.ready)
       startLevels()
       timeout = Task { [weak self] in
         do { try await Task.sleep(for: .seconds(30)) } catch { return }

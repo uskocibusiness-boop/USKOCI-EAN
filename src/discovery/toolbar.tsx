@@ -1,5 +1,6 @@
+import { useLayoutEffect } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { CheckIcon, SlidersHorizontalIcon, XIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { placeName } from '@/places'
@@ -8,7 +9,7 @@ import { Art } from '@/ui/art'
 import { T, Touch } from '@/ui/controls'
 import { card, color, font } from '@/ui/theme'
 import { when } from './calendar.tsx'
-import { toolbarSize } from './navigation.ts'
+import { audienceSize, audienceThumb, toolbarSize } from './navigation.ts'
 import { priceLabel } from './price.tsx'
 import { chooseArea, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode, type modeCounts } from './filters.ts'
 
@@ -60,19 +61,44 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
   forMe: boolean; change: (selected: boolean) => void; inEditor?: boolean
 }) {
   const { t } = useLocale()
+  const {width,fontScale} = useWindowDimensions()
+  const first = t('Svi')
+  const labels = [first, t('Za mene')]
+  const {all,mine} = audienceSize(width,fontScale,first.length)
+  const reduced = useReducedMotion()
+  const position = useSharedValue(forMe ? 1 : 0)
+  useLayoutEffect(()=>{
+    const next = forMe ? 1 : 0
+    position.set(reduced ? next : withTiming(next, {
+      duration:215, easing:Easing.bezier(.22,.85,.25,1),
+    }))
+  },[forMe,reduced,position])
+  const slide = useAnimatedStyle(()=>{
+    const thumb = audienceThumb(all,mine,position.get())
+    return {width:thumb.width,transform:[{translateX:thumb.offset}]}
+  },[all,mine])
+  const counter = useAnimatedStyle(()=>({ transform:[{translateX:-all*position.get()}] }),[all])
+  const title = (label:string, ink:string) =>
+    <T tone="detail" ink={ink} style={[s.label,s.chipText]}>{label}</T>
   return <View style={s.audience} accessibilityRole="radiogroup" accessibilityLabel={t('Zadaci')}>
     <View pointerEvents="none" style={s.track} />
-    {([false,true] as const).map(mine => {
-      const selected = mine === forMe
-      const label = mine ? t('Za mene') : t('Svi')
-      return <Touch key={String(mine)} quiet accessibilityRole="radio" accessibilityLabel={label}
-        accessibilityState={{checked:selected}} testID={(inEditor ? 'filter-' : 'chip-') + (mine ? 'for-me' : 'all')}
-        onPress={() => { if (!selected) change(mine) }} style={s.segment}>
-        <View style={[s.choice,selected && s.chosen]}>
-          <T tone="detail" ink={selected ? color.paper : color.ink} style={[s.label,s.chipText]}>{label}</T>
-        </View>
+    {labels.map((label,i) => {
+      const personal = i===1
+      const selected = personal === forMe
+      return <Touch key={i} quiet accessibilityRole="radio" accessibilityLabel={label}
+        accessibilityState={{checked:selected}} testID={(inEditor ? 'filter-' : 'chip-') + (personal ? 'for-me' : 'all')}
+        onPress={() => { if (!selected) change(personal) }} style={[s.segment,{width:personal ? mine : all}]}>
+        {title(label,color.ink)}
       </Touch>
     })}
+    {/* The labels stay put. Only the part covered by the thumb is white,
+        even on the first frame, on direction changes and during a rapid tap. */}
+    <Animated.View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants"
+      style={[s.thumb,slide]}>
+      <Animated.View style={[s.reverse,{width:all+mine},counter]}>
+        {labels.map((label,i)=><View key={i} style={[s.segment,{width:i===1 ? mine : all}]}>{title(label,color.paper)}</View>)}
+      </Animated.View>
+    </Animated.View>
   </View>
 }
 
@@ -159,11 +185,11 @@ const s = StyleSheet.create({
     borderRadius: 15, borderWidth:1.5, borderColor:color.paper, backgroundColor: color.green, alignItems: 'center', justifyContent: 'center' },
   rail: { flexGrow: 0 },
   chips: { paddingHorizontal: 14, gap: 5, alignItems:'center' },
-  audience: { flexDirection:'row', alignSelf:'center', gap:1, paddingHorizontal:4 },
-  track: { ...card, position:'absolute', left:0, right:0, top:4, bottom:4, borderRadius:24 },
-  segment: { minHeight:48, minWidth:48, paddingVertical:8, justifyContent:'center', flexShrink:1 },
-  choice: { minHeight:32, alignItems:'center', justifyContent:'center', paddingVertical:5, paddingHorizontal:10, borderRadius:22 },
-  chosen: { backgroundColor:color.green },
+  audience: { flexDirection:'row', alignSelf:'center', paddingHorizontal:5 },
+  track: { ...card, position:'absolute', left:0, right:0, top:3, bottom:3, borderRadius:999 },
+  segment: { minHeight:48, paddingVertical:12, paddingHorizontal:7, justifyContent:'center', alignItems:'center' },
+  thumb: { position:'absolute', left:5, top:8, bottom:8, borderRadius:999, backgroundColor:color.green, overflow:'hidden' },
+  reverse: { position:'absolute', left:0, top:-8, bottom:-8, flexDirection:'row' },
   target: { minHeight: 48, justifyContent: 'center' },
   capsule: { ...card, borderRadius: 24, paddingVertical: 7, paddingHorizontal: 13, minHeight: 38,
     flexDirection: 'row', alignItems: 'center', gap: 5 },

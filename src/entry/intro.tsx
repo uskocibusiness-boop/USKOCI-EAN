@@ -1,14 +1,14 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform, Pressable, StyleSheet, Text, View, type ViewInstance } from 'react-native';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Asset } from 'expo-asset';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useT } from '@/i18n'
 import { releaseEntrySplash } from './splash';
 import { Artwork, INTRO_ASSETS } from './artwork';
-import { INTRO_DURATION, type IntroRect } from './timeline';
+import { INTRO_COVER_END, introCoverOpacity, type IntroName, type IntroRect } from './timeline';
 import { introAccountInterrupted, introDestination, introOrdinaryLaunch } from './launch-policy';
 
 const WelcomeLogoContext = createContext<(rect: IntroRect | null) => void>(() => {});
@@ -16,13 +16,13 @@ export const useLogoTarget = () => useContext(WelcomeLogoContext);
 // One cosmetic intro per JS cold start, not per account or foreground event.
 let consumed = false;
 const PROBE_LIMIT = 1200;
-const PLAYBACK_LIMIT = INTRO_DURATION + 900;
+const PLAYBACK_LIMIT = INTRO_COVER_END + 900;
 
 /** Launch origin, local art and native splash release, outside the component so it stays compiled. */
-async function prepareIntro(live: () => boolean): Promise<boolean> {
+async function prepareIntro(live: () => boolean, decoded: () => Promise<void>): Promise<boolean> {
   const [url, response] = await Promise.all([Linking.getInitialURL(), Notifications.getLastNotificationResponseAsync()]);
   if (!live() || !introOrdinaryLaunch(url, response !== null)) return false;
-  await Asset.loadAsync(INTRO_ASSETS);
+  await Promise.all([Asset.loadAsync(INTRO_ASSETS), decoded()]);
   if (!live()) return false;
   await releaseEntrySplash();
   return true;
@@ -38,13 +38,24 @@ export function Intro({ children, skip, account, loaded }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [welcome, setWelcome] = useState<IntroRect | null>(null);
+  // Asset.loadAsync resolves the bundled files. Native Image.onLoad observes
+  // their decode. Missing callbacks from invisible views must never block entry.
+  const images = useRef(new Set<IntroName>());
+  const waiting = useRef<(() => void) | undefined>(undefined);
+  const decoded = useCallback((name: IntroName) => {
+    images.current.add(name);
+    if (images.current.size === INTRO_ASSETS.length) waiting.current?.();
+  }, []);
   // The clock lives on the UI thread; React renders the intro once and never per frame.
   const time = useSharedValue(0);
   const root = useRef<ViewInstance>(null);
   const retired = useRef(stage === 'done');
   const firstAccount = useRef<{ value: string | null } | null>(null);
   const finish = useCallback(() => { retired.current = true; consumed = true; setStage('done'); }, []);
-  const publishLogo = useCallback((rect: IntroRect | null) => { if (!retired.current) setWelcome(rect); }, []);
+  const publishLogo = useCallback((rect: IntroRect | null) => {
+    if (!retired.current) setWelcome(previous => previous?.left === rect?.left && previous?.top === rect?.top
+      && previous?.width === rect?.width ? previous : rect);
+  }, []);
   useEffect(() => { if (stage === 'done') { retired.current = true; consumed = true; void releaseEntrySplash().catch(() => {}); } }, [stage]);
   useEffect(() => {
     if (retired.current) return;
@@ -73,9 +84,15 @@ export function Intro({ children, skip, account, loaded }: Props) {
     if (stage !== 'probe' || skip || !hasLayout) return;
     let active = true;
     const live = () => active && !retired.current;
-    prepareIntro(live).then(ready => { if (live()) { if (ready) setStage('play'); else finish(); } },
+    const waitForImages = () => new Promise<void>(resolve => {
+      if (images.current.size === INTRO_ASSETS.length) return resolve();
+      const timer = setTimeout(release, 260);
+      function release() { clearTimeout(timer); waiting.current = undefined; resolve(); }
+      waiting.current = release;
+    });
+    prepareIntro(live, waitForImages).then(ready => { if (live()) { if (ready) setStage('play'); else finish(); } },
       () => { if (live()) finish(); });
-    return () => { active = false; };
+    return () => { active = false; waiting.current?.(); };
   }, [stage, skip, hasLayout, finish]);
   useEffect(() => {
     if (stage !== 'play' || skip || retired.current) return;
@@ -83,7 +100,7 @@ export function Intro({ children, skip, account, loaded }: Props) {
     const timeout = setTimeout(finish, PLAYBACK_LIMIT);
     const start = () => {
       if (!active || retired.current) return;
-      time.set(withTiming(INTRO_DURATION, { duration: INTRO_DURATION, easing: Easing.linear }, completed => {
+      time.set(withTiming(INTRO_COVER_END, { duration: INTRO_COVER_END, easing: Easing.linear }, completed => {
         if (completed) scheduleOnRN(finish);
       }));
     };
@@ -91,9 +108,10 @@ export function Intro({ children, skip, account, loaded }: Props) {
     frame = requestAnimationFrame(() => { if (active && !retired.current) frame = requestAnimationFrame(start); });
     return () => { active = false; cancelAnimationFrame(frame); clearTimeout(timeout); cancelAnimation(time); };
   }, [stage, skip, finish, time]);
-  const fade = useAnimatedStyle(() => { const t = time.get(); return { opacity: t > 3900 ? Math.max(0, (INTRO_DURATION - t) / 130) : 1 }; });
+  const opacity = useDerivedValue(() => introCoverOpacity(time.get()));
+  const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
   const covered = stage !== 'done' && !skip;
-  const end = introDestination(size.width, size.height, origin, welcome);
+  const end = useMemo(() => introDestination(size.width, size.height, origin, welcome), [size, origin, welcome]);
   return <WelcomeLogoContext.Provider value={publishLogo}>
     <View ref={root} collapsable={false} style={styles.root} onLayout={event => {
       const { width, height } = event.nativeEvent.layout;
@@ -107,7 +125,7 @@ export function Intro({ children, skip, account, loaded }: Props) {
         accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>{children}</View>
       {covered ? <Animated.View testID="brand-intro" accessibilityViewIsModal style={[styles.cover, fade]}>
         {/* Mounted while probing (every layer is transparent at t=0) so the local art is decoded before the clock starts. */}
-        {hasLayout ? <Artwork time={time} width={size.width} height={size.height} end={end} /> : null}
+        {hasLayout ? <Artwork time={time} width={size.width} height={size.height} end={end} decoded={decoded} /> : null}
         <Pressable accessibilityRole="button" accessibilityLabel={t('Preskočite uvod')} onPress={finish} style={styles.skip}>
           <Text style={styles.skipText}>{t('Preskočite')}</Text>
         </Pressable>

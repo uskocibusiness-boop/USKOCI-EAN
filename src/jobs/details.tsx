@@ -30,7 +30,7 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   const [confirm,choose]=useState<TaskAction>()
   const action=taskAction(job)
   const title=action==='close'?t('Zatvorite prijave'):action==='reopen'?t('Ponovo otvorite prijave'):t('Otkažite zadatak')
-  const text=action==='close'?t('Dogovori ostaju na snazi. Preostale prijave se zatvaraju.'):
+  const text=action==='close'?t('Preostale prijave se zatvaraju. Postojeći dogovori ostaju otvoreni.'):
     action==='reopen'?t('Zadatak će biti vidljiv dok ima slobodnih mesta i traje rok.'):
       t('Zadatak se uklanja iz pretrage. Sve prijave se zatvaraju.')
   function go(path:string) { close();router.push(path) }
@@ -103,7 +103,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
     case 'agreed': footer=<Button label={t('Pogledajte dogovor')} onPress={()=>router.push('/dogovor/'+job.agreementId)}/>; break
     case 'applied': footer=<Button label={t('Moja prijava')} onPress={()=>router.push('/prijava/'+job.applicationId)}/>; break
     case 'profile': footer=<Button label={t('Otvorite radni profil')} onPress={()=>router.push('/radni-profil')}/>; break
-    case 'conflict': footer=<Notice kind="warning" text={t('Termin se preklapa sa već dogovorenim poslom.')}/>; break
+    case 'conflict': footer=<Notice kind="warning" text={t('Termin se preklapa sa drugim zadatkom u rasporedu.')}/>; break
     case 'unavailable': footer=<Notice kind="warning" text={t('Proverite u kom svojstvu možete da radite ovaj posao.')}/>; break
     case 'available': footer=<Button testID="apply" label={job.priceMode==='OFFERS'?t('Pošaljite ponudu'):t('Prijavite se za zadatak')}
       onPress={()=>open('apply')}/>; break

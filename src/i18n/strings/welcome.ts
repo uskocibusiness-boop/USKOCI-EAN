@@ -32,12 +32,12 @@ export const welcome = {
     mk: 'Најдете работа во близина или на далечина.', sq: 'Gjeni punë pranë jush ose në distancë.',
     en: 'Find work nearby or remotely.',
   },
-  'Prijavite se': {
-    'sr-Cyrl': 'Пријавите се', bs: 'Prijavite se', hr: 'Prijavite se', sl: 'Prijavite se', mk: 'Најавете се',
-    sq: 'Hyni', en: 'Sign in',
+  'Prijavi se': {
+    'sr-Cyrl': 'Пријави се', bs: 'Prijavi se', hr: 'Prijavi se', sl: 'Prijavi se', mk: 'Најави се',
+    sq: 'Hyr', en: 'Sign in',
   },
-  'Napravite nalog': {
-    'sr-Cyrl': 'Направите налог', bs: 'Otvorite račun', hr: 'Izradite račun', sl: 'Ustvarite račun',
-    mk: 'Создајте сметка', sq: 'Krijoni llogari', en: 'Create account',
+  'Napravi nalog': {
+    'sr-Cyrl': 'Направи налог', bs: 'Napravi račun', hr: 'Izradi račun', sl: 'Ustvari račun',
+    mk: 'Создај сметка', sq: 'Krijo llogari', en: 'Create account',
   },
 } satisfies FeatureStrings

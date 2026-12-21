@@ -1,8 +1,9 @@
 import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, useWindowDimensions, View,
+  type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { MapPinIcon, ArrowUpIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
+import { MapPinIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
@@ -16,9 +17,11 @@ import { color, type } from '@/ui/theme'
 import { issue } from '@/jobs/problem'
 import { MapChoiceButtons, MapNotice, useMapChoice } from './map-choice'
 import { InlinePoint } from './inline-point'
-import { inlinePointTurn, shouldPresentPoint } from './point-flow'
+import { inlinePointTurn, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
-import type { Draft, InterviewFocus, Role } from './models'
+import type { Confirmed, Draft, InterviewFocus, Role } from './models'
+import { ChooseCentres, DraftCard } from './draft-card'
+import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
 import { interruptedEdit } from './recovery'
 import { DraftReview, fieldName } from './review'
 import { AnswerFace, PendingAnswer } from './pending'
@@ -40,7 +43,8 @@ function Published({ id, role, fresh, draft }: { id:string; role:Role; fresh:boo
       <LinkButton label={t('Početna')} onPress={() => router.dismissTo('/')} style={{alignSelf:'center'}}/>
     </>}>
     <Animated.View entering={!fresh || reduced ? undefined : successEntry} style={s.celebrate}>
-      <Art name={work ? 'tool' : draft?.points.length ? 'selected' : 'remote'} size={85} />
+      {work ? <CheckCircleIcon weight="fill" color={color.green} size={74}/> :
+        <Art name={draft?.points.length ? 'selected' : 'remote'} size={85} />}
       <T tone="title" style={s.center} accessibilityLiveRegion="polite">
         {work ? t('Radni profil je aktiviran') : t('Zadatak je objavljen')}
       </T>
@@ -71,13 +75,18 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const session = useDraftSession(role,draftId)
   const { draft:d, progress, pending } = session
   const work = role === 'WORKER'
-  const [text,write] = useState('')
-  const [focus,correct] = useState<InterviewFocus>()
+  const {text,write,focus,correct} = session
   const [view,review] = useState(false)
   const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'>()
   const mapChoice = useMapChoice(role)
   const [panning,pan] = useState(false)
-  const photos = useDraftPhotos(session)
+  const [locationEditing,editLocation] = useState(false)
+  const proposal=useMemo(()=>reviewStep(d),[d])
+  // A refetch can replace a proposal with a new question or an unconfirmed
+  // route. Leave the old preview and require another explicit open.
+  const viewing=view && proposal==='ready' && !session.loadFailed && !session.removed
+  useEffect(()=>{ if (view && !viewing) review(false) },[view,viewing])
+  const photos = useDraftPhotos(session,viewing)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
   const [speech,listening] = useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -99,14 +108,43 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const error = issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const [reportId,selectReport] = useState<string>()
+  const shown=useRef<string|undefined>(undefined)
+  const pins=useRef<PointSubmission|undefined>(undefined)
+  const follow=useRef(true)
+  const step=!view && !locationEditing && !focus && !typing && !speech && !saving && !pending && !session.loadFailed &&
+    !session.removed && !session.published &&
+    (progress==='idle' || (progress==='loading' && shown.current===d?.id)) ? proposal : undefined
+  const arriving=!!d && step==='ready' && firstArrival(d,shown.current,session.sentId,pins.current)
+  useEffect(()=>{
+    if (step==='ready') shown.current=d?.id
+  },[step,d?.id])
+  const savePoints=(points:Confirmed[])=>{
+    if (!d || locked) return
+    pins.current={id:d.id,version:d.version}
+    follow.current=true
+    void session.mutate('drafts.points',{points})
+  }
   const close = () => { open(undefined);selectReport(undefined) }
   const reportAnswer = (id:string) => {
     Keyboard.dismiss()
     selectReport(id)
   }
+  const frame=useRef<number|undefined>(undefined)
+  const cancelScroll=useCallback(()=>{
+    if (frame.current!==undefined) cancelAnimationFrame(frame.current)
+    frame.current=undefined
+  },[])
+  useEffect(()=>cancelScroll,[cancelScroll])
   const toBottom = useCallback((animated = false) => {
-    requestAnimationFrame(() => list.current?.scrollToEnd({animated:animated && !reduced}))
-  }, [reduced])
+    cancelScroll()
+    frame.current=requestAnimationFrame(() => {
+      frame.current=undefined
+      if (follow.current) list.current?.scrollToEnd({animated:animated && !reduced})
+    })
+  }, [cancelScroll,reduced])
+  const trackEnd=useCallback(({nativeEvent:e}:NativeSyntheticEvent<NativeScrollEvent>)=>{
+    follow.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<60
+  }, [])
   useFocusEffect(useCallback(() => {
     if (!view) return
     const key = BackHandler.addEventListener('hardwareBackPress',() => {review(false);return true})
@@ -115,86 +153,106 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   useEffect(() => {
     if (session.removed) back()
   }, [session.removed])
+  // Settle the final answer and its card together. A refocus, a status poll
+  // or a re-render must not rewind the conversation while reading history.
+  const endSeen=useRef<string|undefined>(undefined)
+  const end=sending ? pending.packet.requestId : d && progress==='idle' && !pending && !saving && !typing && !speech && !locationEditing
+    ? [d.id,d.version,step].join('/') : undefined
   useEffect(() => {
-    if (session.restore) {
-      write(session.restore.text)
-      correct(session.restore.focus)
-      if (!work && session.restore.chatMediaIds?.length) photos.restoreChatPhotos(session.restore.chatMediaIds)
-      session.consumeRestore()
-    }
-  },[session.restore])
-  useEffect(() => { if (!view) toBottom(progress==='sending' || (progress==='idle' && fresh)) },[d?.version,progress,view,toBottom])
-  const edit = (field: InterviewFocus) => {
+    if (view) { endSeen.current=undefined;cancelScroll();return }
+    if (!end && (typing || speech)) endSeen.current=undefined
+    if (!end || endSeen.current===end) return
+    endSeen.current=end
+    if (follow.current) toBottom(sending || arriving || fresh)
+  },[end,view,sending,arriving,fresh,typing,speech,toBottom,cancelScroll])
+  const edit = (field?: InterviewFocus) => {
     review(false)
     session.dismiss()
     correct(field)
-    write('')
     requestAnimationFrame(() => input.current?.focus())
   }
-  const send = async (decision?:boolean) => {
-    if (locked || !typing || mapChoice.state==='loading') return
-    const content = text.trim()
+  const send = async (decision?:boolean, transcript?:string) => {
+    // The final speech callback and onBusy(false) share a render. Avoid waiting
+    // for React to commit the visible text or sending a stale previous message.
+    const content = (transcript ?? text).trim()
+    if (photos.busy || saving || session.busy || (speech && !transcript)
+      || (!content && !typing) || mapChoice.state==='loading') return
     if (content && decision===undefined && mapChoice.needsChoice(content)) {
       Keyboard.dismiss()
       open('sendMap')
       return
     }
-    const ids = photos.pendingChatIds
     const result = session.send(content,focus,decision ?? mapChoice.enabled,
-      decision===undefined && mapChoice.state==='choose',ids)
+      decision===undefined && mapChoice.state==='choose')
     if (!result) return
+    follow.current=true
     saveInput(true)
     Keyboard.dismiss()
-    write('')
-    correct(undefined)
-    if (ids.length) photos.finishChatPhotos(ids)
+    photos.reportChatError(undefined)
     try { await result } finally { saveInput(false) }
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)
     return <Screen header={<Header title="" back={back}/>}><ListLoading variant="chat" count={1}/></Screen>
-  if (view && d && d.stage==='READY')
-    return <DraftReview draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
+  if (viewing && d)
+    return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={()=>edit()} />
   const reply = d?.turns.at(-1)
   const interrupted = !focus && !typing ? interruptedEdit(d) : undefined
-  const failedLoad = !!draftId && !d && !pending
-  const hint = work ? t('Opišite čime se bavite') : t('Opišite zadatak')
+  const failedLoad = session.loadFailed
+  const intent = d?.stage==='ASK' ? d.facts.intent : undefined
+  const afterMap=visibleAfterMap(d,locationEditing,pending)
+  const redirect = intent==='FIND' ? {to:'/zadaci',label:t('Zadaci')} as const :
+    !work && intent==='OFFER' ? {to:'/radni-profil',label:t('Otvorite radni profil')} as const :
+    work && intent==='REQUEST' ? {to:'/nova',label:t('Objavi zadatak')} as const : undefined
+  const hint = d?.stage==='READY' ? t('Unesite izmenu') : work ? t('Opišite čime se bavite') : t('Opišite zadatak')
   const initial = !d?.turns.length && !sending && !saving && progress!=='sending' && d?.stage !== 'READY'
   return <Screen keyboard testID="interview" scroll={false}
-    header={<Header title="" back={back} end={<IconButton label={t('Opcije razgovora')} icon={DotsThreeIcon} size={28} plain
-      testID="draft-menu" onPress={() => {Keyboard.dismiss(); open('menu')}} />} />}
+    header={<Header title="" back={back} end={<View style={s.actions}>
+      <IconButton icon={ClockCounterClockwiseIcon} plain label={t('AI razgovori')} disabled={locked}
+        testID="interview-history" onPress={() => {Keyboard.dismiss();router.push('/nacrti')}} />
+      <IconButton label={t('Opcije razgovora')} icon={DotsThreeIcon} size={28} plain disabled={speech}
+        testID="draft-menu" onPress={() => {Keyboard.dismiss(); open('menu')}} />
+    </View>} />}
     footer={<>
       <Notice text={error} />
       {checking && <Button variant="secondary" testID="interview-retry"
-        label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} onPress={() => void session.retry()} />}
+        label={session.unreceived ? sending ? t('Pošaljite ponovo') : t('Pokušajte ponovo') : t('Proverite ishod')}
+        onPress={() => void session.retry()} />}
+      {checking && session.checkAgain && <LinkButton label={t('Proverite ishod')} onPress={()=>void session.checkAgain?.()}/>}
+      {checking && session.startNew && <LinkButton label={t('Započnite drugi razgovor')} onPress={()=>void session.startNew?.()}/>}
       {failedLoad ? <Button variant="secondary" label={t('Pokušajte ponovo')} onPress={() => void session.retry()}/> :
         completed && d.resultId ? <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')}
           onPress={() => router.push(work ? '/radni-profil' : '/zadatak/'+d.resultId)} /> :
         !completed && <>
-          {d?.stage==='READY' && !focus && !typing && !sending &&
-            <Button label={work ? t('Pregledajte profil') : t('Pregledajte zadatak')} disabled={locked}
-              testID="review-draft" onPress={() => {Keyboard.dismiss(); review(true)}} />}
-          {!!focus && <View style={s.focus}>
+          {!!focus && !speech && <View style={s.focus}>
             <T tone="detail" ink={color.green} style={{flex:1}}>{fieldName(focus.field,t)}</T>
             <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
           </View>}
-          {!work && <ChatPhotosComposer photos={photos} disabled={locked}/>}
-          <View style={s.composer}>
-            {!work && !focus && <AddPhotos photos={photos} chat compact disabled={locked} />}
-            <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={write}
+          {!work && !speech && <ChatPhotosComposer photos={photos} disabled={locked}/>}
+          <View style={speech?s.speaking:s.composer}>
+            {!speech && !work && !focus && <AddPhotos photos={photos} chat compact disabled={locked} />}
+            {!speech && <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={write}
               maxLength={8192} multiline textAlignVertical="center" editable={!locked && mapChoice.state!=='loading'}
               accessibilityLabel={hint} selectionColor={color.green} placeholderTextColor={color.secondary}
-              onFocus={() => toBottom()} placeholder={focus ? t('Unesite izmenu') : hint} />
-            {!text.trim() && <Dictation disabled={photos.busy || saving || session.busy} onBusy={listening}
-              onText={phrase => {write(previous => (previous.trimEnd()+' '+phrase.trim()).trim().slice(0,8192))}} />}
-            {typing && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
+              onFocus={() => {follow.current=true;toBottom()}} placeholder={focus ? t('Unesite izmenu') : hint} />}
+            {!text.trim() && <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
+              disabled={photos.busy || saving || session.busy || mapChoice.state==='loading'}
+              onBusy={active=>{if (active) Keyboard.dismiss();listening(active)}}
+              onText={(phrase,sendNow) => {
+                const content=phrase.trim().slice(0,8192)
+                if (!content) return
+                write(content)
+                if (sendNow) void send(undefined,content)
+              }} />}
+            {typing && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
                 ink={color.paper} plain disabled={locked} onPress={() => void send()} />}
           </View>
         </>}
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={s.conversation}
-      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => toBottom()}>
-      {initial && !failedLoad ? <Reveal style={s.greeting}>
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing) toBottom()}}
+      onScrollBeginDrag={()=>{follow.current=false;cancelScroll()}} onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
+      {initial && !failedLoad && !speech ? <Reveal style={s.greeting}>
         {typing ? <AssistantFace work={work} size={114} pose="attention"/> :
           <Assistant work={work} height={heroSize} paused={speech || !!menu || photos.busy}/>}
         {!typing && <T tone="title" accessibilityRole="header" style={s.center}>
@@ -219,12 +277,20 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <T selectable style={{ flex:1,lineHeight:24 }} accessibilityLiveRegion={turn===reply?'polite':'none'}>{turn.reply}</T>
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
-                style={s.replyMenu} onPress={() => reportAnswer(turn.requestId)}/>
+                style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
             </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Odgovor nije sačuvan.')}</T>}
-            {d && placeTurn === turn.requestId && <InlinePoint draft={d} disabled={locked} suggestMap={fresh && offerMap &&
-              (mapChoice.state==='manual' || !!d.facts.mapRequest || d.stage==='READY')} assist={mapChoice.enabled} onPan={pan}
+            {d && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
+              suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
+                d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
               active={!view && !menu && !speech && !typing && !saving && !session.busy}
-              onSave={points => void session.mutate('drafts.points',{points})}/>}
+              onEditing={editLocation} onSave={savePoints}/>}
+            {afterMap?.turnId===turn.requestId && <View style={s.answer} testID="after-map">
+              <AssistantFace work={work} size={34} pose="attention"/>
+              <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion="polite">{afterMap.reply}</T>
+            </View>}
+            {!!redirect && reply===turn && !typing && !speech && !saving && !sending &&
+              <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}
+                onPress={()=>router.push(redirect.to)}/>}
             {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
               disabled={locked} label={t('Nastavite izmenu')} onPress={() => {
                 edit(interrupted.focus)
@@ -236,17 +302,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           <UserTurn text={pending.packet.text} chatMediaIds={pending.packet.chatMediaIds}/>}
         {sending && !checking && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
           <PendingAnswer work={work} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
-        {d?.stage==='READY' && !sending && <Reveal>
-          <Touch style={s.preview} onPress={() => review(true)} disabled={locked || typing}
-            testID="draft-preview">
-            <Art name={work?'tool':'document'} size={39} />
-            <View style={{flex:1, gap:4}}>
-              <T tone="action">{work ? d.facts.services.map(s => s.label).join(' · ') : d.facts.title}</T>
-              <T tone="small" muted>{t('Nacrt · samo vi vidite ovaj predlog')}</T>
-            </View>
-          </Touch>
-        </Reveal>}
         {d?.stage==='REVIEW' && <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
+        {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
+          draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}
+        {d && step==='ready' && <DraftCard key={d.id} draft={d} enter={arriving} disabled={locked}
+          open={()=>{Keyboard.dismiss();follow.current=true;review(true)}}/>}
       </>}
     </ScrollView>
     <Sheet title={t('Odgovor pomoćnika')} visible={!!reportId} onClose={close}>
@@ -280,7 +340,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         <T>{t('Pomoćnik sastavlja predlog iz vaših poruka. Može da pogreši. Pregledajte podatke i sami potvrdite objavu.')}</T>
         <T>{mapChoice.enabled ? t('U poruci izostavite broj telefona i podatke drugih osoba.') :
           t('Izostavite telefon, adrese i privatne podatke drugih osoba. Mesto ćete potvrditi na mapi.')}</T>
-        <T>{t('Diktirani tekst možete ispraviti pre slanja. Razgovore ćete naći na svom profilu.')}</T>
+        <T>{t('Dodirnite mikrofon za početak i još jednom za slanje. Možete i da ga držite dok govorite pa pustite za slanje.')}</T>
       </>}
     </Sheet>
   </Screen>
@@ -297,12 +357,12 @@ const s = StyleSheet.create({
     alignSelf:'flex-end',maxWidth:'88%' },
   replyMenu:{ marginTop:-9,marginRight:-11 },
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
+  actions:{ flexDirection:'row',alignItems:'center' },
+  speaking:{ width:'100%',alignItems:'center',justifyContent:'center' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,
     borderWidth:1,borderColor:color.line,backgroundColor:color.wash },
   input:{ ...type.body, flex:1,minHeight:46,maxHeight:144,paddingHorizontal:10,paddingVertical:10 },
   go:{ backgroundColor:color.green, borderRadius:24 },
   focus:{ flexDirection:'row',alignItems:'center',paddingLeft:5 },
-  preview:{ flexDirection:'row',alignItems:'center',borderRadius:19,borderWidth:1,borderColor:color.line,
-    padding:15,gap:14,backgroundColor:color.paper },
   celebrate:{ alignItems:'center',gap:18 },
 })

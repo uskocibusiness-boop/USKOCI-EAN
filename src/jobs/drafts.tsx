@@ -8,7 +8,7 @@ import { useCommand } from '@/data/requests'
 import { useLocale } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { useAccount } from '@/auth/account'
-import { vault } from '@/data/client'
+import { forgetInterview } from '@/interview/journal'
 import { markets } from '@/region'
 import type { DraftSummary } from '@/interview/models'
 import { Art } from '@/ui/art'
@@ -54,8 +54,7 @@ export function Drafts() {
     const current=visit()
     const ok=await action.run('drafts.remove',{id:target.id,version:target.version},['drafts.list'])
     if (ok) {
-      const prefix='draft.'+account.userId+'.'+target.role+'.'
-      await vault.removeItem(prefix+target.id).catch(()=>{})
+      await forgetInterview(account.userId,target.role,target.id).catch(()=>{})
       if (current()) select(undefined)
     }
   }

@@ -102,5 +102,13 @@ test('a radius preserves every selected neighborhood without creating an extra c
 test('a physical settlement with no map center stays available for manual placement', () => {
   const choice = bindCoverage('RS',['Futog','Bukovac (Novi Sad)'],25)
   assert.deepEqual(choice,{areas:['Futog','Bukovac (Novi Sad)'],radiusKm:25})
-  for (const label of choice.areas!) assert.equal(startingPin(label,'RS',true,null),null)
+  for (const label of choice.areas!) {
+    const initial=startingPin(label,'RS',true,null)!
+    assert.equal(initial.provided,false)
+    assert.equal(initial.place?.name,'Novi Sad')
+    assert.ok(initial.zoom<9)
+    assert.equal(initial.settlement?.municipality,'Novi Sad')
+    assert.equal(initial.receipt,undefined)
+  }
+  assert.equal(startingPin('Bukovac','RS',true,null),null)
 })

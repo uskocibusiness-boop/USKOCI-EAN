@@ -1,0 +1,75 @@
+import type { Draft, Outcome, PendingTurn } from './models.ts'
+import { verifiedTurn } from './recovery.ts'
+
+type Identity = {user:{id:string};access_token:string}
+type Fault = {code:string;uncertain?:boolean}
+export type Transport = {
+  session:()=>Promise<Identity|null>
+  send:(packet:PendingTurn, token:string)=>Promise<Outcome>
+  status:(requestId:string)=>Promise<Outcome>
+  get:(id:string)=>Promise<Draft>
+  failure:(code:string,uncertain?:boolean)=>Fault
+}
+type Receipt =
+  | {state:'UNKNOWN'|'SENT'|'STARTED'}
+  | {state:'DONE';draft:Draft}
+  | {state:'FAILED';draft?:Draft;code?:string}
+  | {state:'REJECTED';error:Fault}
+
+export function fault(error:unknown):error is Fault {
+  return !!error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+}
+
+// Only an explicit send reaches the model. A lost acknowledgement can
+// trigger one read for that request ID, never an implicit second send.
+export async function turnReceipt(
+  io:Transport, userId:string, packet:PendingTurn, active:()=>boolean,
+  mode:'send'|'check'|Outcome, watchOnly=false, checking?:()=>void,
+):Promise<Receipt> {
+  const unknown = () => io.failure('INTERVIEW_UNKNOWN',true)
+  function requireLive() { if (!active()) throw unknown() }
+  const status = async () => {
+    requireLive()
+    checking?.()
+    return io.status(packet.requestId)
+  }
+  let result:Outcome
+  if (mode==='send') {
+    if (watchOnly) throw unknown()
+    requireLive()
+    const current = await io.session().catch(()=>null)
+    requireLive()
+    if (!current?.access_token || current.user.id !== userId)
+      return {state:'REJECTED',error:io.failure('SESSION_EXPIRED')}
+    try {
+      result = await io.send(packet,current.access_token)
+      if (!result || result.id !== packet.draftId || !['STARTED','SENT','DONE','FAILED'].includes(result.state) ||
+          (result.draft && (result.state==='DONE' || result.state==='FAILED') &&
+           !verifiedTurn(result.draft,packet,result.state))) throw unknown()
+    } catch (error) {
+      if (fault(error) && error.uncertain===false &&
+          !['INVALID_DRAFT','INTERVIEW_INTERRUPTED','REQUEST_REUSED'].includes(error.code)) {
+        return {state:'REJECTED',error}
+      }
+      result = await status()
+    }
+  } else result = mode==='check' ? await status() : mode
+
+  if (result?.state==='UNKNOWN' && result.id == null) return {state:'UNKNOWN'}
+  if (!result || result.id !== packet.draftId) throw unknown()
+  if (result.state==='STARTED' || result.state==='SENT') return {state:result.state}
+  if (result.state!=='DONE' && result.state!=='FAILED') throw unknown()
+  // FAILED is already a final receipt. A second outage while reading the
+  // history must not turn it back into a possibly successful paid request.
+  let draft = result.draft
+  if (!draft && result.state==='FAILED') {
+    if (active()) draft = await io.get(packet.draftId).catch(()=>undefined)
+    if (!draft) return {state:'FAILED',code:result.code}
+  }
+  if (!draft) {
+    requireLive()
+    draft = await io.get(packet.draftId)
+  }
+  if (!draft || !verifiedTurn(draft,packet,result.state,watchOnly)) throw unknown()
+  return result.state==='DONE' ? {state:'DONE',draft} : {state:'FAILED',draft,code:result.code}
+}

@@ -6,9 +6,9 @@ import { invoke } from '@/data/edge'
 import { mayCheck, photoState, reviewSelection, type Check, type Checks, type DraftPhoto, type PhotoResult } from './photo-decisions'
 
 const empty: DraftPhoto[] = []
-export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, describe = false) {
+export function usePhotoCheck(ids: string[], existing: DraftPhoto[] = empty, describe = false, visible = true) {
   const allowedIds = useRef(ids)
-  const focused = useIsFocused()
+  const focused = useIsFocused() && visible
   const enabled = useRef(false)
   const epoch = useRef(0)
   const [busy, working] = useState(false)

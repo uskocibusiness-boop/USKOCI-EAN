@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
-import { choosePoint, inlinePointTurn, shouldPresentPoint, pointName, pointProgress, samePin } from '../../src/interview/point-flow.ts'
+import { choosePoint, inlinePointTurn, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
 import { startingPin } from '../../src/interview/geo.ts'
 
 const at = '2026-12-20T09:00:00Z'
@@ -204,4 +204,31 @@ test('an expired search never revokes a confirmed pin or a retained route stop',
   const confirmed = pointProgress(draft)
   const edit = { ...other, note: 'ulaz levo' }
   assert.deepEqual(choosePoint(draft, { ...confirmed, index: 0 }, edit)?.save, [edit, pin])
+})
+
+test('an unanswered follow-up waits for confirmation and stays hidden through a pin correction and retry',()=>{
+  const d=make(['Novi Sad','Novi Sad'])
+  const message={turnId:'a',reply:'Kada Vam odgovara prevoz?'}
+  d.facts.afterMap=message
+  d.pointHints=[pin,null]
+  const pending={kind:'change' as const,op:'drafts.points' as const,draftId:d.id,requestId:'update',body:{id:d.id}}
+  assert.equal(visibleAfterMap(d,false),undefined)
+  d.points=[pin,other]
+  assert.equal(visibleAfterMap(d,false,pending),undefined)
+  assert.deepEqual(visibleAfterMap(d,false),message)
+  assert.equal(visibleAfterMap(d,true),undefined)
+  assert.deepEqual(visibleAfterMap(d,false),message) // cancelled change
+  const moved={...other,longitude:19.86,resolutionId:'second'}
+  const next=choosePoint(d,{...pointProgress(d),index:1},moved)!
+  assert.deepEqual(next.save,[pin,moved])
+  assert.equal(visibleAfterMap(d,false,pending),undefined)
+  const saved={...d,version:d.version+1,points:next.save!}
+  assert.equal(visibleAfterMap(saved,false,pending),undefined)
+  assert.deepEqual(visibleAfterMap(saved,false),message)
+  assert.deepEqual(visibleAfterMap(structuredClone(saved),false),message)
+  const answered={...message,answered:true as const}
+  saved.facts={...saved.facts,afterMap:answered}
+  assert.deepEqual(visibleAfterMap(saved,true,pending),answered)
+  assert.deepEqual(visibleAfterMap({...saved,points:[]},true),answered)
+  assert.equal(visibleAfterMap({...saved,facts:{...saved.facts,afterMap:undefined}},false),undefined)
 })

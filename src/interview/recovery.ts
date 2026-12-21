@@ -40,3 +40,20 @@ export function restoredOutcome(draft: Draft, packet: PendingTurn): Outcome | un
   } else if (!['FAILED','STARTED','SENT'].includes(turn.state) || draft.version !== packet.version) return
   return { id:draft.id, state:turn.state, draft }
 }
+
+/** A separate status receipt can refer to an older turn if the draft was
+ * edited on another screen. A watcher has no access to pending image IDs. */
+export function verifiedTurn(draft:Draft, packet:PendingTurn, state:'DONE'|'FAILED', watchOnly=false) {
+  if (draft.id !== packet.draftId || draft.role !== packet.role || !Array.isArray(draft.turns) ||
+      !Number.isSafeInteger(draft.version) || draft.version < packet.version + Number(state==='DONE')) return false
+  const matching = draft.turns.filter(turn=>turn.requestId===packet.requestId)
+  const turn = matching[0]
+  if (!turn || matching.length !== 1 || turn.state !== state || turn.text !== packet.text ||
+      (turn.version != null && turn.version !== packet.version) ||
+      (turn.focus && !sameFocus(turn.focus,packet.focus))) return false
+  if (state==='FAILED') return true
+  if (typeof turn.reply !== 'string' || !turn.reply.trim()) return false
+  const ids = packet.chatMediaIds ?? []
+  return watchOnly || (ids.length === (turn.chatMediaIds?.length ?? 0) &&
+    ids.every((id,i)=>turn.chatMediaIds?.[i]===id))
+}

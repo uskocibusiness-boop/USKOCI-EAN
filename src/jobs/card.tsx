@@ -33,8 +33,8 @@ export function Fact({ art, children, small = false }: { art: Subject; children:
   </View>
 }
 
-export function PriceLine({ price, minimum, small, offersLabel, suffix }: {
-  price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode
+export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal }: {
+  price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode; proposal?:boolean
 }) {
   const { language, t } = useLocale()
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
@@ -43,6 +43,7 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix }: {
     <View style={s.flex}>
       <T tone={price.amount == null ? 'action' : 'price'} style={[{ flexShrink: 1 }, small && { fontSize: 17 }]}>{amount}</T>
       {basis ? <T tone={small ? 'small' : 'detail'} muted>{basis}</T> : null}
+      {proposal && price.amount != null && <T tone="small" muted>· {t('predlog')}</T>}
       {suffix}
     </View>
   </Fact>
@@ -91,7 +92,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
   const label = location ?? placeText(job,language,t)
   const date = time ?? scheduleLabel(job,language,t)
   return <View style={{ gap: compact ? 5 : 9 }}>
-    <PriceLine price={agreed ?? job} minimum={minimum} small={compact}
+    <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed && !compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
       <T tone={compact ? 'detail' : 'body'} muted numberOfLines={compact ? 2 : undefined}>

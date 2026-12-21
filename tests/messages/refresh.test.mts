@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { InfiniteQueryObserver, QueryClient } from '@tanstack/react-query'
-import { failedRead, pageState, ReadReceipts, reuseFetch, roomActivity, type PageState } from '../../src/messages/refresh.ts'
+import { failedRead, pageState, pauseComposer, ReadReceipts, reuseFetch, roomActivity, type PageState } from '../../src/messages/refresh.ts'
 
 const settled:PageState={isError:false,isFetchNextPageError:false,error:null,
   isPending:false,isFetching:false,hasNextPage:true}
@@ -71,6 +71,62 @@ test('revoked access on a later page hides prior rows, unlike an interrupted old
     assert.equal(failedRead(denied),true)
     assert.equal(pageState(denied,10,true).loading,true)
   }
+})
+
+test('only a network interruption in the same writable private room can retain a hidden draft',()=>{
+  const room={id:'room',kind:'APPLICATION',writable:true}
+  const outage={...settled,isError:true,error:{code:'NETWORK'}}
+  assert.equal(pauseComposer('room',outage,room),true)
+  assert.equal(pauseComposer('room',outage,{...room,kind:'AGREEMENT'}),true)
+  assert.equal(pauseComposer('other',outage,room),false)
+  assert.equal(pauseComposer('room',outage),false)
+  assert.equal(pauseComposer('room',outage,{...room,kind:'GROUP'}),false)
+  assert.equal(pauseComposer('room',outage,{...room,writable:false}),false)
+  assert.equal(pauseComposer('room',{...outage,isFetchNextPageError:true},room),false)
+  for (const code of ['UNAVAILABLE','SESSION_EXPIRED','ACCOUNT_CHANGED','ACCOUNT_REQUIRED','MARKET_CLOSED','UNKNOWN']) {
+    const denied={...outage,error:{code}}
+    assert.equal(failedRead(denied),true)
+    assert.equal(pauseComposer('room',denied,room),false)
+  }
+})
+
+test('a failed refresh keeps the draft hidden until a checked read settles, even with prior query data',async()=>{
+  const cache=new QueryClient()
+  const room={id:'room',kind:'AGREEMENT',writable:true}
+  let read=async()=>room
+  const observer=new InfiniteQueryObserver(cache,{
+    queryKey:['messages.thread',{id:room.id}],initialPageParam:0,
+    queryFn:()=>read(),getNextPageParam:()=>undefined,retry:false,
+  })
+  const state=()=>{
+    const result=observer.getCurrentResult()
+    const previous=result.data?.pages[0]
+    const shown=failedRead(result)?undefined:previous
+    return {visible:!!shown,attached:!!shown?.writable || pauseComposer(room.id,result,previous)}
+  }
+  try {
+    await observer.refetch(reuseFetch)
+    assert.deepEqual(state(),{visible:true,attached:true})
+    read=async()=>{throw Object.assign(new Error(),{code:'NETWORK'})}
+    await observer.refetch(reuseFetch)
+    assert.deepEqual(state(),{visible:false,attached:true})
+    let resolve!:(value:typeof room)=>void
+    read=()=>new Promise<typeof room>(done=>{resolve=done})
+    const retry=observer.refetch(reuseFetch)
+    observer.updateResult()
+    assert.equal(observer.getCurrentResult().isFetching,true)
+    assert.deepEqual(state(),{visible:false,attached:true})
+    resolve(room)
+    await retry
+    assert.deepEqual(state(),{visible:true,attached:true})
+    read=async()=>{throw Object.assign(new Error(),{code:'UNAVAILABLE'})}
+    await observer.refetch(reuseFetch)
+    assert.deepEqual(observer.getCurrentResult().data?.pages[0],room)
+    assert.deepEqual(state(),{visible:false,attached:false})
+    read=async()=>({...room,writable:false})
+    await observer.refetch(reuseFetch)
+    assert.deepEqual(state(),{visible:true,attached:false})
+  } finally {cache.clear()}
 })
 
 test('consecutive list-end events reuse one request and keep the original cursor',async()=>{

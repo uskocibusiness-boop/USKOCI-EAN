@@ -1,10 +1,11 @@
 import { expiredProof, pastDeadline, suggestedProofs } from './map-suggestions.ts'
 import { validPoint } from '../map/geometry.ts'
-import { anchorFor } from '../places/anchor.ts'
+import { namedAnchor, settlementFor } from './pick-area.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { localityName } from '../places/locality.ts'
 import type { Language } from '../region/index.ts'
 import { readyPoints, selectedPoints, type Confirmed, type Draft } from './models.ts'
+import type { Journal } from './entries.ts'
 
 /** Pin the map to the completed turn which changed the location. On restored
  * drafts older than the history window, keep the card at the first visible pair. */
@@ -12,10 +13,15 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   if (!d || d.role !== 'NEED' || d.market !== 'RS' || (d.stage !== 'ASK' && d.stage !== 'READY')) return
   const labels = d.facts.locations
   if (!labels?.length || labels.length > 12 || labels.some(label => !label?.trim()) || d.missing.includes('locations')) return
+  if (d.missing.includes('address') && !d.facts.mapRequest && !d.points.length) return
   if (!d.facts.services.some(s => s.modes.length === 1 && s.modes[0] === 'ON_SITE')) return
   const answered = d.turns.filter(turn => turn.state === 'DONE' && turn.reply?.trim())
   if (!answered.length) return
-  return (answered.findLast(turn => turn.placesChanged) ?? answered[0])?.requestId
+  // A street correction within one city has the same locality label. Anchor
+  // the map to the new address turn instead of leaving it above the fold.
+  return (answered.findLast(turn => turn.requestId===d.facts.mapRequest?.turnId ||
+    turn.requestId===d.facts.locationChange?.turnId ||
+    turn.requestId===d.facts.afterMap?.turnId || turn.placesChanged) ?? answered[0])?.requestId
 }
 
 /** Offer the map on a newly actionable location, even if Gemini learned the
@@ -29,10 +35,25 @@ export function usablePin(point: Confirmed | null | undefined, draft: Draft): po
   return point?.confirmed === true && validPoint(point) && placeById(point.placeId)?.market === draft.market
 }
 
+/** A reply already answered belongs to the transcript. A pending question
+ * waits for the whole ordered route and its acknowledgement, including edits. */
+export function visibleAfterMap(draft:Draft|undefined,editing:boolean,pending?:Journal) {
+  const message=draft?.facts.afterMap
+  if (!message || draft?.role!=='NEED') return
+  if (message.answered) return message
+  if (editing || (pending?.kind==='change' && pending.op==='drafts.points')) return
+  const count=draft.facts.locations?.length
+  if (count && draft.points.length===count && draft.points.every(pin=>usablePin(pin,draft))) return message
+}
+
 /** The inline card is intentionally unable to display notes, coordinates,
  * provider street addresses or arbitrary strings copied from the dialogue. */
 export function pointName(label: string, pin: Confirmed | null, language: Language): string {
-  const hint = pin ? null : anchorFor(label, 'RS')
+  const hint = pin ? null : namedAnchor(label, 'RS')
+  if (!pin && !hint) {
+    const area=settlementFor(label,'RS')
+    if (area) return localityName({city:area.municipality,area:area.name},language)
+  }
   const place = pin ? placeById(pin.placeId) : hint?.place
   if (!place || place.market !== 'RS') return ''
   if (pin?.city?.trim()) return localityName(pin, language)
@@ -48,6 +69,7 @@ export type PointProgress = {
   version: number
   labels: readonly string[]
   mapTurn?: string
+  changeTurn?: string
   proposals?: readonly string[]
   index?: number
   points: Points
@@ -55,27 +77,34 @@ export type PointProgress = {
 
 export function pointProgress(draft: Draft, pending?: PointProgress): PointProgress {
   const request = draft.facts.mapRequest
+  const change = draft.facts.locationChange
+  const labels = draft.facts.locations ?? []
+  const sameRoute = pending?.id === draft.id && pending.labels.length === labels.length
   if (pending?.proposals?.length && (pending.mapTurn!==request?.turnId || pastDeadline(request?.expiresAt))) {
     // A stop picked locally is not yet saved when a route is incomplete.
     // Retain independent manual choices and any already acknowledged pins.
     const ids = pending.proposals
     const confirmed = selectedPoints(draft)
-    pending = {...pending,proposals:[],points:pending.points.map((p,i) =>
-      p?.resolutionId && ids.includes(p.resolutionId) ? confirmed[i] ?? null : p)}
+    const fresh = pastDeadline(request?.expiresAt) ? [] : suggestedProofs(draft)
+    pending = {...pending,proposals:fresh,points:pending.points.map((p,i) =>
+      p?.resolutionId && ids.includes(p.resolutionId) && !fresh.includes(p.resolutionId) ? confirmed[i] ?? null : p)}
   }
-  if (pending && pending.id === draft.id && pending.version === draft.version && pending.mapTurn===request?.turnId) return pending
-  const labels = draft.facts.locations ?? []
-  // A price or time answer can advance the version while a second stop is
-  // still missing. Carry only local, partial work for this unchanged route.
-  const keep = pending?.id === draft.id && pending.points.includes(null) &&
-    labels.length === pending.labels.length && labels.every((label, i) => label === pending.labels[i])
+  if (pending && sameRoute && pending.version === draft.version && pending.mapTurn===request?.turnId &&
+    pending.changeTurn===change?.turnId && labels.every((label,i)=>label===pending.labels[i])) return pending
+  // A price answer or a correction to a different stop may advance the
+  // version. Never carry a choice across a change to its own slot.
+  const keep = sameRoute && pending?.points.includes(null)
   const points = selectedPoints(draft).map((point, i) => {
-    const changed = pending?.mapTurn !== draft.facts.mapRequest?.turnId && !!draft.facts.mapRequest?.queries[i]
-    const local = keep && pending && !changed ? pending.points[i] : null
+    const hit=request?.suggestions?.[i]
+    const retained=hit && typeof hit==='object' && pending?.points[i]?.resolutionId===hit.resolutionId
+    const changed = (pending?.mapTurn !== request?.turnId && !!request?.queries[i] && !retained) ||
+      (pending?.changeTurn !== change?.turnId && change?.stops.includes(i+1))
+    const local = keep && pending && !changed && labels[i]===pending.labels[i] ? pending.points[i] : null
     if (!draft.points[i] && usablePin(local, draft)) return local
     return usablePin(point, draft) ? point : null
   })
   return { id:draft.id, version:draft.version, labels, points,
+    ...(change && {changeTurn:change.turnId}),
     ...(request && {mapTurn:request.turnId,proposals:suggestedProofs(draft)}) }
 }
 
@@ -89,7 +118,8 @@ export function samePin(a: Confirmed, b?: Confirmed) {
 export function choosePoint(draft: Draft, current: PointProgress, pin: Confirmed) {
   const { id, version, index } = current
   if (id !== draft.id || version !== draft.version || index == null || !(index in current.points) ||
-    !usablePin(pin, draft) || expiredProof(draft,pin.resolutionId) || current.mapTurn!==draft.facts.mapRequest?.turnId) return
+    !usablePin(pin, draft) || expiredProof(draft,pin.resolutionId) || current.mapTurn!==draft.facts.mapRequest?.turnId ||
+    current.changeTurn!==draft.facts.locationChange?.turnId) return
   current=pointProgress(draft,current)
   const points = current.points.map((previous, i) => i === index ? pin : previous)
   const missing = points.findIndex(point => point === null)

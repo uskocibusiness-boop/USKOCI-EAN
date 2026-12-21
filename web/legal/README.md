@@ -1,14 +1,16 @@
-# Srpski dokumenti za izolovanu probu
+# Uslovi i privatnost u srpskom izdanju
 
-U aplikaciji se uslovi i politika otvaraju iz registracije, podešavanja privatnosti i prikaza „O aplikaciji“. U srpskoj probi dugme „Prikažite još“ otvara pristup dodatnim dokumentima. Tekst je običan UTF-8, učitan sa servera. Primerak za pregled na sajtu generiše se iz istog unosa.
+Polazni izvor su dokumenti sa sajta. Iz istih odeljaka, pasusa i redova tabela nastaju prikazi u prozoru, na zasebnoj stranici i u aplikaciji. U aplikaciji ostaju samo Uslovi korišćenja i Politika privatnosti. Oba se čitaju i pre prijave i iz podešavanja. Prijava ne zavisi od otvaranja spoljnog sajta.
 
 ## Odvajanje od važećih izdanja
 
-Migracija `20261220112334_trial_documents.sql` ostavlja praznu tabelu. Vlasnik izolovanog okruženja kontroliše jedan probni red u `gateway.trial_documents`. Pristup pre prijave i posle prijave ide kroz `uskoci_trial_documents()` samo za `RS`, stanje `TRIAL` i obe verzije `trial.1`. Učitavanje teksta samo po sebi ne menja dostupnost tržišta. Probni podaci su čitljivi svakom posetiocu tog probnog servera. Izostaviti lična imena operatera, adrese, e-poštu, telefone, interne komentare, potpise i stvarne korisničke zapise.
+Za Srbiju u stanju `TRIAL` sa obe oznake `trial.1` funkcija `uskoci_preview_pair(language)` vraća dva teksta istog izdanja iz reda `gateway.trial_documents`. Jezici su `sr-Latn` i `en`. Prikaz zavisi od jezika interfejsa. Dodatni prevod se učitava samo u celini sa odgovarajućom oznakom izdanja. Dozvoljeni su javni kontakti iz dokumenta. Ne unositi podatke probnih naloga, interne beleške, potpise ili tajne. Sadržaj je dostupan i neprijavljenim posetiocima probnog servera.
 
 Za odobreno izdanje važi odvojeni [postupak](../../docs/legal.md). Probni odgovor nema otiske važećih izdanja i ne učestvuje u dokazima prihvatanja. Zatvaranje tržišta ili prelazak na LIVE uklanja probni odgovor. Otvoreni ekran može kratko zadržati ranije preuzet tekst. Stvarno odobrenje, kopija za trajno čuvanje i rokovi obaveštavanja rešavaju se zasebno.
 
-## Ulaz za pregled
+## Kompatibilnost sa ranijim izdanjem
+
+Za instalirane starije klijente `uskoci_trial_documents()` zadržava ranijih sedam tekstova na srpskom i prikazuje znak @ kao ` [at] `. Dodatnih pet stranica ostaje na sajtu. Novi klijent ih ne preuzima. `renderTrialSite` služi za proveru ranijeg formata iz tabele.
 
 Jedan privatni izvor sadrži sledeća polja.
 
@@ -27,4 +29,4 @@ Svaki od sedam tekstova ima najviše 100.000 znakova. Prvi pasus je „NACRT ZA 
 
 ## Provera
 
-Iz korena projekta pokrenuti `node --test tests/account/document-preview.test.mts tests/portal/legal.test.mts` i `npm run typecheck`. SQL ugovor 59 koristi lokalnu probnu transakciju u [lokalnom okruženju](../../docs/local.md). Proveriti tekst u registraciji pre prijave i u oba prikaza podešavanja, prelome naslova i uvećani font. Prazan ili oštećen paket daje poruku o nedostupnosti. Ne računati lokalnu probnu potvrdu kao saglasnost za javno izdanje.
+Iz korena projekta pokrenuti `node --test tests/account/document-preview.test.mts tests/portal/legal.test.mts` i `npm run typecheck`. SQL provere 59 i 75 koriste lokalnu probnu transakciju u [lokalnom okruženju](../../docs/local.md). Proveriti tekst u registraciji pre prijave i u oba prikaza podešavanja, prelome naslova i uvećani font. Prazan ili oštećen paket daje poruku o nedostupnosti. Ne računati lokalnu probnu potvrdu kao saglasnost za javno izdanje.

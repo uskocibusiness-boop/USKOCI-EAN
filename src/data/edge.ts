@@ -1,8 +1,9 @@
 import { backend } from './client'
 import { Failure, type Params } from './rpc'
 
-export async function invoke<T>(name: 'interview' | 'questions' | 'geo' | 'photo-review', payload: Params) {
-  const { data,error } = await backend().functions.invoke(name,{ body: payload })
+export async function invoke<T>(name: 'interview' | 'questions' | 'geo' | 'photo-review', payload: Params, accessToken?:string) {
+  const { data,error } = await backend().functions.invoke(name,{ body: payload,
+    ...(accessToken ? {headers:{Authorization:'Bearer '+accessToken}} : {}) })
   if (error) {
     const res = error.context
     if (res?.status === 401) throw new Failure('SESSION_EXPIRED')

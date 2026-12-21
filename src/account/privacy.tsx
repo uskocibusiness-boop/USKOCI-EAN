@@ -6,9 +6,8 @@ import {
   ArrowSquareOutIcon, DownloadSimpleIcon, FileTextIcon, FingerprintSimpleIcon, LifebuoyIcon, ProhibitIcon, TrashIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
-import { Document, PreviewLinks } from '@/auth/consent'
+import { Document } from '@/auth/consent'
 import { previewMarket, type DocumentKind } from '@/auth/document-preview'
-import { useDocumentPreview } from '@/auth/document-service'
 import { explain } from '@/data/errors'
 import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
@@ -26,15 +25,14 @@ function Documents() {
   const { account } = useAccount()
   const [doc, show] = useState<DocumentKind | null>(null)
   const market = account.markets.find(item => item.id === account.profile.market)
-  const preview=useDocumentPreview(market)
-  const edition=previewMarket(market) && !preview.isError?preview.data?.edition:undefined
+  // Opening settings should not transfer the full agreement and privacy texts.
+  const trial=previewMarket(market)
   return <Group>
     <Row icon={FileTextIcon} testID="open-terms" label={t('Uslovi korišćenja')}
-      detail={edition ?? market?.termsVersion} onPress={() => show('terms')} />
+      detail={trial ? undefined : market?.termsVersion} onPress={() => show('terms')} />
     <Rule />
-    <Row icon={FingerprintSimpleIcon} testID="open-privacy" label={t('Politika privatnosti')} detail={edition ?? market?.privacyVersion}
+    <Row icon={FingerprintSimpleIcon} testID="open-privacy" label={t('Politika privatnosti')} detail={trial ? undefined : market?.privacyVersion}
       onPress={() => show('privacy')} />
-    {previewMarket(market) && <PreviewLinks market={market} show={show}/>}
     <Document kind={doc} market={market} onClose={() => show(null)} />
   </Group>
 }

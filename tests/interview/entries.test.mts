@@ -1,0 +1,108 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { chunkedStorage } from '../../src/data/secure-storage.ts'
+import { createEntries, type Journal } from '../../src/interview/entries.ts'
+
+const input = {text:'Потребно је кречење. '.repeat(65),version:0,fromServer:false}
+const op:Journal = {kind:'interview',packet:{requestId:'one',draftId:'first',role:'NEED',
+  version:0,text:input.text,chatMediaIds:['photo1','photo2']}}
+function fixture() {
+  let time = 0
+  const memory = new Map<string,string>()
+  const vault = chunkedStorage({
+    async getItem(k) {return memory.get(k) ?? null},
+    async setItem(k,v) {memory.set(k,v)},
+    async removeItem(k) {memory.delete(k)},
+  })
+  const entries = createEntries(vault,()=>time)
+  return {entries,vault,memory,scope:entries.scope('a','NEED'),advance:()=>{ time+=24*3600_000 }}
+}
+
+test('unsent input is private to the account, role and explicit draft, without an outgoing receipt',async()=>{
+  const {entries,scope,vault} = fixture()
+  assert.equal(await scope.compose('first',input),true)
+  assert.equal(await scope.compose('second',{...input,text:'drugi'}),true)
+  assert.equal((await scope.load())?.input?.text,'drugi')
+  assert.equal((await scope.load('first'))?.operation,undefined)
+  assert.equal((await scope.load('first'))?.input?.text,input.text)
+  assert.equal((await createEntries(vault,()=>1).scope('a','NEED').load('first'))?.input?.text,input.text)
+  assert.equal(await scope.load('unrelated'),undefined)
+  assert.equal(await entries.scope('a','WORKER').load(),undefined)
+  assert.equal(await entries.scope('b','NEED').load('first'),undefined)
+  await assert.rejects(scope.load('..last'),/INTERVIEW_DRAFT/)
+  await assert.rejects(scope.load('index'),/INTERVIEW_DRAFT/)
+})
+test('one owner wins, then a delayed ACK or input from another screen cannot erase the newer request',async()=>{
+  const {scope,entries} = fixture()
+  const other = entries.scope('a','NEED')
+  const next:Journal = {kind:'interview',packet:{...op.packet,requestId:'two',version:1}}
+  assert.deepEqual(await Promise.all([scope.begin(op),other.begin(next),scope.compose('first',input)]),[true,false,false])
+  assert.equal(await other.begin(op,true),true)
+  assert.equal(await scope.begin({...op,packet:{...op.packet,text:'izmena'}},true),false)
+  assert.equal(await scope.settle(op),true)
+  assert.equal(await other.begin(next),true)
+  assert.equal(await scope.settle(op,input),false)
+  assert.deepEqual((await scope.load())?.operation,next)
+  assert.equal(await other.settle(next,input),true)
+  assert.deepEqual((await scope.load())?.input,input)
+  await scope.detach('first')
+  assert.equal(await scope.load(),undefined)
+  assert.deepEqual((await scope.load('first'))?.input,input)
+})
+test('explicit deletion and account closure revoke pending writes before delayed screen cleanup',async()=>{
+  const {scope,entries,vault,memory} = fixture()
+  await scope.begin(op)
+  await scope.compose('second',input)
+  const work = entries.scope('a','WORKER')
+  await work.compose('work',input)
+  await vault.setItem('draft.a.WORKER.last','legacy')
+  await vault.setItem('draft.a.WORKER.legacy',JSON.stringify({operation:op,at:0}))
+  await scope.forget('first')
+  assert.equal(await scope.settle(op,input),false)
+  assert.equal(await scope.compose('first',input),false)
+  assert.equal(await vault.getItem('draft.a.NEED.first'),null)
+  const erased = entries.forgetAccount('a')
+  assert.equal(scope.valid('second'),false)
+  assert.equal(work.valid('work'),false)
+  await erased
+  assert.equal(await scope.compose('second',input),false)
+  assert.equal(memory.size,0)
+  assert.equal(await entries.scope('a','WORKER').load(),undefined)
+})
+test('legacy journal expires after a day and an expired pending request cannot replay',async()=>{
+  const {scope,vault,advance} = fixture()
+  await vault.setItem('draft.a.NEED.last','first')
+  await vault.setItem('draft.a.NEED.first',JSON.stringify({operation:op,at:0}))
+  assert.deepEqual((await scope.load())?.operation,op)
+  await scope.compose('second',input)
+  advance()
+  assert.equal(await scope.begin(op,true),false)
+  assert.equal(await scope.load(),undefined)
+  assert.equal(await scope.load('first'),undefined)
+  assert.equal(await vault.getItem('draft.a.NEED.first'),null)
+})
+test('expired input outside the active draft is purged without discarding recent input',async()=>{
+  const {scope,vault,advance} = fixture()
+  await scope.compose('first',input)
+  advance()
+  await scope.compose('second',input)
+  assert.equal((await scope.load())?.id,'second')
+  assert.equal(await vault.getItem('draft.a.NEED.first'),null)
+})
+test('a late failure stays in its own draft and cannot take over a different active draft',async()=>{
+  const {scope}=fixture()
+  await scope.begin(op)
+  await scope.compose('second',{...input,text:'Aktivno'})
+  await scope.settle(op,input)
+  assert.equal((await scope.load())?.id,'second')
+  assert.equal((await scope.load('first'))?.input?.text,input.text)
+})
+test('a detached legacy receipt is still erased at sign-out',async()=>{
+  const {scope,vault,entries}=fixture()
+  await vault.setItem('draft.a.NEED.last','first')
+  await vault.setItem('draft.a.NEED.first',JSON.stringify({operation:op,at:0}))
+  await scope.load()
+  await scope.detach('first')
+  await entries.forgetAccount('a')
+  assert.equal(await vault.getItem('draft.a.NEED.first'),null)
+})

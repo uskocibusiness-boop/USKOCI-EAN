@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { ProviderDisclosure } from '@/account/service-capacity'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from '@/ui/icons'
@@ -24,7 +25,7 @@ import { actions, type AgreementAction, type AgreementDetail, type AgreementEven
 
 function past(e:AgreementEvent,t:Translator) {
   switch (e.kind) {
-    case 'SELECTED': return t('Dogovor sklopljen')
+    case 'SELECTED': return t('Dogovor otvoren')
     case 'SUBMITTED': return t('Prijavljen završetak')
     case 'CONFIRMED': return t('Završetak potvrđen')
     case 'AUTO_CONFIRMED': return t('Rok za proveru je istekao')
@@ -68,8 +69,8 @@ function Status({g}: {g:AgreementDetail}) {
   const alert=!!(problem || decision || (pending&&g.owner))
   const text=problem?t('Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.'):
     decision ? g.cancelByMe?t('Čeka se odgovor na vaš predlog.'):t('Druga strana predlaže prekid saradnje.'):
-    pending ? g.dueAt ? t('Ako do tada nema primedbe, posao se automatski završava.') :
-      t('Posle primedbe posao se završava tek kada autor zadatka to potvrdi.') :
+    pending ? g.dueAt ? t('Ako do tada nema primedbe, aplikacija označava dogovor kao završen.') :
+      t('Posle primedbe završetak mora da potvrdi autor zadatka.') :
     g.autoDone?t('Rok za proveru je istekao'):undefined
   if (g.state==='DONE' && !text && !clock) return <AgreementTag item={g} detail/>
   return <View style={[s.status,alert && {backgroundColor:color.warm}]}>
@@ -141,6 +142,7 @@ function Detail({g,section,choose,reload,access}:{
       <Status g={g}/>
       {g.person ? <PersonName person={g.person} link detail={job.people>1?countText('person',g.covers,language):undefined}/> :
         <T muted>{t('Kontakt nije dostupan')}</T>}
+      {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner} active={g.state==='ACTIVE'}/>}
       <JobFacts job={job} agreed={g} extra={dateActive ?
         <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Moj raspored')}
           onPress={()=>go('/raspored?agreementId='+g.id)}/>:undefined}/>
@@ -151,7 +153,7 @@ function Detail({g,section,choose,reload,access}:{
       <Rule/>
       <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds}
         places={access==='hidden'||access==='offline'?[]:job.places} exactPlaces={agreementStops(g,access==='active')}
-        checkingPlaces={access==='checking' && dateActive && !g.restricted && job.mode==='ON_SITE'} agreed/>
+        checkingPlaces={access==='checking' && dateActive && !g.restricted && job.mode==='ON_SITE'}/>
       {access==='offline' && job.mode==='ON_SITE' && <T muted tone="detail">{t('Proverite vezu sa internetom.')}</T>}
       <Rule/>
       <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>

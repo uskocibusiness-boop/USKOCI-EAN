@@ -1,10 +1,11 @@
 import { Image, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedProps, useAnimatedStyle, useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import Svg, { Defs, Image as SvgImage, Mask, Path } from 'react-native-svg';
-import { useId } from 'react';
+import { memo, useId } from 'react';
 import {
   INTRO_ATLAS, INTRO_JOINED_ARC, INTRO_JOINED_LENGTH, INTRO_JOINED_PATHS, INTRO_ORDER, INTRO_PIVOT,
-  introFrame, introJoinedDash, introMarkScale, type IntroFrameModel, type IntroName, type IntroRect,
+  artworkTime, introArtwork, introJoinedDash, introMarkScale, introPlacement, placementTime, winkScale,
+  type IntroArtwork, type IntroName, type IntroRect,
 } from './timeline';
 const art: Record<IntroName, number> = {
   joined: require('../../assets/brand/intro/joined.webp'),
@@ -16,7 +17,7 @@ const art: Record<IntroName, number> = {
 };
 export const INTRO_ASSETS: number[] = Object.values(art);
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-type Frame = SharedValue<IntroFrameModel>;
+type Frame = SharedValue<IntroArtwork>;
 
 /**
  * Drawing only; the caller owns the clock, skip, interruptions and navigation.
@@ -24,28 +25,38 @@ type Frame = SharedValue<IntroFrameModel>;
  * transform/opacity (plus one small stroke mask while `joined` is revealed), so JS work and
  * React rendering never sit on the frame path.
  */
-export function Artwork({ time, width, height, end }: { time: SharedValue<number>; width: number; height: number; end: IntroRect }) {
-  const frame = useDerivedValue(() => introFrame(time.get(), width, height, end));
+type ArtworkProps = {
+  time: SharedValue<number>; width: number; height: number; end: IntroRect; decoded:(name:IntroName)=>void
+};
+export const Artwork = memo(function Artwork({ time, width, height, end, decoded }: ArtworkProps) {
+  const motion = useDerivedValue(() => artworkTime(time.get()));
+  const placement = useDerivedValue(() => placementTime(time.get()));
+  const wink = useDerivedValue(() => winkScale(time.get()));
+  const frame = useDerivedValue(() => introArtwork(motion.get(), width));
   const base = introMarkScale(width);
   const group = useAnimatedStyle(() => {
-    const f = frame.get();
+    const f = introPlacement(placement.get(), width, height, end);
     return { transform: [{ translateX: f.x }, { translateY: f.y }, { scale: f.scale / base }] };
   });
   if (width <= 0 || height <= 0 || end.width <= 0) return null;
   return <Animated.View pointerEvents="none" style={[styles.group, { width: 2322 * base, height: 724 * base }, group]}>
-    {INTRO_ORDER.map(name => <Layer key={name} name={name} frame={frame} base={base} />)}
+    {INTRO_ORDER.map(name => <Layer key={name} name={name} frame={frame} base={base} decoded={decoded}
+      wink={name === 'green-head' ? wink : undefined} />)}
   </Animated.View>;
-}
+});
 
-function Layer({ name, frame, base }: { name: IntroName; frame: Frame; base: number }) {
+function Layer({ name, frame, base, wink, decoded }: {
+  name: IntroName; frame: Frame; base: number; wink?: SharedValue<number>; decoded: ArtworkProps['decoded']
+}) {
   const [x, y, w, h] = INTRO_ATLAS[name];
   const [cx, cy] = INTRO_PIVOT[name] ?? [x, y];
   const style = useAnimatedStyle(() => {
     const l = frame.get().layers[name];
-    return { opacity: l.opacity, transform: [{ translateX: l.tx * base }, { translateY: l.ty * base }, { scaleX: l.sx }, { scaleY: l.sy }] };
+    return { opacity: l.opacity, transform: [{ translateX: l.tx * base }, { translateY: l.ty * base }, { scaleX: l.sx }, { scaleY: wink ? wink.get() : l.sy }] };
   });
   const box = { left: x * base, top: y * base, width: w * base, height: h * base, transformOrigin: [(cx - x) * base, (cy - y) * base, 0] };
-  const image = <Image source={art[name]} fadeDuration={0} style={styles.fill} resizeMode="stretch" />;
+  const image = <Image source={art[name]} fadeDuration={0} style={styles.fill} resizeMode="stretch"
+    onLoad={() => decoded(name)} />;
   return <Animated.View style={[styles.layer, box, style]}>
     {name === 'joined' ? <JoinedReveal frame={frame} width={w * base} height={h * base}>{image}</JoinedReveal>
       : name === 'smile' ? <SmileReveal frame={frame} width={w * base}>{image}</SmileReveal> : image}
@@ -54,8 +65,9 @@ function Layer({ name, frame, base }: { name: IntroName; frame: Frame; base: num
 
 /** Original center-out rectangle reveal of the smile. */
 function SmileReveal({ frame, width, children }: { frame: Frame; width: number; children: React.ReactNode }) {
-  const clip = useAnimatedStyle(() => { const p = frame.get().smile; return { left: width * (1 - p) / 2, width: width * p }; });
-  const inner = useAnimatedStyle(() => ({ left: -width * (1 - frame.get().smile) / 2 }));
+  const progress = useDerivedValue(() => frame.get().smile);
+  const clip = useAnimatedStyle(() => { const p = progress.get(); return { left: width * (1 - p) / 2, width: width * p }; });
+  const inner = useAnimatedStyle(() => ({ left: -width * (1 - progress.get()) / 2 }));
   return <Animated.View style={[styles.clip, clip]}><Animated.View style={[styles.layer, { top: 0, bottom: 0, width }, inner]}>{children}</Animated.View></Animated.View>;
 }
 
@@ -63,10 +75,11 @@ function SmileReveal({ frame, width, children }: { frame: Frame; width: number; 
 function JoinedReveal({ frame, width, height, children }: { frame: Frame; width: number; height: number; children: React.ReactNode }) {
   const id = `intro-joined-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`;
   const [x, y, w, h] = INTRO_ATLAS.joined;
-  const masked = useAnimatedStyle(() => { const p = frame.get().joined; return { opacity: p > 0 && p < 1 ? 1 : 0 }; });
-  const plain = useAnimatedStyle(() => ({ opacity: frame.get().joined >= 1 ? 1 : 0 }));
+  const progress = useDerivedValue(() => frame.get().joined);
+  const masked = useAnimatedStyle(() => { const p = progress.get(); return { opacity: p > 0 && p < 1 ? 1 : 0 }; });
+  const plain = useAnimatedStyle(() => ({ opacity: progress.get() >= 1 ? 1 : 0 }));
   const stroke = useAnimatedProps(() => {
-    const p = frame.get().joined;
+    const p = progress.get();
     return { strokeDashoffset: INTRO_JOINED_LENGTH - introJoinedDash(p, INTRO_JOINED_ARC), strokeWidth: 232 * Math.min(1, p * 12) };
   });
   return <View style={styles.fill}>

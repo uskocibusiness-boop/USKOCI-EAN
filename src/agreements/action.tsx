@@ -32,16 +32,16 @@ export function actionLabel(action:AgreementAction,g:AgreementDetail,t:Translato
 function details(action:AgreementAction,g:AgreementDetail,t:Translator) {
   switch (action) {
     case 'submit':
-      if (g.problemAt) return t('Posle primedbe posao se završava tek kada autor zadatka to potvrdi.')
-      return t('Autor zadatka ima 48 sati za proveru. Rok teče od prijave završetka, ali ne pre dogovorenog početka rada. Ako nema primedbe, posao se automatski završava.')
+      if (g.problemAt) return t('Posle primedbe završetak mora da potvrdi autor zadatka.')
+      return t('Autor ima 48 sati za proveru od prijave završetka, ali najranije od početka navedenog u zadatku. Bez primedbe, aplikacija označava dogovor kao završen.')
     case 'confirm': return g.restricted ? t('Potvrdite samo ako je posao završen.') :
       t('Potvrdite samo ako je posao završen. Nakon potvrde možete oceniti saradnju.')
     case 'object': return t('Dogovor ostaje otvoren. Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.')
-    case 'propose': return t('Druga strana ima 48 sati da odgovori. Do tada dogovor ostaje na snazi.')
-    case 'cancel': return t('Ovaj dogovor se odmah prekida. Ostali dogovori ostaju na snazi.')
-    case 'accept': return t('Oboje pristajete da se ovaj dogovor završi bez ocenjivanja.')
+    case 'propose': return t('Druga strana ima 48 sati da odgovori. Do tada dogovor ostaje otvoren.')
+    case 'cancel': return t('Odmah zatvarate samo ovaj dogovor u aplikaciji.')
+    case 'accept': return t('Zajedno zatvarate ovaj dogovor u aplikaciji bez ocenjivanja.')
     case 'decline':
-    case 'retract': return t('Predlog se zatvara. Dogovor ostaje na snazi.')
+    case 'retract': return t('Predlog se zatvara. Dogovor ostaje otvoren.')
     case 'review': return t('Vaša ocena postaje javna kad obe strane pošalju ocene ili 14 dana po završetku posla. Poslatu ocenu ne možete menjati.')
   }
 }
@@ -105,6 +105,7 @@ export function ActionSheet({g,action,close,reload}:{
       {t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}
     </T>}
     {!review && <T tone="detail" ink={ending?color.danger:color.ink}>{details(action,g,t)}</T>}
+    {ending && <T tone="detail" muted>{t('Ako ste ugovorili uslugu, pitanja rada i plaćanja rešavate međusobno.')}</T>}
     {review && <View style={s.rating}>
       <View style={s.ratingTitle}>
         <T tone="action" style={s.shrink}>{t('Vaša ocena')}</T>

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { extraPages, previewDocument, previewHeading, previewMarket, type PreviewPage } from '../../src/auth/document-preview.ts'
+import { extraPages, previewDocument, previewPair, previewLanguage, previewHeading, previewMarket, type PreviewPage } from '../../src/auth/document-preview.ts'
 import { currentRef, noticeProof, type DocumentPair } from '../../src/auth/document-policy.ts'
 import type { MarketPolicy } from '../../src/data/models.ts'
 
@@ -10,7 +10,7 @@ const edition='rs-proba.2026.12.20.1'
 const marker='NACRT ZA PROBU · '+edition
 const keys=['terms','privacy',...extraPages] as const
 const sample={market:'RS',language:'sr-Latn',preview:true,edition,notice:'NACRT ZA PROBU · Primer obaveštenja.',
-  ...Object.fromEntries(keys.map(name=>[name,[marker,name,'1. Naslov','Probni tekst.'].join('\n\n')]))}
+  ...Object.fromEntries(keys.map(name=>[name,[marker,name,'1. Naslov','Probni tekst.'].join('\n\n')])) as Record<typeof keys[number],string>}
 
 test('only the predefined Serbian trial can ask for a preview',()=>{
   assert.equal(previewMarket(policy),true)
@@ -42,4 +42,21 @@ test('the preview fails closed on mixed editions, partial text, identifiers or a
     assert.equal(previewDocument({...sample,...changed}),undefined)
   }
   assert.equal(previewDocument(null),undefined)
+})
+
+test('the two app documents have a single edition and the requested language, separate from the old portal',()=>{
+  const {market,language,edition,preview,terms,privacy,notice}=sample
+  const sr={market,language,edition,preview,notice,terms:terms+' kontakt@uskoci.rs.',
+    privacy:privacy+' privatnost@uskoci.rs, office@poverenik.rs.'}
+  const parsed=previewPair(sr,'sr-Latn')
+  assert.ok(parsed)
+  assert.deepEqual(Object.keys(parsed.pages),['terms','privacy'])
+  assert.equal(parsed.pages.privacy.paragraphs.at(-1)?.endsWith('office@poverenik.rs.'),true)
+  assert.equal(previewLanguage('sr-Cyrl'),'sr-Latn')
+  assert.equal(previewPair(sr,'en'),undefined)
+  assert.equal(previewPair({...sr,language:'en'},'en')?.language,'en')
+  for(const value of [undefined,sr.terms.replace(edition,'other.4'),sr.terms+'<strong>',sr.terms+' a@invalid.org',
+    sr.terms+' kontakt@uskoci.rs.example.org',sr.terms+' badkontakt@uskoci.rs']) {
+    assert.equal(previewPair({...sr,terms:value}),undefined)
+  }
 })

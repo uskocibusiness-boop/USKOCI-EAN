@@ -54,6 +54,96 @@ test('supported device returns one editable string without network or recording'
   assert.deepEqual(counts(),{ started: 0, stopped: 0, permission: 1, external: 0, sent: 0 })
 })
 
+test('a pause can produce a final transcript before release, but never submits by itself', async () => {
+  for (const action of ['send','edit','cancel'] as const) {
+    const preview: string[] = []
+    const delivered: [string | undefined,boolean | undefined][] = []
+    const { session, counts } = harness({
+      confirmed: text => preview.push(text),
+      close: (text,sendNow) => { delivered.push([text,sendNow]) },
+    })
+    await session.begin()
+    assert.equal(session.phase(),'confirmed')
+    assert.deepEqual(preview,['Treba mi krečenje.'])
+    assert.deepEqual(delivered,[])
+    if (action === 'cancel') session.cancel()
+    else session.stop(action === 'send')
+    session.stop(true)
+    session.cancel()
+    assert.deepEqual(delivered,[[action === 'cancel' ? undefined : preview[0],action === 'send']])
+    assert.equal(counts().external,0)
+  }
+})
+
+test('a held release waits for a valid final answer and does not submit partial or interrupted text', async () => {
+  for (const action of ['valid','cancel','empty','failed','duplicate'] as const) {
+    const opening = pendingValue<void>()
+    const reply = pendingValue<Awaited<ReturnType<LocalSpeech['listen']>>>()
+    const deliveries: string[] = []
+    let stops = 0
+    const { session, counts } = harness({
+      local: apple({
+        listen: () => { opening.resolve(); return reply.promise },
+        stop: async () => { stops++ },
+      }),
+      confirmed: () => assert.fail('not an early result'),
+      close: (text,sendNow) => { if (text && sendNow) deliveries.push(text) },
+    })
+    const start = session.begin()
+    await opening.promise
+    session.stop(true)
+    assert.equal(session.phase(),'waiting')
+    assert.deepEqual(deliveries,[])
+    if (action === 'cancel') session.cancel()
+    if (action === 'duplicate') session.stop(false)
+    reply.resolve({ state:action === 'failed' ? 'NO_SPEECH' : 'OK', text:action === 'empty' ? '  ' : 'Dobar dan' })
+    await start
+    assert.deepEqual(deliveries,action === 'valid' || action === 'duplicate' ? ['Dobar dan'] : [])
+    assert.equal(stops,1)
+    assert.equal(counts().external,0)
+  }
+})
+
+test('a time limit can preserve editable text, never an authorization to send it', async context => {
+  context.mock.timers.enable({ apis: ['setTimeout'] })
+  const opening = pendingValue<void>()
+  const reply = pendingValue<{state:'OK'; text:string}>()
+  const deliveries: unknown[] = []
+  const { session } = harness({
+    local: apple({ listen: () => { opening.resolve(); return reply.promise } }),
+    confirmed: () => assert.fail('the time limit already stopped the recognizer'),
+    close: (text,sendNow) => { deliveries.push([text,sendNow]) },
+  })
+  const start = session.begin()
+  await opening.promise
+  context.mock.timers.tick(maxSeconds * 1000)
+  session.stop(true)
+  reply.resolve({state:'OK',text:'Nedovršeno'})
+  await start
+  assert.deepEqual(deliveries,[['Nedovršeno',false]])
+})
+
+test('stopping a remote recording never uploads it, explicit transcription chooses the text destination once', async () => {
+  for (const sendNow of [true,false]) {
+    const deliveries: unknown[] = []
+    const { session, counts, bytes } = harness({
+      local: undefined, close: (text,send) => { deliveries.push([text,send]) },
+    })
+    await session.begin()
+    await session.record()
+    session.buffer(buffer())
+    session.stop(true)
+    session.stop(true)
+    assert.equal(session.phase(),'recorded')
+    assert.equal(counts().sent,0)
+    assert.deepEqual(deliveries,[])
+    await Promise.all([session.send(sendNow),session.send(!sendNow)])
+    assert.equal(counts().sent,1)
+    assert.deepEqual(deliveries,[['Pomoć pri selidbi.',sendNow]])
+    assert.ok(bytes()?.every(b => b === 0))
+  }
+})
+
 test('missing native module on a local build gives keyboard guidance without permission or capture', async () => {
   const { session, counts, texts } = harness({ local: undefined, remote: undefined })
   await session.begin()

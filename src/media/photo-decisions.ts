@@ -135,3 +135,13 @@ export async function reviewSelection(
   if (complete.some(x=>x.status==='rejected')) throw Error('INTERRUPTED')
   return state
 }
+
+/** A one-shot event from the public picker, scoped to a saved draft. Do
+ * not infer permission from a reload, a different draft or a partial save. */
+export function publicationBatch(
+  ids: readonly string[], recent?: {draftId:string;ids:readonly string[]}, draftId?:string,
+) {
+  if (!recent || !draftId || recent.draftId!==draftId || !recent.ids.length || recent.ids.length>6 ||
+    new Set(recent.ids).size!==recent.ids.length || recent.ids.some(id=>!id || !ids.includes(id))) return []
+  return ids.filter(id=>recent.ids.includes(id))
+}

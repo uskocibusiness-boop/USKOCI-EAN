@@ -105,8 +105,8 @@ function Photos({ids}:{ids:string[]}) {
   </>
 }
 
-export function Description({description,mediaIds,places,exactPlaces,handoff,agreed,checkingPlaces}: {
-  description:string|null;mediaIds:string[];places:JobPlace[];exactPlaces:ExactJobPlace[]|null;handoff?:Job['handoff'];agreed?:boolean
+export function Description({description,mediaIds,places,exactPlaces,handoff,checkingPlaces}: {
+  description:string|null;mediaIds:string[];places:JobPlace[];exactPlaces:ExactJobPlace[]|null;handoff?:Job['handoff']
   checkingPlaces?:boolean
 }) {
   const {language,t}=useLocale()
@@ -114,7 +114,7 @@ export function Description({description,mediaIds,places,exactPlaces,handoff,agr
     handoff.shippingCountries?.map(m=>isMarketCode(m)?marketName(m,language):m).join(', ')].filter(Boolean).join(' · ')
   return <>
     {!!description && <View style={{gap:7}}>
-      <T tone="action">{agreed?t('Dogovoreni posao'):t('Opis zadatka')}</T>
+      <T tone="action">{t('Opis zadatka')}</T>
       <T selectable>{description}</T>
     </View>}
     {mediaIds.length>0 && <Photos ids={mediaIds}/>}

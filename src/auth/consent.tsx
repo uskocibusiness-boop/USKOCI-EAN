@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { View } from 'react-native'
+import { StyleSheet, View } from 'react-native'
 import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
 import { useLocale } from '@/i18n'
 import type { MarketPolicy } from '@/data/models'
-import { Button, Check, Field, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Button, Check, Field, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Loading, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { availableLanguages, currentRef, localTrial, noticeProof, sameProof,
   type ConsentValue, type DocumentRef } from './document-policy'
 import { useDocumentPreview, useDocuments } from './document-service'
-import { extraPages, previewHeading, previewMarket, type DocumentKind } from './document-preview'
+import { previewHeading, previewMarket, type DocumentKind } from './document-preview'
 export type { ConsentValue } from './document-policy'
 
 export function LanguageSheet({ visible, onClose, onSelect }: {
@@ -24,22 +24,45 @@ export function LanguageSheet({ visible, onClose, onSelect }: {
   </Sheet>
 }
 
-export function PreviewLinks({market,show}:{
-  market?:MarketPolicy; show:(kind:DocumentKind)=>void
+export type EntryDocument = 'terms' | 'privacy'
+
+export function DocumentLinks({show,disabled,version}:{
+  show:(kind:EntryDocument)=>void; disabled?:boolean; version?:string
 }) {
   const {t}=useLocale()
-  const [expanded,toggle]=useState(false)
-  const preview=useDocumentPreview(market)
-  if (!previewMarket(market) || preview.isError || !preview.data) return null
-  if (!expanded) return <LinkButton testID="trial-documents" label={t('Prikažite još')}
-    onPress={()=>toggle(true)}/>
-  const pages=preview.data.pages
-  return <View>{extraPages.map(key=><Row key={key} testID={'trial-'+key}
-    label={pages[key].title} onPress={()=>show(key)}/>)}</View>
+  return <View style={s.links}>
+    <Touch quiet testID="open-terms" accessibilityRole="link" disabled={disabled}
+      style={s.document} onPress={()=>show('terms')}>
+      <T tone="small" ink={color.green} style={s.underlined}>{t('Uslovi korišćenja')}{version ? ' · '+version : ''}</T>
+    </Touch>
+    <Touch quiet testID="open-privacy" accessibilityRole="link" disabled={disabled}
+      style={s.document} onPress={()=>show('privacy')}>
+      <T tone="small" ink={color.green} style={s.underlined}>{t('Politika privatnosti')}</T>
+    </Touch>
+  </View>
 }
 
-export function Document({ kind, market, onClose, history }: {
+// Keep the same heading hierarchy and label/value pairs when an approved
+// edition replaces the preview. Render plain selectable text, never HTML.
+function DocumentBody({paragraphs}:{paragraphs:string[]}) {
+  return <View style={s.reading}>{paragraphs.map((text,i)=>{
+    if (previewHeading(text)) return <T tone="card" key={i} accessibilityRole="header"
+      style={[s.heading,i===0 && {marginTop:0}]}>{text}</T>
+    const row=text.split('\n')
+    if (row.length===2 && paragraphs[i+1]?.includes('\n') && !paragraphs[i-1]?.includes('\n')) {
+      return <T selectable key={i} tone="label" ink={color.green} accessibilityRole="header">{row.join(' · ')}</T>
+    }
+    if (row.length===2 && row[0] && row[1] && row[0].length<=155) return <View key={i} style={s.dataRow}>
+      <T tone="action" selectable>{row[0]}</T>
+      <T tone="detail" selectable style={s.readingText}>{row[1]}</T>
+    </View>
+    return <T key={i} selectable style={s.readingText}>{text}</T>
+  })}</View>
+}
+
+export function Document({ kind, market, onClose, history, loadingMarket, retryMarket }: {
   kind: DocumentKind | null; market?: MarketPolicy; onClose: () => void; history?: DocumentRef
+  loadingMarket?:boolean; retryMarket?:()=>void
 }) {
   const {t,language} = useLocale()
   const terms = kind === 'terms'
@@ -54,12 +77,10 @@ export function Document({ kind, market, onClose, history }: {
   return <Sheet visible={!!kind} onClose={close} testID={kind?'document-'+kind:undefined}
     title={page?.title ?? (terms?t('Uslovi korišćenja'):t('Politika privatnosti'))}
     footer={<Button label={t('Zatvorite')} variant="secondary" onPress={close} />}>
-    {!history && previewMarket(market) ? preview.isPending && !preview.isPaused ? <Loading/> :
+    {loadingMarket ? <Loading/> : !history && previewMarket(market) ? preview.isPending && !preview.isPaused ? <Loading/> :
       page && preview.data ? <>
-        <T tone="label" ink={color.amber}>{'NACRT ZA PROBU · '+preview.data.edition}</T>
-        {page.paragraphs.map((text,i)=>previewHeading(text)?
-          <T tone="card" key={i} accessibilityRole="header" style={{marginTop:8}}>{text}</T> :
-          <T key={i} selectable>{text}</T>)}
+        <T tone="small" ink={color.amber}>{preview.data.label} · {languageNames[preview.data.language]}</T>
+        <DocumentBody paragraphs={page.paragraphs}/>
       </> : <>
         <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>
         <LinkButton label={t('Pokušajte ponovo')} onPress={()=>void preview.refetch()}/>
@@ -82,10 +103,11 @@ export function Document({ kind, market, onClose, history }: {
     </> : ref && docs.isPending && !docs.isPaused ? <Loading /> :
       ref && docs.data && !docs.isError ? <>
         <T tone="label" ink={color.green}>{marketName(ref.market,language)} · {languageNames[ref.language]} · {version}</T>
-        <T selectable>{terms ? docs.data.terms : docs.data.privacy}</T>
+        <DocumentBody paragraphs={(terms ? docs.data.terms : docs.data.privacy).split(/\r?\n\r?\n/)} />
       </> : <>
         <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')} />
         {ref && <LinkButton label={t('Pokušajte ponovo')} onPress={() => void docs.refetch()} />}
+        {!ref && retryMarket && <LinkButton label={t('Pokušajte ponovo')} onPress={retryMarket} />}
       </>}
   </Sheet>
 }
@@ -97,7 +119,7 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
   locked?: boolean
 }) {
   const { t, language, setLanguage } = useLocale()
-  const [doc, show] = useState<DocumentKind | null>(null)
+  const [doc, show] = useState<EntryDocument | null>(null)
   const [picker, pick] = useState<'language' | 'market' | null>(null)
   const selected = markets.find(it => it.id === value.market)
   const ref = identityOnly ? undefined : currentRef(selected,language)
@@ -105,21 +127,27 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
   const proof = docs.isError ? undefined : noticeProof(ref,docs.data)
   const trial = localTrial(selected)
   const preview=useDocumentPreview(identityOnly?undefined:selected)
-  const ready = trial || sameProof(value.proof,proof)
+  const ready = trial ? !previewMarket(selected) || (!!preview.data && !preview.isError) : sameProof(value.proof,proof)
   const selectLanguage = (next: Language) => {
     if (locked || next === language) return
-    if (!trial) onChange({ ...value,agreed:false,proof:undefined })
+    onChange({ ...value,agreed:false,proof:undefined })
     setLanguage(next)
   }
   if (identityOnly) return <>
     <Field label={t('Ime za prikaz')} value={value.name} testID="display-name" maxLength={60} autoComplete="nickname"
       hint={t('Ovako vas vide drugi korisnici.')} editable={!fixed && !locked}
       onChangeText={name => onChange({ ...value, name })} />
-    <View>
-      <Row icon={GlobeHemisphereEastIcon} label={t('Zemlja naloga')}
-        detail={marketName(value.market, language)} onPress={fixed || locked ? undefined : () => pick('market')} />
-      <Row icon={TranslateIcon} label={t('Jezik aplikacije')} detail={languageNames[language]}
-        onPress={locked ? undefined : () => pick('language')} />
+    <View style={s.locale}>
+      <Touch quiet style={s.option} disabled={fixed || locked}
+        accessibilityLabel={t('Zemlja naloga') + ', ' + marketName(value.market,language)} onPress={() => pick('market')}>
+        <GlobeHemisphereEastIcon size={19} color={color.secondary}/>
+        <T tone="detail" muted>{marketName(value.market,language)}</T>
+      </Touch>
+      <Touch quiet style={s.option} disabled={locked}
+        accessibilityLabel={t('Jezik aplikacije') + ', ' + languageNames[language]} onPress={() => pick('language')}>
+        <TranslateIcon size={19} color={color.secondary}/>
+        <T tone="detail" muted>{languageNames[language]}</T>
+      </Touch>
     </View>
     <LanguageSheet visible={picker === 'language'} onClose={() => pick(null)} onSelect={selectLanguage} />
     <Sheet title={t('Zemlja naloga')} visible={picker === 'market'} onClose={() => pick(null)}>
@@ -131,11 +159,14 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
         }} />)}</View>
     </Sheet>
   </>
-  return <View style={{ gap: 3 }}>
+  return <View>
     {!selected && <Notice kind="warning" text={t('Izaberite dostupnu zemlju naloga.')} />}
-    {previewMarket(selected) && <View testID="trial-notice" style={{paddingVertical:7}}>
-      {preview.data && !preview.isError ? <T tone="detail" muted>{preview.data.notice}</T> :
-        <T tone="detail" muted>{t('Koristite izmišljene podatke i probne adrese e-pošte. Ovde nema pravih poslova ni isplata.')}</T>}
+    {previewMarket(selected) && <View testID="trial-notice" style={{paddingVertical:4}}>
+      {preview.data && !preview.isError ? <T tone="small" muted>{preview.data.notice}</T> :
+        preview.isPending && !preview.isPaused ? <Loading/> : <>
+          <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>
+          <LinkButton label={t('Pokušajte ponovo')} onPress={()=>void preview.refetch()}/>
+        </>}
     </View>}
     {selected && !trial && (ref && docs.isPending && !docs.isPaused ? <Loading /> :
       proof && docs.data ? <View key={[proof.market,proof.language,proof.termsVersion,proof.privacyVersion,
@@ -161,12 +192,19 @@ export function Consent({ value, onChange, markets, fixed, identityOnly = false,
     <Check label={t('Prihvatam uslove korišćenja.')} testID="confirm-terms" checked={ready && value.agreed}
       disabled={locked || !ready}
       onChange={agreed => onChange({ ...value, agreed })} />
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 22 }}>
-      <LinkButton testID="open-terms" textStyle={{ fontSize: 14 }} label={proof ? t('Uslovi korišćenja') + ' · ' + proof.termsVersion :
-        t('Uslovi korišćenja')} onPress={() => show('terms')} />
-      <LinkButton testID="open-privacy" textStyle={{ fontSize: 14 }} label={t('Politika privatnosti')} onPress={() => show('privacy')} />
-    </View>
-    {previewMarket(selected) && <PreviewLinks market={selected} show={show}/>}
+    <DocumentLinks show={show} disabled={locked} version={proof?.termsVersion}/>
     <Document kind={doc} onClose={() => show(null)} market={selected} />
   </View>
 }
+
+const s = StyleSheet.create({
+  reading:{ gap:14,paddingBottom:12 },
+  readingText:{ lineHeight:25 },
+  heading:{ marginTop:12 },
+  dataRow:{ gap:4,paddingTop:11,borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:color.line },
+  links:{ flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'center',columnGap:14 },
+  document:{ minHeight:44,justifyContent:'center',maxWidth:'100%',paddingHorizontal:3 },
+  underlined:{ textAlign:'center',textDecorationLine:'underline' },
+  locale:{ flexDirection:'row',flexWrap:'wrap',columnGap:22,alignItems:'center' },
+  option:{ minHeight:44,alignItems:'center',flexDirection:'row',gap:6 },
+})

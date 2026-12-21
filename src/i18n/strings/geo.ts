@@ -136,6 +136,15 @@ export const geo = {
     sq: 'Konfirmoni dhe vazhdoni',
     en: 'Confirm and continue',
   },
+  'Izbor nije sačuvan na uređaju. Završite rutu pre izlaska.': {
+    'sr-Cyrl': 'Избор није сачуван на уређају. Завршите руту пре изласка.',
+    bs: 'Izbor nije sačuvan na uređaju. Završite rutu prije izlaska.',
+    hr: 'Odabir nije spremljen na uređaju. Dovršite rutu prije izlaska.',
+    sl: 'Izbira ni shranjena v napravi. Pred izhodom dokončajte pot.',
+    mk: 'Изборот не е зачуван на уредот. Завршете ја рутата пред да излезете.',
+    sq: 'Zgjedhja nuk u ruajt në pajisje. Përfundoni itinerarin para se të dilni.',
+    en: 'Your selection wasn’t saved on this device. Complete the route before leaving.',
+  },
   'Izaberite sva mesta da biste sačuvali rutu.': {
     'sr-Cyrl': 'Изаберите сва места да бисте сачували руту.',
     bs: 'Izaberite sva mjesta da biste sačuvali rutu.',

@@ -1,11 +1,12 @@
 import type { Draft } from './models.ts'
 import type { MapPoint } from '../map/types.ts'
-import { anchorFor } from '../places/anchor.ts'
+import { namedAnchor, settlementFor } from './pick-area.ts'
 
 /** This is only a fallback viewport, never a confirmed address. */
 export function suggestedCity(label:string) {
-  const last = label.split(',').at(-1)?.trim() ?? ''
-  return last && anchorFor(last,'RS') ? last : ''
+  const parts=label.split(',').map(s=>s.trim())
+  if (parts.length!==2 || !parts[0] || !parts[1] || namedAnchor(parts[0],'RS') || settlementFor(parts[0],'RS')) return ''
+  return namedAnchor(parts[1],'RS') ? parts[1] : ''
 }
 
 /** Keep only the last search or settled gesture. Older responses cannot

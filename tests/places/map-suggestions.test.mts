@@ -29,6 +29,10 @@ test('an unlisted landmark may center its city without pretending to know the bu
   assert.equal(suggestedCity('SPENS, Novi Sad'),'Novi Sad')
   assert.equal(suggestedCity('Novi'),'')
   assert.equal(suggestedCity('Ulica Primer 12'),'')
+  assert.equal(suggestedCity('Beograd, Novi Sad'),'')
+  assert.equal(suggestedCity('Futog, Beograd'),'')
+  assert.equal(suggestedCity('Vračar, Novi Sad'),'')
+  assert.equal(suggestedCity('Novi Sad, Zemun, Beograd'),'')
 })
 
 test('only absent legacy deadlines are optional and the exact expiry instant is excluded', () => {

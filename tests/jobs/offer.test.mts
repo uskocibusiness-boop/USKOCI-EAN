@@ -45,7 +45,12 @@ test('a hidden, occupied, conflicting or already applied job has no second appli
     assert.notEqual(applyStatus({...job,...override}),'available')
     assert.equal(applicationBody({...job,...override},'PRIVATE',1,'','','sr-Latn'),undefined)
   }
-  const candidate={mine:false,state:'PENDING',worker:{name:'Vesna'},selectionAmount:100} as Application
+  const candidate:Application={
+    id:'application',version:1,taskId:job.id,taskVersion:job.version,mine:false,state:'PENDING',capacity:'PRIVATE',
+    worker:{id:'worker',name:'Vesna',avatarId:null,reviews:0,rating:null},task:{...job,mine:true},blocked:false,
+    selectionAmount:100,amount:100,minimum:100,currency:job.currency,basis:'TOTAL',covers:1,note:null,
+    appliedAt:'2026-12-21T10:00:00Z',updatedAt:'2026-12-21T10:00:00Z',agreementId:null,agreementState:null,
+  }
   assert.deepEqual(offerActions(candidate),['select','decline'])
   assert.deepEqual(offerActions({...candidate,blocked:true}),['decline'])
   assert.deepEqual(offerActions({...candidate,selectionAmount:null}),['decline'])

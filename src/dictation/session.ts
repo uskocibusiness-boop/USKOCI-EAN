@@ -7,7 +7,7 @@ const locales: Record<Language,string> = {
 }
 
 type NativeResult = { state: 'AVAILABLE'|'UNAVAILABLE'|'DENIED'|'SPEECH_DENIED'|'NO_SPEECH'|'CANCELLED'|'OK'; text?: string }
-type SpeechEvents = { onPreview: { id: string; text: string }; onLevel: { id: string; level: number } }
+type SpeechEvents = { onReady: { id: string }; onPreview: { id: string; text: string }; onLevel: { id: string; level: number } }
 export interface LocalSpeech {
   addListener?<K extends keyof SpeechEvents>(event: K, listener: (data: SpeechEvents[K]) => void): { remove(): void }
   available(id: string, tag: string): Promise<NativeResult>
@@ -21,7 +21,7 @@ type Remote = {
   transcribe(id: string, lang: Language, bytes: Uint8Array<ArrayBuffer>, hz: Rate, signal: AbortSignal): Promise<string>
 }
 export type Frame = { data: ArrayBuffer; channels: number; sampleRate: number }
-export type Phase = 'checking'|'speechPermission'|'permission'|'device'|'waiting'|'consent'|'starting'|'capture'|
+export type Phase = 'checking'|'speechPermission'|'permission'|'device'|'confirmed'|'waiting'|'consent'|'starting'|'capture'|
   'recorded'|'sending'|'speechDenied'|'denied'|'unavailable'|'incomplete'
 type Ports = {
   id: string
@@ -33,7 +33,10 @@ type Ports = {
   start(): Promise<void>
   stop(): void
   render(phase: Phase): void
-  close(transcript?: string): void
+  // Native recognition can finish on a pause before the finger is lifted.
+  // Without this preview hook, the caller only receives an editable draft.
+  confirmed?(text: string): void
+  close(transcript?: string, sendNow?: boolean): void
 }
 
 /** One microphone owner. A session may be cancelled before any awaited
@@ -49,6 +52,8 @@ export function dictationSession(ports: Ports) {
   let listening = false
   let stream = false
   let started = false
+  let finalText: string | undefined
+  let submit = false
   let timer: ReturnType<typeof setTimeout> | undefined
 
   function render(next: Phase) {
@@ -72,7 +77,8 @@ export function dictationSession(ports: Ports) {
     stopStream()
     erase()
     if (listening || phase === 'checking' || phase === 'speechPermission') void local?.cancel(id).catch(() => {})
-    ports.close(transcript)
+    finalText = undefined
+    ports.close(transcript, !!transcript && submit)
   }
   async function foreground() {
     if (signal.aborted) return false
@@ -124,8 +130,12 @@ export function dictationSession(ports: Ports) {
     if (interrupted(result)) return
     if (result?.state === 'UNAVAILABLE') return fallback()
     const text = result?.state === 'OK' && cleanTranscript(result.text)
-    if (text) close(text)
-    else render('incomplete')
+    if (!text) return render('incomplete')
+    if (ports.confirmed && phase === 'device') {
+      finalText = text
+      render('confirmed')
+      ports.confirmed(text)
+    } else close(text)
   }
   async function record() {
     if (phase !== 'consent' || !remote || signal.aborted) return
@@ -159,9 +169,15 @@ export function dictationSession(ports: Ports) {
     size += length
     if (size === pcm.length && phase === 'capture') stop()
   }
-  function stop() {
+  // The time limit only stops capture. Only a deliberate release/second tap
+  // may submit a local result. A remote clip always needs its own confirmation.
+  function stop(sendNow = false) {
     if (signal.aborted) return
-    if (phase === 'device') {
+    if (phase === 'confirmed') {
+      submit = sendNow
+      close(finalText)
+    } else if (phase === 'device') {
+      submit = sendNow
       clearTimeout(timer)
       render('waiting')
       void local?.stop(id).catch(() => close())
@@ -173,8 +189,9 @@ export function dictationSession(ports: Ports) {
       } else render('recorded')
     }
   }
-  async function send() {
+  async function send(sendNow = false) {
     if (signal.aborted || phase !== 'recorded' || !pcm || !hz || !remote) return
+    submit = sendNow
     render('sending')
     let text: string | undefined
     try {

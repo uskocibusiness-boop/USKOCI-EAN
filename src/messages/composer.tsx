@@ -17,20 +17,37 @@ import { replyPayload, type Reply } from './reply'
 
 type Attachment = Exclude<Outgoing,{kind:'TEXT'}>
 
-export function Composer({ id,sent,input,ready,reply,partner,clearReply }: {
+type ComposerProps = {
   id:string; sent:(position:number)=>void; input:RefObject<ComponentRef<typeof TextInput>|null>; ready:(value:boolean)=>void
   reply?:Reply; partner:string|null; clearReply:()=>void
+}
+
+function useDraft() {
+  const [text,change]=useState('')
+  const [file,attach]=useState<Attachment>()
+  const command=useCommand()
+  return {text,change,file,attach,command}
+}
+
+// Keep only the draft and its original request ID through a failed refresh.
+// Unmount the controls so capture, playback and any delayed send stop.
+export function Composer({paused,...props}:ComposerProps & {paused:boolean}) {
+  const draft=useDraft()
+  return paused ? null : <ActiveComposer {...props} draft={draft}/>
+}
+
+function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft }:ComposerProps & {
+  draft:ReturnType<typeof useDraft>
 }) {
   const { t,language }=useLocale()
   const {account}=useAccount()
   const visit=useVisit()
-  const [text,change]=useState('')
-  const [file,attach]=useState<Attachment>()
+  const {text,change,file,attach,command}=draft
   const [recording,voice]=useState(false)
   const [choosing,upload]=useState(false)
   const guard=useRef(false)
   const revision=useRef(0)
-  const {run,pending,error,clear}=useCommand()
+  const {run,pending,error,clear}=command
   const cache=useQueryClient()
   const canSend=!!text.trim() || !!file
   const disabled=pending || choosing || recording

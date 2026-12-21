@@ -15,6 +15,7 @@ import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { Access } from '@/auth/access'
 import { AccountGate } from '@/auth/account'
+import { forgetAccountInterviews } from '@/interview/journal'
 import { useMailLanguage } from '@/auth/use-mail-language'
 import { initialLanguage, LocaleProvider, useT } from '@/i18n'
 import type { Language } from '@/region'
@@ -52,7 +53,10 @@ function Application() {
   useEffect(() => {
     if (!configured) return
     const api = backend()
+    let previous:string|undefined
     const auth = api.auth.onAuthStateChange((_event, fresh) => {
+      if (previous && previous !== fresh?.user.id) void forgetAccountInterviews(previous).catch(()=>{})
+      previous = fresh?.user.id
       setSession(fresh)
     })
     function update(state: string) {

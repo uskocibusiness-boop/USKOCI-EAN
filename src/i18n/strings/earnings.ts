@@ -41,9 +41,14 @@ export const earnings = {
     'sr-Cyrl': 'Моја зарада', bs: 'Moja zarada', hr: 'Moja zarada', sl: 'Moj zaslužek', mk: 'Моја заработка',
     sq: 'Fitimet e mia', en: 'My earnings',
   },
-  'Ugovoreni iznosi': {
-    'sr-Cyrl': 'Уговорени износи', bs: 'Dogovoreni iznosi', hr: 'Dogovoreni iznosi', sl: 'Dogovorjeni zneski',
-    mk: 'Договорени износи', sq: 'Shumat e rëna dakord', en: 'Agreed amounts',
+  'Predloženi iznosi': {
+    'sr-Cyrl': 'Предложени износи',
+    bs: 'Predloženi iznosi',
+    hr: 'Predloženi iznosi',
+    sl: 'Predlagani zneski',
+    mk: 'Предложени износи',
+    sq: 'Shumat e propozuara',
+    en: 'Proposed amounts',
   },
   'Vidljivo samo vama': {
     'sr-Cyrl': 'Видљиво само вама', bs: 'Vidljivo samo vama', hr: 'Vidljivo samo vama', sl: 'Vidno samo vam',

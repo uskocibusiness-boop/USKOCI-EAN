@@ -241,7 +241,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
         || job.controller.signal.aborted || AppState.currentState !== 'active') return
       job.phase = 'starting'
       await setAudioModeAsync({
-        allowsRecording: true, allowsBackgroundRecording: false,
+        allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: false,
         shouldPlayInBackground: false, interruptionMode: 'doNotMix',
       })
       if (job.controller.signal.aborted) return

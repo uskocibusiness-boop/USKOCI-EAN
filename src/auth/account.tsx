@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useLocale } from '@/i18n'
 import { signOut } from '@/data/client'
+import { forgetAccountInterviews } from '@/interview/journal'
 import { explain } from '@/data/errors'
 import type { Account, ActiveAccount } from '@/data/models'
 import { commit, Failure } from '@/data/rpc'
@@ -138,6 +139,12 @@ export function AccountGate({ session, children }: {
   const [problem, setProblem] = useState<string>()
   const a = result.data
   const lang = a?.profile?.language
+  const status = a?.profile?.status
+  useEffect(() => {
+    if (a?.userId === session.user.id && (status === 'CLOSING' || status === 'REMOVED')) {
+      void forgetAccountInterviews(a.userId).catch(()=>{})
+    }
+  }, [a?.userId, session.user.id, status])
   useEffect(() => {
     const refresh = () => { void cache.invalidateQueries({ queryKey:['account.self'] },{cancelRefetch:false}) }
     const app = AppState.addEventListener('change',status => { if (status === 'active') refresh() })

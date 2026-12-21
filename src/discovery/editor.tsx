@@ -63,7 +63,9 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   const { account } = useAccount()
   const cache = useSavedSearches(account.userId)
   const [draft, change] = useState<Filters>(initial)
-  const [open, show] = useState<Section | null>(null)
+  const [open, setOpen] = useState<Section | null>(null)
+  const [typingPlace, setTypingPlace] = useState(false)
+  const show = (next:Section|null) => { setTypingPlace(false); setOpen(next) }
   const [focus, move] = useState(false)
   const [point, locate] = useState<MapPoint>()
   const active = useRef(visible)
@@ -72,7 +74,8 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     if (!visible) {
       locate(undefined)
       change(defaults)
-      show(null)
+      setTypingPlace(false)
+      setOpen(null)
     }
     return () => { active.current = false }
   }, [visible])
@@ -84,7 +87,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   const badRadius = radius !== undefined && !validRadius(radius)
   const badPrice = !validMinimum(draft)
   const missingArea = !remote && draft.order === 'NEAR' && !draft.area
-  const invalid = badRadius || badPrice || missingArea
+  const invalid = badRadius || badPrice || missingArea || (open==='area' && typingPlace)
   const unchanged = !invalid && !focus && !point && sameSearch(initial, draft)
   const saved = !invalid && cache.saved?.some(item => sameSaved(item, draft))
   const update = (next: Filters, center?: boolean) => {
@@ -127,15 +130,15 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
         style={!compact ? s.apply : undefined} disabled={invalid} loading={unchanged && refreshing}
         testID="filters-apply" />
     </View>}>
-    <Field label={t('Šta tražite?')} value={draft.query} onChangeText={query => change({ ...draft, query })}
+    {open!=='area' && <Field label={t('Šta tražite?')} value={draft.query} onChangeText={query => change({ ...draft, query })}
       placeholder={t('Naziv ili opis zadatka')} autoCorrect={false} maxLength={120} testID="filter-query"
-      suffix={<MagnifyingGlassIcon style={{ marginRight: 14 }} size={22} color={color.secondary} />} />
+      suffix={<MagnifyingGlassIcon style={{ marginRight: 14 }} size={22} color={color.secondary} />} />}
     <View>
       {!remote && <>
         {section('area', t('Mesto'), draft.market && !draft.area ? marketName(draft.market, language) :
           areaLabel(draft.area, language, t))}
-        {missingArea && <Notice kind="info" text={t('Prvo izaberite mesto.')} />}
-        {open === 'area' && <AreaEditor filters={draft} update={update} remotePoint={position => { if (active.current) locate(position) }} />}
+        {missingArea && open!=='area' && <Notice kind="info" text={t('Prvo izaberite mesto.')} />}
+        {open === 'area' && <AreaEditor filters={draft} update={update} typing={setTypingPlace} remotePoint={position => { if (active.current) locate(position) }} />}
         {open !== 'area' && badRadius && <Notice text={t('Unesite broj od 1 do 500.')} />}
         <Rule />
       </>}

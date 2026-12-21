@@ -1,6 +1,9 @@
 // USKOČI R53 canvas geometry as a pure frame model. Every function is a worklet so the
 // UI thread evaluates each frame; React renders the static layer tree once.
 export const INTRO_DURATION = 4030;
+// Keep the R53 entrance and arrival times. Crossfade only when the measured
+// and animated logos coincide, otherwise two moving outlines are visible.
+export const INTRO_COVER_END = INTRO_DURATION + 145;
 export const INTRO_ATLAS = {
   joined: [77,271,615,408], o:[1349,208,390,427], ci:[1757,91,339,548],
   k:[1042,211,324,420], s:[708,207,315,429], i:[2118,217,139,414],
@@ -31,9 +34,37 @@ const smooth = (x:number) => { 'worklet'; const c=clamp(x); return c*c*(3-2*c); 
 const out = (x:number) => { 'worklet'; return 1-Math.pow(1-clamp(x),3); };
 const mix = (a:number,b:number,t:number) => { 'worklet'; return a+(b-a)*t; };
 const prog = (t:number,a:number,b:number) => { 'worklet'; return clamp((t-a)/(b-a)); };
+export function introCoverOpacity(time: number) {
+  'worklet';
+  return 1 - smooth(prog(time, INTRO_DURATION, INTRO_COVER_END));
+}
+// The original squeeze held the green head flat from 1970 to 2020 ms.
+// Ease directly through its minimum, keeping the same pivot and depth.
+export function winkScale(time: number) {
+  'worklet';
+  const amount = time < 2000 ? smooth(prog(time,1880,2000)) : 1 - smooth(prog(time,2000,2180));
+  return 1 - .75 * amount;
+}
+// Independent scalar clocks let Reanimated skip all unchanged mappers.
+// During the wink only the head changes. Once the full logo is visible
+// the eleven layers stay still while a single parent moves to the header.
+export function artworkTime(time: number) {
+  'worklet';
+  if (time > 1800 && time < 2490) return 1800;
+  if (time >= 3030) return 3030;
+  if (time >= 2990) return 2990;
+  return Math.max(0,time);
+}
+export function placementTime(time: number) {
+  'worklet';
+  if (time <= 2350) return 2350;
+  if (time >= 2950 && time <= 3120) return 2950;
+  return Math.min(4020,time);
+}
 export type IntroLayer = {tx:number; ty:number; sx:number; sy:number; opacity:number};
 export type IntroRect = {left:number;top:number;width:number};
-export type IntroFrameModel = {scale:number;x:number;y:number;joined:number;smile:number;layers:Record<IntroName,IntroLayer>;done:boolean};
+export type IntroArtwork = {joined:number;smile:number;layers:Record<IntroName,IntroLayer>};
+export type IntroFrameModel = IntroArtwork & {scale:number;x:number;y:number;done:boolean};
 /** Scale of the logo-mark phase; the layer tree is laid out at this scale so most frames draw 1:1. */
 export function introMarkScale(W:number) { 'worklet'; return Math.min(250,W*.65)/597; }
 /** Visible arc length of one joined stroke for reveal progress p (original circle parameter). */
@@ -42,19 +73,23 @@ export function introJoinedDash(p:number, arc:readonly number[]) {
   const f=clamp(p)*ARC_STEPS,i=Math.min(ARC_STEPS-1,Math.floor(f));
   return arc[i]+(arc[i+1]-arc[i])*(f-i);
 }
-export function introFrame(time:number,W:number,H:number,end:IntroRect):IntroFrameModel {
+export function introPlacement(t:number,W:number,H:number,end:IntroRect) {
   'worklet';
-  const t = Math.max(0,Math.min(INTRO_DURATION,time));
   const sMark=introMarkScale(W),sFull=Math.min(W*.80,350)/2322,sEnd=end.width/2322;
   const centerY=H*.46,a=out(prog(t,2350,2950)),up=smooth(prog(t,3120,4020));
   const scale=mix(mix(sMark,sFull,a),sEnd,up),x=mix(mix(W/2-383.5*sMark,W/2-1161*sFull,a),end.left,up),y=mix(mix(centerY-360*sMark,centerY-360*sFull,a),end.top,up);
+  return {scale,x,y};
+}
+export function introArtwork(t:number,W:number):IntroArtwork {
+  'worklet';
+  const sMark=introMarkScale(W);
   const hidden={tx:0,ty:0,sx:1,sy:1,opacity:0};
   const layers:Record<IntroName,IntroLayer>={full:hidden,joined:hidden,'green-head':hidden,'orange-head':hidden,pin:hidden,smile:hidden,s:hidden,k:hidden,o:hidden,ci:hidden,i:hidden};
   const joined=smooth(prog(t,460,1150)),smile=smooth(prog(t,1450,1800));
   if(t>=3030) layers.full={tx:0,ty:0,sx:1,sy:1,opacity:1};
   else {
     if(joined>0)layers.joined={tx:0,ty:0,sx:1,sy:1,opacity:1};
-    const approach=out(prog(t,50,460)),gap=(W/2+65)/sMark*(1-approach),blink=1-.75*(smooth(prog(t,1880,1970))*(1-smooth(prog(t,2020,2180))));
+    const approach=out(prog(t,50,460)),gap=(W/2+65)/sMark*(1-approach),blink=winkScale(t);
     const headAlpha=smooth(prog(t,35,250));
     layers['green-head']={tx:-gap,ty:0,sx:1,sy:blink,opacity:headAlpha};
     layers['orange-head']={tx:gap,ty:0,sx:1,sy:1,opacity:headAlpha};
@@ -64,5 +99,10 @@ export function introFrame(time:number,W:number,H:number,end:IntroRect):IntroFra
     const letters=['s','k','o','ci','i'] as const;
     for(let i=0;i<letters.length;i++){const p=out(prog(t,2490+i*65,2730+i*65));if(p>0)layers[letters[i]]={tx:8*(1-p),ty:0,sx:1,sy:1,opacity:p};}
   }
-  return {scale,x,y,joined,smile,layers,done:t>=INTRO_DURATION};
+  return {joined,smile,layers};
+}
+export function introFrame(time:number,W:number,H:number,end:IntroRect):IntroFrameModel {
+  'worklet';
+  const t = Math.max(0,Math.min(INTRO_DURATION,time));
+  return {...introPlacement(t,W,H,end),...introArtwork(t,W),done:t>=INTRO_DURATION};
 }

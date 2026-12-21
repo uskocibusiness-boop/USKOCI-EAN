@@ -1,0 +1,181 @@
+import type { InterviewFocus, PendingTurn, Role } from './models.ts'
+import type { PendingRoute } from './route-memory.ts'
+
+export type Mutation = 'drafts.points' | 'drafts.photos' | 'work.accept' | 'tasks.publish' | 'drafts.remove'
+export type Journal =
+  | { kind:'interview'; packet:PendingTurn; watchOnly?:boolean }
+  | { kind:'change'; draftId:string; requestId:string; op:Mutation; body:Record<string,unknown> }
+export type Fields = { text:string; focus?:InterviewFocus; chatMediaIds?:string[] }
+export type Input = Fields & { version:number; fromServer:boolean }
+type Entry = { operation?:Journal; input?:Input; route?:PendingRoute; at:number }
+type Store = {
+  getItem(key:string):Promise<string|null>
+  setItem(key:string,value:string):Promise<void>
+  removeItem(key:string):Promise<void>
+}
+type Account = { deleted:Set<string>; sending:Set<string> }
+type Index = { id:string; at:number }[]
+const validId = (id:string) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id) && id !== 'last' && id !== 'index'
+const idOf = (op:Journal) => op.kind === 'interview' ? op.packet.draftId : op.draftId
+const requestOf = (op:Journal) => op.kind === 'interview' ? op.packet.requestId : op.requestId
+
+// SecureStore serializes individual values. Compare + replace is one operation
+// here too, even when /nova and a second screen both have this draft open.
+export function createEntries(store:Store, now = Date.now) {
+  const accounts = new Map<string,Account>()
+  let tail = Promise.resolve()
+  function queue<T>(work:()=>Promise<T>) {
+    const next = tail.then(work)
+    tail = next.then(()=>{},()=>{})
+    return next
+  }
+  const expired = (at:number) => !Number.isFinite(at) || now()-at >= 24 * 3600_000
+
+  function scope(userId:string, role:Role) {
+    const account = accounts.get(userId) ?? { deleted:new Set<string>(), sending:new Set<string>() }
+    accounts.set(userId,account)
+    const prefix = 'draft.' + userId + '.' + role + '.'
+    const valid = (id?:string) => accounts.get(userId) === account &&
+      (!id || (validId(id) && !account.deleted.has(id)))
+    const index = async ():Promise<Index> => {
+      const raw = await store.getItem(prefix+'index')
+      const list:Index = raw ? JSON.parse(raw) : []
+      if (!Array.isArray(list) || list.some(item=>!validId(item.id))) throw Error('INTERVIEW_STORAGE')
+      return list
+    }
+    async function read(id:string) {
+      const raw = await store.getItem(prefix+id)
+      if (!raw) return
+      const entry:Entry = JSON.parse(raw)
+      const op = entry.operation
+      if (op && (idOf(op) !== id || !validId(requestOf(op)) ||
+        (op.kind === 'interview' ? op.packet.role !== role || typeof op.packet.text !== 'string' :
+          op.kind !== 'change' || (op.body.id ?? op.body.draftId) !== id))) throw Error('INTERVIEW_STORAGE')
+      if (entry.input && (typeof entry.input.text !== 'string' || !Number.isInteger(entry.input.version)))
+        throw Error('INTERVIEW_STORAGE')
+      if (!op && !entry.input && !entry.route) throw Error('INTERVIEW_STORAGE')
+      return entry
+    }
+    async function unpin(id:string) {
+      if (await store.getItem(prefix+'last') === id) await store.removeItem(prefix+'last')
+    }
+    async function drop(id:string) {
+      await store.removeItem(prefix+id)
+      await unpin(id)
+      const list = await index()
+      if (list.some(item=>item.id===id)) await store.setItem(prefix+'index',JSON.stringify(list.filter(item=>item.id!==id)))
+    }
+    async function put(id:string, data:Omit<Entry,'at'>, pin=true, at=now()) {
+      if (data.route && !(data.route.until>now())) delete data.route
+      if (!data.operation && !data.input && !data.route) return drop(id)
+      const list = (await index()).filter(item=>item.id!==id)
+      // Index first so even an interrupted write remains discoverable on sign-out.
+      await store.setItem(prefix+'index',JSON.stringify([...list,{id,at}]))
+      if (!data.operation && !data.input) await unpin(id)
+      else if (pin && await store.getItem(prefix+'last') !== id) await store.setItem(prefix+'last',id)
+      await store.setItem(prefix+id,JSON.stringify({...data,at}))
+    }
+    return {
+      valid,
+      claim(op:Journal) {
+        const request = requestOf(op)
+        if (!valid(idOf(op)) || account.sending.has(request)) return
+        account.sending.add(request)
+        return () => { account.sending.delete(request) }
+      },
+      load: (named?:string) => queue(async () => {
+        if (!valid(named)) throw Error('INTERVIEW_DRAFT')
+        const last = await store.getItem(prefix+'last')
+        const id = named || last
+        const list = await index()
+        for (const item of list) if (expired(item.at) && item.id !== id) await drop(item.id)
+        if (!id) return
+        if (!valid(id)) throw Error('INTERVIEW_DRAFT')
+        const entry = await read(id)
+        if (!entry || expired(entry.at)) {
+          if (entry || last===id) await drop(id)
+          return
+        }
+        // Older versions indexed only the most recent receipt. Track it
+        // before a subsequent draft can replace or detach that pointer.
+        if (!list.some(item=>item.id===id)) {
+          const live = list.filter(item=>!expired(item.at))
+          await store.setItem(prefix+'index',JSON.stringify([...live,{id,at:entry.at}]))
+        }
+        // An unfinished map is not a pending mutation or a new conversation.
+        if (entry.operation || entry.input) {
+          const {route:_,...receipt}=entry
+          return {id,...receipt}
+        }
+      }),
+      route: (id:string) => queue(async () => {
+        if (role!=='NEED' || !valid(id)) return
+        const entry=await read(id)
+        if (!valid(id) || !entry?.route) return
+        if (entry.route.until>now() && !expired(entry.at)) return entry.route
+        await put(id,{operation:entry.operation,input:entry.input},false,entry.at)
+      }),
+      saveRoute: (id:string,version:number,route?:PendingRoute) => queue(async () => {
+        if (role!=='NEED' || !valid(id) || (route && (route.id!==id || route.version!==version))) return false
+        const entry=await read(id)
+        if (!valid(id) || (entry?.route && entry.route.version>version) ||
+            (entry?.input && entry.input.version>version)) return false
+        // A local pin must never renew the lifetime of an older receipt.
+        if (entry?.route || route) await put(id,{operation:entry?.operation,input:entry?.input,route},false,
+          entry?.operation || entry?.input ? entry.at : now())
+        return valid(id)
+      }),
+      compose: (id:string, input?:Input) => queue(async () => {
+        if (!valid(id)) return false
+        const current = await read(id)
+        if (current?.operation || (input && current?.input && input.version < current.input.version)) return false
+        if (input || current) await put(id,{input,route:current?.route})
+        return true
+      }),
+      begin: (op:Journal, replay=false) => queue(async () => {
+        const id = idOf(op)
+        if (!valid(id) || (op.kind==='interview' && (op.watchOnly || op.packet.role!==role))) return false
+        const existing = await read(id)
+        if (replay) return !!existing?.operation && !expired(existing.at) &&
+          JSON.stringify(existing.operation) === JSON.stringify(op)
+        if (existing?.operation) return false
+        const route=existing?.route
+        if (route && op.kind==='interview' && op.packet.version===route.version)
+          route.continuation=op.packet.requestId
+        await put(id,{operation:op,input:op.kind==='change' ? existing?.input : undefined,route})
+        return valid(id)
+      }),
+      settle: (op:Journal, input?:Input) => queue(async () => {
+        const id = idOf(op)
+        if (!valid(id)) return false
+        const entry=await read(id)
+        const current = entry?.operation
+        if (!current || requestOf(current) !== requestOf(op) || current.kind !== op.kind) return false
+        await put(id,{input,route:entry?.route},false)
+        return true
+      }),
+      detach: (id:string) => queue(()=>unpin(id)),
+      forget: (id:string) => {
+        if (!valid(id)) return Promise.resolve()
+        account.deleted.add(id)
+        return queue(()=>drop(id))
+      },
+      erase: async () => {
+        const last = await store.getItem(prefix+'last')
+        const ids = new Set((await index()).map(item=>item.id))
+        // Includes the previous application's single unindexed pending receipt.
+        if (last && validId(last)) ids.add(last)
+        await Promise.all([...ids].map(id=>store.removeItem(prefix+id)))
+        await store.removeItem(prefix+'index')
+        await store.removeItem(prefix+'last')
+      },
+    }
+  }
+  function forgetAccount(userId:string) {
+    const roles = (['NEED','WORKER'] as const).map(role=>scope(userId,role))
+    // Revoke first. A delayed unmount, timer or acknowledgement must not recreate the entry.
+    accounts.delete(userId)
+    return queue(async () => { await Promise.all(roles.map(role=>role.erase())) })
+  }
+  return {scope,forgetAccount}
+}

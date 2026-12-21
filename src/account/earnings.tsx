@@ -84,7 +84,7 @@ export function EarningsScreen() {
     <View style={s.lead}>
       <Art name="money" size={57} />
       <View style={s.text}>
-        <T tone="card">{t('Ugovoreni iznosi')}</T>
+        <T tone="card">{t('Predloženi iznosi')}</T>
         <View style={s.private}>
           <LockSimpleIcon size={15} color={color.secondary} />
           <T muted tone="small" style={{ flexShrink: 1 }}>{t('Vidljivo samo vama')}</T>

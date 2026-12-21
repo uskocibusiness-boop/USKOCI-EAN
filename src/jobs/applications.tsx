@@ -4,6 +4,7 @@ import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { CaretDownIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
+import { ProviderDisclosure } from '@/account/service-capacity'
 import { back, Retry, useVisit } from '@/account/shared'
 import { useCommand, useRead } from '@/data/requests'
 import { usePages } from '@/data/pages'
@@ -17,8 +18,10 @@ import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './app
 import { Fact, JobFacts, PersonName, PriceLine, Tag } from './card'
 import { applyState, agreementState } from './format'
 import { issue } from './problem'
-import { agreementReads, offerActions, taskReads, type OfferAction } from './offer'
-import type { Application, Job } from './models'
+import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
+import { canCorrectCapacity, capacityCorrection } from './apply-capacity'
+import { CapacityChoice, ApplyDeclaration } from './capacity-choice'
+import type { Application, Capacity, Job } from './models'
 
 function OfferLabel({item}: {item:Application}) {
   const {t}=useLocale()
@@ -31,17 +34,20 @@ function OfferLabel({item}: {item:Application}) {
 const Candidate=memo(function Candidate({item,job,linked}: {item:Application;job:Job;linked:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
-  return <Touch testID={'candidate-'+item.id} style={[card,s.item,linked && s.linked]} onPress={()=>
-    router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
-    {item.worker?<PersonName person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)} />:
-      <T muted>{t('Kontakt nije dostupan')}</T>}
-    {!item.blocked && <>
-      <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined} small suffix={job.people>1?
-        <T tone="small" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
-      {!!item.note && <T numberOfLines={3}>{item.note}</T>}
-    </>}
-    {item.state!=='PENDING' && <OfferLabel item={item}/>}
-  </Touch>
+  return <View style={[card,linked && s.linked]}>
+    <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
+      router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
+      {item.worker?<PersonName person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)} />:
+        <T muted>{t('Kontakt nije dostupan')}</T>}
+      {!item.blocked && <>
+        <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined} small suffix={job.people>1?
+          <T tone="small" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
+        {!!item.note && <T numberOfLines={3}>{item.note}</T>}
+      </>}
+      {item.state!=='PENDING' && <OfferLabel item={item}/>}
+    </Touch>
+    {!item.blocked && <View style={s.declaration}><ProviderDisclosure capacity={item.capacity} compact/></View>}
+  </View>
 })
 
 function orderLabel(order:ApplicantOrder,t:Translator) {
@@ -66,7 +72,7 @@ export function Applications({job,focusId}: {job:Job;focusId?:string}) {
     [result.items,complete,requested])
   const linked=accountId(focusId)
   const shortcut=applicantShortcut(result.items,complete,linked??undefined)
-  const sorting=items.length>1
+  const sorting=items.length>0
   useEffect(()=>{
     if (!focused || !sorting) show(false)
   },[focused,sorting])
@@ -98,7 +104,7 @@ export function Applications({job,focusId}: {job:Job;focusId?:string}) {
       <Touch quiet style={s.order} testID="applicant-order" onPress={()=>show(true)}
         accessibilityState={{expanded:sheet}} accessibilityLabel={t('Redosled prijava')+', '+orderLabel(order,t)}>
         <SortAscendingIcon color={color.green} size={19}/>
-        <T tone="detail" ink={color.green} style={s.label}>{orderLabel(order,t)}</T>
+        <T tone="detail" ink={color.green} style={s.label}>{items.length>1?orderLabel(order,t):t('Redosled prijava')}</T>
         <CaretDownIcon color={color.green} size={15}/>
       </Touch>
     </View>}
@@ -113,11 +119,14 @@ export function Applications({job,focusId}: {job:Job;focusId?:string}) {
       ListEmptyComponent={complete?<Empty art="applications" title={t('Još nema prijava')}/>:undefined}
       renderItem={({item})=><Candidate item={item} job={job} linked={item.id===linked}/>}/>
     <Sheet visible={sheet && focused && sorting} title={t('Redosled prijava')} onClose={()=>show(false)}>
+      <T tone="detail" testID="ranking-info">
+        {t('Prve su ranije prijave. Ako izaberete cenu ili ocenu, prednost ima niža cena ili viša prosečna ocena. Kada su jednake, ranija prijava ostaje ispred. Redosled se ne plaća.')}
+      </T>
       {!complete ? <>
         <T>{t('Za promenu redosleda učitajte sve prijave.')}</T>
         <Button variant="soft" label={t('Prikažite još prijava')} loading={result.isFetching}
           onPress={()=>{show(false);more()}}/>
-      </> : <View accessibilityRole="radiogroup" accessibilityLabel={t('Redosled prijava')}>
+      </> : items.length>1 && <View accessibilityRole="radiogroup" accessibilityLabel={t('Redosled prijava')}>
         {choices.map(value=>{
           const hint=value==='PRICE' && !price?t('Cene nisu uporedive.'):
             value==='RATING' && !rating?t('Nemaju svi ocenu.'):undefined
@@ -138,11 +147,34 @@ export function Applications({job,focusId}: {job:Job;focusId?:string}) {
   </Reveal>
 }
 
-function ConfirmOffer({item,action,visible,close,reload}: {
-  item:Application;action:OfferAction;visible:boolean;close:()=>void;reload:()=>void
-}) {
+type PanelProps={item:Application;visible:boolean;close:()=>void;reload:()=>void;visit:ReturnType<typeof useVisit>}
+
+function CorrectCapacity({item,visible,close,reload,visit}:PanelProps) {
   const {t,language}=useLocale()
-  const visit=useVisit()
+  const {run,pending,error,clear}=useCommand()
+  const [next,pick]=useState<Capacity>(item.capacity)
+  const body=capacityCorrection(item,next)
+  const submit=async()=>{
+    if (!visible || !body || pending) return
+    const current=visit()
+    const result=await run('applications.capacity',body,['applications.get','applications.mine'])
+    if (!current()) return
+    if (!result) {reload();return}
+    close()
+  }
+  return <Sheet visible={visible} title={t('Promenite izjavu')} onClose={()=>{if(!pending) close()}}>
+    {!!item.task && <T tone="action">{item.task.title}</T>}
+    <T tone="detail" muted>{t('Menjate samo ovu prijavu. Radni profil ostaje isti.')}</T>
+    <CapacityChoice available={item.capacities ?? []} value={next} disabled={pending}
+      choose={value=>{pick(value);clear()}}/>
+    <Notice text={issue(error,t,language)}/>
+    <ApplyDeclaration capacity={body?.capacity}/>
+    <Button testID="send-capacity" label={t('Pošaljite izmenu')} disabled={!body} loading={pending} onPress={submit}/>
+  </Sheet>
+}
+
+function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {action:OfferAction}) {
+  const {t,language}=useLocale()
   const {run,pending,error}=useCommand()
   const select=action==='select'
   const cancel=action==='withdraw'
@@ -150,28 +182,35 @@ function ConfirmOffer({item,action,visible,close,reload}: {
   const person=item.blocked?null:item.mine?item.task?.owner:item.worker
   const submit=async()=>{
     if (!visible || pending || !offerActions(item).includes(action)) return
+    const body=select?selectionBody(item):{id:item.id,version:item.version}
+    if (!body) return
     const current=visit()
-    const result=await run('applications.'+action,{id:item.id,version:item.version,
-      ...(select?{taskVersion:item.taskVersion,amount:item.selectionAmount,confirm:true}:{})},
-      select?agreementReads:taskReads)
+    const result=await run('applications.'+action,body,select?agreementReads:taskReads)
     if (!current()) return
     if (!result) {reload();return}
     close()
     if (select) router.replace('/dogovor/'+result.id)
     else back()
   }
-  return <Sheet visible={visible} title={label} onClose={()=>{if (!pending) close()}}
-    footer={<Button testID="confirm-offer" label={label} loading={pending} variant={select?'primary':'destructive'} onPress={submit}/>}>
+  return <Sheet visible={visible} title={label} onClose={()=>{if (!pending) close()}}>
     {!!item.task && <Fact art="applications"><T tone="action">{item.task.title}</T></Fact>}
     {person && <PersonName person={person} detail={countText('person',item.covers,language)}/>}
     {select ? <>
-      <View style={s.quote}><PriceLine price={{...item,amount:item.selectionAmount}}/></View>
+      <ProviderDisclosure capacity={item.capacity} selecting/>
+      {item.capacity==='BUSINESS' && <LinkButton testID="ask-trader" label={t('Pitajte trgovca u porukama')}
+        disabled={pending} onPress={()=>{if (visible && !pending) { close();router.push('/razgovor/'+item.id) }}}/>}
       {item.task?.mode==='ON_SITE' && <Fact art="pin" small>
         <T muted tone="detail">{t('Izabrana osoba će videti tačnu lokaciju.')}</T>
       </Fact>}
+      <View style={s.quote}>
+        <PriceLine price={{...item,amount:item.selectionAmount}}/>
+        <T tone="detail">{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru. USKOČI ne naplaćuje niti rezerviše novac.')}</T>
+      </View>
     </> : <Notice kind="warning" text={cancel?t('Za ovaj zadatak se ne možete ponovo prijaviti.'):
       t('Ovu prijavu kasnije ne možete prihvatiti.')}/>}
     <Notice text={issue(error,t,language)}/>
+    <Button testID="confirm-offer" label={label}
+      loading={pending} variant={select?'primary':'destructive'} onPress={submit}/>
     <LinkButton label={t('Odustanite')} style={s.middle} onPress={close} disabled={pending}/>
   </Sheet>
 }
@@ -180,22 +219,21 @@ export function ApplicationDetail({id}: {id:string}) {
   const {t,language}=useLocale()
   const focused=useIsFocused()
   const cache=useQueryClient()
+  // A change notification may update the row and remove a sheet before
+  // the server receipt arrives. Track the visit on this route instead.
+  const visit=useVisit()
   const result=useRead<Application>('applications.get',{id},focused)
-  const [action,choose]=useState<{
-    key:number;id:string;version:number;taskVersion:number;blocked:boolean
-    amount:number|null;name:OfferAction;visible:boolean
-  }>()
+  const [action,choose]=useState<{key:number;item:ReturnType<typeof offerSnapshot>;name:OfferAction|'capacity';visible:boolean}>()
   useEffect(()=>{
     if (!focused) choose(undefined)
   },[focused])
-  const present=(item:Application,name:OfferAction)=>choose(previous=>({
-    key:(previous?.key??0)+1,id:item.id,version:item.version,taskVersion:item.taskVersion,
-    amount:item.selectionAmount,blocked:item.blocked,name,visible:true,
+  const present=(item:Application,name:OfferAction|'capacity')=>choose(previous=>({
+    key:(previous?.key??0)+1,item:offerSnapshot(item),name,visible:true,
   }))
-  const close=()=>choose(current=>current && {...current,visible:false})
+  const close=()=>choose(current=>current && current.key===action?.key ? {...current,visible:false} : current)
   const item=result.data
   const reload=()=>void result.refetch({cancelRefetch:false})
-  if (!item || result.isError) return <Screen title={t('Prijava')} onBack={back}>
+  if (!item || item.id!==id || result.isError) return <Screen title={t('Prijava')} onBack={back}>
     {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
   const job=item.task
@@ -211,8 +249,9 @@ export function ApplicationDetail({id}: {id:string}) {
   }
   const seats=job && job.people>1?countText('person',item.covers,language):undefined
   const agreed={...item,amount:item.selectionAmount??item.amount}
-  const current=action?.id===item.id && action.version===item.version && action.taskVersion===item.taskVersion &&
-    action.blocked===item.blocked && action.amount===item.selectionAmount && available.includes(action.name)
+  const editable=contact && canCorrectCapacity(item)
+  const current=action && sameOffer(action.item,item) &&
+    (action.name==='capacity'?editable:available.includes(action.name))
   const chat=()=>router.push('/razgovor/'+id)
   return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application"
     end={contact?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
@@ -229,8 +268,10 @@ export function ApplicationDetail({id}: {id:string}) {
       {(item.mine||item.state!=='PENDING') && <OfferLabel item={item}/>}
       {!!job && <T tone="title" accessibilityRole="header">{job.title}</T>}
       {person ? <PersonName person={person} link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
+      {contact && <ProviderDisclosure capacity={item.capacity} mine={item.mine}/>}
+      {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
+        onPress={()=>present(item,'capacity')}/>}
       {job && <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>}
-      {!item.mine && contact && <T muted tone="detail">{item.capacity==='PRIVATE'?t('Privatno lice'):t('Poslovni korisnik')}</T>}
       {!item.blocked && !!item.note && <View style={s.message}>
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
         <T selectable>{item.note}</T>
@@ -243,12 +284,15 @@ export function ApplicationDetail({id}: {id:string}) {
       </>}
       {action?.visible && !current && <Notice kind="warning" text={t('Podaci su se promenili. Proverite prijavu.')}/>}
     </Reveal>
-    {action && current && <ConfirmOffer key={action.key} item={item} action={action.name}
-      visible={action.visible && focused} close={close} reload={reload}/>}
+    {action && current && (action.name==='capacity' ?
+      <CorrectCapacity key={action.key} item={item} visible={action.visible && focused} close={close} reload={reload} visit={visit}/> :
+      <ConfirmOffer key={action.key} item={item} action={action.name} visit={visit}
+        visible={action.visible && focused} close={close} reload={reload}/>)}
   </Screen>
 }
 const s=StyleSheet.create({
-  item:{padding:17,gap:13},
+  item:{paddingHorizontal:17,paddingTop:17,paddingBottom:7,gap:13},
+  declaration:{paddingHorizontal:17,paddingBottom:6},
   linked:{borderColor:color.green},
   tools:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',columnGap:12,
     maxWidth:760,width:'100%',alignSelf:'center',paddingHorizontal:19,paddingTop:5},
@@ -260,7 +304,7 @@ const s=StyleSheet.create({
   explanation:{flex:1,gap:3},
   sorted:{paddingTop:4},
   middle:{alignSelf:'center'},
-  quote:{backgroundColor:color.tint,paddingVertical:12,paddingHorizontal:14,borderRadius:16},
+  quote:{backgroundColor:color.tint,paddingVertical:12,paddingHorizontal:14,borderRadius:16,gap:6},
   message:{backgroundColor:color.wash,padding:14,borderRadius:17,gap:8},
   list:{paddingHorizontal:19,paddingVertical:18,gap:14,maxWidth:760,alignSelf:'center',width:'100%',flexGrow:1},
 })

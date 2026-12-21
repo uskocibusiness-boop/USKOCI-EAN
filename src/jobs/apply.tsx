@@ -6,11 +6,12 @@ import { useVisit } from '@/account/shared'
 import { useCommand } from '@/data/requests'
 import { useLocale } from '@/i18n'
 import { countText } from '@/i18n/quantities'
-import { Button, Chip, Field, IconButton, Notice, T } from '@/ui/controls'
+import { Button, Field, IconButton, Notice, T } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { Fact, PriceLine } from './card'
 import { applicationCapacity } from './apply-capacity'
+import { ApplyDeclaration, CapacityChoice } from './capacity-choice'
 import { applicationBody, quotation, taskReads } from './offer'
 import { issue } from './problem'
 import type { Capacity, Job } from './models'
@@ -21,7 +22,9 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   const narrow=width/Math.max(fontScale,1)<384
   const {run,pending,error,clear}=useCommand()
   const visit=useVisit()
-  const [chosen,choose]=useState<Capacity>()
+  // Bind the initial hint to this opening. A later profile refresh cannot silently
+  // change the declaration while a person types a quote.
+  const [chosen,choose]=useState<Capacity|undefined>(()=>job.capacityHint ?? applicationCapacity(job.capacities))
   const capacity=applicationCapacity(job.capacities,chosen)
   const [covers,seat]=useState(1)
   const [offer,amount]=useState('')
@@ -45,16 +48,11 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
     } else reload()
   }
   return <Sheet testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
-    footer={<Button testID="apply-send" label={open?t('Pošaljite ponudu'):t('Pošaljite prijavu')}
-      disabled={!body} loading={pending} onPress={submit}/>}>
+    footer={<><ApplyDeclaration capacity={capacity}/>
+      <Button testID="apply-send" label={open?t('Pošaljite ponudu'):t('Pošaljite prijavu')}
+      disabled={!body} loading={pending} onPress={submit}/></>}>
     <Fact art="applications"><T tone="action">{job.title}</T></Fact>
-    {job.capacities.length===1 && capacity && <T tone="detail" testID="apply-capacity" accessibilityLiveRegion="polite">
-      {capacity==='PRIVATE'?t('Prijavljujete se kao privatno lice.'):t('Prijavljujete se kao poslovni korisnik.')}
-    </T>}
-    {(job.capacities.length>1 || !capacity) && <View style={s.line}>
-      {job.capacities.map(key=><Chip key={key} label={key==='PRIVATE'?t('Privatno lice'):t('Poslovni korisnik')}
-        onPress={()=>{choose(key);clear()}} disabled={pending} selected={key===capacity} testID={'apply-'+key}/>)}
-    </View>}
+    <CapacityChoice available={job.capacities} value={capacity} disabled={pending} choose={key=>{choose(key);clear()}}/>
     {job.people>1 && <View style={[s.people,narrow && s.stack]}>
       <T style={!narrow && s.grow}>{t('Koliko vas radi na zadatku?')}</T>
       {job.free>1 ? <View style={s.counter}>
@@ -72,6 +70,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
       error={checked && offer.trim() && !price ? t('Proverite iznos i valutu.') : undefined}/>}
     {price && <View style={s.quotation} accessibilityLiveRegion="polite">
       <PriceLine price={price} minimum={price.minimum}/>
+      <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
     </View>}
     <Field label={t('Poruka uz prijavu (opciono)')} multiline maxLength={1000} editable={!pending}
       testID="apply-note" style={{minHeight:77}} value={note} onChangeText={value=>{write(value);clear()}}/>
@@ -79,7 +78,6 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   </Sheet>
 }
 const s=StyleSheet.create({
-  line:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:8},
   people:{flexDirection:'row',alignItems:'center',gap:10},
   stack:{flexDirection:'column',alignItems:'flex-start',gap:7},
   grow:{flex:1},
@@ -87,5 +85,5 @@ const s=StyleSheet.create({
     backgroundColor:color.wash,borderColor:color.line,borderWidth:1},
   total:{minWidth:34,textAlign:'center'},
   currency:{marginRight:14},
-  quotation:{paddingVertical:12,paddingHorizontal:14,borderRadius:16,backgroundColor:color.tint},
+  quotation:{paddingVertical:12,paddingHorizontal:14,borderRadius:16,backgroundColor:color.tint,gap:6},
 })

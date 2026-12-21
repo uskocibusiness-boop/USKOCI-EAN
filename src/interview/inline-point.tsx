@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Keyboard, StyleSheet, View } from 'react-native'
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, CheckCircleIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
@@ -8,22 +8,27 @@ import { color } from '@/ui/theme'
 import type { Confirmed, Draft } from './models'
 import { ConversationMap } from './conversation-map'
 import { deadlineAlarm, pastDeadline } from './map-suggestions'
-import type { PinChoice } from './geo'
+import type { PinChoice, PlaceSearchMode } from './geo'
+import { useCenters } from './geo-lookup'
 import { PointEditor } from './point-editor'
-import { choosePoint, pointName, pointProgress, samePin, type PointProgress } from './point-flow'
+import { choosePoint, pointName, pointProgress, samePin } from './point-flow'
+import { useRouteMemory } from './use-route-memory'
 
 type Props = {
   draft: Draft; disabled?: boolean; suggestMap?: boolean; assist: boolean; active: boolean
   onSave: (points: Confirmed[]) => void; onPan:(busy:boolean)=>void
+  onEditing?: (active:boolean)=>void
 }
 
 /** Keep the small map with the answer which introduced it. No device
  * location permission, pin confirmation or extra Gemini call on mount. */
-export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assist, active, onPan }: Props) {
+export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assist, active, onPan, onEditing }: Props) {
   const { t, language } = useLocale()
-  const [editing, setEditing] = useState<PointProgress>()
+  const {editing,edit,waiting,error}=useRouteMemory(draft)
+  const locked=disabled || waiting
   const [expanded, expand] = useState(false)
   const request=draft.facts.mapRequest
+  const centers=useCenters(assist && draft.role==='NEED',draft.id)
   const until=request?.expiresAt
   const [,redraw]=useState(0)
   useEffect(()=>{
@@ -33,26 +38,34 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     return ()=>{sub.remove();alarm.stop()}
   },[until])
   const expired=pastDeadline(until)
-  const [editor, enlarge] = useState<{index:number;choice:PinChoice | null;turn?:string}>()
-  const full=editor?.turn===request?.turnId ? editor : undefined
+  const [editor, enlarge] = useState<{index:number;choice:PinChoice|null;turn?:string;version:number;
+    initialSearch?:PlaceSearchMode;closed?:boolean}>()
+  const current=editor?.turn===request?.turnId && editor?.version===draft.version ? editor : undefined
+  const full=current?.closed ? undefined : current
   const [allowSearch, search] = useState(false)
   const flow = useMemo(() => pointProgress(draft, editing), [draft, editing,expired])
   const { points, index } = flow
+  const opened=index!=null
+  useLayoutEffect(()=>{
+    if (!opened) return
+    onEditing?.(true)
+    return ()=>onEditing?.(false)
+  },[opened,onEditing])
   const labels = draft.facts.locations
   const requested = useRef<number | undefined>(undefined)
   useEffect(() => {
     const first = points.findIndex(point=>!point)
-    const result = draft.facts.mapRequest?.suggestions?.[first]
-    if (result==='several' || result==='missing') return
     if (suggestMap && index == null && labels?.length && first!==-1)
       requested.current = draft.version
-    if (disabled || requested.current !== draft.version || index != null || !labels?.length ||
+    if (locked || requested.current !== draft.version || index != null || !labels?.length ||
         draft.market !== 'RS' || draft.role !== 'NEED' || !points.some(p=>!p)) return
     requested.current = undefined
+    const result = draft.facts.mapRequest?.suggestions?.[first]
+    if (result==='several' || result==='missing') return
     Keyboard.dismiss()
     search(true)
-    setEditing({ ...flow, index:first })
-  },[suggestMap,disabled,draft,labels,points,index,flow])
+    edit({ ...flow, index:first })
+  },[suggestMap,locked,draft,labels,points,index,flow,edit])
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 
   const route = points.length > 1
@@ -60,18 +73,18 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   const Arrow = expanded ? CaretUpIcon : CaretDownIcon
   const partial = route && points.some(p => !p) && points.some(Boolean)
   const open = (i: number) => {
-    if (disabled) return
+    if (locked) return
     Keyboard.dismiss()
     search(true)
     enlarge(undefined)
-    setEditing({ ...flow, index: i })
+    edit({ ...flow, index: i })
   }
   const save = (pin: Confirmed) => {
-    if (disabled) return
+    if (locked) return
     const change = choosePoint(draft, flow, pin)
     if (!change) return
     enlarge(undefined)
-    setEditing(change.next)
+    edit(change.next,true)
     if (change.save) onSave(change.save)
   }
 
@@ -80,10 +93,10 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       if (longRoute && !expanded && i > 0 && i < points.length - 1 && i!==index) return null
       if (index===i && full?.index!==i) return <ConversationMap
         key={[draft.id,draft.facts.mapRequest?.turnId ?? labels[i],i].join(':')}
-        draft={draft} index={i} previous={point} active={active && !disabled}
-        allowSearch={allowSearch} enabled={assist} onConfirm={save} onPan={onPan}
-        onCollapse={()=>{search(false);setEditing({...flow,index:undefined})}}
-        onExpand={choice=>enlarge({index:i,choice,turn:request?.turnId})}/>
+        draft={draft} index={i} previous={point} active={active && !locked} initial={current?.index===i ? current.choice : undefined}
+        allowSearch={allowSearch} enabled={assist} centers={centers} onConfirm={save} onPan={onPan}
+        onCollapse={()=>{search(false);edit({...flow,index:undefined})}}
+        onExpand={(choice,initialSearch)=>enlarge({index:i,choice,initialSearch,turn:request?.turnId,version:draft.version})}/>
       const name = pointName(labels[i]!, point, language)
       const place = !route ? '' : i === 0 ? t('Polazište') :
         i === points.length - 1 ? t('Odredište') : t('Stanica {n}', { n: i + 1 })
@@ -92,7 +105,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       const title = street || name || t('Izaberite mesto')
       const action = saved ? t('Potvrđeno') : point ? t('Proverite ili pomerite pin') :
         name ? t('Postavite pin') : t('Grad, naselje, ulica ili objekat')
-      return <Touch key={i} quiet style={[s.row, i > 0 && s.line]} disabled={disabled} onPress={() => open(i)}
+      return <Touch key={i} quiet style={[s.row, i > 0 && s.line]} disabled={locked} onPress={() => open(i)}
         testID={'inline-point-' + i} accessibilityLabel={[place, title, action].filter(Boolean).join(', ')}
         accessibilityHint={saved ? t('Proverite ili pomerite pin') : !point ? t('Odredite mesto na mapi') : undefined}>
         <Art name={route ? i === 0 ? 'startPin' : 'endPin' : saved ? 'selected' : 'map'} size={route ? 30 : 38} />
@@ -109,11 +122,14 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       <T tone="label" ink={color.green}>{t('Sve stanice ({n})', { n: points.length })}</T>
       <Arrow color={color.green} size={15} weight="bold" />
     </Touch>}
-    {partial && <T tone="small" muted style={s.note}>{t('Izaberite sva mesta da biste sačuvali rutu.')}</T>}
-    {!disabled && index != null && full?.index===index && <PointEditor draft={draft} index={index} previous={points[index] ?? null}
-      initial={full.choice ?? undefined}
+    {error && <T tone="small" style={s.note} accessibilityLiveRegion="polite">{error==='read'
+      ? t('Ne možemo da učitamo sačuvani unos. Pokušajte ponovo.')
+      : t('Izbor nije sačuvan na uređaju. Završite rutu pre izlaska.')}</T>}
+    {partial && !error && <T tone="small" muted style={s.note}>{t('Izaberite sva mesta da biste sačuvali rutu.')}</T>}
+    {!locked && index != null && full?.index===index && <PointEditor assist={assist} draft={draft} index={index} previous={points[index] ?? null}
+      initial={full.choice ?? undefined} centers={centers} initialSearch={full.initialSearch}
       more={points.some((p, i) => i !== index && !p)}
-      onClose={() => {enlarge(undefined);search(false)}} onSave={save} />}
+      onClose={() => {enlarge({...full,closed:true});search(false)}} onSave={save} />}
   </View>
 }
 

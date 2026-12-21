@@ -29,12 +29,25 @@ export class ReadReceipts {
   }
 }
 
+type ReadState={isError:boolean;isFetchNextPageError:boolean;error:unknown}
+function networkFailure(error:unknown) {
+  return !!error && typeof error==='object' && 'code' in error && error.code==='NETWORK'
+}
+
 // Only connectivity failures on an older page can leave the current
 // records visible. A revoked grant invalidates the whole presentation.
-export function failedRead(query:{isError:boolean;isFetchNextPageError:boolean;error:unknown}) {
-  const error=query.error
-  const network=!!error && typeof error==='object' && 'code' in error && error.code==='NETWORK'
-  return query.isError && !(query.isFetchNextPageError && network)
+export function failedRead(query:ReadState) {
+  return query.isError && !(query.isFetchNextPageError && networkFailure(query.error))
+}
+
+// A failed refresh may preserve an existing private draft, never permission
+// to display it. The room itself is keyed by the active account and thread.
+export function pauseComposer(id:string,query:ReadState,previous?:{
+  id:string;kind:string;writable:boolean
+}) {
+  return query.isError && !query.isFetchNextPageError && networkFailure(query.error)
+    && previous?.id===id && previous.writable
+    && (previous.kind==='APPLICATION' || previous.kind==='AGREEMENT')
 }
 
 export type PageState={

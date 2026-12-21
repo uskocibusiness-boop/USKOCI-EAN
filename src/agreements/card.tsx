@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale } from '@/i18n'
+import { CapacityBadge } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
@@ -50,13 +51,14 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   return <Touch style={[s.card,width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
     testID={'agreement-'+item.id}>
     {sameJob && participant}
-    {(sameJob || status || !roleByName) && <View style={s.labels}>
+    {(sameJob || status || !roleByName || (item.owner && !item.restricted)) && <View style={s.labels}>
       {!sameJob && !roleByName && <T tone="small" muted>{role}</T>}
       {(sameJob||status) && <AgreementTag item={item}/>}
+      {item.owner && !item.restricted && !compact && <CapacityBadge capacity={item.capacity}/>}
     </View>}
     {!sameJob && <T tone="card" numberOfLines={compact ? 2 : 3}
       style={compact && align && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
-    {sameJob ? <PriceLine price={item}/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
+    {sameJob ? <PriceLine price={item} proposal/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
     {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
     {!sameJob && <View style={s.person}>
       <Rule />

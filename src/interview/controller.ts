@@ -1,0 +1,343 @@
+import type { createEntries, Fields, Input, Journal, Mutation } from './entries.ts'
+import { pendingPhotos } from '../media/photo-decisions.ts'
+import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
+import { restoredOutcome, retryFields } from './recovery.ts'
+import { fault, turnReceipt, type Transport } from './submit.ts'
+
+type Change = Extract<Journal,{kind:'change'}>
+type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
+type IO = Transport & {
+  uuid:()=>string
+  commit:(op:Change)=>Promise<{id:string}>
+  invalidate:(all:boolean)=>void
+}
+type State = Fields & {
+  draft?:Draft; pending?:Journal; sentId?:string; issue?:unknown
+  progress:'loading'|'sending'|'saving'|'checking'|'idle'
+  unreceived:boolean; published?:string; removed:boolean; loadFailed:boolean
+  delayMs:number
+}
+const initial:State = {text:'',progress:'loading',unreceived:false,removed:false,loadFailed:false,delayMs:1400}
+const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
+const failedCode = (code?:string) =>
+  code && ['MESSAGE_SIZE','MODEL_BUDGET','CONTENT_REVIEW','INVALID_MODEL_RESPONSE','INVALID_COVERAGE',
+    'INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS','CONFLICTING_STATUS','INCOMPLETE_RESPONSE',
+    'MODEL_UNAVAILABLE'].includes(code) ? code : 'INTERVIEW_INTERRUPTED'
+
+// The controller owns the input and its receipt together. A button, a focus
+// event and a timer cannot each start work from the same stale render.
+export function createDraftController(userId:string, role:Role, existing:string|undefined, book:Scope, io:IO) {
+  let id = existing || ''
+  let state = initial
+  let alive = false
+  let running = false
+  let dirty = false
+  let timer:ReturnType<typeof setTimeout>|undefined
+  const listeners = new Set<()=>void>()
+  const active = () => alive && book.valid(id)
+  function set(next:Partial<State>) {
+    state = {...state,...next}
+    for (const listener of listeners) listener()
+  }
+  function clearTimer() {
+    clearTimeout(timer)
+    dirty = false
+  }
+  function input():Input|undefined {
+    if (!state.text && !state.chatMediaIds?.length) return
+    return {text:state.text,focus:state.focus,chatMediaIds:state.chatMediaIds,version:state.draft?.version ?? 0,
+      fromServer:!!state.draft}
+  }
+  async function flush() {
+    if (!dirty || !id || state.pending || state.published || state.removed) return
+    clearTimer()
+    try {
+      if (!await book.compose(id,input()) && active() && !running) {
+        set({issue:io.failure('INTERVIEW_DRAFT'),loadFailed:true})
+      }
+    } catch {
+      if (!running && !state.pending) {
+        dirty = true
+        set({issue:io.failure('INTERVIEW_STORAGE')})
+      }
+    }
+  }
+  function edit(fields:Partial<Fields>) {
+    if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed) return false
+    set(fields)
+    dirty = true
+    clearTimeout(timer)
+    timer = setTimeout(()=>void flush(),320)
+    return true
+  }
+  function restore(fields?:Fields) {
+    // Replace the entire input on return. Merging with another open screen's
+    // old thumbnails could bring a removed photo back into the next message.
+    const ids=role==='NEED' && fields?.chatMediaIds ? pendingPhotos([],fields.chatMediaIds) : []
+    set({text:fields?.text ?? '',focus:fields?.focus,chatMediaIds:ids.length ? ids : undefined})
+  }
+  function saved(value:Draft) {
+    if (!book.valid(id) || value?.id !== id || value.role !== role || !Array.isArray(value.turns)) throw io.failure('INTERVIEW_DRAFT')
+    if (state.draft && value.version < state.draft.version) throw io.failure('INTERVIEW_DRAFT')
+    set({draft:value,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined})
+    return value
+  }
+  async function refresh() {
+    if (!active()) throw io.failure('INTERVIEW_DRAFT')
+    return saved(await io.get(id))
+  }
+  async function settle(op:Journal, next?:Input) {
+    // Another screen may already have accepted the same receipt and sent
+    // the next turn. Never erase its newer entry or restore over it.
+    if (op.kind!=='interview' || !op.watchOnly) {
+      const owned = await book.settle(op,next).catch(()=>{throw io.failure('INTERVIEW_STORAGE')})
+      if (!owned && active()) {
+        set({pending:undefined,loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
+        return false
+      }
+    }
+    set({pending:undefined,unreceived:false,delayMs:1400})
+    return true
+  }
+  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:'send'|'check'|Outcome) {
+    const packet = op.packet
+    const result = await turnReceipt(io,userId,packet,active,mode,op.watchOnly,()=>set({progress:'checking'}))
+    if (result.state==='UNKNOWN') {
+      set({unreceived:!op.watchOnly,issue:io.failure('INTERVIEW_UNKNOWN',true)})
+      return
+    }
+    if (result.state==='STARTED' || result.state==='SENT') {
+      set({delayMs:Math.min(9000,state.delayMs*1.6)})
+      return
+    }
+    let fields:Fields|undefined
+    let issue:unknown
+    if (result.state==='REJECTED') {
+      issue = result.error
+      const stale = ['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(result.error.code)
+      const current = stale ? await refresh().catch(()=>undefined) : state.draft
+      fields = stale ? retryFields(packet,current) :
+        {text:packet.text,focus:packet.focus,chatMediaIds:packet.chatMediaIds}
+    } else if (result.state==='FAILED' || result.state==='DONE') {
+      const current = result.draft ? saved(result.draft) : state.draft
+      io.invalidate(false)
+      if (result.state==='FAILED') {
+        issue = io.failure(failedCode(result.code))
+        fields = !current && packet.version===0 && !op.watchOnly ?
+          {text:packet.text,chatMediaIds:packet.chatMediaIds} : retryFields(packet,current)
+      }
+    }
+    let next = fields && !state.published && (fields.text || fields.chatMediaIds?.length) ?
+      {...fields,version:state.draft?.version ?? packet.version,fromServer:!!state.draft || result.state==='FAILED'} : undefined
+    if (op.watchOnly && !state.published && active()) {
+      // A turn posted on a different device must not consume our local input.
+      const local = await book.load(id)
+      if (local?.input) next = local.input.version===state.draft?.version ? local.input :
+        {text:local.input.text,version:state.draft?.version ?? 0,fromServer:true}
+      else if (next && !local?.operation) await book.compose(id,next)
+    }
+    if (await settle(op,next)) {
+      restore(next)
+      set({issue})
+    }
+  }
+  async function change(op:Change, check:boolean) {
+    if (check) {
+      const current = await refresh().catch(()=>undefined)
+      if (!publishes(op.op) || current?.stage!=='PUBLISHED' || !current.resultId) {
+        set({unreceived:true})
+        return
+      }
+    } else {
+      if (!active()) throw io.failure('INTERVIEW_DRAFT')
+      let result:{id:string}
+      try { result = await io.commit(op) }
+      catch (error) {
+        if (!fault(error) || error.uncertain!==false) throw error
+        if (await settle(op,input())) set({issue:error})
+        if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await refresh().catch(()=>{})
+        return
+      }
+      if (!result?.id) throw io.failure('NETWORK',true)
+      if (op.op==='drafts.remove') {
+        await book.forget(id)
+        set({removed:true,pending:undefined})
+        restore()
+        io.invalidate(true)
+        return
+      }
+      if (publishes(op.op)) set({published:result.id})
+      else await refresh()
+    }
+    if (publishes(op.op)) restore()
+    await settle(op,input())
+    io.invalidate(publishes(op.op))
+  }
+  async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome) {
+    const check = mode!=='new' && mode!=='replay'
+    set({pending:op,issue:undefined,unreceived:false,
+      progress:check ? 'checking' : op.kind==='change' ? 'saving' : 'sending'})
+    if (!check) {
+      if (op.kind==='interview') {
+        clearTimer()
+        restore()
+        set({sentId:op.packet.requestId})
+      }
+      let accepted:boolean
+      try { accepted = await book.begin(op,mode==='replay') }
+      catch {
+        if (mode==='new') {
+          set({pending:undefined})
+          if (op.kind==='interview') {
+            restore(op.packet)
+            dirty = true
+          }
+        }
+        set({issue:io.failure('INTERVIEW_STORAGE')})
+        return
+      }
+      if (!accepted) {
+        set({pending:undefined,issue:io.failure('INTERVIEW_DRAFT'),loadFailed:true})
+        return
+      }
+    }
+    const release = check ? undefined : book.claim(op)
+    if (!check && !release) {
+      set({issue:io.failure('INTERVIEW_UNKNOWN',true)})
+      return
+    }
+    try {
+      if (op.kind==='interview') await turn(op,mode==='new' || mode==='replay' ? 'send' : mode)
+      else await change(op,check)
+    } finally { release?.() }
+  }
+  async function run(action:()=>Promise<void>) {
+    if (!alive || running) return
+    running = true
+    try { await action() }
+    catch (error) {
+      if (state.pending?.kind==='interview') {
+        set({issue:fault(error) && error.code==='INTERVIEW_STORAGE' ? error : io.failure('INTERVIEW_UNKNOWN',true)})
+      } else if (state.pending) set({issue:error,unreceived:true})
+      else set({issue:error,loadFailed:true})
+    } finally {
+      running = false
+      set({progress:'idle'})
+    }
+  }
+  async function load() {
+    set({progress:'loading',loadFailed:false,issue:undefined})
+    let entry
+    try { entry = await book.load(id || undefined) }
+    catch (error) {
+      throw io.failure(error instanceof Error && error.message==='INTERVIEW_DRAFT' ? 'INTERVIEW_DRAFT' : 'INTERVIEW_STORAGE')
+    }
+    if (!alive) return
+    id = id || entry?.id || io.uuid()
+    if (!active()) throw io.failure('INTERVIEW_DRAFT')
+    const op = entry?.operation
+    const fields = entry?.input
+    if (op) {
+      set({pending:op})
+      if (op.kind==='interview' && op.packet.version>0) {
+        const current = await refresh().catch(()=>undefined)
+        const known = current && restoredOutcome(current,op.packet)
+        if (known) return execute(op,known)
+      }
+      if (op.kind==='change') restore(fields)
+      return execute(op,'check')
+    }
+    const server = !!(state.draft || state.pending || existing===id || fields?.fromServer)
+    let current:Draft|undefined
+    if (server) {
+      try { current = await refresh() }
+      catch (error) {
+        // A deleted conversation on another device must not hijack every
+        // subsequent visit to an empty /nova route.
+        if (fault(error) && error.code==='UNAVAILABLE') await book.detach(id)
+        throw error
+      }
+    }
+    set({pending:undefined,unreceived:false})
+    if (current?.stage==='PUBLISHED') {
+      restore()
+      if (fields) await book.compose(id)
+      return
+    }
+    const other = activeTurn(current)
+    if (other) {
+      set({pending:{kind:'interview',packet:other,watchOnly:true}})
+      return
+    }
+    restore(fields && fields.version!==(current?.version ?? 0) ? {text:fields.text} : fields)
+  }
+  function send(text:string,focus?:InterviewFocus,locationAllowed=false,offerAddress=false) {
+    const chatMediaIds=state.chatMediaIds ?? []
+    const withPhotos = role==='NEED' && chatMediaIds.length>0
+    if (!active() || running || state.pending || state.loadFailed || state.published || state.progress!=='idle' ||
+        (!text.trim() && !withPhotos)) return
+    const op:Journal = {kind:'interview',packet:{
+      draftId:id,role,requestId:io.uuid(),text:text.trim(),version:state.draft?.version ?? 0,focus,
+      ...(withPhotos ? {chatMediaIds:[...chatMediaIds]} : {}),
+      ...(role==='NEED' && locationAllowed ? {locationAllowed:true,inlineLookup:true} : {}),
+      ...(role==='NEED' && offerAddress && !locationAllowed ? {offerAddress:true} : {}),
+    }}
+    return run(()=>execute(op,'new'))
+  }
+  function mutate(op:Mutation,params:Record<string,unknown>={}) {
+    if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle') return
+    const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
+    return run(async ()=>{
+      await flush()
+      if (!state.loadFailed) await execute({kind:'change',op,body,draftId:id,requestId:io.uuid()},'new')
+    })
+  }
+  const checkAgain = () => run(async ()=>{
+    if (state.pending) await execute(state.pending,'check')
+  })
+  // Bind the action to the button the user actually saw. A late status
+  // event must never upgrade a stale "check" tap into a paid resubmission.
+  const retry = (shown:Pick<State,'pending'|'unreceived'>=state) => run(async ()=>{
+    if (shown.pending!==state.pending) return
+    if (state.pending) return execute(state.pending,shown.unreceived && state.unreceived ? 'replay' : 'check')
+    await load()
+  })
+  const startNew = (shown:Pick<State,'pending'>=state) => run(async ()=>{
+    if (!uncertain() || shown.pending!==state.pending) return
+    try { await book.detach(id) }
+    catch { throw io.failure('INTERVIEW_STORAGE') }
+    id = io.uuid()
+    clearTimer()
+    state = initial
+  })
+  const uncertain = () => state.progress==='idle' && state.pending?.kind==='interview' &&
+    (!!state.issue || state.unreceived)
+  return {
+    subscribe(listener:()=>void) { listeners.add(listener); return ()=>{ listeners.delete(listener) } },
+    snapshot:()=>state,
+    mount() {
+      alive = true
+      void run(load)
+      return ()=>{ alive = false; void flush() }
+    },
+    flush,
+    refocus:()=>run(load),
+    uncertain,checkAgain,retry,startNew,send,mutate,
+    write:(next:string|((previous:string)=>string)) =>
+      edit({text:typeof next==='function' ? next(state.text) : next}),
+    correct:(next?:InterviewFocus|((previous:InterviewFocus|undefined)=>InterviewFocus|undefined)) =>
+      edit({focus:typeof next==='function' ? next(state.focus) : next}),
+    addChatPhotos:(batch:readonly string[]) => {
+      if (role!=='NEED') return false
+      const before=state.chatMediaIds ?? []
+      const next=pendingPhotos(before,batch)
+      return next.length>before.length && edit({chatMediaIds:next})
+    },
+    removeChatPhoto:(id:string) => {
+      if (role!=='NEED' || !state.chatMediaIds?.includes(id)) return false
+      const next=state.chatMediaIds.filter(item=>item!==id)
+      return edit({chatMediaIds:next.length ? next : undefined})
+    },
+    dismiss:()=>{ if (!state.pending && !state.loadFailed) set({issue:undefined}) },
+  }
+}

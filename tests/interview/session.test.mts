@@ -1,0 +1,409 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { createEntries } from '../../src/interview/entries.ts'
+import { createDraftController } from '../../src/interview/controller.ts'
+import type { Draft, Outcome, PendingTurn, Role } from '../../src/interview/models.ts'
+
+type IO = Parameters<typeof createDraftController>[4]
+const fail = (code:string,uncertain=false)=>({code,uncertain})
+function fixture() {
+  let seq=0
+  let blocked=false
+  const memory = new Map<string,string>()
+  const entries = createEntries({
+    async getItem(key){if(blocked) throw Error('LOCKED'); return memory.get(key)??null},
+    async setItem(key,text){if(blocked) throw Error('LOCKED'); memory.set(key,text)},
+    async removeItem(key){memory.delete(key)},
+  })
+  const sent:PendingTurn[] = []
+  const statuses:string[] = []
+  const reads:string[] = []
+  const changed:boolean[] = []
+  const commits:Parameters<IO['commit']>[0][] = []
+  let remote:Draft|undefined
+  const io:IO = {
+    uuid:()=> 'test-'+(++seq),
+    failure:fail,
+    session:async()=>({user:{id:'user'},access_token:'fake'}),
+    send:async packet=>{sent.push(packet);throw fail('NETWORK',true)},
+    status:async requestId=>{statuses.push(requestId); return {id:remote?.id,state:remote?.turns.at(-1)?.state ?? 'UNKNOWN'}},
+    get:async id=>{reads.push(id);if(remote?.id!==id) throw fail('UNAVAILABLE');return remote},
+    commit:async op=>{commits.push(op); return {id:op.draftId}},
+    invalidate:all=>changed.push(all),
+  }
+  function record(packet:PendingTurn,state:'FAILED'|'DONE'|'SENT'='DONE'):Draft {
+    const done = state==='DONE'
+    remote = {id:packet.draftId,role:packet.role,version:packet.version+Number(done),market:'RS',
+      stage:done?'ASK':'EMPTY',resultId:null,updatedAt:'',mediaIds:[],missing:[],facts:{services:[]},
+      points:[],pointHints:[],baseProfileVersion:null,turns:[...(remote?.turns??[]),
+        {requestId:packet.requestId,text:packet.text,state,at:'',reply:done?'Da.':null,
+          focus:packet.focus,version:packet.version,chatMediaIds:done?packet.chatMediaIds:undefined}]}
+    return remote
+  }
+  function success(packet:PendingTurn):Outcome {
+    sent.push(packet)
+    return {id:packet.draftId,state:'DONE',draft:record(packet)}
+  }
+  async function open(role:Role='NEED',id?:string) {
+    const book = entries.scope('user',role)
+    const page = createDraftController('user',role,id,book,io)
+    const idle = new Promise<void>(resolve=>{
+      const off = page.subscribe(()=>{ if (page.snapshot().progress==='idle') {off();resolve()} })
+    })
+    const close = page.mount()
+    await idle
+    return {...page,close,book}
+  }
+  return {open,io,record,success,sent,reads,statuses,commits,changed,entries,lock:(value:boolean)=>{blocked=value}}
+}
+const previous:PendingTurn = {draftId:'draft',requestId:'earlier',role:'WORKER',text:'Krečenje',version:0}
+
+test('a new text survives immediate back navigation per role, without sending or loading the server',async()=>{
+  const app = fixture()
+  const page = await app.open()
+  page.write('Sačuvano ')
+  page.write(previous=>previous+'локално')
+  page.close()
+  const work = await app.open('WORKER')
+  assert.equal(work.snapshot().text,'')
+  work.write('Moler')
+  work.close()
+  const need = await app.open()
+  assert.equal(need.snapshot().text,'Sačuvano локално')
+  assert.equal((await app.open('WORKER')).snapshot().text,'Moler')
+  need.write('')
+  await need.flush()
+  assert.equal((await app.open()).snapshot().text,'')
+  assert.deepEqual([app.sent,app.reads,app.statuses],[[],[],[]])
+})
+test('a locked vault on first entry blocks submission until explicit reload and never sends an empty draft ID',async()=>{
+  const app=fixture()
+  app.lock(true)
+  const page=await app.open()
+  assert.equal(page.snapshot().loadFailed,true)
+  assert.equal(page.send('Sadržaj'),undefined)
+  app.lock(false)
+  await page.retry()
+  assert.equal(page.snapshot().loadFailed,false)
+  app.io.send = async p=>app.success(p)
+  await page.send('Sadržaj')
+  assert.ok(app.sent[0]?.draftId)
+  assert.equal(app.sent.length,1)
+})
+test('a photo-only message survives immediate back, explicit removal and a second screen without restoring old IDs',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  assert.equal(page.addChatPhotos(['p1','p2','p2']),true)
+  assert.equal(page.addChatPhotos(['p2']),false)
+  assert.equal(page.addChatPhotos(['p3','p4','p5','p6','p7']),false)
+  page.close()
+  const work=await app.open('WORKER')
+  assert.equal(work.snapshot().chatMediaIds,undefined)
+  assert.equal(work.addChatPhotos(['p1']),false)
+  work.close()
+  const first=await app.open()
+  assert.deepEqual(first.snapshot().chatMediaIds,['p1','p2'])
+  const second=await app.open()
+  assert.equal(second.removeChatPhoto('p1'),true)
+  assert.equal(second.removeChatPhoto('p1'),false)
+  second.close()
+  await first.refocus()
+  assert.deepEqual(first.snapshot().chatMediaIds,['p2'])
+  assert.equal(first.removeChatPhoto('p2'),true)
+  first.close()
+  const empty=await app.open()
+  assert.equal(empty.snapshot().chatMediaIds,undefined)
+  assert.equal(empty.send(''),undefined)
+  assert.equal(await empty.book.load(),undefined)
+  assert.deepEqual([app.sent,app.reads,app.statuses,app.commits],[[],[],[],[]])
+})
+test('an unsent selection and caption are restored together, sent only on request and consumed once',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  page.write('Opis')
+  page.addChatPhotos(['p1'])
+  page.addChatPhotos(['p1','p2'])
+  page.close()
+  const resumed=await app.open()
+  assert.equal(resumed.snapshot().text,'Opis')
+  assert.deepEqual(resumed.snapshot().chatMediaIds,['p1','p2'])
+  assert.equal(app.sent.length,0)
+  app.io.send=async packet=>app.success(packet)
+  const request=resumed.send(resumed.snapshot().text)
+  assert.equal(resumed.removeChatPhoto('p2'),false)
+  assert.equal(resumed.send('Opis'),undefined)
+  await request
+  assert.equal(app.sent.length,1)
+  assert.deepEqual(app.sent[0].chatMediaIds,['p1','p2'])
+  assert.equal(resumed.snapshot().chatMediaIds,undefined)
+  assert.deepEqual(resumed.snapshot().draft?.mediaIds,[])
+  assert.equal(await resumed.book.load(),undefined)
+  await resumed.refocus()
+  assert.equal(resumed.snapshot().chatMediaIds,undefined)
+  assert.equal(app.sent.length,1)
+})
+test('an interrupted durable write does not send, lose the editor or leave a pending request',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  app.lock(true)
+  page.write('Još je ovde')
+  page.addChatPhotos(['one'])
+  await page.send('Još je ovde')
+  assert.equal(page.snapshot().text,'Još je ovde')
+  assert.deepEqual(page.snapshot().chatMediaIds,['one'])
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(app.sent.length,0)
+  app.lock(false)
+  page.close()
+  assert.equal((await app.open()).snapshot().text,'Još je ovde')
+})
+test('rapid taps and focus overlap still issue one paid turn, one status and one fresh history after a lost response',async()=>{
+  const app=fixture()
+  app.io.send=async p=>{app.success(p);throw fail('NETWORK',true)}
+  const page = await app.open()
+  page.write('Jedna poruka')
+  const first = page.send('Jedna poruka')
+  assert.equal(page.snapshot().text,'')
+  assert.equal(page.send('Jedna poruka'),undefined)
+  await Promise.all([first,page.retry(),page.refocus(),page.checkAgain()])
+  assert.equal(app.sent.length,1)
+  assert.deepEqual(app.statuses,[app.sent[0]!.requestId])
+  assert.deepEqual(app.reads,[app.sent[0]!.draftId])
+  assert.deepEqual(app.changed,[false])
+  assert.equal(page.snapshot().draft?.turns.length,1)
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(page.snapshot().issue,undefined)
+  assert.equal(await page.book.load(),undefined)
+})
+test('a failed check only permits checking again, then confirmed UNKNOWN allows explicit identical replay',async()=>{
+  const app=fixture()
+  const page = await app.open()
+  const status=app.io.status
+  app.io.status=async()=>{throw fail('NETWORK',true)}
+  page.addChatPhotos(['private'])
+  await page.send('Poruka',undefined,true)
+  assert.equal(page.uncertain(),true)
+  assert.equal(page.snapshot().unreceived,false)
+  app.io.status=status
+  await page.retry()
+  assert.equal(page.snapshot().unreceived,true)
+  await page.checkAgain()
+  assert.equal(app.sent.length,1)
+  assert.equal(app.statuses.length,2)
+  app.io.send=async p=>app.success(p)
+  await page.retry()
+  assert.equal(app.sent.length,2)
+  assert.deepEqual(app.sent[0],app.sent[1])
+  assert.equal(page.snapshot().draft?.turns.length,1)
+  assert.equal(await page.book.load(),undefined)
+})
+test('a new interview leaves an unresolved receipt intact without repeating the previous request',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  await page.send('Prvi')
+  await page.startNew()
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(page.snapshot().text,'')
+  assert.equal(await page.book.load(),undefined)
+  const first = app.sent[0]!
+  assert.equal((await page.book.load(first.draftId))?.operation?.kind,'interview')
+  app.io.send=async p=>app.success(p)
+  await page.send('Drugi')
+  assert.equal(app.sent.length,2)
+  assert.notEqual(app.sent[1]?.draftId,first.draftId)
+  assert.notEqual(app.sent[1]?.requestId,first.requestId)
+})
+
+test('FAILED returns editable text and the exact private attachments until manually removed, including across back navigation',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  app.io.send=async packet=>{
+    app.sent.push(packet)
+    app.record(packet,'FAILED')
+    return {id:packet.draftId,state:'FAILED',code:'CONTENT_REVIEW'}
+  }
+  page.addChatPhotos(['p1','p2'])
+  await page.send('Opis')
+  assert.equal(page.snapshot().text,'Opis')
+  assert.deepEqual(page.snapshot().issue,fail('CONTENT_REVIEW'))
+  assert.deepEqual(page.snapshot().chatMediaIds,['p1','p2'])
+  assert.equal(page.removeChatPhoto('p2'),true)
+  page.close()
+  const again=await app.open()
+  assert.equal(again.snapshot().text,'Opis')
+  assert.deepEqual(again.snapshot().chatMediaIds,['p1'])
+  assert.equal(again.snapshot().draft?.turns[0]?.state,'FAILED')
+  assert.equal(app.sent.length,1)
+  assert.deepEqual(app.changed,[false])
+  app.io.send=async packet=>app.success(packet)
+  await again.send('Nova poruka')
+  assert.deepEqual(app.sent[1]?.chatMediaIds,['p1'])
+  assert.equal(again.snapshot().draft?.turns.length,2)
+  assert.equal(await again.book.load(),undefined)
+})
+test('worker edits preserve their target at the same revision and drop stale indexes without losing the text',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  const page=await app.open('WORKER',draft.id)
+  const focus={field:'capacity',serviceIndex:0} as const
+  page.correct(focus)
+  page.write('Radim samostalno')
+  page.close()
+  const back=await app.open('WORKER',draft.id)
+  assert.deepEqual(back.snapshot().focus,focus)
+  back.close()
+  app.record({...previous,requestId:'newer',version:1})
+  const later=await app.open('WORKER',draft.id)
+  assert.equal(later.snapshot().focus,undefined)
+  assert.equal(later.snapshot().text,'Radim samostalno')
+  assert.equal(app.sent.length,0)
+})
+test('reopening verified history recovers a completed turn without polling or resending',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  const packet={...previous,requestId:'lost',version:1,text:'Ponuda'}
+  const book=app.entries.scope('user','WORKER')
+  await book.begin({kind:'interview',packet})
+  app.record(packet)
+  const page=await app.open('WORKER',draft.id)
+  assert.equal(page.snapshot().draft?.turns.length,2)
+  assert.equal(page.snapshot().pending,undefined)
+  assert.deepEqual([app.reads,app.statuses,app.sent],[[draft.id],[],[]])
+  assert.equal(await book.load(draft.id),undefined)
+})
+test('a watch-only turn from another device never becomes eligible for resubmission',async()=>{
+  const app=fixture()
+  const draft=app.record(previous,'SENT')
+  const page=await app.open('WORKER',draft.id)
+  assert.equal(page.snapshot().pending?.kind,'interview')
+  app.io.status=async()=>({state:'UNKNOWN'})
+  await page.checkAgain()
+  assert.equal(page.snapshot().unreceived,false)
+  await page.retry()
+  assert.equal(app.sent.length,0)
+})
+test('a published draft does not count as a confirmed delete, reusing the original mutation requires user action',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  draft.stage='PUBLISHED'
+  draft.resultId='published'
+  const book=app.entries.scope('user','WORKER')
+  const op={kind:'change',draftId:draft.id,requestId:'receipt',body:{id:draft.id,version:draft.version},op:'drafts.remove'} as const
+  await book.begin(op)
+  const page = await app.open('WORKER',draft.id)
+  assert.deepEqual(page.snapshot().pending,op)
+  assert.equal(page.snapshot().unreceived,true)
+  assert.equal(app.commits.length,0)
+  await page.retry()
+  assert.deepEqual(app.commits,[op])
+  assert.equal(page.snapshot().removed,true)
+  assert.equal(book.valid(draft.id),false)
+})
+test('the same failed state preserves safe specific explanations and never exposes arbitrary provider errors',async()=>{
+  for (const code of ['MESSAGE_SIZE','MODEL_BUDGET','CONTENT_REVIEW','INVALID_MODEL_RESPONSE','INVALID_COVERAGE',
+    'INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS','CONFLICTING_STATUS','INCOMPLETE_RESPONSE',
+    'MODEL_UNAVAILABLE','untrusted details']) {
+    const app=fixture()
+    const page=await app.open()
+    app.io.send=async p=>({id:p.draftId,state:'FAILED',draft:app.record(p,'FAILED'),code})
+    await page.send('Proba')
+    assert.deepEqual(page.snapshot().issue,fail(code==='untrusted details'?'INTERVIEW_INTERRUPTED':code))
+    assert.equal(page.snapshot().text,'Proba')
+    assert.equal(page.snapshot().pending,undefined)
+  }
+})
+test('a confirmed FAILED stays editable after the following history fetch goes offline',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  const get=app.io.get
+  app.io.get=async()=>{throw fail('NETWORK',true)}
+  app.io.send=async packet=>{
+    app.sent.push(packet)
+    app.record(packet,'FAILED')
+    return {id:packet.draftId,state:'FAILED',code:'MESSAGE_SIZE'}
+  }
+  page.addChatPhotos(['slika'])
+  await page.send('Sačuvajte me')
+  assert.equal(page.snapshot().text,'Sačuvajte me')
+  assert.deepEqual(page.snapshot().issue,fail('MESSAGE_SIZE'))
+  assert.deepEqual(page.snapshot().chatMediaIds,['slika'])
+  assert.equal(page.snapshot().pending,undefined)
+  assert.deepEqual(app.statuses,[])
+  app.io.get=get
+  page.close()
+  const again=await app.open()
+  assert.equal(again.snapshot().text,'Sačuvajte me')
+  assert.equal(again.snapshot().draft?.turns[0]?.state,'FAILED')
+  assert.equal(app.sent.length,1)
+})
+test('another device completing a turn never erases the local editor or retargets its field',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  const page=await app.open('WORKER',draft.id)
+  page.correct({field:'capacity',serviceIndex:0})
+  page.write('Moja promena')
+  page.close()
+  const other={...previous,version:1,requestId:'other'}
+  const live=app.record(other,'SENT')
+  const watching=await app.open('WORKER',draft.id)
+  live.turns.pop()
+  app.record(other,'DONE')
+  await watching.checkAgain()
+  assert.equal(watching.snapshot().text,'Moja promena')
+  assert.equal(watching.snapshot().focus,undefined)
+  assert.equal(watching.snapshot().pending,undefined)
+  assert.equal(app.sent.length,0)
+})
+test('a prior draft deleted on another device cannot block every new interview',async()=>{
+  const app=fixture()
+  await app.entries.scope('user','NEED').compose('deleted',{text:'privatno',version:2,fromServer:true})
+  const page=await app.open()
+  assert.equal(page.snapshot().loadFailed,true)
+  page.close()
+  const again=await app.open()
+  assert.equal(again.snapshot().loadFailed,false)
+  assert.equal(again.snapshot().text,'')
+  assert.deepEqual(app.reads,['deleted'])
+})
+test('a button rendered as check cannot change into a billable replay between render and tap',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  const normal=app.io.status
+  app.io.status=async()=>{throw fail('NETWORK',true)}
+  await page.send('Pitajte')
+  const shown=page.snapshot()
+  app.io.status=normal
+  await page.checkAgain()
+  assert.equal(page.snapshot().unreceived,true)
+  await page.retry(shown)
+  assert.equal(app.sent.length,1)
+  assert.equal(app.statuses.length,2)
+})
+test('two screens cannot dispatch the same manual retry while its first send is in flight',async()=>{
+  const app=fixture()
+  const first=await app.open()
+  let allow!:()=>void
+  const gate=new Promise<void>(resolve=>{allow=resolve})
+  let started!:()=>void
+  const ready=new Promise<void>(resolve=>{started=resolve})
+  app.io.send=async packet=>{
+    app.sent.push(packet)
+    started()
+    await gate
+    return {id:packet.draftId,state:'DONE',draft:app.record(packet)}
+  }
+  const submission=first.send('Jedan zahtev')
+  await ready
+  const second=await app.open('NEED',app.sent[0]!.draftId)
+  assert.equal(second.snapshot().unreceived,true)
+  await second.retry()
+  assert.equal(app.sent.length,1)
+  assert.equal(second.snapshot().unreceived,false)
+  allow()
+  await submission
+  assert.equal(first.snapshot().draft?.turns.length,1)
+  await second.refocus()
+  assert.equal(second.snapshot().pending,undefined)
+  assert.equal(second.snapshot().draft?.turns.length,1)
+  assert.equal(app.sent.length,1)
+})

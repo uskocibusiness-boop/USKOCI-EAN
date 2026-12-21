@@ -29,7 +29,7 @@ class DictationModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("UskociDictation")
-    Events("onPreview", "onLevel")
+    Events("onPreview", "onLevel", "onReady")
 
     AsyncFunction("available") { id: String, tag: String, promise: Promise ->
       open(id, tag, promise, true)
@@ -172,7 +172,9 @@ class DictationModule : Module() {
       else -> "UNAVAILABLE"
     })
     override fun onBeginningOfSpeech() {}
-    override fun onReadyForSpeech(params: Bundle?) {}
+    override fun onReadyForSpeech(params: Bundle?) {
+      if (current === this && !probe && !stopping) sendEvent("onReady", mapOf("id" to id))
+    }
     override fun onRmsChanged(rmsdB: Float) {
       if (current !== this || probe || stopping || !rmsdB.isFinite()) return
       val now = SystemClock.elapsedRealtime()

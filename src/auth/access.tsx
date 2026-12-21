@@ -1,31 +1,41 @@
-import { useEffect, useRef, useState } from 'react'
-import { Keyboard, Linking } from 'react-native'
+import { useEffect, useRef, useState, type ComponentRef } from 'react'
+import { Keyboard, Linking, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { useQuery } from '@tanstack/react-query'
 import { backend, build, recoveryClient } from '@/data/client'
 import { confirmationCode, confirmationTarget } from './confirmation'
 import { marketsForSignup } from '@/data/rpc'
 import { explain } from '@/data/errors'
 import { useLocale } from '@/i18n'
-import { Art } from '@/ui/art'
+import { entryLayout } from '@/entry/layout'
 import { Button, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Loading, Screen, useBack } from '@/ui/page'
 import { type } from '@/ui/theme'
-import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
+import { Consent, Document, DocumentLinks, emptyConsent, LanguageSheet, type ConsentValue, type EntryDocument } from './consent'
 import { clearRegistration, readRegistration, saveRegistration } from './registration'
 import { canAccept, currentRef, noticeProof, sameProof } from './document-policy'
 import { fetchDocuments } from './document-service'
-import { Welcome } from './welcome'
+import { AccessHeader, ProviderButtons, Welcome } from './welcome'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// Keep the fixed wordmark visible and avoid a blank form between steps.
+const appear = FadeIn.duration(155).withInitialValues({opacity:.68}).easing(Easing.out(Easing.cubic))
 
 export function Access() {
   const { language, t } = useLocale()
+  const reduced = useReducedMotion()
+  const { width, height, fontScale } = useWindowDimensions()
+  const { margin, compact, dockSignup } = entryLayout(width,height,fontScale)
   const [step, setStep] = useState<Step>('welcome')
   const [registration, setRegistration] = useState<ConsentValue>(emptyConsent)
   const [showLanguage, pickLanguage] = useState(false)
+  const [doc, showDocument] = useState<EntryDocument | null>(null)
+  const [providerBusy, setProviderBusy] = useState(false)
   const [address, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const passwordField = useRef<ComponentRef<typeof TextInput>>(null)
+  const form = useRef<ComponentRef<typeof ScrollView>>(null)
   const [token, code] = useState('')
   const [error, setError] = useState<string>()
   const [info, setInfo] = useState<string>()
@@ -40,17 +50,21 @@ export function Access() {
   const processed = useRef<string | undefined>(undefined)
   const signup = step === 'signup'
   const login = step === 'login'
+  const welcome = step === 'welcome'
+  const locked = pending || providerBusy
   const verifying = step === 'confirm' || step === 'recover'
   const reset = step === 'reset'
   const marketList = useQuery({
     queryKey: ['markets'], queryFn: ({ signal }) => marketsForSignup(signal),
-    enabled: signup, staleTime: 300_000, retry: 1,
+    enabled: signup || !!doc, staleTime: 300_000, retry: 1,
   })
 
   function go(next: Step) {
     Keyboard.dismiss()
     touched.current = true
     setStep(next)
+    showDocument(null)
+    pickLanguage(false)
     code('')
     setPassword('')
     setUnconfirmed(false)
@@ -221,57 +235,101 @@ export function Access() {
     })
   }
 
-  if (step === 'welcome') return <>
-    <Welcome signIn={() => go('login')} signUp={openSignup} languagePicker={() => pickLanguage(true)} />
-    <LanguageSheet visible={showLanguage} onClose={() => pickLanguage(false)} />
-  </>
-
-  const title = signup ? t('Napravite nalog') : login ? t('Prijavite se') :
+  const title = signup ? t('Napravi nalog') : login ? t('Prijavi se') :
     reset ? t('Nova lozinka') : step === 'confirm' ? t('Potvrdite adresu') : t('Oporavak lozinke')
   const action = step === 'forgot' ? t('Pošaljite kod') : verifying ? t('Potvrdite kod') :
     reset ? t('Sačuvajte lozinku') : title
-  return <Screen key={step} testID={step} keyboard title={title} onBack={back}
-    footer={<>
-      <Notice text={error} />
-      <Button label={action} onPress={submit} loading={pending} testID="access-submit"
-        disabled={signup && !marketList.data?.length} />
-      {(signup || login) && <LinkButton style={{ alignSelf: 'center' }}
-        textStyle={{ fontSize: 14 }} label={login ? t('Napravite nalog') : t('Već imate nalog? Prijavite se')}
-        disabled={pending} onPress={() => login ? openSignup() : go('login')} />}
-    </>}>
-    {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
-    {verifying && <>
-      <Art name="symbol" size={62} />
-      {step === 'confirm' ? <>
-        <T>{t('Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.', { email })}</T>
-        <T muted>{t('Možete i da unesete kod iz iste poruke u roku od 10 minuta.')}</T>
-      </> : <T>{t('Unesite kod koji smo poslali na {email}. Važi 10 minuta.', { email })}</T>}
-      <Field testID="access-code" label={t('Kod iz poruke')} value={token} onChangeText={v => code(v.replace(/\D/g, '').slice(0, 6))}
-        keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} autoFocus={step === 'recover'} returnKeyType="done"
-        style={{ ...type.section, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={submit} />
-      <LinkButton testID="resend" disabled={pending || retryIn > 0} label={retryIn > 0 ?
-        t('Novi kod za {n} s', { n: retryIn }) : t('Pošaljite ponovo')} onPress={() => resend(step === 'recover')} />
-      <LinkButton label={step === 'confirm' ? t('Već ste potvrdili adresu? Prijavite se') : t('Vratite se na prijavu')}
-        disabled={pending} onPress={() => {
-        go('login')
-      }} />
-    </>}
-    {signup && (marketList.isPending ? <Loading /> : marketList.isError ?
-      <LinkButton label={t('Pokušajte ponovo')} onPress={() => void marketList.refetch()} /> :
-      <Consent identityOnly locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />)}
-    {!verifying && !reset && <Field label={t('E-pošta')} testID="email" value={address}
-      autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
-      editable={!pending} onChangeText={value => { setEmail(value); setUnconfirmed(false) }}
-      maxLength={254} returnKeyType={step === 'forgot' ? 'send' : 'next'}
-      onSubmitEditing={step === 'forgot' ? submit : undefined} />}
-    {(signup || login || reset) && <Field testID="password" label={reset ? t('Nova lozinka') : t('Lozinka')}
-      value={password} secret autoCapitalize="none" autoCorrect={false} editable={!pending}
-      maxLength={128} autoComplete={login ? 'current-password' : 'new-password'}
-      onChangeText={setPassword} returnKeyType="done" onSubmitEditing={login || reset ? submit : undefined}
-      hint={login ? undefined : t('Najmanje 10 znakova.')} />}
-    {login && <LinkButton disabled={pending} label={t('Zaboravili ste lozinku?')} onPress={() => go('forgot')} />}
-    {unconfirmed && <LinkButton label={t('Pošaljite kod za potvrdu')} disabled={pending} onPress={() => resend(false)} />}
-    {signup && <Consent locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />}
-    <Notice kind="info" text={info} />
+  const market = marketList.data?.find(item => item.id === registration.market)
+  const entryMarket = marketList.data?.find(item => item.id === 'RS')
+  const canRegister = !marketList.isError && registration.adult && registration.agreed &&
+    canAccept(market,language,registration.proof)
+  const docked = signup && dockSignup
+  const submitButton = !welcome && <Button label={action} onPress={submit} loading={pending} testID="access-submit"
+    style={s.submit} disabled={providerBusy || (signup && !canRegister)} />
+  return <Screen testID={step} keyboard scroll={false}
+    footer={docked && <View style={s.signupFooter}>
+      <Notice text={error}/>
+      {submitButton}
+    </View>}
+    header={<AccessHeader back={welcome ? undefined : back} disabled={locked}
+      signIn={docked ? () => go('login') : undefined}
+      languagePicker={welcome || login ? () => pickLanguage(true) : undefined}/>}>
+    <ScrollView key={step} ref={form} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      contentContainerStyle={[s.body,{paddingHorizontal:margin}]}>
+      <Animated.View entering={reduced ? undefined : appear}
+        style={[s.content,(compact || signup) && s.compact,welcome && s.welcome]}>
+        {welcome ? <Welcome signIn={() => go('login')} signUp={openSignup} disabled={locked}/> : <>
+          <T accessibilityRole="header" tone="title" style={s.title}>{title}</T>
+          {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
+          {verifying && <>
+            {step === 'confirm' ? <>
+              <T>{t('Otvorite poruku na adresi {email} i dodirnite dugme za potvrdu.', { email })}</T>
+              <T muted>{t('Možete i da unesete kod iz iste poruke u roku od 10 minuta.')}</T>
+            </> : <T>{t('Unesite kod koji smo poslali na {email}. Važi 10 minuta.', { email })}</T>}
+            <Field testID="access-code" label={t('Kod iz poruke')} value={token} onChangeText={v => code(v.replace(/\D/g, '').slice(0, 6))}
+              keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} autoFocus={step === 'recover'} returnKeyType="done"
+              style={{ ...type.section, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={submit} />
+            <LinkButton testID="resend" disabled={pending || retryIn > 0} label={retryIn > 0 ?
+              t('Novi kod za {n} s', { n: retryIn }) : t('Pošaljite ponovo')} onPress={() => resend(step === 'recover')} />
+            <LinkButton label={step === 'confirm' ? t('Već ste potvrdili adresu? Prijavite se') : t('Vratite se na prijavu')}
+              disabled={pending} onPress={() => go('login')} />
+          </>}
+          {signup && (marketList.isPending ? <Loading /> : marketList.isError ?
+            <LinkButton label={t('Pokušajte ponovo')} onPress={() => void marketList.refetch()} /> :
+            <Consent identityOnly locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />)}
+          {!verifying && !reset && <Field label={t('E-pošta')} testID="email" value={address}
+            autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
+            editable={!locked} onChangeText={value => { setEmail(value); setUnconfirmed(false) }}
+            maxLength={254} returnKeyType={step === 'forgot' ? 'send' : 'next'}
+            submitBehavior={step === 'forgot' ? 'blurAndSubmit' : 'submit'}
+            onSubmitEditing={step === 'forgot' ? submit : () => passwordField.current?.focus()} />}
+          {(signup || login || reset) && <Field ref={passwordField} testID="password" label={reset ? t('Nova lozinka') : t('Lozinka')}
+            value={password} secret autoCapitalize="none" autoCorrect={false} editable={!locked}
+            maxLength={128} autoComplete={login ? 'current-password' : 'new-password'}
+            onChangeText={setPassword} returnKeyType="done" onSubmitEditing={signup ?
+              () => form.current?.scrollToEnd({animated:!reduced}) : submit}
+            hint={login ? undefined : t('Najmanje 10 znakova.')} />}
+          {login && <LinkButton style={s.forgot} textStyle={s.link} disabled={locked} label={t('Zaboravili ste lozinku?')} onPress={() => go('forgot')} />}
+          {unconfirmed && <LinkButton label={t('Pošaljite kod za potvrdu')} disabled={locked} onPress={() => resend(false)} />}
+          {signup && <Consent locked={pending} value={registration} onChange={setRegistration} markets={marketList.data ?? []} />}
+          <Notice kind="info" text={info} />
+          {!docked && <View style={s.actions}>
+            <Notice text={error} />
+            {submitButton}
+            {(signup || login) && <LinkButton style={s.alternate} textStyle={s.link}
+              label={login ? t('Napravi nalog') : t('Prijavi se')}
+              disabled={locked} onPress={() => login ? openSignup() : go('login')} />}
+          </View>}
+        </>}
+        {(welcome || login) && <>
+          <ProviderButtons disabled={locked} onBusy={active => {
+            if (active && busy.current) return false
+            if (active) touched.current = true
+            busy.current = active
+            setProviderBusy(active)
+            return true
+          }}/>
+          <DocumentLinks show={showDocument} disabled={locked}/>
+        </>}
+      </Animated.View>
+    </ScrollView>
+    <LanguageSheet visible={showLanguage} onClose={() => pickLanguage(false)} />
+    <Document kind={doc} market={entryMarket} onClose={() => showDocument(null)}
+      loadingMarket={marketList.isPending && !marketList.isPaused}
+      retryMarket={!entryMarket ? () => void marketList.refetch() : undefined}/>
   </Screen>
 }
+
+const s = StyleSheet.create({
+  body:{ flexGrow:1,width:'100%',maxWidth:470,alignSelf:'center',paddingTop:8,paddingBottom:12 },
+  content:{ gap:15 },
+  welcome:{ flexGrow:1 },
+  compact:{ gap:10 },
+  title:{ textAlign:'center',marginBottom:4 },
+  actions:{ gap:3 },
+  signupFooter:{ gap:10,width:'100%',maxWidth:426,alignSelf:'center' },
+  submit:{ borderRadius:28 },
+  alternate:{ alignSelf:'center' },
+  link:{ fontSize:15 },
+  forgot:{ alignSelf:'flex-end',marginTop:-6 },
+})

@@ -59,6 +59,9 @@ export class Revisions {
     const match: QueryMatch = ([operation, params]) => {
       if (domains.has('*')) return true
       if (operation === 'alerts.device') return domains.has('account')
+      // The right to correct a pending declaration depends on the active
+      // work profile. The declaration shown in lists does not change.
+      if (operation === 'applications.get' && domains.has('work')) return true
       if ((operation === 'messages.thread' || operation === 'messages.original') && !everyRoom) {
         if (!domains.has('messages')) return false
         const id = (params as { id?: unknown } | undefined)?.id

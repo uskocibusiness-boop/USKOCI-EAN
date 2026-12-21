@@ -1,18 +1,19 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from '@/ui/icons'
-import { useLocale, useT, type Translator } from '@/i18n'
+import { useLocale, type Translator } from '@/i18n'
+import { CapacityDeclaration, CapacityHelp, capacityConfirmed, capacityLabel } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
 import { markets, marketName, isMarketCode } from '@/region'
 import { placeById, placeLabel } from '@/places'
 import { stopText } from '@/jobs/stops'
 import { territoryName } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
-import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Button, IconButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { TaskMap } from '@/map'
-import { PhotoDialog, ReviewPhotos, type DraftPhotos } from './photos'
+import { ReviewPhotos, type DraftPhotos } from './photos'
 import { minutesLabel, scheduleLabel } from '@/jobs/format'
 import { PriceLine } from '@/jobs/card'
 import { issue } from '@/jobs/problem'
@@ -38,23 +39,18 @@ export function fieldName(field: InterviewFocus['field'], t: Translator) {
   }
 }
 
-function Editable({ label, children, onPress, art, disabled }: {
-  label: string; children: ReactNode; onPress: () => void; art?: Subject; disabled?: boolean
-}) {
-  const t = useT()
-  return <Touch quiet disabled={disabled} style={s.edit}
-    accessibilityHint={t('Izmenite kroz razgovor')} onPress={onPress}>
-    {art && <Art name={art} size={25} />}
-    <View style={{ flex:1,gap:4 }}>
+function Detail({label,children,art}: {label:string;children:ReactNode;art?:Subject}) {
+  return <View style={s.detail}>
+    {art && <Art name={art} size={25}/>}
+    <View style={{flex:1,gap:2}}>
       <T tone="small" muted>{label}</T>
-      {typeof children === 'string' ? <T>{children}</T> : children}
+      {typeof children==='string'? <T>{children}</T> : children}
     </View>
-    <PencilSimpleIcon size={18} color={color.green} />
-  </Touch>
+  </View>
 }
 
-export function DraftReview({ draft:d, session, photos, onBack, change }: {
-  draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: (focus: InterviewFocus) => void
+export function DraftReview({ assist, draft:d, session, photos, onBack, change }: {
+  assist:boolean; draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: () => void
 }) {
   const { language,t } = useLocale()
   const a = d.facts
@@ -63,7 +59,6 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
   const exceptions = a.excludedServices?.filter(s => excluded.has(s.id)) ?? []
   const market = markets[d.market]
   const sameAsTitle = (value?:string|null) => !work && !!a.title && value?.trim().toLowerCase() === a.title.trim().toLowerCase()
-  const implicitService = a.services.length===1 && sameAsTitle(a.services[0].label)
   const [index,edit] = useState<number>()
   const [localPins, remember] = useState<(Confirmed|null)[] | null>(null)
   const anchors = stops(d)
@@ -71,6 +66,8 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
   const dirty = anchors.length > 0 && (localPins != null || d.points.length !== anchors.length)
   const missing = points.findIndex(p => p == null)
   const disabled = photos.busy
+  const held = !work && photos.unresolved.length>0
+  const refused = photos.unresolved.some(id=>['BLOCK','REVIEW'].includes(photos.checks.known[id]?.result.state))
   const markers = useMemo(() => d.points.map((point,i) => ({
     id:'stop-' + i,latitude:point.latitude,longitude:point.longitude,
     role:i===0 ? 'start' as const : 'end' as const,
@@ -91,62 +88,62 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
       && (p.note ?? '') === (here.note?.replace(/\s+/g,' ') ?? '')
   })
   const confirmPoints = dirty && !matched
+  const activating = work && missing < 0 && !confirmPoints
+  const blocked = disabled || held || (activating && !capacityConfirmed(a.services))
   const done = () => {
-    if (disabled) return
-    if (!work && photos.needsSelection) photos.choose()
-    else if (missing >= 0) edit(missing)
+    if (blocked) return
+    if (missing >= 0) edit(missing)
     else if (confirmPoints) void session.mutate('drafts.points',{points})
-    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0})
+    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true})
     else void session.mutate('tasks.publish')
   }
-  const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject,serviceIndex?:number) =>
-    <Editable label={fieldName(field,t)} disabled={disabled} onPress={() => change({ field,serviceIndex })}
-      art={art}>{value}</Editable>
-  const label = !work && photos.needsSelection ? t('Izaberite fotografije') : missing >= 0 ? work ? t('Odaberite područje') : t('Odredite mesto na mapi') :
+  const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject) =>
+    <Detail label={fieldName(field,t)} art={art}>{value}</Detail>
+  const label = missing >= 0 ? work ? t('Odaberite područje') : t('Odredite mesto na mapi') :
     confirmPoints ? t('Potvrdite mesto') : work ? t('Sačuvajte i aktivirajte profil') : t('Objavi zadatak')
   return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
-    onBack={onBack} style={{gap:10,paddingTop:6}} footer={<>
+    end={<IconButton plain testID="edit-draft" disabled={disabled} label={t('Izmenite kroz razgovor')}
+      icon={PencilSimpleIcon} size={21} ink={color.green} onPress={change}/>}
+    onBack={onBack} style={{gap:8,paddingTop:6}} footer={<>
+      {held && !disabled && <T tone="small" ink={color.amber} accessibilityLiveRegion="polite">
+        {refused ? t('Uklonite fotografiju koja nije odobrena.') : t('Dovršite proveru fotografija.')}
+      </T>}
+      {activating && <CapacityDeclaration services={a.services}/>}
       <Notice text={issue(session.issue,t,language)} />
       {session.pending && (session.issue || session.unreceived) ? <Button onPress={() => void session.retry()}
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
-        <Button label={label} disabled={disabled} loading={session.progress==='saving'} onPress={done}
+        <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
           testID={missing>=0 ? 'choose-location' : 'accept-draft'} />}
     </>}>
     {!work && <>
-      {row('title',<T tone="title">{a.title}</T>)}
-      {sameAsTitle(a.description) ?
-        <LinkButton style={{alignSelf:'flex-start'}} disabled={disabled} label={t('Dodajte kratak opis')}
-          onPress={() => change({field:'description'})} /> : row('description',a.description)}
-      <ReviewPhotos photos={photos} disabled={disabled} />
-      <PhotoDialog photos={photos} />
+      <T tone="title">{a.title}</T>
+      {!!a.description && !sameAsTitle(a.description) && <T style={s.body}>{a.description}</T>}
+      <ReviewPhotos photos={photos} disabled={disabled}/>
       <Rule />
     </>}
     {work && <T tone="section">{t('Usluge koje nudite')}</T>}
     {a.services.map((service,i) => <View key={i} style={{gap:3}}>
-      {implicitService ? <Row art="tool" label={t('Usluga')} disabled={disabled}
-        onPress={() => change({field:'service',serviceIndex:i})} trailing={<PencilSimpleIcon size={18} color={color.green} />} />
-        : row('service',<T tone="card">{service.label}</T>,'tool',i)}
+      {work && <T tone="card">{service.label}</T>}
       {row('mode',service.modes.length===2 ? t('Na lokaciji i na daljinu') :
         service.modes.includes('ON_SITE') ? t('Na lokaciji') : t('Na daljinu'),
-        service.modes.includes('ON_SITE')?'map':'remote',i)}
-      {work && row('capacity',service.capacity==='BUSINESS' ? t('Poslovni korisnik') : t('Privatno lice'),'people',i)}
+        service.modes.includes('ON_SITE')?'map':'remote')}
+      {work && row('capacity',capacityLabel(service.capacity,t),'people')}
       {service.handoff?.required && row('handoff',[
         service.handoff.localExchange?.city,
         service.handoff.shippingCountries?.map(m => isMarketCode(m) ? marketName(m,language) : m).join(', '),
-      ].filter(Boolean).join(' · '),'remote',i)}
+      ].filter(Boolean).join(' · '),'remote')}
       <Rule />
     </View>)}
     {work ? <>
-      {excluded.size > 0 && <Editable label={t('Izostavljene usluge')} disabled={disabled}
-        onPress={() => change({field:'service'})} art="tool">
+      <CapacityHelp/>
+      {excluded.size > 0 && <Detail label={t('Izostavljene usluge')}>
         {exceptions.length === excluded.size ? exceptions.map(s => <T key={s.id}>{s.label}</T>) :
           <T>{excluded.size}</T>}
-      </Editable>}
-      {row('bio',a.bio || t('Dodajte kratak opis'))}
-      {!!a.territoryIds?.length && <Editable label={t('Područje rada')} disabled={disabled}
-        onPress={() => change({field:'places'})} art="map">
+      </Detail>}
+      {!!a.bio && row('bio',a.bio)}
+      {!!a.territoryIds?.length && <Detail label={t('Područje rada')} art="map">
         {a.territoryIds.map((id,i) => <T key={id}>{territoryName({id,name:a.areas?.[i] ?? ''},language)}</T>)}
-      </Editable>}
+      </Detail>}
       {anchors.length > 0 && row('radius',t('Do {n} km',{ n:a.radiusKm || 0 }),'map')}
     </> : <>
       {row('price',<PriceLine price={{ amount:a.priceMode==='MY_PRICE'? a.price?.minor ?? null : null,
@@ -178,20 +175,18 @@ export function DraftReview({ draft:d, session, photos, onBack, change }: {
       {markers.length>0 && !confirmPoints && <View style={s.map}>
         <TaskMap mode="preview" initialCamera={{center:markers[0],zoom:work?11:15}} interactive={false}
           markers={markers} command={markers.length>1 ? {key:d.version,fit:markers,maxZoom:15} : null} />
-        <Touch accessibilityLabel={t('Pomerite pin')} style={[StyleSheet.absoluteFill,{bottom:44}]} onPress={() => edit(0)}><View /></Touch>
+        <Touch disabled={disabled} accessibilityLabel={t('Pomerite pin')} style={[StyleSheet.absoluteFill,{bottom:44}]} onPress={() => edit(0)}><View /></Touch>
       </View>}
       <T tone="detail" muted>{work ? t('Drugi vide samo područje rada. Centar ostaje privatan.') :
         t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
-      <LinkButton disabled={disabled} label={t('Izmenite mesto kroz razgovor')} onPress={() => change({field:'places'})} />
     </>}
-    <Rule />
-    <Button testID="return-to-chat" variant="secondary" label={t('Nastavite razgovor')} onPress={onBack} disabled={disabled} />
-    {index!=null && <PointEditor draft={d} index={index} previous={matched ? d.points[index] : points[index]}
+    {index!=null && <PointEditor assist={assist} draft={d} index={index} previous={matched ? d.points[index] : points[index]}
       onClose={() => edit(undefined)} onSave={save} />}
   </Screen>
 }
 
 const s = StyleSheet.create({
-  edit:{ flexDirection:'row', alignItems:'center', gap:12, paddingVertical:8, minHeight:53 },
+  body:{lineHeight:25,marginBottom:4},
+  detail:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:5,minHeight:49},
   map:{ height:193,borderRadius:21,overflow:'hidden',backgroundColor:color.wash },
 })

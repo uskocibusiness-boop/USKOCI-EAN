@@ -2,36 +2,57 @@ import type { MarketPolicy } from '../data/models.ts'
 import { localTrial } from './document-policy.ts'
 
 export const extraPages=['ai','ranking','deletion','support','site'] as const
-export type DocumentKind='terms'|'privacy'|typeof extraPages[number]
+const required=['terms','privacy'] as const
+export type DocumentKind=typeof required[number]
 export type PreviewPage={title:string; paragraphs:string[]}
-type Preview={edition:string; notice:string; pages:Record<DocumentKind,PreviewPage>}
+export type PreviewLanguage='sr-Latn' | 'en'
 
 export function previewMarket(policy?:MarketPolicy) {
   return policy?.id==='RS' && localTrial(policy)
 }
 
-function plain(value:unknown, limit:number):value is string {
-  return typeof value==='string' && value.length<=limit && !/[\u0000-\u0009\u000b-\u001f\u007f<>@]/.test(value)
+export const previewLanguage=(language:string):PreviewLanguage => language==='en'?'en':'sr-Latn'
+
+function plain(value:unknown,limit:number,contacts:boolean):value is string {
+  if (typeof value!=='string' || value.length>limit || /[\u0000-\u0009\u000b-\u001f\u007f<>]/.test(value)) return false
+  if (!value.includes('@')) return true
+  // The preview permits only public contact addresses printed in the source documents.
+  return contacts && !value.replace(/(^|[\s(])(?:(?:kontakt|privatnost)@uskoci\.rs|office@poverenik\.rs)(?=$|[\s,;)]|\.(?:\s|$))/gu,'').includes('@')
 }
 
-// This shape cannot serve as a live acceptance proof. The first paragraph
-// and the short notice are always explicitly marked as a trial by the owner.
-export function previewDocument(value:unknown):Preview|undefined {
+function read<K extends string>(value:unknown,language:PreviewLanguage,keys:readonly K[],contacts:boolean) {
   if (!value || typeof value!=='object' || Array.isArray(value)) return
   const data=value as Record<string,unknown>
-  if (data.preview!==true || data.market!=='RS' || data.language!=='sr-Latn'
-    || !plain(data.edition,64) || !/^rs-proba\.\d+(\.\d+){0,4}$/.test(data.edition)
-    || !plain(data.notice,640) || !data.notice.startsWith('NACRT ZA PROBU · ') || data.notice.includes('\n')) return
-  const pages={} as Record<DocumentKind,PreviewPage>
-  for (const key of ['terms','privacy',...extraPages] as const) {
+  if (data.preview!==true || data.market!=='RS' || data.language!==language
+    || !plain(data.edition,64,false) || !/^rs-proba\.\d+(\.\d+){0,4}$/.test(data.edition)
+    || !plain(data.notice,640,false) || !data.notice.startsWith('NACRT ZA PROBU · ') || data.notice.includes('\n')) return
+  const pages={} as Record<K,PreviewPage>
+  for (const key of keys) {
     const text=data[key]
-    if (!plain(text,100000)) return
+    if (!plain(text,100000,contacts)) return
     const [marker,title,...paragraphs]=text.split('\n\n')
     if (marker!=='NACRT ZA PROBU · '+data.edition || !title || title.includes('\n') || title.length>90
       || !paragraphs.length || paragraphs.some(row=>!row.trim())) return
     pages[key]={title,paragraphs}
   }
-  return {edition:data.edition,notice:data.notice,pages}
+  return {edition:data.edition,notice:data.notice,language,pages}
+}
+
+// Two complete texts from the same edition. A preview cannot serve as LIVE consent.
+export function previewPair(value:unknown,language:PreviewLanguage='sr-Latn') {
+  if (language!=='sr-Latn' && language!=='en') return
+  const result=read(value,language,required,true)
+  if (!result) return
+  const display=(value as Record<string,unknown>).version
+  const version=typeof display==='string' && /^\d{1,3}\.\d{1,3}$/.test(display) ? display : undefined
+  const label=language==='en'?'Trial draft':'Nacrt za probu'
+  return {...result, label:version?label+' · '+version:label,
+    notice:label+' · '+result.notice.slice('NACRT ZA PROBU · '.length)}
+}
+
+// Used only by the offline preview of the older seven-page portal.
+export function previewDocument(value:unknown) {
+  return read(value,'sr-Latn',[...required,...extraPages] as const,false)
 }
 
 export function previewHeading(text:string) {

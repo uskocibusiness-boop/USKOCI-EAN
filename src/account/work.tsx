@@ -8,6 +8,7 @@ import { Failure } from '@/data/rpc'
 import { useCommand, useRead } from '@/data/requests'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
+import { issue } from '@/jobs/problem'
 import { Art } from '@/ui/art'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
@@ -16,6 +17,7 @@ import { color } from '@/ui/theme'
 import type { WorkerDraft, WorkProfile } from './models.ts'
 import { back, Group, Portrait, Retry, Section, useVisit } from './shared.tsx'
 import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces, type WorkPlace } from './worker.ts'
+import { CapacityBadge, CapacityDeclaration, CapacityHelp, capacityConfirmed } from './service-capacity'
 
 export const useWorkDrafts = (enabled: boolean) =>
   useRead<WorkerDraft[]>('drafts.list', { role: 'WORKER', open: true }, enabled, 12_000)
@@ -33,14 +35,13 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
     const { modes } = service
     const where = modes.includes('REMOTE') && modes.includes('ON_SITE') ? t('Na lokaciji i na daljinu')
       : modes.includes('REMOTE') ? t('Na daljinu') : t('Na lokaciji')
-    const as = service.capacity === 'PRIVATE' ? t('Privatno lice') : t('Poslovni korisnik')
     return <View key={service.id + '-' + i}>
       {i > 0 && <Rule />}
       <View style={s.offer}>
         <Art name={modes.includes('ON_SITE') ? 'tool' : 'remote'} size={prominent ? 37 : 31} />
         <View style={s.copy}>
           <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
-          <View style={s.parts}><T tone="detail" muted>{where}</T><T tone="small" ink={color.green} style={s.capacity}>{as}</T></View>
+          <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity}/></View>
         </View>
       </View>
     </View>
@@ -64,7 +65,7 @@ export function WorkDetails({ work }: { work: WorkProfile }) {
   const { t, language } = useLocale()
   const places = workPlaces(work, language)
   return <>
-    <Section title={t('Usluge')}><Services items={work.services} /></Section>
+    <Section title={t('Usluge')}><Services items={work.services} /><CapacityHelp/></Section>
     {places.length > 0 && <Section title={t('Područje rada')}><Places items={places} /></Section>}
     <Bio text={work.bio} />
   </>
@@ -90,6 +91,7 @@ function OfferSummary({ work }: { work: WorkProfile }) {
     <Services items={services.slice(0, 2)} prominent />
     {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
       label={t('Sve usluge ({n})', { n: services.length })} />}
+    <CapacityHelp/>
     {first && <>
       <Rule />
       <View style={s.offer}>
@@ -156,7 +158,7 @@ function DraftLink({ draft, disabled }: { draft: WorkerDraft; disabled: boolean 
 }
 
 export function WorkScreen() {
-  const t = useT()
+  const {t,language} = useLocale()
   const focused = useIsFocused()
   const visit = useVisit()
   const { account } = useAccount()
@@ -185,8 +187,10 @@ export function WorkScreen() {
   }
   async function change() {
     if (!confirm || error || busy || stale) return
-    const receipt = await action.run(confirm.active ? 'work.pause' : 'work.resume', { version: confirm.version },
-      ['work.profile', 'work.person', 'home.feed', 'tasks.search', 'drafts.list'])
+    if (!confirm.active && !capacityConfirmed(confirm.services)) return
+    const receipt = await action.run(confirm.active ? 'work.pause' : 'work.resume',
+      { version: confirm.version, ...(!confirm.active && {confirmCapacity:true}) },
+      ['work.profile', 'work.person', 'home.feed', 'tasks.search', 'tasks.get', 'applications.get', 'drafts.list'])
     if (!receipt) return
     cache.setQueryData<WorkProfile | null>(['work.profile', {}], latest => changedWork(latest, confirm, receipt))
     setConfirm(null)
@@ -219,8 +223,14 @@ export function WorkScreen() {
         t('Vaše usluge će biti vidljive i ponovo ćete dobijati preporuke.')}</T>
       <T muted>{t('Postojeći dogovori i ocene ostaju sačuvani.')}</T>
       {draft && <T muted>{t('Za sledeću izmenu profila biće vam potreban nov nacrt.')}</T>}
-      <Notice text={stale ? t('Podaci su se promenili. Osvežite prikaz pre potvrde.') : explain(t, action.error)} />
-      {stale || error ? update : <Button disabled={busy} label={confirm?.active ? t('Pauzirajte profil') : t('Aktivirajte profil')} onPress={change}
+      {confirm && !confirm.active && !stale && !error && <View>
+        <Services items={confirm.services}/>
+        <CapacityHelp/>
+        <CapacityDeclaration services={confirm.services}/>
+      </View>}
+      <Notice text={stale ? t('Podaci su se promenili. Osvežite prikaz pre potvrde.') : issue(action.error,t,language)} />
+      {stale || error ? update : <Button disabled={busy || !!confirm && !confirm.active && !capacityConfirmed(confirm.services)}
+        label={confirm?.active ? t('Pauzirajte profil') : t('Aktivirajte profil')} onPress={change}
         loading={action.pending} testID="worker-confirm" />}
     </Sheet>
   </Screen>
@@ -230,7 +240,6 @@ const s = StyleSheet.create({
   list: { gap: 17 },
   owner: {flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
   parts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},
-  capacity:{paddingHorizontal:8,paddingVertical:2,borderRadius:10,backgroundColor:color.tint,overflow:'hidden'},
   copy: { flex: 1, minWidth: 0, gap: 4 },
   offer: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13 },
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },

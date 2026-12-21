@@ -50,6 +50,7 @@ export type Job = JobCardData & {
   slotPrices: number[] | null
   minimumPrices: number[] | null
   capacities: Capacity[]
+  capacityHint?: Capacity | null
   workActive: boolean
   agreementId: string | null
   agreementCount: number | null
@@ -68,6 +69,7 @@ export type Application = {
   worker: Person | null
   blocked: boolean
   capacity: Capacity
+  capacities?: Capacity[]
   covers: number
   amount: number
   minimum: number

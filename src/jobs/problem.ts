@@ -16,7 +16,19 @@ export function issue(error: unknown, t: Translator, language: Language) {
     case 'REQUEST_PENDING': return t('Proverite da li je prethodna poruka sačuvana.')
     case 'MESSAGE_SIZE': return t('Skratite poruku ili pošaljite manje slika odjednom.')
     case 'MODEL_BUDGET': return t('Dostignut je limit za razgovore. Pokušajte kasnije.')
-    case 'INTERVIEW_INTERRUPTED': return t('Odgovor nije stigao. Možete ponovo poslati poruku.')
+    case 'INTERVIEW_UNKNOWN': return t('Još nema potvrde da je poruka stigla.')
+    case 'INTERVIEW_STORAGE': return t('Poruka nije poslata. Nismo mogli da sačuvamo unos na ovom uređaju.')
+    case 'INTERVIEW_DRAFT': return t('Ne možemo da učitamo sačuvani unos. Pokušajte ponovo.')
+    case 'CONTENT_REVIEW': return t('Proverite sadržaj poruke pre ponovnog slanja.')
+    case 'INVALID_COVERAGE': return t('Područje rada nije prepoznato. Proverite naziv grada ili oblasti.')
+    case 'MODEL_UNAVAILABLE': return t('Pomoćnik trenutno nije dostupan. Pokušajte malo kasnije.')
+    case 'INVALID_MODEL_RESPONSE':
+    case 'INVALID_REPLY':
+    case 'PRIVATE_REPLY':
+    case 'INCOMPLETE_FIELDS':
+    case 'CONFLICTING_STATUS':
+    case 'INCOMPLETE_RESPONSE':
+    case 'INTERVIEW_INTERRUPTED': return t('Odgovor nije mogao da se sačuva. Možete ponovo poslati poruku.')
     case 'PROFILE_CHANGED': return t('U međuvremenu ste izmenili radni profil. Otvorite najnoviju verziju pre izmene.')
     case 'TIME_EXPIRED': return t('Izabrano vreme je prošlo. Unesite novi termin.')
     case 'NOT_READY': return t('Dopunite podatke u razgovoru i ponovo pregledajte predlog.')
@@ -24,14 +36,14 @@ export function issue(error: unknown, t: Translator, language: Language) {
     case 'ALREADY_PUBLISHED': return t('Ovaj predlog je već potvrđen.')
     case 'LOCATION_REQUIRED':
     case 'INVALID_LOCATION': return t('Izaberite mesto i potvrdite pin u blizini.')
-    case 'BUSINESS_UNAVAILABLE':
+    case 'BUSINESS_UNAVAILABLE': return t('Usluge trgovaca trenutno nisu dostupne.')
     case 'CAPACITY_REQUIRED': return t('Proverite u kom svojstvu možete da radite ovaj posao.')
     case 'REVIEW_CLOSED': return t('Rok za ocenjivanje je istekao.')
     case 'ALREADY_REVIEWED': return t('Već ste ocenili saradnju.')
     case 'INVALID_REVIEW': return t('Izaberite od jedne do pet zvezdica.')
     case 'DETAIL_REQUIRED':
     case 'INVALID_DETAIL': return t('Napišite kratak razlog.')
-    case 'SCHEDULE_CONFLICT': return t('Termin se preklapa sa već dogovorenim poslom.')
+    case 'SCHEDULE_CONFLICT': return t('Termin se preklapa sa drugim zadatkom u rasporedu.')
     case 'ALREADY_APPLIED': return t('Već ste poslali prijavu za ovaj zadatak.')
     case 'CAPACITY_CHANGED':
     case 'PRICE_CHANGED': return t('Promenio se broj mesta ili iznos. Proverite ponudu.')
