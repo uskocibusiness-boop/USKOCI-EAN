@@ -31,9 +31,9 @@ export function contextOf(body: GeminiRequest) {
 }
 
 export function ref(label:string) {
-  const n = indexCatalog(seedCatalog).rows.findIndex(r=>r.label===label)
-  assert.ok(n>=0,label)
-  return n
+  const row = indexCatalog(seedCatalog).rows.find(r=>r.label===label)
+  assert.ok(row,label)
+  return row.label
 }
 
 export const task = {

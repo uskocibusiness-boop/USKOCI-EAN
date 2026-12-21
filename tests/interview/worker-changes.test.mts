@@ -12,9 +12,9 @@ const paint = {ref:ref('Krečenje zidova'),modes:['ON_SITE']}
 const plaster = {ref:ref('Gletovanje zidova'),modes:['ON_SITE']}
 const web = {ref:ref('Izrada veb-sajtova'),modes:['REMOTE']}
 const teaching = {ref:ref('Časovi matematike'),modes:['ON_SITE'],capacity:'BUSINESS'}
-const repair = {ref:index.rows.findIndex(s=>s.exchange),modes:['REMOTE'],ship:true,exchangeCity:'Niš',capacity:'BUSINESS'}
+const repair = {ref:index.rows.find(s=>s.exchange)!.label,modes:['REMOTE'],ship:true,exchangeCity:'Niš',capacity:'BUSINESS'}
 const novel = {ref:painter.ref,path:[{kind:'SERVICE',label:'Oslikavanje svetlećih sazvežđa'}],modes:['ON_SITE']}
-const identity = (n:number) => index.rows[n]!.id
+const identity = (name:string) => index.rows.find(node=>node.label===name)!.id
 
 function profile(services:ServicePlan[]): InterviewInput {
   return {...base,role:'WORKER',businessEnabled:true,facts:{services}}
@@ -81,7 +81,7 @@ test('replaceIndex and removeIndices refer to the original order, even when edit
 })
 
 test('the 100-service bound is applied to the resulting profile',()=>{
-  const rows=index.rows.flatMap((node,ref)=>node.kind==='SERVICE'?[{ref,modes:[node.modes[0]]}]:[]).slice(0,101)
+  const rows=index.rows.flatMap(node=>node.kind==='SERVICE'?[{ref:node.label,modes:[node.modes[0]]}]:[]).slice(0,101)
   const full=change([],rows.slice(0,100))
   assert.equal(full.length,100)
   assert.throws(()=>change(full,[rows[100]]))
@@ -97,7 +97,7 @@ test('the review uses canonical excluded names and rejects excluded ancestors of
   for (const row of [painter,paint,novel]) {
     assert.throws(()=>checkWorkerExclusions(index,{services:change([],[row]),excludedServiceIds:[identity(painter.ref)]}))
   }
-  for (const value of [identity(0),'unknown'])
+  for (const value of [index.rows[0]!.id,'unknown'])
     assert.throws(()=>checkWorkerExclusions(index,{services:change([],[painter]),excludedServiceIds:[value]}))
   f.excludedServiceIds=[]
   checkWorkerExclusions(index,f)

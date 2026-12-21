@@ -10,7 +10,7 @@ import { base, job, ref, respond, task } from './dialogue.mts'
 import { seedCatalog } from './seed.mts'
 
 const index = indexCatalog(seedCatalog)
-const node = (label:string) => index.rows[ref(label)]!
+const node = (label:string) => index.rows.find(row=>row.label===label)!
 const site = ['ON_SITE']
 const path = (...labels:string[]) => labels.map(label=>({kind:'SERVICE',label}))
 const proposal = (parent:string,...labels:string[]) =>
@@ -19,7 +19,7 @@ const proposal = (parent:string,...labels:string[]) =>
 test('registered service names and aliases work only at their own parent, even when reserved in new labels',()=>{
   for (const row of index.rows) {
     if (row.kind !== 'SERVICE') continue
-    const parent = index.refs.get(row.parentId!)
+    const parent = index.byId.get(row.parentId!)!.label
     for (const label of [row.label,...row.aliases ?? []]) {
       const choice = serviceFromModel(index,base,{ref:parent,path:path(label),modes:[row.modes[0]]})
       assert.deepEqual(choice,{id:row.id,label:row.label,modes:[row.modes[0]]},label)
@@ -28,24 +28,24 @@ test('registered service names and aliases work only at their own parent, even w
   for (const label of ['Poslovno savetovanje','izrada online prodavnice','online store development']) {
     assert.throws(()=>proposal('Molerski radovi',label))
     const row = index.rows.find(n=>n.label===label || n.aliases?.includes(label))!
-    const parent = index.refs.get(row.parentId!)
+    const parent = index.byId.get(row.parentId!)!.label
     for (const invalid of [label+'!',label+' po meri']) {
       assert.throws(()=>serviceFromModel(index,base,{ref:parent,path:path(invalid),modes:[row.modes[0]]}))
     }
   }
   const business = node('Poslovno savetovanje')
-  assert.equal(serviceFromModel(index,base,{ref:index.refs.get(business.parentId!),
+  assert.equal(serviceFromModel(index,base,{ref:index.byId.get(business.parentId!)!.label,
     path:path('Пословно саветовање'),modes:site}).id,business.id)
 })
 
 test('every offered combination of catalogue modes can be accepted with its required handoff',()=>{
-  for (const [ref,entry] of index.rows.entries()) {
+  for (const entry of index.rows) {
     if (entry.kind !== 'SERVICE') continue
     const modes = availableModes(index,entry)
     const selections = modes.map(mode=>[mode])
     if (modes.length===2) selections.push(modes)
     for (const selected of selections) {
-      const row = serviceFromModel(index,{...base,role:'WORKER'},{ref,modes:selected,capacity:'PRIVATE',
+      const row = serviceFromModel(index,{...base,role:'WORKER'},{ref:entry.label,modes:selected,capacity:'PRIVATE',
         ...(entry.exchange && selected.includes('REMOTE') ? {ship:true} : {})})
       validateServicePlans(index,[row])
     }
@@ -115,8 +115,8 @@ test('a discovered service can expand to a parent mode, but a new child needs an
   const lesson = discovered('lesson','Priprema za ispit iz engleskog','Časovi engleskog jezika')
   const robotics = discovered('robotics','Obuka iz robotike','Digitalne veštine')
   const current = indexCatalog({version:2,nodes:[...seedCatalog.nodes,lesson,robotics]})
-  const expand = (n:CatalogNode) => serviceFromModel(current,base,{ref:current.refs.get(n.id),modes:site})
-  const child = serviceFromModel(current,base,{ref:current.refs.get(robotics.id),
+  const expand = (n:CatalogNode) => serviceFromModel(current,base,{ref:n.label,modes:site})
+  const child = serviceFromModel(current,base,{ref:robotics.label,
     path:path('Obuka za sastavljanje robota'),modes:site})
   assert.deepEqual(availableModes(current,lesson),['ON_SITE','REMOTE'])
   validateServicePlans(current,[expand(lesson)])
@@ -134,7 +134,7 @@ test('a proposed workshop descendant keeps the handoff restriction of its parent
   assert.throws(()=>validateServicePlans(index,[remote]),/INVALID_BRANCH_MODES|HANDOFF_REQUIRED/)
   assert.throws(()=>validateServicePlans(index,[{...remote,handoff:{required:true}}]),/INVALID_HANDOFF/)
   validateServicePlans(index,[{...remote,handoff:{required:true,shippingCountries:['RS']}}])
-  const proposal = {ref:index.refs.get(workshop.id),path:remote.path,modes:['REMOTE']}
+  const proposal = {ref:workshop.label,path:remote.path,modes:['REMOTE']}
   for(const exchangeCity of ['A','Novi Sad 2','Pančevo/Beograd','N'.repeat(97)]) {
     assert.throws(()=>serviceFromModel(index,base,{...proposal,exchangeCity}),/INVALID_MODEL_RESPONSE/)
   }
@@ -143,7 +143,7 @@ test('a proposed workshop descendant keeps the handoff restriction of its parent
 })
 
 test('an empty mode list on the same row keeps the agreed modes, but a new identity inherits none',()=>{
-  const workshop = index.rows.findIndex(n=>n.exchange)
+  const workshop = index.rows.find(n=>n.exchange)!.label
   const worker = {...base,role:'WORKER' as const}
   const services = mergeWorkerServices(index,worker,[{
     ref:workshop,modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',exchangeCity:'Novi Sad',
@@ -222,4 +222,33 @@ test('a focused profile edit keeps the SQL pin identity and opt-outs through an 
     assert.deepEqual(accepted.facts.excludedServices?.map(s=>s.label),['Konverzacijski engleski'])
     assert.equal(accepted.facts.services.length,2)
   }
+})
+
+test('semantic selection uses a registered name and never a different valid row number',()=>{
+  const clothes=node('Izrada odeće po meri')
+  const carpenter=node('Stolarski radovi')
+  const furniture:CatalogNode={id:'e0000001',parentId:carpenter.id,label:'Nameštaj po meri',kind:'SERVICE',modes:['ON_SITE']}
+  const nodes=[...seedCatalog.nodes,furniture]
+  const available=indexCatalog({version:2,nodes})
+  const select=(ref:unknown,global=available)=>serviceFromModel(global,base,{ref,modes:site})
+  assert.throws(()=>select(furniture.label,index),{section:'serviceRef'})
+  const proposal=serviceFromModel(index,base,{ref:carpenter.label,path:path(furniture.label),modes:site})
+  assert.equal(proposal.parentId,carpenter.id)
+  assert.equal(proposal.id,null)
+  for(const target of [clothes,furniture]) {
+    const row = available.rows.indexOf(target)
+    assert.ok(row>0)
+    for (const ref of [row,String(row),target.id,target.label+' …',target.label+' +']) {
+      assert.throws(()=>select(ref),{section:'serviceRef'})
+    }
+    const newFirst={...furniture,id:'00000000',label:'Zasebna veština',aliases:[]}
+    const next=indexCatalog({version:3,nodes:[...nodes,newFirst]})
+    assert.notEqual(available.rows[row]!.id,next.rows[row]!.id)
+    for(const snapshot of [available,next]){
+      assert.equal(select(target.label,snapshot).id,target.id)
+    }
+  }
+  assert.equal(select('Намештај по мери').id,furniture.id)
+  assert.throws(()=>select('Izrada po meri'),{section:'serviceRef'})
+  assert.notEqual(furniture.id,clothes.id)
 })

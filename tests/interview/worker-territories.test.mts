@@ -135,8 +135,8 @@ test('expanding a row into both modes keeps each identical service-mode only onc
 })
 
 test('an overlapping remote workshop mode must not lose or replace the prior handoff',()=>{
-  const ref = index.rows.findIndex(r=>r.exchange)
-  assert.ok(ref>=0)
+  const ref = index.rows.find(r=>r.exchange)?.label
+  assert.ok(ref)
   const input = {...base,...worker}
   const remote = {ref,modes:['REMOTE'],capacity:'PRIVATE',exchangeCity:'Novi Sad'}
   const onsite = {ref,modes:['ON_SITE'],capacity:'PRIVATE'}
@@ -152,7 +152,7 @@ test('all dual-mode catalogue services can offer both with a named territory and
   const dual = index.rows.filter(n=>n.kind==='SERVICE' && availableModes(index,n).length===2)
   assert.ok(dual.length>0)
   for (const node of dual) {
-    const row = {ref:index.refs.get(node.id),modes:['REMOTE','ON_SITE'],capacity:'PRIVATE',
+    const row = {ref:node.label,modes:['REMOTE','ON_SITE'],capacity:'PRIVATE',
       ...(node.exchange ? {ship:true} : {})}
     const result = await respond({...job,services:[row],places:['Република Србија']},
       {...worker,text:'Nudim ovu uslugu uživo širom Srbije i na daljinu, kao fizičko lice.'})

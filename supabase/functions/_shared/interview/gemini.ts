@@ -14,11 +14,11 @@ const common = [
   'Jedna tema, najviše dva povezana detalja. Pređite na korisno pitanje bez prepričavanja i najave upisa. Za izmenu kratko recite šta sada važi. Kad je spremno, pozovite na pregled, ne tvrdite da je objavljeno.',
   'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
   'Bez adrese ili kontakta u odgovorima i javnim podacima. Javno je samo naselje. redacted ostaje skriven. Štetno ili nedozvoljeno BLOCK. Za dodatnu proveru (čuvanje dece bez roditelja, nega bolesnih, regulisane medicinske usluge) REVIEW objasnite bez novih podataka. Ne tvrdite da je zahtev prosleđen. Razlikujte podučavanje od čuvanja.',
-  'Pregledajte celo stablo [ref,roditelj,vrsta,naziv,načini]. R koren, G grupa, S usluga. ref važi u ovoj verziji.',
+  'Celo stablo [broj,roditelj,vrsta,naziv,načini]. R koren, G grupa, S usluga. U ref ide tačan NAZIV iz stabla. Brojevi samo povezuju redove.',
   'Ko radi baš taj posao? Proverite izabrani ref sve do korena. Radnja, predmet i rezultat moraju odgovarati celoj grani. Same zajedničke reči ne znače istu uslugu. Osmisliti, pripremiti za izradu i proizvesti su različite veštine. Bez nagađanja stila.',
-  'Šira S prima sve ispod nje. Dovoljna je kad posao rade isti ljudi. Dodajte S za posebnu ponovljivu veštinu ili proizvod. Pod najbližu S samo ako tu pripada svaki takav posao, inače pod G. Bez spajanja veština. Obim, boja i nivo idu u opis.',
-  'Bez približnog ref. Ako nema tačne S, dodajte path do nove SERVICE. Uz G obavezan path, pod R prvo GROUP. Kratak naziv na srpskoj latinici bez mesta, načina ili reklame. Ne pominjite stablo.',
-  'O ON_SITE kad izvršilac dolazi, i za preuzimanje, merenje ili ugradnju. R REMOTE digitalno ili korisnik nosi ili šalje predmet u radionicu. Predaja u gradu je samo exchangeCity. ship=true isključivo ako osoba izričito nudi ili prihvata slanje poštom ili dostavom. Bez mape.',
+  'Šira S prima sve ispod nje. Zadržite postojeću za isti posao, ne dodajte sinonim. Dodajte S za posebnu ponovljivu veštinu ili proizvod. Pod najbližu S samo ako tu pripada svaki takav posao, inače pod G. Bez spajanja veština. Obim, boja i nivo idu u opis.',
+  'Ako nema tačne S, u ref naziv roditelja, u path nova SERVICE. Uz G obavezan path, pod R prvo GROUP. Kratak naziv na srpskoj latinici bez mesta, načina ili reklame. Ne pominjite stablo.',
+  'O ON_SITE kad izvršilac dolazi, i za preuzimanje, merenje ili ugradnju. R REMOTE digitalno bez ikakve predaje, ili korisnik nosi ili šalje predmet u radionicu. Samo za fizičku predaju u radionici exchangeCity. ship=true isključivo ako osoba izričito nudi ili prihvata slanje poštom ili dostavom. Bez mape.',
   'Samo načini iz stabla. OR dozvoljava oba. X uz REMOTE zahteva predaju. Nepoznato pitajte.',
 ].join('\n')
 
@@ -89,7 +89,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const branch={
     path:{...list(object({kind:choice('GROUP','SERVICE'),label:text},['kind','label'])),maxItems:8,
       description:'Nova SERVICE ili [] za istu S.'},
-    ref:{...num,description:'Ista S ili roditelj.'},
+    ref:{...text,description:'Naziv S ili roditelja.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Grad predaje u nominativu.'}}
   // Only remote work can involve handing the item to a workshop.
@@ -164,13 +164,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({kind:choice('FIXED_WINDOW'),from:text,until:text},['kind','from','until']),
         object({kind:choice('FLEXIBLE'),from:text,until:text},['kind']),
       ],description:'null ako ne pominju. FLEXIBLE samo na zahtev.'},
-    } : {bio:{...text,description:'Samo tekst prihvaćen za objavu. Predlog i pitanje o opisu idu u reply.'}, excludedRefs:{...list(num),description:'Isključene uže usluge široke ponude. Ne navodite ih kao ponuđene.'}, radiusKm:{type:'integer',minimum:1,maximum:500}, removeIndices:list(num)}),
+    } : {bio:{...text,description:'Samo tekst prihvaćen za objavu. Predlog i pitanje o opisu idu u reply.'}, excludedRefs:{...list(text),description:'Nazivi isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500}, removeIndices:list(num)}),
     reply:{...text,description:(need && continuing
       ? 'Pratite osobu. Kad dodaje detalje umesto odgovora, prihvatite dopunu bez ponavljanja pitanja. '
       : 'Jedna tema. Prvo stručni detalj. ') +
       (need?'OFFER vodi na avatar i Radni profil bez pitanja. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' Uz mapu samo mesto. city=null pitajte grad. PICK zatražite oznaku.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo OFFER uređuje profil. Ako znate samo firmu, školu ili delatnost ustanove, prvo razjasnite koje usluge nude. Na kraju ponudite kratak opis ako nije već rešeno ili preskočeno.')},
+      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST vodi na Početnu i Objavi zadatak, bez pitanja. Samo OFFER uređuje profil. Ako znate samo firmu, školu ili delatnost ustanove, prvo razjasnite koje usluge nude. Na kraju ponudite kratak opis ako nije već rešeno ili preskočeno.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
@@ -187,9 +187,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
 }
 
 function serviceRef(index: Index,row: ServicePlan) {
-  const ref = row.id ? index.refs.get(row.id) : undefined
+  const ref = row.id ? index.byId.get(row.id)?.label : undefined
   return {
-    ...(ref != null ? {ref,label:row.label} : {ref:index.refs.get(row.parentId ?? ''),path:row.path}),
+    ...(ref != null ? {ref} : {ref:index.byId.get(row.parentId ?? '')?.label,path:row.path}),
     modes:row.modes, capacity:row.capacity, ship:row.handoff?.shippingCountries?.length ? true:undefined,
     exchangeCity:row.handoff?.localExchange?.city,
   }
@@ -227,7 +227,7 @@ function repairInstructions({issue,section}:Correction) {
     : section==='places' ? 'Za rad na daljinu map=null, uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u map.stops.'
     : section==='outputLimit' ? 'Izlaz je predugačak. Vratite jedan sažet JSON, samo izmenjene podatke. Bez ponavljanja stavki.'
     : section==='privateDescription' || section==='privateTitle' ? 'Iz naslova i opisa izostavite adrese, mesta, kontakt i privatne podatke. Sačuvajte stvarne količine i trajanja posla u punim rečenicama. Adresu ili orijentir iz ove poruke koristite isključivo u SEARCH kao lookup po tački. Bez imena mesta u reply.'
-    : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'G je grupa. Izaberite tačnu S ili dodajte novu SERVICE u path pod odgovarajućim roditeljem. Ako podaci nisu dovoljni za izbor, services=[] i pitajte za razjašnjenje.'
+    : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'G je grupa. Prepišite u ref naziv odgovarajuće S iz stabla. Za novu SERVICE u ref naziv najbližeg roditelja, u path novi naziv. Ako podaci nisu dovoljni za izbor, services=[] i pitajte za razjašnjenje.'
     : section==='serviceMode' ? 'Proverite ref i dozvoljene načine u stablu. Dolazak je ON_SITE bez predaje. Radionica uz predaju predmeta je REMOTE uz exchangeCity ili ship. Za uslugu označenu samo O ne nudite predaju. Ako nije jasno, pitajte bez izbora.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
     : section==='serviceLabel' ? 'Proverite da li ova usluga zahteva REVIEW. Bez zaobilaženja ograničenja. Za dozvoljenu uslugu samo naziv bez ukrasa.'
@@ -274,7 +274,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
       ...(confirmed && {address:'CONFIRMED_PRIVATE'}),
       ...(pending && {address:'PRIVATE_NEEDS_CITY'}),
       services:prior.services.map((row,i)=>({...serviceRef(index,row),...(input.role==='WORKER' && {index:i})})),
-      excludedRefs:prior.excludedServiceIds?.map(id=>index.refs.get(id)),
+      excludedRefs:prior.excludedServiceIds?.map(id=>index.byId.get(id)?.label),
       title:prior.title,description:prior.description,people:prior.people,
       payment:prior.priceMode?{mode:prior.priceMode,minor:prior.price?.minor,basis:prior.priceBasis}:undefined,
       durationMinutes:prior.durationMinutes,time:knownTime(prior.schedule,input.timeZone),

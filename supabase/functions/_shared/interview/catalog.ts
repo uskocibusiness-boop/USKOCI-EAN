@@ -6,7 +6,6 @@ export interface Index {
   byId: Map<string, CatalogNode>
   names: Map<string, CatalogNode>
   rows: CatalogNode[]
-  refs: Map<string,number>
   tree: string
 }
 
@@ -39,7 +38,7 @@ export function indexCatalog(catalog: Catalog): Index {
     }
   }
   if (roots !== 1) throw Error('INVALID_CATALOG_ROOT')
-  const index: Index = { version:catalog.version, byId,names,refs,rows,tree:'' }
+  const index: Index = { version:catalog.version, byId,names,rows,tree:'' }
   const data = rows.map((node,n)=>{
     const parent = node.parentId == null ? null : refs.get(node.parentId)
     if (parent === undefined || !lineage(index,node).length) throw Error('INCOMPLETE_CATALOG')
@@ -50,7 +49,7 @@ export function indexCatalog(catalog: Catalog): Index {
   })
   // A newly approved service has a random UUID. Show the model each parent
   // alongside its descendants, even when a new UUID sorts before the root.
-  // The reference of every row remains its canonical, snapshot-local number.
+  // Numbers encode edges only. Model selections use the unique catalog names.
   const children=new Map<number|null,number[]>()
   for (const [n,node] of rows.entries()) {
     const parent=node.parentId===null ? null : refs.get(node.parentId)!

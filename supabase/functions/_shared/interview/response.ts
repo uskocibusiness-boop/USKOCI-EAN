@@ -352,8 +352,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       const current=facts.services[0]
       if (current && facts.services.length===1 && isPlain(raw) && Array.isArray(raw.modes) &&
           raw.modes.length===1 && !('ref' in raw || 'path' in raw)) {
-        const choice=current.id ? {ref:index.refs.get(current.id)}
-          : {ref:index.refs.get(current.parentId??''),path:current.path}
+        const choice=current.id ? {ref:index.byId.get(current.id)?.label}
+          : {ref:index.byId.get(current.parentId??'')?.label,path:current.path}
         if (current.handoff && current.modes.includes('REMOTE') && raw.modes[0]==='REMOTE' &&
             !('ship' in raw || 'exchangeCity' in raw)) {
           raw={...raw,...choice,ship:!!current.handoff.shippingCountries?.length,

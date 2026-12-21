@@ -30,8 +30,12 @@ export function fields(value: unknown, allowed: string[]): asserts value is Reco
 }
 
 export function checkedReference(index: Index, ref: unknown) {
-  requireValue(typeof ref === 'number' && Number.isSafeInteger(ref) && ref>=0 && ref<index.rows.length,'serviceRef')
-  return index.rows[ref]!
+  // Row numbers describe the tree, but a different valid row must not be
+  // reachable by a transposed digit. No fuzzy search or title interpretation.
+  requireValue(clean(ref,96),'serviceRef')
+  const node = index.names.get(key(ref))
+  requireValue(node && fold(node.label)===fold(ref.trim()),'serviceRef')
+  return node
 }
 
 export function cleanPlace(input: unknown) {
