@@ -35,7 +35,12 @@ test('the carrying detail does not authorize private information about the perso
 
 test('a generic task address question is private to the assistant context', () => {
   for (const text of ['Koja je tačna adresa?', 'Na kojoj tačnoj adresi se radi?',
-    'На којој тачној адреси се ради?', 'Која је тачна адреса задатка?']) {
+    'На којој тачној адреси се ради?', 'Која је тачна адреса задатка?',
+    'Na kojoj adresi je utovar? Ako ne znate tačnu adresu, dovoljan je obližnji orijentir.',
+    'Možete li mi reći tačnu adresu ili bliži orijentir u Novom Sadu?',
+    'Navedite tačnu adresu održavanja časa, ako je već znate.',
+    'Коју тачну адресу или оријентир можемо да користимо за место утовара?',
+    'Na kojoj ulici je zgrada? Odgovara li Vam da unesete tačnu adresu?']) {
     assert.equal(privacyReason(text,'assistant'),undefined,text)
     assert.equal(privacyReason(text),'PRIVATE_ADDRESS',text)
     assert.equal(checkPublicText(text).decision,'BLOCK')
@@ -51,7 +56,9 @@ test('a generic question cannot include an actual address or pin coordinates', (
 test('map wording cannot authorize door credentials, entrance details or off-platform contact', () => {
   for (const text of ['Koja je šifra za ulaz na mapi?', 'Koji je ulaz?', 'Који је код за лифт?',
     'Koja je tačna adresa i broj stana?', 'Koja je tačna adresa? Pošaljite broj telefona.',
-    'Na kojoj tačnoj adresi se radi? Koji je vaš kontakt?', 'Na mapi pogledajte primer@example.invalid.']) {
+    'Na kojoj tačnoj adresi se radi? Koji je vaš kontakt?', 'Na mapi pogledajte primer@example.invalid.',
+    'Tačna adresa je Ulica Izmišljena 123.', 'Možete li navesti tačnu adresu i šifru interfona?',
+    'Pošaljite mi telefon i tačnu adresu.', 'Koja je tačna adresa? Kod za vrata?']) {
     assert.ok(privacyReason(text,'assistant'),text)
   }
 })
