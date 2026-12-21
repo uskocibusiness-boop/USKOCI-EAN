@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createEntries } from '../../src/interview/entries.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
+import { visibleAfterMap } from '../../src/interview/point-flow.ts'
 import type { Draft, Outcome, PendingTurn, Role } from '../../src/interview/models.ts'
 
 type IO = Parameters<typeof createDraftController>[4]
@@ -191,11 +192,34 @@ test('a failed check only permits checking again, then confirmed UNKNOWN allows 
   assert.equal(app.sent.length,1)
   assert.equal(app.statuses.length,2)
   app.io.send=async p=>app.success(p)
-  await page.retry()
+  await page.retry(page.snapshot(),true)
   assert.equal(app.sent.length,2)
   assert.deepEqual(app.sent[0],app.sent[1])
   assert.equal(page.snapshot().draft?.turns.length,1)
   assert.equal(await page.book.load(),undefined)
+})
+test('a reopened UNKNOWN turn can be resent manually with the original ID but never with obsolete or new location access',async()=>{
+  for (const originalConsent of [true,false]) {
+    const app=fixture()
+    const page=await app.open()
+    page.addChatPhotos(['photo'])
+    await page.send('Probni tekst',undefined,originalConsent)
+    assert.equal(page.snapshot().unreceived,true)
+    page.close()
+    const original=app.sent[0]!
+    assert.equal(original.locationAllowed,originalConsent || undefined)
+    const replay=await app.open('NEED',original.draftId)
+    await replay.checkAgain()
+    assert.equal(app.sent.length,1)
+    app.io.send=async p=>app.success(p)
+    await replay.retry(replay.snapshot(),!originalConsent)
+    const {locationAllowed:_,inlineLookup:__,...manual}=original
+    assert.equal(app.sent.length,2)
+    assert.deepEqual(app.sent[1],JSON.parse(JSON.stringify(manual))) // the vault preserves the wire form
+    assert.equal(replay.snapshot().pending,undefined)
+    assert.equal(await replay.book.load(original.draftId),undefined)
+    replay.close()
+  }
 })
 test('a new interview leaves an unresolved receipt intact without repeating the previous request',async()=>{
   const app=fixture()
@@ -270,6 +294,37 @@ test('reopening verified history recovers a completed turn without polling or re
   assert.equal(page.snapshot().pending,undefined)
   assert.deepEqual([app.reads,app.statuses,app.sent],[[draft.id],[],[]])
   assert.equal(await book.load(draft.id),undefined)
+})
+test('a saved route with a lost receipt unlocks its question on reopen without resending or trusting another edit',async()=>{
+  for (const change of ['none','version','order','coordinate','place','note','proof','partial','hint']) {
+    const app=fixture()
+    const draft=app.record({...previous,role:'NEED'})
+    const ask={turnId:previous.requestId,reply:'Kada Vam odgovara prevoz?'}
+    draft.facts={services:[{id:'test',label:'Prevoz',modes:['ON_SITE']}],
+      locations:['Novi Sad','Novi Sad'],afterMap:ask}
+    const pin={latitude:45.26,longitude:19.82,placeId:'gn:3194360',confirmed:true as const}
+    const submitted=[pin,{...pin,longitude:19.85,note:'Dvorište',resolutionId:'verified'}]
+    const book=app.entries.scope('user','NEED')
+    const op={kind:'change',draftId:draft.id,requestId:'route',op:'drafts.points',
+      body:{id:draft.id,version:draft.version,points:submitted}} as const
+    await book.begin(op)
+    draft.version+=change==='version'?2:1
+    draft.points=structuredClone(submitted)
+    if (change==='order') draft.points.reverse()
+    if (change==='coordinate') draft.points[1]={...draft.points[1]!,longitude:19.86}
+    if (change==='place') draft.points[1]!.placeId='gn:792680'
+    if (change==='note') draft.points[1]!.note='Drugi ulaz'
+    if (change==='proof') draft.points[1]!.resolutionId='different'
+    if (change==='partial') draft.points.pop()
+    if (change==='hint') { draft.pointHints=draft.points; draft.points=[] }
+    const page=await app.open('NEED',draft.id)
+    const {pending,unreceived,draft:restored}=page.snapshot()
+    assert.equal(unreceived,change!=='none',change)
+    assert.deepEqual(pending,change==='none'?undefined:op,change)
+    assert.deepEqual(visibleAfterMap(restored,false,pending),change==='none'?ask:undefined,change)
+    assert.deepEqual([app.reads,app.sent,app.commits],[[draft.id],[],[]])
+    page.close()
+  }
 })
 test('a watch-only turn from another device never becomes eligible for resubmission',async()=>{
   const app=fixture()

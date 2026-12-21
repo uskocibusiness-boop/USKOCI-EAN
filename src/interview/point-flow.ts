@@ -4,7 +4,7 @@ import { namedAnchor, settlementFor } from './pick-area.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { localityName } from '../places/locality.ts'
 import type { Language } from '../region/index.ts'
-import { readyPoints, selectedPoints, type Confirmed, type Draft } from './models.ts'
+import { readyPoints, selectedPoints, type Confirmed, type Draft, type Turn } from './models.ts'
 import type { Journal } from './entries.ts'
 
 /** Pin the map to the completed turn which changed the location. On restored
@@ -39,11 +39,20 @@ export function usablePin(point: Confirmed | null | undefined, draft: Draft): po
  * waits for the whole ordered route and its acknowledgement, including edits. */
 export function visibleAfterMap(draft:Draft|undefined,editing:boolean,pending?:Journal) {
   const message=draft?.facts.afterMap
-  if (!message || draft?.role!=='NEED') return
+  if (!message?.reply || draft?.role!=='NEED') return
   if (message.answered) return message
   if (editing || (pending?.kind==='change' && pending.op==='drafts.points')) return
   const count=draft.facts.locations?.length
   if (count && draft.points.length===count && draft.points.every(pin=>usablePin(pin,draft))) return message
+}
+
+/** History belongs to its original turn. A stale copy must not bypass a
+ * still-pending confirmation or become another map on the new route. */
+export function mapQuestionAt(draft:Draft,turn:Turn,current:ReturnType<typeof visibleAfterMap>) {
+  if (draft.role!=='NEED' || turn.state!=='DONE' || !turn.reply) return
+  if (draft.facts.afterMap?.turnId===turn.requestId)
+    return current?.turnId===turn.requestId ? current.reply : undefined
+  return turn.afterMapReply
 }
 
 /** The inline card is intentionally unable to display notes, coordinates,
@@ -64,13 +73,27 @@ export function pointName(label: string, pin: Confirmed | null, language: Langua
 }
 
 type Points = (Confirmed | null)[]
+/** Gemini asks for a clarification first. Neither discovering the card nor
+ * advancing from a different stop can pick a default candidate for it. */
+export function automaticStop(draft:Draft,points:Points) {
+  const first=points.findIndex(p=>!p)
+  if (first===-1) return
+  const request=draft.facts.mapRequest
+  for (let i=first;i<points.length;i++) {
+    if (points[i]) continue
+    const result=request?.suggestions?.[i]
+    if (result==='several' || result==='missing' ||
+        (!result && !request?.queries[i] && draft.missing.includes('address'))) return
+  }
+  return first
+}
 export type PointProgress = {
   id: string
   version: number
   labels: readonly string[]
   mapTurn?: string
   changeTurn?: string
-  proposals?: readonly string[]
+  proposals?: readonly (string|null)[]
   index?: number
   points: Points
 }
@@ -80,6 +103,7 @@ export function pointProgress(draft: Draft, pending?: PointProgress): PointProgr
   const change = draft.facts.locationChange
   const labels = draft.facts.locations ?? []
   const sameRoute = pending?.id === draft.id && pending.labels.length === labels.length
+  const previousProofs=pending?.proposals
   if (pending?.proposals?.length && (pending.mapTurn!==request?.turnId || pastDeadline(request?.expiresAt))) {
     // A stop picked locally is not yet saved when a route is incomplete.
     // Retain independent manual choices and any already acknowledged pins.
@@ -96,7 +120,10 @@ export function pointProgress(draft: Draft, pending?: PointProgress): PointProgr
   const keep = sameRoute && pending?.points.includes(null)
   const points = selectedPoints(draft).map((point, i) => {
     const hit=request?.suggestions?.[i]
-    const retained=hit && typeof hit==='object' && pending?.points[i]?.resolutionId===hit.resolutionId
+    // The same provider proof is carried through when Gemini corrects a
+    // different stop. Keep the user's deliberate adjustment to that pin.
+    const retained=hit && typeof hit==='object' && (pending?.points[i]?.resolutionId===hit.resolutionId ||
+      (previousProofs?.length===labels.length && previousProofs[i]===hit.resolutionId))
     const changed = (pending?.mapTurn !== request?.turnId && !!request?.queries[i] && !retained) ||
       (pending?.changeTurn !== change?.turnId && change?.stops.includes(i+1))
     const local = keep && pending && !changed && labels[i]===pending.labels[i] ? pending.points[i] : null
@@ -113,6 +140,20 @@ export function samePin(a: Confirmed, b?: Confirmed) {
     a.resolutionId === b.resolutionId && (a.note ?? '').trim() === (b.note ?? '').trim()
 }
 
+/** A lost response to drafts.points needs no second write if the next
+ * revision already contains exactly the complete route we submitted. */
+export function acknowledgedRoute(draft:Draft|undefined,op:Journal) {
+  if (!draft || draft.market!=='RS' || draft.role!=='NEED' ||
+      (draft.stage!=='ASK' && draft.stage!=='READY') ||
+      op.kind!=='change' || op.op!=='drafts.points' || op.draftId!==draft.id ||
+      op.body.id!==draft.id || op.body.version!==draft.version-1) return false
+  const submitted=op.body.points
+  return Array.isArray(submitted) && submitted.length>0 && submitted.length===draft.points.length &&
+    submitted.length===draft.facts.locations?.length && submitted.every((p,i)=>
+      usablePin(p,draft) && usablePin(draft.points[i],draft) &&
+      (p.note==null || typeof p.note==='string') && samePin(p,draft.points[i]))
+}
+
 /** One versioned mutation for the entire ordered route. A partial selection
  * stays inside the editor until all stops are available. */
 export function choosePoint(draft: Draft, current: PointProgress, pin: Confirmed) {
@@ -122,8 +163,7 @@ export function choosePoint(draft: Draft, current: PointProgress, pin: Confirmed
     current.changeTurn!==draft.facts.locationChange?.turnId) return
   current=pointProgress(draft,current)
   const points = current.points.map((previous, i) => i === index ? pin : previous)
-  const missing = points.findIndex(point => point === null)
-  const next: PointProgress = { ...current, points, index: missing < 0 ? undefined : missing }
+  const next: PointProgress = { ...current, points, index:automaticStop(draft,points) }
   const changed = readyPoints(points) &&
     (draft.points.length !== points.length || points.some((point, i) => !samePin(point, draft.points[i])))
   return { next, save: changed ? points : undefined }

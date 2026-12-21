@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { createEntries, type Journal } from '../../src/interview/entries.ts'
 import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
-import { choosePoint, inlinePointTurn, pointProgress, shouldPresentPoint } from '../../src/interview/point-flow.ts'
+import { automaticStop, choosePoint, inlinePointTurn, pointProgress, shouldPresentPoint } from '../../src/interview/point-flow.ts'
 import { pendingRoute, restoreRoute } from '../../src/interview/route-memory.ts'
 
 const now = Date.now()
@@ -143,6 +143,49 @@ test('a fresh lookup for stop two reuses the same proof for stop one and invalid
   assert.deepEqual(pointProgress(changed,staged).points,[suggestion,null])
   corrected.suggestions[0]={...suggestion,resolutionId:'replacement'}
   assert.deepEqual(pointProgress(changed,staged).points,[null,null])
+})
+
+test('an ambiguous or empty result asks for detail first, even when it is the second stop',()=>{
+  for(const issue of ['several','missing'] as const) {
+    const known={...first,city:'Novi Sad',area:null,resolutionId:'proof-1',privateLabel:undefined}
+    const request={turnId:'a',queries:['Prva','Druga'],suggestions:[known,issue]}
+    const draft={...d,missing:['address'],facts:{...d.facts,mapRequest:request}}
+    assert.equal(automaticStop(draft,[null,null]),undefined)
+    const firstPicked=pick(draft,known)
+    assert.equal(firstPicked.index,undefined)
+    assert.deepEqual(firstPicked.points,[known,null])
+    assert.deepEqual(choosePoint(draft,{...firstPicked,index:1},second)?.save,[known,second])
+    const only={...draft,facts:{...draft.facts,locations:['Novi Sad'],mapRequest:{...request,
+      queries:['Prva'],suggestions:[issue]}}}
+    assert.equal(automaticStop(only,[null]),undefined)
+  }
+})
+
+test('after a clarification the independently moved first pin survives a restart only with the same source proof',async()=>{
+  const {scope,storage}=journal()
+  const hit={...first,city:'Novi Sad',area:null,resolutionId:'source',privateLabel:undefined}
+  const moved={...first,city:'Novi Sad',area:null,longitude:19.81,resolutionId:'user-choice'}
+  const request={turnId:'a',queries:['Prva','Druga'],suggestions:[hit,'several' as const],expiresAt:now+90_000}
+  const draft={...d,missing:['address'],facts:{...d.facts,mapRequest:request}}
+  const record=pendingRoute(draft,pick(draft,moved),now)!
+  await scope.saveRoute(d.id,d.version,record)
+  const op:Journal={kind:'interview',packet:{draftId:d.id,role:'NEED',version:d.version,requestId:'b',text:'Kraj parka'}}
+  await scope.begin(op)
+  await scope.settle(op)
+  const restarter=createEntries(storage,()=>now+200).scope('user','NEED')
+  const saved=await restarter.route(d.id)
+  const corrected={turnId:'b',queries:['Prva','Druga, kraj parka'],suggestions:[hit,{...hit,longitude:second.longitude,resolutionId:'goal'}]}
+  const fresh={...d,version:4,turns:[...d.turns,turn('b')],facts:{...d.facts,mapRequest:corrected,
+    locationChange:{turnId:'b',stops:[2]}}}
+  const restored=restoreRoute(fresh,saved,now+200)!
+  assert.deepEqual(restored.points,[moved,null])
+  assert.equal(automaticStop(fresh,restored.points),1)
+  assert.deepEqual(choosePoint(fresh,{...restored,index:1},second)?.save,[moved,second])
+  fresh.facts.locationChange.stops=[1]
+  assert.equal(restoreRoute(fresh,saved,now+300),undefined)
+  fresh.facts.locationChange.stops=[2]
+  corrected.suggestions[0]={...hit,resolutionId:'different'}
+  assert.equal(restoreRoute(fresh,saved,now+300),undefined)
 })
 
 test('a partial route does not replace another conversation or extend its pending operation',async()=>{

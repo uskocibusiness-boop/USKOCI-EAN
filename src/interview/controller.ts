@@ -1,6 +1,7 @@
 import type { createEntries, Fields, Input, Journal, Mutation } from './entries.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
+import { acknowledgedRoute } from './point-flow.ts'
 import { restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, type Transport } from './submit.ts'
 
@@ -144,7 +145,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   async function change(op:Change, check:boolean) {
     if (check) {
       const current = await refresh().catch(()=>undefined)
-      if (!publishes(op.op) || current?.stage!=='PUBLISHED' || !current.resultId) {
+      const published=publishes(op.op) && current?.stage==='PUBLISHED' && !!current.resultId
+      if (!published && !acknowledgedRoute(current,op)) {
         set({unreceived:true})
         return
       }
@@ -173,7 +175,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     await settle(op,input())
     io.invalidate(publishes(op.op))
   }
-  async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome) {
+  async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false) {
     const check = mode!=='new' && mode!=='replay'
     set({pending:op,issue:undefined,unreceived:false,
       progress:check ? 'checking' : op.kind==='change' ? 'saving' : 'sending'})
@@ -207,8 +209,14 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return
     }
     try {
-      if (op.kind==='interview') await turn(op,mode==='new' || mode==='replay' ? 'send' : mode)
-      else await change(op,check)
+      if (op.kind==='interview') {
+        // Reconcile against the exact journal first. A retry can narrow a
+        // previous grant but must never grant access to a manual turn.
+        if (mode==='replay' && !allowMap && op.packet.locationAllowed) {
+          const {locationAllowed:_,inlineLookup:__,...packet}=op.packet
+          await turn({...op,packet},'send')
+        } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode)
+      } else await change(op,check)
     } finally { release?.() }
   }
   async function run(action:()=>Promise<void>) {
@@ -297,9 +305,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
   })
   // Bind the action to the button the user actually saw. A late status
   // event must never upgrade a stale "check" tap into a paid resubmission.
-  const retry = (shown:Pick<State,'pending'|'unreceived'>=state) => run(async ()=>{
+  const retry = (shown:Pick<State,'pending'|'unreceived'>=state,allowMap=false) => run(async ()=>{
     if (shown.pending!==state.pending) return
-    if (state.pending) return execute(state.pending,shown.unreceived && state.unreceived ? 'replay' : 'check')
+    if (state.pending) return execute(state.pending,shown.unreceived && state.unreceived ? 'replay' : 'check',allowMap)
     await load()
   })
   const startNew = (shown:Pick<State,'pending'>=state) => run(async ()=>{

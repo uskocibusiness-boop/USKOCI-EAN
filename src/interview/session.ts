@@ -61,7 +61,7 @@ export function useDraftSession(role:Role, existing?:string) {
   const {write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate} = controller
   const uncertain = controller.uncertain()
   return {...state,write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate,
-    retry:()=>controller.retry(state),
+    retry:(allowMap=false)=>controller.retry(state,allowMap),
     checkAgain:uncertain && unreceived ? controller.checkAgain : undefined,
     startNew:uncertain ? ()=>controller.startNew(state) : undefined,
     recovering:progress==='loading' || progress==='checking',

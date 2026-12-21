@@ -29,7 +29,7 @@ export function pendingRoute(d:Draft,flow:PointProgress,now=Date.now()):PendingR
   if (!points.some(Boolean)) return
   const {id,version,labels,mapTurn,changeTurn}=flow
   const overrides=points.flatMap((p,i)=>p && d.pointHints[i] ? [i] : [])
-  const proposals=flow.proposals?.filter(proof=>points.some(p=>p?.resolutionId===proof))
+  const proposals=flow.proposals?.map((proof,i)=>points[i] ? proof : null)
   const short=points.some(p=>p?.resolutionId && !proposals?.includes(p.resolutionId))
   return {id,version,labels,mapTurn,changeTurn,points,proposals,overrides,until:now+(short ? 45*60_000 : 24*3600_000)}
 }

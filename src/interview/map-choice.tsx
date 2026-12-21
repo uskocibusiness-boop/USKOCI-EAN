@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { useIsFocused } from 'expo-router'
 import { useAccount } from '@/auth/account'
 import { vault } from '@/data/client'
 import { useLocale } from '@/i18n'
@@ -13,22 +14,24 @@ type Choice = 'loading' | 'choose' | 'manual' | 'assist'
  * previous turn, from typing, or from the device's GPS permission. */
 export function useMapChoice(role: Role) {
   const {account} = useAccount()
+  const focused=useIsFocused()
   const key = 'map-search.v1.' + account.userId
   const [value,setValue] = useState<{key:string; choice:Choice}>()
   useEffect(() => {
-    if (role !== 'NEED') return
+    // Another conversation on this device may have revoked assistance.
+    if (role !== 'NEED' || !focused) {setValue(undefined);return}
     let active = true
     void vault.getItem(key).then(raw => {
       if (active) setValue({key,choice:raw === 'assist' || raw === 'manual' ? raw : 'choose'})
     }, () => { if (active) setValue({key,choice:'choose'}) })
     return () => {active=false}
-  },[key,role])
+  },[key,role,focused])
   const select = useCallback((enabled:boolean) => {
     const choice = enabled ? 'assist' : 'manual'
     setValue({key,choice})
     void vault.setItem(key,choice).catch(() => vault.removeItem(key)).catch(() => {})
   },[key])
-  const state = role === 'WORKER' ? 'manual' : (value?.key===key ? value.choice : 'loading')
+  const state = role === 'WORKER' ? 'manual' : (focused && value?.key===key ? value.choice : 'loading')
   // Only the Send action can open this choice. No text leaves the device
   // while typing, while changing a setting or when dismissing the sheet.
   const needsChoice = (text:string) => state==='choose' &&

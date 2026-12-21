@@ -11,7 +11,7 @@ import { deadlineAlarm, pastDeadline } from './map-suggestions'
 import type { PinChoice, PlaceSearchMode } from './geo'
 import { useCenters } from './geo-lookup'
 import { PointEditor } from './point-editor'
-import { choosePoint, pointName, pointProgress, samePin } from './point-flow'
+import { automaticStop, choosePoint, pointName, pointProgress, samePin } from './point-flow'
 import { useRouteMemory } from './use-route-memory'
 
 type Props = {
@@ -54,18 +54,17 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   const labels = draft.facts.locations
   const requested = useRef<number | undefined>(undefined)
   useEffect(() => {
-    const first = points.findIndex(point=>!point)
-    if (suggestMap && index == null && labels?.length && first!==-1)
+    const first=automaticStop(draft,points)
+    if (suggestMap && index == null && labels?.length && points.some(p=>!p))
       requested.current = draft.version
-    if (locked || requested.current !== draft.version || index != null || !labels?.length ||
-        draft.market !== 'RS' || draft.role !== 'NEED' || !points.some(p=>!p)) return
+    if (!active || locked || requested.current !== draft.version || index != null || !labels?.length ||
+        draft.market !== 'RS' || draft.role !== 'NEED') return
     requested.current = undefined
-    const result = draft.facts.mapRequest?.suggestions?.[first]
-    if (result==='several' || result==='missing') return
+    if (first===undefined) return
     Keyboard.dismiss()
     search(true)
     edit({ ...flow, index:first })
-  },[suggestMap,locked,draft,labels,points,index,flow,edit])
+  },[suggestMap,active,locked,draft,labels,points,index,flow,edit])
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 
   const route = points.length > 1

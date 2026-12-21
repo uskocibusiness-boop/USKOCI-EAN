@@ -17,7 +17,7 @@ import { color, type } from '@/ui/theme'
 import { issue } from '@/jobs/problem'
 import { MapChoiceButtons, MapNotice, useMapChoice } from './map-choice'
 import { InlinePoint } from './inline-point'
-import { inlinePointTurn, shouldPresentPoint, visibleAfterMap } from './point-flow'
+import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
 import type { Confirmed, Draft, InterviewFocus, Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
@@ -77,7 +77,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const work = role === 'WORKER'
   const {text,write,focus,correct} = session
   const [view,review] = useState(false)
-  const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'>()
+  const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
   const mapChoice = useMapChoice(role)
   const [panning,pan] = useState(false)
   const [locationEditing,editLocation] = useState(false)
@@ -107,6 +107,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const locked = photos.busy || speech || saving || session.busy
   const error = issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
+  const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
   const shown=useRef<string|undefined>(undefined)
   const pins=useRef<PointSubmission|undefined>(undefined)
@@ -217,7 +218,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       <Notice text={error} />
       {checking && <Button variant="secondary" testID="interview-retry"
         label={session.unreceived ? sending ? t('Pošaljite ponovo') : t('Pokušajte ponovo') : t('Proverite ishod')}
-        onPress={() => void session.retry()} />}
+        disabled={retryMap && mapChoice.state==='loading'}
+        onPress={() => retryMap && !mapChoice.enabled ? open('retryMap') : void session.retry(mapChoice.enabled)} />}
       {checking && session.checkAgain && <LinkButton label={t('Proverite ishod')} onPress={()=>void session.checkAgain?.()}/>}
       {checking && session.startNew && <LinkButton label={t('Započnite drugi razgovor')} onPress={()=>void session.startNew?.()}/>}
       {failedLoad ? <Button variant="secondary" label={t('Pokušajte ponovo')} onPress={() => void session.retry()}/> :
@@ -267,6 +269,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       </Reveal> : null}
       {!failedLoad && <>
         {d?.turns.map(turn => {
+          const question=mapQuestionAt(d,turn,afterMap)
+          const current=afterMap?.turnId===turn.requestId && !afterMap.answered
           return <View key={turn.requestId} style={{gap:16}}>
             <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
@@ -284,9 +288,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
               active={!view && !menu && !speech && !typing && !saving && !session.busy}
               onEditing={editLocation} onSave={savePoints}/>}
-            {afterMap?.turnId===turn.requestId && <View style={s.answer} testID="after-map">
+            {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34} pose="attention"/>
-              <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion="polite">{afterMap.reply}</T>
+              <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>
             </View>}
             {!!redirect && reply===turn && !typing && !speech && !saving && !sending &&
               <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}
@@ -317,7 +321,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         router.push(link)
       }}/>
     </Sheet>
-    <Sheet title={menu==='map' || menu==='sendMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
+    <Sheet title={menu==='map' || menu==='sendMap' || menu==='retryMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
       visible={!!menu} onClose={close}>
       {menu==='menu' ? <>
         <Row icon={ClockCounterClockwiseIcon} label={t('AI razgovori')} onPress={() => { close();router.push('/nacrti') }} />
@@ -325,12 +329,13 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           testID="map-assist-options" onPress={() => open('map')} />}
         <Row art="symbol" label={t('Kako radi AI pomoćnik?')} onPress={() => open('info')}/>
         {d && <Row icon={TrashIcon} danger disabled={locked} label={t('Obrišite razgovor')} onPress={() => open('remove')}/>}
-      </> : menu==='map' || menu==='sendMap' ? <>
+      </> : menu==='map' || menu==='sendMap' || menu==='retryMap' ? <>
         <MapNotice/>
-        <MapChoiceButtons submitting={menu==='sendMap'} select={enabled=>{
+        <MapChoiceButtons submitting={menu!=='map'} select={enabled=>{
           mapChoice.select(enabled)
           close()
           if (menu==='sendMap') void send(enabled)
+          if (menu==='retryMap' && retryMap) void session.retry(enabled)
         }}/>
       </> : menu==='remove' ? <>
         <T>{completed ? t('Objavljeni podaci ostaju nepromenjeni.') : t('Obrisaćete i sačuvani nacrt. Ova radnja je trajna.')}</T>

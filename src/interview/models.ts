@@ -7,6 +7,8 @@ export type { InterviewFacts, InterviewFocus, Role }
 export type TurnState = 'STARTED' | 'SENT' | 'DONE' | 'FAILED'
 export type Turn = {
   requestId: string; state: TurnState; text: string; reply: string | null; at: string
+  /** Previous Gemini question shown only after confirming its full route. */
+  afterMapReply?: string
   chatMediaIds?: string[]
   /** Present on focused edits recorded by the newer history projection. */
   focus?: InterviewFocus; version?: number; placesChanged?: boolean

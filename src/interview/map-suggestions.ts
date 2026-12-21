@@ -44,8 +44,9 @@ export function pastDeadline(until?:number,now=Date.now()) {
 
 export function suggestedProofs(draft:Draft) {
   const saved = [...draft.points,...(draft.pointHints ?? [])]
-  return draft.facts.mapRequest?.suggestions?.flatMap(s =>
-    s && typeof s==='object' && !saved.some(p=>p?.resolutionId===s.resolutionId) ? [s.resolutionId] : []) ?? []
+  // Indices matter: the same city can occur more than once in a route.
+  return draft.facts.mapRequest?.suggestions?.map(s =>
+    s && typeof s==='object' && !saved.some(p=>p?.resolutionId===s.resolutionId) ? s.resolutionId : null) ?? []
 }
 
 export function expiredProof(draft:Draft,proof?:string,now=Date.now()) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
-import { choosePoint, inlinePointTurn, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
+import { choosePoint, inlinePointTurn, mapQuestionAt, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
 import { startingPin } from '../../src/interview/geo.ts'
 
 const at = '2026-12-20T09:00:00Z'
@@ -231,4 +231,36 @@ test('an unanswered follow-up waits for confirmation and stays hidden through a 
   assert.deepEqual(visibleAfterMap(saved,true,pending),answered)
   assert.deepEqual(visibleAfterMap({...saved,points:[]},true),answered)
   assert.equal(visibleAfterMap({...saved,facts:{...saved.facts,afterMap:undefined}},false),undefined)
+})
+
+test('reopened map questions stay on their own turns without reviving an earlier map or revealing a pending question',()=>{
+  const old='Kada Vam odgovara prevoz?'
+  const active='Koji je budžet?'
+  const d=make(['Novi Sad','Novi Sad'],[
+    turn('a','Prevoz kroz Novi Sad',{placesChanged:true,afterMapReply:old}),
+    turn('b','U petak.'),
+    turn('c','Promenite drugu stanicu.',{placesChanged:true}),
+  ])
+  d.facts.afterMap={turnId:'c',reply:active}
+  d.pointHints=[pin,null]
+  const questions=(draft:Draft,editing=false)=>{
+    const shown=visibleAfterMap(draft,editing)
+    return draft.turns.map(t=>mapQuestionAt(draft,t,shown))
+  }
+  assert.equal(inlinePointTurn(d),'c')
+  assert.deepEqual(questions(d),[old,undefined,undefined])
+  d.turns[2]!.afterMapReply=active // an obsolete projection must not bypass the active guard
+  assert.deepEqual(questions(d),[old,undefined,undefined])
+  d.points=[pin,other]
+  assert.deepEqual(questions(d,true),[old,undefined,undefined])
+  const reopened=structuredClone(d)
+  assert.equal(inlinePointTurn(reopened),'c')
+  assert.deepEqual(questions(reopened),[old,undefined,active])
+  delete reopened.facts.afterMap
+  reopened.points=[]
+  delete reopened.facts.locations
+  assert.equal(inlinePointTurn(reopened),undefined)
+  assert.deepEqual(questions(reopened),[old,undefined,active])
+  assert.deepEqual(questions({...reopened,role:'WORKER'}),[undefined,undefined,undefined])
+  assert.equal(mapQuestionAt(d,turn('a','Pokušaj',{state:'FAILED',afterMapReply:old}),undefined),undefined)
 })
