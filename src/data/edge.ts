@@ -8,6 +8,9 @@ export async function invoke<T>(name: 'interview' | 'questions' | 'geo' | 'photo
     const res = error.context
     if (res?.status === 401) throw new Failure('SESSION_EXPIRED')
     if (name === 'geo' && res?.status === 503) throw new Failure('GEO_RETRY',true)
+    // The interview may already be committed behind a gateway timeout or
+    // client disconnect. Keep the request ID for a read-only status check.
+    if (name === 'interview' && (res?.status === 408 || res?.status === 499)) throw new Failure('NETWORK',true)
     if (!res?.status || res.status >= 500) throw new Failure('NETWORK',true)
     const detail = await res.json().catch(() => null)
     if (typeof detail?.error === 'string' && /^[A-Z_]{2,48}$/.test(detail.error)) throw new Failure(detail.error)

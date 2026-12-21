@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, AppState, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native'
+import { ActivityIndicator, AppState, Linking, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native'
 import { Image } from 'expo-image'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect, useIsFocused } from 'expo-router'
 import {
-  RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync,
+  RecordingPresets, getRecordingPermissionsAsync, requestRecordingPermissionsAsync, setAudioModeAsync,
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
@@ -13,7 +13,8 @@ import { backend } from '@/data/client'
 import { waitForForeground } from '@/dictation/foreground'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
-import { IconButton, Notice, T, Touch } from '@/ui/controls'
+import { Button, IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
+import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { clearLocal, discardMedia, loadPrivateFile, mediaSession, PhotoBytesExceeded, pickPhotos, uploadVoice } from './client'
 import { usePhotoVisibility, visiblePhotos } from './visible-photos'
@@ -152,7 +153,7 @@ const settings: RecordingOptions = {
 
 type Capture = {
   controller: AbortController
-  phase: 'permission' | 'starting' | 'recording' | 'stopping' | 'upload'
+  phase: 'checking' | 'permission' | 'starting' | 'recording' | 'stopping' | 'upload'
   session?: Awaited<ReturnType<typeof mediaSession>>
   file: string
   started: number
@@ -161,7 +162,7 @@ type Capture = {
 export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: (busy: boolean) => void }) {
   const t = useT()
   const [mode, setMode] = useState<'idle' | 'working' | 'recording'>('idle')
-  const [problem, setProblem] = useState<'permission' | 'recording'>()
+  const [problem, setProblem] = useState<'permission' | 'settings' | 'recording'>()
   const capture = useRef<Capture | null>(null)
   const started = useRef(false)
   const event = useRef<(status: RecordingStatus) => void>(() => {})
@@ -175,7 +176,8 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     if (capture.current !== job) return
     capture.current = null
     started.current = false
-    if (job.phase !== 'permission') void setAudioModeAsync({ allowsRecording: false }).catch(() => {})
+    if (job.phase !== 'checking' && job.phase !== 'permission')
+      void setAudioModeAsync({ allowsRecording: false }).catch(() => {})
     setMode('idle')
     callbacks.current.onBusy?.(false)
   }
@@ -192,6 +194,8 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     release(job)
   }
   useBoundary(dialog => {
+    if (!dialog || AppState.currentState === 'background')
+      setProblem(value => value === 'recording' ? value : undefined)
     // On iOS a permission sheet is inactive. A trip to the background cancels the request.
     void cancel(dialog && (Platform.OS !== 'ios' || AppState.currentState === 'inactive'))
   })
@@ -247,18 +251,23 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     callbacks.current.onBusy?.(true)
     setProblem(undefined)
     setMode('working')
-    const job: Capture = { controller: new AbortController(), phase: 'permission', file: '', started: 0 }
+    const job: Capture = { controller: new AbortController(), phase: 'checking', file: '', started: 0 }
     capture.current = job
     try {
       job.session = await mediaSession()
       if (job.controller.signal.aborted || AppState.currentState !== 'active') return
-      const permission = await requestRecordingPermissionsAsync()
-      if (!permission.granted) {
-        setProblem('permission')
-        return
+      let permission = await getRecordingPermissionsAsync()
+      if (job.controller.signal.aborted || AppState.currentState !== 'active') return
+      if (!permission.granted && permission.canAskAgain) {
+        job.phase = 'permission'
+        permission = await requestRecordingPermissionsAsync()
       }
       if (!await waitForForeground(AppState,job.controller.signal,Platform.OS === 'ios')
         || job.controller.signal.aborted || AppState.currentState !== 'active') return
+      if (!permission.granted) {
+        setProblem(permission.canAskAgain ? 'permission' : 'settings')
+        return
+      }
       job.phase = 'starting'
       await setAudioModeAsync({
         allowsRecording: true, playsInSilentMode: true, allowsBackgroundRecording: false,
@@ -298,7 +307,13 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
           testID="voice-stop" onPress={() => { if (capture.current) void finish(capture.current) }} />
       </>}
     </View>
-    {problem && <Notice text={problem === 'permission'
+    {problem === 'settings' ? <Sheet visible title={t('Glasovna poruka')} onClose={() => setProblem(undefined)}
+      testID="voice-permission" unmountOnClose>
+      <T>{t('Dozvolite mikrofon za snimanje glasovne poruke.')}</T>
+      <Button label={t('Otvorite podešavanja telefona')} variant="secondary" testID="voice-settings"
+        onPress={() => { setProblem(undefined); void Linking.openSettings().catch(() => {}) }} />
+      <LinkButton label={t('Odustanite')} testID="voice-dismiss" onPress={() => setProblem(undefined)} />
+    </Sheet> : problem && <Notice text={problem === 'permission'
       ? t('Dozvolite mikrofon za snimanje glasovne poruke.') : t('Snimanje je prekinuto. Pokušajte ponovo.')} />}
   </View>
 }
