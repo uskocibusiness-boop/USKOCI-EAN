@@ -135,3 +135,19 @@ test('a complete answer cannot publish a hidden branch or use worker changes on 
   await assert.rejects(respond({removeIndices:[0]}),/INVALID_MODEL_RESPONSE/)
   await assert.rejects(respond({services:[{...paint,replaceIndex:0}]}),/INVALID_MODEL_RESPONSE/)
 })
+
+test('the model can leave a declaration open and then add one business with a country-wide exclusion',async()=>{
+  const worker={role:'WORKER' as const,businessEnabled:true}
+  const offer={services:[{...painter,capacity:null}],excludedRefs:[plaster.ref],places:['Srbija']}
+  const partial=await respond({...offer,status:'ASK',missing:['capacity']},worker)
+  assert.equal(partial.facts.services[0]?.capacity,undefined)
+  assert.deepEqual(partial.facts.excludedServiceIds,[identity(plaster.ref)])
+  const ready=await respond({status:'READY',services:[{...painter,capacity:'BUSINESS',replaceIndex:0}]},
+    {...worker,facts:partial.facts})
+  assert.equal(ready.facts.services.length,1)
+  assert.equal(ready.facts.services[0]?.id,identity(painter.ref))
+  assert.equal(ready.facts.services[0]?.capacity,'BUSINESS')
+  assert.deepEqual(ready.facts.areas,['Srbija'])
+  assert.equal(ready.facts.territoryIds?.length,1)
+  assert.deepEqual(ready.facts.excludedServiceIds,[identity(plaster.ref)])
+})
