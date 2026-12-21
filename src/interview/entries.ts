@@ -5,6 +5,13 @@ export type Mutation = 'drafts.points' | 'drafts.photos' | 'work.accept' | 'task
 export type Journal =
   | { kind:'interview'; packet:PendingTurn; watchOnly?:boolean }
   | { kind:'change'; draftId:string; requestId:string; op:Mutation; body:Record<string,unknown> }
+
+// With no acknowledged revision there may be no link to this conversation
+// in server history. The device's pointer may be the only way back.
+export function unconfirmedFirstTurn(op:Journal) {
+  return op.kind==='interview' && !op.watchOnly && op.packet.version===0 ? op.packet : undefined
+}
+
 export type Fields = { text:string; focus?:InterviewFocus; chatMediaIds?:string[] }
 export type Input = Fields & { version:number; fromServer:boolean }
 type Entry = { operation?:Journal; input?:Input; route?:PendingRoute; at:number }
@@ -154,7 +161,17 @@ export function createEntries(store:Store, now = Date.now) {
         await put(id,{input,route:entry?.route},false)
         return true
       }),
-      detach: (id:string) => queue(()=>unpin(id)),
+      detach: (id:string, expected?:Journal) => queue(async ()=>{
+        if (!valid(id)) return false
+        if (expected) {
+          // A second screen may already have settled this request and
+          // restored its text or saved another one under the same draft.
+          const current=(await read(id))?.operation
+          if (!valid(id) || !current || JSON.stringify(current)!==JSON.stringify(expected)) return false
+        }
+        await unpin(id)
+        return true
+      }),
       forget: (id:string) => {
         if (!valid(id)) return Promise.resolve()
         account.deleted.add(id)

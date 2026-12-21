@@ -409,9 +409,15 @@ export function createDraftController(userId:string, role:Role, existing:string|
     await load()
   })
   const startNew = (shown:Pick<State,'pending'>=state) => run(async ()=>{
-    if (!uncertain() || shown.pending!==state.pending) return
-    try { await book.detach(id) }
-    catch { throw io.failure('INTERVIEW_STORAGE') }
+    const op=state.pending
+    if (!active() || !uncertain() || shown.pending!==op || op?.kind!=='interview') return
+    try {
+      if (!op.watchOnly && !await book.detach(id,op)) return reconcile()
+    } catch {
+      set({issue:io.failure('INTERVIEW_SWITCH',true)})
+      return
+    }
+    if (!active()) return
     id = io.uuid()
     clearTimer()
     state = initial

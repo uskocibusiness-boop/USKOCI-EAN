@@ -23,6 +23,7 @@ import type { Confirmed, Draft, InterviewFocus, Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
 import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
 import { interruptedEdit } from './recovery'
+import { unconfirmedFirstTurn, type Journal } from './entries'
 import { DraftReview, fieldName } from './review'
 import { AnswerFace, PendingAnswer } from './pending'
 import { useDraftSession } from './session'
@@ -71,6 +72,27 @@ function UserTurn({text,chatMediaIds}: {text:string;chatMediaIds?:readonly strin
   </View>
 }
 
+function AnotherConversation({pending,start}:{pending:Journal;start:()=>void}) {
+  const t=useLocale().t
+  const [confirm,show]=useState(false)
+  const first=unconfirmedFirstTurn(pending)
+  const stay=()=>show(false)
+  return <>
+    <LinkButton testID="interview-new" label={t('Započnite drugi razgovor')}
+      onPress={()=>first?show(true):start()}/>
+    {first && <Sheet visible={confirm} onClose={stay} title={t('Novi razgovor?')} testID="interview-new-choice"
+      footer={<View style={{gap:8}}>
+        <Button testID="interview-stay" label={t('Ostanite ovde')} onPress={stay}/>
+        <Button testID="interview-confirm-new" variant="secondary" label={t('Započnite drugi razgovor')}
+          onPress={()=>{stay();start()}}/>
+      </View>}>
+      <T>{t('Ako otvorite novi razgovor, možda nećete moći da se vratite na ovu poruku.')}</T>
+      {!!first.chatMediaIds?.length && <T>{t('Fotografije se ne prenose u novi razgovor.')}</T>}
+      {!!first.text && <View style={s.user}><T selectable>{first.text}</T></View>}
+    </Sheet>}
+  </>
+}
+
 export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const { t,language } = useLocale()
   const session = useDraftSession(role,draftId)
@@ -107,8 +129,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const typing = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving || session.busy
-  const error = session.issue && fault(session.issue) && session.issue.code==='MODEL_TIMEOUT'
-    ? t('Odgovor nije stigao. Možete ponovo poslati poruku.') : issue(session.issue,t,language)
+  const code=fault(session.issue) ? session.issue.code : undefined
+  const error = code==='MODEL_TIMEOUT' ? t('Odgovor nije stigao. Možete ponovo poslati poruku.') :
+    code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') : issue(session.issue,t,language)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
@@ -233,11 +256,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         disabled={retryMap && mapChoice.state==='loading'}
         onPress={() => retryMap && !mapChoice.enabled ? open('retryMap') : void session.retry(mapChoice.enabled)} />}
       {checking && session.checkAgain && <LinkButton label={t('Proverite ishod')} onPress={()=>void session.checkAgain?.()}/>}
-      {checking && session.startNew && <LinkButton label={t('Započnite drugi razgovor')} onPress={()=>void session.startNew?.()}/>}
+      {checking && sending && session.startNew && <AnotherConversation key={pending.packet.requestId}
+        pending={pending} start={session.startNew}/>}
       {failedLoad ? <Button variant="secondary" label={t('Pokušajte ponovo')} onPress={() => void session.retry()}/> :
         completed && d.resultId ? <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')}
           onPress={() => router.push(work ? '/radni-profil' : '/zadatak/'+d.resultId)} /> :
-        !completed && <>
+        !completed && !(checking && sending) && <>
           {!!focus && !speech && <View style={s.focus}>
             <T tone="detail" ink={color.green} style={{flex:1}}>{fieldName(focus.field,t)}</T>
             <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
@@ -359,9 +383,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         <Button variant="destructive" label={t('Obrišite razgovor')} onPress={() => {close();void session.mutate('drafts.remove')}} />
         <Button variant="secondary" label={t('Odustanite')} onPress={close}/>
       </> : <>
-        <T>{t('Pomoćnik sastavlja predlog iz vaših poruka. Može da pogreši. Pregledajte podatke i sami potvrdite objavu.')}</T>
-        <T>{mapChoice.enabled ? t('U poruci izostavite broj telefona i podatke drugih osoba.') :
-          t('Izostavite telefon, adrese i privatne podatke drugih osoba. Mesto ćete potvrditi na mapi.')}</T>
+        <T>{work ? t('Pomoćnik može da pogreši. Pre aktivacije profila proverite šta nudite, gde i u kom svojstvu.') :
+          t('Pomoćnik sastavlja predlog iz vaših poruka. Može da pogreši. Pregledajte podatke i sami potvrdite objavu.')}</T>
+        <T>{!work && mapChoice.enabled ? t('U poruci izostavite broj telefona i podatke drugih osoba.') :
+          t('Izostavite broj telefona, tačne adrese i tuđe privatne podatke.')}</T>
         <T>{t('Dodirnite mikrofon za početak i još jednom za slanje. Možete i da ga držite dok govorite pa pustite za slanje.')}</T>
       </>}
     </Sheet>
