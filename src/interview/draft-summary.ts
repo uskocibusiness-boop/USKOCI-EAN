@@ -1,7 +1,7 @@
 import { capacityConfirmed, capacityLabel } from '../account/capacity.ts'
 import type { Translator } from '../i18n/index.tsx'
 import { countText } from '../i18n/quantities.ts'
-import { amountText, minutesLabel, priceUnit, scheduleLabel } from '../jobs/format.ts'
+import { amountText, minutesLabel, priceUnit, routeCaption, scheduleLabel } from '../jobs/format.ts'
 import { territoryName } from '../places/territories.ts'
 import { markets, type Language } from '../region/index.ts'
 import { activeTurn, stops, type Draft } from './models.ts'
@@ -86,8 +86,7 @@ export function draftSummary(d:Draft,language:Language,t:Translator):Summary {
     : t('Tražite ponude')
   facts.push({art:'money',text:price})
   if (names.length) {
-    const route=names.length>2 ? [names[0],'+'+(names.length-2),names.at(-1)] : names
-    facts.push({art:'pin',text:route.join(' → ')})
+    facts.push({art:'pin',text:routeCaption(names,language)})
   } else facts.push({art:'remote',text:t('Na daljinu')})
   if (a.schedule) {
     const when=scheduleLabel({timeKind:a.schedule.kind,startsAt:a.schedule.startsAt ?? null,

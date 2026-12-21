@@ -50,3 +50,10 @@ test('both participants may see exact stops only while this agreement grants acc
     assert.equal(agreementStops({...g,owner:!owner},true),null)
   }
 })
+
+test('a route can serve two places in the same neighborhood without naming either private address',()=>{
+  const other = { ...pin, latitude:45.252, privateLabel:'Drugi primer 4' }
+  const at = (next:typeof pin) => placeText({places:[pin,next],mode:'ON_SITE'},'sr-Latn',(text:string)=>text)
+  assert.equal(at(other),'Detelinara, Novi Sad · 2 mesta')
+  assert.equal(at({...other,area:'Grbavica'}),'Detelinara, Novi Sad → Grbavica, Novi Sad')
+})

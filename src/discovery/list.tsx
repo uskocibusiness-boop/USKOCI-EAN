@@ -113,7 +113,6 @@ export function ResultsList(props: Props) {
   const shortcut=mapShortcutSpace(fontScale)
   const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel, rail, layout, offset } = props
   const list = useRef<{ scrollToOffset(options: { offset: number; animated: boolean }): void } | null>(null)
-  const motion = useMemo(() => ({ layout, offset, height: props.summary }), [layout, offset, props.summary])
   const barMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().summary }] }))
   const listMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().list }] }))
   const scroll = useAnimatedScrollHandler(event => {
@@ -122,8 +121,7 @@ export function ResultsList(props: Props) {
   useLayoutEffect(() => {
     offset.set(0)
   }, [offset, props.revision, remote])
-  const settled = (index: number) => {
-    if (index !== 0 && index !== 1 && index !== 2) return
+  const settled = useCallback((index: Level) => {
     // A map shortcut can be pressed deep in the list. Wait until it has
     // folded away before resetting the cards, avoiding a visible jump.
     if (index !== 2 && offset.get() > 0) {
@@ -131,7 +129,9 @@ export function ResultsList(props: Props) {
       offset.set(0)
     }
     setLevel(index)
-  }
+  }, [offset, setLevel])
+  const motion = useMemo(() => ({ layout, offset, height: props.summary, settled }),
+    [layout, offset, props.summary, settled])
   const load = () => {
     if (props.active && !hidden && (level === 2 || remote) && result.hasNextPage && !result.isFetching) {
       void result.fetchNextPage({ cancelRefetch: false })
@@ -196,7 +196,6 @@ export function ResultsList(props: Props) {
       <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { bottom: props.safe }]}>
         <BottomSheet index={level} snapPoints={stops} enableDynamicSizing={false} enablePanDownToClose={false}
           animatedPosition={props.position} enableOverDrag={false} animateOnMount={false}
-          onChange={settled}
           handleComponent={null} gestureEventsHandlersHook={useSheetPan} accessible={false}
           backgroundStyle={level === 2 ? s.flat : s.lift}
           animationConfigs={reduced ? { duration: 0 } : { overshootClamping: true, dampingRatio: .8 }}>

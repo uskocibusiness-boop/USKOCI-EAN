@@ -29,7 +29,15 @@ export function placeText(job: Pick<JobCardData,'places' | 'mode'>, language: La
     return place ? placeName(place, language) : p.name
   })
   if (!names.length) return t('Na lokaciji')
-  if (names.length === 1) return names[0]
+  return routeCaption(names,language)
+}
+
+// Two distinct private stops may share one public neighborhood. Keep the
+// number of stops without repeating that label or disclosing either address.
+export function routeCaption(names: readonly string[], language: Language): string {
+  const first=names[0]
+  if (!first || names.length === 1) return first ?? ''
+  if (names.every(name=>name===first)) return first + ' · ' + countText('place',names.length,language)
   if (names.length === 2) return names.join(' → ')
   return names[0] + ' → +' + (names.length - 2) + ' → ' + names[names.length - 1]
 }

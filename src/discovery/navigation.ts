@@ -88,3 +88,14 @@ export function pullDestination(start: number, end: number, speed: number, stops
   if (speed < -60 || end - high < (speed >= 1100 ? 12 : 28)) return high
   return speed >= 1100 || end - high >= Math.max(96, (low - high) * .42) ? low : middle
 }
+
+// A pan can hit the exact detent before it ends. Gorhom has no animation
+// to complete in that case, so onChange alone can miss the whole move.
+export function settledLevel(y: number, detents: readonly number[] | undefined, busy: boolean) {
+  'worklet'
+  if (busy || !detents || detents.length !== 3 || !(detents[0]! > detents[1]! && detents[1]! > detents[2]!)) return -1
+  if (Math.abs(y-detents[2]!) < .25) return 2
+  if (Math.abs(y-detents[1]!) < .25) return 1
+  if (Math.abs(y-detents[0]!) < .25) return 0
+  return -1
+}

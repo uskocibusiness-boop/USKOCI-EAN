@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { audienceSize, audienceThumb, mapShortcutOpacity, mapShortcutSpace, pullDestination,
-  quickLayout, startsOnGrip, tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
+  quickLayout, settledLevel, startsOnGrip, tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
 import { heights } from '../../src/discovery/results.ts'
 
 test('the toolbar stacks for compact devices and large text, long filters remain bounded', () => {
@@ -161,4 +161,19 @@ test('the audience pill stays inside its track in both directions without moving
       assert.ok(all-14>=(chars===3?29:chars===4?43:65)*scale)
     }
   }
+})
+
+test('a pan clamped exactly at either endpoint reports the visible level even without a trailing animation', () => {
+  const stops = [845.25,476.5,56.75]
+  for (const pos of stops) assert.equal(settledLevel(pos,stops,true),-1)
+  assert.equal(settledLevel(56.75,stops,false),2)
+  assert.equal(settledLevel(56.76,stops,false),2)
+  assert.equal(settledLevel(476.5,stops,false),1)
+  assert.equal(settledLevel(845.25,stops,false),0)
+  assert.equal(settledLevel(321,stops,false),-1)
+  assert.equal(settledLevel(0,undefined,false),-1)
+  assert.equal(settledLevel(0,[0,0,0],false),-1)
+  const frame=quickLayout(104.75,48,56.75,202,false)
+  assert.equal(mapShortcutOpacity(frame,false),1)
+  assert.equal(mapShortcutOpacity(quickLayout(104.75,48,56.75,0,false),false),0)
 })
