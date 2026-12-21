@@ -123,3 +123,56 @@ begin
     end if;
   end loop;
 end $$;
+
+-- The card reads a shared name/avatar decision within one invocation only.
+do $profile$
+declare
+  host uuid:=pg_temp.person('Početno ime');
+  worker uuid:=pg_temp.person('Druga osoba','RS',true);
+  task uuid:=pg_temp.task(host);
+  g uuid:=pg_temp.pick(host,pg_temp.apply_for(worker,task));
+  picture uuid:=gen_random_uuid(); restriction uuid; second uuid;
+  reply jsonb; n int;
+begin
+  insert into private.media(id,owner_id,kind,mime,bytes,sha256,state,attached_at)
+    values(picture,host,'AVATAR','image/jpeg',1500,repeat('1',64),'ATTACHED',clock_timestamp());
+  insert into private.photo_reviews(owner_id,request_id,media_id,kind,sha256,policy,describe,phase,reason,finished_at)
+    values(host,gen_random_uuid(),picture,'AVATAR',repeat('1',64),private.photo_policy(),false,
+      'ALLOW','OK',clock_timestamp());
+  update private.accounts set avatar_id=picture where id=host;
+  update private.agreements set state='DONE',done_at=now()-interval '336 hours'+interval '1 second' where id=g;
+  insert into private.reviews(agreement_id,author_id,recipient_id,score) values(g,worker,host,5);
+  for n in 1..12 loop
+    reply:=private.person(host);
+    perform pg_temp.expect(reply->>'name'='Početno ime' and reply->>'avatarId'=picture::text
+      and reply->>'reviews'='0' and reply->'rating'='null','no early one-sided rating');
+  end loop;
+  update private.agreements set done_at=now()-interval '336 hours' where id=g;
+  perform pg_temp.expect(private.person(host)->>'reviews'='1','rating due');
+  restriction:=pg_temp.mask_reading('REVIEW',g,worker);
+  perform pg_temp.expect(private.person(host)->>'reviews'='0','separate review measure suppresses score');
+  update private.support_measures set lifted_at=clock_timestamp(),lifted_by=restriction
+    where source_decision_id=restriction;
+  perform pg_temp.expect(private.person(host)->>'reviews'='1','lifted review measure');
+  restriction:=pg_temp.mask_reading('PERSON',host,host);
+  second:=pg_temp.mask_reading('PERSON',host,host);
+  update private.support_measures set lifted_at=clock_timestamp(),lifted_by=restriction
+    where source_decision_id=restriction;
+  reply:=private.person(host);
+  perform pg_temp.expect(reply->'avatarId'='null' and reply->'name'='null'
+    and reply->>'id'=host::text and reply->>'reviews'='1','last remaining profile measure masks both');
+  update private.support_measures set lifted_at=clock_timestamp(),lifted_by=second
+    where source_decision_id=second;
+  update private.accounts set display_name='Novo ime' where id=host;
+  reply:=private.person(host);
+  perform pg_temp.expect(reply->>'avatarId'=picture::text and reply->>'name'='Novo ime','current restored profile');
+  update private.markets set privacy_version='trial.2' where id='RS';
+  reply:=private.person(host);
+  perform pg_temp.expect(reply->'avatarId'='null' and reply->'name'='null','changed receipt conditions');
+  insert into private.acceptances(user_id,market,language,terms_version,privacy_version,confirmed_adult)
+    values(host,'RS','sr-Latn','trial.1','trial.2',true);
+  perform pg_temp.expect(private.person(host)->>'avatarId'=picture::text,'fresh receipt');
+  update private.accounts set status='CLOSING' where id=host;
+  perform pg_temp.expect(private.person(host)='{"name":null,"id":null,"avatarId":null,"reviews":0,"rating":null}'::jsonb
+    and private.person(null) is null,'closed and unknown');
+end $profile$;
