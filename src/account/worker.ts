@@ -40,8 +40,15 @@ export function workLinks(work: WorkProfile, preferences: Pick<Preferences, 'tas
 // A draft can update only the exact profile revision from which it was created.
 // The list is already ordered by updated_at and id, newest first.
 export function editableDraft(drafts: readonly WorkerDraft[], profile: WorkProfile | null) {
-  return drafts.find(item => item.role === 'WORKER' && !!accountId(item.id) && openStages.has(item.stage)
-    && item.baseProfileVersion === (profile?.version ?? 0))
+  // The first turn may have failed. Keep its recovery path, but prefer real progress.
+  let empty: WorkerDraft | undefined
+  for (const item of drafts) {
+    if (item.role !== 'WORKER' || !accountId(item.id) || !openStages.has(item.stage)
+      || item.baseProfileVersion !== (profile?.version ?? 0)) continue
+    if (item.stage !== 'EMPTY') return item
+    empty ??= item
+  }
+  return empty
 }
 
 export function workerRoute(id?: string) {

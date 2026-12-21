@@ -6,6 +6,7 @@ import { countText } from '@/i18n/quantities'
 import { CapacityBadge } from '@/account/service-capacity'
 import { T, Touch } from '@/ui/controls'
 import { card } from '@/ui/theme'
+import { cardTitleLayout } from '@/ui/home-layout'
 import { Rule } from '@/ui/page'
 import { JobFacts, PersonName, PriceLine, Tag } from './card'
 import { applicationBadge, submittedLabel } from './format'
@@ -28,8 +29,7 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
       {!compact && <CapacityBadge capacity={item.capacity}/>}
     </View>
     <View style={{gap:4}}>
-      <T tone="card" numberOfLines={compact?2:3}
-        style={compact && align && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)}:undefined}>
+      <T tone="card" {...cardTitleLayout(fontScale,compact?2:3,compact && align)}>
         {job?.title || t('Zadatak nije dostupan')}
       </T>
       {!!submitted && <T muted tone="small">{submitted}</T>}

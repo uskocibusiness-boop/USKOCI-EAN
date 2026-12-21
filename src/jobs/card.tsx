@@ -9,6 +9,7 @@ import { Art, type Subject } from '@/ui/art'
 import { IconButton, T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
 import { card, color } from '@/ui/theme'
+import { cardTitleLayout, stackCardSlots } from '@/ui/home-layout'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
 import type { JobCardData, Price } from './models'
@@ -53,11 +54,12 @@ export function PersonName({ person, detail, small, more, link }: {
   person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean
 }) {
   const { language, t } = useLocale()
+  const { fontScale } = useWindowDimensions()
   const name = person.name || t('Bivši korisnik')
   const content = <>
     <Portrait name={name} avatarId={person.avatarId} flat size={small ? 38 : 44} />
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <T tone={small ? 'detail' : 'body'} numberOfLines={link ? undefined : 1}>{name}</T>
+      <T tone={small ? 'detail' : 'body'} numberOfLines={link || (small && fontScale > 1.25) ? undefined : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
           <StarIcon weight="fill" size={14} color={color.amber} />
@@ -91,18 +93,19 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
     t('manje od 1 km') : t('oko {n} km',{ n: Math.round(job.meters/1000) })
   const label = location ?? placeText(job,language,t)
   const date = time ?? scheduleLabel(job,language,t)
-  const { width } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
+  const lines = compact && fontScale <= 1.25 ? 2 : undefined
   return <View style={{ gap: compact ? 5 : 9 }}>
     <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed && !compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
-      <T tone={compact ? 'detail' : 'body'} muted numberOfLines={compact ? 2 : undefined}>
+      <T tone={compact ? 'detail' : 'body'} muted numberOfLines={lines}>
         {label}{distance && ' · ' + distance}
       </T>
     </Fact>
     <Fact art="calendar" small={compact}>
       <T tone={compact ? 'detail' : 'body'} maxFontSizeMultiplier={Math.max(1.7,width / 184)}
-        muted numberOfLines={compact ? 2 : undefined}>{date}</T>
+        muted numberOfLines={lines}>{date}</T>
       {extra}
     </Fact>
   </View>
@@ -110,17 +113,21 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
 
 export function JobFoot({ job, compact, own }: { job: JobCardData; compact?: boolean; own?: boolean }) {
   const { language,t } = useLocale()
+  const { width, fontScale } = useWindowDimensions()
+  const stacked = stackCardSlots(width, fontScale)
   const people = <Slots job={job} />
-  return job.mine ? <View style={[s.person, { minHeight: compact ? 43 : 45 }]}>
+  const inline = stacked ? null : people
+  const row = job.mine ? <View style={[s.person, { minHeight: compact ? 43 : 45 }]}>
     <View style={{ flex: 1, gap: 4 }}>
       <T tone="detail" ink={job.pending ? color.green : color.secondary}>
         {own && job.state !== 'OPEN' ? timeAgo(job.publishedAt,language,job.zone) : ownerSummary(job,language,t)}
       </T>
       {!own && <T tone="small" muted>{timeAgo(job.publishedAt,language,job.zone)}</T>}
     </View>
-    {people}
-  </View> : <PersonName person={job.owner} small={compact} more={people}
+    {inline}
+  </View> : <PersonName person={job.owner} small={compact} more={inline}
     detail={compact ? undefined : timeAgo(job.publishedAt,language,job.zone)} />
+  return stacked ? <View style={{ gap: 6 }}>{row}{people}</View> : row
 }
 
 export const JobCard = memo(function JobCard({ job, selected, compact, align, own, onPress, onDismiss }: {
@@ -129,15 +136,14 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
   const t = useT()
   const { width, fontScale } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
-  const fixed = compact && align && !selected && fontScale <= 1.2
+  const paired = compact && align && !selected
   return <View style={[card, compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
     <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}]} testID={'task-' + job.id}>
       <View style={{ gap: 7, paddingRight: onDismiss ? 38 : 0 }}>
         {own ? <Tag label={jobState(job.state,t)} tone={job.state === 'OPEN' ? 'green' : 'gray'} /> :
           job.mine ? <Tag label={t('Moj oglas')} /> :
           job.applied ? <Tag {...applicationBadge({state:job.applied,mine:true},t)}/> : null}
-        <T tone="card" numberOfLines={fontScale > 1.25 ? undefined : compact && !selected && align ? 2 : 3}
-          style={fixed ? { minHeight: Math.ceil(50*fontScale) } : undefined}>{job.title}</T>
+        <T tone="card" {...cardTitleLayout(fontScale, paired ? 2 : 3, paired)}>{job.title}</T>
       </View>
       <JobFacts job={job} compact={compact} />
       {!selected && <View style={{ gap: 10, marginTop: 'auto' }}>

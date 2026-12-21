@@ -21,6 +21,7 @@ import type { PersonView } from './models.ts'
 import { back, Group, Portrait, Retry, Section, useContactChange } from './shared.tsx'
 import { PersonDialog } from './person-dialog'
 import { useWorkDrafts, WorkDetails } from './work.tsx'
+import { editableDraft } from './worker.ts'
 
 function photo() { router.push('/profil/fotografija') }
 function ratings(id: string) { router.push('/ocene/' + encodeURIComponent(id)) }
@@ -61,10 +62,10 @@ export function ProfileScreen() {
   const { name, avatarId } = account.profile
   const { width, fontScale } = useWindowDimensions()
   const stack = width / Math.max(1, fontScale) < 320
-  const data = detail.isError || detail.data?.person.id !== account.userId ? undefined : detail.data
+  const data = detail.isPending || detail.isError || detail.data?.person.id !== account.userId ? undefined : detail.data
   const work = data?.work
   const status = work ? (work.active ? t('Aktivan profil') : t('Profil je na pauzi')) :
-    drafts.data?.length ? t('Nacrt') : undefined
+    work === null && !drafts.isPending && !drafts.isError && editableDraft(drafts.data ?? [], null) ? t('Nacrt') : undefined
   return <Screen title={t('Moj profil')} onBack={back} wash testID="my-profile"
     end={<IconButton label={t('Izmenite lične podatke')} icon={PencilSimpleIcon} plain testID="profile-edit"
       onPress={() => router.push('/profil/podaci')} />}>

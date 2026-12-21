@@ -174,19 +174,21 @@ export function WorkScreen() {
   const action = useCommand()
   const [confirm, setConfirm] = useState<WorkProfile | null>(null)
   const work = result.data
-  const draft = editableDraft(drafts.data ?? [], work ?? null)
+  const list = drafts.isPending || drafts.isError ? undefined : drafts.data
+  const draft = list && work !== undefined ? editableDraft(list, work) : undefined
   const stale = (action.error instanceof Failure && action.error.code === 'STALE')
     || (!!confirm && !sameWork(confirm, work))
-  const busy = result.isFetching || drafts.isFetching || action.pending
+  const busy = result.isFetching || action.pending
+  const editBusy = busy || drafts.isFetching
   const retry = () => {
     setConfirm(null)
     action.clear()
     void result.refetch({ cancelRefetch: false })
-    void drafts.refetch({ cancelRefetch: false })
+    if (stale) void drafts.refetch({ cancelRefetch: false })
   }
-  const error = result.error || drafts.error || (work && work.userId !== account.userId ? new Failure('UNAVAILABLE') : null)
+  const error = result.error || (work && work.userId !== account.userId ? new Failure('UNAVAILABLE') : null)
   async function edit() {
-    if (!work || draft || error || busy || stale) return
+    if (!work || !list || draft || error || editBusy || stale) return
     const current = visit()
     const receipt = await action.run('work.edit', { version: work.version }, ['drafts.list'])
     if (receipt?.id && current()) openWorker(receipt.id)
@@ -202,33 +204,38 @@ export function WorkScreen() {
     setConfirm(null)
   }
   const update = <LinkButton label={t('Učitajte sačuvane podatke')} onPress={retry} disabled={busy} />
-  const loading = result.isPending || drafts.isPending
-  const editControl = work && !error && !loading && !draft && !stale && (!confirm && action.pending ?
+  const loading = result.isPending || (!work && drafts.isPending)
+  const editControl = work && !!list && !error && !loading && !draft && !stale && (!confirm && action.pending ?
     <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')} /> :
-    <IconButton label={t('Izmenite radni profil')} icon={PencilSimpleIcon} plain disabled={!!confirm || busy}
+    <IconButton label={t('Izmenite radni profil')} icon={PencilSimpleIcon} plain disabled={!!confirm || editBusy}
       testID="worker-edit" onPress={() => void edit()} />)
   return <Screen title={t('Radni profil')} onBack={back} end={editControl} wash testID="worker-profile">
     {error ? <Retry error={error} reload={retry} /> : loading ? <ListLoading variant="messages" count={3} /> :
       work ? <Reveal style={s.list}>
         <OfferSummary work={work} />
-        {draft && <DraftLink draft={draft} disabled={busy || stale} />}
+        {draft && <DraftLink draft={draft} disabled={editBusy || stale} />}
         <Notice text={confirm ? undefined : explain(t, action.error)} />
         {!confirm && stale && update}
         <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
         <Bio text={work.bio} />
       </Reveal> : draft ? <>
-        <DraftLink draft={draft} disabled={busy || stale} />
+        <DraftLink draft={draft} disabled={editBusy || stale} />
         <T tone="detail" muted>{t('Vaše usluge nisu vidljive drugima.')}</T>
-      </> : <Empty art="workProfile" title={t('Šta možete da radite?')}
+      </> : list && <Empty art="workProfile" title={t('Šta možete da radite?')}
         detail={t('Opišite usluge i područje rada. Profil postaje vidljiv tek posle vaše potvrde.')}
-        action={t('Napravite radni profil')} onPress={() => { if (!busy) openWorker() }} />}
-    {!!drafts.data && drafts.data.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
+        action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
+    {!error && !loading && drafts.isError && <Group>
+      <Row art="resume" label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
+      <LinkButton label={t('Pokušajte ponovo')} testID="worker-drafts-retry" disabled={drafts.isFetching}
+        onPress={() => void drafts.refetch({ cancelRefetch: false })} />
+    </Group>}
+    {!!list && list.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
     <Sheet visible={!!confirm} title={confirm?.active ? t('Pauzirajte profil') : t('Aktivirajte profil')}
       onClose={() => { if (!action.pending) { setConfirm(null); action.clear() } }}>
       <T>{confirm?.active ? t('Usluge se neće prikazivati drugima i nećete dobijati nove preporuke.') :
         t('Vaše usluge će biti vidljive i ponovo ćete dobijati preporuke.')}</T>
       <T muted>{t('Postojeći dogovori i ocene ostaju sačuvani.')}</T>
-      {draft && <T muted>{t('Za sledeću izmenu profila biće vam potreban nov nacrt.')}</T>}
+      {(draft || !list) && <T muted>{t('Za sledeću izmenu profila biće vam potreban nov nacrt.')}</T>}
       {confirm && !confirm.active && !stale && !error && <View>
         <Services items={confirm.services}/>
         <CapacityHelp/>

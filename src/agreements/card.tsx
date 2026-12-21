@@ -7,6 +7,7 @@ import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
 import { card } from '@/ui/theme'
+import { cardTitleLayout } from '@/ui/home-layout'
 import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import { formatDateTime } from '@/region'
@@ -56,8 +57,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
       {(sameJob||status) && <AgreementTag item={item}/>}
       {item.owner && !item.restricted && !compact && <CapacityBadge capacity={item.capacity}/>}
     </View>}
-    {!sameJob && <T tone="card" numberOfLines={compact ? 2 : 3}
-      style={compact && align && fontScale<=1.2 ? {minHeight:Math.ceil(50*fontScale)} : undefined}>{item.task.title}</T>}
+    {!sameJob && <T tone="card" {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
     {sameJob ? <PriceLine price={item} proposal/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
     {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
     {!sameJob && <View style={s.person}>

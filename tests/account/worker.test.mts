@@ -25,6 +25,18 @@ test('Prvi nacrt i izmena nastavljaju se samo uz istu verziju profila', () => {
   for (const other of [{ role: 'NEED' }, { stage: 'PUBLISHED' }, { stage: 'DELETED' }, { id: '' }])
     assert.equal(editableDraft([{ ...draft, ...other } as WorkerDraft], work), undefined)
 })
+test('Prazan razgovor ne zaklanja započeti profil, a ostaje dostupan za oporavak prve poruke', () => {
+  const empty = { ...draft, stage: 'EMPTY' as const, id: work.userId, updatedAt: '2026-12-11T09:00:00Z' }
+  const asking = { ...draft, stage: 'ASK' as const, updatedAt: '2026-12-10T17:00:00Z' }
+  assert.equal(editableDraft([empty,draft],work),draft)
+  assert.equal(editableDraft([empty,asking,draft],work),asking)
+  assert.equal(editableDraft([empty,{ ...draft,baseProfileVersion:2 }],work),empty)
+  assert.equal(editableDraft([empty],work),empty)
+  const first={ ...empty,baseProfileVersion:0 }
+  const ready={ ...draft,baseProfileVersion:0 }
+  assert.equal(editableDraft([first,ready],null),ready)
+  assert.equal(editableDraft([draft,first],null),first)
+})
 test('Odgovor na pauziranje ili nastavak ne može zameniti noviju verziju ni drugi profil', () => {
   const receipt = { id: work.userId, version: 4 }
   const paused = changedWork(work, work, receipt)

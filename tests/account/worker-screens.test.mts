@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import test from 'node:test'
+import React from 'react'
+import ts from 'typescript'
+import * as worker from '../../src/account/worker.ts'
+
+const require=createRequire(import.meta.url)
+const {renderToStaticMarkup}=require('react-dom/server')
+const owner='10e6085a-b42d-45c9-81a4-e637e13149b4'
+const work={userId:owner,version:2,active:true,areas:[],services:[],bio:'Profil je sačuvan.'}
+const empty={id:'5bf48a07-0bc0-46b7-839b-f94ed52f83d6',role:'WORKER',stage:'EMPTY',baseProfileVersion:2}
+const ready={...empty,id:'88b2a2b6-79cd-4da4-b7a5-a2a03e686256',stage:'READY'}
+const person={id:owner,reviews:0,rating:null}
+const failed={isError:true,error:new Error('offline')}
+const loading={isPending:true,isFetching:true}
+const compiled=['work','profile'].map(name=>ts.transpileModule(
+  readFileSync(new URL('../../src/account/'+name+'.tsx',import.meta.url),'utf8'),
+  {fileName:name+'.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}},
+).outputText)
+
+type Control={testID?:string;label?:string;detail?:string;disabled?:boolean;onPress?:()=>void;
+  end?:React.ReactNode;children?:React.ReactNode}
+// Keep the real screens and handlers. Native controls only record their props.
+function screen(which:'work'|'person',primary:object,drafts:object) {
+  const buttons=new Map<string,Control>(),requests:string[]=[],routes:string[]=[]
+  const noop=()=>null, box=(p:Control)=>p.children
+  const control=(p:Control)=>{
+    if(p.testID) buttons.set(p.testID,p)
+    if(p.label) buttons.set(p.label,p)
+    return p.children
+  }
+  const read=(op:string)=>({isFetching:false,isPending:false,isError:false,
+    ...(op==='drafts.list'?drafts:primary),refetch:()=>requests.push(op)})
+  const go=(route:string)=>routes.push(route)
+  const t=(s:string)=>s
+  const mocks:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:box,ActivityIndicator:noop,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>({width:360,fontScale:1})},
+    'expo-router':{router:{navigate:go,push:go},useIsFocused:()=>true},
+    '@tanstack/react-query':{useQueryClient:noop},'@/auth/account':{useAccount:()=>({account:{userId:owner,profile:{},preferences:{}}})},
+    '@/data/requests':{useRead:read,useCommand:()=>({pending:false,clear:noop})},'@/data/rpc':{Failure:class extends Error{}},
+    '@/data/errors':{explain:noop},'@/jobs/problem':{issue:noop},'@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},
+    '@/ui/theme':{color:{}},'@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/art':{Art:noop},
+    '@/ui/controls':{Row:control,Touch:control,IconButton:control,Button:control,T:box,LinkButton:control,Notice:noop},
+    '@/ui/page':{Empty:()=> 'create',Rule:noop,Screen:(p:Control)=>React.createElement(React.Fragment,null,p.end,p.children),Sheet:noop},
+    '@/ui/loading':{ListLoading:()=> 'pending',Reveal:box},
+    './worker.ts':worker,'./service-capacity':{CapacityHelp:noop},
+    './shared.tsx':{Group:box,Section:box,Portrait:noop,
+      Retry:({reload}:{reload:()=>void})=>control({testID:'retry',onPress:reload,children:'retry'}),useVisit:noop},
+  }
+  function load(i:number) {
+    const out:Record<string,React.ComponentType>={}
+    new Function('exports','require',compiled[i]!)(out,(key:string)=>mocks[key]??{})
+    return out
+  }
+  const first=load(0)
+  mocks['./work.tsx']=first
+  const view=which==='work'?first.WorkScreen:load(1).ProfileScreen
+  const text=renderToStaticMarkup(React.createElement(view!))
+  const press=(id:string)=>{
+    const p=buttons.get(id)
+    assert.ok(p?.onPress && !p.disabled,id)
+    p.onPress()
+  }
+  return {buttons,press,requests,routes,text}
+}
+
+test('spor ili neuspešan spisak nacrta ne zaklanja profil i ponavlja se samo taj upit',()=>{
+  for(const extra of [loading,failed,{...failed,data:[ready]}]){
+    const page=screen('work',{data:work},extra)
+    assert.match(page.text,/Profil je sačuvan/)
+    assert.equal(page.buttons.get('worker-toggle')?.disabled,false)
+    assert.equal(page.buttons.has('worker-edit'),false)
+    assert.equal(page.buttons.has('worker-continue'),false)
+    if('isError' in extra) {
+      page.press('worker-drafts-retry')
+      assert.deepEqual(page.requests,['drafts.list'])
+      page.press('Svi nacrti')
+      assert.deepEqual(page.routes,['/nacrti'])
+    }
+  }
+})
+
+test('pri neuspehu glavnog upita ostaju provera profila i istorija, bez pogrešne izmene ili pauze',()=>{
+  for(const primary of [failed,{...failed,data:work},{data:{...work,userId:empty.id}}]){
+    const page=screen('work',primary,{data:[empty,ready]})
+    assert.doesNotMatch(page.text,/Profil je sačuvan|create/)
+    for(const id of ['worker-edit','worker-toggle','worker-continue']) assert.equal(page.buttons.has(id),false)
+    page.press('retry')
+    assert.deepEqual(page.requests,['work.profile'])
+    page.press('Svi nacrti')
+    assert.deepEqual(page.routes,['/nacrti'])
+  }
+})
+
+test('pauza ostaje vidljiva nezavisno od spiska, osvežavanje spiska zaključava samo nastavak izmene',()=>{
+  const paused={data:{...work,active:false}}
+  const refreshing=screen('work',paused,{data:[ready],isFetching:true})
+  assert.match(refreshing.text,/Profil je na pauzi/)
+  assert.equal(refreshing.buttons.get('worker-toggle')?.disabled,false)
+  assert.equal(refreshing.buttons.get('worker-continue')?.disabled,true)
+  assert.equal(refreshing.buttons.has('worker-edit'),false)
+  const resolved=screen('work',paused,{data:[{...ready,baseProfileVersion:1}]})
+  assert.equal(resolved.buttons.get('worker-edit')?.disabled,false)
+  assert.equal(resolved.buttons.has('worker-continue'),false)
+  assert.match(screen('work',paused,failed).text,/Profil je na pauzi/)
+})
+
+test('prečica nastavlja započet profil, a prvi unos je i dalje dostupan preko istorije',()=>{
+  const page=screen('work',{data:work},{data:[empty,ready]})
+  page.press('worker-continue')
+  page.press('Svi nacrti')
+  assert.deepEqual(page.routes,['/nova?role=WORKER&draftId='+ready.id,'/nacrti'])
+  const only=screen('work',{data:work},{data:[empty]})
+  only.press('worker-continue')
+  assert.deepEqual(only.routes,['/nova?role=WORKER&draftId='+empty.id])
+  const lost=screen('work',{data:null},failed)
+  assert.doesNotMatch(lost.text,/create/)
+  lost.press('worker-drafts-retry')
+  assert.deepEqual(lost.requests,['drafts.list'])
+  assert.match(screen('work',{data:null},{data:[]}).text,/create/)
+})
+
+test('oznaka nacrta zahteva uspešno čitanje sopstvenog profila i odgovarajuću verziju',()=>{
+  const first={data:[{...ready,baseProfileVersion:0}]}
+  const status=(main:object,list:object=first)=>screen('person',main,list).buttons.get('Radni profil')?.detail
+  assert.equal(status(loading),undefined)
+  assert.equal(status(failed),undefined)
+  assert.equal(status({data:{person:{...person,id:empty.id},work:null}}),undefined)
+  assert.equal(status({data:{person,work:null}}),'Nacrt')
+  assert.equal(status({data:{person,work:null}},{data:[ready]}),undefined)
+  assert.equal(status({data:{person,work:null}},{...first,...failed}),undefined)
+  assert.equal(status({data:{person,work}},failed),'Aktivan profil')
+  assert.equal(status({data:{person,work:{...work,active:false}}},loading),'Profil je na pauzi')
+})

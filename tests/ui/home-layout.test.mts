@@ -1,6 +1,31 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { homeLayout } from '../../src/ui/home-layout.ts'
+import { cardTitleLayout, homeLayout, stackCardSlots } from '../../src/ui/home-layout.ts'
+import { type as typography } from '../../src/ui/theme.ts'
+
+test('aligned home titles reserve both real font lines without adding space to single cards',()=>{
+  const line=typography.card.lineHeight
+  assert.ok(line)
+  for(const scale of [1,1.15,1.2,1.25]){
+    const title=cardTitleLayout(scale,2,true)
+    assert.equal(title.numberOfLines,2)
+    assert.equal(title.style?.minHeight,Math.ceil(2*line*scale))
+    assert.equal(cardTitleLayout(scale,2,false).style,undefined)
+    assert.equal(cardTitleLayout(scale,3).numberOfLines,3)
+  }
+})
+
+test('large text can grow past two lines and separates the slot count on narrow cards',()=>{
+  for(const scale of [1.3,1.65,2]){
+    assert.equal(cardTitleLayout(scale,2,true).numberOfLines,undefined)
+    assert.equal(cardTitleLayout(scale,3).numberOfLines,undefined)
+    assert.equal(cardTitleLayout(scale,2,true).style,undefined)
+    assert.equal(stackCardSlots(320,scale),true)
+  }
+  assert.equal(stackCardSlots(320,1),false)
+  assert.equal(stackCardSlots(420,1.3),false)
+  assert.equal(stackCardSlots(720,2),false)
+})
 
 test('single and multiple home cards align, wide screens fit two, readable scale gives text more room',()=>{
   for(const width of [320,359,360,375,390,411,428,480,650,660,720,1024]){
