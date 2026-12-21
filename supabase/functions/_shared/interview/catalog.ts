@@ -48,7 +48,26 @@ export function indexCatalog(catalog: Catalog): Index {
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     return [n,parent,kind,node.label,flags]
   })
-  index.tree = JSON.stringify({version:catalog.version,count:rows.length,rows:data})
+  // A newly approved service has a random UUID. Show the model each parent
+  // alongside its descendants, even when a new UUID sorts before the root.
+  // The reference of every row remains its canonical, snapshot-local number.
+  const children=new Map<number|null,number[]>()
+  for (const [n,node] of rows.entries()) {
+    const parent=node.parentId===null ? null : refs.get(node.parentId)!
+    const branch=children.get(parent)
+    if (branch) branch.push(n)
+    else children.set(parent,[n])
+  }
+  const ordered:typeof data=[]
+  const stack=[...children.get(null)!]
+  while (stack.length) {
+    const n=stack.pop()!
+    ordered.push(data[n]!)
+    const branch=children.get(n)
+    if (branch) for (let i=branch.length-1;i>=0;i--) stack.push(branch[i]!)
+  }
+  if (ordered.length!==rows.length) throw Error('INCOMPLETE_CATALOG')
+  index.tree = JSON.stringify({version:catalog.version,count:rows.length,rows:ordered})
   compiled.set(catalog,index)
   return index
 }

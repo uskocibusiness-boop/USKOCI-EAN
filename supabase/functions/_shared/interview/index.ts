@@ -126,6 +126,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   if (input.focus != null && !validFocus(input.focus,input.role,facts)) throw Error('INVALID_FOCUS')
 
   const context={...input,facts}
+  const protectedStops=new Set<string>()
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Correction) => {
@@ -133,16 +134,28 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const raw=await send(request)
     const usage=metering(raw)
     account?.(usage)
-    return {decision:responsePayload(raw),usage}
+    try {
+      return {decision:responsePayload(raw),usage}
+    } catch (error) {
+      // A provider-confirmed output limit is a metered, unusable generation.
+      // Discard it completely. Missing responses and safety stops never retry.
+      if (!feedback && correct && error instanceof Error && error.message==='INCOMPLETE_RESPONSE'
+          && isPlain(raw) && Array.isArray(raw.candidates) && raw.candidates.length===1
+          && isPlain(raw.candidates[0]) && raw.candidates[0].finishReason==='MAX_TOKENS'
+          && usage.candidatesTokenCount+usage.thoughtsTokenCount>=request.generationConfig.maxOutputTokens*.95)
+        return {decision:undefined,usage}
+      throw error
+    }
   }
   const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>) => {
+    if (!decision) throw Error('INCOMPLETE_RESPONSE')
     const payload = unpackMap(input,decision)
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
     const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
       Array.isArray(payload.places) && payload.places.length>0
     const result = decodeTurn(index,input,facts,payload,usage,offerManual)
-    await resolveMap(input,result,payload.lookup,lookup,decision.map)
+    await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
     // Only the selected Gemini sentence leaves this function. A discarded
     // alternative may contain a private address. Never return or store it.
     if (privacyReason(result.reply,'assistant')) throw Error('PRIVATE_REPLY')
@@ -152,8 +165,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const first=await decide(transport)
   try { return await accept(first) }
   catch (error) {
-    if (searched || !correct || (first.decision.status!=='ASK' && first.decision.status!=='READY')) throw error
-    const feedback=correctionFor(error)
+    if (searched || !correct || (first.decision && first.decision.status!=='ASK' && first.decision.status!=='READY')) throw error
+    const feedback:Correction|undefined = first.decision ? correctionFor(error)
+      : {issue:'INVALID_MODEL_RESPONSE',section:'outputLimit'}
     if (!feedback) throw error
     const retry=correct(feedback,first.usage)
     if (!retry) throw error

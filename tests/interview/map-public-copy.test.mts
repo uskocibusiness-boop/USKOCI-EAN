@@ -124,3 +124,21 @@ test('a word inside another word, a job noun or an unchanged field is not new lo
   assert.equal((await probe.turn).facts.description,description)
   assert.deepEqual(probe.queries,['park, '+city])
 })
+
+test('a correction cannot expose either verified private name by dropping the lookup',async()=>{
+  const route=search(stop('Dunavski park'),stop('SPENS'))
+  const first=envelope({...decision,description:'Preuzimanje u Dunavskom parku.',map:route})
+  const input={...base,locationAllowed:true,requestId:'synthetic',text:'Od Dunavskog parka do SPENS-a u Novom Sadu.'}
+  for (const copy of ['Od Dunavskog parka prevoz stolica.', 'Prevoz do SPENS-a.']) {
+    let searches=0
+    const turn=runInterview(input, async()=>first,undefined,async()=>{searches++;return 'missing'},()=>async()=>
+      envelope({...decision,description:copy,map:null}))
+    await assert.rejects(turn,(err:unknown)=>err instanceof InvalidModelResponse && err.section==='privateDescription')
+    assert.equal(searches,0)
+  }
+  const queries:string[]=[]
+  const result=await runInterview(input,async()=>first,undefined,async q=>{queries.push(q);return 'missing'},
+    ()=>async()=>envelope({...decision,map:route}))
+  assert.deepEqual(queries,['Dunavski park, Novi Sad','SPENS, Novi Sad'])
+  assert.equal(result.facts.description,decision.description)
+})

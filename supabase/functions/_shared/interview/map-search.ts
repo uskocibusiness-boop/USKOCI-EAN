@@ -17,21 +17,27 @@ function checkPublicCopy(input:InterviewInput, facts:InterviewFacts, phrase:stri
 /** The model supplies its own sentences for the actual outcomes of a lookup.
  * Never invent text on the server or pass provider labels back to the model.
  * Only this turn's validated private phrases can cause a search. */
-export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown, search?: SearchMap, map?:unknown) {
-  if (!input.locationAllowed || !input.requestId || input.role !== 'NEED' || !Array.isArray(raw)
+export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown,
+  search?: SearchMap, map?:unknown, protectedStops=new Set<string>()) {
+  if (!input.locationAllowed || !input.requestId || input.role !== 'NEED'
     || (result.status !== 'ASK' && result.status !== 'READY')) return
   // Only newMapRequest can issue a pending marker or a query for this
   // turn. Inspect every authorized stop before sending even the first one.
   const {facts}=result
   const request=facts.mapRequest
-  if (facts.pendingStreet && raw.length===1 && isPlain(raw[0]) && typeof raw[0].phrase==='string')
-    checkPublicCopy(input,facts,raw[0].phrase)
+  // Private fragments already authorized against the user's own text
+  // remain private even if Gemini omits or changes the lookup on correction.
+  // The set exists only for this one turn. Never use it to perform a search.
+  if (Array.isArray(raw) && facts.pendingStreet && raw.length===1 && isPlain(raw[0]) && typeof raw[0].phrase==='string')
+    protectedStops.add(raw[0].phrase)
   if (request?.turnId===input.requestId && !request.suggestions) {
     for (const [index,query] of request.queries.entries()) {
       const city=facts.locations?.[index]
-      if (city && query?.endsWith(', '+city)) checkPublicCopy(input,facts,query.slice(0,-city.length-2))
+      if (city && query?.endsWith(', '+city)) protectedStops.add(query.slice(0,-city.length-2))
     }
   }
+  for (const name of protectedStops) checkPublicCopy(input,facts,name)
+  if (!Array.isArray(raw)) return
   const pending = pendingStreet(input)
   const exposesPhrase = (sentence:string) => raw.some(h => {
     if (!isPlain(h) || typeof h.phrase!=='string') return false

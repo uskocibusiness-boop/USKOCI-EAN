@@ -72,7 +72,18 @@ test('one conditional snapshot per turn survives out-of-order Edge calls and doe
   for(const role of ['NEED','WORKER'] as const){
     const body=modelRequest({...base,role,catalog:cache.bind(cache.latest,null)}).request
     const current=treeOf(body)
-    assert.equal(current.rows[0]?.[3],added.label)
+    const addedAt=current.rows.findIndex(([n])=>n===0)
+    assert.equal(current.rows[addedAt]?.[3],added.label)
+    const parentAt=current.rows.findIndex(row=>row[3]===anchor.label)
+    assert.ok(parentAt>=0 && addedAt===parentAt+1)
+    // Display order groups the full branch, while ID order still defines ref.
+    assert.equal(current.rows[addedAt]?.[1],current.rows[parentAt]?.[0])
+    assert.equal(new Set(current.rows.map(([n])=>n)).size,current.count)
+    const seen=new Set<number>()
+    for (const [n,parent] of current.rows) {
+      if (parent!==null) assert.ok(seen.has(parent))
+      seen.add(n)
+    }
     assert.equal(current.count,370)
     assert.equal(current.version,2)
   }

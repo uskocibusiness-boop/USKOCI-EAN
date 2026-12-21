@@ -219,3 +219,24 @@ test('only a slow interview can use spare time before the client request expires
   assert.equal(transport.generationWindow(7500,true),28_000)
   assert.equal(transport.generationWindow(50_000,true),0)
 })
+
+test('only a metered provider output limit may use the second grant, never the truncated answer',async()=>{
+  const exhausted={promptTokenCount:7500,candidatesTokenCount:2289,thoughtsTokenCount:0,totalTokenCount:9789}
+  const requests:string[]=[]
+  const ok=await execute(async(_url,init)=>{
+    requests.push(String(init?.body))
+    return Response.json(requests.length===1 ? envelope(rejected,'MAX_TOKENS',exhausted) : envelope(revised,'STOP',correctedUsage))
+  },false,{correct:'allow',finish:true})
+  assert.equal(requests.length,2)
+  assert.match(requests[1]!,/outputLimit/)
+  assert.doesNotMatch(requests[1]!,/Odbačeni odgovor|Izmišljena|stari naslov/)
+  assert.deepEqual(ok.corrected.usage,exhausted)
+  assert.deepEqual(ok.finished.result.usage,correctedUsage)
+  assert.equal(ok.finished.result.reply,revised.reply)
+  let calls=0
+  const fail=await execute(async()=>{calls++;return Response.json(envelope({},'MAX_TOKENS',exhausted))},
+    false,{correct:'allow'})
+  assert.equal(calls,2)
+  assert.equal(fail.result.code,'INCOMPLETE_RESPONSE')
+  assert.deepEqual(fail.failArgs.usage,exhausted)
+})
