@@ -2,7 +2,7 @@ import type { createEntries, Fields, Input, Journal, Mutation } from './entries.
 import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute } from './point-flow.ts'
-import { restoredOutcome, retryFields } from './recovery.ts'
+import { editableFields, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, type Transport } from './submit.ts'
 
 type Change = Extract<Journal,{kind:'change'}>
@@ -49,15 +49,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
     return {text:state.text,focus:state.focus,chatMediaIds:state.chatMediaIds,version:state.draft?.version ?? 0,
       fromServer:!!state.draft}
   }
-  async function flush() {
-    if (!dirty || !id || state.pending || state.published || state.removed) return
+  async function flush(revalidated=false) {
+    if (!dirty || !id || state.pending || state.published || state.removed || state.loadFailed ||
+        (state.progress==='loading' && !revalidated)) return
     clearTimer()
     try {
-      if (!await book.compose(id,input()) && active() && !running) {
+      if (!await book.compose(id,input()) && active() && (!running || revalidated)) {
         set({issue:io.failure('INTERVIEW_DRAFT'),loadFailed:true})
       }
     } catch {
-      if (!running && !state.pending) {
+      if (active() && (!running || state.progress==='loading') && !state.pending) {
         dirty = true
         set({issue:io.failure('INTERVIEW_STORAGE')})
       }
@@ -76,6 +77,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
     // old thumbnails could bring a removed photo back into the next message.
     const ids=role==='NEED' && fields?.chatMediaIds ? pendingPhotos([],fields.chatMediaIds) : []
     set({text:fields?.text ?? '',focus:fields?.focus,chatMediaIds:ids.length ? ids : undefined})
+  }
+  function discardEditor() {
+    clearTimer()
+    restore()
   }
   function saved(value:Draft) {
     if (!book.valid(id) || value?.id !== id || value.role !== role || !Array.isArray(value.turns)) throw io.failure('INTERVIEW_DRAFT')
@@ -123,6 +128,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
       const current = result.draft ? saved(result.draft) : state.draft
       io.invalidate(false)
       if (result.state==='FAILED') {
+        if (!current && packet.version>0 && !op.watchOnly) {
+          // The receipt is final, but this screen has no revision to edit.
+          // Retry only the history read. load() checks the revision before
+          // exposing private photos or the target of a correction.
+          if (await settle(op,{...editableFields(packet),version:packet.version,fromServer:true})) {
+            restore()
+            set({loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
+          }
+          return
+        }
         issue = io.failure(failedCode(result.code))
         fields = !current && packet.version===0 && !op.watchOnly ?
           {text:packet.text,chatMediaIds:packet.chatMediaIds} : retryFields(packet,current)
@@ -234,18 +249,25 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
   }
   async function load() {
+    const version=state.draft?.version
+    clearTimeout(timer)
     set({progress:'loading',loadFailed:false,issue:undefined})
     let entry
     try { entry = await book.load(id || undefined) }
     catch (error) {
+      if (!book.valid(id || undefined)) discardEditor()
       throw io.failure(error instanceof Error && error.message==='INTERVIEW_DRAFT' ? 'INTERVIEW_DRAFT' : 'INTERVIEW_STORAGE')
     }
     if (!alive) return
     id = id || entry?.id || io.uuid()
-    if (!active()) throw io.failure('INTERVIEW_DRAFT')
+    if (!active()) {
+      discardEditor()
+      throw io.failure('INTERVIEW_DRAFT')
+    }
     const op = entry?.operation
     const fields = entry?.input
     if (op) {
+      if (dirty) discardEditor()
       set({pending:op})
       if (op.kind==='interview' && op.packet.version>0) {
         const current = await refresh().catch(()=>undefined)
@@ -262,17 +284,38 @@ export function createDraftController(userId:string, role:Role, existing:string|
       catch (error) {
         // A deleted conversation on another device must not hijack every
         // subsequent visit to an empty /nova route.
-        if (fault(error) && error.code==='UNAVAILABLE') await book.detach(id)
+        if (!book.valid(id) || (fault(error) && error.code==='UNAVAILABLE')) {
+          discardEditor()
+          set({draft:undefined})
+          if (book.valid(id)) await book.detach(id)
+        }
         throw error
       }
     }
     set({pending:undefined,unreceived:false})
     if (current?.stage==='PUBLISHED') {
-      restore()
+      discardEditor()
       if (fields) await book.compose(id)
       return
     }
+    if (fields?.fromServer && current && current.version<fields.version) throw io.failure('INTERVIEW_DRAFT')
     const other = activeTurn(current)
+    // A failed vault write leaves the newest input only in this controller.
+    // Retry the local write after checking ownership and the same revision.
+    if (dirty) {
+      if (version===current?.version && active()) {
+        set({issue:undefined})
+        await flush(true)
+        if (!other || state.loadFailed || !active()) return
+        if (dirty) {
+          set({loadFailed:true})
+          return
+        }
+      } else {
+        discardEditor()
+        if (!other && fields?.version!==current?.version) return
+      }
+    }
     if (other) {
       set({pending:{kind:'interview',packet:other,watchOnly:true}})
       return

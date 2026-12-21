@@ -10,10 +10,11 @@ const fail = (code:string,uncertain=false)=>({code,uncertain})
 function fixture() {
   let seq=0
   let blocked=false
+  let writeBlocked=false
   const memory = new Map<string,string>()
   const entries = createEntries({
     async getItem(key){if(blocked) throw Error('LOCKED'); return memory.get(key)??null},
-    async setItem(key,text){if(blocked) throw Error('LOCKED'); memory.set(key,text)},
+    async setItem(key,text){if(blocked || writeBlocked) throw Error('LOCKED'); memory.set(key,text)},
     async removeItem(key){memory.delete(key)},
   })
   const sent:PendingTurn[] = []
@@ -55,7 +56,8 @@ function fixture() {
     await idle
     return {...page,close,book}
   }
-  return {open,io,record,success,sent,reads,statuses,commits,changed,entries,lock:(value:boolean)=>{blocked=value}}
+  return {open,io,record,success,sent,reads,statuses,commits,changed,entries,lock:(value:boolean)=>{blocked=value},
+    lockWrites:(value:boolean)=>{writeBlocked=value}}
 }
 const previous:PendingTurn = {draftId:'draft',requestId:'earlier',role:'WORKER',text:'Krečenje',version:0}
 
@@ -157,6 +159,85 @@ test('an interrupted durable write does not send, lose the editor or leave a pen
   app.lock(false)
   page.close()
   assert.equal((await app.open()).snapshot().text,'Još je ovde')
+})
+async function interruptedEditWrite() {
+  const app=fixture()
+  const draft=app.record({...previous,role:'NEED'})
+  const page=await app.open('NEED',draft.id)
+  page.write('Prethodna')
+  await page.flush()
+  page.write('Nova')
+  page.addChatPhotos(['slika'])
+  app.lockWrites(true)
+  await page.flush()
+  assert.deepEqual(page.snapshot().issue,fail('INTERVIEW_STORAGE'))
+  return {app,page,draft}
+}
+test('a failed editor write survives refocus and retries only local storage at the same revision',async()=>{
+  const {app,page}=await interruptedEditWrite()
+  await page.refocus()
+  assert.equal(page.snapshot().text,'Nova')
+  assert.deepEqual(page.snapshot().chatMediaIds,['slika'])
+  assert.deepEqual(page.snapshot().issue,fail('INTERVIEW_STORAGE'))
+  assert.equal((await page.book.load())?.input?.text,'Prethodna')
+  app.lockWrites(false)
+  await page.refocus()
+  assert.equal(page.snapshot().issue,undefined)
+  assert.deepEqual((await page.book.load())?.input,{text:'Nova',chatMediaIds:['slika'],version:1,fromServer:true})
+  assert.equal(app.sent.length,0)
+  assert.equal(app.commits.length,0)
+  page.close()
+})
+test('a failed write never leaks across sign-out, deletion, publication or revision changes',async()=>{
+  for (const event of ['logout','forget','removed','published','changed']) {
+    const {app,page,draft}=await interruptedEditWrite()
+    app.lockWrites(false)
+    if (event==='logout') await app.entries.forgetAccount('user')
+    if (event==='forget') await page.book.forget(draft.id)
+    if (event==='removed') app.io.get=async()=>{throw fail('UNAVAILABLE')}
+    if (event==='published') {draft.stage='PUBLISHED';draft.resultId='job'}
+    if (event==='changed') app.record({...previous,role:'NEED',version:1,requestId:'other'})
+    await page.refocus()
+    assert.equal(page.snapshot().text,'',event)
+    assert.equal(page.snapshot().chatMediaIds,undefined,event)
+    page.close()
+    if (event!=='forget') assert.notEqual((await app.entries.scope('user','NEED').load())?.input?.text,'Nova',event)
+    assert.equal(await app.entries.scope('another','NEED').load(),undefined)
+    assert.equal(app.sent.length,0)
+  }
+})
+test('a delayed write failure racing refocus cannot revive a removed photo or an old caption',async()=>{
+  const app=fixture()
+  const page=await app.open()
+  page.addChatPhotos(['old'])
+  page.write('Prethodna')
+  await page.flush()
+  page.removeChatPhoto('old')
+  page.write('Nova')
+  app.lockWrites(true)
+  await Promise.all([page.flush(),page.refocus()])
+  assert.equal(page.snapshot().text,'Nova')
+  assert.equal(page.snapshot().chatMediaIds,undefined)
+  app.lockWrites(false)
+  await page.refocus()
+  assert.deepEqual((await page.book.load())?.input,{text:'Nova',version:0,fromServer:false})
+  assert.equal(app.reads.length+app.sent.length,0)
+  page.close()
+})
+test('a remote turn waits for local draft recovery before becoming watch-only',async()=>{
+  const {app,page}=await interruptedEditWrite()
+  app.record({...previous,role:'NEED',requestId:'other',version:1},'SENT')
+  await page.refocus()
+  assert.equal(page.snapshot().loadFailed,true)
+  assert.equal(page.snapshot().pending,undefined)
+  assert.equal(page.snapshot().text,'Nova')
+  app.lockWrites(false)
+  await page.retry()
+  const watch=page.snapshot().pending
+  assert.ok(watch?.kind==='interview' && watch.watchOnly)
+  assert.deepEqual((await page.book.load())?.input?.chatMediaIds,['slika'])
+  assert.equal(app.sent.length,0)
+  page.close()
 })
 test('rapid taps and focus overlap still issue one paid turn, one status and one fresh history after a lost response',async()=>{
   const app=fixture()
@@ -390,6 +471,84 @@ test('a confirmed FAILED stays editable after the following history fetch goes o
   assert.equal(again.snapshot().text,'Sačuvajte me')
   assert.equal(again.snapshot().draft?.turns[0]?.state,'FAILED')
   assert.equal(app.sent.length,1)
+})
+async function failedResume(role:Role) {
+  const app=fixture()
+  app.record({...previous,role})
+  const packet:PendingTurn={draftId:'draft',requestId:'later',version:1,role,
+    ...(role==='NEED' ? {text:'',chatMediaIds:['slika'],locationAllowed:true,inlineLookup:true} :
+      {text:'Radim samostalno',focus:{field:'capacity',serviceIndex:0}})}
+  app.record(packet,'FAILED')
+  await app.entries.scope('user',role).begin({kind:'interview',packet})
+  const get=app.io.get
+  app.io.get=async()=>{throw fail('NETWORK',true)}
+  const page=await app.open(role,packet.draftId)
+  return {app,packet,page,online:()=>{app.io.get=get}}
+}
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' FAILED on return keeps the original revision and input until history is readable',async()=>{
+    const {app,page,packet,online}=await failedResume(role)
+    assert.equal(page.snapshot().pending,undefined)
+    assert.equal(page.snapshot().loadFailed,true)
+    assert.equal(page.snapshot().text,'')
+    assert.equal(page.snapshot().chatMediaIds,undefined)
+    assert.equal(page.write('Ne menjajte'),false)
+    await page.send('Ne šaljite')
+    await page.retry()
+    const entry=await page.book.load()
+    assert.equal(entry?.operation,undefined)
+    assert.deepEqual(entry?.input,{version:1,fromServer:true,text:packet.text,
+      ...(role==='NEED'?{chatMediaIds:packet.chatMediaIds}:{focus:packet.focus})})
+    online()
+    if (role==='WORKER') page.close()
+    else await page.retry()
+    const resumed=role==='WORKER' ? await app.open(role) : page
+    const input=resumed.snapshot()
+    assert.equal(input.loadFailed,false)
+    assert.equal(input.text,packet.text)
+    assert.deepEqual(input.focus,packet.focus)
+    assert.deepEqual(input.chatMediaIds,packet.chatMediaIds)
+    assert.deepEqual(app.statuses,[packet.requestId])
+    assert.equal(app.sent.length,0)
+    app.io.send=async packet=>app.success(packet)
+    await resumed.send(input.text,input.focus)
+    assert.equal(app.sent.length,1)
+    assert.equal(app.sent[0]?.version,1)
+    assert.notEqual(app.sent[0]?.requestId,packet.requestId)
+    assert.equal(app.sent[0]?.locationAllowed,undefined)
+    assert.deepEqual(app.sent[0]?.chatMediaIds,packet.chatMediaIds)
+    assert.deepEqual(app.sent[0]?.focus,packet.focus)
+    assert.equal(await resumed.book.load(),undefined)
+    resumed.close()
+  })
+}
+test('a newer revision after an offline FAILED never gets a stale correction or photo',async()=>{
+  for (const role of ['NEED','WORKER'] as const) {
+    const {app,page,packet,online}=await failedResume(role)
+    app.record({...previous,role,version:1,requestId:'other'})
+    online()
+    await page.retry()
+    assert.equal(page.snapshot().draft?.version,2)
+    assert.equal(page.snapshot().text,packet.text)
+    assert.equal(page.snapshot().focus,undefined)
+    assert.equal(page.snapshot().chatMediaIds,undefined)
+    assert.equal(app.sent.length,0)
+    page.close()
+  }
+})
+test('a lagging history cannot unlock a FAILED turn at revision zero',async()=>{
+  const {app,page,online}=await failedResume('NEED')
+  online()
+  const get=app.io.get
+  app.io.get=async id=>({...await get(id),version:0,turns:[]})
+  await page.retry()
+  assert.equal(page.snapshot().loadFailed,true)
+  assert.equal(page.send('Ne šaljite'),undefined)
+  assert.equal(app.sent.length,0)
+  app.io.get=get
+  await page.retry()
+  assert.deepEqual(page.snapshot().chatMediaIds,['slika'])
+  page.close()
 })
 test('another device completing a turn never erases the local editor or retargets its field',async()=>{
   const app=fixture()

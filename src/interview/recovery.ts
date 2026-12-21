@@ -4,14 +4,19 @@ function sameFocus(a:InterviewFocus, b?:InterviewFocus) {
   return !!b && a.field === b.field && a.serviceIndex === b.serviceIndex && a.placeIndex === b.placeIndex
 }
 
+// Save only editor fields. A later explicit send must establish permissions anew.
+export function editableFields(packet:PendingTurn) {
+  return { text:packet.text, ...(packet.focus ? {focus:packet.focus} : {}),
+    ...(packet.role === 'NEED' && packet.chatMediaIds?.length ? {chatMediaIds:[...packet.chatMediaIds]} : {}) }
+}
+
 export function retryFields(packet: PendingTurn, draft?: Draft) {
   const turn = draft?.turns.find(t => t.requestId === packet.requestId)
   if (!draft || draft.id !== packet.draftId || draft.role !== packet.role
     || draft.version !== packet.version || draft.stage === 'PUBLISHED'
     || (turn?.version != null && turn.version !== packet.version)
     || (turn?.focus && !sameFocus(turn.focus,packet.focus))) return { text:packet.text }
-  return { text:packet.text, ...(packet.focus ? {focus:packet.focus} : {}),
-    ...(packet.role === 'NEED' && packet.chatMediaIds?.length ? {chatMediaIds:[...packet.chatMediaIds]} : {}) }
+  return editableFields(packet)
 }
 
 /** A field index is relative to the original revision. A stale target must
