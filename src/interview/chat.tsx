@@ -396,7 +396,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
               active={!view && !menu && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
-              onEditing={editLocation} onSave={savePoints}/>}
+              onEditing={editLocation} onDiscardEdit={session.dismiss} onSave={savePoints}/>}
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>

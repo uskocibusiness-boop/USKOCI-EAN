@@ -18,11 +18,12 @@ type Props = {
   draft: Draft; disabled?: boolean; suggestMap?: boolean; assist: boolean; active: boolean
   onSave: (points: Confirmed[]) => void; onPan:(busy:boolean)=>void
   onEditing?: (active:boolean)=>void
+  onDiscardEdit?: () => void
 }
 
 /** Keep the small map with the answer which introduced it. No device
  * location permission, pin confirmation or extra Gemini call on mount. */
-export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assist, active, onPan, onEditing }: Props) {
+export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assist, active, onPan, onEditing, onDiscardEdit }: Props) {
   const { t, language } = useLocale()
   const {editing,edit,waiting,error}=useRouteMemory(draft)
   const locked=disabled || waiting
@@ -71,19 +72,31 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   const longRoute = points.length > 3
   const Arrow = expanded ? CaretUpIcon : CaretDownIcon
   const partial = route && points.some(p => !p) && points.some(Boolean)
+  // Only a replacement of an already saved stop has a previous route to
+  // restore. Closing an unfinished route must keep its other local choices.
+  const cancelReplacement = () => {
+    const pin = index == null ? null : points[index]
+    if (index == null || !pin || !draft.points[index] || samePin(pin,draft.points[index])) return flow
+    onDiscardEdit?.()
+    return pointProgress(draft)
+  }
   const open = (i: number) => {
     if (locked) return
     Keyboard.dismiss()
     search(true)
     enlarge(undefined)
-    edit({ ...flow, index: i })
+    edit({ ...cancelReplacement(), index: i })
   }
   const save = (pin: Confirmed) => {
     if (locked) return
     const change = choosePoint(draft, flow, pin)
     if (!change) return
     enlarge(undefined)
-    edit(change.next,true)
+    // Keep the editor (and review lock) until the new revision arrives.
+    // A rejected write leaves the changed pin available to retry or cancel.
+    if (draft.points.length===points.length) {
+      edit(change.save ? {...change.next,index} : {...cancelReplacement(),index:undefined})
+    } else edit(change.next,true)
     if (change.save) onSave(change.save)
   }
 
@@ -94,7 +107,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
         key={[draft.id,draft.facts.mapRequest?.turnId ?? labels[i],i].join(':')}
         draft={draft} index={i} previous={point} active={active && !locked} initial={current?.index===i ? current.choice : undefined}
         allowSearch={allowSearch} enabled={assist} centers={centers} onConfirm={save} onPan={onPan}
-        onCollapse={()=>{search(false);edit({...flow,index:undefined})}}
+        onCollapse={()=>{search(false);edit({...cancelReplacement(),index:undefined})}}
         onExpand={(choice,initialSearch)=>enlarge({index:i,choice,initialSearch,turn:request?.turnId,version:draft.version})}/>
       const name = pointName(labels[i]!, point, language)
       const place = !route ? '' : i === 0 ? t('Polazište') :

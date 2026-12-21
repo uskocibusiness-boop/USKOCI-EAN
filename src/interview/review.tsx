@@ -62,8 +62,13 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const exceptions = a.excludedServices?.filter(s => excluded.has(s.id)) ?? []
   const market = markets[d.market]
   const sameAsTitle = (value?:string|null) => !work && !!a.title && value?.trim().toLowerCase() === a.title.trim().toLowerCase()
-  const [index,edit] = useState<number>()
-  const [localPins, remember] = useState<(Confirmed|null)[] | null>(null)
+  // Local adjustments belong to exactly one draft revision. A later fetch
+  // must not place an earlier pick over an accepted correction.
+  const [selection, remember] = useState<{id:string;version:number;index?:number;pins?:(Confirmed|null)[]}>()
+  const current = selection?.id===d.id && selection.version===d.version ? selection : undefined
+  const index = current?.index
+  const localPins = current?.pins
+  const edit = (i?:number) => remember({id:d.id,version:d.version,index:i,pins:localPins})
   const cutoff = publishCutoff(d)
   const [,redraw] = useState(0)
   useEffect(() => {
@@ -85,19 +90,19 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   })),[d.points])
   const save = (point: Confirmed) => {
     const next = points.map((p,i) => i===index ? point : p)
-    edit(undefined)
-    remember(next)
+    remember({id:d.id,version:d.version,pins:next})
     if (readyPoints(next)) {
       void session.mutate('drafts.points', {points:next})
     }
   }
   // Only show a confirmed state when the saved version contains every selected stop.
-  const matched = localPins != null && d.points.length === localPins.length && d.points.every((p,i) => {
-    const here = localPins[i]
-    return here && p.resolutionId === here.resolutionId && (p.city ?? '') === (here.city ?? '') &&
+  const savedPoint = (i:number) => {
+    const p = d.points[i], here = points[i]
+    return p && here && p.resolutionId === here.resolutionId && (p.city ?? '') === (here.city ?? '') &&
       (p.area ?? '') === (here.area ?? '') && p.placeId === here.placeId && p.latitude === here.latitude && p.longitude === here.longitude
       && (p.note ?? '') === (here.note?.replace(/\s+/g,' ') ?? '')
-  })
+  }
+  const matched = localPins != null && d.points.length === localPins.length && d.points.every((_,i)=>savedPoint(i))
   const confirmPoints = dirty && !matched
   const activating = work && missing < 0 && !confirmPoints
   const serverExpired = fault(session.issue) && session.issue.code==='TIME_EXPIRED'
@@ -184,7 +189,8 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         t('Redosled stanica') : t('Mesto zadatka')}</T>
       {anchors.map((anchor,i) => {
         // After acknowledgement the server's saved label supersedes the local map preview.
-        const p = matched ? d.points[i] : points[i]
+        const savedPin = savedPoint(i)
+        const p = savedPin ? d.points[i] : points[i]
         const place = p && placeById(p.placeId)
         const fallback = place ? placeLabel(place,language) : anchor || t('Izaberite mesto')
         const saved = p && !work ? stopText(p,fallback,language) : null
@@ -193,7 +199,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
           label={(anchors.length>1 ? (i+1)+'. ' : '') + (saved?.title || fallback)}
           detail={p ? lines || t('Proverite ili pomerite pin') : t('Potrebna je potvrda na mapi')}
           disabled={disabled} onPress={() => edit(i)}
-          trailing={p ? <CheckCircleIcon weight="fill" color={color.green} size={23}/> :
+          trailing={savedPin ? <CheckCircleIcon weight="fill" color={color.green} size={23}/> :
             <ArrowRightIcon color={color.green} size={21}/>} />
       })}
       {markers.length>0 && !confirmPoints && <View style={s.map}>

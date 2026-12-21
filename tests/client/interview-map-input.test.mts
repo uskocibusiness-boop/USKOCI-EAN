@@ -8,18 +8,22 @@ import * as geo from '../../src/interview/geo.ts'
 import * as points from '../../src/interview/point-flow.ts'
 import * as suggestions from '../../src/interview/map-suggestions.ts'
 import * as routes from '../../src/interview/route-memory.ts'
+import * as summaryModule from '../../src/interview/draft-summary.ts'
+import * as models from '../../src/interview/models.ts'
+import type { Confirmed, Draft } from '../../src/interview/models.ts'
 import {createEntries} from '../../src/interview/entries.ts'
 import {fault} from '../../src/interview/submit.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:boolean;value?:string;selectable?:boolean
+  label?:string;accessibilityLabel?:string;trailing?:React.ReactElement
   children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
   onPick?(point:{latitude:number;longitude:number}):void}
 const noop=()=>null
 const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
 
-test('a manual inline map stays interactive with a pending caption or photos and commits only the completed route',async()=>{
+test('inline maps preserve pending input and only offer a saved route for review',async t=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true,
@@ -49,6 +53,7 @@ test('a manual inline map stays interactive with a pending caption or photos and
       facts:{services:[{id:'test',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad']},
       turns:[{requestId:'turn',state:'DONE',text:'Novi Sad',reply:'Odredite mesta.'}]},
     send:()=>{throw Error('unexpected send')},mutate:(...args:unknown[])=>writes.push(args),
+    dismiss:()=>{session.issue=undefined},
   }
   const anim={duration:()=>anim,easing:()=>anim}
   const modules:Record<string,unknown>={
@@ -56,11 +61,11 @@ test('a manual inline map stays interactive with a pending caption or photos and
     'react-native':{View:Screen,ScrollView:Screen,TextInput:Control,Keyboard:{dismiss:noop},
       StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>({width:360,height:720})},
     'expo-router':{useIsFocused:()=>true,useFocusEffect:noop},
-    'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
+    'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,FadeInDown:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
     '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
-    '@/ui/page':{Screen,Sheet:Screen,Header:noop},'@/ui/controls':{IconButton:Control,Button:Control,
-      LinkButton:Control,Touch:Control,Row:noop,T:Control,
+    '@/ui/page':{Screen,Sheet:Screen,Header:noop,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,
+      LinkButton:Control,Touch:Control,Row:Control,T:Control,
       Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:noop},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
     '@/privacy/ai':{useAiChoice:()=>({ready:true})},'@/jobs/problem':{issue:noop},
@@ -68,10 +73,17 @@ test('a manual inline map stays interactive with a pending caption or photos and
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
     './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop},
     './geo-lookup':{useCenters:noop,useTownView:noop,usePinLabel:()=>({resolve:noop,stop:noop})},
-    './draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
-    './photos':{AddPhotos:noop,ChatPhotosComposer:noop,useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds})},
+    './draft-summary':summaryModule,'./models':models,'./recovery':{interruptedEdit:noop},
+    './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
+      useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
+    '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop},
+    '@/jobs/card':{PriceLine:noop},'@/jobs/format':require('../../src/jobs/format.ts'),
+    '@/jobs/stops':require('../../src/jobs/stops.ts'),'@/places':require('../../src/places/index.ts'),
+    '@/region':require('../../src/region/index.ts'),'@/i18n/quantities':require('../../src/i18n/quantities.ts'),
+    './point-editor':{PointEditor:({onSave,previous}:{onSave:(pin:Confirmed)=>void;previous:Confirmed})=>
+      h(Control,{testID:'pick-in-review',onPress:()=>onSave({...previous,longitude:19.87})})},
   }
-  for(const file of ['use-route-memory.ts','conversation-map.tsx','inline-point.tsx','chat.tsx']){
+  for(const file of ['use-route-memory.ts','conversation-map.tsx','inline-point.tsx','draft-card.tsx','review.tsx','chat.tsx']){
     const code=ts.transpileModule(readFileSync(new URL('../../src/interview/'+file,import.meta.url),'utf8'),{
       fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
     }).outputText
@@ -116,6 +128,57 @@ test('a manual inline map stays interactive with a pending caption or photos and
     assert.equal(find('stale-map-input').children,session.text)
     assert.equal(find('stale-map-input').selectable,true)
     assert.ok(!widgets.has('interview-send') && !widgets.has('interview-input'))
+
+    await t.test('a rejected move keeps the map, cancel restores the saved stop, and a newer revision wins',async()=>{
+      const prior:Confirmed={placeId:'gn:3194360',latitude:45.26,longitude:19.83,confirmed:true,privateLabel:'Prvo mesto'}
+      const draft:Draft={id:'moved',market:'RS',role:'NEED',stage:'READY',version:3,points:[prior],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,missing:[],
+        facts:{title:'Ilustracije',description:'Tri ilustracije',schedule:{kind:'FLEXIBLE'},people:1,priceMode:'OFFERS',
+          services:[{id:'drawing',label:'Ilustracija',modes:['ON_SITE']}],locations:['Novi Sad']},
+        turns:[{requestId:'first',state:'DONE',text:'Novi Sad',reply:'Potvrdite mesto.',at:'',placesChanged:true}]}
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:'moved'})))
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      writes.length=0
+      await show()
+      assert.ok(widgets.has('review-draft'))
+      for(const code of ['INVALID_LOCATION','INTERVIEW_STORAGE']){
+        await press('inline-point-0')
+        await actOn(()=>find('map-inline').onPick!({latitude:45.26,longitude:19.85}))
+        await press('confirm-inline-pin')
+        session.issue={code}
+        await show()
+        assert.ok(widgets.has('map-inline') && !widgets.has('review-draft'))
+        await press('inline-collapse')
+        assert.ok(widgets.has('review-draft'))
+        assert.match(find('inline-point-0').accessibilityLabel!,/Prvo mesto/)
+        assert.equal(session.issue,undefined)
+      }
+      assert.equal(writes.length,2)
+      const turn={...draft.turns[0]!,requestId:'second',text:'Drugo mesto u istom gradu.'}
+      Object.assign(session,{sentId:turn.requestId,draft:{...draft,version:4,points:[],pointHints:[null],
+        facts:{...draft.facts,locationChange:{turnId:turn.requestId,stops:[1]}},turns:[...draft.turns,turn]}})
+      await show()
+      assert.ok(find('confirm-inline-pin').disabled && !widgets.has('review-draft'))
+      await actOn(()=>find('map-inline').onPick!({latitude:45.26,longitude:19.86}))
+      await press('confirm-inline-pin')
+      assert.ok(!widgets.has('review-draft'))
+      const saved={...draft,version:5,turns:[...draft.turns,turn],
+        points:[{...prior,privateLabel:'Drugo mesto',longitude:19.86}]}
+      Object.assign(session,{draft:saved})
+      await show()
+      await press('review-draft')
+      assert.equal(find('stop-0').label,'Drugo mesto')
+      await press('stop-0')
+      await press('pick-in-review')
+      assert.equal(find('accept-draft').label,'Potvrdite mesto')
+      assert.equal(find('stop-0').trailing?.type,Control)
+      Object.assign(session,{draft:{...saved,version:6,points:[{...prior,privateLabel:'Treće mesto',longitude:19.88}]}})
+      await show()
+      assert.equal(find('stop-0').label,'Treće mesto')
+      assert.equal(find('stop-0').trailing?.type,noop)
+      assert.equal(find('accept-draft').label,'Objavi zadatak')
+      assert.deepEqual(writes.map(w=>w[0]),Array(4).fill('drafts.points'))
+    })
   } finally {
     await actOn(()=>root.unmount())
     for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','requestAnimationFrame','cancelAnimationFrame'])
