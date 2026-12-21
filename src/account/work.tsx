@@ -9,12 +9,14 @@ import { useCommand, useRead } from '@/data/requests'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { issue } from '@/jobs/problem'
+import { marketName } from '@/region'
 import { Art } from '@/ui/art'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import type { WorkerDraft, WorkProfile } from './models.ts'
+import { serviceHandoff } from './logic.ts'
 import { back, Group, Portrait, Retry, Section, useVisit } from './shared.tsx'
 import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces, type WorkPlace } from './worker.ts'
 import { CapacityBadge, CapacityDeclaration, CapacityHelp, capacityConfirmed } from './service-capacity'
@@ -30,9 +32,10 @@ function openWorker(id?: string) {
 type Service = WorkProfile['services'][number]
 
 function Services({ items, prominent = false }: { items: Service[]; prominent?: boolean }) {
-  const t = useT()
+  const { t, language } = useLocale()
   return items.map((service, i) => {
     const { modes } = service
+    const handoff = serviceHandoff(service)
     const where = modes.includes('REMOTE') && modes.includes('ON_SITE') ? t('Na lokaciji i na daljinu')
       : modes.includes('REMOTE') ? t('Na daljinu') : t('Na lokaciji')
     return <View key={service.id + '-' + i}>
@@ -46,6 +49,9 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
         <View style={s.copy}>
           <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
           <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity}/></View>
+          {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
+          {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
+            .map(country => marketName(country, language)).join(', ')}</T>}
         </View>
       </View>
     </View>

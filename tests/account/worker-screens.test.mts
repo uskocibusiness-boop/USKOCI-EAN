@@ -5,6 +5,9 @@ import test from 'node:test'
 import React from 'react'
 import ts from 'typescript'
 import * as worker from '../../src/account/worker.ts'
+import * as logic from '../../src/account/logic.ts'
+import * as region from '../../src/region/index.ts'
+import { work as labels } from '../../src/i18n/strings/work.ts'
 
 const require=createRequire(import.meta.url)
 const {renderToStaticMarkup}=require('react-dom/server')
@@ -23,7 +26,7 @@ const compiled=['work','profile'].map(name=>ts.transpileModule(
 type Control={testID?:string;label?:string;detail?:string;disabled?:boolean;onPress?:()=>void;
   end?:React.ReactNode;children?:React.ReactNode}
 // Keep the real screens and handlers. Native controls only record their props.
-function screen(which:'work'|'person',primary:object,drafts:object) {
+function screen(which:'work'|'person'|'public',primary:object,drafts:object,language:'sr-Latn'|'sr-Cyrl'='sr-Latn',viewer=owner) {
   const buttons=new Map<string,Control>(),requests:string[]=[],routes:string[]=[]
   const noop=()=>null, box=(p:Control)=>p.children
   const control=(p:Control)=>{
@@ -34,20 +37,20 @@ function screen(which:'work'|'person',primary:object,drafts:object) {
   const read=(op:string)=>({isFetching:false,isPending:false,isError:false,
     ...(op==='drafts.list'?drafts:primary),refetch:()=>requests.push(op)})
   const go=(route:string)=>routes.push(route)
-  const t=(s:string)=>s
+  const t=(s:string)=>language==='sr-Cyrl' ? labels[s as keyof typeof labels]?.[language] ?? s : s
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:box,ActivityIndicator:noop,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>({width:360,fontScale:1})},
-    'expo-router':{router:{navigate:go,push:go},useIsFocused:()=>true},
-    '@tanstack/react-query':{useQueryClient:noop},'@/auth/account':{useAccount:()=>({account:{userId:owner,profile:{},preferences:{}}})},
+    'expo-router':{router:{navigate:go,push:go},useIsFocused:()=>true,useLocalSearchParams:()=>({id:owner})},
+    '@tanstack/react-query':{useQueryClient:noop},'@/auth/account':{useAccount:()=>({account:{userId:viewer,profile:{},preferences:{}}})},
     '@/data/requests':{useRead:read,useCommand:()=>({pending:false,clear:noop})},'@/data/rpc':{Failure:class extends Error{}},
-    '@/data/errors':{explain:noop},'@/jobs/problem':{issue:noop},'@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},
+    '@/data/errors':{explain:noop},'@/jobs/problem':{issue:noop},'@/i18n':{useT:()=>t,useLocale:()=>({t,language})},
     '@/ui/theme':{color:{}},'@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/art':{Art:noop},
     '@/ui/controls':{Row:control,Touch:control,IconButton:control,Button:control,T:box,LinkButton:control,Notice:noop},
     '@/ui/page':{Empty:()=> 'create',Rule:noop,Screen:(p:Control)=>React.createElement(React.Fragment,null,p.end,p.children),Sheet:noop},
     '@/ui/loading':{ListLoading:()=> 'pending',Reveal:box},
-    './worker.ts':worker,'./service-capacity':{CapacityHelp:noop},
-    './shared.tsx':{Group:box,Section:box,Portrait:noop,
+    './worker.ts':worker,'./service-capacity':{CapacityHelp:noop,CapacityBadge:noop},'./logic.ts':logic,'@/region':region,
+    './shared.tsx':{Group:box,Section:box,Portrait:noop,useContactChange:()=>({pending:false}),
       Retry:({reload}:{reload:()=>void})=>control({testID:'retry',onPress:reload,children:'retry'}),useVisit:noop},
   }
   function load(i:number) {
@@ -57,7 +60,7 @@ function screen(which:'work'|'person',primary:object,drafts:object) {
   }
   const first=load(0)
   mocks['./work.tsx']=first
-  const view=which==='work'?first.WorkScreen:load(1).ProfileScreen
+  const view=which==='work'?first.WorkScreen:which==='public'?load(1).PersonScreen:load(1).ProfileScreen
   const text=renderToStaticMarkup(React.createElement(view!))
   const press=(id:string)=>{
     const p=buttons.get(id)
@@ -66,6 +69,34 @@ function screen(which:'work'|'person',primary:object,drafts:object) {
   }
   return {buttons,press,requests,routes,text}
 }
+
+test('sopstveni i javni profil prikazuju samo ugovorenu predaju uz odgovarajuću uslugu',()=>{
+  const localExchange={city:'Novi Sad',countryCode:'RS',note:'Skriveno'}
+  const service={id:'a',label:'Servis bicikala',modes:['REMOTE'],capacity:'PRIVATE'}
+  const active={...work,services:[
+    {...service,handoff:{required:true,localExchange}},
+    {...service,id:'b',label:'Popravka torbi',handoff:{required:true,shippingCountries:['RS']}},
+  ]}
+  const personData={person:{...person,name:'Ana'},ratings:[],work:active}
+  for (const page of [
+    screen('work',{data:active},{data:[]}),
+    screen('public',{data:personData},{data:[]}),
+    screen('public',{data:personData},{data:[]},'sr-Latn',empty.id),
+  ]) {
+    assert.match(page.text,/Servis bicikala.*Lična predaja · Novi Sad.*Popravka torbi.*Slanje predmeta · Srbija/)
+    assert.doesNotMatch(page.text,/Skriveno/)
+    assert.equal(page.text.match(/Lična predaja|Slanje predmeta/g)?.length,2)
+    assert.deepEqual(page.requests,[])
+  }
+  const both={...work,services:[{...service,handoff:{required:true,localExchange,shippingCountries:['RS']}}]}
+  const cyr=screen('public',{data:{...personData,work:both}},{data:[]},'sr-Cyrl',empty.id)
+  assert.match(cyr.text,/Лична предаја · Novi Sad.*Слање предмета · Србија/)
+  const paused={...personData,work:{...active,active:false}}
+  for (const primary of [{data:paused},{...failed,data:personData}]) {
+    const screenText=screen('public',primary,{data:[]},'sr-Latn',empty.id).text
+    assert.doesNotMatch(screenText,/Servis bicikala|Predaja|Lična predaja|Slanje predmeta|Novi Sad|Srbija/)
+  }
+})
 
 test('spor ili neuspešan spisak nacrta ne zaklanja profil i ponavlja se samo taj upit',()=>{
   for(const extra of [loading,failed,{...failed,data:[ready]}]){

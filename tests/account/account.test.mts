@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { accountId, clockText, displayName, samePreferences, validPreferences, visibleWork } from '../../src/account/logic.ts'
+import { accountId, clockText, displayName, samePreferences, serviceHandoff, validPreferences, visibleWork } from '../../src/account/logic.ts'
 import { earningPage } from '../../src/account/ledger.ts'
 import type { Earning, Earnings, WorkProfile } from '../../src/account/models.ts'
 
@@ -40,6 +40,33 @@ test('the public work preview cannot leak locations, hidden service filters or a
   })
   assert.equal(visibleWork({ ...worker, active: false }), null)
   assert.equal(visibleWork(null), null)
+})
+
+test('the work preview exposes only the specified city and shipping markets of a remote offer', () => {
+  const handoff = {
+    required: true,
+    localExchange: { countryCode: 'RS', city: ' Novi Sad ', street: 'Private', point: [1,2] },
+    shippingCountries: ['RS', 'RS', 'Private'],
+    note: 'Private',
+  }
+  const service: WorkProfile['services'][number] = {
+    id: id(2), modes: ['ON_SITE','REMOTE'], label: 'Servis bicikala', capacity: 'PRIVATE', handoff,
+  }
+  const work: WorkProfile = {
+    userId: id(1), active: true, version: 1, bio: null, radiusKm: null, areas: [], services: [service],
+  }
+  const publicValue = { required: true, localExchange: { countryCode: 'RS', city: 'Novi Sad' }, shippingCountries: ['RS'] }
+  const visible = visibleWork(work)
+  assert.deepEqual(visible?.services[0]?.handoff, publicValue)
+  assert.deepEqual(serviceHandoff(service), publicValue)
+  assert.equal(visibleWork({ ...work, active: false }), null)
+  assert.equal(serviceHandoff({ ...service, modes: ['ON_SITE'] }), undefined)
+  assert.equal(serviceHandoff({ ...service, handoff: { ...handoff, required: false } }), undefined)
+  for (const city of ['Mesto 123','lokacija/ulaz','test@example.invalid','Lokalitet\nNapomena','']) {
+    assert.deepEqual(serviceHandoff({ ...service, handoff: { ...handoff, localExchange: { countryCode:'RS', city } } }),
+      { required:true, shippingCountries:['RS'] })
+  }
+  assert.equal(serviceHandoff({ ...service, handoff: { required:true, shippingCountries:['XX'] } }), undefined)
 })
 
 test('quiet times are complete distinct wall times, including intervals across midnight', () => {

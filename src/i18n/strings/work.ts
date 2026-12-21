@@ -18,6 +18,14 @@ export const work = {
     'sr-Cyrl': 'На локацији', bs: 'Na lokaciji', hr: 'Na lokaciji', sl: 'Na lokaciji', mk: 'На локација',
     sq: 'Në vend', en: 'On site',
   },
+  'Lična predaja': {
+    'sr-Cyrl': 'Лична предаја', bs: 'Lična predaja', hr: 'Osobna predaja', sl: 'Osebna predaja',
+    mk: 'Лично предавање', sq: 'Dorëzim personalisht', en: 'In-person handoff',
+  },
+  'Slanje predmeta': {
+    'sr-Cyrl': 'Слање предмета', bs: 'Slanje predmeta', hr: 'Slanje predmeta', sl: 'Pošiljanje predmeta',
+    mk: 'Испраќање на предметот', sq: 'Dërgimi i sendit', en: 'Shipping',
+  },
   'Privatno lice': {
     'sr-Cyrl': 'Приватно лице', bs: 'Fizičko lice', hr: 'Fizička osoba', sl: 'Fizična oseba',
     mk: 'Физичко лице', sq: 'Individ', en: 'Individual',

@@ -1,5 +1,6 @@
 import type { WorkTerritory } from '../places/territories.ts'
 import type { CurrencyCode, Language, MarketCode } from '../region/index.ts'
+import type { ServicePlan } from '../../supabase/functions/_shared/interview/types.ts'
 
 export type Person = {
   id: string
@@ -20,6 +21,7 @@ export type WorkProfile = {
     label: string
     modes: ('ON_SITE' | 'REMOTE')[]
     capacity: 'BUSINESS' | 'PRIVATE'
+    handoff?: ServicePlan['handoff']
   }[]
   territoryIds?: string[]
   territories?: WorkTerritory[]
