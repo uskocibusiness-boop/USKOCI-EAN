@@ -82,6 +82,25 @@ test('a district and city are one location while two real stops can share a town
   }
 })
 
+test('a search plan includes a separate continuation selected by Gemini in the same generation',async()=>{
+  const question='Koliko veliki je prostor za rad?'
+  const answer=await runInterview(input,async req=>{
+    const schema=req.generationConfig.responseJsonSchema as any
+    assert.ok(schema.required.includes('map'))
+    assert.deepEqual(schema.properties.map.anyOf[1].required,['lookup','afterMap'])
+    const steps=schema.properties.map.anyOf[1].properties.afterMap.anyOf
+    assert.deepEqual(steps.map((s:any)=>s.required),[['step'],['step','question']])
+    return envelope({intent:'REQUEST',status:'ASK',reply:normal,missing:['address','details'],
+      services:task.services,places:[{city:'Novi Sad'}],map:{lookup:[stop],afterMap:{step:'ASK',question}}})
+  },undefined,async()=>unique)
+  assert.equal(answer.reply,stop.ifOnMap)
+  assert.equal(answer.facts.afterMap?.reply,question)
+  assert.equal(answer.facts.mapRequest?.suggestions?.length,1)
+  const plain=await runInterview(input,async()=>envelope({status:'ASK',intent:'TALK',reply:'Dobar dan!',map:null}))
+  assert.equal(plain.facts.afterMap,undefined)
+  assert.equal(plain.reply,'Dobar dan!')
+})
+
 test('a confirmation never takes the place of a missing, ambiguous or unavailable stop',async()=>{
   for (const outcome of ['missing','several','unavailable'] as const) {
     const second={...stop,stop:2,phrase:'Drugi trg',ifSeveral:'Da li je to Drugi trg?'}
@@ -279,8 +298,10 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
   const second=await runInterview({...input,locationAllowed:false,text:'Promenio bih adresu u istom gradu.',
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
-    assert.ok(schema.required.includes('afterMap') && schema.required.includes('missing'))
-    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',afterMap:{step:'ASK',question:ask}})
+    assert.ok(schema.required.includes('map') && schema.required.includes('missing'))
+    assert.deepEqual(schema.properties.map.anyOf[1].required,['afterMap'])
+    assert.ok(!schema.properties.map.anyOf[1].properties.lookup)
+    return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',map:{afterMap:{step:'ASK',question:ask}}})
   })
   assert.deepEqual(second.facts.afterMap,{turnId:'next',reply:ask})
   const context=contextOf(modelRequest({...input,facts:second.facts,confirmedPlaces:1}).request)

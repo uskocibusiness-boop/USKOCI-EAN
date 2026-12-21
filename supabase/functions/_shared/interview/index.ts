@@ -6,7 +6,7 @@ import { indexCatalog } from './catalog.ts'
 import { resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
 import { decodeTurn } from './response.ts'
-import { storedService } from './services.ts'
+import { fields, storedService } from './services.ts'
 import { isPlain } from './text.ts'
 import type { GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -21,6 +21,16 @@ function metering(raw: unknown): Usage {
   if (cached === undefined) return usage
   if (!count(cached) || cached > usage.promptTokenCount) throw Error('INVALID_USAGE')
   return {...usage,cachedContentTokenCount:cached}
+}
+
+// A map and the next conversational step are one decision from Gemini.
+// Unpack it here so the draft and the client keep the same wire format.
+function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
+  if (input.role!=='NEED' || !('map' in payload)) return payload
+  const {map,...turn}=payload
+  if (map===null) return turn
+  fields(map,input.locationAllowed?['lookup','afterMap']:['afterMap'])
+  return {...turn,...map}
 }
 
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
@@ -46,7 +56,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   // Bill the actual usage even if the provider refused to answer or the
   // structured result cannot safely be committed to this draft.
   account?.(usage)
-  const payload = responsePayload(raw)
+  const payload = unpackMap(input,responsePayload(raw))
   // A provider safety stop is an interface state, never a replacement assistant message.
   if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
   const result = decodeTurn(index,input,facts,payload,usage)

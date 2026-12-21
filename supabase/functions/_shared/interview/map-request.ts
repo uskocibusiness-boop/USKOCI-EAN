@@ -9,7 +9,7 @@ const normalize = (s:string, source=false) => wordHyphens(s.normalize('NFC'))
 const authorized = (value:string) => normalize(scrubInterviewText(value, {role:'NEED',locationAllowed:true}).text,true)
 const houseNumber=/^\d{1,5}\p{L}?(?:[/-]\d{1,4})?$/u
 const joined=/[\p{L}\p{M}\p{N}_/‐‑-]/u
-const numericTail=/^ ?(?:[.,:/+‐‑‒–—−-] ?)?\p{N}/u
+const numericTail=/^ ?(?:[.,:/⁄∕／·+‐‑‒–—−-] ?)?\p{N}/u
 
 /** A verified proposal still needs the user's confirmation at every stop. */
 export function proposedMap(facts: InterviewFacts, now: string): boolean {
@@ -54,11 +54,11 @@ function sameName(name:string, word:string) {
 // Apply the same boundaries to literal and declined names and saved offsets.
 function cutNumber(source:string,start:number,end:number) {
   const text=source.slice(start,end)
-  if (/^\p{N}/u.test(text) && /\p{N} ?(?:[.,:/+‐‑‒–—−-] ?)?$/u.test(source.slice(0,start))) return true
+  if (/^\p{N}/u.test(text) && /\p{N} ?(?:[.,:/⁄∕／·+‐‑‒–—−-] ?)?$/u.test(source.slice(0,start))) return true
   const rest=source.slice(end)
   if (/^ \p{N}/u.test(rest)) return true
   return /\p{N}\p{L}?$/u.test(text) &&
-    (numericTail.test(rest) || /^ ?[/‐‑‒–—−-] ?\p{L}|^ \p{L}(?:$|[.,;!?])/u.test(rest))
+    (numericTail.test(rest) || /^ ?[/⁄∕／‐‑‒–—−-] ?\p{L}|^ \p{L}(?:$|[.,;!?])/u.test(rest))
 }
 
 // Only words may change endings or script. An optional final house number
@@ -127,6 +127,7 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
     || !Array.isArray(hints) || !hints.length || hints.length > (facts.locations?.length || 1)) return
   const current = authorized(input.text)
   const pending = pendingStreet(input)
+  const localityKey = (s:string) => input.market==='RS' ? cyrillic(normalize(s)) : normalize(s)
   const queries = (facts.locations ?? []).map(():string|null => null)
   for (const hint of hints) {
     if (!hint || !Number.isInteger(hint.stop) || typeof hint.phrase !== 'string') continue
@@ -158,9 +159,9 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       if ((stop !== 'missing' && stop !== 'several') || !locality || !prior?.endsWith(', '+locality)) continue
       const original = prior.slice(0,-locality.length-2)
       if (!houseNumber.test(phrase) && (phrase.length < 3 || !/\p{L}/u.test(phrase))) continue
-      street = normalize(city)===normalize(phrase) ? original : original + ' ' + phrase
+      street = localityKey(city)===localityKey(phrase) ? original : original + ' ' + phrase
     }
-    if (street.length < 3 || !/\p{L}/u.test(street) || normalize(city) === normalize(street)) continue
+    if (street.length < 3 || !/\p{L}/u.test(street) || localityKey(city)===localityKey(street)) continue
     const query = street + ', ' + city
     if (query.length <= 200 && !queries[i]) queries[i] = query
   }

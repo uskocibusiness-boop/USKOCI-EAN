@@ -36,6 +36,7 @@ test('a model may change Serbian case and script, preserving every character of 
 
 test('a numeric fragment, skipped token, altered letter or contact cannot authorize a lookup',()=>{
   for (const number of ['1759','7590','759a','759а','759/2','759 / 2','759-761','759 – 761',
+    '759⁄2','759 ∕ 2','759／2','759·2',
     '759.25','759:30','759,50','759 22','759 + 9','759A/3','759_A','759 A.','758']) {
     for (const noun of ['Trg','Trga']) {
       assert.equal(find(noun+' Kapljica '+number,'Trg Kapljica 759'),undefined,number)
@@ -55,9 +56,24 @@ test('a numeric fragment, skipped token, altered letter or contact cannot author
     ['Код Челичног моста','Celicni most'],
     ['Ђорђев музеј','Djordjev muzej'],
     ['Нови Сад','Novi Sad'],
+    ['Novi Sad','Нови Сад'],
     ['Kod Trga Kapljica 060 000 0000','Trg Kapljica 060'],
     ['Kod Trga Kapljica 759@example.invalid','Trg Kapljica 759'],
   ] as const) assert.equal(find(text,name),undefined,text)
+})
+
+test('an extension cannot use part of a fraction or repeat the city in another script',()=>{
+  const prior=facts()
+  prior.mapRequest={turnId:'old',queries:['Primer ulica, '+city],suggestions:['missing']}
+  const extend=(text:string,phrase:string)=>newMapRequest({...input,text,facts:prior},facts(),
+    [{stop:1,phrase,extend:true}])?.queries[0]
+  for (const separator of ['⁄','∕','／','·']) {
+    assert.equal(extend('17'+separator+'2','17'),undefined)
+    assert.equal(extend('2 '+separator+' 17','17'),undefined)
+  }
+  assert.equal(extend('Нови Сад','Нови Сад'),'Primer ulica, '+city)
+  assert.equal(extend('Novi Sad','Novi Sad'),'Primer ulica, '+city)
+  assert.equal(extend('Нови Град','Нови Град'),'Primer ulica Нови Град, '+city)
 })
 
 test('a city supplied later continues the original private span, even across Serbian digraphs',()=>{
