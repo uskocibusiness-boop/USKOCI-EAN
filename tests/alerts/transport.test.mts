@@ -201,6 +201,32 @@ test('off by default, rejects wrong secret, local endpoint and missing setup bef
   assert.equal(calls,0)
 })
 
+test('only empty scheduler calls can start a shared send and receipt pass',async()=>{
+  const actions:string[]=[]
+  const network:typeof fetch=async(_url,init)=>{
+    actions.push(JSON.parse(String(init?.body)).action)
+    return Response.json([])
+  }
+  const invoke=(req:Request)=>worker(req,{ ...config,network })
+  const {url,headers}=request()
+  for (const body of [
+    '[]','null','{}\n','{"limit":1}',JSON.stringify({eventId:send.eventId}),
+    '{"action":"single_target"}','{"action":"single_target_receipt"}',
+    new Uint8Array([255]),
+  ]) {
+    assert.equal((await invoke(new Request(url,{method:'POST',headers,body}))).status,400)
+  }
+  assert.equal((await invoke(new Request(url+'?id=one',{method:'POST',headers}))).status,400)
+  const unauthorized=new Request(request('wrong'),{body:'{"id":"one"}'})
+  assert.equal((await invoke(unauthorized)).status,403)
+  assert.equal(unauthorized.bodyUsed,false)
+  assert.deepEqual(actions,[])
+  for (const body of [undefined,'','{}']) {
+    assert.equal((await invoke(new Request(url,{method:'POST',headers,body}))).status,200)
+    assert.deepEqual(actions.splice(0).sort(),['receipt_batch','send_batch'])
+  }
+})
+
 test('a lost finish retries only the identical lease list, stale acknowledgements are not counted',async()=>{
   const jobs=[message(1),message(2)]
   const attempts:unknown[]=[]

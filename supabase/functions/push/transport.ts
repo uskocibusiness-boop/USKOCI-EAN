@@ -1,3 +1,4 @@
+import { rawBody } from '../_shared/body.ts'
 import { authorized } from '../_shared/job.ts'
 import { alertCopy, type AlertSummary, type Preview } from '../_shared/alert-copy.ts'
 import { bounded } from '../_shared/deadline.ts'
@@ -162,12 +163,25 @@ export type WorkerConfig = {
   budgetMs?: number
 }
 
+// This job drains shared queues. A caller asking for a particular device
+// or receipt must never accidentally start a global pass.
+async function emptyJob(request: Request) {
+  if (new URL(request.url).search) return false
+  try {
+    const data = await rawBody(request, 2, 1000)
+    return data === '' || data === '{}'
+  } catch {
+    return false
+  }
+}
+
 export async function worker(request: Request, config: WorkerConfig) {
   if (request.method !== 'POST') return new Response(null,{ status: 405 })
   if (!config.enabled) return new Response(null,{ status: 404 })
   if (!await authorized(request.headers.get('x-uskoci-job') ?? '',config.secret)) {
     return new Response(null,{ status: 403 })
   }
+  if (!await emptyJob(request)) return new Response(null,{ status: 400 })
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.base) || !config.service || !config.access) {
     return new Response(null,{ status: 503 })
   }
