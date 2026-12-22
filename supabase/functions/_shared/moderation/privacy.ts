@@ -52,7 +52,15 @@ function phoneLike(raw: string): boolean {
 }
 
 const contactIntent = /\b(?:posalji(?:te)?|daj(?:te)?|ostavi(?:te)?|napisi(?:te)?|podeli(?:te)?|poslji|prati|isprati|send|give|share|leave|dergo)\b.{0,30}\b(?:broj(?! (?:potrebnih |ukupnih |slobodnih )?(?:kutija|ljudi|osoba|radnika|spratova|stvari|paketa|komada|sati|stranica))|telefon\w*|mobitel\w*|kontakt\w*|mejl\w*|email\w*|e mail|poruku na|number(?! of )|contact|phone|numer\w*)\b/
-const offPlatform = /\b(?:pozovi(?:te)? me|nazovi(?:te)? me|zovi(?:te)? me|zovite na|pisite mi na|javi(?:te)? (?:mi )?se na|van aplikacije|mimo aplikacije|bez aplikacije|mimo platforme|van platforme|direktno na broj|kontaktiraj\w* me|poklici me|poklicite me|javi mi se privatno|javi se vo inbox|javi mi se na|na broj telefona|moj broj|moj kontakt|telefon(?:om|ski) se|javi(?:te)?(?: mi)? telefonom|dobiti na telefonu|telefonski broj|broj mobitela|broj telefona|phone number|contact number|whats ?app\w*|v(?:ai|aj|i)ber\w*|telegram\w*|watsapp\w*|vatsap\w*|wa me|t me|telegram me|dm me|call me|text me|contact me|off platform|outside (?:this |the )?app|numer telefoni|me telefono|celulari)\b/
+// Naming a contact method in a privacy explanation does not reveal a
+// contact. Never make this distinction for posts, profiles or user input.
+const phoneTopic = /\b(?:telefonski broj|broj mobitela|broj telefona|phone number|contact number)\b/
+const privacyNotice = /\b(?:ne (?:objav\w*|prikaz\w*|dodaj\w*|del\w*|mogu|mozemo|moze|sme\w*)|nije dozvoljen\w*|ostaj\w* privat\w*|not (?:shown|published|displayed|allowed))\b/
+function onlyPrivacyNotices(raw: string) {
+  const parts = raw.split(/[.!?;\n]+/).map(key).filter(part => phoneTopic.test(part))
+  return parts.length > 0 && parts.every(part => privacyNotice.test(part))
+}
+const offPlatform = /\b(?:pozovi(?:te)? me|nazovi(?:te)? me|zovi(?:te)? me|zovite na|pisite mi na|javi(?:te)? (?:mi )?se na|van aplikacije|mimo aplikacije|bez aplikacije|mimo platforme|van platforme|direktno na broj|kontaktiraj\w* me|poklici me|poklicite me|javi mi se privatno|javi se vo inbox|javi mi se na|na broj telefona|moj broj|moj kontakt|telefon(?:om|ski) se|javi(?:te)?(?: mi)? telefonom|dobiti na telefonu|whats ?app\w*|v(?:ai|aj|i)ber\w*|telegram\w*|watsapp\w*|vatsap\w*|wa me|t me|telegram me|dm me|call me|text me|contact me|off platform|outside (?:this |the )?app|numer telefoni|me telefono|celulari)\b/
 // A platform name can describe the intended use of the work. Look for
 // direct requests or an adjacent handle, not unrelated words or punctuation.
 const social = String.raw`\b(?:instagram|facebook|fejsbuk|insta|linkedin|snapchat|signal|skype|ig|fb)`
@@ -71,11 +79,12 @@ const moneyData = /\b(?:iban|swift kod|jmbg|oib|emso|maticni broj|pasos broj|bro
 
 // Closed categories only. A rejected draft may report the rule, never
 // the matching substring, a user identifier or the generated description.
-export function contactSignal(value: string) {
+export function contactSignal(value: string, context:'public'|'assistant'='public') {
   const raw = normalized(value)
   const t = key(raw)
   if (link.test(raw) || disguised.test(raw) || disguised.test(t)) return 'LINK'
   if (phoneLike(raw)) return 'NUMBER'
+  if (phoneTopic.test(t) && (context!=='assistant' || !onlyPrivacyNotices(raw))) return 'REQUEST'
   // An omission is not a request for a phone number. Only remove it from
   // this intent check. The actual numbers, links and labels are checked intact.
   if (offPlatform.test(t) || contactIntent.test(t.replace(/\bbez (?:mobilnog )?telefona\b/g,' '))) return 'REQUEST'
@@ -114,7 +123,7 @@ const measuredLabel = new RegExp(String.raw`\b(?:${technicalLabel}|broj spratova
 const distances = /\b(?:oko|od|(?:duz|sir|vis|dub|deblj)ine)\s+\d{1,5}(?:\s+do\s+[0-9]{1,4})?\s*(?:[ckm]?m|(?:centi|kilo)?met(?:ar|ra|ara)|sat[ai]?|h|dan[ae]?)\b/g
 
 const privateAccess = /\b(?:sifr\w*|lozink\w*|kod za (?:ulaz\w*|interfon\w*|vrat\w*|lift\w*)|broj (?:ulaza|stana)|koji (?:je )?ulaz|ime na (?:interfon\w*|vrat\w*)|entry code|door code)\b/
-const contactQuestion = /\b(?:koji (?:je )?(?:vas )?(?:kontakt|telefon|broj telefona)|(?:ostavite|navedite|posaljite) (?:mi )?(?:vas )?(?:kontakt|telefon|broj telefona))\b/
+const contactQuestion = /\b(?:koji (?:je )?(?:vas )?(?:kontakt|telefon|broj telefona)|(?:ostavite|navedite|posaljite) (?:mi )?(?:vas )?(?:kontakt|telefon|telefonski broj|broj telefona))\b/
 
 export function privacyReason(value: string, context: 'public' | 'assistant' = 'public'): PrivacyReason | undefined {
   const raw = normalized(value)
@@ -131,7 +140,7 @@ export function privacyReason(value: string, context: 'public' | 'assistant' = '
       addressLine.test(address.replace(distances,'mera').replace(stopCondition,'mesto')) ||
       addressEnglish.test(address) || unitCode.test(address)) return 'PRIVATE_ADDRESS'
   if (addressEnding.test(address) && addressEnding.test(address.replace(measuredLabel,'mera'))) return 'PRIVATE_ADDRESS'
-  if (hasContact(value)) return 'CONTACT'
+  if (contactSignal(value,context)) return 'CONTACT'
 }
 
 /** Never silently publish the cleaned version. This is for a safe preview or for

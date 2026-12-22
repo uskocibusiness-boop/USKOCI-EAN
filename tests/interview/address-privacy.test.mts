@@ -184,6 +184,27 @@ test('map wording cannot authorize door credentials, entrance details or off-pla
   }
 })
 
+test('Gemini may explain contact privacy without asking for or disclosing contact data', () => {
+  for (const text of [
+    'Broj telefona se radi privatnosti ne objavljuje. Možete razgovarati u Porukama.',
+    'Не могу да додам телефонски број у опис.',
+    'Your phone number is not shown in the listing.',
+  ]) {
+    assert.equal(privacyReason(text,'assistant'),undefined,text)
+    assert.equal(privacyReason(text,'public'),'CONTACT',text)
+  }
+  for (const text of [
+    'Pošaljite nam broj telefona.', 'Navedite Vaš telefonski broj.',
+    'Radi privatnosti navedite Vaš telefonski broj.', 'Ne objavljujemo kontakt. Broj telefona?',
+    'Broj telefona se ne objavljuje. Može li Vaš telefonski broj?',
+    'Broj telefona?', 'Mogu li dobiti Vaš broj telefona?', 'Koji je broj telefona?',
+    'Broj telefona ne ide u opis. Pozovite me.', 'Vaš broj telefona je 0601234567.',
+    'Ne možemo objaviti broj telefona. Pošaljite ga na primer@example.invalid.',
+    'Nećemo objaviti broj telefona. Ostavi kontakt.',
+    'Broj telefona je privatan, javite mi se na WhatsApp.',
+  ]) assert.equal(privacyReason(text,'assistant'),'CONTACT',text)
+})
+
 test('only a task turn with explicit location permission can include a private address', () => {
   for (const text of [address, task+', '+address, address+', Novi Sad',
     'Треба ми молер у Новом Саду, Улица Измишљена 123, сутра.', 'Kralja Petra 15', 'Izmišljena 123']) {

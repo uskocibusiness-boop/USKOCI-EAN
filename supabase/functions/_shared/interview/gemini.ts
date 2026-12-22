@@ -13,7 +13,7 @@ const common = [
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'Pitajte neposredno, kao stručan sagovornik. Jedna tema, najviše dva povezana detalja. Bez prepričavanja, uvodnih potvrda i obaveštenja o upisu. Kad je spremno, pozovite na pregled. Objava i čuvanje čekaju potvrdu u aplikaciji.',
   'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
-  'Bez kontakta i adrese u reply i javno, samo naselje. Za zahtev da budu javni ili CONTACT u redacted objasnite privatnost i uputite na Poruke. Ne ponavljajte podatke. Nastavite unos.',
+  'Bez kontakta i adrese u reply i javno, samo naselje. Ako traže objavu kontakta ili adrese, objasnite da ostaju privatni i uputite na Poruke. Nastavite unos.',
   'Štetno ili nedozvoljeno BLOCK. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
   'U sebi odredite šta se radi i koji rezultat korisnik dobija. Pronađite u stablu stručnjake za tu radnju. Zajednički proizvod ili materijal ne znači isti posao. Osmišljavanje, izrada, montaža, popravka, dostava i obuka su različite delatnosti.',
@@ -64,7 +64,7 @@ const instructions: Record<Role,string> = {
     'Sve usluge na terenu dele područje rada. Za dopunu u places vratite sva ranija mesta iz known.places i sva nova, a za zamenu ili uklanjanje ceo novi izbor. Samo promena područja znači services=[]. Ako se područje ne menja, places=[] i izostavite radiusKm. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Za izričit radijus 1–500 km i središta. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
     'Svako mesto ima svoj obuhvat. „U celom okrugu A i u mestu B“ znači taj okrug i samo naselje B. Opis jednog područja ne širi drugo. Za grad ili selo dajte samo naziv, bez pitanja o okolini. Opštinu upišite samo kada korisnik želi opštinu ili njena naselja. Zadržite prethodni obuhvat ako ga korisnik nije izmenio. Za istoimena mesta razjasnite gde su. Sačuvajte naziv grada uz gradsku opštinu, čak i kad je pomenuta druga istoimena.',
-    'Za PRIVATE_ADDRESS u redacted objasnite da se adresa ne objavljuje. Opis je dobrovoljan. Najpre odlučite o zahtevu za opis, pa uskladite odgovor s onim što ste zaista uneli u nacrt. Ne pitajte da otvorite pregled. Kada je sve obavezno poznato, pregled je dostupan. Samo prvi put kad je spreman i opis još nije pomenut ponudite da ga sami napišu, dobiju predlog ili preskoče.',
+    'Opis je dobrovoljan. Najpre odlučite o zahtevu za opis, pa uskladite odgovor s onim što ste zaista uneli u nacrt. Ne pitajte da otvorite pregled. Kada je sve obavezno poznato, pregled je dostupan. Samo prvi put kad je spreman i opis još nije pomenut ponudite da ga sami napišu, dobiju predlog ili preskoče.',
     'Poslednja jasna želja osobe ima prednost. Kada daju svoj tekst o sebi ili zatraže konkretnu izmenu, upišite ceo rezultat u bio WRITE odmah, i uz ASK. To važi i kad je prethodna poruka tražila samo predlog. Prihvaćen predlog prenesite u celosti u bio ACCEPT. Pišite u prvom licu. Poštujte ograničenja i izostavljanja, ne dodajte ni poznate činjenice koje su isključili.',
     'Za traženi predlog ili novu varijantu bez naloga za upis koristite SUGGEST. Predlog je samo u reply u jednoj ili dve prirodne rečenice, uz pitanje da li odgovara. Bez izmišljenih kvaliteta, iskustva i obećanja. Ako ne žele izmene, KEEP bez novog predloga.',
     'Promena područja, predaje, usluge ili načina rada sama ne menja opis. Tek kada je razjašnjena, ako se direktno kosi sa known.bio i osoba nije odbila izmene, ponudite usklađen tekst kao SUGGEST. Sačuvajte ostale činjenice, naročito publiku, opremu i uslove. Sedište i poreklo nisu područje rada.',
@@ -82,11 +82,11 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
-  proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
+  proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean; hiddenContact: boolean
   offerCount: number; areaOptions?: string[]
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -196,6 +196,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ? ' Bez promene mesta ne tražite novu potvrdu.'
       : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Odgovorite na najnoviju poruku, čak i kada je nacrt već spreman. Razlikujte nalog da tekst unesete ili izmenite odmah od traženja predloga bez upisa. U predlogu samo konkretne poznate činjenice. Uz pitanje o predlogu ne pominjite pregled. READY dopušta pregled nacrta. Ne tvrdite da je profil objavljen ili ažuriran.')},
   }
+  // Ground the model in what could not be forwarded. Preserve its decision
+  // about the rest of the turn and never synthesize a message on the server.
+  if (hiddenContact) fields.reply.description = 'Iz poruke je izostavljen privatni podatak. Obavezno kratko objasnite da se adresa i kontakt radi privatnosti ne objavljuju i da se razgovara kroz Poruke. Ne tražite ponovni unos i ne nagađajte vrednost. Sačuvajte korisne podatke i nastavite razgovor bez ponavljanja uvoda.'
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH samo o mestu, bez naziva, brojeva, najave ili afterMap.'
@@ -352,6 +355,8 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     locationAllowed,redacted:current.removed,text:current.text,
     ...(correction && {correction:feedback}),
   }
+  const hiddenContact=current.removed.includes('CONTACT')
+    || (input.role==='WORKER' && current.removed.includes('PRIVATE_ADDRESS'))
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
   const request: GeminiRequest = {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
@@ -362,7 +367,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
-        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
+        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,hiddenContact,
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
