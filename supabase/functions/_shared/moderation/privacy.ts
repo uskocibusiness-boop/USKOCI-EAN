@@ -290,6 +290,7 @@ function permittedTaskTurn(value: string): ReturnType<typeof scrubPublicText> {
 // text sent to the model. A following name, number or access detail still
 // takes the private path, as does any other street marker in the message.
 const recipient = '(?:(?:kod )?(?:narucioca|klijenta|korisnika|musterije|stranke|kupca)|(?:mojih |nasih )?(?:klijenata|kupaca|korisnika|stranaka))'
+const visitEndsWithRecipient = new RegExp(' '+recipient+'$')
 const visit = new RegExp(String.raw`\b(?:(?:dolazim(?:o)?|dolazak|izlazim(?:o)?|dostavljam(?:o)?) na (?:(?:dogovorenu|vasu|navedenu) )?adresu(?: ${recipient})?|na adresi ${recipient})\b`,'g')
 // Match a whole, indexed town before a sentence boundary or a purpose clause.
 // A number, street or access detail still disqualifies the visit.
@@ -301,6 +302,9 @@ function containsStreet(raw:string) {
   const rest=line.replace(visit,(phrase,offset:number)=>{
     const tail=line.slice(offset+phrase.length).trim()
     if (/^[.!?;]*$/.test(tail)) return ' '
+    // A complete statement about visiting a customer may precede a new
+    // sentence. A comma or colon can still introduce the exact address.
+    if (visitEndsWithRecipient.test(phrase) && /^[.!?]\s+/.test(tail)) return ' '
     if (!/^[,.!?;]\s+/.test(tail)) return phrase
     const next=tail.slice(1).trimStart()
     return requestStart.test(next) || /^(?:izuzetak je|privatno|ne radim|ne nudim|prihvatam)\b/.test(next)

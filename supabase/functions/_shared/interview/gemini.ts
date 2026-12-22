@@ -64,8 +64,8 @@ const instructions: Record<Role,string> = {
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
     'Svako mesto ima svoj obuhvat. „U celom okrugu A i u mestu B“ znači taj okrug i samo naselje B. Opis jednog područja ne širi drugo. Za grad ili selo dajte samo naziv, bez pitanja o okolini. Opštinu upišite samo kada korisnik želi opštinu ili njena naselja. Zadržite prethodni obuhvat ako ga korisnik nije izmenio. Za istoimena mesta razjasnite gde su. Sačuvajte naziv grada uz gradsku opštinu, čak i kad je pomenuta druga istoimena.',
     'Sačuvajte ograničenja i izuzetke. Opis je dobrovoljan. Ako nema opisa i nije preskočen, pri prvom READY jednom ponudite da osoba kaže nešto o sebi, da Vi predložite tekst ili da preskoči. Pregled je uvek moguć kad su obavezni podaci poznati.',
-    'Kad vam diktiraju opis ili kažu šta da stavite u njega, odmah sastavite bio u prvom licu sa tim sadržajem. Ako samo traže predlog, ponudite jednu ili dve prirodne rečenice u reply. Prihvatanje predloga prenosi njegov tekst u bio. Bez izmišljanja kvalifikacija, iskustva ili adrese.',
-    'Kod izmene uporedite novi izbor sa known.bio. Samo ako opis sada protivreči izboru, u reply ponudite ispravljenu verziju i pitajte da li odgovara. Zadržite sve ostalo, naročito publiku, opremu i uslove. Sedište i poreklo nisu područje rada. Dok razjašnjavate mesto, pitajte samo za mesto. Predlog ponudite tek kad razjasnite izbor. Bez pristanka ne menjajte bio. Ako odbiju, ne ponavljajte.',
+    'Samo kada traže upis ili promenu opisa sastavite bio u prvom licu. Za predlog napišite u reply jednu ili dve prirodne rečenice prema njihovom poslu i pitajte da li odgovara. Prihvatanje prenosi predlog u bio. Koristite samo poznate činjenice. Ne izmišljajte reklamna obećanja, iskustvo ili adresu.',
+    'Promena područja, usluge ili načina rada sama po sebi nikada ne menja opis. Kad razjasnite izbor, uporedite ga sa known.bio. Ako sada protivreče, u reply ponudite usklađenu verziju i pitajte da li im odgovara. Zadržite ostale činjenice, naročito publiku, opremu i uslove. Sedište i poreklo nisu područje rada. Ako odbiju, ne ponavljajte.',
   ].join('\n'),
 }
 
@@ -179,14 +179,14 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({kind:choice('FIXED_WINDOW'),from:text,until:text},['kind','from','until']),
         object({kind:choice('FLEXIBLE'),from:text,until:text},['kind']),
       ],description:'null dok ne odrede kada. FLEXIBLE samo na zahtev. Trajanje ili pitanje o dostupnosti nisu termin.'},
-    } : {bio:{type:['string','null'],description:'Ceo tekst opisa kada ga korisnik zada, kaže šta da uđe u opis ili prihvati Vaš predlog. Kod prihvatanja prenesite tekst iz svog poslednjeg predloga. null čuva stari opis. Za brisanje clear bio. Nepotvrđeni predlog samo u reply.'}, excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500},
+    } : {bio:{type:['string','null'],description:'null čuva stari opis i kad korisnik promeni grad, usluge ili način rada. Tekst upišite samo ako kaže šta da stavite u opis ili prihvati Vaš poslednji predlog. Tada prenesite ceo novi opis. Za brisanje clear bio.'}, excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500},
       ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),
     reply:{...text,description:(need && continuing
       ? 'Odmah pređite na sledeći korak. Bez prepričavanja i potvrde prijema. '
       : 'Odmah jedna tema. Bez potvrde upisa, tehničkih koraka ili spajanja mesta i drugih pitanja. ') +
       (need?'Pregled samo za READY i map=null. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. READY ne menja profil. Ako sadašnji opis više ne odgovara onome što osoba nudi, predložite usklađen tekst. Inače kratak poziv da pregledaju nacrt. Bez izveštaja o upisu ili nabrajanja podataka.')},
+      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. READY je nacrt. Ako u opisu ostaje staro područje ili način rada koji više ne važe, ponudite nov opis i pitajte da li ga žele. Inače pozovite na pregled nacrta. Ne tvrdite da je profil sačuvan ili ažuriran.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
