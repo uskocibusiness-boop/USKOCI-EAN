@@ -1,13 +1,14 @@
 import type { CameraReason, MapBounds, MapPoint } from '../map/types.ts'
 import { chooseArea, validBounds, type Filters } from './filters.ts'
 
-/** Only deliberate pan, zoom and cluster gestures use the visible area.
- * Camera fitting, selection, layout changes and GPS never start searches.
- * Round outwards to avoid losing markers on the edge or querying subpixel jitter. */
+/** Search the visible frame after a gesture or an explicit location tap.
+ * Automatic fitting, pin selection and layout updates never start searches. */
 export function visibleArea(bounds: MapBounds, reason: CameraReason): MapBounds | undefined {
-  if ((reason !== 'gesture' && reason !== 'cluster') || !validBounds(bounds)) return
-  const down = (n: number) => Math.floor(n * 10000) / 10000
-  const up = (n: number) => Math.ceil(n * 10000) / 10000
+  if ((reason !== 'gesture' && reason !== 'cluster' && reason !== 'nearby') || !validBounds(bounds)) return
+  // Round outwards. A device-centred search uses only a coarser frame, never the raw GPS fix.
+  const scale = reason === 'nearby' ? 1000 : 10000
+  const down = (n: number) => Math.floor(n * scale) / scale
+  const up = (n: number) => Math.ceil(n * scale) / scale
   return { west: down(bounds.west), south: down(bounds.south), east: up(bounds.east), north: up(bounds.north) }
 }
 

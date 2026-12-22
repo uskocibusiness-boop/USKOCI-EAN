@@ -269,12 +269,13 @@ export function DiscoveryScreen() {
             setMoving(active)
           }} onCamera={(viewport, reason) => {
             camera.current = viewport
-            if (reason === 'gesture' || reason === 'cluster') {
+            const area = visibleArea(viewport.bounds, reason)
+            if (area) {
               if (location.busy) location.clear()
               autoFrame.current = false
               fitRequest.current = null
               centered.current = selectedId
-              if (reading) queue.settle(visibleArea(viewport.bounds, reason), panel ? undefined : browse)
+              if (reading) queue.settle(area, panel ? undefined : browse)
             } else if (reason === 'layout' && level === 1 && autoFrame.current && !fitRequest.current &&
               !moving && !group && !selectedId && focused && (!filters.area || filters.area.kind === 'city')) {
               const target = revealPin(viewport, first?.pins ?? null, { width: size.width, height: size.height - top - bottom })
@@ -300,7 +301,7 @@ export function DiscoveryScreen() {
                 browse(queue.take())
                 void location.locate(point => {
                   setMe(point)
-                  move({ center: point, zoom: 14 })
+                  setCommand({ key: ++sequence.current, center: point, zoom: 14, nearby: true })
                 })
               }} />
           </Animated.View>

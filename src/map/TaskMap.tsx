@@ -21,7 +21,7 @@ import type { CameraReason, MapBounds, MapCamera, MapMarker, TaskMapProps } from
 
 type Status = 'loading' | 'ready' | 'error'
 type Snapshot = { camera: MapCamera; frame?: MapBounds }
-type Move = { target: MapCamera; reason: 'command' | 'gesture' | 'cluster' }
+type Move = { target: MapCamera; reason: Exclude<CameraReason, 'initial' | 'layout'> }
 const none: readonly MapMarker[] = []
 
 function viewState(view: ViewState): Snapshot | null {
@@ -184,7 +184,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     if (!visible || status !== 'ready' || !command || command.key === consumed.current) return
     const target = commandCamera(command, visible)
     consumed.current = command.key
-    if (target) move(target, 'command')
+    if (target) move(target, command.nearby && live.current.options.mode === 'browse' ? 'nearby' : 'command')
     live.current.options.onCommandHandled?.(command.key)
   }, [visible, command, consumed, status, move])
 

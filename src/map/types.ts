@@ -5,11 +5,11 @@ export type MapBounds = Readonly<{ west: number; south: number; east: number; no
 export type MapCamera = Readonly<{ center: MapPoint; zoom: number }>
 export type MapViewport = MapCamera & Readonly<{ bounds: MapBounds; frame: MapBounds }>
 export type MapInsets = Readonly<{ top?: number; bottom?: number; left?: number; right?: number }>
-export type MapCommand = Readonly<{ key: string | number }> & (
+export type MapCommand = Readonly<{ key: string | number; nearby?: true }> & (
   | MapCamera
   | Readonly<{ fit: readonly MapPoint[]; maxZoom?: number }>
 )
-export type CameraReason = 'initial' | 'command' | 'gesture' | 'cluster' | 'layout'
+export type CameraReason = 'initial' | 'command' | 'nearby' | 'gesture' | 'cluster' | 'layout'
 
 /** A public marker must already be coarsened on the server. Do not pass a full job object. */
 export type MapMarker = MapPoint & Readonly<{

@@ -152,3 +152,31 @@ test('a map settling under the filter editor waits for close and yields to an ex
   assert.equal(applyInFrame(before, defaults, saved, false), defaults)
   assert.equal(queue.take(), undefined)
 })
+
+test('a deliberate nearby view replaces the old city once without sending a precise position', t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  const queue=areaQueue()
+  const filters:Filters={...defaults,mode:'ON_SITE',day:'TODAY',forMe:true,area:{kind:'city',placeId:'gn:792680'}}
+  const received:Filters[]=[]
+  const apply=(value:typeof frame)=>{received.push(inFrame(filters,value))}
+  queue.settle(visibleArea(frame,'nearby'),apply)
+  t.mock.timers.tick(259)
+  assert.equal(received.length,0)
+  t.mock.timers.tick(1)
+  assert.equal(received.length,1)
+  const next=received[0]!
+  const query=searchBody(next)
+  assert.deepEqual(query.bounds,{west:19.842,east:19.857,south:45.249,north:45.268})
+  assert.equal(query.placeId,undefined)
+  assert.equal(query.center,undefined)
+  assert.equal(next.day,'TODAY')
+  assert.equal(next.forMe,true)
+  assert.equal(inFrame(next,visibleArea(frame,'nearby')),next)
+  assert.equal(visibleArea({...frame,north:NaN},'nearby'),undefined)
+  // A pan during the animation takes precedence over the device position.
+  queue.settle(visibleArea(frame,'nearby'),apply)
+  queue.settle(visibleArea({...frame,west:19.8351},'gesture'),apply)
+  t.mock.timers.tick(500)
+  assert.equal(received.length,2)
+  assert.deepEqual(searchBody(received[1]!).bounds,visibleArea({...frame,west:19.8351},'gesture'))
+})
