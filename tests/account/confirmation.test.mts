@@ -49,13 +49,19 @@ for (const provider of ['google', 'apple']) {
     let outcome = 'read-error'
     let checks = 0, exchanges = 0
     const auth = {
-      signInWithOAuth: async () => ({ data: { url: origin + '/auth/v1/authorize?provider=' + provider } }),
+      signInWithOAuth: async () => ({ data: { flowId:'a'.repeat(32),
+        url: origin + '/auth/v1/authorize?code_challenge_method=s256&provider=' + provider } }),
       getSession: async () => { checks++; return outcome === 'read-error' ? failed : outcome === 'other' ? active : empty },
-      exchangeCodeForSession: async () => { exchanges++; return active },
+      exchangeCodeForSession: async (_code:string, flow:{flowId:string}) => {
+        assert.equal(flow.flowId,'a'.repeat(32))
+        exchanges++
+        return active
+      },
     }
     const mocks: Record<string, unknown> = {
       './confirmation': confirmation,
-      '@/data/client': { backend: () => ({auth}), build: { url: origin, target: 'play', signIn: {[provider]: true} } },
+      '@/data/client': { authStorageKey:'test.auth', vault:{ setItem:async()=>{}, removeItem:async()=>{} },
+        backend: () => ({auth}), build: { url: origin, target: 'play', signIn: {[provider]: true} } },
       'expo-web-browser': { openAuthSessionAsync: async () => ({
         type: outcome === 'cancel' ? 'cancel' : 'success',
         url: confirmation.confirmationTarget(outcome === 'wrong' ? 'staging' : 'play') + '?code=' + code,
@@ -76,3 +82,68 @@ for (const provider of ['google', 'apple']) {
     assert.deepEqual([checks, exchanges], [3, 1])
   })
 }
+
+// An interrupted process leaves only the scoped SDK verifier and a bounded
+// intent in encrypted storage. Simulate process replacement with a fresh VM.
+test('provider resumes one matching cold intent and cannot replay, downgrade or take over a session', async () => {
+  const origin = 'https://example.invalid'
+  const build = { url:origin, target:'play', signIn:{google:true} }
+  const callback = confirmation.confirmationTarget('play')+'?code='+code
+  const flowId = 'b'.repeat(32)
+  const marker = 'test.auth.provider.play'
+  const map = new Map<string,string>()
+  let session = empty as typeof empty | typeof active | typeof failed
+  let calls = 0
+  const vault = {
+    getItem:async (k:string) => map.get(k) ?? null,
+    setItem:async (k:string,v:string) => { map.set(k,v) },
+    removeItem:async (k:string) => { map.delete(k) },
+  }
+  const browser = Promise.withResolvers<never>()
+  const opened = Promise.withResolvers<void>()
+  const auth = {
+    signInWithOAuth:async () => ({data:{flowId,url:origin+'/auth/v1/authorize?provider=google&code_challenge_method=s256'}}),
+    getSession:async () => session,
+    exchangeCodeForSession:async (value:string,flow:{flowId:string}) => {
+      calls++
+      assert.equal(value,code)
+      assert.equal(flow.flowId,flowId)
+      assert.equal(map.has(marker),false)
+      return active
+    },
+  }
+  function start() {
+    const mocks:Record<string, unknown> = {
+      './confirmation':confirmation,
+      '@/data/client':{vault,authStorageKey:'test.auth',backend:()=>({auth}),build},
+      'expo-web-browser':{openAuthSessionAsync:()=>{opened.resolve(); return browser.promise}},
+    }
+    const api = {} as typeof import('../../src/auth/provider-login.ts')
+    runInNewContext(source, {exports:api, require:(name:string)=>mocks[name]})
+    return api
+  }
+  const first = start()
+  void first.providerLogin('google')
+  await opened.promise
+  assert.equal(await first.resumeProvider(callback),'BUSY')
+  const stored = JSON.parse(map.get(marker)!)
+  assert.deepEqual(stored,{flowId,provider:'google',at:stored.at})
+  assert.ok(Number.isSafeInteger(stored.at))
+  const next = start()
+  for (const invalid of [callback+'#token=other',callback+'&code='+code,callback.replace('uskociapp','uskoci-staging')]) {
+    assert.equal(await next.resumeProvider(invalid),'NONE')
+  }
+  assert.deepEqual(await Promise.all([next.resumeProvider(callback),next.resumeProvider(callback)]),['SIGNED_IN','BUSY'])
+  assert.equal(await start().resumeProvider(callback),'NONE')
+  for (const value of [{at:Date.now()-600_000},{at:Date.now()+60_000},{flowId:null},{provider:'apple'}]) {
+    map.set(marker,JSON.stringify({...stored,...value}))
+    assert.equal(await start().resumeProvider(callback),'FAILED')
+    assert.equal(map.has(marker),false)
+  }
+  for (session of [failed,active]) {
+    map.set(marker,JSON.stringify(stored))
+    assert.equal(await start().resumeProvider(callback),session===failed?'FAILED':'ACTIVE')
+    assert.equal(await start().resumeProvider(callback),'NONE')
+  }
+  assert.equal(calls,1)
+})

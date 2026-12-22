@@ -86,12 +86,32 @@ export function Access() {
 
   useEffect(() => {
     let live = true
-    void readRegistration().then(stored => {
+    async function restore() {
+      if (build.signIn?.google || build.signIn?.apple) {
+        const url = await Linking.getInitialURL().catch(() => null)
+        const value = url && confirmationCode(url,build.target)
+        if (!live || touched.current || busy.current) return
+        if (url && value) {
+          let handled = true
+          await once(async () => {
+            const {resumeProvider} = await import('./provider-login')
+            if (!live) return
+            const result = await resumeProvider(url)
+            if (!live) return
+            handled = result !== 'NONE'
+            if (handled) processed.current = value
+            if (result === 'FAILED') setError(t('Prijava nije uspela. Pokušajte ponovo ili se prijavite e-poštom.'))
+          })
+          if (handled || !live || touched.current) return
+        }
+      }
+      const stored = await readRegistration()
       if (!live || touched.current || !stored) return
       setRegistration(stored)
       setEmail(stored.email)
       setStep('confirm')
-    }).catch(() => {})
+    }
+    void restore().catch(() => {})
     return () => { live = false }
   }, [])
 
@@ -315,9 +335,10 @@ export function Access() {
           </View>}
         </>}
         {(welcome || login) && <>
+          {welcome && <Notice text={error}/>}
           <ProviderButtons disabled={locked} onBusy={active => {
             if (active && busy.current) return false
-            if (active) touched.current = true
+            if (active) { touched.current = true; setError(undefined) }
             busy.current = active
             setProviderBusy(active)
             return true

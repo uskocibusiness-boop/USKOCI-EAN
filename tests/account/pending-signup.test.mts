@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { emailRegistrationSession, sessionIdentity } from '../../src/data/session-identity.ts'
 import { chunkedStorage } from '../../src/data/secure-storage.ts'
 import { isLanguage, isMarketCode } from '../../src/region/index.ts'
 import { canAccept } from '../../src/auth/document-policy.ts'
@@ -68,4 +69,22 @@ test('a different address cannot use a pending confirmation while the profile is
   await start().clearAfterActivation('B', 'B')
   assert.equal(await start().readRegistration('other@example.invalid'), null)
   assert.equal(values.size, 0)
+})
+
+test('only an explicit email session may automatically resume the earlier signup of a linked account', () => {
+  const user = {id:'test',email_confirmed_at:'2026-01-01',app_metadata:{provider:'email',providers:['email','google']}}
+  const exp = Math.floor(Date.now()/1000)+60
+  const session_id = '00000000-0000-4000-8000-000000000001'
+  const login = (amr:unknown,sub=user.id) => ({
+    user, access_token: 'test.'+Buffer.from(JSON.stringify({amr,sub,session_id,exp})).toString('base64url')+'.synthetic',
+  })
+  for (const result of [['oauth'],[{method:'oauth'}],['password','oauth'],[],undefined,['unknown']]) {
+    assert.equal(emailRegistrationSession(login(result)),false)
+  }
+  for (const result of [['password'],['magiclink'],[{method:'otp'}]]) {
+    assert.equal(emailRegistrationSession(login(result)),true)
+    assert.equal(emailRegistrationSession(login(result,'another')),false)
+  }
+  assert.equal(emailRegistrationSession({...login(['otp']),user:{...user,phone:'synthetic'}}),false)
+  assert.deepEqual(sessionIdentity(login(['oauth'])),{owner:user.id,sessionId:session_id,expiresAt:exp*1000})
 })

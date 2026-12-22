@@ -24,7 +24,7 @@ export const vault = chunkedStorage({
 })
 
 // Fence sessions by endpoint as well as native application identifier.
-const key = 'uskoci.' + build.url.split('//')[1].split(':')[0] + '.auth'
+export const authStorageKey = 'uskoci.' + build.url.split('//')[1].split(':')[0] + '.auth'
 const withTimeout: typeof fetch = async (input, init) => {
   const controller = new AbortController()
   const cancel = () => controller.abort()
@@ -46,7 +46,7 @@ function connect(recovery = false) {
   return createClient(build.url, build.publishableKey, {
     auth: {
       storage: recovery ? undefined : vault,
-      storageKey: recovery ? key + '.reset' : key,
+      storageKey: recovery ? authStorageKey + '.reset' : authStorageKey,
       autoRefreshToken: false,
       persistSession: !recovery,
       flowType: 'pkce',

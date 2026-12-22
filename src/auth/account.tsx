@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useLocale } from '@/i18n'
 import { signOut } from '@/data/client'
+import { emailRegistrationSession } from '@/data/session-identity'
 import { forgetAccountInterviews } from '@/interview/journal'
 import { explain } from '@/data/errors'
 import type { Account, ActiveAccount } from '@/data/models'
@@ -105,7 +106,7 @@ function Activation({ account, session, open }: {
     if (initialized.current) return
     initialized.current = true
     if (account.profile) return
-    if (!session.user.email?.trim()) { wait(false); return }
+    if (!session.user.email?.trim() || !emailRegistrationSession(session)) { wait(false); return }
     void readRegistration(session.user.email).then(async p => {
       if (!mounted.current) return
       if (!p) { wait(false); return }
