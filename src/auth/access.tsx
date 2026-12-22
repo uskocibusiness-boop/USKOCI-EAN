@@ -303,7 +303,7 @@ export function Access() {
       <Notice text={error}/>
       {submitButton}
     </View>}
-    header={<AccessHeader back={welcome ? undefined : back} disabled={locked}/>}>
+    header={!welcome && <AccessHeader back={back} disabled={locked}/>}>
     <ScrollView key={step} ref={form} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={[s.body,{paddingHorizontal:margin}]}>
       <Animated.View entering={welcome || reduced ? undefined : appear}
@@ -346,7 +346,7 @@ export function Access() {
             maxLength={128} autoComplete={login ? 'current-password' : 'new-password'}
             onChangeText={setPassword} returnKeyType="done" onSubmitEditing={signup ?
               () => form.current?.scrollToEnd({animated:!reduced}) : submit}
-            placeholder={login ? undefined : t('Najmanje 10 znakova.')} />}
+            hint={login ? undefined : t('Najmanje 10 znakova.')} />}
           {login && <LinkButton style={s.forgot} textStyle={s.link} disabled={locked} label={t('Zaboravili ste lozinku?')} onPress={() => go('forgot')} />}
           {unconfirmed && <LinkButton label={t('Pošaljite kod za potvrdu')} disabled={locked} onPress={() => resend(false)} />}
           {signup && (marketList.isPending && !marketList.isPaused ? <Loading /> : marketList.isError || marketList.isPaused ?
@@ -370,7 +370,7 @@ export function Access() {
 const s = StyleSheet.create({
   body:{ flexGrow:1,width:'100%',maxWidth:470,alignSelf:'center',paddingTop:8,paddingBottom:12 },
   content:{ gap:15 },
-  welcome:{ flexGrow:1,gap:10 },
+  welcome:{ flexGrow:1,gap:10,justifyContent:'center' },
   compact:{ gap:10 },
   title:{ textAlign:'left',marginBottom:6 },
   actions:{ gap:3 },

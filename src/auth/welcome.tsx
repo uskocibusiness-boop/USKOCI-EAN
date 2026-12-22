@@ -20,13 +20,10 @@ const symbols = {
   google: require('../../assets/auth/google.png'),
 }
 
-export function AccessHeader({ back, disabled }: { back?: () => void; disabled: boolean }) {
+export function AccessHeader({ back, disabled }: { back: () => void; disabled: boolean }) {
   const { t } = useLocale()
   const { width, height, fontScale } = useWindowDimensions()
-  const { logo, space, margin } = entryLayout(width,height,fontScale)
-  if (!back) return <View style={[s.header,{paddingTop:space}]} pointerEvents="none">
-    <Logo width={logo} target/>
-  </View>
+  const { margin } = entryLayout(width,height,fontScale)
   return <View style={[s.header,s.tools,{paddingHorizontal:margin}]}>
     <IconButton plain disabled={disabled} label={t('Nazad')} icon={ArrowLeftIcon} onPress={back}/>
     <Logo width={Math.max(70,Math.min(142,width-2*margin-104))}/>
@@ -39,19 +36,20 @@ export function Welcome({ signIn, signUp, disabled, children }: {
 }) {
   const { t } = useLocale()
   const { width, height, fontScale } = useWindowDimensions()
-  const { compact, stacked, artwork, slogan, gap } = entryLayout(width,height,fontScale)
+  const { compact, stacked, artwork, slogan, leading, logo, space, gap, choicesWidth } = entryLayout(width,height,fontScale)
   const titleMotion = useIntroReveal('title')
   const choiceMotion = useIntroReveal('choices')
   const actionMotion = useIntroReveal('actions')
   return <>
-    <View style={[s.intro,{gap}]}>
-      <Animated.View style={titleMotion}>
+    <View style={s.intro}>
+      <Logo width={logo} target/>
+      <Animated.View style={[{marginTop:space},titleMotion]}>
         <T testID="welcome-title" tone="title" accessibilityRole="header"
-          style={[s.center,{fontSize:slogan,lineHeight:Math.ceil(slogan*1.5)}]}>
+          style={[s.center,{fontSize:slogan,lineHeight:leading}]}>
           {t('Vaš partner za')}{'\n'}{t('svaki zadatak')}
         </T>
       </Animated.View>
-      <Animated.View style={[s.choices,stacked && s.stack,choiceMotion]}>
+      <Animated.View style={[s.choices,{marginTop:gap},stacked ? s.stack : {width:choicesWidth},choiceMotion]}>
         {(['publish','money'] as const).map(name =>
           <View key={name} testID={'welcome-art-'+name} style={[s.choice,stacked ? s.shortChoice : s.equal]}>
             <Art name={name} size={stacked ? 54 : artwork}/>
@@ -136,9 +134,9 @@ const s = StyleSheet.create({
   header: { alignSelf:'center',width:'100%',maxWidth:510,alignItems:'center' },
   tools: { minHeight:60,flexDirection:'row',justifyContent:'space-between' },
   center: { textAlign:'center' },
-  intro: { flexGrow:1,justifyContent:'center',alignItems:'center' },
+  intro: { flexGrow:1,maxHeight:650,justifyContent:'center',alignItems:'center' },
   smallLabel: { fontSize:14,lineHeight:20 },
-  choices: { flexDirection:'row',justifyContent:'center',alignSelf:'stretch',gap:12 },
+  choices: { flexDirection:'row',justifyContent:'center',alignSelf:'center',gap:12 },
   choice: { gap:6,alignItems:'center',alignSelf:'stretch' },
   shortChoice: { flexDirection:'row',gap:14,paddingHorizontal:6 },
   actions: { gap:8 },
@@ -159,6 +157,6 @@ const s = StyleSheet.create({
   appleMark: { width:44,height:44,flexShrink:0,top:2 },
   googleMark: { width:40,height:40,flexShrink:0 },
   shrink: { flexShrink:1 },
-  stack: { flexDirection:'column' },
+  stack: { flexDirection:'column',alignSelf:'stretch' },
   equal: { flex:1 },
 })

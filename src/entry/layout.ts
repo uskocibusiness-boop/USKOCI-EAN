@@ -1,21 +1,24 @@
-// The welcome mark is outside the scrolling content. Its final position does
-// not depend on network requests, authentication providers or font loading.
+// Center the mark, headline and illustrations as one unit above the actions.
+// Only the outside whitespace grows once the content has reached its target size.
 export function entryLayout(width: number, height: number, fontScale: number) {
   const horizontal = width >= 500 && height < 480
   const narrow = width < 355
   const compact = height < 735 || narrow || fontScale > 1.15
   const margin = narrow ? 14 : 22
   const content = Math.min(width,470) - 2 * margin
+  const logo = horizontal ? 130 : Math.round(Math.min(content * .84, 226, Math.max(184,width * .62)))
+  const slogan = Math.round(Math.min(31, Math.max(25, width * .083)))
+  const leading = Math.ceil(slogan * 1.24)
+  const space = horizontal ? 6 : narrow ? 10 : 16
+  const gap = Math.round(Math.max(12,Math.min(36,(height - 480)*.125)))
+  const tile = Math.min(140, (content - 16)/2, (width - (narrow ? 76 : 100))/2)
+  const artwork = Math.max(56,Math.floor(Math.min(tile, Math.max(78,(height - 448) * .55))))
   return {
-    horizontal, compact, margin,
+    horizontal, compact, margin, logo, space, slogan, leading, gap, artwork,
+    // Keep the artwork centers close to the original pair on a wide viewport.
+    choicesWidth: Math.min(content,312,Math.max(260,width * .8)),
     // The keyboard, large text and short screens need the submit action in flow.
     dockSignup: !horizontal && height >= 560 && !narrow && fontScale <= 1.4,
-    logo: horizontal ? 130 : Math.round(Math.min(304, width * .72)),
-    space: horizontal ? 0 : Math.max(14, Math.min(52, Math.round((width - 190) * .145))),
-    slogan: Math.round(Math.min(36, Math.max(25, width * .082))),
-    gap: Math.round(Math.max(12, Math.min(30, (height - 488) * .085))),
-    artwork: Math.max(50, Math.floor(Math.min((content - 16) / 2, 132, (height - 470) * .4))),
-    // Change to rows only when the user's enlarged text needs more room.
     stacked: fontScale > 1.4 || content / fontScale < 195,
   }
 }

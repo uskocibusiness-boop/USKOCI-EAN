@@ -160,7 +160,7 @@ test('the entry screen keeps the two illustrations together across phone sizes',
     assert.equal(layout.stacked,false)
     const content=Math.min(width,470)-2*layout.margin
     assert.ok(2*layout.artwork+12<=content)
-    assert.ok(layout.artwork>=50 && layout.artwork<=132)
+    assert.ok(layout.artwork>=50 && layout.artwork<=140)
     assert.ok(layout.slogan>=25 && layout.slogan<=36)
     assert.equal(entryLayout(width,height,1.6).stacked,true)
     assert.equal(entryLayout(width,height,1.6).logo,layout.logo)
@@ -168,15 +168,22 @@ test('the entry screen keeps the two illustrations together across phone sizes',
   assert.ok(entryLayout(390,844,1).artwork>entryLayout(360,640,1).artwork)
   assert.ok(entryLayout(390,844,1).slogan>entryLayout(320,640,1).slogan)
   assert.ok(entryLayout(390,844,1).slogan>=30)
-  assert.ok(entryLayout(360,740,1).logo>230)
+  const phone=entryLayout(360,760,1)
+  assert.ok(phone.logo>=220 && phone.logo<=230)
+  assert.equal(phone.slogan,30)
+  assert.ok(phone.leading>=36 && phone.leading<=39)
+  assert.equal(phone.artwork,130)
+  assert.ok(entryLayout(274,578,1).artwork>=74)
+  assert.ok(entryLayout(411,923,1).space<=18)
+  assert.ok(phone.choicesWidth>=phone.artwork*2+12)
   assert.equal(entryLayout(344,720,1).dockSignup,false)
 })
 
 test('normal text fits a short portrait with safe insets and a configured sign-in provider',()=>{
   for(const [w,h,chrome] of [[274,578,102],[320,568,72],[360,640,90],[390,845,100],[412,923,114]]) {
-    const {space,logo,artwork,slogan,gap}=entryLayout(w,h,1)
+    const {space,logo,artwork,leading,gap}=entryLayout(w,h,1)
     const branding=space+Math.ceil(logo*724/2322)
-    const intro=2*Math.ceil(1.5*slogan)+gap+artwork+6+2*22
+    const intro=2*leading+gap+artwork+6+2*22
     const actions=2*53+9+8+50
     assert.ok(branding+intro+actions+30<=h-chrome,'portrait '+w+'×'+h)
   }
