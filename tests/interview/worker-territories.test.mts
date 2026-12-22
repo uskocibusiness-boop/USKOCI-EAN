@@ -268,3 +268,22 @@ test('the municipal scope includes surrounding settlements only when explicitly 
   assert.throws(()=>bindCoverage('RS',['Opština Palilula (Novi Sad)']),/INVALID_COVERAGE/)
   assert.throws(()=>bindCoverage('RS',['Opština Vračar (nepoznato)']),/INVALID_COVERAGE/)
 })
+
+test('a qualified urban municipality survives a simultaneous question about another area',async()=>{
+  const areas=['Beograd','Novi Sad','Palilula (Niš) (područje)']
+  for (const label of ['Palilula (Niš)','Палилула, Ниш','Opština Palilula (Niš)','Palilula (Nišu)']) {
+    const withGap=['Beograd','Novi Sad',label,'Nepoznata oblast']
+    const ask={...job,services:[tutor(['ON_SITE','REMOTE'])],places:withGap,
+      status:'ASK',missing:['places'],reply:'U kojim još mestima radite?'}
+    const state=await respond(ask,worker)
+    assert.deepEqual(state.facts.areas,areas,label)
+    assert.deepEqual(state.facts.territoryIds,[bg,ns,'rs:o:71323'],label)
+    const done=await respond({status:'READY',services:[],places:[...areas,'Užice']},
+      {...worker,facts:state.facts,text:'Dodajte još Užice.'})
+    assert.deepEqual(done.facts.areas,[...areas,'Užice'])
+  }
+  assert.deepEqual(bindCoverage('RS',['Palilula (Beograd)']).territoryIds,['gn:865964'])
+  assert.deepEqual(bindCoverage('RS',['Palilula (Svrljig)']).territoryIds,['rs:n:739006'])
+  assert.deepEqual(bindCoverage('RS',['Krupanj (Srbija)']).areas,['Krupanj'])
+  assert.throws(()=>bindCoverage('RS',['Palilula (Novi Sad)']),/INVALID_COVERAGE/)
+})

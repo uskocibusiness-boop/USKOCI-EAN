@@ -87,6 +87,14 @@ function qualifiedRS(key: string): Territory | undefined {
   const parts = pair ? pair.slice(1) : key.split(',').map(s => s.trim())
   if (parts.length < 2 || parts.length > 5 || !parts.every(registeredWords)) return
   let possible = namedRS(parts[0]!)
+  // A city qualifier may identify an urban municipality whose short
+  // name is shared with another city or village. Keep plain town names narrow.
+  const cities = namedRS(parts[1]!).filter(unit => unit.kind==='PLACE')
+  if (cities.length) {
+    const urban = municipalityChoices(parts[0]!,'RS').filter(unit =>
+      cities.some(city => city.id===unit.parentId) && !possible.includes(unit))
+    if (urban.length) possible = [...possible,...urban]
+  }
   for (const qualifier of parts.slice(1)) {
     const parents = [...namedRS(qualifier),...municipalityChoices(qualifier,'RS')]
     possible = possible.filter(place =>
