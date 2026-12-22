@@ -1,6 +1,15 @@
 import type { FeatureStrings } from './types.ts'
 
 export const ai = {
+  'Poruka nije poslata. Dozvola za AI pomoćnika je isključena.': {
+    'sr-Cyrl': 'Порука није послата. Дозвола за AI помоћника је искључена.',
+    bs: 'Poruka nije poslana. Dozvola za AI pomoćnika je isključena.',
+    hr: 'Poruka nije poslana. Dopuštenje za AI pomoćnika je isključeno.',
+    sl: 'Sporočilo ni bilo poslano. Dovoljenje za pomočnika z umetno inteligenco je izklopljeno.',
+    mk: 'Пораката не е испратена. Дозволата за помошникот со вештачка интелигенција е исклучена.',
+    sq: 'Mesazhi nuk u dërgua. Leja për asistentin e inteligjencës artificiale është çaktivizuar.',
+    en: 'Message not sent. Permission for the AI assistant is off.',
+  },
   'Dozvole za Google Gemini': {
     'sr-Cyrl': 'Дозволе за Google Gemini',
     bs: 'Dozvole za Google Gemini',

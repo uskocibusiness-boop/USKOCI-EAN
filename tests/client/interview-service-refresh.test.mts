@@ -8,6 +8,7 @@ import * as errors from '../../src/data/errors.ts'
 import * as message from '../../src/data/message-send.ts'
 import * as identity from '../../src/data/session-identity.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
+import * as submit from '../../src/interview/submit.ts'
 import { createEntries } from '../../src/interview/entries.ts'
 import type { Draft, Role } from '../../src/interview/models.ts'
 
@@ -58,7 +59,7 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   let sequence=0
   const config={
     current:login() as ReturnType<typeof login>|null,
-    authReads:0,
+    authReads:0,allowed:()=>true,search:()=>true,
     remote:():Response|Promise<Response>=>reply(200,draft),
     status:():Response=>{throw Error('Unexpected receipt read')},
     write:(index:number)=>index===1?rejected():ok(),
@@ -95,10 +96,10 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
     '@tanstack/react-query':{useQueryClient:noop},'expo-crypto':crypto,'expo-router':{useIsFocused:()=>true},
     'react-native':{AppState:{currentState:'active'}},'@/auth/account':{useAccount:()=>({account:{userId:'actor'},session:config.current})},
     '@/data/rpc':rpc,'@/data/client':client,'@/data/edge':invoke,'@/data/session-identity':identity,
-    './journal':{interviewJournal:()=>book},'./home-resume':{invalidateInterview:noop},
+    './submit.ts':submit,'./journal':{interviewJournal:()=>book},'./home-resume':{invalidateInterview:noop},
     './controller':{createDraftController:(...args:Parameters<typeof createDraftController>)=>page=createDraftController(...args)},
   }) as typeof import('../../src/interview/session.ts')
-  session.useDraftSession(role,draft.id)
+  session.useDraftSession(role,draft.id,()=>config.allowed(),()=>config.search())
   const ready=new Promise<void>(resolve=>{
     const off=page.subscribe(()=>{if(page.snapshot().progress==='idle'){off();resolve()}})
   })
@@ -110,6 +111,33 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
 }
 
 for (const role of ['NEED','WORKER'] as const) {
+  test(role+' respects withdrawal after the tap and preserves the text for the next explicit send',async()=>{
+    const app=await open(role)
+    let granted=true
+    app.config.allowed=()=>granted
+    const begin=app.book.begin
+    app.book.begin=async(...args)=>{
+      const accepted=await begin(...args)
+      granted=false
+      return accepted
+    }
+    const body='Dopuna pre slanja'
+    app.page.write(body)
+    await app.page.send(body)
+    assert.equal(app.issue(),'ASSISTANT_DISABLED')
+    assert.equal(app.page.snapshot().text,body)
+    assert.equal(app.page.snapshot().pending,undefined)
+    assert.deepEqual(app.calls,['drafts.get'])
+    assert.equal(app.edge.length,0)
+    app.book.begin=begin
+    granted=true
+    app.config.refresh=async()=>({data:null,error:{context:reply(409,{error:'UNAVAILABLE'})}})
+    await app.page.send(body)
+    assert.equal(app.edge.length,1)
+    assert.equal((app.edge[0] as {text:string}).text,body)
+    app.close()
+  })
+
   test(role+' checks live permission only for a rejected service and leaves the draft editable',async()=>{
     for (const state of ['current','missing','dismissed','withdrawn']) {
       const app=await open(role)
@@ -522,4 +550,24 @@ test('mixed worker capacities are preserved through the real refresh in original
   assert.deepEqual(app.writes,[write,write])
   assert.equal(app.page.snapshot().published,'result')
   app.close()
+})
+
+test('the last check can narrow map permission without losing a turn or adding a new permission',async()=>{
+  for (const selected of [true,false]) for (const current of [true,false]) {
+    const app=await open()
+    let live=selected
+    app.config.search=()=>live
+    const begin=app.book.begin
+    app.book.begin=async(...args)=>{
+      const accepted=await begin(...args)
+      live=current
+      return accepted
+    }
+    app.config.refresh=async()=>({data:null,error:{context:reply(409,{error:'UNAVAILABLE'})}})
+    await app.page.send('Dopuna',undefined,selected)
+    assert.equal(app.edge.length,1)
+    const expected=selected && current ? {locationAllowed:true,inlineLookup:true} : {}
+    assert.deepEqual(app.edge[0],{role:'NEED',draftId:'draft',version:7,requestId:'local-1',text:'Dopuna',focus:undefined,...expected})
+    app.close()
+  }
 })

@@ -28,6 +28,7 @@ export function issue(error: unknown, t: Translator, language: Language, pending
     case 'INTERVIEW_DRAFT': return t('Ne možemo da učitamo sačuvani unos. Pokušajte ponovo.')
     case 'CONTENT_REVIEW': return t('Proverite sadržaj poruke pre ponovnog slanja.')
     case 'INVALID_COVERAGE': return t('Pomoćnik nije prepoznao područje rada. Možete ponovo poslati poruku.')
+    case 'ASSISTANT_DISABLED': return t('Poruka nije poslata. Dozvola za AI pomoćnika je isključena.')
     case 'MODEL_UNAVAILABLE': return t('Pomoćnik trenutno nije dostupan. Pokušajte malo kasnije.')
     // These fields belong to the assistant's output. Only an explicit
     // request to clarify a service or an unready draft calls for more input.

@@ -69,6 +69,9 @@ export function useAiChoice(enabled=true) {
   // This check is live even from a picker or a previous render. It does not
   // capture a copy of a grant that another screen might just have revoked.
   const isAllowed=useCallback((scope:AiScope)=>visit.active && store.allowed(scope),[visit,store])
+  // A deliberate send can finish while another screen is in front. Recheck
+  // this device's current choice without binding the draft to screen focus.
+  const canSend=useCallback(()=>store.allowed('assistant'),[store])
   const request=useCallback((scope:AiScope,proceed:Intent['proceed'],option?:Option,declineService?:()=>void)=>{
     if (!visit.active || AppState.currentState!=='active' || intent.current || !store.snapshot().ready) return declineService?.()
     if (store.allowed(scope)) return proceed()
@@ -132,7 +135,7 @@ export function useAiChoice(enabled=true) {
   </Sheet> : null
 
   return {
-    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,serviceApproval,
+    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,serviceApproval,canSend,
     questionNotice:explain('questions',t),
     async allowQuestion() {
       const seen=generation.current

@@ -96,14 +96,14 @@ function AnotherConversation({pending,start}:{pending:Journal;start:()=>void}) {
 
 export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const { t,language } = useLocale()
-  const session = useDraftSession(role,draftId)
+  const ai=useAiChoice()
+  const mapChoice = useMapChoice(role)
+  const session = useDraftSession(role,draftId,ai.canSend,mapChoice.canSearch)
   const { draft:d, progress, pending } = session
   const work = role === 'WORKER'
   const {text,write,focus,correct} = session
   const [view,review] = useState(false)
   const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
-  const ai=useAiChoice()
-  const mapChoice = useMapChoice(role)
   const [panning,pan] = useState(false)
   const [locationEditing,editLocation] = useState(false)
   const proposal=useMemo(()=>reviewStep(d),[d])

@@ -80,14 +80,15 @@ export function useMapChoice(role: Role) {
     void store.load().then(()=>{if(visit.active) setReady(visit)})
     return ()=>{visit.active=false}
   },[visit,focused,store])
+  const canSearch=useCallback(()=>store.snapshot().choice==='assist',[store])
   const select=useCallback(async(enabled:boolean)=>{
     if(!visit.active || ready!==visit) return false
     const choice=enabled?'assist':'manual'
     return await store.select(choice) && visit.active && store.snapshot().choice===choice
   },[visit,ready,store])
   const state=role==='WORKER'?'manual':(!focused || ready!==visit?'loading':value.choice)
-  return {state,select,visit,saving:value.saving,failed:value.failed,retry:store.load,
-    get enabled(){return visit.active && ready===visit && store.snapshot().choice==='assist'}}
+  return {state,select,visit,canSearch,saving:value.saving,failed:value.failed,retry:store.load,
+    get enabled(){return visit.active && ready===visit && canSearch()}}
 }
 
 export function MapNotice() {

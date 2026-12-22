@@ -4,7 +4,7 @@ import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute } from './point-flow.ts'
 import { editableFields, restoredOutcome, retryFields } from './recovery.ts'
-import { fault, turnReceipt, type Transport } from './submit.ts'
+import { fault, turnReceipt, withoutSearch, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 
 type Change = Extract<Journal,{kind:'change'}>
@@ -350,8 +350,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         // Reconcile against the exact journal first. A retry can narrow a
         // previous grant but must never grant access to a manual turn.
         if (mode==='replay' && !allowMap && op.packet.locationAllowed) {
-          const {locationAllowed:_,inlineLookup:__,...packet}=op.packet
-          await turn({...op,packet},'send')
+          await turn({...op,packet:withoutSearch(op.packet)},'send')
         } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode)
       } else await change(op,check,approval)
     } finally { release?.() }

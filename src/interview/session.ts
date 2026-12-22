@@ -11,11 +11,12 @@ import { sessionIdentity } from '@/data/session-identity'
 import { createDraftController, type ServiceApproval } from './controller'
 import { invalidateInterview } from './home-resume'
 import { interviewJournal } from './journal'
+import { withoutSearch } from './submit.ts'
 import type { Draft, Outcome, Role } from './models'
 
 export type { Mutation } from './entries'
 
-export function useDraftSession(role:Role, existing?:string) {
+export function useDraftSession(role:Role, existing:string|undefined, canSend:()=>boolean, canSearch:()=>boolean) {
   const { account:{userId},session } = useAccount()
   const sessionId = useMemo(()=>sessionIdentity(session)?.sessionId,[session])
   const query = useQueryClient()
@@ -28,7 +29,12 @@ export function useDraftSession(role:Role, existing?:string) {
       const {data,error} = await backend().auth.getSession()
       return error ? null : data.session
     },
-    send:(packet,token)=>invoke<Outcome>('interview',packet,token),
+    async send(packet,token) {
+      // Journal storage and session renewal may have outlived the grant.
+      if (!canSend()) throw new Failure('ASSISTANT_DISABLED')
+      const body=packet.locationAllowed && !canSearch() ? withoutSearch(packet) : packet
+      return invoke<Outcome>('interview',body,token)
+    },
     status:requestId=>read<Outcome>('drafts.turn',{requestId}),
     get:id=>read<Draft>('drafts.get',{id}),
     commit:(op,token)=>commit(op.op,op.body,op.requestId,token),
@@ -37,7 +43,7 @@ export function useDraftSession(role:Role, existing?:string) {
       body:{taskId},headers:{Authorization:'Bearer '+token},signal,
     }),
     invalidate:all=>invalidateInterview(query,role,all),
-  }),[userId,role,existing,query,sessionId])
+  }),[userId,role,existing,query,sessionId,canSend,canSearch])
   const state = useSyncExternalStore(controller.subscribe,controller.snapshot)
   const {progress,pending,issue,unreceived,delayMs,loadFailed} = state
   useEffect(controller.mount,[controller])

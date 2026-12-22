@@ -16,6 +16,13 @@ type Receipt =
   | {state:'FAILED';draft?:Draft;code?:string}
   | {state:'REJECTED';error:Fault}
 
+// Revoking automatic search must not lose the message or give an old
+// manual turn new authority. Keep its original request ID and local journal.
+export function withoutSearch(turn:PendingTurn):PendingTurn {
+  const {locationAllowed:_,inlineLookup:__,...manual}=turn
+  return manual
+}
+
 export function fault(error:unknown):error is Fault {
   return !!error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
 }
