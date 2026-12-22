@@ -71,8 +71,6 @@ export function MainHeader({ title, tools, count, search }: {
   const bar = Math.min(720,width-2*Math.max(left,right))
   const margin = bar < 360 ? 14 : 19
   const logo = Math.max(60,Math.min(134,Math.round(bar*.33),bar-2*(margin+55)))
-  const stack = (bar-logo)/2-margin < 44+48*fontScale
-  const portraitSize = home ? (stack ? 36 : 38) : 46
   const wrap = !!title && !!tools && (width<360 || fontScale>1.15)
   const menuInset = usable / fontScale < 200 ? 6 : 14
   const menuLeft = (home ? (width-bar)/2 : left) + menuInset
@@ -89,10 +87,11 @@ export function MainHeader({ title, tools, count, search }: {
     onPress={() => go('/obavestenja')} badge={count ?? inbox.data?.unread ?? 0} />
   const profile = <Touch accessibilityLabel={[t('Meni profila'),name].filter(Boolean).join(', ')} accessibilityState={{expanded:visible}}
     testID="account-menu" onPress={() => { setError(undefined); open(true) }}
-    style={home ? [s.homeAccount,stack && s.vertical] : [s.account,{maxWidth:nameWidth}]}>
-    <Portrait flat size={portraitSize} avatarId={account.profile.avatarId} name={name} />
-    {!!shortName && <T tone={home ? 'label' : 'small'} ink={color.green} testID="account-name" numberOfLines={1}
-      ellipsizeMode="tail" style={[s.shortName,home && !stack && s.shrink]}>{shortName}</T>}
+    style={home ? s.homeAccount : [s.account,{maxWidth:nameWidth}]}>
+    <Portrait flat size={home ? 42 : 46} avatarId={account.profile.avatarId} name={name} />
+    {!!shortName && <T tone={home ? 'label' : 'small'} ink={color.green} testID="account-name"
+      numberOfLines={home && fontScale>1.1 ? 2 : 1} adjustsFontSizeToFit={home} minimumFontScale={home ? .8 : undefined}
+      ellipsizeMode="tail" style={s.shortName}>{shortName}</T>}
   </Touch>
   return <>
     {home ? <View testID="home-header" style={[s.homeBar,{width:bar,paddingHorizontal:margin}]}>
@@ -151,9 +150,7 @@ const s = StyleSheet.create({
   start:{flex:1,minWidth:0,alignItems:'flex-start',paddingRight:4},
   end:{flex:1,minWidth:0,alignItems:'flex-end',paddingLeft:4},
   homeBell:{width:48,height:48},
-  homeAccount:{minHeight:48,minWidth:48,maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:6},
-  vertical:{flexDirection:'column',gap:1},
-  shrink:{flexShrink:1},
+  homeAccount:{minHeight:48,minWidth:48,maxWidth:'100%',flexDirection:'column',alignItems:'center',gap:1},
   left:{alignItems:'flex-start'},
   leftOrigin:{transformOrigin:'left top'},
   veil:{flex:1,backgroundColor:color.veil,alignItems:'flex-end'},

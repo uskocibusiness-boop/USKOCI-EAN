@@ -2,6 +2,7 @@ import { AudioModule, setAudioModeAsync, type AudioStream } from 'expo-audio'
 import type { Frame } from './pcm'
 
 let inUse = false
+let restoring: Promise<void> | undefined
 
 // Allocate a separate native stream for every take. Already queued native
 // callbacks can never become audio for the next conversation.
@@ -14,8 +15,11 @@ export function microphone(buffer: (frame: Frame) => void, interrupted: () => vo
     owned = false
     try { stream?.release() } catch { /* native owner already gone */ }
     stream = undefined
-    void setAudioModeAsync({allowsRecording:false,playsInSilentMode:true,interruptionMode:'doNotMix',
-      shouldPlayInBackground:false,allowsBackgroundRecording:false}).catch(()=>{}).finally(()=>{inUse=false})
+    restoring = setAudioModeAsync({allowsRecording:false,playsInSilentMode:true,interruptionMode:'doNotMix',
+      shouldPlayInBackground:false,allowsBackgroundRecording:false}).catch(()=>{}).finally(()=>{
+        inUse=false
+        restoring=undefined
+      })
   }
   function stop() {
     closed = true
@@ -23,6 +27,9 @@ export function microphone(buffer: (frame: Frame) => void, interrupted: () => vo
     try { stream?.stop() } finally { if (!opening) release() }
   }
   async function start() {
+    // A quick second press can arrive during native audio mode restoration.
+    // Never queue behind an active recording or reopen a cancelled take.
+    if (restoring) await restoring
     if (inUse || closed) throw Error('MIC_BUSY')
     inUse = owned = opening = true
     try {

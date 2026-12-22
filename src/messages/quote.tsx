@@ -6,12 +6,12 @@ import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { voiceTime, type Reply } from './reply'
 
-export function Quote({reply,partner,onPress,testID}:{
-  reply:Reply; partner:string|null; onPress?:()=>void; testID?:string
+export function Quote({reply,partner,onPress,testID,short}:{
+  reply:Reply; partner:string|null; onPress?:()=>void; testID?:string; short?:boolean
 }) {
   const t=useT()
   if (!reply.available) return <View testID={testID} style={s.missing}>
-    <T tone="small" muted>{t('Izvorna poruka više nije dostupna.')}</T>
+    <T tone="small" muted numberOfLines={short?1:undefined}>{t('Izvorna poruka više nije dostupna.')}</T>
   </View>
   const image=reply.kind==='MESSAGE_PHOTO'
   const voice=reply.kind==='MESSAGE_VOICE'
@@ -19,6 +19,9 @@ export function Quote({reply,partner,onPress,testID}:{
   const description=voice ? [t('Glasovna poruka'),voiceTime(reply.durationMs)].filter(Boolean).join(' · ') :
     image?t('Fotografija'):reply.text?.replace(/\s+/g,' ').trim()
   const label=who+', '+description
+  if (short) return <View accessible accessibilityLabel={label} testID={testID} style={s.quote}>
+    <T muted tone="detail" numberOfLines={1} style={s.shrink}>{description}</T>
+  </View>
   const Icon=image?ImageIcon:voice?MicrophoneIcon:null
   const body=<View style={s.quote}>
     <View style={s.col}>

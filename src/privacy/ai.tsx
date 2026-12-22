@@ -27,7 +27,7 @@ export function purpose(scope:AiScope,t:Translator) {
 
 function explain(scope:AiScope,t:Translator) {
   if (scope==='assistant') return t('Google Gemini koristi vaše poruke, deo razgovora i priložene fotografije da pripremi zadatak ili radni profil. Sami potvrđujete objavu.')
-  if (scope==='voice') return t('Google Gemini pretvara vaš glas u tekst dok govorite. Otkazivanje zaustavlja prenos, ali ne povlači već poslati zvuk. Za početak ponovo dodirnite mikrofon.')
+  if (scope==='voice') return t('Google Gemini prima i prepisuje vaš glas dok govorite. Otkazivanje zaustavlja dalji prenos zvuka.')
   if (scope==='photos') return t('Google Gemini proverava da li su fotografije koje izaberete prikladne za objavu uz zadatak.')
   return t('Google Gemini po potrebi proverava javno pitanje i odgovor uz uslove zadatka.')
 }
@@ -124,13 +124,14 @@ export function useAiChoice(enabled=true) {
         testID="ai-allow" loading={state.busy} onPress={()=>void approve()}/>
       <LinkButton label={t('Odustanite')} testID="ai-cancel" onPress={cancel}/>
     </>}>
-    {prompt==='voice' && !store.allowed('assistant') && <T>{explain('assistant',t)}</T>}
     {intent.current?.declineService && <T>{t('Spisak usluga se promenio. Google Gemini može da proveri predloženi naziv usluge i način rada pre čuvanja.')}</T>}
-    <T>{explain(prompt,t)}</T>
+    <T>{prompt==='voice' && !store.allowed('assistant')
+      ? t('Google Gemini uživo prepisuje vaš glas. Iz poruka i priloženih slika priprema zadatak ili radni profil. Otkazivanje zaustavlja dalji prenos zvuka.')
+      : explain(prompt,t)}</T>
     {option && <Check checked={checked} onChange={setChecked} label={option.label}
       disabled={state.busy} testID="ai-optional"/>}
     {option && checked && <T tone="detail" muted>{option.detail}</T>}
-    <T muted tone="detail">{t('Izbor za ovaj uređaj možete promeniti u odeljku Privatnost i bezbednost.')}</T>
+    <T muted tone="detail">{t('Izbor možete promeniti u podešavanjima privatnosti.')}</T>
     <Notice text={failed}/>
   </Sheet> : null
 

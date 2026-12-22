@@ -14,7 +14,7 @@ type Ports = {
   connect(signal: AbortSignal): Promise<VoiceSocket>
   render(phase: Phase): void
   preview(text: string): void
-  close(text?: string, send?: boolean): void
+  close(text?: string, send?: boolean, notice?: 'empty'): void
 }
 const setupMs = 15_000
 const finalMs = 15_000
@@ -80,18 +80,24 @@ export function liveDictation(ports: Ports): Session {
     if (socket) disconnect(socket,cancel && !released)
     socket = undefined
   }
-  function close(text?: string, sendNow = false) {
+  function close(text?: string, sendNow = false, notice?: 'empty') {
     if (closed) return
     closed = true
     dispose(!text)
     lastText = ''
-    ports.close(text,!!text && sendNow)
+    ports.close(text,!!text && sendNow,notice)
   }
   function fail(reason: 'connection' | 'incomplete') {
     if (signal.aborted) return
     submit = false
     dispose(true)
     render(usable(lastText) ? 'partial' : reason)
+  }
+  function empty() {
+    if (signal.aborted) return
+    // A usable preview still belongs to the user, even without a final.
+    if (usable(lastText)) return fail('incomplete')
+    close(undefined,false,'empty')
   }
   function expect(ms: number) {
     expires = performance.now() + ms
@@ -142,6 +148,7 @@ export function liveDictation(ports: Ports): Session {
     if (!ports.active()) return interrupt()
     if (expires && performance.now() >= expires) return fail('connection')
     const event = liveEvent(raw)
+    if (event?.kind==='empty' && released) return empty()
     if (!event || event.kind==='error') return fail(ready ? 'incomplete' : 'connection')
     if (event.kind==='revoked') return close()
     if (event.kind==='ready') {
@@ -209,7 +216,7 @@ export function liveDictation(ports: Ports): Session {
     submit = sendNow && performance.now()-began < liveSeconds*1000
     try {
       halt()
-      if (!encoder.finish(liveRate/10)) return fail('incomplete')
+      if (!encoder.finish(liveRate/10)) return empty()
       if (signal.aborted) return
       render('waiting')
       pump()

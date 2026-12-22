@@ -23,10 +23,11 @@ const code=(path:string)=>ts.transpileModule(fs.readFileSync(new URL('../../src/
 const panel=code('index.tsx'),microphone=code('capture.ts')
 
 type Root = {render(element: React.ReactNode):void; unmount():void}
-async function exercise(root:Root,os:string,target='staging',work=false){
+async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='staging',work=false){
  let grants=0,allowed=false,sessionReads=0,nativeSpeech=0,streams=0,uuid=0
  let stream!:Stream,socket!:Socket,authChange!:(event:string,user:null)=>void
  let modal=false,delay=false,wake!:()=>void,granted=false
+ let delayedReset=false,reset!:()=>void
  type Listener=(value:string)=>void
  const callbacks=new Map<string,Set<Listener>>(),received:[string,boolean][]=[],busy:boolean[]=[],calls:string[]=[]
  const state={currentState:'active',addEventListener:(name:string,callback:(value:string)=>void)=>{
@@ -75,7 +76,9 @@ async function exercise(root:Root,os:string,target='staging',work=false){
   'react-native-reanimated':{__esModule:true,default:{View},withSequence:(a:number)=>a,withTiming:(a:number)=>a,withDelay:no,useAnimatedStyle:(fn:()=>unknown)=>fn(),useReducedMotion:()=>false,
    useSharedValue:(a:number)=>React.useMemo(()=>({get:()=>a,set:no}),[])},
   'expo':{requireOptionalNativeModule:()=>{nativeSpeech++;return null}},
-  'expo-audio':{AudioModule:{AudioStream:Stream},setAudioModeAsync:async()=>{},
+  'expo-audio':{AudioModule:{AudioStream:Stream},setAudioModeAsync:async({allowsRecording}:{allowsRecording:boolean})=>{
+    if(delayedReset && !allowsRecording)await new Promise<void>(resolve=>{reset=resolve})
+  },
     getRecordingPermissionsAsync:async()=>({granted,canAskAgain:true}),
     requestRecordingPermissionsAsync:async()=>{
       grants++
@@ -100,8 +103,8 @@ async function exercise(root:Root,os:string,target='staging',work=false){
  mods['@/ui/revealed-text']=load(code('../ui/revealed-text.ts'))
  mods['./capture']=load(microphone)
  const {Dictation}=load(panel) as typeof import('../../src/dictation/index.tsx')
- let voiceAllowed=false,requests=0
- const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,onKeyboard:no,conversationKey:key,voiceAllowed:()=>voiceAllowed,
+ let voiceAllowed=false,requests=0,keyboards=0
+ const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,onKeyboard:()=>{keyboards++},conversationKey:key,voiceAllowed:()=>voiceAllowed,
    requestVoice:()=>{requests++},onText:(t,send)=>received.push([t,send]),onBusy:v=>busy.push(v)})))
  const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
  const click=(id:string,method='onPress',ms=0,y=520)=>act(async()=>get(id)[method]({nativeEvent:{pageX:280,pageY:y,timestamp:ms,touches:[{}],identifier:1}}))
@@ -143,7 +146,53 @@ async function exercise(root:Root,os:string,target='staging',work=false){
    assert.equal(stream.isStreaming,false)
    assert.equal(stream.released,true)
    delay=false
+   // A short empty take ends before the socket is ready. Typing and
+   // dictating are both available while the transient hint is visible.
    await press()
+   await up(510)
+   const idle=()=>{
+     assert.equal(get('empty').children,'Govor nije prepoznat.')
+     assert.equal(get('begin').onStartShouldSetResponder(),true)
+     assert.equal(controls.has('dictation-cancel'),false)
+     assert.equal(controls.has('dictation-panel'),false)
+     assert.equal(busy.at(-1),false)
+     assert.equal(stream.released,true)
+     assert.deepEqual(received,[])
+   }
+   idle()
+   await act(async()=>controls.get('interview-keyboard').onPress())
+   assert.equal(keyboards,1)
+   await act(async()=>tick(2499))
+   idle()
+   await act(async()=>tick(1))
+   assert.equal(controls.has('dictation-empty'),false)
+   // A new press may arrive after releasing the microphone but before
+   // Expo has finished restoring the previous audio mode.
+   for(const interrupt of [true,false]){
+     delayedReset=true
+     await press()
+     await up(510)
+     delayedReset=false
+     idle()
+     const previous=streams
+     await press()
+     assert.equal(controls.has('dictation-empty'),false)
+     assert.equal(streams,previous)
+     if(interrupt)await act(async()=>status('background'))
+     await act(async()=>reset())
+     assert.equal(streams,previous+(interrupt?0:1))
+     if(interrupt)await act(async()=>status('active'))
+   }
+   await act(async()=>{socket.event('ready');stream.buffer()})
+   await up(610)
+   const done=socket.onmessage!
+   await act(async()=>done({data:'{"kind":"error","code":"EMPTY"}'}))
+   idle()
+   await press()
+   await act(async()=>{tick(2500);done({data:'{"kind":"final","text":"Late"}'})})
+   assert.equal(controls.has('dictation-empty'),false)
+   assert.equal(busy.at(-1),true)
+   assert.deepEqual(received,[])
    await act(async()=>stream.buffer())
    assert.equal(socket.sent.length,0)
    await click('stop','onResponderMove',410,410)
@@ -230,15 +279,17 @@ async function exercise(root:Root,os:string,target='staging',work=false){
  if(target!=='local')assert.deepEqual(received.map(a=>a[1]),[true,true,false,false])
  await act(async()=>root.render(null))
 }
-test('React microphone gestures, permission denial, delayed ready, editing, interruption and logout',async()=>{
+test('React microphone gestures, permission denial, silence, delayed ready, editing, interruption and logout',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']})
+ const tick=(ms:number)=>t.mock.timers.tick(ms)
  const doc={nodeType:9,addEventListener:no,removeEventListener:no,activeElement:null,body:null,defaultView:{}}
  doc.defaultView={document:doc,HTMLIFrameElement:class{}}
  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:no,removeEventListener:no})
  try {
-  await exercise(root,'android')
-  await exercise(root,'ios','staging',true)
-  await exercise(root,'android','local')
+  await exercise(root,tick,'android')
+  await exercise(root,tick,'ios','staging',true)
+  await exercise(root,tick,'android','local')
  } finally {
   await act(async()=>root.unmount())
   for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis,key)

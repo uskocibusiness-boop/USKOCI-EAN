@@ -51,16 +51,27 @@ type ScreenProps = {
 export function Screen({ children, title, onBack, header, end, footer, wash, style, scroll = true,
   keyboard, tab, testID }: ScreenProps) {
   const insets = useSafeAreaInsets()
-  const {width} = useWindowDimensions()
+  const {width,fontScale} = useWindowDimensions()
   const bottom = tab ? 0 : insets.bottom
-  return <KeyboardAvoidingView testID={testID} enabled={!!keyboard} behavior="padding"
-    style={[s.fill, { paddingTop: insets.top, backgroundColor: wash ? color.wash : color.paper }]}>
-    {header ?? (title && <Header title={title} back={onBack} end={end} />)}
+  const side = Math.max(insets.left,insets.right)
+  const paddingHorizontal = width-2*side < 360 ? 14 : 20
+  // A form can scroll its actions into reach if the keyboard leaves little room.
+  // Measure the whole space below the header so moving the actions cannot oscillate.
+  const [room,setRoom] = useState<number>()
+  const form = keyboard && scroll
+  const inline = form && !!footer && room !== undefined && room < 220 + 100*fontScale
+  const content = <>
     {scroll ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-      showsVerticalScrollIndicator={false} contentContainerStyle={[s.body, { paddingHorizontal:width<360?14:20, paddingBottom: 22 + (footer ? 0 : bottom) }, style]}>
+      showsVerticalScrollIndicator={false} contentContainerStyle={[s.body, { paddingHorizontal, paddingBottom:22 + (footer && !inline ? 0 : bottom) }, style]}>
       {children}
+      {inline && <View style={{gap:5}}>{footer}</View>}
     </ScrollView> : <View style={[s.fill, !footer && { paddingBottom: bottom }, style]}>{children}</View>}
-    {footer && <View style={[s.footer, { paddingBottom: 10 + bottom, paddingHorizontal:width<360?14:20 }]}>{footer}</View>}
+    {footer && !inline && <View style={[s.footer, { paddingBottom:10 + bottom, paddingHorizontal }]}>{footer}</View>}
+  </>
+  return <KeyboardAvoidingView testID={testID} enabled={!!keyboard} behavior="padding"
+    style={[s.fill, { paddingTop:insets.top, paddingHorizontal:side, backgroundColor:wash ? color.wash : color.paper }]}>
+    {header ?? (title && <Header title={title} back={onBack} end={end} />)}
+    {form ? <View style={s.fill} onLayout={e=>setRoom(e.nativeEvent.layout.height)}>{content}</View> : content}
   </KeyboardAvoidingView>
 }
 
@@ -111,7 +122,7 @@ type OpenProps = SheetProps & {
 }
 
 function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel }: OpenProps) {
-  const { top, bottom } = useSafeAreaInsets()
+  const { top, bottom, left, right } = useSafeAreaInsets()
   const { height, width, fontScale } = useWindowDimensions()
   const reduced = useReducedMotion()
   const t = useT()
@@ -195,7 +206,7 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
     <GestureHandlerRootView style={s.fill} pointerEvents={leaving ? 'none' : 'auto'}
       accessibilityElementsHidden={leaving} importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.veil }, scrim]} />
-      <KeyboardAvoidingView behavior="padding" style={[s.veil, { paddingTop: top + 12 }]}>
+      <KeyboardAvoidingView behavior="padding" style={[s.veil, { paddingTop: top + 12, paddingHorizontal: Math.max(left,right) }]}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={outside} />
         <Animated.View testID={testID} accessibilityViewIsModal onAccessibilityEscape={outside}
           style={[s.sheet, { maxHeight: Math.max(1, height - top - 12), paddingBottom: 12 + bottom }, slide]}

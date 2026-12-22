@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { FlatList, Keyboard, StyleSheet, TextInput, View, useWindowDimensions, type ListRenderItem } from 'react-native'
+import { FlatList, Keyboard, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type ListRenderItem } from 'react-native'
 import { router } from 'expo-router'
 import {
   ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon, UserIcon,
@@ -23,7 +23,7 @@ import { pauseComposer } from './refresh'
 import { originalPost, resolveReply, sameOriginal, targetFor, type Original, type ReplyTarget } from './reply'
 
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
-function RoomTitle({ thread, menu }: { thread:Thread; menu:()=>void }) {
+function RoomTitle({ thread, menu, short }: { thread:Thread; menu:()=>void; short:boolean }) {
   const t=useT()
   const {width,fontScale}=useWindowDimensions()
   const narrow=width/fontScale<330
@@ -40,15 +40,15 @@ function RoomTitle({ thread, menu }: { thread:Thread; menu:()=>void }) {
       {group ? <Art name="people" size={narrow?36:42}/> :
         <Portrait name={name} avatarId={person?.avatarId??null} size={narrow?38:42} flat/>}
       <View style={{flex:1,gap:2}}>
-        <T tone="action" numberOfLines={narrow?2:1}>{primary}</T>
-        {!!secondary && <T tone="small" numberOfLines={1} muted>{secondary}</T>}
+        <T tone="action" numberOfLines={narrow&&!short?2:1}>{primary}</T>
+        {!short && !!secondary && <T tone="small" numberOfLines={1} muted>{secondary}</T>}
       </View>
     </Touch>
     <IconButton testID="thread-menu" icon={DotsThreeIcon} size={27} label={t('Opcije razgovora')} plain onPress={menu}/>
   </View>
 }
 
-function AgreementTitle({thread,menu,groupPath}:{thread:Thread;menu:()=>void;groupPath?:string}) {
+function AgreementTitle({thread,menu,groupPath,short}:{thread:Thread;menu:()=>void;groupPath?:string;short:boolean}) {
   const t=useT()
   const {width,fontScale}=useWindowDimensions()
   const compact=width/fontScale<310
@@ -59,8 +59,8 @@ function AgreementTitle({thread,menu,groupPath}:{thread:Thread;menu:()=>void;gro
       accessibilityLabel={[name,t('Privatan razgovor'),t('Opcije razgovora')].join(', ')}>
       <Portrait name={name} avatarId={person?.avatarId??null} size={compact?36:42} flat/>
       <View style={{flex:1,gap:1}}>
-        <T tone="action" numberOfLines={compact?2:1}>{name}</T>
-        <T tone="small" muted>{t('Privatan razgovor')}</T>
+        <T tone="action" numberOfLines={compact&&!short?2:1}>{name}</T>
+        {!short && <T tone="small" muted>{t('Privatan razgovor')}</T>}
       </View>
     </Touch>
     {groupPath && <Touch testID="thread-group" quiet accessibilityLabel={t('Zajednički razgovor')}
@@ -90,10 +90,20 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const [canWrite,ready]=useState(true)
   const input=useRef<ComponentRef<typeof TextInput>>(null)
   const list=useRef<FlatList<Post>>(null)
-  const {width,height}=useWindowDimensions()
+  const {width,height,fontScale}=useWindowDimensions()
   const photoWidth=Math.min(275,Math.max(112,Math.floor((width-68)*.78)))
   const result=useThread(id,menu || !!selected || !!originalOf || reporting,!!replyTarget || !!jump)
   const {thread,posts,near,reach,sent,unreadId}=result
+  const [keyboardY,setKeyboardY]=useState(()=>Keyboard.metrics()?.screenY)
+  useEffect(()=>{
+    if (!result.active) return
+    const show=Keyboard.addListener('keyboardDidShow',event=>setKeyboardY(event.endCoordinates.screenY))
+    const resize=Keyboard.addListener('keyboardDidChangeFrame',event=>setKeyboardY(event.endCoordinates.screenY))
+    const hide=Keyboard.addListener('keyboardDidHide',()=>setKeyboardY(undefined))
+    setKeyboardY(Keyboard.metrics()?.screenY)
+    return ()=>{show.remove();resize.remove();hide.remove()}
+  },[result.active])
+  const short=keyboardY!==undefined && Math.min(height,keyboardY)<390+180*(Math.min(fontScale,2)-1)
   const group=thread?.kind==='GROUP'
   const through=thread?.otherReadThrough ?? null
   // Resolve the current authorized row on each revision. Never keep a copy
@@ -164,7 +174,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     if (result.active && result.hasNextPage && !result.isFetching && !result.isError && !near)
       void result.fetchNextPage({ cancelRefetch:false })
   }
-  const composer=(writable || paused) ? <Composer id={id} paused={paused} sent={afterSend} input={input} ready={ready}
+  const composer=(writable || paused) ? <Composer id={id} paused={paused} short={short} sent={afterSend} input={input} ready={ready}
     reply={answer} partner={partner} clearReply={()=>replyTo(undefined)}/> : undefined
   if (!thread) {
     return <Screen header={navigation?.()} title={t('Poruke')} onBack={back} footer={composer}>
@@ -181,14 +191,16 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   return <Screen testID="room" keyboard scroll={false} style={s.surface}
     header={navigation ? <>
       {navigation(showMenu)}
-      <AgreementTitle thread={thread} menu={showMenu} groupPath={groupPath}/>
-    </> : <RoomTitle thread={thread} menu={showMenu}/>}
+      <AgreementTitle short={short} thread={thread} menu={showMenu} groupPath={groupPath}/>
+    </> : <RoomTitle short={short} thread={thread} menu={showMenu}/>}
     footer={composer ??
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
-    {!posts.length ? <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
-      detail={group ? t('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.') :
-        t('Ove poruke ostaju između vas dvoje i posle izbora.')}/> :
+    {!posts.length ? <ScrollView keyboardDismissMode="on-drag">
+      <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
+        detail={group ? t('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.') :
+          t('Ove poruke ostaju između vas dvoje i posle izbora.')}/>
+    </ScrollView> :
       <FlatList testID="thread-posts" ref={list} inverted data={posts} keyExtractor={postKey}
         viewabilityConfig={readView} onViewableItemsChanged={result.onViewableItemsChanged}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" initialNumToRender={14}

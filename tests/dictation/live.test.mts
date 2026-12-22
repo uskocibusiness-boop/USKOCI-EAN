@@ -192,7 +192,7 @@ test('sign out after release discards late previews and finals without sending a
 })
 
 test('interruption, premature final and disconnection preserve only a manually editable preview',async()=>{
-  for(const loss of ['blur','drop','native','premature','error','invalid','empty','missedFocus']){
+  for(const loss of ['blur','drop','native','premature','error','invalid','empty','silentEnd','missedFocus']){
     const f=fixture()
     await f.session.begin()
     f.event('ready')
@@ -205,6 +205,7 @@ test('interruption, premature final and disconnection preserve only a manually e
     if(loss==='error') f.ws.onmessage!({data:'{"kind":"error","code":"LIMIT"}'})
     if(loss==='invalid') f.event('preview','\u0000')
     if(loss==='empty'){f.session.stop(true);f.event('final','   ')}
+    if(loss==='silentEnd'){f.session.stop(true);f.ws.onmessage!({data:'{"kind":"error","code":"EMPTY"}'})}
     if(loss==='missedFocus'){f.session.stop(true);f.active(false);f.event('final','Neželjeno');f.active(true)}
     assert.equal(f.session.phase(),'partial',loss)
     assert.deepEqual(f.results,[])
@@ -310,11 +311,51 @@ test('a long handshake drains in order with opportunities to cancel and no dupli
   }
 })
 
-test('silence, invalid frames and oversized startup queues cannot release a transcript',async()=>{
-  for(const problem of ['silent','rate','format','cap']){
+test('silence on the device or a confirmed empty release closes once, with no text to send',async()=>{
+  for(const kind of ['noData','silent','tooShort','remote']){
+    const closed:unknown[]=[]
+    const f=fixture({close:(...args)=>closed.push(args)})
+    await f.session.begin()
+    const late=f.ws.onmessage!
+    if(kind==='silent')f.audio(0)
+    if(kind==='tooShort')f.audio(3,150)
+    if(kind==='remote'){f.event('ready');f.audio()}
+    f.session.stop(true)
+    if(kind==='remote'){
+      assert.deepEqual(closed,[])
+      late({data:'{"kind":"error","code":"EMPTY"}'})
+    }
+    late({data:'{"kind":"final","text":"Late"}'})
+    f.session.cancel()
+    assert.deepEqual(closed,[[undefined,false,'empty']])
+    assert.equal(f.counts().stop,1)
+    assert.equal(f.closed(),1)
+    assert.deepEqual(f.sent.filter(v=>typeof v==='string'),[kind==='remote'?'release':'cancel'])
+  }
+})
+
+test('unconfirmed silence, transport failures and timeouts never become a silence notice',async()=>{
+  for(const kind of ['premature','dropped','timeout','unexpected']){
     const f=fixture()
     await f.session.begin()
-    if(problem==='silent')f.audio(0)
+    f.event('ready')
+    f.audio()
+    if(kind!=='premature')f.session.stop(true)
+    if(kind==='dropped')f.ws.onclose!()
+    if(kind==='premature')f.ws.onmessage!({data:'{"kind":"error","code":"EMPTY"}'})
+    if(kind==='timeout')f.ws.onmessage!({data:'{"kind":"error","code":"TIMEOUT"}'})
+    if(kind==='unexpected')f.ws.onmessage!({data:'{"kind":"error","code":"EMPTY","extra":true}'})
+    assert.deepEqual(f.results,[])
+    assert.equal(f.closed(),1)
+    assert.ok(['connection','incomplete'].includes(f.session.phase()))
+    f.session.cancel()
+  }
+})
+
+test('invalid frames and oversized startup queues cannot release a transcript',async()=>{
+  for(const problem of ['rate','format','cap']){
+    const f=fixture()
+    await f.session.begin()
     if(problem==='rate'){f.audio();f.buffer({channels:1,sampleRate:44100,data:new ArrayBuffer(16)})}
     if(problem==='format')f.buffer({channels:1,sampleRate:16000,data:new ArrayBuffer(13)})
     if(problem==='cap')for(let i=0;i<151;i++)f.audio()

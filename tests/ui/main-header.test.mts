@@ -11,6 +11,7 @@ const empty=()=>null
 type Props={
   children?: React.ReactNode; testID?:string; style?:unknown; visible?:boolean; onPress?:()=>void
   accessibilityLabel?:string; badge?:number; width?:number; target?:boolean; numberOfLines?:number; ellipsizeMode?:string
+  size?:number; adjustsFontSizeToFit?:boolean; minimumFontScale?:number
 }
 function style(p:Props) { return Object.assign({},...[p.style].flat().filter(Boolean)) }
 
@@ -27,6 +28,7 @@ test('home puts the menu first, centers the original logo and keeps the bell ind
     return p.children??null
   }
   const Logo=()=>null
+  const Portrait=()=>null
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:capture,StyleSheet:{create:(s:unknown)=>s},Pressable:empty,ScrollView:capture,
@@ -35,7 +37,7 @@ test('home puts the menu first, centers the original logo and keeps the bell ind
     'react-native-reanimated':{__esModule:true,default:{View:capture},useAnimatedStyle:empty,useReducedMotion:()=>true,
       useSharedValue:()=>({set:empty})},
     'expo-router':{router:{push:(path:string)=>pushed.push(path)},useIsFocused:()=>active},
-    '@/account/shared':{Portrait:empty},'@/ui/icons':{CaretRightIcon:empty},'@/i18n':{useT:()=>String},
+    '@/account/shared':{Portrait},'@/ui/icons':{CaretRightIcon:empty},'@/i18n':{useT:()=>String},
     '@/auth/account':{useAccount:()=>({account:{profile:{name,avatarId:null}}})},
     '@/data/requests':{useRead:()=>({data:{unread}})},
     './theme':{color:{}},'./art':{Logo},'./page':{Rule:empty},
@@ -58,7 +60,7 @@ test('home puts the menu first, centers the original logo and keeps the bell ind
   try {
     for (const dimensions of [[280,1,0,0],[320,1,0,0],[320,1.65,0,0],[360,1,0,0],[390,1.15,0,0],[844,1,52,0],[1024,2,0,30]] as const) {
       ;[width,fontScale,left,right]=dimensions
-      for (const pair of [['Iva Primer',0],['ВладиславаВладислава Пример',109]] as const) {
+      for (const pair of [['Iva Primer',0],['Aleksandar Primer',9],['Александра Пример',12],['ВладиславаВладислава Пример',109]] as const) {
         ;[name,unread]=pair
         await render()
         const header=inputs.get('home-header')!
@@ -84,11 +86,18 @@ test('home puts the menu first, centers the original logo and keeps the bell ind
         const menu=inputs.get('account-menu')!, label=inputs.get('account-name')!
         assert.ok(menu.accessibilityLabel?.endsWith(name))
         assert.equal(label.children,name.split(' ')[0])
-        assert.equal(label.numberOfLines,1)
+        const [picture,below]=React.Children.toArray(menu.children) as React.ReactElement<Props>[]
+        assert.equal(picture.type,Portrait)
+        assert.equal(picture.props.size,42)
+        assert.equal(below.props.testID,'account-name')
+        assert.equal(style(menu).flexDirection,'column')
+        assert.equal(style(menu).alignItems,'center')
+        assert.equal(style(label).textAlign,'center')
+        assert.equal(label.numberOfLines,fontScale>1.1?2:1)
+        assert.equal(label.adjustsFontSizeToFit,true)
+        assert.ok(label.minimumFontScale!>=.8)
         assert.equal(label.ellipsizeMode,'tail')
         assert.ok(style(menu).minHeight>=48 && style(menu).maxWidth==='100%')
-        if (width===320) assert.equal(style(menu).flexDirection,fontScale>1?'column':'row')
-        if (width===360) assert.equal(style(menu).flexDirection,'row')
         assert.ok(style(inputs.get('alerts')!).width>=48 && style(inputs.get('alerts')!).height>=48)
         assert.equal(inputs.get('alerts')?.badge,unread)
       }
@@ -100,6 +109,9 @@ test('home puts the menu first, centers the original logo and keeps the bell ind
     assert.deepEqual(pushed,['/profil','/obavestenja'])
     await render('Poruke')
     assert.equal(inputs.has('home-header'),false)
+    const previous=React.Children.toArray(inputs.get('account-menu')!.children)[0] as React.ReactElement<Props>
+    assert.equal(previous.props.size,46)
+    assert.equal(inputs.get('account-name')!.numberOfLines,1)
     await press('account-menu')
     assert.equal(style(inputs.get('profile-menu')!).transformOrigin,'right top')
     active=false

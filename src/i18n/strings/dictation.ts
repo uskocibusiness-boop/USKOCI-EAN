@@ -55,6 +55,15 @@ export const dictation = {
     sq: 'Telefoni nuk e mbështet diktimin në këtë gjuhë. Mund të shkruani ose të përdorni mikrofonin e tastierës, nëse është i disponueshëm.',
     en: 'On-device dictation is unavailable for this language. Type your text or use the microphone on your keyboard if available.',
   },
+  'Govor nije prepoznat.': {
+    'sr-Cyrl': 'Говор није препознат.',
+    bs: 'Govor nije prepoznat.',
+    hr: 'Govor nije prepoznat.',
+    sl: 'Govor ni bil prepoznan.',
+    mk: 'Говорот не е препознаен.',
+    sq: 'Fjalët nuk u dalluan.',
+    en: 'No speech recognized.',
+  },
   'Nismo dobili jasan prepis. Pokušajte ponovo ili unesite tekst.': {
     'sr-Cyrl': 'Нисмо добили јасан препис. Покушајте поново или унесите текст.',
     bs: 'Nismo dobili jasan prijepis. Pokušajte ponovo ili unesite tekst.',

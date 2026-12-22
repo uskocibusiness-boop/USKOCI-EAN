@@ -17,6 +17,7 @@ import { ListLoading, Reveal } from '@/ui/loading'
 import { color, type } from '@/ui/theme'
 import { issue } from '@/jobs/problem'
 import { MapChoiceButtons, MapNotice, useMapChoice } from './map-choice'
+import { offerSearch } from './map-disclosure'
 import { InlinePoint } from './inline-point'
 import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
@@ -168,7 +169,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     markTyping(true)
     pause.current=setTimeout(stopTyping,1400)
   }
-  const looking=(typing && inputActive) || (speech && !!level)
+  const looking=!sending && !saving && ((typing && inputActive) || (speech && !!level))
   const shown=useRef<string|undefined>(undefined)
   const pins=useRef<PointSubmission|undefined>(undefined)
   const follow=useRef(true)
@@ -255,8 +256,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     pending,session.unreceived,session.busy,photos.busy,viewing,mapChoice.visit])
   const latest=useRef(turn)
   latest.current=turn
-  // A landmark can be enough. Offer the optional search on the first
-  // assistant choice without trying to guess an address from the message.
+  // Voice consent and the map setting have independent lifetimes.
   const searchOption=!work && (mapChoice.state==='choose' || mapChoice.failed)
     ? {label:t('Automatska pretraga mesta'),detail:t('Google Gemini dobija adresu ili orijentir iz poruke. LocationIQ dobija naziv mesta, adresu ili orijentir za pretragu i koordinate za proveru pina.')} : undefined
   const rememberMap=async(enabled:boolean,proceed?:()=>void)=>{
@@ -292,9 +292,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     if (photos.busy || saving || session.busy || mapChoice.saving || (speech && !transcript)
       || (!content && !hasInput) || mapChoice.state==='loading') return
     stopTyping()
+    const askSearch=decision===undefined && !!searchOption && offerSearch(content,d,focus)
     withAssistant(selected=>{
       const allow=decision ?? selected
-      if (allow===undefined && searchOption && content) {
+      if (allow===undefined && askSearch) {
         open('sendMap')
         return
       }
@@ -306,7 +307,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       saveInput(true)
       photos.reportChatError(undefined)
       void result.finally(()=>saveInput(false))
-    },decision===undefined)
+    },askSearch)
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)
@@ -373,10 +374,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           </View> : <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
             leading={sendButton || attach} onKeyboard={openKeyboard} onLevel={meter}
             disabled={!ai.ready || photos.busy || saving || session.busy || mapChoice.state==='loading' || !!mapChoice.saving}
-            voiceAllowed={()=>ai.isAllowed('voice')} requestVoice={authorized=>ai.request('voice',selected=>{
-              if (selected!==undefined) void rememberMap(selected)
-              authorized?.()
-            },searchOption)}
+            voiceAllowed={()=>ai.isAllowed('voice')} requestVoice={authorized=>ai.request('voice',()=>authorized?.())}
             onBusy={active=>{
               if (active) Keyboard.dismiss()
               else meter(undefined)
@@ -440,7 +438,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               active={!view && !menu && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
               onEditing={editLocation} onDiscardEdit={session.dismiss} onSave={savePoints}/>}
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
-              <AssistantFace work={work} size={34}/>
+              <AssistantFace work={work} size={34} pose={reply===turn && looking?'attention':'normal'}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>
             </View>}
             {!previousProfile && !!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type RefObject } from 'react'
 import { ActivityIndicator, AppState, Keyboard, Platform, StyleSheet, TextInput, View } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { PaperPlaneTiltIcon, XIcon } from '@/ui/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useLocale } from '@/i18n'
@@ -19,7 +20,7 @@ type Attachment = Exclude<Outgoing,{kind:'TEXT'}>
 
 type ComposerProps = {
   id:string; sent:(position:number)=>void; input:RefObject<ComponentRef<typeof TextInput>|null>; ready:(value:boolean)=>void
-  reply?:Reply; partner:string|null; clearReply:()=>void
+  reply?:Reply; partner:string|null; clearReply:()=>void; short?:boolean
 }
 
 function useDraft() {
@@ -36,10 +37,11 @@ export function Composer({paused,...props}:ComposerProps & {paused:boolean}) {
   return paused ? null : <ActiveComposer {...props} draft={draft}/>
 }
 
-function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft }:ComposerProps & {
+function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,short }:ComposerProps & {
   draft:ReturnType<typeof useDraft>
 }) {
   const { t,language }=useLocale()
+  const {bottom}=useSafeAreaInsets()
   const {account}=useAccount()
   const visit=useVisit()
   const {text,change,file,attach,command}=draft
@@ -85,7 +87,10 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft }:C
         userId:account.userId,threadId:id,
         active:()=>stillHere() && revision.current===start && AppState.currentState==='active',
       })
-      if (!result) return
+      if (!result) {
+        if (short && stillHere() && revision.current===start && AppState.currentState==='active') Keyboard.dismiss()
+        return
+      }
       if (reply) clearReply()
       void cache.invalidateQueries({ queryKey:['messages.list'],refetchType:'none' })
       if (file) attach(undefined)
@@ -99,10 +104,11 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft }:C
     }
   }
   const hint=t('Napišite poruku')
-  return <View style={{gap:7}}>
+  // The open keyboard already covers the navigation inset.
+  return <View style={short ? {gap:3,marginTop:-4,marginBottom:-bottom} : {gap:7}}>
     {!rejected && <Notice text={uncertain ? t('Slanje nije potvrđeno. Pokušajte ponovo sa istom porukom.') : issue(error,t,language)} />}
     {reply && <View style={s.response}>
-      <View style={s.grow}><Quote testID="reply-preview" partner={partner}
+      <View style={s.grow}><Quote testID="reply-preview" partner={partner} short={short}
         reply={blocked?{available:false}:reply}/></View>
       <IconButton label={t('Uklonite citat')} testID="cancel-reply" plain icon={XIcon} size={20}
         disabled={pending} onPress={cancelReply}/>
@@ -114,7 +120,7 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft }:C
         <IconButton label={t('Uklonite prilog')} testID="remove-attachment" disabled={pending} plain size={20} icon={XIcon} onPress={remove}/>
         {file.kind==='MESSAGE_PHOTO' ? <MediaPhoto mediaId={file.mediaId} label={t('Fotografija')}
           style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId}/>}
-      </View> : !recording && <TextInput ref={input} style={s.input} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
+      </View> : !recording && <TextInput ref={input} style={[s.input,short && {maxHeight:58,paddingVertical:5}]} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
         testID="message-input" multiline autoCapitalize="sentences" textAlignVertical="center"
         editable={!choosing && !recording} accessibilityLabel={hint} placeholder={hint}
         maxLength={4000} placeholderTextColor={color.secondary} selectionColor={color.green}/>}

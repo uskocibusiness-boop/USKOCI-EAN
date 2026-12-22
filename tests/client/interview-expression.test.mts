@@ -151,7 +151,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     }
     role='NEED';session.draft=draft;question=true
     await render();get('after-map');ask('normal','normal')
-    await edit('Odgovor');ask('normal','normal')
+    await edit('Odgovor');ask('attention','normal')
     question=false
     await edit('Dopuna');ask('attention')
     await edit('');session.draft=undefined

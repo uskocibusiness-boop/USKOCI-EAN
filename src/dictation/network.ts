@@ -40,7 +40,7 @@ export async function openLiveSocket(
   })
 }
 
-type Event = {kind:'ready'|'error'|'revoked'} | {kind:'preview'|'final';text:string}
+type Event = {kind:'ready'|'error'|'revoked'|'empty'} | {kind:'preview'|'final';text:string}
 
 export function liveEvent(raw: unknown): Event | undefined {
   if (typeof raw !== 'string' || raw.length > 24_100) return
@@ -51,6 +51,7 @@ export function liveEvent(raw: unknown): Event | undefined {
   const {kind,text} = packet
   if (kind === 'ready' && fields === 1) return {kind}
   if (kind === 'error' && fields === 2 && typeof packet.code === 'string') {
+    if (packet.code==='EMPTY') return {kind:'empty'}
     return {kind:packet.code==='SESSION' ? 'revoked' : 'error'}
   }
   if (fields !== 2 || (kind !== 'preview' && kind !== 'final') || typeof text !== 'string' ||

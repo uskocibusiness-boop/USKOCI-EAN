@@ -19,7 +19,7 @@ export function GeoCredit({compact=false}:{compact?:boolean}) {
   const link = 'https://locationiq.com'
   return <Touch accessibilityRole="link" onPress={() => { void Linking.openURL(link).catch(() => fail(true)) }}
     style={[s.credit,compact && {minHeight:36}]} accessibilityLabel="Search by LocationIQ.com">
-    <T tone="label" ink={color.green} style={{textDecorationLine:'underline'}}>
+    <T tone="label" ink={color.green} style={{textDecorationLine:'underline',flexShrink:1}}>
       {failed ? link : 'Search by LocationIQ.com'}
     </T>
     <ArrowSquareOutIcon size={15} color={color.green} />
@@ -182,5 +182,5 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
 
 const s = StyleSheet.create({
   body:{flex:1,paddingHorizontal:18,gap:10,paddingTop:8},
-  credit:{minHeight:46,alignSelf:'center',alignItems:'center',justifyContent:'center',flexDirection:'row',gap:5},
+  credit:{maxWidth:'100%',minHeight:46,alignSelf:'center',alignItems:'center',justifyContent:'center',flexDirection:'row',gap:5},
 })

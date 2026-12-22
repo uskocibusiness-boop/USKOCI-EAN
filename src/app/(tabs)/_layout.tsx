@@ -16,10 +16,10 @@ type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0
 const mark = FadeIn.duration(142).easing(Easing.out(Easing.cubic))
 
 function TabBar({ state, emitter, navigateToTab }: BarProps) {
-  const { bottom } = useSafeAreaInsets()
+  const { bottom, left, right } = useSafeAreaInsets()
   const { width,fontScale } = useWindowDimensions()
   const {t,language} = useLocale()
-  const sizing=navLayout(width,fontScale,language==='sr-Cyrl')
+  const sizing=navLayout(width-left-right,fontScale,language==='sr-Cyrl')
   const measured=language==='sr-Latn' || language==='sr-Cyrl'
   const { hidden,height,measure } = useMapTabs()
   const focused=state.routes[state.index]
@@ -39,7 +39,7 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
   }
   return <Animated.View testID="navigation" pointerEvents={inaccessible ? 'none' : 'auto'}
     accessibilityElementsHidden={inaccessible} importantForAccessibility={inaccessible ? 'no-hide-descendants' : 'auto'}
-    style={[{backgroundColor:color.paper,paddingBottom:Math.max(4,bottom)},onMap && s.overlay,shift]}>
+    style={[{backgroundColor:color.paper,paddingBottom:Math.max(4,bottom),paddingLeft:left,paddingRight:right},onMap && s.overlay,shift]}>
     <View style={[s.tabs,{marginHorizontal:sizing.margin}]} accessibilityRole="tablist"
       onLayout={event => measure(event.nativeEvent.layout.height)}>
       {state.routes.map(route => {

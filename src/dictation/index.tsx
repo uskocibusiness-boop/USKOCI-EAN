@@ -54,6 +54,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
   const permitted=!hosted || voiceAllowed()
   const focused = useRef(false)
   const [phase, setPhase] = useState<Phase>()
+  const [empty, showEmpty] = useState(false)
   const [seconds, setSeconds] = useState(0)
   const job = useRef<Session | null>(null)
   const touch = useRef<VoiceTouch | undefined>(undefined)
@@ -120,8 +121,14 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     return () => clearInterval(timer)
   },[recording])
 
-  const cancel = useCallback(() => job.current?.cancel(),[])
+  useEffect(() => {
+    if (!empty) return
+    const timer = setTimeout(() => showEmpty(false),2500)
+    return () => clearTimeout(timer)
+  },[empty])
+  const cancel = useCallback(() => { showEmpty(false); job.current?.cancel() },[])
   const interrupt = useCallback(() => {
+    showEmpty(false)
     const current = job.current
     if (current?.interrupt) current.interrupt()
     else current?.cancel()
@@ -154,6 +161,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
 
   function begin() {
     if (disabled || !focused.current || job.current || AppState.currentState !== 'active') return
+    showEmpty(false)
     Keyboard.dismiss()
     // Granting access never starts the microphone. Tap or hold again so
     // the release belongs to the gesture that actually began recording.
@@ -196,7 +204,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
         }
         setPhase(next)
       },
-      close: (text?: string,sendNow?: boolean) => {
+      close: (text?: string,sendNow?: boolean,notice?: 'empty') => {
         if (sessionId.current !== id) return
         const allowed = valid()
         sessionId.current = undefined
@@ -206,6 +214,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
         preview('')
         job.current = null
         setPhase(undefined)
+        if (allowed && notice==='empty') showEmpty(true)
         callbacks.current.onBusy?.(false)
         if (text && allowed) callbacks.current.onText(text,!!sendNow)
       },
@@ -299,10 +308,12 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
         contentContainerStyle={s.words} onContentSizeChange={() => words.current?.scrollToEnd({animated:!reduced})}>
         <T testID="dictation-preview" accessibilityLiveRegion="polite">{transcript}</T>
       </ScrollView>}
-    {!!phase && controls && <View style={s.status}>
+    {(!!phase || empty) && controls && <View style={s.status}>
       {(recording || confirmed) && !busy &&
         <T tone="label" style={s.timer}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}</T>}
-      <T tone="small" muted style={s.center} accessibilityLiveRegion="polite">{tip}</T>
+      <T tone="small" muted style={s.center} accessibilityLiveRegion="polite" testID={empty ? 'dictation-empty' : undefined}>
+        {empty ? t('Govor nije prepoznat.') : tip}
+      </T>
     </View>}
     {controls && <View collapsable={false} style={s.row} key="controls">
       <View style={s.wing}>

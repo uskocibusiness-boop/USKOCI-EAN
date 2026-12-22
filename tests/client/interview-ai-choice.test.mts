@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 import React, { act, createElement as h } from 'react'
 import ts from 'typescript'
 import * as models from '../../src/interview/models.ts'
+import { offerSearch } from '../../src/interview/map-disclosure.ts'
 import * as choiceState from '../../src/privacy/ai-state.ts'
 
 const require=createRequire(import.meta.url)
@@ -75,7 +76,7 @@ test('interview consent gates an actual send or replay, never status, history or
     '@/jobs/problem':{issue:noop},'@/dictation':{Dictation:(p:Control & {leading?:React.ReactNode})=>h(View,{...p,testID:'voice'},p.leading)},
     './ai-state.ts':choiceState,'./session':{useDraftSession:()=>session},'./submit':{fault:noop},
     './point-flow':{inlinePointTurn:noop,visibleAfterMap:noop,shouldPresentPoint:noop},
-    './models':models,'./draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
+    './map-disclosure':{offerSearch},'./models':models,'./draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,useDraftPhotos:()=>({
       pendingChatIds:session.chatMediaIds??[],reportChatError:noop})},
     './map-choice':{useMapChoice:()=>({state:choice,select:async(enabled:boolean)=>{
@@ -123,8 +124,7 @@ test('interview consent gates an actual send or replay, never status, history or
     session.chatMediaIds=['one']
     await render()
     await click('interview-send')
-    assert.equal(control('ai-optional').checked,false)
-    await act(async()=>control('ai-optional').onChange!(true))
+    assert.ok(!nodes.has('ai-optional'),'a photo alone does not ask about location')
     session.chatMediaIds=['other']
     await render()
     await grant()
@@ -134,41 +134,44 @@ test('interview consent gates an actual send or replay, never status, history or
     await click('interview-send')
     await grant()
     assert.deepEqual(sent.at(-1),['',['other'],false])
-    assert.deepEqual(maps,['manual'])
+    assert.deepEqual(maps,[],'photo approval is not a location choice')
     await revoke()
     session.chatMediaIds=undefined
     await render()
     await act(async()=>control('voice').requestVoice!())
+    assert.ok(!nodes.has('ai-optional'),'opening the microphone does not offer map search')
     await grant()
     assert.ok(control('voice').voiceAllowed!())
     assert.equal(sent.length,2,'allowing voice starts no turn')
     await act(async()=>control('voice').onText!('Prepis',true))
     assert.deepEqual(sent.at(-1),['Prepis',undefined,false])
+    assert.ok(!nodes.has('map'),'a voice greeting is sent without a second prompt')
+    assert.deepEqual(maps,[])
     assert.ok(!nodes.has('ai-allow'),'one voice-first choice includes the follow-up message')
     await revoke()
-    session.text='Čas kod pozorišta'
+    session.text='Bulevar oslobođenja 45, Novi Sad'
     choice='choose'
     await render()
     await click('interview-send')
     assert.ok(!nodes.has('map'))
     await act(async()=>control('ai-optional').onChange!(true))
     await click('ai-cancel')
-    assert.deepEqual(maps,['manual'],'cancel does not enable the search')
+    assert.deepEqual(maps,[],'cancel does not enable the search')
     await click('interview-send')
     assert.equal(control('ai-optional').checked,false)
     await act(async()=>control('ai-optional').onChange!(true))
     await grant()
     assert.equal(sent.length,4)
-    assert.deepEqual(sent.at(-1),['Čas kod pozorišta',undefined,true])
+    assert.deepEqual(sent.at(-1),['Bulevar oslobođenja 45, Novi Sad',undefined,true])
     assert.ok(!nodes.has('map'),'only one decision sheet is used')
-    assert.deepEqual(maps,['manual','assist'])
+    assert.deepEqual(maps,['assist'])
     choice='choose'
-    session.text='kod jezera'
+    session.text='Temerinska 40, Novi Sad'
     await render()
     await click('interview-send')
     assert.equal(sent.length,4,'if the assistant already has permission only the location choice remains')
     await act(async()=>control('map').select!(false))
-    assert.deepEqual(sent.at(-1),['kod jezera',undefined,false])
+    assert.deepEqual(sent.at(-1),['Temerinska 40, Novi Sad',undefined,false])
     await revoke()
     session.text=''
     session.pending={kind:'interview',packet:{requestId:'old',text:'address',locationAllowed:true}}
@@ -204,7 +207,7 @@ test('interview consent gates an actual send or replay, never status, history or
     session.unreceived=false
     session.busy=false
     session.issue=undefined
-    session.text='Kod muzeja.'
+    session.text='Lenke Dunđerski 8.'
     choice='choose'
     slow=true
     await render()
@@ -215,7 +218,7 @@ test('interview consent gates an actual send or replay, never status, history or
     assert.equal(sent.length,5,'nothing is sent before the location preference is saved')
     await act(async()=>release!(false))
     assert.equal(sent.length,5,'no unapproved transmission when storage fails')
-    assert.equal(session.text,'Kod muzeja.')
+    assert.equal(session.text,'Lenke Dunđerski 8.')
     await render()
     await click('interview-send')
     await act(async()=>control('map').select!(true))
@@ -229,4 +232,15 @@ test('interview consent gates an actual send or replay, never status, history or
     for (const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','requestAnimationFrame','cancelAnimationFrame'])
       Reflect.deleteProperty(globalThis,key)
   }
+})
+
+test('a search choice belongs to a location turn or a protected address, never to the microphone',()=>{
+  assert.equal(offerSearch('Ćao!'),false)
+  assert.equal(offerSearch('Spremam časove preko interneta.'),false)
+  assert.equal(offerSearch('Moj budžet je 5.000 dinara.'),false)
+  assert.equal(offerSearch('Lenke Dunđerski 8'),true)
+  assert.equal(offerSearch('Kod jezera',{missing:['address'],points:[]}),true)
+  assert.equal(offerSearch('Kod pozorišta',undefined,{field:'places'}),true)
+  assert.equal(offerSearch('',{missing:['pin'],points:[]}),false)
+  assert.equal(offerSearch('U petak',{missing:['time'],points:[]}),false)
 })
