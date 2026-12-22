@@ -64,7 +64,7 @@ export function DiscoveryScreen() {
   const centered = useRef<string | null>(null)
   const reading = focused && matchesRoute(filters, group, incoming?.filters)
   const results = useResults(filters, group, reading)
-  const { first, items } = results
+  const { first, items, pins } = results
   const selected = selectedId ? items.find(item => item.id === selectedId) : undefined
   const missingCard = !selected && needsTaskLookup(selectedId, first, items.length, results.result.hasNextPage)
   const lookup = useSelected(selectedId, results.body, reading && missingCard && !results.result.isFetching &&
@@ -72,7 +72,7 @@ export function DiscoveryScreen() {
   const job = selected ?? (missingCard && !lookup.isError && lookup.data?.items[0]?.id === selectedId
     ? lookup.data.items[0] : undefined)
   const counts = modeCounts(filters.mode, group ? undefined : first)
-  const surface = mapSurface(filters.mode, counts, results.result.isPending, !!mapState, reading, filters.area?.kind === 'bounds')
+  const surface = mapSurface(filters.mode, counts, results.pending, !!mapState, reading, filters.area?.kind === 'bounds')
   const remote = surface === 'list'
   const insets = useSafeAreaInsets()
   const { height: barHeight, hidden } = useMapTabs()
@@ -82,7 +82,6 @@ export function DiscoveryScreen() {
   const stops = useMemo(() => heights(sheetHeight, top, summary, extra, cardHeight, rail),
     [sheetHeight, top, summary, extra, cardHeight, rail])
   const full = remote || (level === 2 && !selectedId)
-  const pins = first?.pins
   const anchor = selectedId ? pins?.find(pin => pin.id === selectedId) ?? job?.places[0] : undefined
   const markers = useMemo(() => (pins ?? []).map(pin => markerFor(pin, language, t)), [pins, language, t])
   const bottom = selectedId ? bar + (peek || Math.min(sheetHeight * .5, 290)) : safe + stops[level]
@@ -313,7 +312,7 @@ export function DiscoveryScreen() {
           clearMatch={() => apply({ ...filters, forMe: false })} />
         <RemoteSelection job={focused && selectedId && job?.mode === 'REMOTE' ? job : undefined} dismiss={dismiss} />
         {selectedId && job?.mode !== 'REMOTE' && <SelectedCard job={job}
-          waiting={results.result.isPending || (missingCard && (lookup.isFetching || results.result.isFetching))}
+          waiting={results.pending || (missingCard && (lookup.isFetching || results.result.isFetching))}
           failed={(missingCard && lookup.isError) || results.result.isError}
           height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
           measure={setPeek} retry={() => {

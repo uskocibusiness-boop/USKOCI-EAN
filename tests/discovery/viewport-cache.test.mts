@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/react-query'
+import type { JobCardData } from '../../src/jobs/models.ts'
+import { defaults, searchBody, type SearchBody } from '../../src/discovery/filters.ts'
+import { discoveryKey, freshness, initialSearch, panPreview, type StampedPage } from '../../src/discovery/search-cache.ts'
+
+const now = Date.now()
+const serverTime = '2026-12-20T09:00:00Z'
+const area = { west: 20, east: 22, south: 44, north: 46 }
+const inView = { west: 20.3, east: 21.5, south: 44.25, north: 45.5 }
+const client = () => new QueryClient({ defaultOptions:{ queries:{ gcTime:Infinity, retry:false } } })
+const all: SearchBody = searchBody({ ...defaults, mode:'ALL' })
+const bounded = { ...all, bounds:inView }
+const job = (id:string, mode:JobCardData['mode']='ON_SITE', closesAt:string|null=null) =>
+  ({ id,mode,closesAt }) as JobCardData
+const pin = (id:string,longitude:number,latitude:number) => ({ id,longitude,latitude,count:1 })
+function page(extra: Partial<StampedPage>={}): StampedPage {
+  return {
+    serverTime, asOf:serverTime,requested:now,total:4,onSite:3,next:null,
+    items:[job('a'),job('r','REMOTE'),job('c'),job('b')],
+    pins:[pin('a',20.3,44.25),pin('b',21.5,45.5),pin('c',20.1,45)], ...extra,
+  }
+}
+function store(client:QueryClient,body:SearchBody,first=page(),...other:StampedPage[]) {
+  client.setQueryData(discoveryKey(body), {pages:[first,...other],pageParams:[null]})
+}
+const read = (cache: QueryClient, body=bounded, time=now+1) => initialSearch(cache,body,time)?.initialData.pages[0]
+
+test('zooming into a complete result keeps public edges, remote jobs and server order without a network read',async()=>{
+  const cache = client()
+  const calls: SearchBody[] = []
+  const load = async (body: SearchBody) => (await cache.fetchInfiniteQuery({
+    queryKey:discoveryKey(body), ...initialSearch(cache,body), staleTime:freshness,
+    queryFn:async()=>{calls.push(body);return page()}, initialPageParam:null,getNextPageParam:()=>undefined,
+  })).pages[0]!
+  await load(all)
+  await load({...all,bounds:area})
+  const frame=await load(bounded)
+  assert.deepEqual(frame.items.map(i=>i.id),['a','r','b'])
+  assert.deepEqual(frame.pins?.map(p=>p.id),['a','b'])
+  assert.deepEqual([frame.total,frame.onSite,frame.next],[3,2,null])
+  for (let i=1;i<=25;i++) {
+    const next=await load({...all,bounds:{...inView,west:inView.west+i/10000}})
+    assert.deepEqual(next.items.map(i=>i.id),['r','b'])
+  }
+  assert.equal(calls.length,1)
+  assert.equal(frame.requested,now)
+  await cache.invalidateQueries({queryKey:['tasks.search']})
+  assert.equal(read(cache,{...bounded,bounds:{...inView,east:21.4}}),undefined)
+  cache.clear()
+})
+
+test('changing area, city, sort centre or audience cannot fabricate local results',()=>{
+  for (const changed of [
+    {bounds:{...area,north:45}}, {placeId:'town'}, {radiusKm:5}, {center:{latitude:45,longitude:21}},
+    {mode:'ON_SITE' as const}, {ids:['a']}, {query:'crtež'}, {forMe:true}, {order:'CLOSING' as const},
+    {withPrice:true},{day:'WEEKEND' as const},{market:'RS' as const},{minAmount:20000},
+  ]) {
+    const cache=client()
+    store(cache,{...all,...changed})
+    assert.equal(read(cache),undefined)
+    cache.clear()
+  }
+  const cache=client()
+  store(cache,{...all,bounds:area})
+  assert.equal(read(cache,{...bounded,bounds:{...inView,west:19.9999}}),undefined)
+  assert.equal(read(cache,{...bounded,order:'NEAR'}),undefined)
+  assert.equal(read(cache,{...bounded,ids:['a']}),undefined)
+  assert.equal(read(cache,{...bounded,bounds:{...inView,north:44.4,east:20.4}})?.onSite,1)
+  cache.clear()
+})
+
+test('reject missing pins, buckets, duplicates, missed jobs and incomplete remote pages',()=>{
+  const a=pin('a',20.4,45)
+  for (const extra of [
+    {pins:null}, {pins:[a]}, {pins:[a,a,a]}, {pins:[a,{...a,id:'b',count:2},pin('c',20.1,45)]},
+    {pins:[{...a,bounds:area},pin('c',20.1,45),pin('b',20.4,45)]},
+    {items:[job('r','REMOTE'),job('a')]}, {items:[job('a'),job('b')]},
+    {total:5}, {onSite:301}, {pins:[a,pin('b',21.4,45),pin('c',NaN,45)]},
+  ]) {
+    const cache=client()
+    store(cache,all,page(extra))
+    assert.equal(read(cache),undefined)
+    cache.clear()
+  }
+})
+
+test('even a partial outer list can prove a complete inner list, but no cursor or new time is borrowed',()=>{
+  const cache=client()
+  const next={key:'1',id:'a'}
+  const partial=page({items:[job('a'),job('r','REMOTE')],next})
+  store(cache,all,partial)
+  assert.equal(read(cache),undefined)
+  const smaller={...bounded,bounds:{...inView,east:21.3}}
+  assert.equal(read(cache,smaller)?.next,null)
+  const last=page({items:[job('b')],pins:null,requested:now+1000})
+  store(cache,all,partial,{...last,asOf:'2026-12-20T09:01:00Z'})
+  assert.equal(read(cache,bounded,now+1200),undefined)
+  store(cache,all,partial,last)
+  const derived=initialSearch(cache,bounded,now+1200)
+  assert.equal(derived?.initialDataUpdatedAt,now)
+  assert.equal(derived?.initialData.pages[0]?.total,3)
+  assert.equal(read(cache,bounded,now+freshness),undefined)
+  cache.clear()
+})
+
+test('a missing, expired or invalidated job cannot return through the pan preview',async()=>{
+  const cache=client()
+  const first=page({items:[job('a','ON_SITE','2026-12-20T09:00:05Z'),...page().items.slice(1)]})
+  const data={pages:[first],pageParams:[null]}
+  store(cache,all,first)
+  const key=discoveryKey(all)
+  assert.equal(panPreview(bounded,key,data,false,now+4999),data)
+  assert.equal(panPreview(bounded,key,data,false,now+5000),undefined)
+  assert.equal(read(cache,bounded,now+5000),undefined)
+  assert.equal(panPreview(bounded,key,data,true,now),undefined)
+  assert.equal(panPreview({...bounded,forMe:true},key,data,false,now),undefined)
+  assert.equal(panPreview({...bounded,mode:'REMOTE'},key,data,false,now),undefined)
+  assert.equal(panPreview(bounded,discoveryKey({...all,ids:['a']}),data,false,now),undefined)
+  assert.equal(read(client()),undefined)
+  cache.clear()
+})
+
+test('crossing a loaded boundary preserves the pin layer until the authoritative empty frame arrives',async()=>{
+  const cache=client()
+  const old={...all,bounds:area}
+  store(cache,old)
+  let finish!:(value:StampedPage)=>void
+  const network = new Promise<StampedPage>(resolve=>{finish=resolve})
+  const options=(body:SearchBody)=>({
+    queryKey:discoveryKey(body),staleTime:freshness,
+    initialPageParam:null,getNextPageParam:()=>undefined,queryFn:()=>network,
+    placeholderData:(previous:InfiniteData<StampedPage,null>|undefined,
+      query:{queryKey:readonly unknown[];state:{isInvalidated:boolean}}|undefined)=>
+        panPreview(body,query?.queryKey,previous,!!query?.state.isInvalidated),
+  })
+  const observer=new InfiniteQueryObserver(cache,options(old))
+  const stop=observer.subscribe(()=>{})
+  const moved={...all,bounds:{...area,west:19.9}}
+  try {
+    observer.setOptions(options(moved))
+    const during=observer.getCurrentResult()
+    assert.equal(during.isPlaceholderData,true)
+    assert.equal(during.data?.pages[0]?.pins?.length,3)
+    assert.equal(cache.getQueryData(discoveryKey(moved)),undefined)
+    finish(page({pins:[],items:[],total:0,onSite:0}))
+    await observer.refetch({cancelRefetch:false})
+    const after=observer.getCurrentResult()
+    assert.equal(after.isPlaceholderData,false)
+    assert.deepEqual(after.data?.pages[0]?.pins,[])
+  } finally {stop();cache.clear()}
+})
+
+test('twenty known individual jobs can come from 300 pins; extra jobs or grid buckets need a read',()=>{
+  const body=searchBody(defaults)
+  const cache=client()
+  const cards=Array.from({length:20},(_,i)=>job(String(i)))
+  const pins=Array.from({length:300},(_,i)=>pin(String(i),i<20?21:20.1,45))
+  const first=page({items:cards,pins,onSite:300,total:300,next:{key:'1',id:'19'}})
+  const target={...body,bounds:inView}
+  store(cache,body,first)
+  const complete=read(cache,target)
+  assert.deepEqual(complete?.items,cards)
+  assert.equal(complete?.total,20)
+  assert.equal(complete?.next,null)
+  assert.equal(read(cache,{...target,bounds:{...inView,west:20}}),undefined)
+  const grid=pin('grid-1-1',21,45)
+  store(cache,body,{...first,total:301,onSite:301,pins:[{...grid,bounds:area,count:301}]})
+  assert.equal(read(cache,target),undefined)
+  store(cache,body,page({total:0,onSite:0,pins:[],items:[]}))
+  assert.equal(read(cache,target)?.total,0)
+  cache.clear()
+})

@@ -4,7 +4,7 @@ import { useRead } from '@/data/requests'
 import { read } from '@/data/rpc'
 import { vault } from '@/data/client'
 import { nextClosing, uniqueItems } from './results.ts'
-import { discoveryKey, freshness, initialSearch, type StampedPage } from './search-cache.ts'
+import { discoveryKey, freshness, initialSearch, panPreview, type StampedPage } from './search-cache.ts'
 import {
   restoreFilters, sameSaved, savedFilters, searchBody, type Filters, type Scope, type SearchBody, type SearchCursor, type SearchPage,
 } from './filters.ts'
@@ -20,6 +20,9 @@ export function useResults(filters: Filters, group: Scope | undefined, enabled: 
     // A map session may traverse dozens of distinct grids. Keep inactive
     // frames only while their first page is still useful for a quick return.
     ...(body.bounds ? { gcTime: freshness } : {}),
+    placeholderData: enabled && !group && body.bounds
+      ? (previous, query) => panPreview(body, query?.queryKey, previous, !!query?.state.isInvalidated)
+      : undefined,
     initialPageParam: null as PageKey | null,
     queryFn: async ({ pageParam, signal }): Promise<StampedPage> => {
       const requested = Date.now()
@@ -32,7 +35,10 @@ export function useResults(filters: Filters, group: Scope | undefined, enabled: 
       return { asOf: pages[0].asOf, cursor: page.next }
     },
   })
-  const { data, refetch, isError } = result
+  const { refetch, isError } = result
+  const data = result.isPlaceholderData ? undefined : result.data
+  const pins = result.data?.pages[0]?.pins
+  const pending = result.isPending || result.isPlaceholderData
   // A single timer for the first approaching deadline on loaded cards.
   // A focus/visibility change does not start a polling loop.
   useEffect(() => {
@@ -45,7 +51,7 @@ export function useResults(filters: Filters, group: Scope | undefined, enabled: 
   }, [enabled, data, refetch, isError])
   const items = useMemo(() => uniqueItems(data?.pages), [data])
   const first = data?.pages[0]
-  return { result, body, first, items }
+  return { result, body, first, items, pins, pending }
 }
 
 export function useSelected(id: string | null, base: SearchBody, enabled: boolean) {

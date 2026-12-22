@@ -29,11 +29,11 @@ test('very large Serbian labels keep whole words on narrow screens without widen
 })
 
 test('a paused scroll never leaves a translucent map control or a dead button at the top', () => {
-  for (const offset of [0,2,6,6.1,7,19,26,48,910,4,0,125,0]) {
+  for (const offset of [-1,0,.25,2,6,6.1,7,19,26,48,910,910,4,.25,0,125,0]) {
     for (const y of [56.9,57,57.9,58,58.5]) {
       const layout=quickLayout(105,48,y,offset,false,52)
       assert.equal(layout.joined,1)
-      assert.equal(mapShortcutOpacity(layout),Number(offset>6))
+      assert.equal(mapShortcutOpacity(layout),Number(offset>0))
     }
     for (const position of [59,61,86,104,311,564]) {
       assert.equal(mapShortcutOpacity(quickLayout(105,48,position,offset,false,52)),0)
@@ -41,11 +41,12 @@ test('a paused scroll never leaves a translucent map control or a dead button at
   }
 })
 
-test('fixed end padding clears the whole map control even with large letters and system insets', () => {
-  for (const scale of [1,1.3,1.55,2]) for (const inset of [0,4,24,47]) {
+test('the fixed map target stays above navigation and clear of the last card at every inset', () => {
+  for (const inset of [0,4,24,47]) {
     const {safe,bar,extra}=tabSpace(inset,73+inset)
-    const {pill,target,gap,footer}=mapShortcutSpace(scale)
-    assert.ok(target>=48 && target>=pill && pill>=19*scale+14)
+    const {target,gap,footer}=mapShortcutSpace
+    assert.equal(target,48)
+    assert.equal(gap,6)
     const buttonTop=768-bar-gap-target
     const lastCardEnd=768-safe-extra-footer
     assert.equal(buttonTop-lastCardEnd,12)

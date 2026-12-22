@@ -63,20 +63,16 @@ export function quickLayout(top: number, rail: number, y: number, offset: number
   return { hidden, joined, summary, list: overlap - rail, collapsed: rail > 0 && hidden >= rail }
 }
 
-// Reserve the footprint only at the end of the list. The content height
-// must not depend on how far the user has scrolled or dragged the sheet.
-export function mapShortcutSpace(fontScale:number) {
-  const pill = Math.max(38, Math.ceil(19*fontScale)+14)
-  const target = Math.max(48,pill)
-  const gap = 6
-  return {pill,target,gap,footer:target+gap+12}
-}
+// The icon has a fixed tap target. Reserve it once at the end of the list,
+// independently of font size, scroll distance or current visibility.
+const target = 48, gap = 6
+export const mapShortcutSpace = { target, gap, footer: target + gap + 12 } as const
 
 export function mapShortcutOpacity(frame:ReturnType<typeof quickLayout>) {
   'worklet'
   // A finger can stop at any fraction of a point. Never leave a touchable
   // shortcut with opacity proportional to how far the swipe happened to go.
-  return frame.joined === 1 && frame.hidden > 6 ? 1 : 0
+  return frame.joined === 1 && frame.hidden > 0 ? 1 : 0
 }
 
 /** The moving count lies inside the content pan detector but outside its
