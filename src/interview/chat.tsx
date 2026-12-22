@@ -112,7 +112,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const proposal=useMemo(()=>reviewStep(d),[d])
   // A refetch can replace a proposal with a new question or an unconfirmed
   // route. Leave the old preview and require another explicit open.
-  const viewing=view && pending?.kind!=='interview' && proposal==='ready' && !session.loadFailed && !session.removed
+  const viewing=view && pending?.kind!=='interview' && proposal==='ready' &&
+    !session.loadFailed && !session.removed && !session.published
   useEffect(()=>{ if (view && !viewing) review(false) },[view,viewing])
   const photos = useDraftPhotos(session,viewing)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
@@ -209,10 +210,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     follow.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<60
   }, [])
   useFocusEffect(useCallback(() => {
-    if (!view) return
+    if (!viewing) return
     const key = BackHandler.addEventListener('hardwareBackPress',() => {review(false);return true})
     return () => key.remove()
-  },[view]))
+  },[viewing]))
   useEffect(() => {
     if (session.removed) back()
   }, [session.removed])
