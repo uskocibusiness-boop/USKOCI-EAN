@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { questionPreview, streamTurn } from '../../supabase/functions/_shared/interview/reply-stream.ts'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
-import { base } from './dialogue.mts'
+import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
+import { base, envelope } from './dialogue.mts'
 
 const question='Da li želite da zadržite „isti raspored“?\nMoguće je i drugačije.'
 const start={intent:'REQUEST',status:'ASK',map:null,reply:question}
@@ -74,4 +75,21 @@ test('reader cancellation cannot prevent the single final receipt',async()=>{
   done()
   await wait
   assert.equal(finished,1)
+})
+
+test('a reference to a field cannot replace a real title on a budget change',async()=>{
+  const before='Časovi plesa za dvoje'
+  const data={...base,previewQuestion:true,facts:{services:[],title:before,description:'Želimo privatne časove.'}}
+  const patch={...start,missing:['time'],payment:{mode:'MY_PRICE',minor:240000,currency:'RSD',basis:'TOTAL'}}
+  let retries=0
+  const result=await runInterview(data,async()=>envelope({...patch,title:':field_token'}),
+    undefined,undefined,feedback=>{
+      assert.equal(feedback.section,'title')
+      retries++
+      return async()=>envelope({...patch,title:null})
+    })
+  assert.equal(retries,1)
+  assert.equal(result.facts.title,before)
+  assert.equal(result.facts.price?.minor,240000)
+  assert.equal(data.facts.title,before)
 })

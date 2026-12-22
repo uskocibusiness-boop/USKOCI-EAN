@@ -41,7 +41,7 @@ const instructions: Record<Role,string> = {
     'Mesto zasebno. AWAITING_CITY već skriva adresu. Dopuna je RESUME sa city i četiri ishoda bez stops. SEARCH za novu adresu.',
     'map.stops grad ili selo u nominativu i opcioni kvart. Zadržite grad pri ispravci, changedStops od 1. REMOTE map=null, pri prelasku i clear places.',
     'DETAIL za sam grad ili kraj. Pitajte jednom za ulicu ili orijentir. Ako ne znaju, žele sami ili manualMap, PICK da označe mesto.',
-    'Za orijentir ili adresu uz dozvolu odmah SEARCH. Svaka nova tačka ima lookup, u phrase samo naziv objekta ili ulica i broj bez grada i predloga. ifUnavailable za ručni izbor. Za city=null u reply, ifMissing i ifSeveral samo pitajte za grad ili selo.',
+    'Za objekat ili adresu uz dozvolu odmah SEARCH. Svaka nova tačka ima lookup. U phrase upišite ime kako stoji na mapi, u nominativu bez uvodnih reči. Grad je u city, zadržite ga pri pomeranju. ifUnavailable za ručni izbor. Ako je city=null pitajte za grad ili selo.',
     'clarifyStops su neodređena mesta. Za bliži naziv SEARCH. Ako ne znaju, PICK i lookup=null.',
     'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED nastavite od lastQuestionAfterMap uz map=null ako mesto ostaje.',
     'Svaki ishod pretrage je jedno kratko pitanje bez naziva mesta ili adrese. ifOnMap traži potvrdu označenog mesta. ifSeveral traži dopunu.',
@@ -145,13 +145,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
           city:{type:['string','null'],description:'I raniji grad ili selo.'},
           neighborhood:text,
           ...(locationAllowed && {lookup:{anyOf:[{type:'null'},object({
-            phrase:{...text,description:'Naziv ili ulica i broj iz poruke. Bez grada.'},
+            phrase:{...text,description:'Za pretragu samo naziv u nominativu ili ulica i broj. Uklonite predlog i padežni nastavak, sačuvajte ime i broj. Bez grada.'},
             ...(clarifying && {extend:{...flag,description:'Dopuna prethodne pretrage samo novim brojem ili delom naziva za istu tačku.'}}),
             ...outcomes,
           },['phrase',...Object.keys(outcomes)])]}}),
         },locationAllowed?['city','lookup']:['city']))},
       },['action','stops','afterMap',...(confirmed && locationAllowed?['confirmMove']:[])])],description:pending?'Dopuna grada je RESUME.':confirmed?'null. Samo za izmenu mesta upišite nove tačke.':'Samo ON_SITE. REMOTE uvek null.'},
-      title:{...text,description:'Radnja i predmet, bez mesta.'},
+      title:{type:['string','null'],description:continuing ? 'Podrazumevano null. Samo ako se predmet posla promenio upišite ceo nov naslov. Nikad oznaka polja ili zamenski tekst.' : 'Radnja i predmet bez mesta. Dok se ne zna šta treba uraditi, null.'},
       description:{type:['string','null'],description:continuing
         ? 'null ako je nov samo podatak za map, payment ili time. Za promenu posla ceo važeći opis u prvom licu, uključujući preuzimanje i opremu. Bez lokacija, ruta, budžeta i termina.'
         : 'Šta Vam treba, obim i uslovi u prvom licu. Nikad ruta, mesto, adresa, cena i termin.'},
@@ -195,7 +195,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const data = preview ? {intent,status,map,reply,...facts,description,services,missing} : continuing
     ? {intent,...facts,services,missing,map,description,reply,status}
     : {intent,...facts,description,services,missing,map,reply,status}
-  return object(data,['intent','duration','payment','time','map','description','reply','missing','status'])
+  return object(data,['intent','duration','payment','time','map','title','description','reply','missing','status'])
 }
 
 function serviceRef(index: Index,row: ServicePlan) {
@@ -237,6 +237,7 @@ function knownTime(schedule:NonNullable<InterviewInput['facts']>['schedule'],zon
 function repairInstructions({issue,section}:Correction) {
   const rule=issue==='INVALID_COVERAGE' ? 'ASK. Ako postoji areaChoices, najpre kratko razjasnite na koje mesto misle. Za sada izostavite SVAKU njegovu varijantu iz places i sačuvajte ostale sigurne gradove. Bez nagađanja i obećanja.'
     : issue==='PRIVATE_REPLY' ? 'Pitajte samo šta još nedostaje. Izostavite ponavljanje brojeva i mesta u reply, svim ishodima pretrage i pitanju posle mape. Privatnu lokaciju sačuvajte samo kao lookup.'
+    : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Za novi objekat ili ulicu upišite SEARCH sa lookup iz te poruke, uz poznati grad i changedStops. Ako želite pojašnjenje, pitajte umesto najave mape.'
     : section==='remoteMap' ? 'Izaberite jedan način. ON_SITE je dolazak na adresu sa mapom. REMOTE nema mapu. Ako se predmet samo predaje, koristite exchangeCity u usluzi, map=null i clear places.'
     : section==='places' ? 'Za rad na daljinu map=null, uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u map.stops.'

@@ -50,7 +50,9 @@ function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration'
 
 function publicField(value: unknown, max: number, name:'title'|'description'|'bio') {
   check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
-    && value.trim().length >= 2,name)
+    // A field reference is not public copy. Let the model supply a real
+    // replacement or omit the change, without guessing the intended value.
+    && value.trim().length >= 2 && !/^:[\w.-]+$/u.test(value.trim()),name)
   const reason = privacyReason(value)
   if (reason) throw new InvalidModelResponse(
     name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio',reason,

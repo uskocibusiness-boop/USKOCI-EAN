@@ -55,14 +55,14 @@ export const guide = {
     sq:'Para se të zgjidhni dikë, hapni aplikimin dhe pyesni për hollësi.',
     en:'Before choosing someone, open their application and ask for details.',
   },
-  'Dodirnite sliku gore desno za prijave, raspored i radni profil.': {
-    'sr-Cyrl':'Додирните слику горе десно за пријаве, распоред и радни профил.',
-    bs:'Dodirnite sliku gore desno za prijave, raspored i radni profil.',
-    hr:'Dodirnite sliku gore desno za prijave, raspored i radni profil.',
-    sl:'Za prijave, urnik in delovni profil se dotaknite slike zgoraj desno.',
-    mk:'Допрете ја сликата горе десно за пријавите, распоредот и работниот профил.',
-    sq:'Prekni foton lart djathtas për aplikimet, orarin dhe profilin e punës.',
-    en:'Tap your picture at the top right for your applications, schedule and work profile.',
+  'Na Početnoj dodirnite ime gore levo za prijave, raspored i radni profil.': {
+    'sr-Cyrl':'На Почетној додирните име горе лево за пријаве, распоред и радни профил.',
+    bs:'Na Početnoj dodirnite ime gore lijevo za prijave, raspored i radni profil.',
+    hr:'Na Početnoj dodirnite ime gore lijevo za prijave, raspored i radni profil.',
+    sl:'Na zavihku Domov se za prijave, urnik in delovni profil dotaknite imena zgoraj levo.',
+    mk:'На Почетна допрете го името горе лево за пријавите, распоредот и работниот профил.',
+    sq:'Te Kreu, prekni emrin lart majtas për aplikimet, orarin dhe profilin e punës.',
+    en:'On Home, tap your name at the top left for your applications, schedule and work profile.',
   },
   'Vodič možete ponovo otvoriti u podešavanjima.': {
     'sr-Cyrl':'Водич можете поново отворити у подешавањима.',

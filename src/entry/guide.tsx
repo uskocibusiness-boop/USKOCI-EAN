@@ -27,7 +27,7 @@ function GuidePager({ close }: { close: () => void }) {
     {art:'publish',title:t('Objavi zadatak'),text:t('Opišite šta vam treba i proverite detalje pre objave.')},
     {art:'money',title:t('Uskoči i zaradi'),text:t('Pronađite posao u blizini ili na daljinu i prijavite se.')},
     {art:'chat',title:t('Poruke'),text:t('Pre izbora osobe otvorite njenu prijavu i pitajte je za detalje.')},
-    {art:'workProfile',title:t('Moj profil'),text:t('Dodirnite sliku gore desno za prijave, raspored i radni profil.')},
+    {art:'workProfile',title:t('Moj profil'),text:t('Na Početnoj dodirnite ime gore levo za prijave, raspored i radni profil.')},
   ]
   const { width, height, fontScale } = useWindowDimensions()
   const size = Math.round(Math.max(76,Math.min(176,width * .44,height * .21 / Math.max(1,fontScale * .8))))
