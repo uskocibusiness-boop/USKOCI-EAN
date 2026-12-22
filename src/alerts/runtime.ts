@@ -5,6 +5,7 @@ import * as Notifications from 'expo-notifications'
 import { onlineManager, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { backend, bindPushSignOut } from '@/data/client'
+import { sessionIdentity } from '@/data/session-identity'
 import type { Account } from '@/data/models'
 import { commit, Failure, read } from '@/data/rpc'
 import { hint, isUuid, routeFor, type Destination } from './routes'
@@ -57,6 +58,9 @@ export function useNotificationEntry(ready:boolean) {
 export function useAlertRuntime(permissionReady:boolean) {
   const { account, session } = useAccount()
   const owner = account.userId
+  // A fresh sign-in can keep this screen and owner but replace the server binding.
+  // Ordinary access token refreshes retain the same session.
+  const binding = sessionIdentity(session)?.sessionId
   const cache = useQueryClient()
   const signedOut=useRef(false)
   useEffect(()=>{
@@ -88,7 +92,7 @@ export function useAlertRuntime(permissionReady:boolean) {
     const network=onlineManager.subscribe(online=>{ if (online && observed===undefined) synchronize() })
     synchronize()
     return ()=>{ live=false;network();rotated.remove();state.remove() }
-  },[permissionReady,owner,cache])
+  },[permissionReady,owner,cache,binding])
   useEffect(() => {
     if (!supportsPush) return
     let live = true

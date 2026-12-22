@@ -7,6 +7,7 @@ import { createClient } from '@supabase/supabase-js'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import ts from 'typescript'
 import { deviceSignOut } from '../../src/data/device-signout.ts'
+import * as identity from '../../src/data/session-identity.ts'
 import * as routes from '../../src/alerts/routes.ts'
 import { ForegroundAlerts } from '../../src/alerts/presence.ts'
 import { Revisions } from '../../src/auth/revisions.ts'
@@ -98,7 +99,7 @@ async function phone(options:Options={}, cache?: QueryClient) {
   const native=nativeModule<typeof import('../../src/alerts/native.ts')>(modules)
   let unmount=()=>{}
   const runtime=runtimeModule<typeof import('../../src/alerts/runtime.ts')>({...modules,
-    './native':native,'./presence':{ForegroundAlerts},'expo-router':{},
+    './native':native,'./presence':{ForegroundAlerts},'expo-router':{},'@/data/session-identity':identity,
     react:{useRef:(current:boolean)=>({current}),useEffect:(run:()=>()=>void)=>{unmount=run()}},
     '@/auth/account':{useAccount:()=>({account:{userId:owner},session})},
     '@tanstack/react-query':{onlineManager:{isOnline:()=>!options.offline},useQueryClient:()=>cache??({
@@ -206,4 +207,39 @@ test('confirmed closure clears local notifications on unmount with no extra regi
   app.unmount()
   await setImmediate()
   assert.deepEqual(app.seen.sort(),['clear','dismiss','stop'])
+})
+
+test('a second session for the same account rechecks the device; rotating only the access token does not',async()=>{
+  let calls=0, first=true, saved:unknown[]|undefined, stop:(()=>void)|undefined
+  const session={user:{id:owner},access_token:''}
+  const cache={}
+  const signedOut={current:false}
+  // Drive just the effect that binds a device, keeping the mounted owner and cache.
+  const runtime=runtimeModule<typeof import('../../src/alerts/runtime.ts')>({
+    react:{useRef:()=>signedOut,useEffect(run:()=>()=>void,deps:unknown[]){
+      if(!first)return
+      first=false
+      if(saved && deps.length===saved.length && deps.every((d,i)=>Object.is(d,saved![i])))return
+      stop?.();saved=deps;stop=run()
+    }},
+    'react-native':{AppState:{currentState:'active',addEventListener:()=>({remove(){}})}},
+    'expo-router':{},'expo-notifications':{addPushTokenListener:()=>({remove(){}})},
+    '@tanstack/react-query':{onlineManager:{isOnline:()=>true,subscribe:()=>()=>{}},useQueryClient:()=>cache},
+    '@/auth/account':{useAccount:()=>({session,account:{userId:owner}})},
+    '@/data/client':{},'@/data/rpc':{},'@/data/session-identity':identity,
+    './routes':routes,'./presence':{ForegroundAlerts},
+    './native':{supportsPush:true,async syncDevice(){calls++;return {allowed:true,changed:false}}},
+  })
+  function render(id:string,n:number){
+    const payload={sub:owner,session_id:id,exp:Math.floor(Date.now()/1000)+300,jti:n}
+    session.access_token='fixture.'+Buffer.from(JSON.stringify(payload)).toString('base64url')+'.fixture'
+    first=true;runtime.useAlertRuntime(true)
+  }
+  try{
+    render('11111111-1111-4111-8111-111111111111',1)
+    render('11111111-1111-4111-8111-111111111111',2)
+    assert.equal(calls,1)
+    render('22222222-2222-4222-8222-222222222222',3)
+    assert.equal(calls,2)
+  } finally {stop?.()}
 })
