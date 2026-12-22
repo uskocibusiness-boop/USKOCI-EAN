@@ -31,11 +31,17 @@ function setup(finish=true,spoken=true) {
   function sc(data:object) { provider.json({serverContent:data}) }
   return {client,provider,sc,tasks,charges,interrupt}
 }
-test('the transcriber receives no example words to echo into an empty input',()=>{
+test('speech hints contain occupations, not the brand, and a provisional first guess is not displayed',()=>{
   const {provider,client,sc}=setup()
   const config=provider.packets[0]?.setup?.inputAudioTranscription
   assert.equal(config?.mode,'VERBATIM')
-  assert.equal(config?.customVocabulary,undefined)
+  const terms=config?.customVocabulary ?? []
+  assert.ok(terms.includes('gletovanje'))
+  assert.ok(!terms.some(word=>word.toLowerCase()==='uskoči'))
+  assert.equal(new Set(terms).size,terms.length)
+  assert.ok(terms.length<=100 && terms.every(t=>/^[a-zA-ZČĆŠĐŽčćšđž ]{1,32}$/.test(t)))
+  for (let i=0;i<2;i++) sc({interimInputTranscription:{text:"'šum'"}})
+  assert.equal(client.packets.length,1)
   sc({interimInputTranscription:{text:'Tražim model za fotografisanje.'}})
   assert.equal(client.packets.at(-1)?.text,'Tražim model za fotografisanje.')
   client.receive('cancel')
@@ -68,11 +74,21 @@ test('quiet speech after silence keeps the first real word including the brand',
   client.receive(data.slice(0,42))
   client.receive(data.slice(42))
   sc({interimInputTranscription:{text:'Uskoči'}})
-  assert.deepEqual(client.packets.at(-1),{kind:'preview',text:'Uskoči'})
+  assert.equal(client.packets.length,1)
+  sc({interimInputTranscription:{text:'Uskoči u'}})
+  assert.deepEqual(client.packets.at(-1),{kind:'preview',text:'Uskoči u'})
   client.receive('release')
   sc({inputTranscription:{text:'Uskoči u razgovor.'},generationComplete:true})
   await Promise.all(tasks)
   assert.deepEqual(client.packets.at(-1),{kind:'final',text:'Uskoči u razgovor.'})
+})
+test('one short word can be sent when committed, without a second interim candidate',async()=>{
+  const {client,sc,tasks}=setup()
+  sc({interimInputTranscription:{text:'Moler'}})
+  client.receive('release')
+  sc({inputTranscription:{text:'Moler'},generationComplete:true})
+  await Promise.all(tasks)
+  assert.deepEqual(client.packets.at(-1),{kind:'final',text:'Moler'})
 })
 test('live voice forwards only the validated final transcript, once, after release and receipt',async()=>{
   const {client,provider,sc,tasks,charges}=setup()

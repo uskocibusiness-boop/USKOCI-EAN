@@ -10,6 +10,20 @@ const maxChars = 4_000
 const locales: Record<Language,string> = {
   'sr-Latn':'sr-RS', 'sr-Cyrl':'sr-RS', en:'en-US', bs:'bs-BA', hr:'hr-HR', mk:'mk-MK', sl:'sl-SI', sq:'sq-AL',
 }
+// Public terms only. No user history, location or account data. Recognition
+// stays with Gemini, including words that sound like the terms below.
+const serbianVocabulary = [
+  'moler', 'molerski radovi', 'gletovanje', 'krečenje', 'krečim',
+  'keramičar', 'vodoinstalater', 'električar', 'tapetar', 'bravar', 'automehaničar',
+  'stolar', 'majstor', 'parketar', 'klima uređaj', 'gipsarski radovi', 'zidar',
+  'utovar', 'istovar', 'selidba', 'montaža', 'prevoz', 'dostava', 'računovođa',
+  'čuvanje dece', 'šetanje pasa', 'održavanje', 'časovi', 'prevod', 'podučavanje',
+  'kozmetičar', 'maser', 'negovateljica', 'krojačica',
+  'Detelinara', 'Detelinari', 'Grbavica', 'Grbavici', 'Liman', 'Telep', 'Podbara', 'SPENS',
+  'Veternik', 'Veterniku', 'Petrovaradin', 'Dorćol', 'Voždovac', 'Zvezdara', 'Čukarica',
+  'Karaburma', 'Vračar', 'Mirijevo', 'Banjica', 'Pantelej', 'Palilula', 'Medijana',
+  'Bubanj', 'Aerodrom', 'Bresnica', 'Palić', 'Prozivka', 'Aleksinac', 'Višnjica',
+]
 // A stream of zeroes or only converter dither has no words. Do not let a
 // predictive interim candidate for that interval reach the input field.
 // This is a low signal floor, not a language or keyword filter. All PCM
@@ -68,14 +82,14 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
   let setup = false, listening = false, released = false, completed = false, ended = false
   let received = 0, audio = 0, frames = 0, audible = false
   const hasSignal=signalFloor()
-  let finalText = '', interim = '', preview = ''
+  let finalText = '', interim = '', preview = '', initialGuess = ''
   let metering: Meter | undefined
   let timer: ReturnType<typeof setTimeout>
   function end(code?: string, transcript?: string) {
     if (ended) return
     ended = true
     clearTimeout(timer)
-    finalText = interim = preview = ''
+    finalText = interim = preview = initialGuess = ''
     close(provider)
     if (code) send(client,{kind:'error',code})
     if (!transcript) close(client)
@@ -114,6 +128,14 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
   function show() {
     const text=finalText+interim
     if (!text.trim() || text===preview) return
+    // With hints the first uncommitted hypothesis may be a prompt echo,
+    // even in a room with ambient sound. Wait for a revision or committed
+    // audio segment. Never alter, replace or delay committed speech.
+    if (!finalText && !preview && language.startsWith('sr-')) {
+      initialGuess ||= text
+      if (initialGuess===text) return
+    }
+    initialGuess=''
     preview = text
     if (!send(client,{kind:'preview',text})) end()
   }
@@ -160,8 +182,8 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
       model:'models/'+speechModel,
       generationConfig:{responseModalities:['TEXT'],candidateCount:1,maxOutputTokens:4096},
       realtimeInputConfig:{automaticActivityDetection:{disabled:true},activityHandling:'NO_INTERRUPTION'},
-      // Vocabulary hints were returned verbatim before the first spoken word.
-      inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM'},
+      inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM',
+        ...(language==='sr-Latn' || language==='sr-Cyrl' ? {customVocabulary:serbianVocabulary} : {})},
     }
     if (!send(provider,{setup})) end('SERVICE')
   }
