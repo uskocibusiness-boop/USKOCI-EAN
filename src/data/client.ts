@@ -52,6 +52,9 @@ function connect(recovery = false) {
       flowType: 'pkce',
       detectSessionInUrl: false,
     },
+    // An idle timer may be frozen in the background and close a freshly
+    // resumed connection. Release the socket with its last channel.
+    realtime: { disconnectOnEmptyChannelsAfterMs: 0 },
     global: { fetch: withTimeout },
   })
 }

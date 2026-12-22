@@ -20,20 +20,69 @@ export function Changes({ userId, initialRevision }: { userId: string; initialRe
     let live = true
     const { accept, close } = watchRevisions(cache, revisions)
     const api = backend()
-    const channel = api.channel('changes-' + userId)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'changes',
+    let channel: ReturnType<typeof api.channel> | undefined
+    let retry: ReturnType<typeof setTimeout> | undefined
+    let delay = 500
+    let refresh: ReturnType<typeof setTimeout> | undefined
+    let read: AbortController | undefined
+
+    function stopRead() {
+      clearTimeout(refresh)
+      read?.abort()
+    }
+
+    async function snapshot(again = true) {
+      stopRead()
+      const controller = read = new AbortController()
+      const { data, error, status } = await api.from('changes').select('user_id,revision,topic,ref')
+        .eq('user_id', userId).abortSignal(controller.signal).maybeSingle()
+      if (controller.signal.aborted) return
+      if (data) accept(data as Signal)
+      // PostgREST already retries transport failures and HTTP 503/520.
+      else if (again && error && (status === 502 || status === 504)) {
+        refresh = setTimeout(() => void snapshot(false), 1500)
+      }
+    }
+
+    function later() {
+      if (!live || retry !== undefined) return
+      retry = setTimeout(connect, delay)
+      delay = Math.min(delay * 2, 10_000)
+    }
+
+    function connect() {
+      retry = undefined
+      if (!live) return
+      // Empty sockets can begin their deferred shutdown as Android wakes.
+      // A join during a clean close has no automatic reconnect.
+      if (api.realtime.isDisconnecting()) { later(); return }
+      const next = api.channel('changes-' + userId, { config: { postgres_changes_options: { wait: true } } })
+      channel = next
+      next.on('postgres_changes', { event: '*', schema: 'public', table: 'changes',
         filter: 'user_id=eq.' + userId }, payload => accept(payload.new as Signal))
-      .subscribe(status => {
-        if (status === 'SUBSCRIBED' && live) {
-          // Close the snapshot/subscription gap, also after losing the socket.
-          void api.from('changes').select('user_id,revision,topic,ref').eq('user_id', userId).maybeSingle()
-            .then(({ data }) => { if (data) accept(data as Signal) })
-        }
-      })
+        .subscribe(status => {
+          if (!live || channel !== next) return
+          if (status === 'SUBSCRIBED') {
+            delay = 500
+            void snapshot()
+          } else if (status === 'CLOSED') {
+            stopRead()
+            channel = undefined
+            later()
+          } else if (status === 'TIMED_OUT' && api.realtime.isConnecting()) {
+            // SDK handles the rejoin. Catch up once even if the socket hasn't opened.
+            void snapshot()
+          }
+        })
+    }
+
+    connect()
     return () => {
       live = false
+      clearTimeout(retry)
+      stopRead()
       close()
-      void api.removeChannel(channel)
+      if (channel) void api.removeChannel(channel)
     }
   }, [userId, cache, active, revisions])
   return null
