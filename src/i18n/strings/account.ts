@@ -59,4 +59,39 @@ export const account = {
     sl: 'Dostop je omejen.', mk: 'Пристапот е ограничен.', sq: 'Qasja është e kufizuar.',
     en: 'Access is restricted.',
   },
+  'Dostupna je nova verzija': {
+    'sr-Cyrl': 'Доступна је нова верзија', bs: 'Dostupna je nova verzija', hr: 'Dostupna je nova verzija',
+    sl: 'Na voljo je nova različica', mk: 'Достапна е нова верзија', sq: 'Ka një version të ri',
+    en: 'A new version is available',
+  },
+  'Ažurirajte': {
+    'sr-Cyrl': 'Ажурирајте', bs: 'Ažurirajte', hr: 'Ažurirajte',
+    sl: 'Posodobite', mk: 'Ажурирајте', sq: 'Përditësoni',
+    en: 'Update',
+  },
+  'Podsetite me kasnije': {
+    'sr-Cyrl': 'Подсетите ме касније', bs: 'Podsjetite me kasnije', hr: 'Podsjetite me kasnije',
+    sl: 'Opomni me pozneje', mk: 'Потсетете ме подоцна', sq: 'Më kujtoni më vonë',
+    en: 'Remind me later',
+  },
+  'Preuzimanje nove verzije…': {
+    'sr-Cyrl': 'Преузимање нове верзије…', bs: 'Preuzimanje nove verzije…', hr: 'Preuzimanje nove verzije…',
+    sl: 'Prenos nove različice…', mk: 'Се презема новата верзија…', sq: 'Po shkarkohet versioni i ri…',
+    en: 'Downloading the new version…',
+  },
+  'Ažuriranje je spremno': {
+    'sr-Cyrl': 'Ажурирање је спремно', bs: 'Ažuriranje je spremno', hr: 'Ažuriranje je spremno',
+    sl: 'Posodobitev je pripravljena', mk: 'Ажурирањето е подготвено', sq: 'Përditësimi është gati',
+    en: 'Update ready',
+  },
+  'Ponovo pokrenite aplikaciju': {
+    'sr-Cyrl': 'Поново покрените апликацију', bs: 'Ponovo pokrenite aplikaciju', hr: 'Ponovno pokrenite aplikaciju',
+    sl: 'Znova zaženite aplikacijo', mk: 'Рестартирајте ја апликацијата', sq: 'Rinisni aplikacionin',
+    en: 'Restart app',
+  },
+  'Ažuriranje nije uspelo': {
+    'sr-Cyrl': 'Ажурирање није успело', bs: 'Ažuriranje nije uspjelo', hr: 'Ažuriranje nije uspjelo',
+    sl: 'Posodobitev ni uspela', mk: 'Ажурирањето не успеа', sq: 'Përditësimi dështoi',
+    en: 'Update failed',
+  },
 } satisfies FeatureStrings

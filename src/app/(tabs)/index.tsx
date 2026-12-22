@@ -6,6 +6,7 @@ import { Art } from '@/ui/art'
 import { ArrowRightIcon } from '@/ui/icons'
 import { Screen } from '@/ui/page'
 import { MainHeader } from '@/ui/main-header'
+import { PlayNotice } from '@/updates/play-notice'
 import { GuideInvitation } from '@/entry/guide'
 import { T, Touch } from '@/ui/controls'
 import { lift, color } from '@/ui/theme'
@@ -99,6 +100,7 @@ export default function Home() {
       </View>
       {feed?.resume && !result.isError && (!result.isRefetching || manual) &&
         <ResumeLine draft={feed.resume} margin={margin} />}
+      <PlayNotice margin={margin} />
       <GuideInvitation margin={margin} />
       {result.isPending ? <View style={{paddingHorizontal:18}}><ListLoading count={1}/></View> :
         !feed || result.isError ? <Retry error={result.error} reload={() => void result.refetch()}/> :

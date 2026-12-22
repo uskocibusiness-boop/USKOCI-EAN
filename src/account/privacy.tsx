@@ -1,3 +1,4 @@
+import { PlayNotice } from '@/updates/play-notice'
 import { useState } from 'react'
 import { Linking, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
@@ -164,6 +165,7 @@ export function AboutScreen() {
       <Logo width={155} />
       <T muted tone="small">{t('Verzija')} · {Constants.expoConfig?.version}</T>
     </View>
+    <PlayNotice about />
     <Documents />
     <Group>
       <Row icon={LifebuoyIcon} label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />

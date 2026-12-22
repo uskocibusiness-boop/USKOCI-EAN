@@ -58,6 +58,7 @@ async function phone(answer=false) {
     'expo-router':{useIsFocused:()=>true},'expo-crypto':{randomUUID:()=>String(++count)},'expo-constants':{},
     '@tanstack/react-query':{useQueryClient:()=>cache},
     '@/auth/account':{useAccount:()=>({account:{userId:state.owner,profile:{market:'RS'},markets:[]}})},
+    '@/updates/play-notice':{PlayNotice:noop},
     '@/auth/consent':{Document:noop},'@/auth/document-preview':{previewMarket:noop},
     '@/data/client':{vault:{
       getItem:(key:string)=>Promise.resolve(storage.get(key)??null),
