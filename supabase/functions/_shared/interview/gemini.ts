@@ -82,11 +82,11 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
-  proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean; hiddenContact: boolean
+  proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
   offerCount: number; areaOptions?: string[]
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -198,7 +198,6 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   }
   // Ground the model in what could not be forwarded. Preserve its decision
   // about the rest of the turn and never synthesize a message on the server.
-  if (hiddenContact) fields.reply.description = 'Iz poruke je izostavljen privatni podatak. Obavezno kratko objasnite da se adresa i kontakt radi privatnosti ne objavljuju i da se razgovara kroz Poruke. Ne tražite ponovni unos i ne nagađajte vrednost. Sačuvajte korisne podatke i nastavite razgovor bez ponavljanja uvoda.'
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH samo o mestu, bez naziva, brojeva, najave ili afterMap.'
@@ -309,10 +308,12 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     const assistant=recent[i+1]
     if (user.role!=='user' || (assistant && assistant.role!=='assistant')) continue
     if (user.privateMap || assistant?.privateMap || (prior.pendingStreet && i>=recent.length-2)) continue
-    const text=scrubInterviewText(user.text).text.slice(0,900)
+    const safe=scrubInterviewText(user.text)
+    const text=safe.text.slice(0,900)
     const answer=assistant && scrubInterviewText(assistant.text).text.slice(0,420)
     if (!text && !answer) continue
-    messages.push({role:'user',parts:[{text:JSON.stringify({text})}]})
+    const turn=safe.removed.length ? {text,redacted:safe.removed} : {text}
+    messages.push({role:'user',parts:[{text:JSON.stringify(turn)}]})
     if (answer) messages.push({role:'model',parts:[{text:answer}]})
   }
   const clarifyStops=locationAllowed && !confirmed && !pending
@@ -361,13 +362,17 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
   const request: GeminiRequest = {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
+    }] : []),...(hiddenContact ? [{
+      // This turn can consist entirely of withheld text. The model must
+      // still know what to address without seeing the value or losing its role.
+      text:'U poslednjoj poruci je izostavljen privatni kontakt ili adresa. Čak i ako je text prazan ili je nacrt spreman, u reply prvo kratko i svojim rečima objasnite da se ti podaci ne objavljuju i da se razgovara kroz Poruke. Ne tražite ih ponovo. Obradite i preostali sadržaj. Ako nema drugih izmena, sačuvajte dosadašnji nacrt.',
     }] : []),...(correction ? [{
       text:repairInstructions(correction),
     }] : [])]},
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
-        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,hiddenContact,
+        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,

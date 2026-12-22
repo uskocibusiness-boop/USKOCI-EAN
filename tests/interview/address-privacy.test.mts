@@ -376,3 +376,25 @@ test('places in descriptions of visits never authorize an address or contact det
     }
   }
 })
+
+test('a withheld contact reaches the model as an instruction on this turn only, even with no text left',()=>{
+  for (const role of ['NEED','WORKER'] as const) {
+    const email='pomoc@primer.invalid'
+    const current=modelRequest({...base,role,text:email}).request
+    const normal=modelRequest({...base,role,text:'Dobar dan'}).request
+    const hidden=contextOf(current)
+    assert.equal(hidden.text,'')
+    assert.ok(hidden.redacted.includes('CONTACT'))
+    assert.ok(!JSON.stringify(current).includes(email))
+    assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
+    assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
+    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke/)
+    const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
+      {role:'user',text:email}, {role:'assistant',text:'Za dogovor možete koristiti Poruke.'},
+    ]}).request
+    const historical=JSON.parse(follow.contents[0]!.parts[0]!.text!)
+    assert.deepEqual(historical,{text:'',redacted:['CONTACT']})
+    assert.ok(!JSON.stringify(follow).includes(email))
+    assert.deepEqual(follow.systemInstruction,normal.systemInstruction)
+  }
+})
