@@ -77,10 +77,10 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
-  proposed: boolean; continuing: boolean; clarifying: boolean
+  proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -157,7 +157,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         : 'Šta Vam treba, obim i uslovi u prvom licu. Nikad ruta, mesto, adresa, cena i termin.'},
       people:{type:'integer',minimum:1,maximum:50,description:'Samo broj izvršilaca, bez nagađanja za tim.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
-        description:'Rok nije trajanje.'},
+        description:'Podrazumevano null. Samo izričita dužina rada u minutima. Broj termina, vrsta usluge, raspored i rok ne određuju trajanje.'},
       payment:{anyOf:[
         {type:'null'},
         object({mode:choice('OFFERS')},['mode']),
@@ -184,12 +184,15 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // entire catalog, long dictated messages and photo context on every turn.
   if (!('map' in fields)) {
     const {intent,services,missing,reply,status,...other}=fields
-    return object({intent,services,...other,missing,reply,status},['intent','services','places','missing','reply','status'])
+    return object(preview ? {intent,status,reply,services,...other,missing}
+      : {intent,services,...other,missing,reply,status},['intent','services','places','missing','reply','status'])
   }
   // On a follow-up the model already has the public description. Settle the
   // private map change before deciding whether public copy needs an edit.
   const {intent,status,missing,reply,map,services,description,...facts}=fields
-  const data = continuing
+  // Only a null map has a single possible reply. Keep location-dependent
+  // alternatives ahead of the prose and wait for the actual lookup result.
+  const data = preview ? {intent,status,map,reply,...facts,description,services,missing} : continuing
     ? {intent,...facts,services,missing,map,description,reply,status}
     : {intent,...facts,description,services,missing,map,reply,status}
   return object(data,['intent','duration','payment','time','map','description','reply','missing','status'])
@@ -318,7 +321,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
         locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,
-        clarifying:!!clarifyStops?.length,
+        clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },

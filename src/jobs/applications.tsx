@@ -280,7 +280,7 @@ export function ApplicationDetail({id}: {id:string}) {
       {contact && available.includes('select') &&
         <Row icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
       {contact && <ProviderDisclosure capacity={item.capacity} mine={item.mine}/>}
-      {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t)})}</T>}
+      {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
       {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
         onPress={()=>present(item,'capacity')}/>}
       {job && <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>}

@@ -12,9 +12,9 @@ export function CapacityChoice({available,value,choose,disabled}: {
   const t=useT()
   return <View style={s.box} testID="apply-capacity">
     <T tone="detail" muted>{t('Kako nudite ovu uslugu?')}</T>
-    {available.length===1 && knownCapacity(value) && available.includes(value) ? <T tone="action" ink={color.green}>{capacityLabel(value,t)}</T> :
+    {available.length===1 && knownCapacity(value) && available.includes(value) ? <T tone="action" ink={color.green}>{capacityLabel(value,t,true)}</T> :
       <View style={s.line}>{available.filter(knownCapacity).map(key=>
-        <Chip key={key} label={capacityLabel(key,t)} testID={'apply-'+key}
+        <Chip key={key} label={capacityLabel(key,t,true)} testID={'apply-'+key}
           disabled={disabled} selected={value===key} onPress={()=>choose(key)}/>
       )}</View>}
     <CapacityHelp/>

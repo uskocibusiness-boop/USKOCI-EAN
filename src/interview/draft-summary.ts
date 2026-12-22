@@ -77,7 +77,7 @@ export function draftSummary(d:Draft,language:Language,t:Translator):Summary {
       .filter(Boolean).join(' · ')})
     if (remote) facts.push({art:'remote',text:local?t('Na lokaciji i na daljinu'):t('Na daljinu')})
     const capacities=new Set(a.services.map(s=>s.capacity))
-    if (capacities.size===1 && !capacities.has(undefined)) facts.push({art:'people',text:capacityLabel(a.services[0]?.capacity,t)})
+    if (capacities.size===1 && !capacities.has(undefined)) facts.push({art:'people',text:capacityLabel(a.services[0]?.capacity,t,true)})
     return {title:compact(a.services.map(s=>s.label)),facts}
   }
   const market=markets[d.market]

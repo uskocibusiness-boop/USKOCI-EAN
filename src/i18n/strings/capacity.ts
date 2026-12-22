@@ -10,6 +10,10 @@ export const capacity = {
     sq: 'Tregtar',
     en: 'Trader',
   },
+  'Privatno': {
+    'sr-Cyrl': 'Приватно', bs: 'Privatno', hr: 'Privatno', sl: 'Zasebno',
+    mk: 'Приватно', sq: 'Privatisht', en: 'Private',
+  },
   'Privatno (nije trgovac)': {
     'sr-Cyrl': 'Приватно (није трговац)',
     bs: 'Privatno (nije trgovac)',

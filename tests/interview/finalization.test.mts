@@ -7,6 +7,7 @@ import * as deadline from '../../supabase/functions/_shared/deadline.ts'
 import * as interview from '../../supabase/functions/_shared/interview/index.ts'
 import * as services from '../../supabase/functions/_shared/interview/services.ts'
 import * as response from '../../supabase/functions/_shared/interview/response.ts'
+import * as stream from '../../supabase/functions/_shared/interview/reply-stream.ts'
 import * as transport from '../../supabase/functions/_shared/interview/transport.ts'
 import * as geo from '../../supabase/functions/_shared/places/geo.ts'
 import * as provider from '../../supabase/functions/_shared/places/geo-provider.ts'
@@ -26,15 +27,15 @@ const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {correct?:boolean;phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {live?:boolean;correct?:boolean;phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
 
-async function run({correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
   let now=0,stopped=false
   const clock=new AbortController(), retry=new AbortController()
   const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',
     GEMINI_API_KEY:'fixture',USKOCI_INTERVIEW_MODEL:'gemini-fixture',USKOCI_GEO:'enabled',LOCATIONIQ_ACCESS_TOKEN:'fixture'}
-  const packet={requestId:'request',draftId:'draft',text:street,role:'NEED',version:0,inlineLookup:!!map,locationAllowed:!!map}
+  const packet={streamReply:live,requestId:'request',draftId:'draft',text:street,role:'NEED',version:0,inlineLookup:!!map,locationAllowed:!!map}
   let handle!:(req:{signal:AbortSignal})=>Promise<Response>
   const stall=(controller:AbortController,init:RequestInit)=>{
     controller.abort()
@@ -42,6 +43,15 @@ async function run({correct=false,phases=false,failures=[],elapsed=0,map,fail=fa
     return new Promise<never>(()=>{})
   }
   const fetch=async (url:URL|string,init:RequestInit)=>{
+    if (String(url).endsWith(':streamGenerateContent?alt=sse')) {
+      assert.ok(live)
+      const schema=JSON.parse(String(init.body)).generationConfig.responseJsonSchema
+      assert.deepEqual(Object.keys(schema.properties).slice(0,4),['intent','status','map','reply'])
+      steps.push('model')
+      const result=envelope({intent:'REQUEST',status:'ASK',map:null,reply:decision.reply,
+        missing:['details'],duration:null,payment:null,time:null,description:null})
+      return new Response('data: '+JSON.stringify(result)+'\n\n',{headers:{'Content-Type':'text/event-stream'}})
+    }
     if (String(url).endsWith(':generateContent')) {
       if(phases) now=correct && !steps.includes('model') ? 2050 : 4400
       steps.push('model')
@@ -82,6 +92,7 @@ async function run({correct=false,phases=false,failures=[],elapsed=0,map,fail=fa
   const shared:Record<string,unknown>={}
   const modules:Record<string,unknown>={
     './deadline.ts':deadline,'./body.ts':{},'../_shared/edge.ts':shared,
+    '../_shared/interview/reply-stream.ts':stream,
     '../_shared/interview/index.ts':interview,'../_shared/interview/services.ts':services,
     '../_shared/interview/response.ts':response,'../_shared/interview/transport.ts':transport,
     '../_shared/places/geo.ts':geo,'../_shared/places/geo-provider.ts':provider,
@@ -100,7 +111,7 @@ async function run({correct=false,phases=false,failures=[],elapsed=0,map,fail=fa
     verifiedSession:async()=>({actor:'owner',session_key:'session'})})
   runInNewContext(entry,{...runtime,exports:{}})
   const result=await handle({signal:new AbortController().signal})
-  const body=await result.json()
+  const body=live ? (await result.text()).trim().split('\n').map(line=>JSON.parse(line)) : await result.json()
   assert.equal(steps.filter(s=>s==='model').length,correct?2:1)
   assert.equal(steps.filter(s=>s==='reserve').length,1)
   assert.doesNotMatch(JSON.stringify({body,logs}),/hidden|fixture|session|Izmišljena|connection reset/)
@@ -175,4 +186,13 @@ test('a metered correction separates the initial generation, preparation and new
     {event:'interview_corrected',issue:'INVALID_REPLY',initialMs:1800,prepareMs:230,correctionMs:2120},
     {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:800,writeMs:210},
   ])
+})
+
+test('streamed and classic callers use the same reservation, receipt and persistence retry',async()=>{
+  const out=await run({live:true,failures:['disconnect']})
+  assert.deepEqual(out.steps,['begin','reserve','model','finish','finish'])
+  assert.equal(out.commits[0],out.commits[1])
+  assert.deepEqual(out.body,[{type:'preview',text:decision.reply},{type:'result',value:receipt}])
+  const uncertain=await run({live:true,failures:['disconnect','disconnect']})
+  assert.deepEqual(uncertain.body.at(-1),{type:'error',status:503,value:{error:'INTERVIEW_INTERRUPTED'}})
 })

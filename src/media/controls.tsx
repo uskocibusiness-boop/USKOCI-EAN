@@ -101,26 +101,32 @@ export function PhotoButton(props: PhotoButtonProps) {
   </View>
 }
 
-export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', retryDownload }: {
+export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', retryDownload, portraitOwner }: {
   mediaId: string; label: string; style?: StyleProp<ImageStyle>; fallback?: ReactNode; fit?: 'cover' | 'contain'
-  retryDownload?:boolean
+  retryDownload?:boolean; portraitOwner?:string
 }) {
   const t = useT()
   const focused = useIsFocused()
   const { active, revision } = usePhotoVisibility()
-  const [image, show] = useState<{ id: string; revision: number; uri?: string }>()
+  const [image, show] = useState<{ id: string; revision: number; owner?: string; uri?: string; failed?: boolean }>()
   const [attempt,reload] = useState(0)
+  const current = active && image?.id === mediaId && image.revision === revision && image.owner === portraitOwner
+    ? image : undefined
+  // Hold an already opened own portrait during tab transitions, including
+  // an in-flight request. A hidden tab never starts one on launch or resume.
+  const wanted = active && (focused || !!(portraitOwner && current && !current.failed))
   useEffect(() => {
-    if (!focused || !active) { show(undefined);return }
+    if (!wanted) { show(undefined);return }
     let live = true
-    const lease = visiblePhotos.open(mediaId)
+    const frame = { id:mediaId, revision, owner:portraitOwner }
+    const lease = visiblePhotos.open(mediaId,portraitOwner)
+    if (portraitOwner) show(frame)
     void lease.file.then(uri => {
-      if (lease.valid()) show({ id:mediaId, revision, uri })
-    }, () => { if (live) show({ id:mediaId, revision }) })
+      if (lease.valid()) show({ ...frame, uri })
+    }, () => { if (live) show({ ...frame, failed:true }) })
     return () => { live = false;lease.close() }
-  },[mediaId,focused,active,revision,attempt])
-  const current = focused && active && image?.id === mediaId && image.revision === revision ? image : undefined
-  if (current && !current.uri) {
+  },[mediaId,wanted,revision,attempt,portraitOwner])
+  if (wanted && current?.failed) {
     if (fallback != null) return fallback
     // A failed download must not collapse the frame and clip its remove
     // control. Small previews use an accessible icon instead of cut-off text.
@@ -135,14 +141,15 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', ret
         ink={color.green} plain onPress={()=>{show(undefined);reload(n=>n+1)}} />}
     </View>
   }
-  if (!current?.uri) {
+  const uri = wanted && (current?.uri ?? (portraitOwner && visiblePhotos.portrait(mediaId,portraitOwner)))
+  if (!uri) {
     return <View style={[styles.placeholder,style]}>
       {fallback ?? <ActivityIndicator color={color.green} />}
     </View>
   }
-  return <Image source={{ uri: current.uri }} style={style} accessible accessibilityLabel={label}
-    cachePolicy="none" contentFit={fit} recyclingKey={current.uri}
-    onError={() => show(value=>value===current ? {id:mediaId,revision} : value)} />
+  return <Image source={{ uri }} style={style} accessible accessibilityLabel={label}
+    cachePolicy="none" contentFit={fit} recyclingKey={uri}
+    onError={() => show(value=>value?.uri===uri ? {...value,uri:undefined,failed:true} : value)} />
 }
 
 const settings: RecordingOptions = {

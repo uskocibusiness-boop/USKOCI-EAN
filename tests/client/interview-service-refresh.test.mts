@@ -7,6 +7,8 @@ import * as account from '../../src/data/account-action.ts'
 import * as errors from '../../src/data/errors.ts'
 import * as message from '../../src/data/message-send.ts'
 import * as identity from '../../src/data/session-identity.ts'
+import * as stream from '../../src/data/interview-stream.ts'
+import { streamTurn } from '../../supabase/functions/_shared/interview/reply-stream.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
 import * as submit from '../../src/interview/submit.ts'
 import { createEntries } from '../../src/interview/entries.ts'
@@ -63,6 +65,7 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
     remote:():Response|Promise<Response>=>reply(200,draft),
     status:():Response=>{throw Error('Unexpected receipt read')},
     write:(index:number)=>index===1?rejected():ok(),
+    stream:undefined as (()=>Response)|undefined,
     refresh:async()=>({data:{state:'CURRENT'},error:null} as {data:unknown;error:unknown}),
   }
   const db=new PostgrestClient('https://fixture.invalid',{fetch:async(_url,init)=>{
@@ -77,7 +80,7 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
     pinned.push(auth===null?false:auth==='Bearer '+config.current?.access_token)
     return config.write(writes.push(payload))
   }})
-  const client={backend:()=>({
+  const client={build:{url:'https://fixture.invalid',publishableKey:'test'},backend:()=>({
     rpc:db.rpc.bind(db),
     auth:{getSession:async()=>{config.authReads++;return {data:{session:config.current},error:null}}},
     functions:{invoke:(name:string,params:{body:unknown;headers:{Authorization:string}})=>{
@@ -89,7 +92,19 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   })}
   const crypto={randomUUID:()=> 'local-'+ ++sequence}
   const rpc=rpcModule({'expo-crypto':crypto,'./client':client,'./account-action.ts':account,'./message-send.ts':message})
-  const invoke=edgeModule({'./client':client,'./rpc':rpc})
+  const transport={fetch:async(url:string,init:RequestInit)=>{
+    assert.equal(url,client.build.url+'/functions/v1/interview')
+    const headers=new Headers(init.headers)
+    const payload=JSON.parse(String(init.body))
+    assert.equal(payload.streamReply,true)
+    calls.push('interview')
+    edge.push(payload)
+    pinned.push(headers.get('Authorization')==='Bearer '+config.current?.access_token)
+    if (config.stream) return config.stream()
+    const {data,error}=await config.refresh()
+    return (error as {context:Response}|null)?.context ?? Response.json(data)
+  }}
+  const invoke=edgeModule({'./client':client,'./rpc':rpc,'expo/fetch':transport,'./interview-stream.ts':stream})
   let page!:ReturnType<typeof createDraftController>
   const session=sessionModule({
     react:{useEffect:noop,useMemo:(read:()=>unknown)=>read(),useRef:noop,useState:()=>[true],useSyncExternalStore:(_:unknown,get:()=>unknown)=>get()},
@@ -346,6 +361,66 @@ function turn(draft:Draft,state:'DONE'|'FAILED',code?:string) {
     turns:[{requestId:'local-1',version:draft.version,text:'Dopuna',state,reply:done?'Odgovor':null,at:''}]}}
 }
 
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' streams a checked question and then the real receipt through the same session and transport',async()=>{
+    const app=await open(role)
+    let finish!:()=>void
+    const waiting=new Promise<void>(resolve=>{finish=resolve})
+    const question='Šta želite da dodate?'
+    app.config.stream=()=>streamTurn({role},async show=>{
+      const reply=JSON.stringify({intent:role==='NEED'?'REQUEST':'OFFER',status:'ASK',
+        ...(role==='NEED'?{map:null}:{}),reply:question,missing:[]})
+      show(reply.slice(0,reply.indexOf(question)+2))
+      show(reply)
+      await waiting
+      return Response.json(turn(app.draft,'DONE'))
+    },()=>Response.json({error:'NETWORK'},{status:503}))
+    const states:string[]=[]
+    const off=app.page.subscribe(()=>{
+      const {preview}=app.page.snapshot()
+      if(preview)states.push(preview)
+    })
+    const request=app.page.send('Dopuna')
+    await new Promise<void>(resolve=>setImmediate(resolve))
+    const interim=app.page.snapshot()
+    finish()
+    await request
+    off()
+    assert.deepEqual(states,[question])
+    assert.equal(interim.preview,question)
+    assert.equal(interim.pending?.kind,'interview')
+    assert.equal(interim.draft?.turns.length,0)
+    assert.equal(app.page.snapshot().preview,null)
+    assert.equal(app.page.snapshot().draft?.turns.at(-1)?.reply,'Odgovor')
+    assert.deepEqual(app.calls,['drafts.get','interview'])
+    assert.deepEqual(app.pinned,[true])
+    assert.equal(await app.book.load('draft'),undefined)
+    app.close()
+  })
+}
+
+test('stream loss or an ambiguous terminal checks the same id once, a known rejection restores the input',async()=>{
+  for(const terminal of ['', '{"type":"error","status":504,"value":{"error":"NETWORK"}}',
+    '{"type":"result","value":{"id":"other","state":"DONE"}}',
+    '{"type":"error","status":429,"value":{"error":"TOO_FAST"}}']) {
+    const app=await open()
+    app.config.stream=()=>new Response('{"type":"preview","text":"Pitanje"}\n'+terminal,
+      {headers:{'content-type':'application/x-ndjson'}})
+    app.config.status=()=>reply(200,turn(app.draft,'DONE'))
+    await app.page.send('Dopuna')
+    assert.equal(app.page.snapshot().preview,null)
+    if(terminal.includes('TOO_FAST')){
+      assert.equal(app.issue(),'TOO_FAST')
+      assert.equal(app.page.snapshot().text,'Dopuna')
+      assert.deepEqual(app.calls,['drafts.get','interview'])
+    }else{
+      assert.equal(app.page.snapshot().draft?.turns.at(-1)?.reply,'Odgovor')
+      assert.deepEqual(app.calls,['drafts.get','interview','drafts.turn'])
+    }
+    app.close()
+  }
+})
+
 test('confirmed model failures restore input without blaming the user, inventing a reply or repeating a turn',async()=>{
   for (const code of ['INVALID_MODEL_RESPONSE','INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS',
     'CONFLICTING_STATUS','INCOMPLETE_RESPONSE','INVALID_COVERAGE','untrusted detail']) {
@@ -567,7 +642,7 @@ test('the last check can narrow map permission without losing a turn or adding a
     await app.page.send('Dopuna',undefined,selected)
     assert.equal(app.edge.length,1)
     const expected=selected && current ? {locationAllowed:true,inlineLookup:true} : {}
-    assert.deepEqual(app.edge[0],{role:'NEED',draftId:'draft',version:7,requestId:'local-1',text:'Dopuna',focus:undefined,...expected})
+    assert.deepEqual(app.edge[0],{role:'NEED',draftId:'draft',version:7,requestId:'local-1',text:'Dopuna',streamReply:true,...expected})
     app.close()
   }
 })

@@ -25,10 +25,11 @@ type IO = Transport & {
 type State = Fields & {
   draft?:Draft; pending?:Journal; sentId?:string; issue?:unknown
   progress:'loading'|'sending'|'saving'|'checking'|'idle'
+  preview:string|null
   unreceived:boolean; published?:string; removed:boolean; loadFailed:boolean
   delayMs:number
 }
-const initial:State = {text:'',progress:'loading',unreceived:false,removed:false,loadFailed:false,delayMs:1400}
+const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
 
 // Only the saved selection is acknowledged here. Approval for publication
@@ -65,6 +66,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
   function set(next:Partial<State>) {
     state = {...state,...next}
     for (const listener of listeners) listener()
+  }
+  // A manual replay may have the same request ID. Bind previews to this
+  // single send and visit, never to a receipt watcher or the journal.
+  let stream=0
+  function hidePreview() {
+    stream++
+    if (state.preview!==null) set({preview:null})
   }
   function clearTimer() {
     clearTimeout(timer)
@@ -113,7 +121,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (state.draft && value.version < state.draft.version) throw io.failure('INTERVIEW_DRAFT')
     // A missed realtime event must not offer this draft again on the profile or home page.
     if (outdatedProfile(value) && !outdatedProfile(state.draft)) io.invalidate(true)
-    set({draft:value,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined})
+    stream++
+    set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined})
     return value
   }
   async function refresh() {
@@ -142,9 +151,15 @@ export function createDraftController(userId:string, role:Role, existing:string|
     set({pending:undefined,unreceived:false,delayMs:1400})
     return true
   }
-  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:'send'|'check'|Outcome) {
+  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:'send'|'check'|Outcome, attempt:number) {
     const packet = op.packet
-    const result = await turnReceipt(io,userId,packet,active,mode,op.watchOnly,()=>set({progress:'checking'}))
+    const result = await turnReceipt(io,userId,packet,active,mode,op.watchOnly,
+      ()=>set({progress:'checking',preview:null}),text=>{
+        if (stream===attempt && active() && state.progress==='sending' && state.sentId===packet.requestId &&
+            state.pending?.kind==='interview' && state.pending.packet.requestId===packet.requestId &&
+            state.pending.packet.draftId===packet.draftId) set({preview:text})
+      })
+    if (result.state!=='DONE') hidePreview()
     if (result.state==='UNKNOWN') {
       // A prior profile may still receive a late receipt. Keep the journal
       // readable without offering another generation for that revision.
@@ -326,6 +341,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false,approval?:ServiceApproval) {
     const check = mode!=='new' && mode!=='replay'
+    const attempt=++stream
     set({pending:op,issue:undefined,unreceived:false,
       progress:check ? 'checking' : op.kind==='change' ? 'saving' : 'sending'})
     if (!check) {
@@ -370,10 +386,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
         // Reconcile against the exact journal first. A retry can narrow a
         // previous grant but must never grant access to a manual turn.
         if (mode==='replay' && !allowMap && op.packet.locationAllowed) {
-          await turn({...op,packet:withoutSearch(op.packet)},'send')
-        } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode)
+          await turn({...op,packet:withoutSearch(op.packet)},'send',attempt)
+        } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode,attempt)
       } else await change(op,check,approval)
-    } finally { release?.() }
+    } finally {
+      release?.()
+      if (attempt===stream) hidePreview()
+    }
   }
   async function run(action:()=>Promise<void>) {
     if (!alive || running) return
@@ -533,9 +552,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
     mount() {
       alive = true
       void run(load)
-      return ()=>{ alive = false; void flush() }
+      return ()=>{ alive = false; hidePreview(); void flush() }
     },
-    flush,
+    flush,hidePreview,
     refocus:()=>run(load),
     uncertain,checkAgain,retry,startNew,send,mutate,
     write:(next:string|((previous:string)=>string)) =>

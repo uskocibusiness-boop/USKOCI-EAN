@@ -48,7 +48,7 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
         </View>
         <View style={s.copy}>
           <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
-          <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity}/></View>
+          <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity} own/></View>
           {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
           {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
             .map(country => marketName(country, language)).join(', ')}</T>}

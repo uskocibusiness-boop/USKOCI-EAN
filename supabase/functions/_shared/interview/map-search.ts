@@ -15,7 +15,7 @@ function checkPublicCopy(input:InterviewInput, facts:InterviewFacts, phrase:stri
 }
 
 /** The temporary set only checks output. It cannot authorize a lookup. */
-function rememberQueries(facts:InterviewFacts | undefined, names:Set<string>, previous=false) {
+export function rememberQueries(facts:InterviewFacts | undefined, names:Set<string>, previous=false) {
   if (!facts?.mapRequest) return
   for (const [index,query] of facts.mapRequest.queries.entries()) {
     const city=facts.locations?.[index]

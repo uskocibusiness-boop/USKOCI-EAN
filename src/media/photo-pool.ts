@@ -1,4 +1,4 @@
-type Entry = { controller: AbortController; readers: number; file: Promise<string> }
+type Entry = { controller: AbortController; readers: number; file: Promise<string>; uri?: string }
 
 /** A preview and its enlarged view can share one temporary file while both
  * are visible. A released preview never keeps an offline copy or a token. */
@@ -37,23 +37,31 @@ export function photoPool(
       } else running--
     }
   }
-  const drop = (id: string, entry: Entry) => {
-    if (live.get(id) !== entry) return
-    live.delete(id)
+  const drop = (key: string, entry: Entry) => {
+    if (live.get(key) !== entry) return
+    live.delete(key)
     entry.controller.abort()
     void entry.file.then(dispose, () => {})
   }
   return {
-    open(id: string) {
-      let active = live.get(id)
+    // Only a current user's own avatar may be drawn synchronously by another
+    // tab. Neither the URI nor its lease survives clear() or the last reader.
+    portrait(id: string, owner: string) {
+      return live.get(owner+':'+id)?.uri
+    },
+    open(id: string, owner?: string) {
+      const key = (owner ?? '')+':'+id
+      let active = live.get(key)
       if (!active) {
         const controller = new AbortController()
         const file = read(id, controller.signal)
-        const created = { controller, readers:0, file }
+        const created:Entry = { controller, readers:0, file }
         active = created
-        live.set(id, created)
+        live.set(key, created)
         // If the transfer failed a fresh mount can try again.
-        void file.catch(() => drop(id,created))
+        void file.then(uri => {
+          if (owner && !controller.signal.aborted) created.uri = uri
+        }, () => drop(key,created))
       }
       const entry = active
       entry.readers++
@@ -64,7 +72,7 @@ export function photoPool(
         close() {
           if (released) return
           released = true
-          if (--entry.readers === 0) drop(id,entry)
+          if (--entry.readers === 0) drop(key,entry)
         },
       }
     },

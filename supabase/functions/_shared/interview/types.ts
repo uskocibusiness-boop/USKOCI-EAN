@@ -101,6 +101,8 @@ export interface InterviewInput {
   /** Verified images attached to the current private message only. */
   chatImageCount?: number
   confirmedPlaces?: number
+  /** Same decision, put a displayable question before the draft fields. */
+  previewQuestion?: boolean
   locationAllowed?: boolean
   offerAddress?: boolean
   requestId?: string

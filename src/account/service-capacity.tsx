@@ -14,10 +14,10 @@ export function CapacityDeclaration({services}: {services: readonly DeclaredServ
     testID="capacity-declaration">{capacityStatement(services,t)}</T>
 }
 
-export function CapacityBadge({capacity}: {capacity:unknown}) {
+export function CapacityBadge({capacity,own=false}: {capacity:unknown;own?:boolean}) {
   const t = useT()
   return <T tone="detail" style={[s.badge,!knownCapacity(capacity) && s.unknown]}>
-    {capacityLabel(capacity,t)}
+    {capacityLabel(capacity,t,own)}
   </T>
 }
 
@@ -67,7 +67,7 @@ export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=
 }) {
   const t = useT()
   if (!knownCapacity(capacity)) return <CapacityBadge capacity={capacity}/>
-  const label=t(mine?'Vaša izjava · {status}':'Izjava izvršioca · {status}',{status:capacityLabel(capacity,t)})
+  const label=t(mine?'Vaša izjava · {status}':'Izjava izvršioca · {status}',{status:capacityLabel(capacity,t,mine)})
   const trader=capacity==='BUSINESS'
   const rights=!mine && <T tone="detail">{trader ?
     t('Ako uslugu naručujete za lične potrebe, imate prava potrošača prema trgovcu.') :

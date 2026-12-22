@@ -18,6 +18,7 @@ test('the verified interview token goes only in the invocation header, other cal
   runInNewContext(source,{exports:mod,require:(path:string)=>{
     if (path==='./client') return {backend:()=>({functions})}
     if (path==='./rpc') return {Failure:Error}
+    if (path==='expo/fetch' || path==='./interview-stream.ts') return {}
     throw Error('Unknown test import')
   }})
   const message = {text:'test'}

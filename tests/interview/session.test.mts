@@ -62,6 +62,106 @@ function fixture() {
 const previous:PendingTurn = {draftId:'draft',requestId:'earlier',role:'WORKER',text:'Krečenje',version:0}
 const taskId='180f693a-b075-4024-8715-b48947bb1e19'
 
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' shows an in-memory preview for one foreground send, then only the confirmed reply',async()=>{
+    const app=fixture(), page=await app.open(role)
+    let later!:(text:string)=>void
+    let release!:()=>void
+    const waiting=new Promise<void>(resolve=>{release=resolve})
+    let shown!:()=>void
+    const preview=new Promise<void>(resolve=>{shown=resolve})
+    app.io.send=async(packet,_token,show)=>{
+      later=show
+      show('Pitanje')
+      shown()
+      await waiting
+      return app.success(packet)
+    }
+    const request=page.send('Moja dopuna')
+    await preview
+    assert.equal(page.snapshot().preview,'Pitanje')
+    assert.equal(page.snapshot().draft,undefined)
+    const journal=await page.book.load()
+    assert.ok(journal?.operation)
+    assert.equal(JSON.stringify(journal).includes('Pitanje'),false)
+    assert.equal(page.send('Dvaput'),undefined)
+    const settle=page.book.settle
+    const snapshots:(string|null)[]=[]
+    page.book.settle=async(...args)=>{
+      later('Pitanje stiglo nakon potvrde')
+      snapshots.push(page.snapshot().preview)
+      return settle(...args)
+    }
+    release()
+    await request
+    later('Zakasnelo pitanje')
+    assert.deepEqual(snapshots,[null])
+    assert.equal(page.snapshot().preview,null)
+    assert.equal(page.snapshot().draft?.turns[0].reply,'Da.')
+    assert.equal(app.sent.length,1)
+    assert.equal(app.statuses.length,0)
+    page.close()
+  })
+
+  test(role+' clears a partial answer on blur or unmount and drops subsequent prefixes for this visit',async()=>{
+    for(const leave of ['blur','unmount'] as const) {
+      const app=fixture(), page=await app.open(role)
+      const seen:(string|null)[]=[]
+      app.io.send=async(packet,_token,show)=>{
+        show('Prvo')
+        seen.push(page.snapshot().preview)
+        if(leave==='blur')page.hidePreview()
+        else page.close()
+        seen.push(page.snapshot().preview)
+        show('Prvo pitanje')
+        seen.push(page.snapshot().preview)
+        return app.success(packet)
+      }
+      await page.send('Primer')
+      assert.deepEqual(seen,['Prvo',null,null])
+      assert.equal(page.snapshot().preview,null)
+      assert.equal(app.sent.length,1)
+      if(leave==='blur')page.close()
+    }
+  })
+}
+
+test('an interrupted stream clears before status lookup and cannot update an explicit replay with the same id',async()=>{
+  const app=fixture(), page=await app.open()
+  let stale!:(text:string)=>void
+  const requests:PendingTurn[]=[],during:(string|null)[]=[]
+  app.io.status=async id=>{
+    app.statuses.push(id)
+    during.push(page.snapshot().preview)
+    stale('Kasni deo')
+    during.push(page.snapshot().preview)
+    return {state:'UNKNOWN'}
+  }
+  app.io.send=async(packet,_token,show)=>{
+    requests.push(packet)
+    if(requests.length===1) {
+      stale=show
+      show('Prvi deo')
+      throw fail('NETWORK',true)
+    }
+    show('Novi deo')
+    stale('Prvi deo i zakasneli nastavak')
+    during.push(page.snapshot().preview)
+    return {id:packet.draftId,state:'FAILED',draft:app.record(packet,'FAILED'),code:'MODEL_TIMEOUT'}
+  }
+  await page.send('Sadržaj')
+  assert.equal(page.snapshot().preview,null)
+  assert.equal(page.snapshot().unreceived,true)
+  assert.equal(requests.length,1)
+  await page.retry()
+  assert.deepEqual(requests,[requests[0],requests[0]])
+  assert.deepEqual(app.statuses,[requests[0].requestId])
+  assert.deepEqual(during,[null,null,'Novi deo'])
+  assert.equal(page.snapshot().preview,null)
+  assert.equal(page.snapshot().text,'Sadržaj')
+  page.close()
+})
+
 test('only a task receipt with an explicit pending flag sends a hint, never blocking a successful publication',async()=>{
   for (const flag of [undefined,false,'true',true,'profile'] as const) {
     const app=fixture()

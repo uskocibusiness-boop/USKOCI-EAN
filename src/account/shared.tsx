@@ -49,9 +49,12 @@ export function Portrait({ name, avatarId, size = 82, flat = false }: {
   name: string; avatarId: string | null; size?: number; flat?:boolean
 }) {
   const t = useT()
+  const { account, session } = useAccount()
+  const own = avatarId && avatarId === account.profile.avatarId && account.userId === session.user.id
+    ? account.userId : undefined
   const fallback = <Avatar name={name} size={size} />
   return <View style={[flat ? {alignSelf:'center'} : s.portrait, { borderRadius: size / 2 + 2 }]}>
-    {avatarId ? <MediaPhoto mediaId={avatarId} label={t('Fotografija profila')} fallback={fallback}
+    {avatarId ? <MediaPhoto mediaId={avatarId} portraitOwner={own} label={t('Fotografija profila')} fallback={fallback}
       style={{ width: size, height: size, borderRadius: size / 2 }} /> : fallback}
   </View>
 }

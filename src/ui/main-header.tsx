@@ -63,11 +63,19 @@ export function MainHeader({ title, tools, count, search }: {
   // Keep the full display name in the profile menu and the accessible label.
   const name = account.profile.name.trim()
   const shortName = name.split(/\s+/u,1)[0]
-  const portraitSize = title ? 46 : 48
   const usable = width-left-right
-  const nameWidth = Math.max(58, Math.min(title ? 84 : 104, usable-(title ? 256 : 211)))
+  const nameWidth = Math.max(58, Math.min(84, usable-256))
+  // Equal side slots keep the mark at the window midpoint, even with a
+  // one-sided inset, a long name or a three-character notification badge.
+  const home = !title
+  const bar = Math.min(720,width-2*Math.max(left,right))
+  const margin = bar < 360 ? 14 : 19
+  const logo = Math.max(60,Math.min(134,Math.round(bar*.33),bar-2*(margin+55)))
+  const stack = (bar-logo)/2-margin < 44+48*fontScale
+  const portraitSize = home ? (stack ? 36 : 38) : 46
   const wrap = !!title && !!tools && (width<360 || fontScale>1.15)
   const menuInset = usable / fontScale < 200 ? 6 : 14
+  const menuLeft = (home ? (width-bar)/2 : left) + menuInset
   const compact = !!title && !!search && usable - nameWidth - 132 < 128 * fontScale
   // Reserve both actions and the portrait while keeping a complete single-word heading.
   const titleScale = compact ? Math.max(1, (usable - nameWidth - 118) / 110) : undefined
@@ -77,30 +85,35 @@ export function MainHeader({ title, tools, count, search }: {
     <IconButton label={t('Zatvorite')} testID="close-search" icon={XIcon} plain
       onPress={() => { search.onChange('');search.toggle(false) }}/>
   </View>
+  const bell = <IconButton label={t('Obaveštenja')} testID="alerts" icon={BellIcon} plain size={25} style={home ? s.homeBell : undefined}
+    onPress={() => go('/obavestenja')} badge={count ?? inbox.data?.unread ?? 0} />
+  const profile = <Touch accessibilityLabel={[t('Meni profila'),name].filter(Boolean).join(', ')} accessibilityState={{expanded:visible}}
+    testID="account-menu" onPress={() => { setError(undefined); open(true) }}
+    style={home ? [s.homeAccount,stack && s.vertical] : [s.account,{maxWidth:nameWidth}]}>
+    <Portrait flat size={portraitSize} avatarId={account.profile.avatarId} name={name} />
+    {!!shortName && <T tone={home ? 'label' : 'small'} ink={color.green} testID="account-name" numberOfLines={1}
+      ellipsizeMode="tail" style={[s.shortName,home && !stack && s.shrink]}>{shortName}</T>}
+  </Touch>
   return <>
-    <View style={[s.header,!!title && s.compact,compact && s.narrow]}>
-      {title ? <T tone="title" maxFontSizeMultiplier={titleScale}
-        accessibilityRole="header" style={[{ flex: 1 },compact && s.smallTitle]}>{title}</T> :
-        <View style={{ flex: 1 }}><Logo target width={Math.max(86, Math.min(120, width - 160))} /></View>}
+    {home ? <View testID="home-header" style={[s.homeBar,{width:bar,paddingHorizontal:margin}]}>
+      <View style={s.start}>{profile}</View>
+      <Logo target width={logo} />
+      <View style={s.end}>{bell}</View>
+    </View> : <View style={[s.header,s.compact,compact && s.narrow]}>
+      <T tone="title" maxFontSizeMultiplier={titleScale}
+        accessibilityRole="header" style={[{ flex: 1 },compact && s.smallTitle]}>{title}</T>
       {!wrap && tools}
       {!!search && <IconButton label={search.hint} icon={MagnifyingGlassIcon} size={25} plain testID="open-search"
         onPress={() => search.toggle(true)}/>}
-      <IconButton label={t('Obaveštenja')} testID="alerts" icon={BellIcon} plain size={25}
-        onPress={() => go('/obavestenja')} badge={count ?? inbox.data?.unread ?? 0} />
-      <Touch accessibilityLabel={[t('Meni profila'),name].filter(Boolean).join(', ')} accessibilityState={{expanded:visible}}
-        testID="account-menu" onPress={() => { setError(undefined); open(true) }}
-        style={[s.account,{maxWidth:nameWidth}]}>
-        <Portrait flat size={portraitSize} avatarId={account.profile.avatarId} name={name} />
-        {!!shortName && <T tone="small" ink={color.green} testID="account-name" numberOfLines={1}
-          ellipsizeMode="tail" style={s.shortName}>{shortName}</T>}
-      </Touch>
-    </View>
+      {bell}
+      {profile}
+    </View>}
     {wrap && <View style={s.tools}>{tools}</View>}
     <Modal visible={visible && active} transparent statusBarTranslucent navigationBarTranslucent
       animationType="none" onRequestClose={close}>
-      <Animated.View style={[s.veil,shade,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:left+menuInset,paddingRight:right+menuInset}]}>
+      <Animated.View style={[s.veil,home && s.left,shade,{paddingTop:top+8,paddingBottom:bottom+10,paddingLeft:menuLeft,paddingRight:right+menuInset}]}>
         <Pressable accessible={false} onPress={close} style={StyleSheet.absoluteFill}/>
-        {visible && <Animated.View style={[s.menu,pop]}
+        {visible && <Animated.View style={[s.menu,home && s.leftOrigin,pop]}
           accessibilityViewIsModal onAccessibilityEscape={close} testID="profile-menu">
           <View style={s.menuTitle}>
             <T tone="section" accessibilityRole="header" style={{flex:1}}>{t('Meni profila')}</T>
@@ -134,6 +147,15 @@ export function MainHeader({ title, tools, count, search }: {
 }
 
 const s = StyleSheet.create({
+  homeBar:{alignSelf:'center',flexDirection:'row',alignItems:'center',minHeight:58,paddingVertical:4},
+  start:{flex:1,minWidth:0,alignItems:'flex-start',paddingRight:4},
+  end:{flex:1,minWidth:0,alignItems:'flex-end',paddingLeft:4},
+  homeBell:{width:48,height:48},
+  homeAccount:{minHeight:48,minWidth:48,maxWidth:'100%',flexDirection:'row',alignItems:'center',gap:6},
+  vertical:{flexDirection:'column',gap:1},
+  shrink:{flexShrink:1},
+  left:{alignItems:'flex-start'},
+  leftOrigin:{transformOrigin:'left top'},
   veil:{flex:1,backgroundColor:color.veil,alignItems:'flex-end'},
   menu:{width:'100%',transformOrigin:'right top',maxWidth:390,flexShrink:1,borderRadius:26,overflow:'hidden',backgroundColor:color.paper},
   menuTitle:{flexDirection:'row',alignItems:'center',paddingLeft:20,paddingRight:9,paddingVertical:7,gap:8},

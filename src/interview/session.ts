@@ -5,7 +5,7 @@ import { AppState } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useAccount } from '@/auth/account'
 import { backend } from '@/data/client'
-import { invoke } from '@/data/edge'
+import { interview, invoke } from '@/data/edge'
 import { commit, Failure, read } from '@/data/rpc'
 import { sessionIdentity } from '@/data/session-identity'
 import { createDraftController, type ServiceApproval } from './controller'
@@ -29,11 +29,11 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
       const {data,error} = await backend().auth.getSession()
       return error ? null : data.session
     },
-    async send(packet,token) {
+    async send(packet,token,preview) {
       // Journal storage and session renewal may have outlived the grant.
       if (!canSend()) throw new Failure('ASSISTANT_DISABLED')
       const body=packet.locationAllowed && !canSearch() ? withoutSearch(packet) : packet
-      return invoke<Outcome>('interview',body,token)
+      return interview<Outcome>(body,token,preview)
     },
     status:requestId=>read<Outcome>('drafts.turn',{requestId}),
     get:id=>read<Draft>('drafts.get',{id}),
@@ -49,14 +49,20 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
   useEffect(controller.mount,[controller])
   useEffect(()=>{
     const listener = AppState.addEventListener('change',next=>{
-      if (next!=='active') void controller.flush()
+      if (next!=='active') {
+        controller.hidePreview()
+        void controller.flush()
+      }
       setForeground(next==='active')
     })
     return ()=>listener.remove()
   },[controller])
   const focused = useRef(active)
   useEffect(()=>{
-    if (!active) void controller.flush()
+    if (!active) {
+      controller.hidePreview()
+      void controller.flush()
+    }
     else if (!focused.current) void controller.refocus()
     focused.current = active
   },[active,controller])
@@ -68,7 +74,8 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
 
   const {write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate} = controller
   const uncertain = controller.uncertain()
-  return {...state,write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate,
+  return {...state,preview:active && foreground ? state.preview : null,
+    write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate,
     retry:(allowMap=false,approval?:ServiceApproval)=>controller.retry(state,allowMap,approval),
     checkAgain:uncertain && unreceived ? controller.checkAgain : undefined,
     startNew:uncertain ? ()=>controller.startNew(state) : undefined,

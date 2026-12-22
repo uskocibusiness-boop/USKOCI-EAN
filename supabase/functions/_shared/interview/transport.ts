@@ -1,6 +1,7 @@
 import { bounded } from '../deadline.ts'
 import { isPlain } from '../moderation/normalize.ts'
 import { count, usageOf } from '../moderation/provider.ts'
+import { readGeminiStream } from './gemini-stream.ts'
 import type { GeminiRequest, GeminiTransport } from './types.ts'
 
 export function hostedModelEnabled(flag: string | undefined, origin: string | undefined): boolean {
@@ -29,6 +30,7 @@ export class ModelTimeout extends Error {
 
 export async function sendToModel(
   key: string, model: string, body: string, send: typeof fetch = fetch, signal?: AbortSignal, timeoutMs = 23_000,
+  onText?: (accumulated:string) => void,
 ): Promise<unknown> {
   if (!key || !validModel(model)) throw new Error('MODEL_UNAVAILABLE')
   const timeout = AbortSignal.timeout(timeoutMs)
@@ -43,8 +45,10 @@ export async function sendToModel(
     until.addEventListener('abort',stop,{once:true})
   })
   async function request() {
-    const response = await send('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
-      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body,
+    const operation=onText ? ':streamGenerateContent?alt=sse' : ':generateContent'
+    const response = await send('https://generativelanguage.googleapis.com/v1beta/models/' + model + operation, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key,
+        ...(onText && { Accept:'text/event-stream' }) }, body,
       redirect: 'error', signal: until,
     })
     if (until.aborted || !response.ok) {
@@ -55,7 +59,7 @@ export async function sendToModel(
       throw new Error('MODEL_UNAVAILABLE')
     }
     section = 'body'
-    return response.json()
+    return onText ? readGeminiStream(response,until,onText) : response.json()
   }
   try {
     return await Promise.race([request(),stopped])
@@ -173,6 +177,7 @@ export function modelTransport(
   send: typeof fetch = fetch,
   images: readonly {mimeType:'image/jpeg'; data:string}[] = [],
   remainingMs?: () => number,
+  onText?: (accumulated:string) => void,
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
@@ -202,7 +207,7 @@ export function modelTransport(
     })
     if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')
     if (!await reserve(model, fitted.ceiling)) throw new Error('MODEL_BUDGET')
-    const response=await sendToModel(key, model, body, send,undefined,remainingMs?.())
+    const response=await sendToModel(key, model, body, send,undefined,remainingMs?.(),onText)
     observePrompt(model,id,prefixBytes,fitted.ceiling,response)
     return response
   }

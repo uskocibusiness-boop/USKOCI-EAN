@@ -5,7 +5,7 @@ type Identity = {user:{id:string};access_token:string}
 type Fault = {code:string;uncertain?:boolean}
 export type Transport = {
   session:()=>Promise<Identity|null>
-  send:(packet:PendingTurn, token:string)=>Promise<Outcome>
+  send:(packet:PendingTurn, token:string, preview:(text:string)=>void)=>Promise<Outcome>
   status:(requestId:string)=>Promise<Outcome>
   get:(id:string)=>Promise<Draft>
   failure:(code:string,uncertain?:boolean)=>Fault
@@ -31,7 +31,7 @@ export function fault(error:unknown):error is Fault {
 // trigger one read for that request ID, never an implicit second send.
 export async function turnReceipt(
   io:Transport, userId:string, packet:PendingTurn, active:()=>boolean,
-  mode:'send'|'check'|Outcome, watchOnly=false, checking?:()=>void,
+  mode:'send'|'check'|Outcome, watchOnly=false, checking?:()=>void, preview?:(text:string)=>void,
 ):Promise<Receipt> {
   const unknown = () => io.failure('INTERVIEW_UNKNOWN',true)
   function requireLive() { if (!active()) throw unknown() }
@@ -49,7 +49,7 @@ export async function turnReceipt(
     if (!current?.access_token || current.user.id !== userId)
       return {state:'REJECTED',error:io.failure('SESSION_EXPIRED')}
     try {
-      result = await io.send(packet,current.access_token)
+      result = await io.send(packet,current.access_token,preview ?? (()=>{}))
       if (!result || result.id !== packet.draftId || !['STARTED','SENT','DONE','FAILED'].includes(result.state) ||
           (result.draft && (result.state==='DONE' || result.state==='FAILED') &&
            !verifiedTurn(result.draft,packet,result.state))) throw unknown()
@@ -69,6 +69,7 @@ export async function turnReceipt(
   // FAILED is already a final receipt. A second outage while reading the
   // history must not turn it back into a possibly successful paid request.
   let draft = result.draft
+  if (!draft) checking?.()
   if (!draft && result.state==='FAILED') {
     if (active()) draft = await io.get(packet.draftId).catch(()=>undefined)
     if (!draft) return {state:'FAILED',code:result.code}

@@ -60,7 +60,7 @@ test('a radius needs a centre per area, named coverage and remote work skip the 
   assert.equal(reviewStep({...work,facts:{services:[{id:'s',label:'Prevod',modes:['REMOTE'],capacity:'PRIVATE'}]}}),'ready')
   const details=draftSummary({...work,points:[pin]},'sr-Latn',t)
   assert.equal(details.title,'Krečenje')
-  assert.deepEqual(details.facts.map(row=>row.text),['Novi Sad · Do 15 km','Privatno (nije trgovac)'])
+  assert.deepEqual(details.facts.map(row=>row.text),['Novi Sad · Do 15 km','Privatno'])
   assert.equal(draftSummary(named,'sr-Cyrl',key=>catalog[key]?.['sr-Cyrl'] ?? key).facts[0].text,'Нови Сад')
 })
 

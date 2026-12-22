@@ -11,9 +11,9 @@ export function capacityConfirmed(services: readonly DeclaredService[]): boolean
   return services.length > 0 && services.every(service => knownCapacity(service.capacity))
 }
 
-export function capacityLabel(value: unknown, t: Translator) {
+export function capacityLabel(value: unknown, t: Translator, own = false) {
   if (value === 'BUSINESS') return t('Trgovac')
-  if (value === 'PRIVATE') return t('Privatno (nije trgovac)')
+  if (value === 'PRIVATE') return own ? t('Privatno') : t('Privatno (nije trgovac)')
   return t('Svojstvo nije potvrđeno')
 }
 
