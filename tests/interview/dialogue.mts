@@ -47,7 +47,7 @@ export const task = {
 export const job = {
   status:'READY', intent:'OFFER', reply:'Možete da pregledate svoj radni profil.',
   services:[{ref:ref('Molerski radovi'),modes:['ON_SITE'],capacity:'PRIVATE'}],
-  places:['Vojvodina'],bio:'Bavim se molerskim radovima.',
+  places:['Vojvodina'],bio:{action:'WRITE',text:'Bavim se molerskim radovima.'},
 }
 
 // Deliberately explicit fixtures. They exercise transport and contract, not

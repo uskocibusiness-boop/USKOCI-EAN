@@ -185,7 +185,20 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     else if (field === 'bio') delete facts.bio
     else check(false)
   }
-  if ('bio' in patch) facts.bio = publicField(patch.bio,1500,'bio')
+  // The model alone distinguishes offering wording from accepting it.
+  // Only a requested edit or an accepted offer carries a public value.
+  if ('bio' in patch) {
+    const edit = patch.bio
+    check(isPlain(edit),'bio')
+    if (edit.action === 'WRITE' || edit.action === 'ACCEPT') {
+      fields(edit,['action','text'])
+      check(!clear.includes('bio'),'bio')
+      facts.bio = publicField(edit.text,1500,'bio')
+    } else {
+      check(edit.action === 'KEEP' || edit.action === 'SUGGEST','bio')
+      fields(edit,['action'])
+    }
+  }
   mergeWorkerExclusions(index,facts,patch.excludedRefs,clear.includes('exclusions'))
   if ('places' in patch) {
     check(Array.isArray(patch.places))

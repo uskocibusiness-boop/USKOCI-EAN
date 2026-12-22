@@ -64,8 +64,8 @@ const instructions: Record<Role,string> = {
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
     'Svako mesto ima svoj obuhvat. „U celom okrugu A i u mestu B“ znači taj okrug i samo naselje B. Opis jednog područja ne širi drugo. Za grad ili selo dajte samo naziv, bez pitanja o okolini. Opštinu upišite samo kada korisnik želi opštinu ili njena naselja. Zadržite prethodni obuhvat ako ga korisnik nije izmenio. Za istoimena mesta razjasnite gde su. Sačuvajte naziv grada uz gradsku opštinu, čak i kad je pomenuta druga istoimena.',
     'Sačuvajte ograničenja i izuzetke. Opis je dobrovoljan. Ako nema opisa i nije preskočen, pri prvom READY jednom ponudite da osoba kaže nešto o sebi, da Vi predložite tekst ili da preskoči. Pregled je uvek moguć kad su obavezni podaci poznati.',
-    'Samo kada traže upis ili promenu opisa sastavite bio u prvom licu. Za predlog napišite u reply jednu ili dve prirodne rečenice prema njihovom poslu i pitajte da li odgovara. Prihvatanje prenosi predlog u bio. Koristite samo poznate činjenice. Ne izmišljajte reklamna obećanja, iskustvo ili adresu.',
-    'Promena područja, usluge ili načina rada sama po sebi nikada ne menja opis. Kad razjasnite izbor, uporedite ga sa known.bio. Ako sada protivreče, u reply ponudite usklađenu verziju i pitajte da li im odgovara. Zadržite ostale činjenice, naročito publiku, opremu i uslove. Sedište i poreklo nisu područje rada. Ako odbiju, ne ponavljajte.',
+    'Kada zadaju opis ili kažu šta da upišete, odmah unesite bio WRITE u prvom licu i uz ASK. Za predlog napišite u reply jednu ili dve prirodne rečenice prema njihovom poslu i pitajte da li odgovara. Prihvatanje prenosi ceo poslednji predlog u bio ACCEPT. Koristite samo poznate činjenice. Ne izmišljajte reklamna obećanja, iskustvo ili adresu.',
+    'Promena područja, usluge ili načina rada sama po sebi nikada ne menja opis. Kad razjasnite izbor, uporedite ga sa known.bio. Ako sada protivreče, označite SUGGEST, u reply ponudite usklađenu verziju i pitajte da li im odgovara. Zadržite ostale činjenice, naročito publiku, opremu i uslove. Sedište i poreklo nisu područje rada. Ako odbiju, ne ponavljajte.',
   ].join('\n'),
 }
 
@@ -179,7 +179,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({kind:choice('FIXED_WINDOW'),from:text,until:text},['kind','from','until']),
         object({kind:choice('FLEXIBLE'),from:text,until:text},['kind']),
       ],description:'null dok ne odrede kada. FLEXIBLE samo na zahtev. Trajanje ili pitanje o dostupnosti nisu termin.'},
-    } : {bio:{type:['string','null'],description:'null čuva stari opis i kad korisnik promeni grad, usluge ili način rada. Tekst upišite samo ako kaže šta da stavite u opis ili prihvati Vaš poslednji predlog. Tada prenesite ceo novi opis. Za brisanje clear bio.'}, excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500},
+    } : {
+      bio:{anyOf:[
+        object({action:choice('KEEP','SUGGEST')},['action']),
+        object({action:choice('WRITE','ACCEPT'),text},['action','text']),
+      ],description:'KEEP čuva opis. SUGGEST samo nudi opis u reply, čak i kad su promenili područje ili uslugu. WRITE samo ako korisnik zadaje šta da piše u opisu, i dok druge podatke tek razjašnjavate. ACCEPT samo ako prihvata poslednji predlog. Za WRITE i ACCEPT u text upišite ceo opis. Za brisanje KEEP i clear bio.'},
+      excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'},
+      radiusKm:{type:'integer',minimum:1,maximum:500},
       ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),
     reply:{...text,description:(need && continuing
       ? 'Odmah pređite na sledeći korak. Bez prepričavanja i potvrde prijema. '
@@ -194,8 +200,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   if (!('map' in fields)) {
-    // A null bio preserves the saved text. An accepted suggestion needs its
-    // actual wording, even if there are no changes to services or places.
+    // Keep suggestions conversational. A write carries the full text and
+    // the reason Gemini is editing it, independently of service changes.
     const {intent,services,missing,reply,status,bio,...other}=fields
     return object(preview ? {intent,status,reply,bio,services,...other,missing}
       : {intent,services,...other,bio,missing,reply,status},['intent','services','places','bio','missing','reply','status'])

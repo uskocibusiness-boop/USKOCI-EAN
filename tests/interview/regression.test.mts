@@ -61,7 +61,7 @@ test('no private address, contacts, unsupported property, role switch or injecte
     {bio:'Novi opis'},{clear:['unknown']},{missing:['time']},{services:[]},{mediaIds:['123']},
     {pin:{latitude:45,longitude:20}},{userId:'bad'},{points:[]},{services:[...task.services,...task.services]},
   ]) await assert.rejects(respond({...task,...patch}),JSON.stringify(patch).slice(0,100))
-  await assert.rejects(respond({...job,bio:'Pošaljite mi na test@example.org'},{role:'WORKER'}))
+  await assert.rejects(respond({...job,bio:{action:'WRITE',text:'Pošaljite mi na test@example.org'}},{role:'WORKER'}))
   await assert.rejects(respond({...job,title:'Dodatak'},{role:'WORKER'}))
 })
 

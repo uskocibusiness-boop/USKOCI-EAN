@@ -207,10 +207,10 @@ test('a focused profile edit keeps the SQL pin identity and opt-outs through an 
   const conversation = ref('Konverzacijski engleski')
   for (const order of [['ON_SITE','REMOTE'],['REMOTE','ON_SITE']]) {
     const initial = await respond({...job,services:[{ref:english,modes:order,capacity:'PRIVATE'}],radiusKm:20,
-      places:['Novi Sad','Beograd'],excludedRefs:[business],bio:'Držim časove engleskog.'},worker)
+      places:['Novi Sad','Beograd'],excludedRefs:[business],bio:{action:'WRITE',text:'Držim časove engleskog.'}},worker)
     const input = {...worker,text:'Menjam samo opis.',facts:initial.facts,focus:{field:'bio' as const}}
     for (const modes of [[],[...order].reverse()]) {
-      const edit = await respond({status:'READY',bio:'Predajem engleski jezik.',places:[],excludedRefs:[],
+      const edit = await respond({status:'READY',bio:{action:'WRITE',text:'Predajem engleski jezik.'},places:[],excludedRefs:[],
         services:[{ref:english,replaceIndex:0,modes}]},input)
       assert.deepEqual(edit.facts.services[0]?.modes,order)
       assert.deepEqual(edit.facts.areas,initial.facts.areas)

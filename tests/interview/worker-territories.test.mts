@@ -75,7 +75,7 @@ test('one shared on-site territory for English in both modes, painting and freig
   const start = await respond({...job,services:[tutor(['ON_SITE','REMOTE']),
     {ref:ref('Molerski radovi'),modes:['ON_SITE'],capacity:'PRIVATE'},
     {ref:ref('Prevoz robe'),modes:['ON_SITE'],capacity:'PRIVATE'}],
-    places:['Нови Сад, Србија','Beogradu'],bio:'Držim časove engleskog. Bavim se i molerajem i prevozom robe.'},
+    places:['Нови Сад, Србија','Beogradu'],bio:{action:'WRITE',text:'Držim časove engleskog. Bavim se i molerajem i prevozom robe.'}},
     {...worker,text:'Držim časove engleskog uživo i na daljinu. Krečim i prevozim robu u Novom Sadu i Beogradu kao fizičko lice.'})
   assert.equal(start.status,'READY')
   assert.deepEqual(start.facts.areas,['Novi Sad','Beograd'])
@@ -119,7 +119,7 @@ test('a partial capacity answer cannot drop the area, while an explicit move to 
 
 test('expanding a row into both modes keeps each identical service-mode only once',async()=>{
   const split = [tutor(['REMOTE']),tutor(['ON_SITE'])]
-  const start = await respond({...job,services:split,bio:'Držim časove engleskog jezika.'},
+  const start = await respond({...job,services:split,bio:{action:'WRITE',text:'Držim časove engleskog jezika.'}},
     {...worker,text:'Držim časove engleskog jezika u Vojvodini i na daljinu kao fizičko lice.'})
   for (const replaceIndex of [0,1]) {
     const edit = await respond({status:'READY',services:[{...tutor(['ON_SITE','REMOTE']),replaceIndex}]},

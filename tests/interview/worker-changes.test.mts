@@ -190,7 +190,7 @@ test('multi-turn profile edits preserve a named territory, bio and earlier choic
   assert.deepEqual(restored.facts.services,initial.services)
   assert.equal(restored.facts.excludedServiceIds,undefined)
   assert.equal(restored.facts.excludedServices,undefined)
-  const edited=await respond({status:'READY',bio:'Krečim stanove i kuće.'},{...worker,facts:restored.facts,focus:{field:'bio'}})
+  const edited=await respond({status:'READY',bio:{action:'WRITE',text:'Krečim stanove i kuće.'}},{...worker,facts:restored.facts,focus:{field:'bio'}})
   assert.deepEqual(edited.facts,{...restored.facts,bio:'Krečim stanove i kuće.'})
 })
 
