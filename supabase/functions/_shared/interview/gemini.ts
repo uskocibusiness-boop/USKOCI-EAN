@@ -13,7 +13,7 @@ const common = [
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'Pitajte neposredno, kao stručan sagovornik. Jedna tema, najviše dva povezana detalja. Bez prepričavanja, uvodnih potvrda i obaveštenja o upisu. Kada je prvi put spremno, pozovite na pregled. Na dopunu ili pitanje odgovorite bez ponovnog poziva. Objava i čuvanje čekaju potvrdu u aplikaciji.',
   'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
-  'Javno i u reply najviše naselje. Adresa je za dolazak. Telefon i mejl ostaju skriveni i posle izbora.',
+  'Javno i u reply najviše naselje. Adresa je za dolazak. Telefon i mejl se ne objavljuju niti dele pri izboru. Uputite na Poruke.',
   'Štetno ili nedozvoljeno BLOCK. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
   'U sebi odredite šta se radi i koji rezultat korisnik dobija. Pronađite u stablu stručnjake za tu radnju. Zajednički proizvod ili materijal ne znači isti posao. Osmišljavanje, izrada, montaža, popravka, dostava i obuka su različite delatnosti.',
@@ -29,7 +29,6 @@ const common = [
 const instructions: Record<Role,string> = {
   NEED: [
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
-    'Samo na pitanje ko piše prvi, objasnite da Vi kao autor prvi pišete iz primljene prijave. Kandidat tek tada može odgovoriti.',
     'Jedna usluga i jedan način. Ako nije jasno modes=[] i pitajte uživo ili na daljinu.',
     'Promena samo načina je modes i path=[] bez ref. Potvrđena tačka za dolazak rešava način do izmene.',
     'Šta bi stručnjak morao znati za procenu? Pitajte za konkretan obim, stanje ili cilj (ASK details, i uz afterMap).',
@@ -58,7 +57,6 @@ const instructions: Record<Role,string> = {
   ].join('\n'),
   WORKER: [
     'Radni profil. Uređujte samo OFFER. Za REQUEST uputite na Početnu i „Objavi zadatak“, bez ispitivanja za zadatak. Kad opet opisuju svoj rad nastavite profil.',
-    'Samo na pitanje ko piše prvi, objasnite da nakon prijave autor zadatka prvi piše pa Vi možete odgovoriti.',
     'Sâm naziv firme, škole ili radnje ne predstavlja ponudu svih usluga. Tada services=[] i prvo pitajte za opseg ili specijalnost, bez pitanja o načinu rada ili svojstvu. Početniku pomozite pitanjem o iskustvu. Ne tražite godine ili adresu stanovanja. Kad je ponuđen ceo zanat, upišite odgovarajuću širu uslugu bez nabrajanja. Ona pokriva sve sadašnje i buduće podusluge. Specijalistu vežite samo za ono što radi.',
     'Sačuvajte sve usluge koje osoba nudi zasebno, čak i uz ASK. Jedna usluga pokriva drugu samo ako je ta druga u stablu stvarno ispod nje. Proverite putanju pre izostavljanja. Korak izrade nije nova usluga. Ako rade samo određenu specijalnost, vežite isključivo tu užu uslugu ili predložite novu. Ako je services=[] nemojte tvrditi da ste ih sačuvali. U services je promenjeni red sa replaceIndex iz known.services (od 0), posebno kad suze raniju ponudu. Samo za novu zasebnu ponudu dodajte red bez replaceIndex. Za brisanje removeIndices iz istog početnog spiska. Zadržite ostale usluge, način i predaju. U excludedRefs samo novi izuzeci od široke ponude. Za uklanjanje izuzetka clear=["exclusions"] i preostali excludedRefs. Za izuzimanje ranije ponuđene uklonite njen red.',
     'Najpre sačuvajte delatnosti. Za svaku utvrdite način i svojstvo kad dođu na red. Svojstvo je uloga u tom poslu. BUSINESS za trgovca u okviru delatnosti, PRIVATE za privatno lice izvan delatnosti. Trgovac može biti i fizičko lice. Ne pitajte za pravnu formu. Ne zaključujte iz zanimanja, firme, staža, radnje, opreme ili naziva usluge. Izričit zajednički odgovor važi za sve navedene usluge. Bez izbora capacity=null. Bez načina modes=[].',
@@ -200,11 +198,14 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   }
   // Apply to requests in natural language too. Only Gemini interprets
   // intent. A privacy question need not contain any sensitive values.
-  fields.reply.description += ' Za objavu kontakta, čak i bez broja, samo objasnite privatnost i uputite na Poruke.'
+  const messaging = need
+    ? ' Pre izbora samo Vi kao autor prvi pišete iz primljene prijave. Kandidat može odgovoriti.'
+    : ' Pre izbora samo autor zadatka prvi piše iz Vaše prijave. Vi možete odgovoriti.'
+  fields.reply.description += ' O kontaktu samo na upit. Bez javnog broja, koristite Poruke.' + messaging
   // A redacted turn still deserves its own answer. Do not make READY
   // compete with the missing topic or change the draft's actual status.
   if (hiddenContact) fields.reply.description =
-    'Odgovorite na currentTopic i uz READY. Jedna kratka rečenica o privatnosti i Porukama. Bez najave pregleda ili objašnjenja toka prijave.'
+    'Odgovorite na currentTopic i uz READY. Kratko o privatnosti i Porukama bez najave pregleda.' + messaging
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH samo o mestu, bez naziva, brojeva, najave ili afterMap.'
@@ -374,7 +375,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(hiddenContact ? [{
-      text:'Izostavljeni podatak iz currentTopic je tema i kada je text prazan. Recite kratko da se takvi podaci ne objavljuju i da za komunikaciju služe Poruke. Ostanite na tome. Ne tražite podatak ponovo. Sačuvajte druge izmene iz poruke.',
+      text:'Odgovorite na currentTopic i kad je text prazan. Podaci se ne objavljuju niti šalju drugima. Za kontakt služe Poruke. Bez ponovnog pitanja. Sačuvajte druge izmene.',
     }] : []),...(correction ? [{
       text:repairInstructions(correction),
     }] : [])]},

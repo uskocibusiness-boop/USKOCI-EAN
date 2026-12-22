@@ -392,11 +392,12 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
     assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke/)
     assert.doesNotMatch(hidden.currentTopic,/adresa/)
-    assert.match(normal.systemInstruction.parts[0]!.text,
-      role==='NEED'?/iz primljene prijave/:/autor zadatka prvi piše/)
     const replyHint = (request:typeof current) => (request.generationConfig.responseJsonSchema as {
       properties:{ reply:{ description:string } }
     }).properties.reply.description
+    const sender=role==='NEED'?/iz primljene prijave/:/autor zadatka prvi piše/
+    assert.match(replyHint(normal),sender)
+    assert.match(replyHint(current),sender)
     assert.match(replyHint(current), /currentTopic.*READY.*Poruk/)
     assert.doesNotMatch(replyHint(normal), /currentTopic/)
     const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
@@ -432,7 +433,12 @@ test('a contact question without a number is preserved in both roles without inf
     assert.deepEqual(input.redacted,[])
     assert.ok(!('currentTopic' in input))
     const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string}}}
-    assert.match(schema.properties.reply.description,/privatnost i uputite na Poruke/)
-    assert.match(request.systemInstruction.parts[0]!.text,role==='NEED'?/kao autor prvi pišete iz primljene prijave/:/autor zadatka prvi piše/)
+    const rule = role==='NEED' ? /samo Vi kao autor prvi pišete iz primljene prijave/ : /samo autor zadatka prvi piše iz Vaše prijave/
+    assert.match(schema.properties.reply.description,/koristite Poruke/)
+    assert.match(schema.properties.reply.description,rule)
+    const redacted=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
+    assert.match((redacted.generationConfig.responseJsonSchema as typeof schema).properties.reply.description,rule)
+    assert.equal(contextOf(redacted).redacted[0],'CONTACT')
+    assert.ok(!JSON.stringify(redacted).includes('korisnik@primer.invalid'))
   }
 })
