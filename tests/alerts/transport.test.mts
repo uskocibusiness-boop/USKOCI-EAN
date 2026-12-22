@@ -284,6 +284,7 @@ test('a lost response for the wave is uncertain once, never resent or followed b
       }
       const response=await worker(request(),{...config,network,budgetMs:1050})
       assert.equal(response.status,200)
+      assert.equal((await response.json()).uncertainBatch,true)
       assert.equal(aborted,loss!=='broken')
       assert.equal(sent,1)
       assert.equal(claimed,1)

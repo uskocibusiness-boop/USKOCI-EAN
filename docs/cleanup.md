@@ -2,6 +2,10 @@
 
 `supabase/functions/maintenance/cleanup.ts` je modul privatnog posla. Tajmer proverava pravo poziva i izvršava početni SQL prolaz pre `cleanup`. Modul nema ulaznu HTTP rutu. Aktivacija dolazi iz serverskog podešavanja. Čak i sa ispravnim ovlašćenjem korisnik ne bira putanje, naloge, odredište ili redosled.
 
+### Poziv posle postojećeg SQL prolaza
+
+Pri redovnom održavanju u bazi, [jednokratni poziv](alerts.md#jednokratni-poziv-iz-baze) za `maintenance` može se zasebno uključiti sa `USKOCI_MAINTENANCE_ENABLED=true`, `USKOCI_MAINTENANCE_SIGNALS=true` i `USKOCI_CLEANUP_ENABLED=true`. Potrebna je potvrđena odluka za uklanjanje već povučenih medija i naloga koji su ispunili uslove za brisanje. Proverite dospele zapise pre uključivanja. Postojeći SQL prolaz najpre primenjuje rokove i šalje poziv samo ako postoji posao. U tom režimu funkcija obavlja spoljni deo bez ponovnog pozivanja `tick`. Dve putanje za održavanje i obaveštenja imaju nezavisne rezervacije. Kvar jedne ne zaustavlja drugu.
+
 ## Ugovor
 
 - Obavezni parametri su `enabled`, `base`, `service` i `network`. Samo `enabled === true` dopušta obradu. Na serveru se koriste `SUPABASE_URL` bez završne kose crte, servisno ovlašćenje iz serverovog okruženja i `fetch`. Dozvoljeni su standardni HTTPS domen projekta i adrese lokalnog prolaza navedene u modulu. Preusmeravanja se odbijaju.

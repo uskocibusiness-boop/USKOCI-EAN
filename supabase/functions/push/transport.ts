@@ -1,5 +1,4 @@
-import { rawBody } from '../_shared/body.ts'
-import { authorized } from '../_shared/job.ts'
+import { runWorker } from '../_shared/signal.ts'
 import { alertCopy, type AlertSummary, type Preview } from '../_shared/alert-copy.ts'
 import { bounded } from '../_shared/deadline.ts'
 
@@ -171,6 +170,7 @@ export async function transport(
 
 export type WorkerConfig = {
   enabled: boolean
+  signals?: boolean
   base: string
   service: string
   expoAuth?: string
@@ -180,25 +180,11 @@ export type WorkerConfig = {
   budgetMs?: number
 }
 
-// This job drains shared queues. A caller asking for a particular device
-// or receipt must never accidentally start a global pass.
-async function emptyJob(request: Request) {
-  if (new URL(request.url).search) return false
-  try {
-    const data = await rawBody(request, 2, 1000)
-    return data === '' || data === '{}'
-  } catch {
-    return false
-  }
+export async function worker(request: Request, config: WorkerConfig) {
+  return runWorker(request,config,'push',()=>sendDue(request,config))
 }
 
-export async function worker(request: Request, config: WorkerConfig) {
-  if (request.method !== 'POST') return new Response(null,{ status: 405 })
-  if (config.enabled !== true) return new Response(null,{ status: 404 })
-  if (!await authorized(request.headers.get('x-uskoci-job') ?? '',config.secret)) {
-    return new Response(null,{ status: 403 })
-  }
-  if (!await emptyJob(request)) return new Response(null,{ status: 400 })
+async function sendDue(request: Request, config: WorkerConfig) {
   const access = expoAccess(config)
   if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.base) || !validCredential(config.service) || !access) {
     return new Response(null,{ status: 503 })
@@ -240,6 +226,7 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
 
   const counters = { tickets: 0, receipts: 0, skipped: 0, deferred: 0 }
   let credentialErrors = 0
+  let uncertainBatch = false
   let stopped: ProviderStop | undefined
   let failed = false
   const stop = (reason: ProviderStop) => { stopped ??= reason }
@@ -300,7 +287,10 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
         // A lost response for an entire batch must not consume the remaining
         // queue on the same failing connection. Receipts remain safe to poll.
         if (!check && reports.some(x => x.result === 'UNCERTAIN') &&
-            reports.every(x => x.result === 'UNCERTAIN' || x.result === 'REJECTED')) return
+            reports.every(x => x.result === 'UNCERTAIN' || x.result === 'REJECTED')) {
+          uncertainBatch = true
+          return
+        }
       }
       // A short send batch can still leave quiet events due for reconsideration.
       if (check && rows.length < batchSize) return
@@ -311,7 +301,8 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
   if (failed) return new Response(null,{ status: 503 })
   // A ticket-level provider refusal may arrive inside HTTP 200 alongside
   // successes for a different platform. Surface it without dropping those sends.
-  const counts = credentialErrors && !stopped ? { ...counters,credentialErrors } : counters
+  const counts = { ...counters, ...(credentialErrors && !stopped ? { credentialErrors } : {}),
+    ...(uncertainBatch ? { uncertainBatch } : {}) }
   return Response.json(stopped ? { ...counts,stopped } : counts,{
     status: stopped ? 503 : 200, headers: { 'Cache-Control': 'no-store' },
   })
