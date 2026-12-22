@@ -193,7 +193,9 @@ test('off by default, rejects wrong secret, local endpoint and missing setup bef
   let calls = 0
   const network: typeof fetch = async () => { calls++; return new Response(null) }
   for (const [opts,expected] of [
-    [{ enabled: false },404],[{ access: '' },503],[{ secret: '' },403],[{ base: 'http://127.0.0.1:57521' },503],
+    [{ enabled: false },404],[{ access: '' },503],[{ expoAuth:'token',access:'' },503],
+    [{ expoAuth:'standard' },503],[{ expoAuth:'other' },503],[{ expoAuth:'' },503],
+    [{ expoAuth:'standard',access:' ' },503],[{ access:'\t' },503],[{ service:'\n' },503],[{ secret: '' },403],[{ base: 'http://127.0.0.1:57521' },503],
   ] as const) {
     assert.equal((await worker(request(),{ ...config,...opts,network })).status,expected)
   }
@@ -342,7 +344,8 @@ test('a malformed SQL batch or lost queue request is not claimed a second time',
 })
 
 // Two independent synthetic queues. No native registration or external traffic.
-async function wave(sends:number,checks:number,refusal?:number|string,budgetMs?:number) {
+async function wave(sends:number,checks:number,refusal?:number|string,budgetMs?:number,
+  expoAuth?:'standard'|'token') {
   const claimed=new Map<string,Send|Receipt>()
   const outcomes=new Map<string,Outcome>()
   const posts:number[]=[],lookups:number[]=[]
@@ -357,7 +360,8 @@ async function wave(sends:number,checks:number,refusal?:number|string,budgetMs?:
     assert.equal(init?.redirect,'error')
     const headers=new Headers(init?.headers)
     if (String(url).startsWith('https://exp.host/')) {
-      assert.equal(headers.get('authorization'),'Bearer '+config.access)
+      assert.equal(headers.get('authorization'),expoAuth==='standard'?null:'Bearer '+config.access)
+      assert.equal(headers.get('x-uskoci-job'),null)
       assert.equal(headers.get('apikey'),null)
       const isCheck=String(url).endsWith('/getReceipts')
       if (isCheck) {
@@ -408,7 +412,9 @@ async function wave(sends:number,checks:number,refusal?:number|string,budgetMs?:
     }
     return Response.json(rows)
   }
-  const response=await worker(request(),{...config,network,budgetMs})
+  const response=await worker(request(),{
+    ...config,network,budgetMs,expoAuth,access:expoAuth==='standard'?'':config.access,
+  })
   const summary=await response.json()
   assert.equal(response.headers.get('cache-control'),'no-store')
   assert.ok(peak<=2)
@@ -417,6 +423,19 @@ async function wave(sends:number,checks:number,refusal?:number|string,budgetMs?:
   return {sent,checked,rpc,posts,lookups,elapsed:Math.round(performance.now()-started),peak,status:response.status,
     summary,outcomes:[...outcomes.values()].map(x=>x.result)}
 }
+
+test('only explicit standard mode omits the Expo header on both routes, without changing database auth',async()=>{
+  for (const mode of ['standard','token'] as const) {
+    const ok=await wave(1,1,undefined,undefined,mode)
+    assert.equal(ok.status,200)
+    assert.deepEqual(ok.summary,{tickets:1,receipts:1,skipped:0,deferred:0})
+    const rejected=await wave(125,125,403,undefined,mode)
+    assert.equal(rejected.status,503)
+    assert.equal(rejected.summary.stopped,'CREDENTIALS')
+    assert.equal(rejected.posts.length,1)
+    assert.equal(rejected.lookups.length,1)
+  }
+})
 
 test('1,000 sends and 1,000 older receipts use independent batches and leave excess work unclaimed',async t=>{
   const run=await wave(1037,1000)
@@ -459,11 +478,12 @@ test('systemic HTTP refusal stops both lanes, settles in-flight leases and repor
 })
 
 test('individual device errors do not stop the batch or other devices',async()=>{
-  for(const reason of ['DeviceNotRegistered','MessageRateExceeded','InvalidCredentials']) {
+  for(const reason of ['DeviceNotRegistered','MessageRateExceeded','InvalidCredentials','MismatchSenderId']) {
     const result=await wave(103,102,reason)
     assert.equal(result.status,200)
     assert.equal(result.sent,103)
     assert.equal(result.checked,102)
-    assert.deepEqual(result.summary,{tickets:0,receipts:0,skipped:0,deferred:205})
+    const failures=['InvalidCredentials','MismatchSenderId'].includes(reason)?{credentialErrors:205}:{}
+    assert.deepEqual(result.summary,{tickets:0,receipts:0,skipped:0,deferred:205,...failures})
   }
 })

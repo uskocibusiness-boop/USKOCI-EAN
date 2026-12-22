@@ -18,6 +18,21 @@ type Task = Send | Receipt
 type Mode = 'send' | 'receipt'
 type ProviderStop = 'CREDENTIALS' | 'RATE_LIMIT'
 
+// Only a deliberate server setting may omit the Expo header. Never retry
+// under another policy following a refusal or an uncertain response.
+const standardExpo = Symbol('standardExpo')
+type ExpoAccess = string | typeof standardExpo
+
+function validCredential(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0 && !/[^\x21-\x7e]/.test(value)
+}
+
+function expoAccess(config: WorkerConfig): ExpoAccess | undefined {
+  if (config.expoAuth === 'standard') return config.access === '' ? standardExpo : undefined
+  if (config.expoAuth !== undefined && config.expoAuth !== 'token') return undefined
+  return validCredential(config.access) ? config.access : undefined
+}
+
 const batchSize = 100
 const sendIntervalMs = 250
 const endpoint = 'https://exp.host/--/api/v2/push/'
@@ -71,11 +86,11 @@ type TransportOptions = {
 // SQL result indices include invalid inputs. Expo's indices only include
 // submitted envelopes. Never let a local rejection shift someone else's ticket.
 export async function transport(
-  action: Mode, jobs: readonly Task[], access: string, network: typeof fetch, options: TransportOptions = {},
+  action: Mode, jobs: readonly Task[], access: ExpoAccess, network: typeof fetch, options: TransportOptions = {},
 ): Promise<Outcome[]> {
   const check = action === 'receipt'
   const fallback: Outcome[] = jobs.map(() => ({ result: check ? 'PENDING' : 'UNCERTAIN' }))
-  if (!access || jobs.length > batchSize) return fallback
+  if ((access !== standardExpo && !validCredential(access)) || jobs.length > batchSize) return fallback
   const positions: number[] = []
   const messages: ReturnType<typeof envelope>[] = []
   const ids: string[] = []
@@ -110,7 +125,8 @@ export async function transport(
     const response = await network(endpoint + (check ? 'getReceipts' : 'send'), {
       method: 'POST', redirect: 'error', signal, body,
       headers: {
-        Authorization: 'Bearer ' + access, 'Content-Type': 'application/json', Accept: 'application/json',
+        ...(access === standardExpo ? {} : { Authorization: 'Bearer ' + access }),
+        'Content-Type': 'application/json', Accept: 'application/json',
       },
     })
     const reports = fallback.slice()
@@ -157,6 +173,7 @@ export type WorkerConfig = {
   enabled: boolean
   base: string
   service: string
+  expoAuth?: string
   access: string
   secret: string
   network: typeof fetch
@@ -177,23 +194,24 @@ async function emptyJob(request: Request) {
 
 export async function worker(request: Request, config: WorkerConfig) {
   if (request.method !== 'POST') return new Response(null,{ status: 405 })
-  if (!config.enabled) return new Response(null,{ status: 404 })
+  if (config.enabled !== true) return new Response(null,{ status: 404 })
   if (!await authorized(request.headers.get('x-uskoci-job') ?? '',config.secret)) {
     return new Response(null,{ status: 403 })
   }
   if (!await emptyJob(request)) return new Response(null,{ status: 400 })
-  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.base) || !config.service || !config.access) {
+  const access = expoAccess(config)
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(config.base) || !validCredential(config.service) || !access) {
     return new Response(null,{ status: 503 })
   }
   const budget = Math.min(config.budgetMs ?? 35_000, 35_000)
   try {
-    return await bounded(request.signal, budget, signal => dispatch(config, signal, budget))
+    return await bounded(request.signal, budget, signal => dispatch(config, signal, budget, access))
   } catch {
     return new Response(null,{ status: 503 })
   }
 }
 
-async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: number) {
+async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: number, access: ExpoAccess) {
   const end = performance.now() + budget
   const scaled = (ms:number) => Math.floor(ms * budget / 35_000)
   const remaining = () => Math.floor(end - performance.now()) - scaled(250)
@@ -221,6 +239,7 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
     })
 
   const counters = { tickets: 0, receipts: 0, skipped: 0, deferred: 0 }
+  let credentialErrors = 0
   let stopped: ProviderStop | undefined
   let failed = false
   const stop = (reason: ProviderStop) => { stopped ??= reason }
@@ -239,6 +258,7 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
     try { confirmations = await finish(ack) }
     catch { confirmations = await finish(0) }
     reports.forEach(({ result },index) => {
+      if (result === 'CREDENTIALS') credentialErrors++
       if (!confirmations[index].recorded) counters.deferred++
       else if (result === 'TICKET') counters.tickets++
       else if (result === 'PROVIDER_ACCEPTED') counters.receipts++
@@ -272,7 +292,7 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
         jobs.push(row)
       }
       if (jobs.length) {
-        const reports = await transport(action,jobs,config.access,config.network,{
+        const reports = await transport(action,jobs,access,config.network,{
           parent, timeoutMs: Math.min(deliveryMs,remaining()-2*ack), stop,
           sending: () => { nextSend = performance.now() + sendIntervalMs },
         })
@@ -289,7 +309,10 @@ async function dispatch(config: WorkerConfig, parent: AbortSignal, budget: numbe
   const failure = () => { failed = true }
   await Promise.all([lane('send').catch(failure),lane('receipt').catch(failure)])
   if (failed) return new Response(null,{ status: 503 })
-  return Response.json(stopped ? { ...counters,stopped } : counters,{
+  // A ticket-level provider refusal may arrive inside HTTP 200 alongside
+  // successes for a different platform. Surface it without dropping those sends.
+  const counts = credentialErrors && !stopped ? { ...counters,credentialErrors } : counters
+  return Response.json(stopped ? { ...counts,stopped } : counts,{
     status: stopped ? 503 : 200, headers: { 'Cache-Control': 'no-store' },
   })
 }
