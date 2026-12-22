@@ -1,4 +1,5 @@
 import { openAuthSessionAsync } from 'expo-web-browser'
+import { Linking, Platform } from 'react-native'
 import { authStorageKey, backend, build, vault } from '@/data/client'
 import { confirmationCode, confirmationTarget, exchangeConfirmation } from './confirmation'
 import type { Provider } from './providers'
@@ -10,6 +11,34 @@ function fresh(at:number) {
   return Number.isSafeInteger(at) && at <= now && now-at < 600_000
 }
 let running = false
+
+// Expo Android can resolve "dismiss" on AppState.active just before
+// Linking delivers the return intent. Only this still-live flow may use it.
+async function openProvider(url:string,redirectTo:string) {
+  if (Platform.OS !== 'android') return openAuthSessionAsync(url,redirectTo)
+  let resolve!: (url:string|null)=>void
+  const late = new Promise<string|null>(accept => { resolve = accept })
+  let limit: ReturnType<typeof setTimeout> | undefined
+  const listener = Linking.addEventListener('url', event => {
+    if (confirmationCode(event.url,build.target)) resolve(event.url)
+  })
+  try {
+    const result = await openAuthSessionAsync(url,redirectTo)
+    if (result.type !== 'dismiss') return result
+    limit = setTimeout(() => resolve(null), 350)
+    const arrived = await late
+    return arrived ? {type:'success' as const,url:arrived} : result
+  } finally {
+    if (limit !== undefined) clearTimeout(limit)
+    listener.remove()
+  }
+}
+
+// A later email action supersedes a browser that belonged to a dead process.
+export async function retireProviderAttempt() {
+  if (running) throw new Error('PROVIDER_BUSY')
+  if (await vault.getItem(attempt) !== null) await vault.removeItem(attempt)
+}
 
 // The SDK keeps its verifier in SecureStore. Never store the callback URL or code.
 async function exchange(code:string, flowId:string) {
@@ -56,7 +85,7 @@ export async function providerLogin(provider:Provider) {
     const at = Date.now()
     await vault.setItem(attempt,JSON.stringify({provider,flowId,at}))
     let response
-    try { response = await openAuthSessionAsync(url,redirectTo) }
+    try { response = await openProvider(url,redirectTo) }
     finally { await vault.removeItem(attempt) }
     if (response.type!=='success') return
     const code = confirmationCode(response.url,build.target)

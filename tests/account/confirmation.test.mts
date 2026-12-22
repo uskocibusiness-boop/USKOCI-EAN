@@ -60,6 +60,7 @@ for (const provider of ['google', 'apple']) {
     }
     const mocks: Record<string, unknown> = {
       './confirmation': confirmation,
+      'react-native':{Platform:{OS:'ios'}},
       '@/data/client': { authStorageKey:'test.auth', vault:{ setItem:async()=>{}, removeItem:async()=>{} },
         backend: () => ({auth}), build: { url: origin, target: 'play', signIn: {[provider]: true} } },
       'expo-web-browser': { openAuthSessionAsync: async () => ({
@@ -115,6 +116,7 @@ test('provider resumes one matching cold intent and cannot replay, downgrade or 
   function start() {
     const mocks:Record<string, unknown> = {
       './confirmation':confirmation,
+      'react-native':{Platform:{OS:'ios'}},
       '@/data/client':{vault,authStorageKey:'test.auth',backend:()=>({auth}),build},
       'expo-web-browser':{openAuthSessionAsync:()=>{opened.resolve(); return browser.promise}},
     }
@@ -146,4 +148,85 @@ test('provider resumes one matching cold intent and cannot replay, downgrade or 
     assert.equal(await start().resumeProvider(callback),'NONE')
   }
   assert.equal(calls,1)
+})
+
+test('an Android browser dismiss races a late URL only for this open flow',async()=>{
+  const origin='https://fixture.invalid'
+  const target=confirmation.confirmationTarget('play')
+  const url=target+'?code='+code
+  let exchanges=0,removed=0,login=false
+  let release: ((value:{url:string})=>void)|undefined
+  let elapsed: (()=>void)|undefined
+  let result='dismiss'
+  const vault={setItem:async()=>{},removeItem:async()=>{}}
+  const auth={
+    signInWithOAuth:async()=>({data:{
+      flowId:'a'.repeat(32),url:origin+'/auth/v1/authorize?provider=google&code_challenge_method=s256'
+    }}),
+    getSession:async()=>login?active:empty,
+    exchangeCodeForSession:async(received:string)=>{
+      exchanges++
+      assert.equal(received,code)
+      return active
+    }
+  }
+  const mocks:Record<string,unknown>={
+    './confirmation':confirmation,
+    '@/data/client':{authStorageKey:'test.auth',vault,backend:()=>({auth}),
+      build:{target:'play',url:origin,signIn:{google:true}}},
+    'react-native':{Platform:{OS:'android'},Linking:{
+      addEventListener:(kind:string,handler:typeof release)=>{
+        assert.equal(kind,'url')
+        assert.equal(release,undefined)
+        release=handler
+        return {remove:()=>{removed++;release=undefined}}
+      }
+    }},
+    'expo-web-browser':{openAuthSessionAsync:async()=>({type:result,url})},
+  }
+  const api={} as typeof import('../../src/auth/provider-login.ts')
+  runInNewContext(source,{
+    exports:api,require:(name:string)=>mocks[name],
+    setTimeout:(fn:()=>void,ms:number)=>{
+      assert.ok(ms>0&&ms<=500)
+      elapsed=fn
+      return 1
+    },
+    clearTimeout:()=>{elapsed=undefined}
+  })
+  async function pending(){
+    const task=api.providerLogin('google')
+    await new Promise(resolve=>setImmediate(resolve))
+    if(!release||!elapsed)throw Error('Missing bounded Android callback listener')
+    return {task,send:release,expire:elapsed}
+  }
+  const first=await pending()
+  first.send({url:'uskociapp://other'})
+  first.send({url:url+'#token'})
+  first.send({url})
+  first.send({url})
+  await first.task
+  assert.equal(exchanges,1)
+  assert.equal(elapsed,undefined)
+  assert.equal(release,undefined)
+  const closed=await pending()
+  closed.expire()
+  await closed.task
+  closed.send({url})
+  assert.equal(exchanges,1)
+  const other=await pending()
+  login=true
+  other.send({url})
+  await other.task
+  assert.equal(exchanges,1)
+  login=false
+  result='cancel'
+  await api.providerLogin('google')
+  assert.equal(exchanges,1)
+  result='success'
+  await api.providerLogin('google')
+  assert.equal(exchanges,2)
+  assert.equal(removed,5)
+  assert.equal(release,undefined)
+  assert.equal(elapsed,undefined)
 })

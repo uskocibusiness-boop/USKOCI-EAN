@@ -169,9 +169,16 @@ export function Access() {
     finally { busy.current = false; setPending(false) }
   }
 
+  async function chooseEmail() {
+    if (!build.signIn?.google && !build.signIn?.apple) return
+    const { retireProviderAttempt } = await import('./provider-login')
+    await retireProviderAttempt()
+  }
+
   function resend(isRecovery: boolean) {
     void once(async () => {
       if (!validEmail.test(email)) { setError(t('Proverite adresu e-pošte.')); return }
+      await chooseEmail()
       if (isRecovery) {
         if (!await recovery.request(email)) {
           go('recover')
@@ -194,6 +201,7 @@ export function Access() {
     if (step === 'forgot') return resend(true)
     void once(async () => {
       if (!validEmail.test(email)) { setError(t('Proverite adresu e-pošte.')); return }
+      await chooseEmail()
       if (verifying) {
         if (!/^\d{6}$/.test(token)) { setError(t('Unesite šest cifara iz poruke.')); return }
         if (step === 'recover') {
@@ -244,7 +252,6 @@ export function Access() {
       const verified=await verifyChoice(cache,registration,market,language).catch(()=>undefined)
       if (!verified) {
         setRegistration(clearChoice)
-        void marketList.refetch()
         setError(verified===false?t('Proverite važeće uslove i potvrdite da ste punoletni.'):
           t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.'))
         return
