@@ -106,3 +106,40 @@ test('a detached legacy receipt is still erased at sign-out',async()=>{
   await entries.forgetAccount('a')
   assert.equal(await vault.getItem('draft.a.NEED.first'),null)
 })
+
+test('an edit in server history cannot strand the only local first turn on restart',async()=>{
+  for (const saved of ['text','attachments','receipt','legacy'] as const) {
+    for (const clear of [false,true]) {
+      const {scope,vault}=fixture()
+      if (saved==='receipt') await scope.begin(op)
+      else if (saved==='legacy') {
+        await vault.setItem('draft.a.NEED.last','first')
+        await vault.setItem('draft.a.NEED.first',JSON.stringify({operation:op,at:0}))
+      } else await scope.compose('first',saved==='text' ? input : {...input,text:'',chatMediaIds:['photo1']})
+      const history={text:'Edited',version:3,fromServer:true}
+      await scope.compose('named',history)
+      if (clear) await scope.compose('named')
+      const reopened=createEntries(vault,()=>1).scope('a','NEED')
+      const first=await reopened.load()
+      assert.equal(first?.id,'first')
+      if (saved==='receipt'||saved==='legacy') assert.deepEqual(first?.operation,op)
+      if (saved==='attachments') assert.deepEqual(first?.input?.chatMediaIds,['photo1'])
+      if (saved==='text') assert.equal(first?.input?.text,input.text)
+      assert.deepEqual((await reopened.load('named'))?.input,clear ? undefined : history)
+    }
+  }
+})
+
+test('a local first turn yields to a later edit after detach, expiry or acknowledgement',async()=>{
+  for (const release of ['detach','expiry','done','delete'] as const) {
+    const {scope,vault,advance}=fixture()
+    await scope.begin(op)
+    if (release==='detach') await scope.detach('first',op)
+    if (release==='expiry') advance()
+    if (release==='done') await scope.settle(op)
+    if (release==='delete') await scope.forget('first')
+    await scope.compose('named',{text:'Later',version:1,fromServer:true})
+    const data=createEntries(vault,()=>release==='expiry'?24*3600_000:1).scope('a','NEED')
+    assert.equal((await data.load())?.id,'named')
+  }
+})

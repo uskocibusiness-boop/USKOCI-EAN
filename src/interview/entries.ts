@@ -21,7 +21,11 @@ type Store = {
   removeItem(key:string):Promise<void>
 }
 type Account = { deleted:Set<string>; sending:Set<string> }
-type Index = { id:string; at:number }[]
+type Index = { id:string; at:number; localFirst?:boolean }[]
+function localFirst(entry:Omit<Entry,'at'>) {
+  return entry.operation ? !!unconfirmedFirstTurn(entry.operation)
+    : !!entry.input && !entry.input.fromServer && entry.input.version === 0
+}
 const validId = (id:string) => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(id) && id !== 'last' && id !== 'index'
 const idOf = (op:Journal) => op.kind === 'interview' ? op.packet.draftId : op.draftId
 const requestOf = (op:Journal) => op.kind === 'interview' ? op.packet.requestId : op.requestId
@@ -81,10 +85,30 @@ export function createEntries(store:Store, now = Date.now) {
       if (data.route && !(data.route.until>now())) delete data.route
       if (!data.operation && !data.input && !data.route) return drop(id)
       const list = (await index()).filter(item=>item.id!==id)
+      const first = localFirst(data)
+      const previous = pin ? await store.getItem(prefix+'last') : null
+      let replace = pin && previous !== id
+      // History can reopen a named draft. For an unsent first turn, this
+      // pointer can be the only path back after the app process disappears.
+      if (replace && !first && previous && valid(previous)) {
+        let prior = list.find(item=>item.id===previous)
+        if (prior?.localFirst === undefined) {
+          // Upgrade older entries once, without rereading a long draft on every edit.
+          const entry = await read(previous)
+          if (entry) {
+            if (!prior) {
+              prior={id:previous,at:entry.at}
+              list.push(prior)
+            }
+            prior.localFirst=localFirst(entry)
+          }
+        }
+        if (prior?.localFirst && !expired(prior.at)) replace=false
+      }
       // Index first so even an interrupted write remains discoverable on sign-out.
-      await store.setItem(prefix+'index',JSON.stringify([...list,{id,at}]))
+      await store.setItem(prefix+'index',JSON.stringify([...list,{id,at,localFirst:first}]))
       if (!data.operation && !data.input) await unpin(id)
-      else if (pin && await store.getItem(prefix+'last') !== id) await store.setItem(prefix+'last',id)
+      else if (replace) await store.setItem(prefix+'last',id)
       await store.setItem(prefix+id,JSON.stringify({...data,at}))
       remember(id,data.input)
     }
@@ -114,7 +138,7 @@ export function createEntries(store:Store, now = Date.now) {
         // before a subsequent draft can replace or detach that pointer.
         if (!list.some(item=>item.id===id)) {
           const live = list.filter(item=>!expired(item.at))
-          await store.setItem(prefix+'index',JSON.stringify([...live,{id,at:entry.at}]))
+          await store.setItem(prefix+'index',JSON.stringify([...live,{id,at:entry.at,localFirst:localFirst(entry)}]))
         }
         // An unfinished map is not a pending mutation or a new conversation.
         if (entry.operation || entry.input) {
