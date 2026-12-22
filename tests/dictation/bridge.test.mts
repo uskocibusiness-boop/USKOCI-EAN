@@ -13,7 +13,10 @@ function endpoint() {
     json(data:object){this.receive(new TextEncoder().encode(JSON.stringify(data)).buffer)},
   }
 }
-function setup(finish=true) {
+function samples(amplitude=32) {
+  return Int16Array.from({length:1600},(_,i)=>Math.round(amplitude*Math.sin(i/7))).buffer
+}
+function setup(finish=true,spoken=true) {
   const client=endpoint(),provider=endpoint()
   const tasks:Promise<void>[]=[]
   const charges:(Meter|undefined)[]=[]
@@ -24,18 +27,15 @@ function setup(finish=true) {
   provider.json({setupComplete:{}})
   assert.deepEqual(client.packets,[{kind:'ready'}])
   assert.deepEqual(provider.packets[1],{realtimeInput:{activityStart:{}}})
-  client.receive(new ArrayBuffer(3200))
+  if (spoken) client.receive(samples())
   function sc(data:object) { provider.json({serverContent:data}) }
   return {client,provider,sc,tasks,charges,interrupt}
 }
-test('speech hints are bounded public terms for Serbian and never rewrite the received words',()=>{
+test('the transcriber receives no example words to echo into an empty input',()=>{
   const {provider,client,sc}=setup()
   const config=provider.packets[0]?.setup?.inputAudioTranscription
   assert.equal(config?.mode,'VERBATIM')
-  const terms=config?.customVocabulary ?? []
-  assert.ok(terms.length>0 && terms.length<=100)
-  assert.equal(new Set(terms).size,terms.length)
-  assert.ok(terms.every(t=>/^[a-zA-ZČĆŠĐŽčćšđž ]{1,32}$/.test(t)))
+  assert.equal(config?.customVocabulary,undefined)
   sc({interimInputTranscription:{text:'Tražim model za fotografisanje.'}})
   assert.equal(client.packets.at(-1)?.text,'Tražim model za fotografisanje.')
   client.receive('cancel')
@@ -44,6 +44,35 @@ test('speech hints are bounded public terms for Serbian and never rewrite the re
   remote.onopen()
   assert.equal(remote.packets[0]?.setup?.inputAudioTranscription.customVocabulary,undefined)
   close()
+})
+test('silence, DC and dither cannot produce preview, editable or submitted words',async()=>{
+  for (const frame of [samples(0),samples(2),new Int16Array(1600).fill(20).buffer]) {
+    const {client,provider,sc,tasks,charges}=setup(true,false)
+    client.receive(frame)
+    sc({interimInputTranscription:{text:"'USKOČI'"}})
+    sc({inputTranscription:{text:'Test'},generationComplete:true})
+    assert.deepEqual(client.packets,[{kind:'ready'}])
+    client.receive('release')
+    await Promise.all(tasks)
+    assert.deepEqual(client.packets.at(-1),{kind:'error',code:'EMPTY'})
+    assert.equal(charges.length,1)
+    assert.equal(provider.readyState,3)
+    assert.ok(new Int16Array(frame).every(v=>v===0))
+  }
+})
+test('quiet speech after silence keeps the first real word including the brand',async()=>{
+  const {client,sc,tasks}=setup(true,false)
+  client.receive(samples(1))
+  sc({inputTranscription:{text:'phantom'}})
+  const data=samples(16)
+  client.receive(data.slice(0,42))
+  client.receive(data.slice(42))
+  sc({interimInputTranscription:{text:'Uskoči'}})
+  assert.deepEqual(client.packets.at(-1),{kind:'preview',text:'Uskoči'})
+  client.receive('release')
+  sc({inputTranscription:{text:'Uskoči u razgovor.'},generationComplete:true})
+  await Promise.all(tasks)
+  assert.deepEqual(client.packets.at(-1),{kind:'final',text:'Uskoči u razgovor.'})
 })
 test('live voice forwards only the validated final transcript, once, after release and receipt',async()=>{
   const {client,provider,sc,tasks,charges}=setup()

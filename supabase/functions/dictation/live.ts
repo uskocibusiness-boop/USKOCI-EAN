@@ -10,20 +10,26 @@ const maxChars = 4_000
 const locales: Record<Language,string> = {
   'sr-Latn':'sr-RS', 'sr-Cyrl':'sr-RS', en:'en-US', bs:'bs-BA', hr:'hr-HR', mk:'mk-MK', sl:'sl-SI', sq:'sq-AL',
 }
-// Public terms only. No user history, location or account data. Recognition
-// stays with Gemini, including words that sound like the terms below.
-const serbianVocabulary = [
-  'USKOČI', 'radni profil', 'moler', 'molerski radovi', 'gletovanje', 'krečenje', 'krečim',
-  'keramičar', 'vodoinstalater', 'električar', 'tapetar', 'bravar', 'automehaničar',
-  'stolar', 'majstor', 'parketar', 'klima uređaj', 'gipsarski radovi', 'zidar',
-  'utovar', 'istovar', 'selidba', 'montaža', 'prevoz', 'dostava', 'računovođa',
-  'čuvanje dece', 'šetanje pasa', 'održavanje', 'časovi', 'prevod', 'podučavanje',
-  'kozmetičar', 'maser', 'negovateljica', 'krojačica',
-  'Detelinara', 'Detelinari', 'Grbavica', 'Grbavici', 'Liman', 'Telep', 'Podbara', 'SPENS',
-  'Veternik', 'Veterniku', 'Petrovaradin', 'Dorćol', 'Voždovac', 'Zvezdara', 'Čukarica',
-  'Karaburma', 'Vračar', 'Mirijevo', 'Banjica', 'Pantelej', 'Palilula', 'Medijana',
-  'Bubanj', 'Aerodrom', 'Bresnica', 'Palić', 'Prozivka', 'Aleksinac', 'Višnjica',
-]
+// A stream of zeroes or only converter dither has no words. Do not let a
+// predictive interim candidate for that interval reach the input field.
+// This is a low signal floor, not a language or keyword filter. All PCM
+// is forwarded as it arrives, including the beginning of quiet speech.
+function signalFloor() {
+  let count=0, sum=0, squares=0, windows=0
+  return (bytes:Uint8Array)=>{
+    const pcm=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength)
+    for (let i=0;i<bytes.length;i+=2) {
+      const v=pcm.getInt16(i,true)
+      sum+=v
+      squares+=v*v
+      if (++count<160) continue
+      // Two 10 ms windows above roughly -72 dBFS, ignoring DC bias.
+      if (squares*count-sum*sum > (8*count)**2 && ++windows>=2) return true
+      count=sum=squares=0
+    }
+    return false
+  }
+}
 export type Meter = {
   promptTokenCount: number; candidatesTokenCount: number; thoughtsTokenCount: number; totalTokenCount: number
 }
@@ -60,7 +66,8 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
   client.binaryType = 'arraybuffer'
   provider.binaryType = 'arraybuffer'
   let setup = false, listening = false, released = false, completed = false, ended = false
-  let received = 0, audio = 0, frames = 0
+  let received = 0, audio = 0, frames = 0, audible = false
+  const hasSignal=signalFloor()
   let finalText = '', interim = '', preview = ''
   let metering: Meter | undefined
   let timer: ReturnType<typeof setTimeout>
@@ -130,6 +137,7 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
     const sc=message.serverContent
     if (sc===undefined) return
     if (!record(sc) || !listening || sc.interrupted) return end('INCOMPLETE')
+    if (!audible) return
     const part=sc.interimInputTranscription, final=sc.inputTranscription
     if (part!==undefined) {
       if (!record(part) || !plainText(part.text) || finalText.length+part.text.length>maxChars) return end('FORMAT')
@@ -152,8 +160,8 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
       model:'models/'+speechModel,
       generationConfig:{responseModalities:['TEXT'],candidateCount:1,maxOutputTokens:4096},
       realtimeInputConfig:{automaticActivityDetection:{disabled:true},activityHandling:'NO_INTERRUPTION'},
-      inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM',
-        ...(language==='sr-Latn' || language==='sr-Cyrl' ? {customVocabulary:serbianVocabulary} : {})},
+      // Vocabulary hints were returned verbatim before the first spoken word.
+      inputAudioTranscription:{languageCodes:[locales[language]],mode:'VERBATIM'},
     }
     if (!send(provider,{setup})) end('SERVICE')
   }
@@ -168,7 +176,7 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
     if (!listening || released || !ready(provider)) return end('FORMAT')
     if (e.data==='release') {
       released=true
-      if (audio<3200) return end('EMPTY')
+      if (audio<3200 || !audible) return end('EMPTY')
       if (!send(provider,{realtimeInput:{activityEnd:{}}})) return end('SERVICE')
       deadline(10_000)
       return
@@ -178,6 +186,7 @@ export function liveBridge(client: Endpoint, provider: Endpoint, language: Langu
     if (!bytes.length || bytes.length%2 || bytes.length>8192 ||
         audio+bytes.length>maxBytes || ++frames>6000) return end('SIZE')
     audio+=bytes.length
+    audible ||= hasSignal(bytes)
     const data=btoa(String.fromCharCode(...bytes))
     bytes.fill(0)
     if (!send(provider,{realtimeInput:{audio:{data,mimeType:'audio/pcm;rate=16000'}}})) end('SERVICE')
