@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
-import {interruptedEdit} from '../../src/interview/recovery.ts'
+import * as recovery from '../../src/interview/recovery.ts'
 import * as geo from '../../src/interview/geo.ts'
 import * as points from '../../src/interview/point-flow.ts'
 import * as suggestions from '../../src/interview/map-suggestions.ts'
@@ -31,6 +31,12 @@ test('inline maps preserve pending input and only offer a saved route for review
     requestAnimationFrame:()=>1,cancelAnimationFrame:noop})
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
   const widgets=new Map<string,Widget>()
+  const texts=new Set<Widget>()
+  const occurrences=(text:string)=>[...texts].filter(w=>w.children===text).length
+  function Text(props:Widget) {
+    React.useLayoutEffect(()=>{texts.add(props);return ()=>{texts.delete(props)}})
+    return h(Control,props)
+  }
   function Control(props:Widget) {
     React.useLayoutEffect(()=>{
       const key=props.testID
@@ -72,15 +78,15 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,
-      LinkButton:Control,Touch:Control,Row:Control,T:Control,
+      LinkButton:Control,Touch:Control,Row:Control,T:Text,
       Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:({leading}:{leading?:React.ReactNode})=>leading??null},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
     '@/privacy/ai':{useAiChoice:()=>({ready:true})},'@/jobs/problem':{issue:noop},
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
-    './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop},
+    './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
     './geo-lookup':{useCenters:noop,useTownView:noop,usePinLabel:()=>({resolve:noop,stop:noop})},
-    './draft-summary':summaryModule,'./models':models,'./recovery':{interruptedEdit},
+    './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
@@ -209,6 +215,47 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(find('open-current-profile').label,'Otvorite radni profil')
       await press('open-current-profile')
       assert.deepEqual(destinations,['/radni-profil'])
+      assert.deepEqual(writes,[])
+    })
+    await t.test('a retried worker message has one unanswered bubble and keeps its editable input and earlier replies',async()=>{
+      const text='Radim i u Kikindi.'
+      const failed={requestId:'first',state:'FAILED' as const,text,reply:null,at:''}
+      const answered={...failed,requestId:'answered',state:'DONE' as const,reply:'Koji kraj još pokrivate?'}
+      const draft:Draft={id:'offer-area',market:'RS',role:'WORKER',stage:'ASK',version:1,
+        points:[],pointHints:[],updatedAt:'',mediaIds:[],baseProfileVersion:0,resultId:null,missing:[],
+        facts:{services:[]},turns:[answered,failed,{...failed,requestId:'again'}]}
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'WORKER',key:'repeat'})))
+      Object.assign(session,{draft,loadFailed:false,issue:{code:'INVALID_COVERAGE'},text,chatMediaIds:[],focus:undefined})
+      writes.length=0
+      await show()
+      assert.equal(occurrences(text),2,'one answered and one unanswered message')
+      assert.equal(occurrences(answered.reply),1)
+      assert.equal(occurrences('Bez odgovora'),1)
+      assert.equal(find('interview-input').value,text)
+      assert.ok(!widgets.has('recover-edit'))
+      session.text=''
+      await show()
+      await press('recover-edit')
+      assert.equal(session.text,text)
+      assert.equal(draft.turns.length,3)
+      assert.deepEqual(writes,[])
+      const packet={draftId:draft.id,requestId:'sent',role:draft.role,version:draft.version,text}
+      Object.assign(session,{text:'',issue:undefined,pending:{kind:'interview',packet}})
+      await show()
+      assert.equal(occurrences('Bez odgovora'),0)
+      assert.equal(occurrences(text),2)
+      const active={...failed,requestId:'sent',state:'SENT' as const}
+      Object.assign(session,{draft:{...draft,turns:[...draft.turns,active]} satisfies Draft})
+      await show()
+      assert.equal(occurrences('Bez odgovora'),0)
+      assert.equal(occurrences(text),2)
+      const delivered={...answered,requestId:'sent',reply:'Do kojih mesta dolazite?'}
+      Object.assign(session,{pending:undefined,draft:{...draft,turns:[...draft.turns,delivered]}})
+      await show()
+      assert.equal(occurrences('Bez odgovora'),0)
+      assert.equal(occurrences(text),2)
+      assert.equal(occurrences(delivered.reply),1)
+      assert.equal(occurrences(answered.reply),1)
       assert.deepEqual(writes,[])
     })
     await t.test('recovering a failed text only fills an empty composer and never resends',async()=>{

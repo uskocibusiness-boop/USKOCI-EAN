@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { interruptedEdit, restoredOutcome, retryFields } from '../../src/interview/recovery.ts'
+import { interruptedEdit, restoredOutcome, retryFields, visibleTurns } from '../../src/interview/recovery.ts'
 import { activeTurn, type Draft, type PendingTurn, type Turn } from '../../src/interview/models.ts'
 
 const at = '2026-12-20T08:00:00.000Z'
@@ -79,4 +79,82 @@ test('legacy history works without a recorded focus and never guesses one', () =
     {...failed.turns[0]!,focus:packet.focus}]) assert.equal(interruptedEdit({...failed,turns:[turn]}),undefined)
   for (const stage of ['REVIEW','BLOCK','PUBLISHED'] as const) assert.equal(interruptedEdit({...failed,stage}),undefined)
   assert.deepEqual(retryFields(packet,failed),{text:packet.text,focus:packet.focus})
+})
+
+test('only consecutive identical failures are grouped, never their receipts or pending turns',()=>{
+  const first:Turn={...earlier,state:'FAILED',reply:null}
+  const last={...first,requestId:'latest'}
+  const repeat:Draft={...draft,role:'WORKER',turns:[first,{...first,requestId:'middle'},last]}
+  const before=structuredClone(repeat)
+  assert.deepEqual(visibleTurns(repeat),[last])
+  assert.equal(interruptedEdit(repeat)?.requestId,last.requestId)
+  assert.deepEqual(repeat,before)
+  for (const other of [
+    {...last,state:'SENT' as const},{...last,state:'STARTED' as const},{...completed,reply:null},
+    {...last,text:'Novi Sad i okolina'},{...last,reply:'Proverite podatke.'},{...last,afterMapReply:'Kada?'},
+    {...last,placesChanged:true},{...last,version:2},{...last,focus:packet.focus},
+  ]) {
+    const turns=[first,other,{...last,requestId:'after'}]
+    assert.deepEqual(visibleTurns({...repeat,turns}),turns)
+  }
+  for(const stage of ['BLOCK','REVIEW'] as const) {
+    const turns=[first,{...completed,reply:'Ovu poruku nije moguće prihvatiti.'}]
+    assert.deepEqual(visibleTurns({...repeat,stage,turns}),turns)
+  }
+})
+
+test('a successful repeat replaces only the immediately preceding failed profile edit on screen',()=>{
+  const first:Turn={...earlier,state:'FAILED',reply:null}
+  const work:Draft={...draft,role:'WORKER',turns:[first]}
+  const sent={...packet,role:'WORKER' as const,version:work.version,focus:undefined}
+  assert.deepEqual(visibleTurns(work,sent),[])
+  assert.deepEqual(visibleTurns({...work,turns:[first,completed]}),[completed])
+  for(const change of [{text:'Drugo mesto'},{focus:packet.focus},{version:0},{draftId:'elsewhere'},
+      {role:'NEED' as const},{requestId:first.requestId},{chatMediaIds:['photo']}]) {
+    assert.deepEqual(visibleTurns(work,{...sent,...change}),[first])
+  }
+  const filed={...first,version:4,focus:packet.focus}
+  const answer={...completed,version:4,focus:packet.focus}
+  assert.deepEqual(visibleTurns({...work,turns:[filed,answer]}),[answer])
+  assert.deepEqual(visibleTurns({...work,turns:[filed,completed]}),[filed,completed])
+  assert.deepEqual(visibleTurns({...draft,turns:[first,completed]}),[first,completed])
+})
+
+test('reopening an in-flight profile retry uses its verified last receipt with or without focus',()=>{
+  for (const state of ['STARTED','SENT'] as const) for (const edit of [{},{version:5,focus:packet.focus}]) {
+    const first:Turn={...earlier,...edit,state:'FAILED',reply:null}
+    const again={...first,requestId:'again'}
+    const current={...first,requestId:'in-flight',state}
+    const work:Draft={...draft,role:'WORKER',turns:[first,again,current]}
+    const active=activeTurn(work)!
+    assert.deepEqual(visibleTurns(work,active),[current])
+    assert.deepEqual(visibleTurns(work),[again,current])
+    for (const change of [{text:'Drugo'},{requestId:'else'},{role:'NEED' as const},{draftId:'other'},
+        {version:6},{focus:{...packet.focus!,placeIndex:2}},{chatMediaIds:['photo']}]) {
+      assert.deepEqual(visibleTurns(work,{...active,...change}),[again,current])
+    }
+    assert.deepEqual(work.turns,[first,again,current])
+  }
+})
+
+test('different edits or unverified attachments do not turn repeated captions into duplicate attempts',()=>{
+  const one:Turn={...earlier,state:'FAILED',reply:null}
+  const two={...one,requestId:'second'}
+  for(const [a,b] of [[undefined,undefined],[[],undefined],[['a'],['b']],[['a','b'],['b','a']],[['a'],['a','b']]] as const) {
+    const turns=[{...one,chatMediaIds:a && [...a]},{...two,chatMediaIds:b && [...b]}]
+    assert.deepEqual(visibleTurns({...draft,turns}),turns)
+  }
+  const confirmed={...two,chatMediaIds:['a']}
+  assert.deepEqual(visibleTurns({...draft,turns:[{...one,chatMediaIds:['a']},confirmed]}),[confirmed])
+  const focus={field:'capacity' as const,serviceIndex:0}
+  const start={...one,focus,version:3}
+  const end={...two,focus,version:3}
+  const work={...draft,role:'WORKER' as const,turns:[start,end]}
+  assert.deepEqual(visibleTurns(work),[end])
+  for(const change of [{version:4},{focus:undefined},{focus:{...focus,serviceIndex:1}},{focus:packet.focus}]) {
+    const turns=[start,{...end,...change}]
+    assert.deepEqual(visibleTurns({...work,turns}),turns)
+  }
+  const unknown=[{...one,focus},{...two,focus}]
+  assert.deepEqual(visibleTurns({...work,turns:unknown}),unknown)
 })

@@ -429,9 +429,9 @@ test('confirmed model failures restore input without blaming the user, inventing
     await app.page.send('Dopuna')
     const state=app.page.snapshot()
     const status=notice(state)
-    assert.equal(status,code==='INVALID_COVERAGE' ? 'Pomoćnik nije prepoznao područje rada. Možete ponovo poslati poruku.'
+    assert.equal(status,code==='INVALID_COVERAGE' ? 'Nismo uspeli da odredimo područje rada. Pokušajte ponovo.'
       : code==='untrusted detail' ? 'Obrada poruke je prekinuta. Možete je ponovo poslati.'
-      : 'Pomoćnik nije uspeo da pripremi odgovor. Možete ponovo poslati poruku.')
+      : 'Nismo uspeli da pripremimo odgovor. Možete ponovo poslati poruku.')
     assert.equal(state.text,'Dopuna')
     assert.equal(state.pending,undefined)
     assert.equal(state.draft?.turns.at(-1)?.reply,null)

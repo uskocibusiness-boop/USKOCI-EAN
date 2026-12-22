@@ -27,7 +27,7 @@ export function issue(error: unknown, t: Translator, language: Language, pending
     case 'INTERVIEW_STORAGE': return t('Poruka nije poslata. Nismo mogli da sačuvamo unos na ovom uređaju.')
     case 'INTERVIEW_DRAFT': return t('Ne možemo da učitamo sačuvani unos. Pokušajte ponovo.')
     case 'CONTENT_REVIEW': return t('Proverite sadržaj poruke pre ponovnog slanja.')
-    case 'INVALID_COVERAGE': return t('Pomoćnik nije prepoznao područje rada. Možete ponovo poslati poruku.')
+    case 'INVALID_COVERAGE': return t('Nismo uspeli da odredimo područje rada. Pokušajte ponovo.')
     case 'ASSISTANT_DISABLED': return t('Poruka nije poslata. Dozvola za AI pomoćnika je isključena.')
     case 'MODEL_UNAVAILABLE': return t('Pomoćnik trenutno nije dostupan. Pokušajte malo kasnije.')
     // These fields belong to the assistant's output. Only an explicit
@@ -37,7 +37,7 @@ export function issue(error: unknown, t: Translator, language: Language, pending
     case 'PRIVATE_REPLY':
     case 'INCOMPLETE_FIELDS':
     case 'CONFLICTING_STATUS':
-    case 'INCOMPLETE_RESPONSE': return t('Pomoćnik nije uspeo da pripremi odgovor. Možete ponovo poslati poruku.')
+    case 'INCOMPLETE_RESPONSE': return t('Nismo uspeli da pripremimo odgovor. Možete ponovo poslati poruku.')
     case 'INTERVIEW_INTERRUPTED': return t('Obrada poruke je prekinuta. Možete je ponovo poslati.')
     case 'PROFILE_CHANGED': return t('U međuvremenu ste izmenili radni profil. Otvorite najnoviju verziju pre izmene.')
     case 'TIME_EXPIRED': return t('Izabrano vreme je prošlo. Unesite novi termin.')

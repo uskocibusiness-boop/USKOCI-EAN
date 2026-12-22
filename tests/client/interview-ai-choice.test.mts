@@ -7,6 +7,7 @@ import { createRequire } from 'node:module'
 import React, { act, createElement as h } from 'react'
 import ts from 'typescript'
 import * as models from '../../src/interview/models.ts'
+import * as recovery from '../../src/interview/recovery.ts'
 import { offerSearch } from '../../src/interview/map-disclosure.ts'
 import * as choiceState from '../../src/privacy/ai-state.ts'
 
@@ -76,7 +77,7 @@ test('interview consent gates an actual send or replay, never status, history or
     '@/jobs/problem':{issue:noop},'@/dictation':{Dictation:(p:Control & {leading?:React.ReactNode})=>h(View,{...p,testID:'voice'},p.leading)},
     './ai-state.ts':choiceState,'./session':{useDraftSession:()=>session},'./submit':{fault:noop},
     './point-flow':{inlinePointTurn:noop,visibleAfterMap:noop,shouldPresentPoint:noop},
-    './map-disclosure':{offerSearch},'./models':models,'./draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
+    './map-disclosure':{offerSearch},'./models':models,'./draft-summary':{reviewStep:noop},'./recovery':recovery,
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,useDraftPhotos:()=>({
       pendingChatIds:session.chatMediaIds??[],reportChatError:noop})},
     './map-choice':{useMapChoice:()=>({state:choice,select:async(enabled:boolean)=>{

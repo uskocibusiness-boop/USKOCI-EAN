@@ -7,6 +7,7 @@ import {readFileSync} from 'node:fs'
 import React, {act,createElement as h} from 'react'
 import ts from 'typescript'
 import * as models from '../../src/interview/models.ts'
+import * as recovery from '../../src/interview/recovery.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
@@ -92,7 +93,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'./network':{liveEndpoint:()=>true},
     './live':{liveDictation:(ports:typeof voice)=>{voice=ports;return {begin:async()=>ports.render('permission'),cancel:noop}}},
     './session':{useDraftSession:()=>session},'./submit':{fault:noop},'@/jobs/problem':{issue:noop},
-    './models':models,'./draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},'./map-choice':{useMapChoice:()=>({state:'manual'})},
+    './models':models,'./draft-summary':{reviewStep:noop},'./recovery':recovery,'./map-choice':{useMapChoice:()=>({state:'manual'})},
     './point-flow':{inlinePointTurn:noop,shouldPresentPoint:noop,mapQuestionAt:()=>question?'Kada?':undefined,
       visibleAfterMap:()=>question?{turnId:'before'}:undefined},
     './photos':{AddPhotos:noop,PrivateChatPhoto:noop,ChatPhotosComposer:noop,

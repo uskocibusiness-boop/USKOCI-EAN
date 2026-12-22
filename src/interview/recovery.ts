@@ -4,6 +4,38 @@ function sameFocus(a:InterviewFocus, b?:InterviewFocus) {
   return !!b && a.field === b.field && a.serviceIndex === b.serviceIndex && a.placeIndex === b.placeIndex
 }
 
+/** Display only. Keep the latest attempt in each run so recovery still
+ * targets its real request. Receipt checks always use the original turns. */
+export function visibleTurns({turns,role,stage,id,version}: Draft, pending?: PendingTurn) {
+  // A work profile never has attachments. The same edit can be displayed
+  // just once even while its retry is sending or after Gemini answers it.
+  const work=role==='WORKER' && stage!=='BLOCK' && stage!=='REVIEW'
+  const active=work && pending?.role===role && pending.draftId===id && pending.version===version
+    && !pending.chatMediaIds?.length ? pending : undefined
+  const outgoing=turns.at(-1)?.requestId===active?.requestId ? undefined : active
+  return turns.filter((turn,index)=>{
+    const next=turns[index+1]
+    if (turn.state!=='FAILED' || !turn.text.trim() || turn.reply!=null || turn.afterMapReply || turn.placesChanged)
+      return true
+    const retry=next ?? outgoing
+    if (!retry || turn.text!==retry.text ||
+        (turn.focus ? turn.version==null || !sameFocus(turn.focus,retry.focus) : retry.focus)) return true
+    if (!next) return (turn.version!=null && turn.version!==version) || !!turn.chatMediaIds || !!retry.chatMediaIds
+    if (turn.version!==next.version || next.afterMapReply || next.placesChanged) return true
+    const answered=work && next.state==='DONE' && !!next.reply
+    const restored=next===turns.at(-1) && (next.state==='SENT' || next.state==='STARTED')
+      && active?.requestId===next.requestId && active.text===next.text
+      && (next.version==null || next.version===active.version)
+      && (next.focus ? sameFocus(next.focus,active.focus) : !active.focus)
+    if (!answered && ((next.state!=='FAILED' && !restored) || next.reply!=null)) return true
+    // Failed task attempts may omit their photo IDs. Identical captions
+    // alone cannot prove the same attachments. Work profiles have no photos.
+    const a=turn.chatMediaIds, b=next.chatMediaIds
+    if (!a || !b) return role!=='WORKER' || !!a || !!b
+    return a.length!==b.length || a.some((id,i)=>id!==b[i])
+  })
+}
+
 // Save only editor fields. A later explicit send must establish permissions anew.
 export function editableFields(packet:PendingTurn) {
   return { text:packet.text, ...(packet.focus ? {focus:packet.focus} : {}),

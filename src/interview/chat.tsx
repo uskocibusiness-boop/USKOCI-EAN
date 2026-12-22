@@ -24,7 +24,7 @@ import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from 
 import { outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
 import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
-import { interruptedEdit } from './recovery'
+import { interruptedEdit, visibleTurns } from './recovery'
 import { unconfirmedFirstTurn, type Journal } from './entries'
 import { DraftReview, fieldName } from './review'
 import { AnswerFace, PendingAnswer } from './pending'
@@ -130,6 +130,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const fresh = previous.current != null && d?.version !== previous.current
   useEffect(()=>{ previous.current=d?.version ?? 0 },[d?.version])
   const sending = pending?.kind === 'interview'
+  const messages=useMemo(()=>d && visibleTurns(d,pending?.kind==='interview' ? pending.packet : undefined),[d,pending])
   const {width,height} = useWindowDimensions()
   const heroSize = Math.max(126,Math.min(240,width*.62,height*.29))
   const hasInput = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
@@ -409,7 +410,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         </Touch>}
       </Reveal> : null}
       {!failedLoad && <>
-        {d?.turns.map(turn => {
+        {d && messages?.map(turn => {
           const question=mapQuestionAt(d,turn,afterMap)
           const current=afterMap?.turnId===turn.requestId && !afterMap.answered
           return <View key={turn.requestId} style={{gap:16}}>
