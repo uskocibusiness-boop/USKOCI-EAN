@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
 import { cleanPhoto,photoLimit } from '../../supabase/functions/media/format.ts'
+import { androidBaseImage } from '../../src/media/android-photo.ts'
 import { prepareBatch } from '../../src/media/photo-batch.ts'
 import * as session from '../../src/media/session.ts'
 import * as upload from '../../src/media/upload.ts'
@@ -15,6 +16,16 @@ function jpeg(width = 1) {
     255,216,...segment(219,0,...Array(64).fill(1)),...segment(192,8,0,1,width >> 8,width & 255,1,1,17,0),
     ...segment(196,0,...code),...segment(196,16,...code),...segment(218,1,1,0,0,63,0),63,255,217,
   ])
+}
+
+
+// Android 16 can preserve the auxiliary JPEG even when the intermediate
+// encoding was PNG. Model the markers and the two images, not an Expo retry.
+function ultra(base:Uint8Array, tag='urn:iso:std:iso:ts:21496:-1\0', extra=jpeg(3)) {
+  const app=(n:number, s:string)=>[255,n,0,s.length+2,...Buffer.from(s,'binary')]
+  return new Uint8Array([255,216,...app(225,'Exif\0\0\xff\xd9\xff\xd8'),
+    ...app(tag.startsWith('http')?225:226,tag),...app(226,'MPF\0MM'),
+    ...base.slice(2),...extra])
 }
 
 function signedIn(value:string, exp:number) {
@@ -37,7 +48,7 @@ const compiled=ts.transpileModule(readFileSync(new URL('../../src/media/client.t
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
 }).outputText
 
-function phone(mode:'hdr'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'badSession'|'denied',os='android') {
+function phone(mode:'hdr'|'hdrTask'|'hdrOld'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'badSession'|'denied',os='android') {
   const cache={uri:'file:///cache/'}
   const source=cache.uri+'ImagePicker/test.jpg'
   const saved=new Map<string,Uint8Array>([[source,jpeg()]])
@@ -75,9 +86,11 @@ function phone(mode:'hdr'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'b
             const file=cache.uri+'manipulator/'+formats.length+'.'+format
             const photo=jpeg()
             const bytes=new Uint8Array([255,216,255,225,0,8,69,120,105,102,0,0,...photo.slice(2)])
-            const hdr=mode==='broken' || (uri===source && ['hdr','cancel'].includes(mode))
-            saved.set(file,format==='png'?photo:hdr?new Uint8Array([...bytes,...photo]):bytes)
-            if(mode==='cancel' && format==='png') controller.abort()
+            const androidHdr=mode==='hdr' || mode==='hdrTask' || mode==='hdrOld'
+            saved.set(file,androidHdr?ultra(bytes,mode==='hdrOld'
+              ? 'http://ns.adobe.com/xap/1.0/\0xmlns:hdrgm="http://ns.adobe.com/hdr-gain-map/1.0/"'
+              : undefined):mode==='broken'?new Uint8Array([...bytes,...photo]):bytes)
+            if(mode==='cancel') controller.abort()
             return {uri:file}
           }}
         }}
@@ -96,7 +109,7 @@ function phone(mode:'hdr'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'b
       return {status:mode==='denied'?403:200,ok:mode!=='denied',json:async()=>({id})}
     }},
     '../../supabase/functions/media/format':{cleanPhoto,photoLimit},
-    './photo-batch':{prepareBatch},'./session':session,'./upload':upload,'./cache-name':{},
+    './android-photo':{androidBaseImage},'./photo-batch':{prepareBatch},'./session':session,'./upload':upload,'./cache-name':{},
   }
   const client={} as typeof import('../../src/media/client.ts')
   new Function('exports','require',compiled)(client,(name:string)=>native[name])
@@ -105,15 +118,36 @@ function phone(mode:'hdr'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'b
     if(mode!=='picker')assert.equal(saved.size,0)
   }
   return {formats,reserved,uploads,check,run:(room=Infinity)=>client.pickPhotos(
-    mode==='other'?'TASK_PHOTO':'AVATAR',controller.signal,1,room)}
+    mode==='other'||mode==='hdrTask'?'TASK_PHOTO':'AVATAR',controller.signal,1,room)}
 }
 
+test('only a tagged Android gain map is removed before strict single-photo checking',()=>{
+  const base=jpeg(768)
+  const encoded=ultra(base)
+  assert.throws(()=>cleanPhoto(encoded,true,true))
+  assert.throws(()=>cleanPhoto(encoded,true))
+  const primary=androidBaseImage(encoded)
+  assert.deepEqual(cleanPhoto(primary,true),base)
+  assert.deepEqual(cleanPhoto(cleanPhoto(primary,true),true,true),base)
+  assert.throws(()=>cleanPhoto(androidBaseImage(ultra(jpeg(769))),true))
+  const fake=ultra(base,'unrelated')
+  const garbage=encoded.slice()
+  garbage[garbage.length-jpeg(3).length]=1
+  for (const wrong of [fake,garbage,encoded.slice(0,-1),new Uint8Array([...base,...jpeg()])]) {
+    assert.equal(androidBaseImage(wrong),wrong)
+    assert.throws(()=>cleanPhoto(wrong))
+  }
+  const invalid=encoded.slice()
+  invalid[invalid.length-jpeg(3).length-3]=255
+  assert.throws(()=>cleanPhoto(androidBaseImage(invalid)))
+})
+
 test('a camera gain map is flattened locally once, without changing the accepted JPEG format',async()=>{
-  for(const kind of ['plain','hdr','other'] as const) {
+  for(const kind of ['plain','hdr','hdrOld','other','hdrTask'] as const) {
     const p=phone(kind)
     const value=await p.run()
     assert.deepEqual(value.ids,[id])
-    assert.deepEqual(p.formats,kind==='hdr'?['jpg','png','jpg']:['jpg'])
+    assert.deepEqual(p.formats,['jpg'])
     assert.equal(p.reserved.length,1)
     assert.equal(p.uploads.length,1)
     assert.deepEqual(cleanPhoto(p.uploads[0]!,true,true),jpeg())
@@ -132,8 +166,7 @@ test('a bad image, interruption, new login or exhausted room never reserves a fi
       return error?cause.message===error:cause.constructor.name==='PhotoBytesExceeded'
     })
     assert.equal(p.reserved.length+p.uploads.length,0)
-    assert.deepEqual(p.formats,kind==='broken'?['jpg','png','jpg']:kind==='cancel'?['jpg','png']:
-      ['decode','picker'].includes(kind)?[]:['jpg'])
+    assert.deepEqual(p.formats,['decode','picker'].includes(kind)?[]:['jpg'])
     p.check()
   }
 })

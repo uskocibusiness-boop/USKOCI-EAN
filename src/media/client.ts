@@ -12,6 +12,7 @@ import {
 import { inSession, samePhotoSession, type MediaSession } from './session'
 import { prepareUpload, uploadPrepared, uploadReceipt } from './upload'
 import { prepareBatch } from './photo-batch'
+import { androidBaseImage } from './android-photo'
 import { isPrivateMediaCacheFile } from './cache-name'
 
 const validId = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/
@@ -119,52 +120,29 @@ function clearGenerated(uri: string) {
 
 export class PhotoBytesExceeded extends Error {}
 
-// The native image loader scales before decoding. Both the original and
-// an optional SDR pass use the same bound. Never upload a picker file.
-async function rendered<T>(uri: string, max: number, signal: AbortSignal, use: (image: ImageRef) => Promise<T>) {
-  const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
-  try {
-    const image = await ctx.renderAsync()
-    try {
-      if (signal.aborted) throw new Failure('UNAVAILABLE')
-      return await use(image)
-    } finally {
-      image.release()
-    }
-  } finally {
-    ctx.release()
-  }
-}
-
+// Downsample before decoding. Only use the file generated from this bitmap.
 async function encodePhoto(kind: PhotoKind, uri: string, signal: AbortSignal, remaining: number) {
   const avatar = kind === 'AVATAR'
   const max = avatar ? 768 : 1920
-  async function jpeg(image: ImageRef) {
-    const output = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })
-    try {
-      const file = new File(output.uri)
-      if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
-      return cleanPhoto(await file.bytes(),avatar)
-    } finally {
-      clearGenerated(output.uri)
-    }
+  const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
+  let image: ImageRef | undefined
+  let generated: string | undefined
+  let bytes: Uint8Array<ArrayBuffer>
+  try {
+    image = await ctx.renderAsync()
+    if (signal.aborted) throw new Failure('UNAVAILABLE')
+    generated = (await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })).uri
+    const file = new File(generated)
+    if (signal.aborted || !file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
+    const jpeg = await file.bytes()
+    bytes = cleanPhoto(Platform.OS === 'android' ? androidBaseImage(jpeg) : jpeg,avatar)
+  } catch {
+    throw new Failure('PHOTO_ENCODING')
+  } finally {
+    if (generated) clearGenerated(generated)
+    image?.release()
+    ctx.release()
   }
-  const bytes = await rendered(uri,max,signal,async image => {
-    try { return await jpeg(image) }
-    catch (error) {
-      // Android can preserve an Ultra HDR gain map as a second JPEG even
-      // after resizing. Flatten only the small rendered bitmap and run
-      // the same strict single-image and metadata checks again.
-      if (Platform.OS !== 'android' || signal.aborted) throw error
-      const sdr = await image.saveAsync({ format: SaveFormat.PNG })
-      try {
-        if (signal.aborted) throw error
-        return await rendered(sdr.uri,max,signal,jpeg)
-      } finally {
-        clearGenerated(sdr.uri)
-      }
-    }
-  }).catch(() => { throw new Failure('PHOTO_ENCODING') })
   if (bytes.byteLength > remaining) throw new PhotoBytesExceeded()
   return bytes
 }
