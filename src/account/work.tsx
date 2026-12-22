@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { BellIcon, CheckCircleIcon, EyeSlashIcon, PencilSimpleIcon, PauseIcon, PlayIcon } from '@/ui/icons'
@@ -11,7 +11,7 @@ import { useLocale, useT } from '@/i18n'
 import { issue } from '@/jobs/problem'
 import { marketName } from '@/region'
 import { Art } from '@/ui/art'
-import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
@@ -81,7 +81,7 @@ export function WorkDetails({ work }: { work: WorkProfile }) {
   </>
 }
 
-function OfferSummary({ work }: { work: WorkProfile }) {
+function OfferSummary({ work, edit }: { work: WorkProfile; edit: ReactNode }) {
   const { t, language } = useLocale()
   const { width, fontScale } = useWindowDimensions()
   const compact = width / fontScale < 200
@@ -100,6 +100,8 @@ function OfferSummary({ work }: { work: WorkProfile }) {
       </View>
       <Art name="workProfile" size={39}/>
     </Touch>
+    <Rule />
+    {edit}
     <Rule />
     <Services items={services.slice(0, 2)} prominent />
     {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
@@ -194,7 +196,14 @@ export function WorkScreen() {
   }
   const error = result.error || (work && work.userId !== account.userId ? new Failure('UNAVAILABLE') : null)
   async function edit() {
-    if (!work || !list || draft || error || editBusy || stale) return
+    if (!work || error || editBusy || confirm) return
+    if (stale) return retry()
+    if (drafts.isError) {
+      void drafts.refetch({ cancelRefetch: false })
+      return
+    }
+    if (!list) return
+    if (draft) return openWorker(draft.id)
     const current = visit()
     const receipt = await action.run('work.edit', { version: work.version }, ['drafts.list'])
     if (receipt?.id && current()) openWorker(receipt.id)
@@ -211,17 +220,20 @@ export function WorkScreen() {
   }
   const update = <LinkButton label={t('Učitajte sačuvane podatke')} onPress={retry} disabled={busy} />
   const loading = result.isPending || (!work && drafts.isPending)
-  const editControl = work && !!list && !error && !loading && !draft && !stale && (!confirm && action.pending ?
-    <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')} /> :
-    <IconButton label={t('Izmenite radni profil')} icon={PencilSimpleIcon} plain disabled={!!confirm || editBusy}
-      testID="worker-edit" onPress={() => void edit()} />)
-  return <Screen title={t('Radni profil')} onBack={back} end={editControl} wash testID="worker-profile">
+  // The same visible action resumes a compatible draft. Loading drafts must
+  // never hide the saved profile or permit an accidental second edit.
+  const editControl = <Row icon={PencilSimpleIcon} label={t('Izmenite radni profil')}
+    detail={stale ? t('Učitajte sačuvane podatke') : drafts.isError ? t('Pokušajte ponovo') :
+      draft ? t('Nastavite razgovor') : undefined}
+    testID={drafts.isError ? 'worker-drafts-retry' : draft ? 'worker-continue' : list ? 'worker-edit' : 'worker-edit-loading'}
+    disabled={!!confirm || editBusy || drafts.isPending} onPress={() => void edit()}
+    trailing={!confirm && (action.pending || drafts.isPending)
+      ? <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')} /> : undefined} />
+  return <Screen title={t('Radni profil')} onBack={back} wash testID="worker-profile">
     {error ? <Retry error={error} reload={retry} /> : loading ? <ListLoading variant="messages" count={3} /> :
       work ? <Reveal style={s.list}>
-        <OfferSummary work={work} />
-        {draft && <DraftLink draft={draft} disabled={editBusy || stale} />}
+        <OfferSummary work={work} edit={editControl} />
         <Notice text={confirm ? undefined : explain(t, action.error)} />
-        {!confirm && stale && update}
         <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
         <Bio text={work.bio} />
       </Reveal> : draft ? <>
@@ -232,8 +244,8 @@ export function WorkScreen() {
         action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
     {!error && !loading && drafts.isError && <Group>
       <Row art="resume" label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
-      <LinkButton label={t('Pokušajte ponovo')} testID="worker-drafts-retry" disabled={drafts.isFetching}
-        onPress={() => void drafts.refetch({ cancelRefetch: false })} />
+      {!work && <LinkButton label={t('Pokušajte ponovo')} testID="worker-drafts-retry" disabled={drafts.isFetching}
+        onPress={() => void drafts.refetch({ cancelRefetch: false })} />}
     </Group>}
     {!!list && list.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
     <Sheet visible={!!confirm} title={confirm?.active ? t('Pauzirajte profil') : t('Aktivirajte profil')}

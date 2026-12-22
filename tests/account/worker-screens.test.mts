@@ -166,3 +166,28 @@ test('oznaka nacrta zahteva uspešno čitanje sopstvenog profila i odgovarajuću
   assert.equal(status({data:{person,work}},failed),'Aktivan profil')
   assert.equal(status({data:{person,work:{...work,active:false}}},loading),'Profil je na pauzi')
 })
+
+test('isti vidljiv ulaz za izmenu ostaje iznad usluga i otvara postojeći razgovor bez novog nacrta',()=>{
+  const label='Izmenite radni profil'
+  const clean=screen('work',{data:work},{data:[]})
+  assert.equal(clean.buttons.get(label),clean.buttons.get('worker-edit'))
+  assert.ok(clean.buttons.get(label))
+  for(const stage of ['EMPTY','ASK','READY','REVIEW','BLOCK']){
+    const draft={...ready,stage}
+    const page=screen('work',{data:work},{data:[draft]})
+    assert.ok(page.buttons.get(label))
+    assert.deepEqual(page.buttons.get(label),page.buttons.get('worker-continue'))
+    assert.ok([...page.buttons.keys()].indexOf(label)<[...page.buttons.keys()].indexOf('worker-toggle'))
+    page.press(label)
+    assert.deepEqual(page.routes,['/nova?role=WORKER&draftId='+draft.id])
+    assert.deepEqual(page.requests,[])
+  }
+  const retry=screen('work',{data:work},failed)
+  assert.equal(retry.buttons.get(label),retry.buttons.get('worker-drafts-retry'))
+  retry.press(label)
+  assert.deepEqual(retry.requests,['drafts.list'])
+  assert.equal(screen('work',{data:work},loading).buttons.get(label)?.disabled,true)
+  const expired=screen('work',{data:work},{data:[{...ready,baseProfileVersion:1}]})
+  assert.equal(expired.buttons.get(label),expired.buttons.get('worker-edit'))
+  assert.equal(screen('work',{data:null},{data:[]}).buttons.has(label),false)
+})
