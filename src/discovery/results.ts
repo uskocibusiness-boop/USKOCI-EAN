@@ -66,7 +66,7 @@ export function nextClosing(pages: readonly SearchPage[]) {
     for (const item of page.items) {
       if (!item.closesAt) continue
       const remaining = instantMillis(item.closesAt) - server
-      if (remaining > 0) deadline = Math.min(deadline, remaining)
+      deadline = Math.min(deadline, Math.max(0, remaining))
     }
   }
   return deadline

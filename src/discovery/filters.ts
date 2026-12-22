@@ -52,6 +52,14 @@ export function fromRoute(params: RouteInput) {
   return { filters, selectedId }
 }
 
+// The first screen opens on the local map. It is not a decision to
+// exclude remote offers when switching to personal recommendations.
+export function personalMode(before: Filters, next: Filters, modeChosen: boolean): Filters {
+  if (modeChosen || before.forMe || !next.forMe || before.mode !== 'ON_SITE' ||
+    next.mode !== 'ON_SITE' || (next.area && next.area.kind !== 'bounds')) return next
+  return { ...next, mode: 'ALL' }
+}
+
 export function modeCounts(mode: Mode, result?: Pick<SearchPage,'total'|'onSite'>) {
   if (mode !== 'ALL' || !result) return
   return { ON_SITE:result.onSite, REMOTE: Math.max(0,result.total-result.onSite) }

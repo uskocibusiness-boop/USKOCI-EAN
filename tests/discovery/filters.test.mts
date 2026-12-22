@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, defaults, filterCount, fromRoute,
+  appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, defaults, filterCount, fromRoute, personalMode,
   restoreFilters, roundedCenter, sameSaved, sameSearch, savedFilters, searchBody, toggleMode, validBounds,
   validRadius, type Filters,
 } from '../../src/discovery/filters.ts'
@@ -114,4 +114,17 @@ test('the filter button refreshes an unchanged query and applies new sorting or 
   const near = { ...defaults, order: 'NEAR' as const, area: { kind: 'near' as const, center: point, radiusKm: 10 } }
   assert.equal(sameSearch(near, { ...near, area: { ...near.area, radiusKm: 12 } }), false)
   assert.equal(sameSearch(near, { ...near, area: { ...near.area, center: { ...point, latitude: 44.1 } } }), false)
+})
+
+test('the personal chip includes remote work by default and respects explicit modes and places', () => {
+  const mine = { ...defaults, forMe: true }
+  assert.deepEqual(personalMode(defaults, mine, false), fromRoute({ forMe: '1' }).filters)
+  assert.equal(personalMode(defaults, mine, true), mine)
+  const local = chooseCity(mine,city)
+  assert.equal(personalMode(defaults, local, false), local)
+  const remote = chooseMode(mine,'REMOTE')
+  assert.equal(personalMode(defaults, remote, false), remote)
+  const zoomed:Filters = { ...mine, area:{kind:'bounds',bounds} }
+  assert.deepEqual(personalMode(defaults, zoomed, false), { ...zoomed, mode:'ALL' })
+  assert.equal(personalMode(mine, defaults, false), defaults)
 })

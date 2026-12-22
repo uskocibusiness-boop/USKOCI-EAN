@@ -3,7 +3,7 @@ import test from 'node:test'
 import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/react-query'
 import type { JobCardData } from '../../src/jobs/models.ts'
 import { defaults, searchBody, type SearchBody } from '../../src/discovery/filters.ts'
-import { discoveryKey, freshness, initialSearch, panPreview, type StampedPage } from '../../src/discovery/search-cache.ts'
+import { discoveryKey, freshness, initialSearch, openFrame, panPreview, reconcileFrames, type StampedPage } from '../../src/discovery/search-cache.ts'
 
 const now = Date.now()
 const serverTime = '2026-12-20T09:00:00Z'
@@ -171,4 +171,82 @@ test('twenty known individual jobs can come from 300 pins; extra jobs or grid bu
   store(cache,body,page({total:0,onSite:0,pins:[],items:[]}))
   assert.equal(read(cache,target)?.total,0)
   cache.clear()
+})
+
+test('the live drawing can cross a stale boundary only while panning in the same session',()=>{
+  const data={pages:[page()],pageParams:[null]}
+  const key=discoveryKey(all)
+  assert.equal(panPreview(bounded,key,data,false,now+freshness),undefined)
+  assert.equal(panPreview(bounded,key,data,false,now+61000,data),data)
+  assert.equal(panPreview(bounded,key,data,false,now+61000,{...data}),undefined)
+  for (const change of [{placeId:'city'}, {radiusKm:8}, {center:{latitude:45,longitude:21}}, {forMe:true}]) {
+    assert.equal(panPreview(bounded,discoveryKey({...all,...change}),data,false,now+25,data),undefined)
+  }
+  assert.equal(panPreview(bounded,key,data,true,now+1,data),undefined)
+})
+
+test('a later partial overlap cannot restore a missing job or conceal a new one when panning back',()=>{
+  const smaller={...all,bounds:{...inView,east:20.9}}
+  const later=page({requested:now+2,pins:[],items:[job('r','REMOTE')],total:1,onSite:0})
+  for (const added of [true,false]) {
+    const cache=client()
+    const visible=page({pins:[pin('a',20.4,45)],items:[job('a'),job('r','REMOTE')],total:2,onSite:1})
+    store(cache,all,added?{...later,requested:now}:visible)
+    store(cache,bounded,added?{...later,requested:now}:visible)
+    reconcileFrames(cache,smaller,added?{...visible,requested:now+2}:later)
+    store(cache,smaller,added?{...visible,requested:now+2}:later)
+    assert.equal(cache.getQueryData(discoveryKey(bounded)),undefined)
+    assert.equal(cache.getQueryData(discoveryKey(all)),undefined)
+    assert.equal(read(cache,{...bounded,bounds:{...inView,west:20.38}},now+3),undefined)
+    assert.equal(read(cache,{...smaller,bounds:{...smaller.bounds,east:20.7}},now+3)?.onSite,added?1:0)
+    cache.clear()
+  }
+})
+
+test('an unchanged overlap, newer read, non-overlapping area or another filter retains the warm query',()=>{
+  const cache=client()
+  store(cache,all)
+  const changed=page({requested:now+2,pins:[pin('a',20.3,44.25),pin('b',21.5,45.5)]})
+  reconcileFrames(cache,bounded,changed)
+  assert.ok(read(cache,bounded,now+3))
+  const empty=page({requested:now+4,pins:[],onSite:0,total:1,items:[job('r','REMOTE')]})
+  reconcileFrames(cache,{...bounded,query:'lekcije'},empty)
+  reconcileFrames(cache,bounded,{...empty,requested:now-2})
+  assert.ok(read(cache,bounded,now+5))
+  const out={...all,bounds:{...inView,west:23,east:24}}
+  store(cache,out,empty)
+  reconcileFrames(cache,bounded,empty)
+  assert.ok(cache.getQueryData(discoveryKey(out)))
+  cache.clear()
+})
+
+test('a failing renewal cannot keep expired jobs on the map or remove unrelated live jobs',async()=>{
+  const cache=client()
+  const first=page({items:[job('a','ON_SITE','2026-12-20T09:00:05Z'),job('r','REMOTE','2026-12-20T09:00:10Z')]})
+  const second=page({requested:now+1000,serverTime:'2026-12-20T09:00:01Z',items:[job('c'),job('b','ON_SITE','2026-12-20T09:00:20Z')],pins:null})
+  store(cache,all,first,second)
+  const observer=new InfiniteQueryObserver<StampedPage>(cache,{
+    queryKey:discoveryKey(all),initialPageParam:null,queryFn:async()=>{throw Error('offline')},
+    getNextPageParam:()=>undefined,staleTime:freshness,
+  })
+  const stop=observer.subscribe(()=>{})
+  try {
+    const result=await observer.refetch()
+    assert.ok(result.isRefetchError)
+    const pages=result.data?.pages
+    assert.equal(openFrame(pages,now+4999).next,now+5000)
+    const live=panPreview(bounded,discoveryKey(all),result.data,false,now+5000,result.data)
+    assert.ok(live)
+    const cut=openFrame(live.pages,now+5000)
+    assert.equal(cut.expired,true)
+    assert.deepEqual(cut.items.map(item=>item.id),['r','c','b'])
+    assert.deepEqual(cut.first?.pins?.map(pin=>pin.id),['b','c'])
+    assert.deepEqual([cut.first?.onSite,cut.first?.total,cut.next],[2,3,now+10000])
+    const resumed=openFrame(pages,now+21000)
+    assert.deepEqual(resumed.items.map(item=>item.id),['c'])
+    assert.deepEqual(resumed.first?.pins?.map(pin=>pin.id),['c'])
+    assert.deepEqual([resumed.first?.total,resumed.first?.onSite,resumed.next],[1,1,Infinity])
+    assert.equal(pages?.[0]?.pins?.length,3)
+    assert.equal(openFrame([first],now+5000).items[0]?.id,'r')
+  } finally {stop();cache.clear()}
 })

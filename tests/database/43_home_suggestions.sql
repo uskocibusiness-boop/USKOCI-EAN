@@ -71,3 +71,59 @@ begin
   update private.accounts set status='SUSPENDED' where id=host;
   perform pg_temp.expect(not pg_temp.suggestions(viewer) @> c,'publisher account must still be eligible');
 end $$;
+
+-- The same remote lesson must appear on Home and in the unrestricted
+-- personal list, regardless of whether it predates the last profile edit.
+do $$
+declare
+  worker uuid:=pg_temp.person('Nikola','RS',true);
+  author uuid:=pg_temp.person('Ana');
+  draft uuid; id1 uuid; id2 uuid; id3 uuid;
+  english jsonb; lesson jsonb; feed jsonb; hits jsonb;
+  audience jsonb:='{"mode":"ALL","forMe":true}';
+  revision_before bigint;
+begin
+  select jsonb_build_object('id',s.id,'label',s.label,'modes',array['REMOTE'])
+    into strict english from private.services s where s.label='Časovi engleskog jezika';
+  lesson:=jsonb_build_object('title','Čas engleskog','description','Potreban je jedan čas za pripremu ispita.',
+    'services',jsonb_build_array(english),'people',1,'schedule','{"kind":"FLEXIBLE"}'::jsonb,
+    'priceMode','MY_PRICE','priceBasis','TOTAL','price','{"minor":150000,"currency":"RSD"}'::jsonb);
+  for i in 1..3 loop
+    draft:=gen_random_uuid();
+    insert into private.drafts(id,owner_id,kind,market,stage,version,facts)
+      values(draft,case when i=1 then worker else author end,'NEED','RS','READY',1,lesson);
+    if i=1 then
+      id1:=(private.write_domain(worker,'tasks.publish',jsonb_build_object('draftId',draft,'version',1))->>'id')::uuid;
+    elsif i=2 then
+      id2:=(private.write_domain(author,'tasks.publish',jsonb_build_object('draftId',draft,'version',1))->>'id')::uuid;
+      perform pg_temp.expect(not pg_temp.suggestions(worker) @> jsonb_build_array(jsonb_build_object('id',id2)),'unrelated profile cannot match');
+      draft:=gen_random_uuid();
+      insert into private.drafts(id,owner_id,kind,market,stage,version,facts,base_profile_version)
+        values(draft,worker,'WORKER','RS','READY',1,jsonb_build_object('services',
+          jsonb_build_array(english||'{"capacity":"PRIVATE"}'::jsonb)),1);
+      perform private.write_domain(worker,'work.accept',jsonb_build_object(
+        'draftId',draft,'version',1,'profileVersion',1,'confirmCapacity',true));
+      feed:=private.read_domain(worker,'home.feed','{}');
+      hits:=private.read_domain(worker,'tasks.search',audience);
+      perform pg_temp.expect(jsonb_array_length(feed->'suggestions')=1
+        and feed#>>'{suggestions,0,id}'=id2::text and feed#>>'{tasks,0,id}'=id1::text
+        and hits->>'total'='1' and hits->>'onSite'='0' and hits#>>'{items,0,id}'=id2::text,
+        'an existing remote lesson belongs on both personal surfaces as soon as the profile is edited');
+      select revision into revision_before from public.changes where user_id=worker;
+    else
+      id3:=(private.write_domain(author,'tasks.publish',jsonb_build_object('draftId',draft,'version',1))->>'id')::uuid;
+      perform pg_temp.expect((select revision>revision_before and topic='tasks' from public.changes where user_id=worker)
+        and pg_temp.suggestions(worker) @> jsonb_build_array(jsonb_build_object('id',id3))
+        and (private.read_domain(worker,'tasks.search',audience)->>'total')='2',
+        'a later publication refreshes the visible list and Home');
+    end if;
+  end loop;
+  perform pg_temp.apply_for(worker,id2);
+  perform pg_temp.expect(pg_temp.suggestions(worker)#>>'{0,id}'=id3::text
+    and (private.read_domain(worker,'tasks.search',audience)->>'total')='1',
+    'applying moves the job out of both suggestions');
+  perform private.write_domain(worker,'work.pause','{"version":2}');
+  perform pg_temp.expect(pg_temp.suggestions(worker)='[]'
+    and (private.read_domain(worker,'tasks.search',audience)->>'total')='0',
+    'pausing the profile removes both sets of suggestions');
+end $$;

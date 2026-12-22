@@ -327,3 +327,35 @@ test('an unrelated, unobserved route lookup is not cancelled by a refresh which 
   finish(14)
   assert.equal(await route, 14)
 })
+
+test('a fast resume recovers the cancelled first home and search reads once, even if focus already fired', async t => {
+  const { cache, revisions, pages, accept, close } = setup(t)
+  const home = pages(['home.feed', {}])
+  const search = pages(['tasks.search', 'discovery', {mode:'ALL', forMe:true}])
+  const hidden = pages(['tasks.search', 'discovery', {mode:'ON_SITE'}])
+  const unaffected = pages(['messages.thread', { id:'other' }])
+  hidden.focus(false)
+  accept(signal(1,'work',null))
+  home.observer.getCurrentQuery().onFocus()
+  search.observer.getCurrentQuery().onFocus()
+  close()
+  await settle()
+  for (const feed of [home,search]) {
+    assert.ok(feed.reads[0].signal.aborted)
+    assert.equal(feed.observer.getCurrentResult().fetchStatus,'idle')
+    assert.equal(feed.observer.getCurrentResult().status,'pending')
+  }
+  const resumed = watchRevisions(cache, revisions)
+  resumed.accept(signal(1,'work',null))
+  for (const feed of [home,search]) {
+    assert.equal(feed.reads.length,2)
+    feed.reads[1].finish(7)
+    feed.reads[0].finish(0)
+  }
+  await settle()
+  for (const feed of [home,search]) assert.deepEqual(feed.data(),[7])
+  assert.equal(hidden.reads.length,1)
+  assert.equal(unaffected.reads.length,1)
+  assert.equal(unaffected.reads[0].signal.aborted,false)
+  resumed.close()
+})

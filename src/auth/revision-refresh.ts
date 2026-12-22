@@ -4,6 +4,12 @@ import type { Revisions, Signal } from './revisions.ts'
 // One foreground subscription. The cursor lives across subscriptions, the
 // pending reads belong only to the account and query instances visible now.
 export function watchRevisions(cache: QueryClient, revisions: Revisions) {
+  // Android can resume focus before the previous subscription finishes
+  // closing. Recover a cancelled initial read even if focus already fired.
+  void cache.refetchQueries({
+    type: 'active', fetchStatus: 'idle',
+    predicate: q => q.state.isInvalidated && q.state.status === 'pending',
+  }, { cancelRefetch: false })
   let live = true
   let timer: ReturnType<typeof setTimeout> | undefined
   const waiting = new Map<Query, Promise<unknown>>()

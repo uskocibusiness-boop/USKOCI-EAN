@@ -49,6 +49,15 @@ export const discovery = {
     mk: 'Во оваа група веќе нема отворени задачи.', sq: 'Në këtë grup nuk ka më detyra të hapura.',
     en: 'There are no open tasks left in this group.',
   },
+  'Ovde vidite zadatke drugih korisnika koji odgovaraju vašem radnom profilu.': {
+    'sr-Cyrl': 'Овде видите задатке других корисника који одговарају вашем радном профилу.',
+    bs: 'Ovdje vidite zadatke drugih korisnika koji odgovaraju vašem radnom profilu.',
+    hr: 'Ovdje vidite zadatke drugih korisnika koji odgovaraju vašem radnom profilu.',
+    sl: 'Tu vidite naloge drugih uporabnikov, ki se ujemajo z vašim delovnim profilom.',
+    mk: 'Тука ги гледате задачите од други корисници што одговараат на вашиот работен профил.',
+    sq: 'Këtu shihni detyrat e përdoruesve të tjerë që përputhen me profilin tuaj të punës.',
+    en: 'Tasks from other people that match your work profile appear here.',
+  },
   'Nema zadataka za ovaj izbor.': {
     'sr-Cyrl': 'Нема задатака за овај избор.', bs: 'Nema zadataka za ovaj izbor.',
     hr: 'Nema zadataka za ovaj odabir.', sl: 'Za to izbiro ni nalog.', mk: 'Нема задачи за овој избор.',

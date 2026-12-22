@@ -86,7 +86,8 @@ function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
   if (exitGroup) return <Empty art="tasks" title={t('U ovoj grupi više nema otvorenih zadataka.')}
     action={t('Prikažite sve rezultate')} onPress={exitGroup} />
   if (filters.forMe) return <View style={{ alignItems: 'center' }}>
-    <Empty art="tasks" title={t('Nema zadataka za ovaj izbor.')} />
+    <Empty title={t('Nema zadataka za ovaj izbor.')}
+      detail={t('Ovde vidite zadatke drugih korisnika koji odgovaraju vašem radnom profilu.')} />
     <View style={s.links}>
       <LinkButton label={t('Svi zadaci')} onPress={clearMatch} />
       <LinkButton label={t('Radni profil')} onPress={() => router.push('/radni-profil')} />
@@ -153,7 +154,11 @@ export function ResultsList(props: Props) {
         <XIcon color={color.green} size={17} />
         <T tone="detail" ink={color.green} style={{ flexShrink: 1 }}>{t('Prikažite sve rezultate')}</T>
       </Touch>}
-      {result.isRefetchError && <Notice text={explain(t, result.error)} />}
+      {result.isRefetchError && <>
+        <Notice text={explain(t, result.error)} />
+        <LinkButton style={{ alignSelf:'center' }} label={t('Pokušajte ponovo')} disabled={result.isFetching}
+          onPress={() => void result.refetch({cancelRefetch:false})} />
+      </>}
     </View> : undefined,
     ListFooterComponent: result.isFetchingNextPage ? <Loading /> :
       items.length && result.hasNextPage ? <View style={s.more}>

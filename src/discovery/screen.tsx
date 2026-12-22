@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, BackHandler, Keyboard, StyleSheet, View } from 'react-native'
-import { router, useFocusEffect, useIsFocused, useLocalSearchParams } from 'expo-router'
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router'
 import Animated, {
   Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated'
@@ -15,7 +15,7 @@ import { Screen } from '@/ui/page'
 import { card, color } from '@/ui/theme'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from './camera.ts'
 import { FilterEditor } from './editor.tsx'
-import { fromRoute, mapSurface, modeCounts, type Filters, type RouteInput, type Scope } from './filters.ts'
+import { fromRoute, mapSurface, modeCounts, personalMode, type Filters, type RouteInput, type Scope } from './filters.ts'
 import { applyInFrame, areaQueue, inFrame, visibleArea, visiblePin } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
@@ -33,8 +33,13 @@ export function DiscoveryScreen() {
   const { account } = useAccount()
   const focused = useIsFocused()
   const { forMe, placeId, selectedId: linkedId } = useLocalSearchParams<RouteInput>()
-  const incoming = useMemo(() => forMe || placeId || linkedId ?
+  const navigation = useNavigation<{ setParams(params: RouteInput): void }>()
+  const request = useMemo(() => forMe || placeId || linkedId ?
     fromRoute({ forMe, placeId, selectedId: linkedId }) : undefined, [forMe, placeId, linkedId])
+  // Links initialize the tab once. A parent navigator can retain the URL
+  // while this tab is already showing a different audience or map area.
+  const [applied, setApplied] = useState<typeof request>()
+  const incoming = request === applied ? undefined : request
   const [filters, setFilters] = useState<Filters>(() => (incoming ?? fromRoute({})).filters)
   const [selectedId, select] = useState<string | null>(incoming?.selectedId ?? null)
   const [group, setGroup] = useState<Scope>()
@@ -60,6 +65,7 @@ export function DiscoveryScreen() {
   const [savedCamera, saveCamera] = useState<MapCamera>()
   const sequence = useRef(0)
   const autoFrame = useRef(true)
+  const modeChosen = useRef(false)
   const fitRequest = useRef<Filters | null>(filters.area || selectedId ? null : filters)
   const centered = useRef<string | null>(null)
   const reading = focused && matchesRoute(filters, group, incoming?.filters)
@@ -69,8 +75,8 @@ export function DiscoveryScreen() {
   const missingCard = !selected && needsTaskLookup(selectedId, first, items.length, results.result.hasNextPage)
   const lookup = useSelected(selectedId, results.body, reading && missingCard && !results.result.isFetching &&
     (!incoming || incoming.selectedId === selectedId))
-  const job = selected ?? (missingCard && !lookup.isError && lookup.data?.items[0]?.id === selectedId
-    ? lookup.data.items[0] : undefined)
+  const job = selected ?? (missingCard && !lookup.isError && lookup.job?.id === selectedId
+    ? lookup.job : undefined)
   const counts = modeCounts(filters.mode, group ? undefined : first)
   const surface = mapSurface(filters.mode, counts, results.pending, !!mapState, reading, filters.area?.kind === 'bounds')
   const remote = surface === 'list'
@@ -151,6 +157,8 @@ export function DiscoveryScreen() {
   useLayoutEffect(() => () => { queue.take() }, [queue, focused, ready, selectedId, remote, incoming])
   function apply(next: Filters, center = false, device?: MapPoint) {
     next = applyInFrame(filters, next, queue.take(), center || !!device)
+    if (next.mode !== filters.mode || panel) modeChosen.current = true
+    next = personalMode(filters, next, modeChosen.current)
     if (panel) closeFilters()
     clearSelection()
     leaveGroup()
@@ -177,6 +185,8 @@ export function DiscoveryScreen() {
   // same list and map mounted, with no camera command or scroll reset.
   useEffect(() => {
     if (!focused || !incoming) return
+    setApplied(incoming)
+    modeChosen.current = false
     const city = incoming.filters.area
     autoFrame.current = true
     setGroup(undefined)
@@ -191,8 +201,8 @@ export function DiscoveryScreen() {
       const target = areaCamera(city, { width: 320, height: 420 })
       if (target) move(target)
     }
-    router.setParams({ forMe: undefined, placeId: undefined, selectedId: undefined })
-  }, [focused, incoming, move])
+    navigation.setParams({ forMe: undefined, placeId: undefined, selectedId: undefined })
+  }, [focused, incoming, move, navigation])
 
   // One fit per explicit search. Refetches, sheet drags and returns never
   // undo a camera a person has already moved. A selected task takes priority.
