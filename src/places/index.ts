@@ -1,5 +1,7 @@
 import { languages, marketName, type Language, type MarketCode } from '../region/index.ts'
 import { sources } from './data.ts'
+import { rsMunicipalAnchors } from './rs-municipal-anchors.ts'
+import { localityName } from './locality.ts'
 import { names, searchKey } from './names.ts'
 import { neighborhoodFor } from '../../supabase/functions/_shared/places/anchor.ts'
 
@@ -54,6 +56,14 @@ for (const [geoId, market, name, latitude, longitude, otherScript, parent] of so
     ...(parent ? { parent: idFor(parent) } : {}),
     ...(variants.size ? { aliases: Object.freeze([...variants]) } : {}),
   }))
+}
+
+// A municipality already in the territorial register can also open the
+// map when none of the original city points is in that municipality.
+for (const [code,name,latitude,longitude] of rsMunicipalAnchors) {
+  const id='rs:o:'+code
+  labels.set(id,{'sr-Cyrl':localityName({city:name},'sr-Cyrl')})
+  byId.set(id,Object.freeze({id,name,latitude,longitude,market:'RS',kind:'municipality'}))
 }
 
 export function placeById(id: string): Place | null {

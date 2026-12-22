@@ -144,6 +144,46 @@ test('the village is preserved separately from its market anchor, and unconfirme
   assert.equal(unknown.calls.at(-1)?.[1].placeId,null)
 })
 
+test('a registered village beginning with Grad keeps its name in house matching and reverse lookup',async()=>{
+  for (const [village,territoryId,wrong] of [
+    ['Grad Stalać','rs:n:744247','Stalać'],
+    ['Град Сталаћ','rs:n:744247','Stalać'],
+    ['Stalać','rs:n:744301','Grad Stalać'],
+  ] as const) {
+    const address={country_code:'rs',municipality:'Opština Ćićevac',village,
+      road:'Primer ulica',house_number:'9',suburb:'Primer ulica'}
+    const row={...hit,address,display_name:'Primer ulica 9, '+village+', Srbija'}
+    const lookup=harness(async()=>Response.json([row]))
+    const text='Primer ulica 9, '+(wrong==='Stalać' ? 'Grad Stalać' : 'Stalać')
+    const result=await lookup.run({...search,text,inline:true})
+    assert.ok('candidates' in result && result.verified)
+    assert.equal(result.verified.city,village)
+    assert.equal(result.verified.area,null)
+    assert.equal(lookup.calls[1]?.[1].territoryId,territoryId)
+    assert.equal(lookup.requests.length,1)
+
+    const other=harness(async()=>Response.json([row]))
+    const mismatch=await other.run({...search,text:'Primer ulica 9, '+wrong,inline:true})
+    assert.ok('candidates' in mismatch && !mismatch.verified)
+    assert.deepEqual(other.calls,[['BEGIN',{mode:'SEARCH'}]])
+
+    const moved=harness(async()=>Response.json(row))
+    const selected=await moved.run(reverse)
+    assert.ok('resolutionId' in selected)
+    assert.equal(selected.city,village)
+    assert.equal(selected.area,null)
+    assert.deepEqual(moved.calls[1],['RESOLVE',{market:'RS',latitude:reverse.latitude,longitude:reverse.longitude,
+      placeId:null,territoryId,city:village,area:null}])
+  }
+  const admin=harness(async()=>Response.json({...hit,address:{country_code:'rs',city:'Grad Novi Sad'}}))
+  await admin.run(reverse)
+  assert.equal(admin.calls[1]?.[1].city,'Novi Sad')
+  assert.equal(admin.calls[1]?.[1].territoryId,'rs:o:89010')
+  const road=harness(async()=>Response.json({...hit,address:{country_code:'rs',road:'Grad Stalać',village:'Grad Stalać'}}))
+  await assert.rejects(road.run(reverse),fault('GEO_UNRESOLVED'))
+  assert.deepEqual(road.calls,[['BEGIN',{mode:'REVERSE'}]])
+})
+
 test('foreign, empty or insufficiently structured responses are never stored or reused', async () => {
   for (const payload of [
     {...hit,address:{country_code:'rs',road:'Primer ulica',suburb:'Detelinara'}},

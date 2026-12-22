@@ -58,7 +58,7 @@ export function Credits({ visible,browse }: {visible:VisibleFrame|null; browse:b
         }}>
           <Text style={[type.action, { color: color.green }]}>{name}</Text>
         </Pressable>)}
-      <Text style={type.detail}>{rgz.changes + '. Izbor naziva i šifara naselja i opština.'}</Text>
+      <Text style={type.detail}>{rgz.changes + '. Izbor naziva i šifara naselja i opština. Početni prikazi mape prema podacima od 22.12.2026. izvedeni su iz geometrije ulica i zaokruženi.'}</Text>
       {failed && <Text selectable style={type.detail}>{failed}</Text>}
     </Sheet>
   </>

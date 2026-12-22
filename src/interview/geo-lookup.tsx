@@ -6,8 +6,7 @@ import { invoke } from '@/data/edge'
 import { explain } from '@/data/errors'
 import { useLocale, type Translator } from '@/i18n'
 import type { MarketCode } from '@/region'
-import type { MapCommand } from '@/map'
-import { settlementCenters, type Settlement } from './pick-area'
+import type { Settlement } from './pick-area'
 import { Button, Field, Notice, Row, T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import {
@@ -36,32 +35,6 @@ export function errorText(error: unknown,t: Translator) {
     case 'MARKET_CLOSED': return explain(t,error)
     default: return t('Provera trenutno nije dostupna. Izaberite mesto ručno ili pokušajte kasnije.')
   }
-}
-
-export type Centers=ReturnType<typeof settlementCenters>
-export function useCenters(allowed:boolean,draftId:string) {
-  return useMemo(()=>allowed ? settlementCenters(text=>
-    invoke<{candidates:GeoCandidate[]}>('geo',{mode:'SEARCH',text,confirm:true})) : undefined,[allowed,draftId])
-}
-
-/** The optional search is for an official settlement missing coordinates.
- * It only adjusts a fresh viewport. A gesture or dismissal always wins. */
-export function useTownView(choice:PinChoice|null,centers:Centers|undefined,
-  apply:(point:PinChoice)=>void,fly:(command:MapCommand)=>void) {
-  const [used,credit]=useState(false)
-  useEffect(()=>{
-    if (!centers || !choice?.settlement || choice.provided || choice.zoom>=10 ||
-      AppState.currentState!=='active') return
-    let current=true
-    credit(true)
-    void centers(choice.settlement).then(center=>{
-      if (!current || !center || AppState.currentState!=='active') return
-      apply({...choice,pin:center,zoom:13})
-      fly({key:Date.now(),center,zoom:13})
-    })
-    return ()=>{current=false}
-  },[choice,centers,apply,fly])
-  return used || (!!choice?.settlement && choice.zoom>=10)
 }
 
 /** Call only on a new, deliberate gesture. The inline and expanded map
@@ -175,7 +148,7 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
       {local.map(item => <Row key={item.settlement?.territoryId ?? item.district?.label ?? item.place.id} label={localLabel(item,language)}
         art="pin" testID={'pick-' + (item.settlement?.territoryId ?? item.district?.label ?? item.place.id)} onPress={() => onLocal(item)} />)}
       {!local.length && !available && <T muted>{t('Ako nema vašeg naselja, izaberite najbliže mesto i postavite pin.')}</T>}
-      {local.length > 0 && <T tone="small" muted style={{paddingVertical:18}}>GeoNames · CC BY 4.0</T>}
+      {local.length > 0 && <T tone="small" muted style={{paddingVertical:18}}>GeoNames · CC BY 4.0{market==='RS' ? '  ·  RGZ' : ''}</T>}
     </ScrollView>
   </View>
 }

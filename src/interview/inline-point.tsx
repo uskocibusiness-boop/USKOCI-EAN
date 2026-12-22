@@ -9,7 +9,6 @@ import type { Confirmed, Draft } from './models'
 import { ConversationMap } from './conversation-map'
 import { deadlineAlarm, pastDeadline } from './map-suggestions'
 import type { PinChoice, PlaceSearchMode } from './geo'
-import { useCenters } from './geo-lookup'
 import { PointEditor } from './point-editor'
 import { automaticStop, choosePoint, pointName, pointProgress, samePin } from './point-flow'
 import { useRouteMemory } from './use-route-memory'
@@ -29,7 +28,6 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   const locked=disabled || waiting
   const [expanded, expand] = useState(false)
   const request=draft.facts.mapRequest
-  const centers=useCenters(assist && draft.role==='NEED',draft.id)
   const until=request?.expiresAt
   const [,redraw]=useState(0)
   useEffect(()=>{
@@ -106,7 +104,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       if (index===i && full?.index!==i) return <ConversationMap
         key={[draft.id,draft.facts.mapRequest?.turnId ?? labels[i],i].join(':')}
         draft={draft} index={i} previous={point} active={active && !locked} initial={current?.index===i ? current.choice : undefined}
-        allowSearch={allowSearch} enabled={assist} centers={centers} onConfirm={save} onPan={onPan}
+        allowSearch={allowSearch} enabled={assist} onConfirm={save} onPan={onPan}
         onCollapse={()=>{search(false);edit({...cancelReplacement(),index:undefined})}}
         onExpand={(choice,initialSearch)=>enlarge({index:i,choice,initialSearch,turn:request?.turnId,version:draft.version})}/>
       const name = pointName(labels[i]!, point, language)
@@ -139,7 +137,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       : t('Izbor nije sačuvan na uređaju. Završite rutu pre izlaska.')}</T>}
     {partial && !error && <T tone="small" muted style={s.note}>{t('Izaberite sva mesta da biste sačuvali rutu.')}</T>}
     {!locked && index != null && full?.index===index && <PointEditor assist={assist} draft={draft} index={index} previous={points[index] ?? null}
-      initial={full.choice ?? undefined} centers={centers} initialSearch={full.initialSearch}
+      initial={full.choice ?? undefined} initialSearch={full.initialSearch}
       more={points.some((p, i) => i !== index && !p)}
       onClose={() => {enlarge({...full,closed:true});search(false)}} onSave={save} />}
   </View>

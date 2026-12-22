@@ -3,7 +3,7 @@ import test from 'node:test'
 import { anchorFor } from '../../src/places/anchor.ts'
 import { placeById } from '../../src/places/index.ts'
 import { pointName, samePin } from '../../src/interview/point-flow.ts'
-import { settlementCenters, settlementFor, settlementById } from '../../src/interview/pick-area.ts'
+import { settlementFor, settlementById } from '../../src/interview/pick-area.ts'
 import {
   areaView, associateCity, choicesFor, confirmPin, localLabel, localPin, manualPoint, manualSearchMode, matchReading, movedPin,
   pinTitle, searchPin, startingPin,
@@ -106,7 +106,8 @@ test('known labels use the official viewport and never provide a task pin withou
   const view=startingPin('Футог','RS',false,null)!
   assert.equal(view.provided,false)
   assert.equal(pinTitle(view,'sr-Latn'),'Futog, Novi Sad')
-  assert.ok(view.zoom<9)
+  assert.equal(view.zoom,13)
+  assert.ok(Math.abs(view.pin.longitude-19.71)<0.03 && Math.abs(view.pin.latitude-45.24)<0.03)
   assert.equal(confirmPin(view,true,''),'CITY')
   assert.equal(confirmPin(view,false,''),'CITY')
   assert.equal(startingPin('Bukovac','RS',false,null),null)
@@ -125,29 +126,16 @@ test('known labels use the official viewport and never provide a task pin withou
   assert.deepEqual(confirmPin(assigned,false,''),{...far,confirmed:true,placeId:'gn:792680'})
 })
 
-test('a public settlement search can only recenter the viewport once, shared across stops and expansion',async()=>{
-  const town=settlementFor('Futog','RS')!
-  const requests:string[]=[]
-  const center={latitude:45.24,longitude:19.71}
-  const request=settlementCenters(async name=>{
-    requests.push(name)
-    return {candidates:[{...center,label:'Футог, Нови Сад, Србија'}]}
-  })
-  assert.deepEqual(await Promise.all([request(town),request(town)]),[center,center])
-  assert.deepEqual(await request(settlementFor('Футог, Нови Сад','RS')!),center)
-  assert.deepEqual(requests,['Futog, Novi Sad'])
+test('an offline view uses whole public registry entries and never derives an area from address fragments',()=>{
+  const town=startingPin('Futog','RS',false,null)!
+  assert.deepEqual(startingPin('Футог, Нови Сад','RS',false,null)?.pin,town.pin)
   assert.equal(settlementFor('Futog, Primer 18','RS'),null)
   assert.equal(settlementFor('Primer 18','RS'),null)
   assert.equal(settlementFor('Futog','HR'),null)
   assert.equal(settlementFor('Bukovac','RS'),null)
-  const hit={...center,label:'Futog, Novi Sad'}
-  for (const candidates of [[],[hit,hit],[{...hit,label:'Novi Sad'}],[{...hit,latitude:40}],[{...hit,latitude:NaN}]]) {
-    let count=0
-    const lookup=settlementCenters(async()=>{count++;return {candidates}})
-    assert.equal(await lookup(town),null)
-    assert.equal(await lookup(town),null)
-    assert.equal(count,1)
-  }
+  assert.equal(settlementFor('Grad Stalać','RS')?.name,'Grad Stalać')
+  assert.equal(settlementFor('Сталаћ','RS')?.name,'Stalać')
+  assert.equal(choicesFor('Bukovac','RS',true).filter(c=>c.settlement).length>1,true)
 })
 
 test('suggested city, district and search areas require an actual choice rather than zoom alone',()=>{

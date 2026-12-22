@@ -99,14 +99,15 @@ test('a radius preserves every selected neighborhood without creating an extra c
   assert.deepEqual(points.areas,['Detelinara','Liman','Jugovićevo'])
 })
 
-test('a physical settlement with no map center stays available for manual placement', () => {
+test('a public settlement view keeps the correct municipal anchor without confirming a pin', () => {
   const choice = bindCoverage('RS',['Futog','Bukovac (Novi Sad)'],25)
   assert.deepEqual(choice,{areas:['Futog','Bukovac (Novi Sad)'],radiusKm:25})
   for (const label of choice.areas!) {
     const initial=startingPin(label,'RS',true,null)!
     assert.equal(initial.provided,false)
     assert.equal(initial.place?.name,'Novi Sad')
-    assert.ok(initial.zoom<9)
+    assert.equal(initial.zoom,13)
+    assert.notDeepEqual(initial.pin,{latitude:initial.place.latitude,longitude:initial.place.longitude})
     assert.equal(initial.settlement?.municipality,'Novi Sad')
     assert.equal(initial.receipt,undefined)
   }

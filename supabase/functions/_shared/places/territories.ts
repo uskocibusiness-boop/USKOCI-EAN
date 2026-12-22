@@ -49,6 +49,7 @@ function buildIndex() {
   const countries = new Map<string,MarketCode>()
   const parents = new Map<number,string>()
   const municipalities = new Map<string,Territory[]>()
+  const addressUnits = new Map<string,string>()
   const districts = new Map<number,string>([[0,belgrade]])
   function term(index: Map<string,Territory[]>, entry: Territory, label: string) {
     const key = entry.market + ':' + searchKey(label)
@@ -101,7 +102,10 @@ function buildIndex() {
     const mapped = rsBelgrade.get(code)
     const id = mapped ? geonames(mapped) : 'rs:o:' + code
     const parent = nisMunicipalities.has(code) ? nis : districts.get(district)!
-    if (!mapped) {
+    if (mapped) {
+      // The geocoder may retain a city qualifier omitted from the short GeoNames label.
+      addressUnits.set(searchKey(municipality),id)
+    } else {
       const entry = add(id,'RS','MUNICIPALITY',municipality + ' (područje)',parent,
         ['Opština ' + municipality,'Opštini ' + municipality,'Opštine ' + municipality,'Grad ' + municipality])
       term(municipalities,entry,municipality)
@@ -154,7 +158,7 @@ function buildIndex() {
     const aliases = [name,...forms.get(key) ?? []].flatMap(form => [form,form + ' ' + municipality])
     add('rs:n:' + code,'RS','PLACE',label,parent,aliases)
   }
-  return { ids,terms,municipalities,primary,countries }
+  return { ids,terms,municipalities,primary,countries,addressUnits }
 }
 
 let index: ReturnType<typeof buildIndex> | undefined
@@ -205,6 +209,9 @@ function administration(label: string, market: MarketCode): readonly Territory[]
   const key = searchKey(label).replace(administrativePrefix,'')
   const direct = municipalityChoices(key,market)
   if (direct.length) return direct
+  const registered = registry().addressUnits.get(key)
+  const unit = registered && territoryById(registered,market)
+  if (unit) return [unit]
   return territoryChoices(key,market).filter(t => t.id === belgrade || t.id === nis)
 }
 
@@ -218,10 +225,17 @@ export function resolveTerritory(market: MarketCode, address: Record<string,unkn
   }
   if (!isMarketCode(market) || value('country_code').toUpperCase() !== market) return null
   const country = whole(market)
+  const pending: (readonly Territory[])[] = []
   let best = country
-  function narrow(entries: readonly Territory[]) {
+  function narrow(entries: readonly Territory[], settlement = false) {
     if (!entries.length) return true
-    const compatible = entries.filter(item => territoryContains(best,item.id) || territoryContains(item.id,best))
+    let compatible = entries.filter(item => territoryContains(best,item.id) || territoryContains(item.id,best))
+    if (settlement) {
+      // Two ambiguous names can form a unique municipality + village pair.
+      const places = compatible.filter(item => item.kind === 'PLACE'
+        && pending.every(units => units.some(unit => territoryContains(unit.id,item.id))))
+      if (places.length) compatible = places
+    }
     if (!compatible.length) return false
     if (compatible.length === 1 && territoryContains(best,compatible[0]!.id)) best = compatible[0]!.id
     return true
@@ -233,7 +247,6 @@ export function resolveTerritory(market: MarketCode, address: Record<string,unkn
     const areas = territoryChoices(raw,market).filter(t => t.kind === 'REGION' || t.kind === 'DISTRICT')
     if (!narrow(areas)) return country
   }
-  const pending: (readonly Territory[])[] = []
   for (const field of ['municipality','city_district','borough','county']) {
     const raw = value(field)
     if (!raw) continue
@@ -248,10 +261,13 @@ export function resolveTerritory(market: MarketCode, address: Record<string,unkn
   }
   const locality = finer || value('city')
   if (locality) {
-    const found = market === 'RS' && administrativePrefix.test(searchKey(locality))
+    // A registered name can itself start with Grad. An administrative name
+    // without a matching settlement stays at the wider level.
+    const named = territoryChoices(locality,market).filter(t => t.kind === 'PLACE' || t.kind === 'MUNICIPALITY')
+    const found = market === 'RS' && administrativePrefix.test(searchKey(locality)) && !named.some(t => t.kind === 'PLACE')
       ? administration(locality,market)
-      : territoryChoices(locality,market).filter(t => t.kind === 'PLACE' || t.kind === 'MUNICIPALITY')
-    if (!narrow(found)) return country
+      : named
+    if (!narrow(found,market === 'RS' && !!finer && (best !== country || pending.length > 0))) return country
   }
   for (const units of pending) if (!narrow(units)) return country
   const suburb = value('suburb')

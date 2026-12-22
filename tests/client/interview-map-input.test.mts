@@ -20,6 +20,7 @@ const {createRoot}=require('react-dom/client')
 type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:boolean;value?:string;selectable?:boolean
   label?:string;accessibilityLabel?:string;trailing?:React.ReactElement
   children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
+  initialCamera?:{center:{latitude:number;longitude:number};zoom:number};onChangeText?(text:string):void
   onPick?(point:{latitude:number;longitude:number}):void}
 const noop=()=>null
 const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
@@ -39,7 +40,7 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   function Control(props:Widget) {
     React.useLayoutEffect(()=>{
-      const key=props.testID
+      const key=props.testID ?? props.accessibilityLabel
       if(!key) return
       widgets.set(key,props)
       return ()=>{widgets.delete(key)}
@@ -55,6 +56,9 @@ test('inline maps preserve pending input and only offer a saved route for review
     removeItem:k=>{vault.delete(k);return Promise.resolve()}})
   const destinations:string[]=[]
   const writes:unknown[][]=[]
+  const lookups:unknown[]=[]
+  const reading={placeId:'gn:3194360',city:'Novi Sad',area:'Futog',resolutionId:'proof',
+    latitude:45.24,longitude:19.71,label:'Probni objekat'}
   const session={
     text:'',chatMediaIds:[] as string[],busy:false,progress:'idle',loadFailed:false,issue:undefined as {code:string}|undefined,
     draft:{id:'demo',market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],missing:['pin'],
@@ -71,13 +75,14 @@ test('inline maps preserve pending input and only offer a saved route for review
   const anim={duration:()=>anim,easing:()=>anim}
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View:Screen,ScrollView:Screen,TextInput:Control,Keyboard:{dismiss:noop},
+    'react-native':{View:Screen,ScrollView:Screen,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
+      AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
       StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>({width:360,height:720})},
     'expo-router':{useIsFocused:()=>true,useFocusEffect:noop,router:{dismissTo:(url:string)=>destinations.push(url)}},
     'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,FadeInDown:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
     '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
-    '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,
+    '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,Field:Control,
       LinkButton:Control,Touch:Control,Row:Control,T:Text,
       Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:({leading}:{leading?:React.ReactNode})=>leading??null},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
@@ -85,7 +90,10 @@ test('inline maps preserve pending input and only offer a saved route for review
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
     './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
-    './geo-lookup':{useCenters:noop,useTownView:noop,usePinLabel:()=>({resolve:noop,stop:noop})},
+    '@/data/edge':{invoke:async(route:string,body:{mode:string})=>{
+      lookups.push([route,body])
+      return body.mode==='REVERSE'?reading:{candidates:[reading],verified:reading}
+    }},
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
@@ -94,10 +102,8 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/jobs/card':{PriceLine:noop},'@/jobs/format':require('../../src/jobs/format.ts'),
     '@/jobs/stops':require('../../src/jobs/stops.ts'),'@/places':require('../../src/places/index.ts'),
     '@/region':require('../../src/region/index.ts'),'@/i18n/quantities':require('../../src/i18n/quantities.ts'),
-    './point-editor':{PointEditor:({onSave,previous}:{onSave:(pin:Confirmed)=>void;previous:Confirmed})=>
-      h(Control,{testID:'pick-in-review',onPress:()=>onSave({...previous,longitude:19.87})})},
   }
-  for(const file of ['use-route-memory.ts','conversation-map.tsx','inline-point.tsx','draft-card.tsx','review.tsx','chat.tsx']){
+  for(const file of ['use-route-memory.ts','geo-lookup.tsx','point-editor.tsx','conversation-map.tsx','inline-point.tsx','draft-card.tsx','review.tsx','chat.tsx']){
     const code=ts.transpileModule(readFileSync(new URL('../../src/interview/'+file,import.meta.url),'utf8'),{
       fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
     }).outputText
@@ -184,7 +190,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       await press('review-draft')
       assert.equal(find('stop-0').label,'Drugo mesto')
       await press('stop-0')
-      await press('pick-in-review')
+      await actOn(()=>find('map-pick').onPick!({latitude:45.26,longitude:19.87}))
+      await press('confirm-pin')
       assert.equal(find('accept-draft').label,'Potvrdite mesto')
       assert.equal(find('stop-0').trailing?.type,Control)
       Object.assign(session,{draft:{...saved,version:6,points:[{...prior,privateLabel:'Treće mesto',longitude:19.88}]}})
@@ -193,6 +200,63 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(find('stop-0').trailing?.type,noop)
       assert.equal(find('accept-draft').label,'Objavi zadatak')
       assert.deepEqual(writes.map(w=>w[0]),Array(4).fill('drafts.points'))
+    })
+    await t.test('opening and expanding a settlement is local, only an explicit lookup or a moved pin invokes geo',async t=>{
+      t.mock.timers.enable({apis:['setTimeout']})
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const draft:Draft={id:'town',market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],
+        missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+        facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Futog']}}
+      const saved:Confirmed[][]=[]
+      const show=(key:string,assist=true,current=draft)=>actOn(()=>root.render(h(InlinePoint,{key,draft:current,active:true,
+        assist,onPan:noop,onSave:p=>saved.push(p)})))
+      const view=geo.startingPin('Futog','RS',false,null)!
+      assert.ok(view.settlement)
+      const credit='Search by LocationIQ.com'
+      const moved={latitude:reading.latitude,longitude:reading.longitude}
+      const settle=()=>actOn(()=>{t.mock.timers.tick(1000)})
+      assert.deepEqual(lookups,[])
+      await show('manual',false)
+      await press('inline-point-0')
+      await actOn(()=>find('map-inline').onPick!(moved))
+      await settle()
+      assert.ok(!widgets.has(credit))
+      await show('assisted')
+      await press('inline-point-0')
+      await settle()
+      assert.deepEqual(find('map-inline').initialCamera,{center:view.pin,zoom:view.zoom})
+      assert.ok(find('confirm-inline-pin').disabled && !widgets.has(credit))
+      await press('inline-expand')
+      await settle()
+      assert.deepEqual(find('map-pick').initialCamera,{center:view.pin,zoom:view.zoom})
+      assert.ok(find('confirm-pin').disabled && !widgets.has(credit))
+      await press('edit-place')
+      await actOn(()=>find('find-place').onChangeText!(reading.label))
+      await settle()
+      assert.deepEqual(lookups,[])
+      await press('search-address')
+      assert.deepEqual(lookups,[['geo',{mode:'SEARCH',confirm:true,inline:true,text:reading.label}]])
+      assert.ok(widgets.has(credit))
+      await press('confirm-pin')
+      assert.equal(saved[0]?.[0]?.resolutionId,reading.resolutionId)
+      await show('moved')
+      await press('inline-point-0')
+      await actOn(()=>find('map-inline').onPick!(moved))
+      await settle()
+      assert.equal(lookups.length,2)
+      assert.deepEqual(lookups[1],['geo',{mode:'REVERSE',confirm:true,inline:true,...moved}])
+      assert.ok(widgets.has(credit))
+      assert.equal(saved.length,1)
+      await press('confirm-inline-pin')
+      assert.equal(saved[1]?.[0]?.resolutionId,reading.resolutionId)
+      const mapRequest={turnId:'address',queries:[reading.label],suggestions:[{...reading,privateLabel:reading.label}]}
+      await show('suggested',true,{...draft,facts:{...draft.facts,mapRequest}})
+      await press('inline-point-0')
+      await settle()
+      assert.equal(find('map-address').children,reading.label)
+      assert.ok(widgets.has(credit) && !find('confirm-inline-pin').disabled)
+      assert.equal(lookups.length,2,'opening a verified suggestion never repeats the address search')
+      assert.equal(saved.length,2,'only a deliberate confirmation saves a location')
     })
     await t.test('a new profile supersedes the open review, but leaves the older conversation readable',async()=>{
       const draft:Draft={id:'old-offer',market:'RS',role:'WORKER',stage:'READY',version:3,points:[],pointHints:[],

@@ -3,12 +3,12 @@ import { ActivityIndicator, StyleSheet, View } from 'react-native'
 import { ArrowsOutSimpleIcon, CaretUpIcon } from '@/ui/icons'
 import { useIsFocused } from 'expo-router'
 import { useLocale } from '@/i18n'
-import { TaskMap, type MapCommand, type MapPoint } from '@/map'
+import { TaskMap, type MapPoint } from '@/map'
 import { Button, IconButton, LinkButton, Notice, T } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { confirmPin, manualSearchMode, matchReading, movedPin, pinTitle, searchPin, startingPin,
   type PinChoice, type PlaceSearchMode } from './geo'
-import { GeoCredit, errorText, usePinLabel, useTownView, type Centers } from './geo-lookup'
+import { GeoCredit, errorText, usePinLabel } from './geo-lookup'
 import type { Confirmed, Draft } from './models'
 import { expiredProof, pastDeadline, suggestedCity } from './map-suggestions'
 
@@ -19,7 +19,6 @@ type Props = {
   active: boolean
   enabled: boolean
   allowSearch: boolean
-  centers?: Centers
   initial?:PinChoice|null
   onConfirm: (point:Confirmed) => void
   onExpand: (choice:PinChoice | null, search?:PlaceSearchMode) => void
@@ -29,7 +28,7 @@ type Props = {
 
 /** Small, editable consent-aware picker bound to the location turn. A pan
  * replaces any pending search. No camera or network callback saves a pin. */
-export function ConversationMap({draft,index,previous,enabled,active,allowSearch,onConfirm,onExpand,onCollapse,onPan,centers,initial}:Props) {
+export function ConversationMap({draft,index,previous,enabled,active,allowSearch,onConfirm,onExpand,onCollapse,onPan,initial}:Props) {
   const {t,language} = useLocale()
   const label = draft.facts.locations![index]!
   const [suggestion] = useState(() => !previous && enabled && allowSearch
@@ -45,13 +44,9 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
       ?? startingPin(suggestedCity(label),draft.market,false,previous)
   })
   const focused = useIsFocused()
-  const [command,fly] = useState<MapCommand>()
   const [mapStatus,status] = useState<'loading'|'ready'|'error'>('loading')
   const [moving,move] = useState(false)
   const canAct = focused && active
-  const centering=canAct && enabled && allowSearch && !moving && !previous && !suggestion &&
-    !draft.facts.mapRequest?.queries[index] && !draft.missing.includes('address')
-  const centered=useTownView(choice,centering ? centers : undefined,setChoice,fly)
   const lookup = usePinLabel(enabled && canAct,draft.market,setChoice)
   const {busy,problem,used}=lookup
   const error = problem || (!choice?.provided && suggestion==='unavailable' ? errorText(undefined,t) : undefined)
@@ -94,11 +89,11 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     {choice && <View style={s.map} onTouchStart={()=>onPan(true)} onTouchEnd={()=>onPan(false)}
       onTouchCancel={()=>onPan(false)}>
       <TaskMap mode="pick" testID="map-inline" initialCamera={{center:choice.pin,zoom:choice.zoom}}
-        command={command} onCommandHandled={()=>fly(undefined)} onStatus={status}
+        onStatus={status}
         interactive={canAct} pinRole={index>0 && index===draft.facts.locations!.length-1?'end':'start'}
         onMoving={value=>{
           move(value)
-          if (value && !command) lookup.stop()
+          if (value) lookup.stop()
         }}
         onPick={reposition}/>
       <IconButton icon={ArrowsOutSimpleIcon} style={s.expand} testID="inline-expand" disabled={!canAct}
@@ -110,7 +105,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
         onPress={()=>onExpand(choice,manualSearchMode(choice))}/> :
       <Button label={t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
         style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object' && !expiredProof(draft,selected.resolutionId)) onConfirm(selected)}}/>}
-    {(used || centered || !!choice?.receipt || (!!suggestion && typeof suggestion==='object')) && <GeoCredit compact/>}
+    {(used || !!choice?.receipt || (!!suggestion && typeof suggestion==='object')) && <GeoCredit compact/>}
   </View>
 }
 

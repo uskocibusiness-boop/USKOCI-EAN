@@ -1,13 +1,12 @@
-import { fitPoints, validPoint } from '../map/geometry.ts'
+import { validPoint } from '../map/geometry.ts'
 import type { MapPoint } from '../map/types.ts'
 import { anchorFor, neighborhoods, type PlaceAnchor } from '../places/anchor.ts'
 import { placeById, placeLabel, placeName, searchPlaces, type Place } from '../places/index.ts'
-import { sources } from '../places/data.ts'
 import { localityName } from '../places/locality.ts'
 import { searchKey } from '../places/names.ts'
 import type { Language, MarketCode } from '../region/index.ts'
 import type { Confirmed } from './models.ts'
-import { municipalDistance, namedAnchor, settlementById, settlementFor, type Settlement } from './pick-area.ts'
+import { municipalDistance, namedAnchor, settlementById, settlementFor, settlementMatches, settlementView, type Settlement } from './pick-area.ts'
 
 export type GeoCandidate = MapPoint & { label: string }
 export type PlaceSearchMode = 'find' | 'assign'
@@ -39,9 +38,13 @@ export function choicesFor(text: string,market: MarketCode,citiesOnly = false): 
   if (value.length < 2) return places
   const exact = namedAnchor(text,market)
   if (exact?.kind === 'neighborhood' && !citiesOnly) return [{place:exact.place,district:exact}]
-  const area=!exact && settlementFor(text,market)
-  if (area && area.place && (!citiesOnly || area.territoryId))
-    return [{place:area.place,settlement:area},...places.filter(p=>p.place.id!==area.place?.id)]
+  const areas=settlementMatches(text,market)
+    .filter(a=>a.territoryId && (!exact || a.place.id!==exact.placeId))
+  if (areas.length) {
+    const named=areas.map(settlement=>({place:settlement.place,settlement}))
+    const others=places.filter(p=>!areas.some(a=>a.place.id===p.place.id))
+    return exact ? [...others,...named] : [...named,...others]
+  }
   if (citiesOnly) return places
   const districts = neighborhoods.filter(n =>
     [n.label,...n.aliases].some(form => searchKey(form).startsWith(value)))
@@ -57,7 +60,7 @@ export function localLabel({place,district,settlement}: LocalChoice,language: La
 }
 
 export function localPin({place,district,settlement}: LocalChoice,work: boolean): PinChoice {
-  if (settlement) return {place,settlement,pin:asPoint(place),zoom:7.5,provided:false}
+  if (settlement) return {place,settlement,pin:settlementView(settlement),zoom:13,provided:false}
   return {
     place,district,pin:asPoint(district?.center ?? place),
     zoom:district?.zoom ?? (work || !place.parent ? 12 : 13),provided:false,
@@ -78,13 +81,7 @@ export function startingPin(label: string,market: MarketCode,work: boolean,previ
   const hint = namedAnchor(label,market)
   if (hint) return localPin({ place:hint.place,district:hint.kind === 'neighborhood' ? hint : undefined },work)
   const settlement=settlementFor(label,market)
-  if (settlement?.place) return localPin({place:settlement.place,settlement},work)
-  if (!settlement) return null
-  // An uncovered municipality has no supported map anchor. Start wide and
-  // require a gesture and either a verified reading or an explicit city.
-  const cities=sources.flatMap(([,code,,latitude,longitude])=>code===market ? [{latitude,longitude}] : [])
-  const view=fitPoints(cities,{width:320,height:320})
-  return view ? {place:null,settlement,pin:view.center,zoom:view.zoom,provided:false} : null
+  return settlement ? localPin({place:settlement.place,settlement},work) : null
 }
 
 /** A single town or neighbourhood result only moves the map. */

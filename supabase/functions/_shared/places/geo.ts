@@ -3,7 +3,7 @@ import { isLanguage, isMarketCode, type MarketCode } from '../region/markets.ts'
 import { sources } from './data.ts'
 import { GeoFault, locationIQ, resultLimit, type GeoInput, type GeoTransport } from './geo-provider.ts'
 import { searchKey } from './names.ts'
-import { resolveTerritory } from './territories.ts'
+import { resolveTerritory, territoryChoices } from './territories.ts'
 
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
@@ -101,7 +101,7 @@ function searchResults(raw: unknown,market: MarketCode,token: string) {
 
 /** These short components may be shown on a public job. Never infer them
  * from display_name, a search hint, a road, a postcode or a house number. */
-function locality(address: Row, token: string) {
+function locality(address: Row, token: string, market: MarketCode) {
   const pick = (keys: string[],except?: string) => {
     for (const field of keys) {
       const name = plainText(address[field],100)
@@ -113,9 +113,12 @@ function locality(address: Row, token: string) {
     }
     return null
   }
-  const city = pick(['hamlet','village','town','city'])
-    ?.replace(/^(?:(?:Gradska |Градска )?(?:Opština|Општина)|Grad|Град)\s+/iu,'')
-  if (!city) throw new GeoFault('GEO_UNRESOLVED')
+  const name = pick(['hamlet','village','town','city'])
+  if (!name) throw new GeoFault('GEO_UNRESOLVED')
+  const short = name.replace(/^(?:(?:Gradska |Градска )?(?:Opština|Општина)|Grad|Град)\s+/iu,'')
+  // Keep a prefix that is part of a settlement's name, after all privacy checks.
+  const city = market === 'RS' && short !== name && territoryChoices(name,market).some(t => t.kind === 'PLACE')
+    ? name : short
   return {city,area:pick(['neighbourhood','quarter','suburb'],city)}
 }
 
@@ -157,7 +160,7 @@ function matchingHouse(hits:Hit[],text:string,token:string,single:Hit|undefined)
         typeof a.house_number!=='string' || a.house_number.toLowerCase()!==number ||
         hit.entrance || ['entrance','door','unit','flat'].some(k=>a[k]!=null) ||
         (postcode && a.postcode!=null && postcode!==a.postcode)) return
-    if (city && searchKey(locality(a,token).city)!==city) return
+    if (city && searchKey(locality(a,token,'RS').city)!==city) return
     if (hits.length===1) return hit
     const id=resolveTerritory('RS',a)
     if (!id || (territory && id!==territory) || hits.some(other=>!closeEnough(hit,other))) return
@@ -231,7 +234,7 @@ async function verifyPoint(hit:ReturnType<typeof candidate>,pin:Position,market:
   if (!hit) throw new GeoFault('GEO_UNRESOLVED')
   const territoryId = resolveTerritory(market,hit.address)
   if (!territoryId) throw new GeoFault('GEO_UNRESOLVED')
-  const {city,area} = locality(hit.address,token)
+  const {city,area} = locality(hit.address,token,market)
   const placeId = placeMarkets.get(territoryId) === market ? territoryId : null
   // Never replace the submitted pin with the provider's nearby feature.
   // Only a structured street or landmark, not the full response or search text.

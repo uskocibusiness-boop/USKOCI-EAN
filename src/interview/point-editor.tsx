@@ -10,13 +10,12 @@ import { Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { associateCity, confirmPin, localPin, movedPin, pinTitle, startingPin,
   type PinChoice, type PlaceSearchMode } from './geo'
-import { GeoCredit, GeoSearch, useCenters, usePinLabel, useTownView, type Centers } from './geo-lookup'
+import { GeoCredit, GeoSearch, usePinLabel } from './geo-lookup'
 import { expiredProof } from './map-suggestions'
 import { stops, type Confirmed, type Draft } from './models'
 
 type EditorProps = {
   assist:boolean
-  centers?:Centers
   initialSearch?:PlaceSearchMode
   draft: Draft; index: number; previous: Confirmed | null; more?: boolean; initial?: PinChoice
   onClose: () => void; onSave: (pin: Confirmed) => void
@@ -33,7 +32,7 @@ export function PointEditor(props: EditorProps) {
   </Modal>
 }
 
-function StopEditor({ assist, draft, index, previous, initial, more, onClose, onSave, close, centers, initialSearch }: EditorProps & {
+function StopEditor({ assist, draft, index, previous, initial, more, onClose, onSave, close, initialSearch }: EditorProps & {
   close: { current: () => void }
 }) {
   const { t,language } = useLocale()
@@ -61,9 +60,6 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const [command,fly] = useState<MapCommand>()
   const [problem,notify] = useState<string>()
   const [ready,status] = useState<'loading'|'ready'|'error'>('loading')
-  const enabled=assist && !work && !draft.facts.mapRequest?.queries[index] && !draft.missing.includes('address')
-  const localCenters=useCenters(enabled && !centers,draft.id)
-  const centered=useTownView(choice,enabled && !editing && !moving && !locating ? centers ?? localCenters : undefined,setChoice,fly)
   const positioned=!!choice && (choice.provided || (work && !!choice.place && !choice.settlement && ready==='ready'))
   const select = (next: PinChoice) => {
     lookup.stop()
@@ -186,7 +182,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
               </Touch>}
               {ready === 'error' && <LinkButton label={t('Izaberite mesto')} onPress={()=>edit('find')} />}
               {lookup.problem && <LinkButton label={t('Pokušajte ponovo')} onPress={()=>lookup.resolve(shown)} />}
-              {(!!shown.privateLabel || lookup.used || centered) && <GeoCredit compact/>}
+              {(!!shown.privateLabel || !!shown.receipt || lookup.used) && <GeoCredit compact/>}
             </View>
           </ScrollView>
         </View>}

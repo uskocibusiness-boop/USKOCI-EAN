@@ -10,12 +10,12 @@ const area = {
   sl:'območje',mk:'подрачје',sq:'territori',en:'administrative area',
 } as const
 
-/** Labels are server-owned. No national settlement directory is bundled
- * with the app just to display the user's selected territories. */
+/** Municipal map anchors also have a plain place name. Keep the territory
+ * qualifier so the work profile can distinguish a town from its whole area. */
 export function territoryName(item: Pick<WorkTerritory,'id'|'name'>, language: Language) {
   const code = item.id.startsWith('country:') && item.id.slice(8)
   if (isMarketCode(code)) return marketName(code,language)
-  const place = placeById(item.id)
+  const place = item.id.startsWith('gn:') ? placeById(item.id) : null
   if (place) return placeName(place,language)
   const label = item.name.replace(/\(područje\)$/u,'(' + area[language] + ')')
   return language === 'sr-Cyrl' ? cyrillic(label) : label

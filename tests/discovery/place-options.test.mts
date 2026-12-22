@@ -13,7 +13,9 @@ test('the first letter offers local cities and does not flood a prefix with unre
     assert.ok(items.length<=8)
     assert.ok(items.every(item=>item.market==='RS'))
   }
-  assert.deepEqual(options('beo').items.map(item=>item.name),['Beograd','Novi Beograd'])
+  assert.deepEqual(options('beo').items.map(item=>item.name),['Beograd','Beočin','Novi Beograd'])
+  assert.deepEqual(options('беог').items.map(item=>item.name),['Beograd','Novi Beograd'])
+  assert.equal(options('Беоч').submit?.name,'Beočin')
   assert.equal(options('Zem BG').items[0]?.name,'Zemun')
   assert.equal(options('Врач').items[0]?.name,'Vračar')
   assert.equal(options('  Novi S  ').items[0]?.name,'Novi Sad')
