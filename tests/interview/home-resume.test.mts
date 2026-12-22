@@ -122,3 +122,23 @@ test('a turn leaves unrelated data alone, publication keeps the role-specific re
     cache.clear()
   }
 })
+
+test('a hidden work read cannot restore a superseded profile and draft after their invalidation',async t=>{
+  const {cache,observe}=setup(t)
+  const keys=['work.profile','work.person','drafts.list','messages.list']
+  const pages=keys.map(k=>observe([k,{}]))
+  for (const page of pages) page.focus(false)
+  invalidateInterview(cache,'WORKER',true)
+  for (const [i,page] of pages.entries()) {
+    assert.equal(page.reads[0].signal.aborted,i<3)
+    page.reads[0].finish(1)
+  }
+  await settle()
+  for (const [i,page] of pages.entries()) {
+    page.focus(true)
+    assert.equal(page.reads.length,i<3 ? 2 : 1)
+    page.reads[1]?.finish(2)
+  }
+  await settle()
+  assert.deepEqual(keys.map(k=>cache.getQueryData([k,{}])),[2,2,2,1])
+})

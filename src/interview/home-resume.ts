@@ -4,6 +4,12 @@ import type { Role } from './models.ts'
 /** A home read started before a saved turn can otherwise clear the
  * invalidation when it finishes. Keep the visible screen's request alive. */
 export function invalidateInterview(cache:QueryClient,role:Role,all=false) {
+  // A background profile read started before the change must not restore
+  // the superseded draft when the worker returns to that screen.
+  if (role==='WORKER' && all) void cache.cancelQueries({
+    type:'inactive',fetchStatus:'fetching',
+    predicate:q=>['work.profile','work.person','drafts.list'].includes(String(q.queryKey[0])),
+  },{revert:true})
   const home=cache.getQueryCache().find({queryKey:['home.feed',{}]})
   if (home?.state.fetchStatus==='fetching' && !home.isActive()) void home.cancel({revert:true})
   const pending=home?.state.fetchStatus==='fetching' && home.isActive() ? home.promise : undefined

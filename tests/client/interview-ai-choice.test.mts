@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import React, { act, createElement as h } from 'react'
 import ts from 'typescript'
+import * as models from '../../src/interview/models.ts'
 import * as choiceState from '../../src/privacy/ai-state.ts'
 
 const require=createRequire(import.meta.url)
@@ -74,7 +75,7 @@ test('interview consent gates an actual send or replay, never status, history or
     '@/jobs/problem':{issue:noop},'@/dictation':{Dictation:(p:Control)=>h(Button,{...p,testID:'voice'})},
     './ai-state.ts':choiceState,'./session':{useDraftSession:()=>session},'./submit':{fault:noop},
     './point-flow':{inlinePointTurn:noop,visibleAfterMap:noop,shouldPresentPoint:noop},
-    './draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
+    './models':models,'./draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,useDraftPhotos:()=>({
       pendingChatIds:session.chatMediaIds??[],reportChatError:noop})},
     './map-choice':{useMapChoice:()=>({state:choice,select:async(enabled:boolean)=>{

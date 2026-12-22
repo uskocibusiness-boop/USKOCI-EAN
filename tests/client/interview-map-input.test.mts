@@ -46,6 +46,7 @@ test('inline maps preserve pending input and only offer a saved route for review
   const journal=createEntries({getItem:k=>Promise.resolve(vault.get(k)??null),
     setItem:(k,value)=>{vault.set(k,value);return Promise.resolve()},
     removeItem:k=>{vault.delete(k);return Promise.resolve()}})
+  const destinations:string[]=[]
   const writes:unknown[][]=[]
   const session={
     text:'',chatMediaIds:[] as string[],busy:false,progress:'idle',loadFailed:false,issue:undefined as {code:string}|undefined,
@@ -60,11 +61,11 @@ test('inline maps preserve pending input and only offer a saved route for review
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:Screen,ScrollView:Screen,TextInput:Control,Keyboard:{dismiss:noop},
       StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>({width:360,height:720})},
-    'expo-router':{useIsFocused:()=>true,useFocusEffect:noop},
+    'expo-router':{useIsFocused:()=>true,useFocusEffect:noop,router:{dismissTo:(url:string)=>destinations.push(url)}},
     'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,FadeInDown:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
     '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
-    '@/ui/page':{Screen,Sheet:Screen,Header:noop,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,
+    '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,
       LinkButton:Control,Touch:Control,Row:Control,T:Control,
       Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:noop},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
@@ -76,6 +77,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     './draft-summary':summaryModule,'./models':models,'./recovery':{interruptedEdit:noop},
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
+    '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
     '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop},
     '@/jobs/card':{PriceLine:noop},'@/jobs/format':require('../../src/jobs/format.ts'),
     '@/jobs/stops':require('../../src/jobs/stops.ts'),'@/places':require('../../src/places/index.ts'),
@@ -178,6 +180,29 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(find('stop-0').trailing?.type,noop)
       assert.equal(find('accept-draft').label,'Objavi zadatak')
       assert.deepEqual(writes.map(w=>w[0]),Array(4).fill('drafts.points'))
+    })
+    await t.test('a new profile supersedes the open review, but leaves the older conversation readable',async()=>{
+      const draft:Draft={id:'old-offer',market:'RS',role:'WORKER',stage:'READY',version:3,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:2,resultId:null,missing:[],
+        facts:{services:[{id:'drawing',label:'Ilustracija',modes:['REMOTE'],capacity:'PRIVATE'}]},
+        turns:[{requestId:'offer',state:'DONE',text:'Crtam',reply:'Spremno.',at:''}]}
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'WORKER',key:'offer'})))
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      writes.length=0
+      await show()
+      await press('review-draft')
+      assert.equal(find('accept-draft').label,'Sačuvajte i aktivirajte profil')
+      Object.assign(session,{draft:{...draft,profileChanged:true},text:'Moja dopuna'})
+      await show()
+      for (const id of ['accept-draft','review-draft','interview-input','interview-send','edit-draft'])
+        assert.ok(!widgets.has(id),id)
+      assert.ok(widgets.has('answer-options-offer') && widgets.has('draft-menu'))
+      assert.equal(find('previous-profile-input').selectable,true)
+      assert.equal(find('previous-profile-input').children,session.text)
+      assert.equal(find('open-current-profile').label,'Otvorite radni profil')
+      await press('open-current-profile')
+      assert.deepEqual(destinations,['/radni-profil'])
+      assert.deepEqual(writes,[])
     })
   } finally {
     await actOn(()=>root.unmount())

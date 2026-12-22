@@ -1127,3 +1127,75 @@ test('revocation between the verified response and journal settlement clears the
     current.close()
   }
 })
+
+test('a changed worker profile preserves the draft but cannot be reactivated from an older conversation',async()=>{
+  for (const mode of ['rejected','after-read','no-receipt','history'] as const) {
+    const app=fixture()
+    const draft=app.record(previous)
+    draft.stage='READY'
+    draft.baseProfileVersion=2
+    let changed=mode==='history'
+    app.io.get=async id=>{
+      app.reads.push(id)
+      return {...draft,...(changed && {profileChanged:true})}
+    }
+    const page=await app.open('WORKER',draft.id)
+    if (!changed) {
+      page.write('Važna izmena')
+      app.io.commit=async op=>{
+        app.commits.push(op)
+        changed=true
+        if (mode==='no-receipt') throw fail('NETWORK',true)
+        throw fail(mode==='rejected'?'PROFILE_CHANGED':'STALE')
+      }
+      await page.mutate('work.accept',{profileVersion:2,confirmCapacity:true})
+      if (mode==='no-receipt') {
+        assert.equal(page.snapshot().pending?.kind,'change')
+        await page.retry()
+      }
+      assert.equal(page.snapshot().text,'Važna izmena')
+      assert.deepEqual(page.snapshot().issue,fail('PROFILE_CHANGED'))
+    }
+    assert.equal(page.snapshot().pending,undefined)
+    assert.equal(page.snapshot().draft?.profileChanged,true)
+    assert.deepEqual(app.changed,[true])
+    page.dismiss()
+    assert.equal(page.send('Nova poruka'),undefined)
+    assert.equal(page.mutate('work.accept'),undefined)
+    assert.equal(page.mutate('drafts.points'),undefined)
+    assert.equal(app.commits.length,mode==='history'?0:1)
+    assert.equal(app.sent.length,0)
+    await page.refocus()
+    assert.equal(page.snapshot().draft?.profileChanged,true)
+    assert.deepEqual(app.changed,[true])
+    app.io.commit=async op=>{app.commits.push(op);return {id:op.draftId}}
+    await page.mutate('drafts.remove')
+    assert.equal(page.snapshot().removed,true)
+    page.close()
+  }
+})
+
+test('a previous work conversation can still check an unresolved receipt without sending the edit again',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  let changed=false
+  app.io.get=async()=>({...draft,...(changed && {profileChanged:true})})
+  app.io.status=async id=>{app.statuses.push(id);return {state:'UNKNOWN'}}
+  const page=await app.open('WORKER',draft.id)
+  await page.send('Radim i prevode')
+  assert.equal(page.snapshot().unreceived,true)
+  changed=true
+  await page.refocus()
+  const shown=page.snapshot()
+  assert.equal(shown.draft?.profileChanged,true)
+  assert.equal(shown.pending?.kind,'interview')
+  assert.equal(shown.unreceived,false)
+  assert.equal(shown.issue && (shown.issue as {code:string}).code,'INTERVIEW_UNKNOWN')
+  await page.retry()
+  await page.retry({...page.snapshot(),unreceived:true})
+  assert.equal(app.sent.length,1)
+  assert.equal(app.statuses.length,4)
+  assert.ok(app.statuses.every(id=>id===app.sent[0].requestId))
+  assert.equal((await page.book.load(draft.id))?.operation?.kind,'interview')
+  page.close()
+})

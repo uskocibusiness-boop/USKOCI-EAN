@@ -27,6 +27,7 @@ export type DraftSummary = {
 export type Draft = DraftSummary & {
   facts: InterviewFacts
   baseProfileVersion: number | null
+  profileChanged?: boolean
   missing: string[]
   points: Confirmed[]
   pointHints: (Confirmed | null)[]
@@ -48,6 +49,11 @@ export type PendingTurn = {
   focus?: InterviewFocus
 }
 export type Outcome = { id?: string; state: TurnState | 'UNKNOWN'; draft?: Draft; code?: string }
+
+/** A previous work conversation is still readable but may no longer update the profile. */
+export function outdatedProfile(d?:Draft) {
+  return d?.role==='WORKER' && d.stage!=='PUBLISHED' && d.profileChanged===true
+}
 
 export function shouldPick(d: Draft) {
   if (d.role === 'WORKER' && d.facts.territoryIds?.length) return false

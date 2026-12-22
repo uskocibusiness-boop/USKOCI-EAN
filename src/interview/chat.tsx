@@ -20,7 +20,7 @@ import { MapChoiceButtons, MapNotice, useMapChoice } from './map-choice'
 import { InlinePoint } from './inline-point'
 import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
-import type { Confirmed, Draft, InterviewFocus, Role } from './models'
+import { outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
 import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
 import { interruptedEdit } from './recovery'
@@ -101,6 +101,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const session = useDraftSession(role,draftId,ai.canSend,mapChoice.canSearch)
   const { draft:d, progress, pending } = session
   const work = role === 'WORKER'
+  const previousProfile = outdatedProfile(d) && !session.loadFailed &&
+    (!pending || (pending.kind==='interview' && !!session.issue && progress==='idle'))
   const {text,write,focus,correct} = session
   const [view,review] = useState(false)
   const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
@@ -135,7 +137,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const error = code==='MODEL_TIMEOUT' ? t('Odgovor nije stigao. Možete ponovo poslati poruku.') :
     code==='INTERVIEW_POINT_STORAGE' ? t('Mesto nije sačuvano. Potvrdite ga ponovo.') :
     staleInput ? t('Nacrt je izmenjen. Kopirajte poruku pre osvežavanja.') :
-    code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') : issue(session.issue,t,language,pending?.kind)
+    code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') :
+    issue(session.issue ?? (previousProfile ? {code:'PROFILE_CHANGED'} : undefined),t,language,pending?.kind)
   const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
@@ -298,7 +301,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (viewing && d)
     return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
-  const interrupted = !focus && !hasInput ? interruptedEdit(d) : undefined
+  const interrupted = !previousProfile && !focus && !hasInput ? interruptedEdit(d) : undefined
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
   const afterMap=visibleAfterMap(d,locationEditing,pending)
@@ -306,7 +309,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     !work && intent==='OFFER' ? {to:'/radni-profil',label:t('Otvorite radni profil')} as const :
     work && intent==='REQUEST' ? {to:'/nova',label:t('Objavi zadatak')} as const : undefined
   const hint = d?.stage==='READY' ? t('Unesite izmenu') : work ? t('Opišite čime se bavite') : t('Opišite zadatak')
-  const initial = !d?.turns.length && !sending && !saving && progress!=='sending' && d?.stage !== 'READY'
+  const initial = !previousProfile && !d?.turns.length && !sending && !saving && progress!=='sending' && d?.stage !== 'READY'
   return <Screen keyboard testID="interview" scroll={false}
     header={<Header title="" back={back} end={<View style={s.actions}>
       <IconButton icon={ClockCounterClockwiseIcon} plain label={t('AI razgovori')} disabled={locked}
@@ -322,9 +325,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         disabled={(sending && session.unreceived && !ai.ready) || (retryMap && (mapChoice.state==='loading' || !!mapChoice.saving))}
         onPress={() => retry()} />}
       {checking && session.checkAgain && <LinkButton label={t('Proverite ishod')} onPress={()=>void session.checkAgain?.()}/>}
-      {checking && sending && session.startNew && <AnotherConversation key={pending.packet.requestId}
+      {checking && sending && !previousProfile && session.startNew && <AnotherConversation key={pending.packet.requestId}
         pending={pending} start={session.startNew}/>}
       {failedLoad ? <Button variant="secondary" label={staleInput ? t('Osvežite prikaz') : t('Pokušajte ponovo')} onPress={() => retry()}/> :
+        previousProfile ? <Button testID="open-current-profile" label={t('Otvorite radni profil')}
+          disabled={progress!=='idle'} onPress={() => router.dismissTo('/radni-profil')} /> :
         completed && d.resultId ? <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')}
           onPress={() => router.push(work ? '/radni-profil' : '/zadatak/'+d.resultId)} /> :
         !completed && !(checking && sending) && <>
@@ -393,7 +398,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
             </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Bez odgovora')}</T>}
-            {d && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
+            {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
               active={!view && !menu && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
@@ -402,7 +407,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <AssistantFace work={work} size={34}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>
             </View>}
-            {!!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&
+            {!previousProfile && !!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&
               <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}
                 onPress={()=>router.push(redirect.to)}/>}
             {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
@@ -416,6 +421,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           <UserTurn text={pending.packet.text} chatMediaIds={pending.packet.chatMediaIds}/>}
         {sending && !checking && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
           <PendingAnswer key={pending.packet.requestId} work={work} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
+        {previousProfile && !!text.trim() && <View style={s.user}>
+          <T tone="small" muted>{t('Nacrt')}</T>
+          <T selectable testID="previous-profile-input">{text}</T>
+        </View>}
         {d?.stage==='REVIEW' && <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
         {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
           draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}

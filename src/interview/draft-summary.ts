@@ -4,7 +4,7 @@ import { countText } from '../i18n/quantities.ts'
 import { amountText, minutesLabel, priceUnit, routeCaption, scheduleLabel } from '../jobs/format.ts'
 import { territoryName } from '../places/territories.ts'
 import { markets, type Language } from '../region/index.ts'
-import { activeTurn, stops, type Draft } from './models.ts'
+import { activeTurn, outdatedProfile, stops, type Draft } from './models.ts'
 import { pointName, usablePin } from './point-flow.ts'
 
 // Matches the publish check. A flexible start may be in the past. Only
@@ -18,7 +18,7 @@ export function publishCutoff(d:Draft):number|undefined {
 // READY is the server's decision. Hints, map search results and local picks
 // are not saved points. A named work territory has no centre to confirm.
 export function reviewStep(d?:Draft):'points'|'ready'|undefined {
-  if (!d || d.stage!=='READY' || d.missing.length || activeTurn(d)) return
+  if (!d || d.stage!=='READY' || d.missing.length || activeTurn(d) || outdatedProfile(d)) return
   const a=d.facts
   if (!a.services.length || a.services.some(s=>!s.modes.length)) return
   const onSite=a.services.some(s=>s.modes.includes('ON_SITE'))

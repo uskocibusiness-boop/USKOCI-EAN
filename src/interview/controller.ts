@@ -1,7 +1,7 @@
 import type { createEntries, Fields, Input, Journal, Mutation } from './entries.ts'
 import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
-import { activeTurn, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
+import { activeTurn, outdatedProfile, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute } from './point-flow.ts'
 import { editableFields, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, withoutSearch, type Transport } from './submit.ts'
@@ -91,7 +91,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
   }
   function edit(fields:Partial<Fields>) {
-    if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed) return false
+    if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed || outdatedProfile(state.draft)) return false
     set(fields)
     dirty = true
     clearTimeout(timer)
@@ -111,6 +111,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   function saved(value:Draft) {
     if (!book.valid(id) || value?.id !== id || value.role !== role || !Array.isArray(value.turns)) throw io.failure('INTERVIEW_DRAFT')
     if (state.draft && value.version < state.draft.version) throw io.failure('INTERVIEW_DRAFT')
+    // A missed realtime event must not offer this draft again on the profile or home page.
+    if (outdatedProfile(value) && !outdatedProfile(state.draft)) io.invalidate(true)
     set({draft:value,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined})
     return value
   }
@@ -144,7 +146,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
     const packet = op.packet
     const result = await turnReceipt(io,userId,packet,active,mode,op.watchOnly,()=>set({progress:'checking'}))
     if (result.state==='UNKNOWN') {
-      set({unreceived:!op.watchOnly,issue:io.failure('INTERVIEW_UNKNOWN',true)})
+      // A prior profile may still receive a late receipt. Keep the journal
+      // readable without offering another generation for that revision.
+      set({unreceived:!op.watchOnly && !outdatedProfile(state.draft),issue:io.failure('INTERVIEW_UNKNOWN',true)})
       return
     }
     if (result.state==='STARTED' || result.state==='SENT') {
@@ -238,6 +242,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
       const version=op.body.version
       if (typeof version!=='number' || current.version<version || rejected?.code==='ALREADY_PUBLISHED')
         throw io.failure('INTERVIEW_DRAFT')
+      // A receipt check wins over any local assumption. The database cannot
+      // accept this version again once it belongs to an older profile.
+      if (op.op==='work.accept' && outdatedProfile(current)) rejected=io.failure('PROFILE_CHANGED')
       if (!rejected && current.stage==='READY' && current.version===version) {
         set({unreceived:true})
         return
@@ -277,6 +284,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
           if (!published) return
           result={id:published}
         } else {
+          if (op.op==='work.accept' && error.code==='PROFILE_CHANGED' && state.draft)
+            saved({...state.draft,profileChanged:true})
           if (await settle(op,input())) set({issue:error})
           if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await reread(true).catch(()=>{})
           return
@@ -459,7 +468,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     const chatMediaIds=state.chatMediaIds ?? []
     const withPhotos = role==='NEED' && chatMediaIds.length>0
     if (!active() || running || state.pending || state.loadFailed || state.published || state.progress!=='idle' ||
-        (!text.trim() && !withPhotos)) return
+        outdatedProfile(state.draft) || (!text.trim() && !withPhotos)) return
     const op:Journal = {kind:'interview',packet:{
       draftId:id,role,requestId:io.uuid(),text:text.trim(),version:state.draft?.version ?? 0,focus,
       ...(withPhotos ? {chatMediaIds:[...chatMediaIds]} : {}),
@@ -470,7 +479,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval) {
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
-        (publishes(op) && state.published)) return
+        (publishes(op) && state.published) || (outdatedProfile(state.draft) && op!=='drafts.remove')) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
       if (role!=='NEED' || op!=='drafts.points') await flush()
@@ -484,7 +493,11 @@ export function createDraftController(userId:string, role:Role, existing:string|
   // event must never upgrade a stale "check" tap into a paid resubmission.
   const retry = (shown:Pick<State,'pending'|'unreceived'>=state,allowMap=false,approval?:ServiceApproval) => run(async ()=>{
     if (shown.pending!==state.pending) return
-    if (state.pending) return execute(state.pending,shown.unreceived && state.unreceived ? 'replay' : 'check',allowMap,approval)
+    if (state.pending) {
+      const replay=shown.unreceived && state.unreceived &&
+        (state.pending.kind!=='interview' || !outdatedProfile(state.draft))
+      return execute(state.pending,replay ? 'replay' : 'check',allowMap,approval)
+    }
     await load()
   })
   const startNew = (shown:Pick<State,'pending'>=state) => run(async ()=>{
