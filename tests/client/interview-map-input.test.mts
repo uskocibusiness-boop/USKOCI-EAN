@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
+import {interruptedEdit} from '../../src/interview/recovery.ts'
 import * as geo from '../../src/interview/geo.ts'
 import * as points from '../../src/interview/point-flow.ts'
 import * as suggestions from '../../src/interview/map-suggestions.ts'
@@ -54,6 +55,11 @@ test('inline maps preserve pending input and only offer a saved route for review
       facts:{services:[{id:'test',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad']},
       turns:[{requestId:'turn',state:'DONE',text:'Novi Sad',reply:'Odredite mesta.'}]},
     send:()=>{throw Error('unexpected send')},mutate:(...args:unknown[])=>writes.push(args),
+    write:(next:string|((previous:string)=>string))=>{
+      session.text=typeof next==='function'?next(session.text):next
+      return true
+    },
+    correct:noop,
     dismiss:()=>{session.issue=undefined},
   }
   const anim={duration:()=>anim,easing:()=>anim}
@@ -74,7 +80,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
     './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop},
     './geo-lookup':{useCenters:noop,useTownView:noop,usePinLabel:()=>({resolve:noop,stop:noop})},
-    './draft-summary':summaryModule,'./models':models,'./recovery':{interruptedEdit:noop},
+    './draft-summary':summaryModule,'./models':models,'./recovery':{interruptedEdit},
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
@@ -203,6 +209,40 @@ test('inline maps preserve pending input and only offer a saved route for review
       await press('open-current-profile')
       assert.deepEqual(destinations,['/radni-profil'])
       assert.deepEqual(writes,[])
+    })
+    await t.test('recovering a failed text only fills an empty composer and never resends',async()=>{
+      for (const role of ['NEED','WORKER'] as const) {
+        const failed={requestId:'unanswered',state:'FAILED' as const,text:'Samo posle podne',reply:null,at:''}
+        const draft:Draft={id:'unanswered',market:'RS',role,stage:'EMPTY',version:0,
+          points:[],pointHints:[],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,missing:[],
+          facts:{services:[]},turns:[failed]}
+        const show=()=>actOn(()=>root.render(h(Interview,{role,key:'recover-'+role})))
+        Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[],focus:undefined})
+        writes.length=0
+        await show()
+        assert.equal(find('recover-edit').label,'Vratite tekst')
+        await press('recover-edit')
+        await show()
+        assert.equal(find('interview-input').value,failed.text)
+        assert.ok(!widgets.has('recover-edit'))
+        session.text='Drugi tekst'
+        await show()
+        assert.ok(!widgets.has('recover-edit'))
+        if (role==='NEED') {
+          Object.assign(session,{text:'',chatMediaIds:['private-photo']})
+          await show()
+          assert.ok(!widgets.has('recover-edit'))
+        }
+        Object.assign(session,{text:'',chatMediaIds:[],draft:{...draft,turns:[{...failed,text:''}]}})
+        await show()
+        assert.ok(!widgets.has('recover-edit'))
+        Object.assign(session,{draft:{...draft,stage:'ASK',turns:[{...failed,version:0,focus:{field:'places',placeIndex:0}}]}})
+        await show()
+        assert.equal(find('recover-edit').label,'Nastavite izmenu')
+        await press('recover-edit')
+        assert.equal(session.text,failed.text)
+        assert.deepEqual(writes,[])
+      }
     })
   } finally {
     await actOn(()=>root.unmount())

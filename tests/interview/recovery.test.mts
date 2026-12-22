@@ -74,6 +74,9 @@ test('legacy history works without a recorded focus and never guesses one', () =
     draftId:packet.draftId,requestId:packet.requestId,role:packet.role,text:packet.text,version:4,
   })
   const failed = {...legacy,turns:[{...completed,state:'FAILED' as const,reply:null}]}
-  assert.equal(interruptedEdit(failed),undefined)
+  assert.deepEqual(interruptedEdit(failed),{requestId:completed.requestId,text:completed.text,focus:undefined})
+  for (const turn of [{...failed.turns[0]!,text:'  '},{...failed.turns[0]!,version:3},
+    {...failed.turns[0]!,focus:packet.focus}]) assert.equal(interruptedEdit({...failed,turns:[turn]}),undefined)
+  for (const stage of ['REVIEW','BLOCK','PUBLISHED'] as const) assert.equal(interruptedEdit({...failed,stage}),undefined)
   assert.deepEqual(retryFields(packet,failed),{text:packet.text,focus:packet.focus})
 })

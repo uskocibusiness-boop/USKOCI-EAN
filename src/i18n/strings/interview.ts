@@ -685,6 +685,15 @@ export const interview = {
     sq: 'Vazhdoni bisedën',
     en: 'Continue chat',
   },
+  'Vratite tekst': {
+    'sr-Cyrl': 'Вратите текст',
+    bs: 'Vratite tekst',
+    hr: 'Vratite tekst',
+    sl: 'Povrnite besedilo',
+    mk: 'Вратете го текстот',
+    sq: 'Rikthe tekstin',
+    en: 'Restore text',
+  },
   'Nastavite izmenu': {
     'sr-Cyrl': 'Наставите измену',
     bs: 'Nastavite izmjenu',

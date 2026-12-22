@@ -19,12 +19,14 @@ export function retryFields(packet: PendingTurn, draft?: Draft) {
   return editableFields(packet)
 }
 
-/** A field index is relative to the original revision. A stale target must
- * not point at a different service or place after a later edit. */
+/** A tap can copy the last failed message into the editor, never send it.
+ * Text-only history does not carry a revision. A field index always needs
+ * the original revision so it can't point to another place or service. */
 export function interruptedEdit(draft?: Draft) {
   const turn = draft?.turns.at(-1)
-  if (!draft || draft.stage === 'PUBLISHED' || turn?.state !== 'FAILED' || !turn.focus
-    || turn.version !== draft.version) return
+  if (!draft || !['EMPTY','ASK','READY'].includes(draft.stage) || draft.profileChanged ||
+    turn?.state !== 'FAILED' || !turn.text.trim()) return
+  if ((turn.focus || turn.version != null) && turn.version !== draft.version) return
   return { requestId:turn.requestId, text:turn.text, focus:turn.focus }
 }
 

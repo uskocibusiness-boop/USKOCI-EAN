@@ -160,6 +160,17 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (result.state==='REJECTED') {
       issue = result.error
       const stale = ['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(result.error.code)
+      if (stale && packet.version>0) {
+        // This message was rejected. Persist it as unsent before fetching
+        // the revision, so losing the read cannot leave an unknown receipt.
+        const draftInput={...editableFields(packet),version:packet.version,fromServer:true}
+        if (!await settle(op,draftInput) || !active()) return
+        await reconcile()
+        if (active() && !state.pending && !state.published && !state.loadFailed) {
+          set({issue:outdatedProfile(state.draft) ? io.failure('PROFILE_CHANGED') : result.error})
+        }
+        return
+      }
       const current = stale ? await refresh().catch(()=>undefined) : state.draft
       fields = stale ? retryFields(packet,current) :
         {text:packet.text,focus:packet.focus,chatMediaIds:packet.chatMediaIds}
@@ -177,7 +188,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
           }
           return
         }
-        issue = io.failure(failedCode(result.code))
+        issue = io.failure(outdatedProfile(current) ? 'PROFILE_CHANGED' : failedCode(result.code))
         fields = !current && packet.version===0 && !op.watchOnly ?
           {text:packet.text,chatMediaIds:packet.chatMediaIds} : retryFields(packet,current)
       }

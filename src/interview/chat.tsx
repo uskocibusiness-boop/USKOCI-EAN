@@ -301,7 +301,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (viewing && d)
     return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
-  const interrupted = !previousProfile && !focus && !hasInput ? interruptedEdit(d) : undefined
+  const interrupted = !previousProfile && !focus && !hasInput && !text && !pending && !locationEditing
+    ? interruptedEdit(d) : undefined
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
   const afterMap=visibleAfterMap(d,locationEditing,pending)
@@ -397,7 +398,15 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
-            </Animated.View> : turn.state==='FAILED' && <T tone="detail" muted>{t('Bez odgovora')}</T>}
+            </Animated.View> : turn.state==='FAILED' && <View style={s.noReply}>
+              <T tone="detail" muted>{t('Bez odgovora')}</T>
+              {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
+                disabled={locked} label={interrupted.focus ? t('Nastavite izmenu') : t('Vratite tekst')}
+                onPress={() => {
+                  edit(interrupted.focus)
+                  write(current=>current || interrupted.text)
+                }}/>}
+            </View>}
             {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.afterMap?.turnId===turn.requestId || d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
@@ -410,11 +419,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             {!previousProfile && !!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&
               <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}
                 onPress={()=>router.push(redirect.to)}/>}
-            {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
-              disabled={locked} label={t('Nastavite izmenu')} onPress={() => {
-                edit(interrupted.focus)
-                write(interrupted.text)
-              }}/>}
           </View>
         })}
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
@@ -481,6 +485,7 @@ const s = StyleSheet.create({
     alignSelf:'flex-end',maxWidth:'88%' },
   replyMenu:{ marginTop:-9,marginRight:-11 },
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
+  noReply:{ flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:10 },
   actions:{ flexDirection:'row',alignItems:'center' },
   speaking:{ width:'100%',alignItems:'center',justifyContent:'center' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,

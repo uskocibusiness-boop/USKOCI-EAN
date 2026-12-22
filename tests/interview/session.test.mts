@@ -1199,3 +1199,146 @@ test('a previous work conversation can still check an unresolved receipt without
   assert.equal((await page.book.load(draft.id))?.operation?.kind,'interview')
   page.close()
 })
+
+test('a refused edit survives a lost refresh without becoming an unanswered message', async()=>{
+  for (const choice of ['changed','unavailable','fresh','process-exit'] as const) {
+    const app=fixture()
+    const draft=app.record(previous)
+    const page=await app.open('WORKER',draft.id)
+    const text='Radim i vikendom'
+    const focus={field:'capacity',serviceIndex:0} as const
+    app.io.send=async packet=>{app.sent.push(packet);throw fail('STALE')}
+    let interrupted=true
+    let duringRead:Awaited<ReturnType<typeof page.book.load>>
+    app.io.get=async id=>{
+      app.reads.push(id)
+      duringRead=await page.book.load(id)
+      if (choice==='unavailable') throw fail('UNAVAILABLE')
+      if (choice==='process-exit' && interrupted) page.close()
+      if (interrupted) throw fail('NETWORK',true)
+      return choice==='fresh' ? {...draft,version:draft.version+1} : {...draft,profileChanged:true}
+    }
+    await page.send(text,focus)
+    assert.equal(duringRead?.operation,undefined)
+    assert.equal(duringRead?.input?.text,text)
+    assert.equal(duringRead?.input?.version,draft.version)
+    interrupted=false
+    if (choice==='process-exit') {
+      const reopened=await app.open('WORKER',draft.id)
+      assert.equal(reopened.snapshot().text,text)
+      assert.equal(reopened.snapshot().pending,undefined)
+      assert.equal(reopened.snapshot().draft?.profileChanged,true)
+      assert.equal(reopened.send(text),undefined)
+      reopened.close()
+    } else {
+      assert.equal(page.snapshot().loadFailed,true)
+      assert.equal(page.snapshot().pending,undefined)
+      assert.equal(page.send(text),undefined)
+      if (choice==='unavailable') {
+        assert.equal(page.snapshot().draft,undefined)
+        assert.equal(page.snapshot().text,'')
+      } else {
+        await page.retry()
+        assert.equal(page.snapshot().text,text)
+        assert.equal(page.snapshot().loadFailed,false)
+        if (choice==='fresh') {
+          assert.equal(page.snapshot().focus,undefined)
+          assert.equal(page.write('Druga izmena'),true)
+        } else {
+          assert.equal(page.snapshot().draft?.profileChanged,true)
+          assert.equal(page.send(text),undefined)
+        }
+      }
+      page.close()
+    }
+    assert.equal(app.sent.length,1)
+    assert.equal(app.statuses.length,0)
+    assert.equal(app.reads.length,choice==='unavailable'?2:3)
+  }
+})
+
+test('a changed profile rejects a new edit once, keeps the text and opens current work',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  const page=await app.open('WORKER',draft.id)
+  app.io.send=async packet=>{app.sent.push(packet);throw fail('STALE')}
+  app.io.get=async id=>{app.reads.push(id);return {...draft,profileChanged:true}}
+  await page.send('Radim samo radnim danima')
+  assert.deepEqual(page.snapshot().issue,fail('PROFILE_CHANGED'))
+  assert.equal(page.snapshot().text,app.sent[0].text)
+  assert.equal(page.snapshot().draft?.profileChanged,true)
+  assert.equal(page.send('Novo'),undefined)
+  assert.equal(app.statuses.length,0)
+  assert.equal(app.sent.length,1)
+  assert.equal(app.reads.length,2)
+  page.close()
+})
+
+test('reloading an explicitly rejected task keeps a private photo only on the same draft revision',async()=>{
+  for (const later of [false,true]) {
+    const app=fixture()
+    const draft=app.record({...previous,role:'NEED'})
+    const page=await app.open('NEED',draft.id)
+    page.addChatPhotos(['private'])
+    app.io.send=async packet=>{app.sent.push(packet);throw fail('STALE')}
+    app.io.get=async()=>({...draft,version:draft.version+Number(later)})
+    await page.send('Detalj sa slike')
+    assert.equal(page.snapshot().text,'Detalj sa slike')
+    assert.deepEqual(page.snapshot().chatMediaIds,later?undefined:['private'])
+    assert.deepEqual(page.snapshot().issue,fail('STALE'))
+    assert.equal(app.sent.length,1)
+    assert.equal(app.statuses.length,0)
+    page.close()
+  }
+})
+
+test('a profile changed before dispatch offers its current version instead of retrying the old question',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  const page=await app.open('WORKER',draft.id)
+  app.io.send=async packet=>{
+    app.sent.push(packet)
+    return {id:draft.id,state:'FAILED',code:'INTERRUPTED',draft:{...app.record(packet,'FAILED'),profileChanged:true}}
+  }
+  await page.send('Dodajte ovu uslugu')
+  const state=page.snapshot()
+  assert.equal(state.draft?.profileChanged,true)
+  assert.equal(state.text,app.sent[0].text)
+  assert.deepEqual(state.issue,fail('PROFILE_CHANGED'))
+  assert.equal(state.pending,undefined)
+  assert.equal(page.send(state.text),undefined)
+  assert.equal(app.sent.length,1)
+  assert.equal(app.reads.length,1)
+  assert.equal(app.statuses.length,0)
+  page.close()
+})
+
+test('a definitive refusal keeps a competing turn read-only and respects simultaneous publication',async()=>{
+  for (const published of [false,true]) {
+    const app=fixture()
+    const draft=app.record(previous)
+    const page=await app.open('WORKER',draft.id)
+    app.io.send=async packet=>{
+      app.sent.push(packet)
+      throw fail(published?'ALREADY_PUBLISHED':'TURN_IN_PROGRESS')
+    }
+    app.io.get=async()=>published ? {...draft,stage:'PUBLISHED',resultId:'winner'} :
+      app.record({...previous,requestId:'other-device',text:'Dopuna drugde',version:1},'SENT')
+    await page.send('Neposlata dopuna')
+    const state=page.snapshot()
+    if (published) {
+      assert.equal(state.published,'winner')
+      assert.equal(state.text,'')
+      assert.equal((await page.book.load(draft.id))?.input,undefined)
+    } else {
+      const watch=state.pending
+      assert.equal(watch?.kind==='interview' && watch.watchOnly,true)
+      assert.equal(watch?.kind==='interview' && watch.packet.requestId,'other-device')
+      assert.equal((await page.book.load(draft.id))?.input?.text,'Neposlata dopuna')
+    }
+    assert.equal(page.send('Nova'),undefined)
+    assert.equal(app.sent.length,1)
+    assert.equal(app.statuses.length,0)
+    page.close()
+  }
+})
