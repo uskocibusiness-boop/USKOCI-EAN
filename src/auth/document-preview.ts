@@ -46,9 +46,9 @@ export function previewPair(value:unknown,language:PreviewLanguage='sr-Latn') {
   if (!result) return
   const display=(value as Record<string,unknown>).version
   const version=typeof display==='string' && /^\d{1,3}\.\d{1,3}$/.test(display) ? display : undefined
-  const label=language==='en'?'Trial draft':'Nacrt za probu'
-  return {...result, label:version?label+' · '+version:label,
-    notice:label+' · '+result.notice.slice('NACRT ZA PROBU · '.length)}
+  // Edition markers identify the test payload, never the reader-facing copy.
+  // Keep the exact edition in the consent digest and the TRIAL policy check.
+  return {...result, version, notice:result.notice.slice('NACRT ZA PROBU · '.length)}
 }
 
 // The trial policy always says trial.1. Compare the actual delivered pair,

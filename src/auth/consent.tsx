@@ -101,7 +101,7 @@ export function Document({ kind, market, onClose, history, loadingMarket, retryM
     footer={<Button label={t('Zatvorite')} variant="secondary" onPress={close} />}>
     {loadingMarket ? <Loading/> : !history && previewMarket(market) ? preview.isPending && !preview.isPaused ? <Loading/> :
       page && preview.data ? <>
-        <T tone="small" ink={color.amber}>{preview.data.label} · {languageNames[preview.data.language]}</T>
+        <T tone="small" muted>{[languageNames[preview.data.language],preview.data.version].filter(Boolean).join(' · ')}</T>
         <DocumentBody paragraphs={page.paragraphs}/>
       </> : <>
         <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>

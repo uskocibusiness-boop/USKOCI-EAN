@@ -51,6 +51,14 @@ test('the two app documents have a single edition and the requested language, se
   const parsed=previewPair(sr,'sr-Latn')
   assert.ok(parsed)
   assert.deepEqual(Object.keys(parsed.pages),['terms','privacy'])
+  for (const language of ['sr-Latn','en'] as const) {
+    const value=previewPair({...sr,language,version:'1.4'},language)
+    assert.equal(value?.edition,edition)
+    assert.equal(value?.version,'1.4')
+    assert.equal(value?.notice,notice.slice('NACRT ZA PROBU · '.length))
+    assert.ok(value && !('label' in value))
+    assert.equal(previewPair({...sr,language,preview:false},language),undefined)
+  }
   assert.equal(parsed.pages.privacy.paragraphs.at(-1)?.endsWith('office@poverenik.rs.'),true)
   assert.equal(previewLanguage('sr-Cyrl'),'sr-Latn')
   assert.equal(previewPair(sr,'en'),undefined)
