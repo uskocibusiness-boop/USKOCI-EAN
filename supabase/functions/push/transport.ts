@@ -1,4 +1,4 @@
-import { runWorker } from '../_shared/signal.ts'
+import { runWorker, type WorkerSwitch } from '../_shared/signal.ts'
 import { alertCopy, type AlertSummary, type Preview } from '../_shared/alert-copy.ts'
 import { bounded } from '../_shared/deadline.ts'
 
@@ -168,20 +168,21 @@ export async function transport(
   }
 }
 
-export type WorkerConfig = {
-  enabled: boolean
-  signals?: boolean
+export type WorkerConfig = WorkerSwitch & {
   base: string
   service: string
   expoAuth?: string
   access: string
-  secret: string
   network: typeof fetch
   budgetMs?: number
 }
 
 export async function worker(request: Request, config: WorkerConfig) {
-  return runWorker(request,config,'push',()=>sendDue(request,config))
+  if (config.enabled==='route' && (config.access!=='' || config.expoAuth!==undefined)) {
+    return new Response(null,{status:503})
+  }
+  return runWorker(request,config,'push',()=>sendDue(request,config.enabled==='route'
+    ? { ...config,enabled:true,expoAuth:'standard' } : config))
 }
 
 async function sendDue(request: Request, config: WorkerConfig) {

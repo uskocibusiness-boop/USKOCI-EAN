@@ -51,6 +51,9 @@ begin
   perform pg_temp.expect((select count(*)=7 from private.push_queue where state='READY')
      and (select count(*)=1 from pg_temp.offered where lane='push') and not private.rs_signal('push'),
     'one wake serves the whole batch of seven');
+  -- Make the first batch explicitly overdue. A fast host can reach the
+  -- service RPC inside the normal 30 ms grouping allowance.
+  update private.push_queue set due_at=clock_timestamp()-interval '1 second' where state='READY';
   select ticket into strict t from pg_temp.offered;
   data:=jsonb_build_object('ticket',t,'lane','push');
   perform set_config('request.jwt.claims','{"role":"authenticated"}',true);
@@ -62,7 +65,7 @@ begin
     and public.uskoci_maintenance('take_signal',data||'{"ticket":"bad"}')='false',
     'lane, scope and reference are fixed');
   ack:=public.uskoci_maintenance('take_signal',data);
-  perform pg_temp.expect(jsonb_typeof(ack->'receipt')='string' and ack->'receipt'<>to_jsonb(t) and ack->'delayMs'='0'
+  perform pg_temp.expect(jsonb_typeof(ack->'receipt')='string' and ack->'receipt'<>to_jsonb(t) and ack->'delayMs'='0' and not (ack ? 'activation')
      and public.uskoci_maintenance('take_signal',data)='false'
      and public.uskoci_maintenance('settle_signal',data||'{"ok":true}')='false','consumed once');
   data:=data||jsonb_build_object('ok',true,'ticket',ack->'receipt');
@@ -95,23 +98,36 @@ begin
     'disabled even after commit');
 
   update private.push_queue set due_at=clock_timestamp()+interval '2 seconds' where state='READY';
-  update private.rs_worker_routes set enabled=true,retry_at=now(),pending=null,receipt=null,settled_at=null where lane='push';
+  begin
+    update private.rs_worker_routes set activation='cleanup' where lane='push';
+    raise exception 'wrong activation accepted';
+  exception when check_violation then null;
+  end;
+  begin
+    update private.rs_worker_routes set activation='standard' where lane='maintenance';
+    raise exception 'wrong activation accepted';
+  exception when check_violation then null;
+  end;
+  update private.rs_worker_routes set enabled=true,retry_at=now(),pending=null,receipt=null,settled_at=null,
+    activation='standard' where lane='push';
   perform pg_temp.expect(private.rs_signal('push'),'two-second grouping window can wake early');
   select pending into t from private.rs_worker_routes where lane='push';
   ack:=gateway.maintenance('take_signal',jsonb_build_object('lane','push','ticket',t));
+  perform pg_temp.expect(ack->>'activation'='standard','explicit push authorization survives redemption');
   perform pg_temp.expect((ack->>'delayMs')::int between 50 and 2100,'send waits outside transaction for the grouping window');
   update private.push_queue set due_at=clock_timestamp()+interval '2 seconds' where state='READY';
   perform pg_temp.expect(gateway.maintenance('settle_signal',
     jsonb_build_object('lane','push','ticket',ack->'receipt','ok',true))='true','newer message handled');
   perform pg_temp.expect((select pending is not null and pending<>t from private.rs_worker_routes where lane='push'),
     'one follow-up for newer work');
-  update private.rs_worker_routes set enabled=true where lane='maintenance';
+  update private.rs_worker_routes set enabled=true,activation='cleanup' where lane='maintenance';
   insert into private.media(id,owner_id,kind,mime,state,expires_at,purge_after)
     values(gen_random_uuid(),a,'MESSAGE_PHOTO','image/jpeg','REMOVED',now(),now()-interval '1 minute');
   perform pg_temp.expect(private.rs_signal('maintenance') and not private.rs_signal('maintenance'),
     'a single independent cleanup for pending media');
   select pending into t from private.rs_worker_routes where lane='maintenance';
   ack:=gateway.maintenance('take_signal',jsonb_build_object('lane','maintenance','ticket',t));
+  perform pg_temp.expect(ack->>'activation'='cleanup','only authorized cleanup');
   perform pg_temp.expect(ack->'delayMs'='0' and gateway.maintenance('settle_signal',
     jsonb_build_object('lane','maintenance','ticket',ack->'receipt','ok',false))='true','cleanup reports failure separately');
   perform pg_temp.expect((select failed=1 and retry_at>clock_timestamp() from private.rs_worker_routes

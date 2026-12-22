@@ -18,12 +18,14 @@ begin
   perform pg_temp.expect((select media_after is not null and media_after<file_id from private.rs_worker_routes
     where lane='maintenance'),'position recorded');
   perform pg_temp.expect(private.rs_work_due('maintenance',clock_timestamp()),'late object wakes even without other work');
-  perform pg_temp.expect((select media_after is null from private.rs_worker_routes where lane='maintenance'),
-    'last page wraps back');
+  perform pg_temp.expect(private.rs_late_upload() and (select media_after is not null
+    from private.rs_worker_routes where lane='maintenance'),'failed signal can find the same file again');
   batch:=gateway.media_service('claim','{}');
   perform pg_temp.expect(exists(select from jsonb_array_elements(batch) x where x->>'path'=object_name)
     and (select purged_at is null and purge_token is not null from private.media where id=file_id),
     'usual claim handles the late file');
-  perform pg_temp.expect(not private.rs_late_upload() and not private.rs_late_upload(),
-    'an active lease never wakes twice');
+  perform pg_temp.expect(not private.rs_late_upload(),'an active lease never wakes twice');
+  perform pg_temp.expect((select media_after is null from private.rs_worker_routes where lane='maintenance'),
+    'last page wraps back once claimed');
+  perform pg_temp.expect(not private.rs_late_upload(),'first page remains idle');
 end $test$;

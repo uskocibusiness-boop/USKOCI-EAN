@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { worker as push } from '../../supabase/functions/push/transport.ts'
 import { worker as maintenance } from '../../supabase/functions/maintenance/worker.ts'
-import { runWorker } from '../../supabase/functions/_shared/signal.ts'
+import { runWorker, workerSwitch } from '../../supabase/functions/_shared/signal.ts'
 
 const base='https://test-worker.supabase.co'
 const ticket='b3225140-a91f-45c2-9445-a710dadf3fbf'
@@ -111,4 +111,58 @@ test('waiting for the grouping window is bounded and respects cancellation',asyn
   assert.equal((await stopped).status,503)
   assert.equal(ran,false)
   assert.deepEqual(pending.settlement,[false])
+})
+
+test('a database route requires no overrides and a private grant for exactly that lane',async()=>{
+  for (const lane of ['push','maintenance'] as const) {
+    for (const activation of [undefined,'standard','cleanup',true,'token',null]) {
+      const {config,history,settlement}=fake(lane,{receipt,delayMs:0,activation})
+      const routed={...config,...workerSwitch(lane,()=>undefined),expoAuth:undefined,purge:false}
+      const action=lane==='push'?push:maintenance
+      const expected=activation===(lane==='push'?'standard':'cleanup')
+      const result=await action(request(),routed)
+      assert.equal(result.status,expected?204:403)
+      assert.deepEqual(settlement,[expected])
+      assert.deepEqual(history,expected ? (lane==='push'
+        ? ['take_signal','send_batch','receipt_batch','settle_signal']
+        : ['take_signal','claim','auth_work','housekeeping','settle_signal'])
+        : ['take_signal','settle_signal'])
+      assert.equal((await action(request(),routed)).status,403)
+    }
+  }
+})
+
+test('a missing route cannot run a job, a configuration override closes the route',async()=>{
+  for (const lane of ['push','maintenance'] as const) {
+    const action=lane==='push'?push:maintenance
+    const {config,history}=fake(lane,false)
+    const routed={...config,...workerSwitch(lane,()=>undefined),expoAuth:undefined,purge:false}
+    const direct=new Request(base,{method:'POST',headers:{'x-uskoci-job':config.secret}})
+    assert.equal((await action(direct,routed)).status,403)
+    assert.equal((await action(request(),{...routed,signals:false})).status,403)
+    assert.equal((await action(request(),{...routed,secret:'unrelated'})).status,403)
+    assert.equal((await action(request(),routed)).status,403)
+    const prefix=lane==='push'?'USKOCI_PUSH_':'USKOCI_MAINTENANCE_'
+    for (const key of [prefix+'ENABLED',prefix+'SIGNALS',prefix+'JOB_TOKEN',...(
+      lane==='push'?['EXPO_ACCESS_TOKEN','USKOCI_PUSH_AUTH']:['USKOCI_CLEANUP_ENABLED'])]) {
+      for (const value of ['false','']) {
+        const next=workerSwitch(lane,k=>k===key?value:undefined)
+        assert.equal(next.enabled,false)
+        assert.equal((await action(request(),{...routed,...next})).status,404)
+      }
+    }
+    assert.deepEqual(history,['take_signal'])
+  }
+})
+
+test('explicit Edge settings cannot be combined with independent route grants',async()=>{
+  const {config,history,settlement}=fake('push',{receipt,delayMs:0,activation:'standard'})
+  const switched=workerSwitch('push',key=>['USKOCI_PUSH_ENABLED','USKOCI_PUSH_SIGNALS'].includes(key)?'true':undefined)
+  assert.deepEqual(switched,{enabled:true,signals:true,secret:''})
+  assert.equal((await push(request(),{...config,...switched})).status,403)
+  assert.deepEqual(settlement,[false])
+  const routed={...config,...workerSwitch('push',()=>undefined)}
+  assert.equal((await push(request(),{...routed,access:'not-allowed',expoAuth:undefined})).status,503)
+  assert.equal((await push(request(),routed)).status,503)
+  assert.deepEqual(history,['take_signal','settle_signal'])
 })

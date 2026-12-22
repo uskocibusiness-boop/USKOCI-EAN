@@ -3,10 +3,28 @@ import { authorized } from './job.ts'
 import { bounded } from './deadline.ts'
 
 type Lane = 'push' | 'maintenance'
-type Config = {
-  enabled: boolean
+export type WorkerSwitch = {
+  enabled: boolean | 'route'
   signals?: boolean
   secret: string
+}
+
+// Direct invocations always require explicit Edge configuration. When no
+// settings exist, only an operator-configured, single-use database grant
+// can start work. Even an empty override closes that route.
+export function workerSwitch(lane: Lane, read: (key:string)=>string | undefined): WorkerSwitch {
+  const prefix = lane==='push' ? 'USKOCI_PUSH_' : 'USKOCI_MAINTENANCE_'
+  const enabled = read(prefix+'ENABLED')
+  const signals = read(prefix+'SIGNALS')
+  const secret = read(prefix+'JOB_TOKEN')
+  const settings = lane==='push' ? [read('USKOCI_PUSH_AUTH'),read('EXPO_ACCESS_TOKEN')] : [read('USKOCI_CLEANUP_ENABLED')]
+  if ([enabled,signals,secret,...settings].every(x=>x===undefined)) {
+    return { enabled:'route', signals:true, secret:'' }
+  }
+  return { enabled:enabled==='true', signals:signals==='true', secret:secret??'' }
+}
+
+type Config = WorkerSwitch & {
   base: string
   service: string
   network: typeof fetch
@@ -33,7 +51,9 @@ export async function runWorker(
   request: Request, config: Config, lane: Lane, execute: (fromDatabase:boolean)=>Promise<Response>,
 ) {
   if (request.method!=='POST') return empty(405)
-  if (config.enabled!==true) return empty(404)
+  const routed = config.enabled==='route'
+  if (config.enabled!==true && !routed) return empty(404)
+  if (routed && (config.signals!==true || config.secret!=='')) return empty(403)
   const ticket=request.headers.get('x-uskoci-wake')
   if (config.signals===true) {
     if (!ticket || !ticketId.test(ticket) || request.headers.has('x-uskoci-job')) return empty(403)
@@ -57,6 +77,11 @@ export async function runWorker(
       || typeof delayMs!=='number' || !Number.isInteger(delayMs) || delayMs<0 || delayMs>2100) return empty(503)
     let ok=false
     try {
+      // Activation is returned only by the private service RPC. Never read it
+      // from the incoming request. Do not cross dispatch modes or lanes.
+      const activation='activation' in grant ? grant.activation : undefined
+      const expected=routed ? (lane==='push'?'standard':'cleanup') : undefined
+      if (activation!==expected) return empty(403)
       // A message may still be grouped or read. Let the existing SQL
       // reservation re-check it after the short grouping window.
       if (delayMs>0) await new Promise(resolve=>setTimeout(resolve,delayMs))
