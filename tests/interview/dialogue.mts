@@ -17,7 +17,9 @@ export function envelope(data: unknown, finishReason = 'STOP', metadata: unknown
 
 export function treeOf(body: GeminiRequest) {
   const prefix = body.systemInstruction.parts[0]!.text
-  return JSON.parse(prefix.slice(prefix.lastIndexOf('\n')+1)) as {
+  const rows = prefix.split('\n').filter(line=>line.startsWith('{') && line.includes('"rows":'))
+  assert.equal(rows.length,1,'expected one complete catalog')
+  return JSON.parse(rows[0]!) as {
     version:number,count:number,rows:[string,number|string|null,string][]
   }
 }

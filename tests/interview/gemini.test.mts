@@ -7,6 +7,19 @@ import {modelTransport} from '../../supabase/functions/_shared/interview/transpo
 import {base,contextOf,envelope,job,task,treeOf,usage} from './dialogue.mts'
 import {seedCatalog} from './seed.mts'
 
+test('the two interviews share a complete public catalog before their own rules',()=>{
+  const index=indexCatalog(seedCatalog)
+  const texts=(['NEED','WORKER'] as const).map(role=>
+    modelRequest({...base,role}).request.systemInstruction.parts[0]!.text)
+  const parts=texts.map(text=>text.split(index.tree))
+  for(const pair of parts) {
+    assert.equal(pair.length,2)
+    assert.ok(pair[0]?.trim() && pair[1]?.trim())
+  }
+  assert.equal(parts[0]![0],parts[1]![0])
+  assert.notEqual(parts[0]![1],parts[1]![1])
+})
+
 for (const role of ['NEED','WORKER'] as const) {
   test(role+' every request sends all nodes, relationships and modes, with an invariant public prefix', () => {
     const prefix = modelRequest({...base,role}).request.systemInstruction
