@@ -192,3 +192,30 @@ test('an unsafe public field reports only its category and never the generated t
     })
   }
 })
+
+test('a proposed profile correction stays in the conversation until accepted', async()=>{
+  const original='Radim u celoj Vojvodini. Donosim svoj alat.'
+  const suggestion='Donosim svoj alat.'
+  const reply='Da li Vam odgovara kraći opis? '+suggestion
+  const role='WORKER' as const
+  const prior=(await respond({...job,bio:original},{role})).facts
+  const first=await respond({status:'READY',services:[],places:['Novi Sad'],bio:null,reply},
+    {role,facts:prior,text:'Sada radim samo u Novom Sadu.'})
+  assert.equal(first.reply,reply)
+  assert.equal(first.facts.bio,original)
+  assert.deepEqual(first.facts.areas,['Novi Sad'])
+  assert.deepEqual(first.facts.services,prior.services)
+  const current={...base,role,facts:first.facts,text:'Može, upišite taj opis.',
+    history:[{role:'user' as const,text:'Sada radim samo u Novom Sadu.'},{role:'assistant' as const,text:reply}]}
+  const {request}=modelRequest(current)
+  const state=contextOf(request)
+  assert.equal(state.known.bio,original)
+  assert.deepEqual(state.known.places,['Novi Sad'])
+  assert.equal(request.contents.at(-2)?.parts[0]?.text,reply)
+  assert.equal(JSON.stringify(request.systemInstruction).includes(original),false)
+  const accepted=await respond({status:'READY',services:[],places:[],bio:suggestion},current)
+  assert.equal(accepted.facts.bio,suggestion)
+  assert.deepEqual(accepted.facts.territoryIds,first.facts.territoryIds)
+  const declined=await respond({status:'READY',services:[],places:[]},{...current,text:'Ne menjajte opis.'})
+  assert.deepEqual(declined.facts,first.facts)
+})
