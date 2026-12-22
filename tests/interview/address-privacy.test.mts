@@ -390,14 +390,12 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.ok(!JSON.stringify(current).includes(email))
     assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
     assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
-    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke već pre izbora/)
+    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke.*messagesBeforeSelection/)
     assert.doesNotMatch(hidden.currentTopic,/adresa/)
     const replyHint = (request:typeof current) => (request.generationConfig.responseJsonSchema as {
       properties:{ reply:{ description:string } }
     }).properties.reply.description
-    const sender=role==='NEED'?/iz primljene prijave/:/autor zadatka prvi piše/
-    assert.match(replyHint(normal),sender)
-    assert.match(replyHint(current),sender)
+    assert.deepEqual(contextOf(normal).messagesBeforeSelection,hidden.messagesBeforeSelection)
     assert.match(replyHint(current), /currentTopic.*READY.*Poruk/)
     assert.doesNotMatch(replyHint(normal), /currentTopic/)
     const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
@@ -433,12 +431,15 @@ test('a contact question without a number is preserved in both roles without inf
     assert.deepEqual(input.redacted,[])
     assert.ok(!('currentTopic' in input))
     const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string}}}
-    const rule = role==='NEED' ? /samo Vi kao autor prvi pišete iz primljene prijave/ : /samo autor zadatka prvi piše iz Vaše prijave/
-    assert.match(request.systemInstruction.parts[0]!.text,/Poruke su dostupne već od prijave, bez čekanja izbora/)
-    assert.match(schema.properties.reply.description,/Poruke rade već od prijave/)
-    assert.match(schema.properties.reply.description,rule)
+    assert.deepEqual(input.messagesBeforeSelection,{
+      user:role==='NEED'?'autor zadatka':'kandidat',
+      starts:'samo autor zadatka iz primljene prijave',
+      candidate:'može samo odgovoriti',
+    })
+    assert.equal(input.known.messagesBeforeSelection,undefined)
+    assert.match(schema.properties.reply.description,/privatnost i Poruke/)
     const redacted=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
-    assert.match((redacted.generationConfig.responseJsonSchema as typeof schema).properties.reply.description,rule)
+    assert.deepEqual(contextOf(redacted).messagesBeforeSelection,input.messagesBeforeSelection)
     assert.equal(contextOf(redacted).redacted[0],'CONTACT')
     assert.ok(!JSON.stringify(redacted).includes('korisnik@primer.invalid'))
   }
