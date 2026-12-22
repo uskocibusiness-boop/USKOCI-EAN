@@ -128,6 +128,8 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     if (unresolved) result.reply = question
     else onMap ??= question
   }
-  if (onMap && !suggestions.some(s=>typeof s==='string')) result.reply = onMap
+  // Do not ask the next question early if the model supplied a separate safe map prompt.
+  if (onMap && !suggestions.some(s=>typeof s==='string') &&
+      (onMap.trim()!==facts.afterMap?.reply || !safe(result.reply))) result.reply = onMap
   request.suggestions = suggestions
 }

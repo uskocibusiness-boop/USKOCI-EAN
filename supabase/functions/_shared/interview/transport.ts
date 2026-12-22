@@ -149,6 +149,7 @@ function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
     })
     if (signal.aborted || !response.ok) {
       void response.body?.cancel().catch(()=>{})
+      if (!signal.aborted) console.warn(JSON.stringify({event:'model_http',phase:'countTokens',status:response.status}))
       throw Error('MODEL_UNAVAILABLE')
     }
     const n=(await response.json())?.totalTokens

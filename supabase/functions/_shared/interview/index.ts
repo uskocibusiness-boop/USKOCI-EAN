@@ -182,6 +182,11 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     }
     if (changeSearch && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
+    // Compare only with the selected sentence. A lookup can replace the
+    // default reply, so checking against it earlier loses a real question.
+    const next=result.facts.afterMap
+    if (next && !next.answered && next.turnId===input.requestId && next.reply===result.reply.trim())
+      delete result.facts.afterMap
     // Only the selected Gemini sentence leaves this function. A discarded
     // alternative may contain a private address. Never return or store it.
     if (privacyReason(result.reply,'assistant') || repeatsStop(result.reply,protectedStops)) throw Error('PRIVATE_REPLY')

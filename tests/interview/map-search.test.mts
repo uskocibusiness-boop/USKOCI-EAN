@@ -617,3 +617,24 @@ test('a short landmark is a whole word, never part of a normal follow-up sentenc
   assert.equal(result.reply,ifOnMap)
   assert.equal(result.facts.afterMap?.reply,question)
 })
+
+test('the follow-up belongs to the confirmed place, not an unused Gemini alternative',async()=>{
+  const next='Koje su dimenzije?'
+  const pin='Proverite prikazano mesto.'
+  for (const [reply,ifOnMap,expected,after] of [
+    [next,pin,pin,next], [pin,next,pin,next], [next,next,next,undefined],
+  ] as const) {
+    let calls=0, searches=0
+    const answer=await runInterview(input,async()=>{
+      calls++
+      return envelope({...decision,reply,missing:['pin','details'],lookup:[{...stop,ifOnMap}],
+        afterMap:{step:'ASK',topic:'details',question:next}})
+    },undefined,async()=>{searches++;return unique})
+    assert.deepEqual([calls,searches],[1,1])
+    assert.equal(answer.reply,expected)
+    assert.equal(answer.facts.afterMap?.reply,after)
+    const context={...input,facts:answer.facts,requestId:'b'}
+    assert.equal(contextOf(modelRequest({...context,confirmedPlaces:0}).request).lastQuestionAfterMap,undefined)
+    assert.equal(contextOf(modelRequest({...context,confirmedPlaces:1}).request).lastQuestionAfterMap,after)
+  }
+})

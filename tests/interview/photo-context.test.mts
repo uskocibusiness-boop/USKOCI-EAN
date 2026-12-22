@@ -309,3 +309,18 @@ test('a stalled prefix body expires once for all waiters and cannot poison the n
   await create()(request)
   assert.deepEqual([counts,charges,generated],[2,1,1])
 })
+
+test('prefix refusal is distinguishable from generation without disclosing content or charging twice',async t=>{
+  const logs:string[]=[]
+  t.mock.method(console,'warn',(line:string)=>logs.push(line))
+  const request=modelRequest(current).request
+  let calls=0, charges=0
+  const execute=modelTransport('fixture','gemini-count-refusal',async()=>{charges++;return true},async url=>{
+    assert.ok(String(url).endsWith(':countTokens'))
+    calls++
+    return new Response('private diagnostic',{status:402})
+  },photos)!
+  await assert.rejects(execute(request),/MODEL_UNAVAILABLE/)
+  assert.deepEqual([calls,charges],[1,0])
+  assert.deepEqual(logs,[JSON.stringify({event:'model_http',phase:'countTokens',status:402})])
+})

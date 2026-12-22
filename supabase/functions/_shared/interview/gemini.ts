@@ -44,7 +44,7 @@ const instructions: Record<Role,string> = {
     'clarifyStops su neodređena mesta. Za bliži naziv SEARCH. Ako ne znaju, PICK i lookup=null.',
     'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED nastavite od lastQuestionAfterMap uz map=null ako mesto ostaje.',
     'Samo ifOnMap potvrđuje tačku. ifSeveral traži dopunu bez tvrdnje o uspehu. Bez naziva objekta i adrese.',
-    'Prvo isplanirajte afterMap kao da su sve lokacije već potvrđene. Izaberite drugu temu iz missing ili READY. Stvarno pitanje za lokaciju ide samo u reply ili ishod pretrage.',
+    'Prvo isplanirajte afterMap kao da su sve lokacije već potvrđene. Izaberite drugu temu iz missing ili READY. Do potvrde, u reply i svim ishodima govorite samo o mestu. Pitanje iz afterMap ostavite za kasnije.',
     'Za samostalan rad jedna osoba. Ne nagađajte veličinu tima. Pitajte za budžet ili ponude. MY_PRICE u stotim delovima (8.000 RSD je 800000) uz TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu tražite trajanje. Jedan čas usluge nema podrazumevano trajanje.',
     'Druga valuta payment=null, missing payment i pitajte za iznos u valuti oglasa ili ponude. Za zamenu stare dodajte clear price. Zadržite osnovicu. Ne preračunavajte valutu, dnevnicu ili timsku satnicu.',
     'Vreme. Rok, termin ili fleksibilnost. Za bilo kada ili po dogovoru samo kind FLEXIBLE bez datuma. Trajanje je posebno.',

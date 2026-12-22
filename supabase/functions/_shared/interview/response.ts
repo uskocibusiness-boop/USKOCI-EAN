@@ -397,8 +397,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
     } else if (waitingForMap && input.requestId && status==='ASK' && (mapAvailable || !missing.includes('address'))
         && isPlain(next) && next.step==='ASK' && typeof next.question==='string'
-        && clean(next.question,600) && !privacyReason(next.question,'assistant')
-        && next.question.trim()!==reply.trim()) {
+        && clean(next.question,600) && !privacyReason(next.question,'assistant')) {
       facts.afterMap={turnId:input.requestId,reply:next.question.trim()}
     }
   } else workerFields(index,input,facts,patch,clear)
