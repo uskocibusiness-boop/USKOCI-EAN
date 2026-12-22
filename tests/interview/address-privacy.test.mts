@@ -391,7 +391,14 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
     assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
     assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke.*pre izbora/)
-    assert.match(normal.systemInstruction.parts[0]!.text,/iz njene prijave i pre izbora/)
+    assert.match(normal.systemInstruction.parts[0]!.text,/samo njegov autor može prvi pisati/)
+    assert.match(current.systemInstruction.parts.at(-1)!.text,
+      role==='NEED'?/sa autorom zadatka/:/sa osobom koja nudi usluge/)
+    const replyHint = (request:typeof current) => (request.generationConfig.responseJsonSchema as {
+      properties:{ reply:{ description:string } }
+    }).properties.reply.description
+    assert.match(replyHint(current), /currentTopic.*READY.*Poruke/)
+    assert.doesNotMatch(replyHint(normal), /currentTopic/)
     const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
       {role:'user',text:email}, {role:'assistant',text:'Za dogovor možete koristiti Poruke.'},
     ]}).request
@@ -399,6 +406,7 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.deepEqual(historical,{text:'',redacted:['CONTACT']})
     assert.ok(!JSON.stringify(follow).includes(email))
     assert.deepEqual(follow.systemInstruction,normal.systemInstruction)
+    assert.equal(replyHint(follow),replyHint(normal))
     assert.ok(!('currentTopic' in contextOf(follow)))
   }
 })

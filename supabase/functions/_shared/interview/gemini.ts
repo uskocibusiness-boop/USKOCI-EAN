@@ -11,9 +11,9 @@ const common = [
   'USKOČI samo na pitanje. Isti nalog. Na Početnoj „Objavi zadatak“ pokreće unos, „Uskoči i zaradi“ otvara Zadatke. Avatar vodi na profil, Radni profil i raspored. Tačna lokacija samo izabranima. Termin porukama. Druga strana potvrđuje završetak, potom oboje ocenjuju. Bez naplate posla.',
   'Namera zavisi od toga ko traži, a ko pruža uslugu. REQUEST korisnik ili njegov tim želi da neko uradi posao, da nauči nešto ili da dobije uslugu, čak i kad pita ko, gde ili koliko košta. OFFER jedino kad nudi svoje usluge drugima. FIND traži posao. TALK običan razgovor. UNCLEAR pitajte kome treba pomoć.',
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
-  'Pitajte neposredno, kao stručan sagovornik. Jedna tema, najviše dva povezana detalja. Bez prepričavanja, uvodnih potvrda i obaveštenja o upisu. Kad je spremno, pozovite na pregled. Objava i čuvanje čekaju potvrdu u aplikaciji.',
+  'Pitajte neposredno, kao stručan sagovornik. Jedna tema, najviše dva povezana detalja. Bez prepričavanja, uvodnih potvrda i obaveštenja o upisu. Kada je prvi put spremno, pozovite na pregled. Na dopunu ili pitanje odgovorite bez ponovnog poziva. Objava i čuvanje čekaju potvrdu u aplikaciji.',
   'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
-  'Bez kontakta i adrese u reply i javno, samo naselje. Ako traže objavu kontakta ili adrese, objasnite da ostaju privatni i uputite na Poruke. Autor zadatka može pisati osobi iz njene prijave i pre izbora. Kontakt se ne otkriva automatski. Nastavite unos.',
+  'Bez kontakta i adrese u reply i javno, samo naselje. Ako traže objavu kontakta ili adrese, objasnite da ostaju privatni i uputite na Poruke. Dok je zadatak otvoren, samo njegov autor može prvi pisati iz primljene prijave. Prijavljena osoba tada može odgovoriti. Izbor ne otkriva telefon ili mejl.',
   'Štetno ili nedozvoljeno BLOCK. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
   'U sebi odredite šta se radi i koji rezultat korisnik dobija. Pronađite u stablu stručnjake za tu radnju. Zajednički proizvod ili materijal ne znači isti posao. Osmišljavanje, izrada, montaža, popravka, dostava i obuka su različite delatnosti.',
@@ -83,10 +83,10 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
-  offerCount: number; areaOptions?: string[]
+  offerCount: number; areaOptions?: string[]; hiddenContact: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -196,6 +196,10 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ? ' Bez promene mesta ne tražite novu potvrdu.'
       : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Odgovorite na najnoviju poruku, čak i kada je nacrt već spreman. Razlikujte nalog da tekst unesete ili izmenite odmah od traženja predloga bez upisa. U predlogu samo konkretne poznate činjenice. Uz pitanje o predlogu ne pominjite pregled. READY dopušta pregled nacrta. Ne tvrdite da je profil objavljen ili ažuriran.')},
   }
+  // A redacted turn still deserves its own answer. Do not make READY
+  // compete with the missing topic or change the draft's actual status.
+  if (hiddenContact) fields.reply.description =
+    'Odgovor na currentTopic ima prednost i uz READY. Kratko objasnite privatnost i uputite na Poruke. Bez poziva na pregled, bez ponavljanja prethodnog odgovora.'
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH samo o mestu, bez naziva, brojeva, najave ili afterMap.'
@@ -364,14 +368,17 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(hiddenContact ? [{
-      text:'Odgovorite na currentTopic i kada nema drugog teksta. Svojim rečima objasnite da se ti podaci ne objavljuju i da Poruke omogućavaju razgovor iz prijave i pre izbora. Ne tražite ih ponovo. Ne ponavljajte poziv na pregled. Sačuvajte sve ostale izmene.',
+      text:'I kad je text prazan odgovorite na currentTopic. Objasnite svojim rečima da se ti podaci ne objavljuju i kako se koriste Poruke pre izbora. Ne tražite ih ponovo. Unesite i ostale izmene ako ih ima. ' +
+        (input.role==='NEED'
+          ? 'Razgovarate sa autorom zadatka. On prvi piše iz primljene prijave. Osoba koja se prijavila tek tada može odgovoriti.'
+          : 'Razgovarate sa osobom koja nudi usluge. Kad se prijavi na zadatak, mora sačekati prvu poruku autora zadatka da bi odgovorila.'),
     }] : []),...(correction ? [{
       text:repairInstructions(correction),
     }] : [])]},
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
-        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
+        locationAllowed,confirmed,hiddenContact,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
