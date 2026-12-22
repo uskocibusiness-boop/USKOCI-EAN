@@ -38,7 +38,7 @@ function details(action:AgreementAction,g:AgreementDetail,t:Translator) {
     case 'confirm': return g.restricted ? t('Potvrdite samo ako je posao završen.') :
       t('Potvrdite samo ako je posao završen. Nakon potvrde možete oceniti saradnju.')
     case 'object': return g.submittedAt
-      ? t('Dogovor ostaje otvoren. Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.')
+      ? t('Dogovor ostaje otvoren. Kad dobijete novu prijavu završetka, proverite posao i potvrdite ga.')
       : t('Posle primedbe završetak mora da potvrdi autor zadatka.')
     case 'propose': return t('Druga strana ima 48 sati za odgovor. Dogovor ostaje otvoren ako ne prihvati predlog.')
     case 'cancel': return t('Odmah prekidate ovaj dogovor bez saglasnosti druge strane. Nema ocenjivanja.')
@@ -98,7 +98,7 @@ export function ActionSheet({g,action,close,reload}:{
         multiline textAlignVertical="top" maxLength={1500} editable={!pending} value={detail} onChangeText={edit} style={s.field}/>
       {g.restricted ? <T>{t('Druga strana neće videti ovu belešku.')}</T> :
         <>
-          <T muted>{t('Beleška ostaje privatna ako ne izaberete deljenje.')}</T>
+          {!detail.trim() && <T muted tone="detail">{t('Beleška ostaje privatna ako ne izaberete deljenje.')}</T>}
           {!!detail.trim() && <Check testID="agreement-share-note" checked={shareDetail} disabled={pending}
             label={t('Podelite belešku sa drugom stranom')} onChange={toggle}/>}
         </>}
@@ -115,7 +115,7 @@ export function ActionSheet({g,action,close,reload}:{
         {ending && g.task.people>1 && <T>{t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
         {responding && g.cancelUntil && <T>{t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}</T>}
       </View>
-      {ending && <T>{t('Ako ste ugovorili uslugu, pitanja rada i plaćanja rešavate međusobno.')}</T>}
+      {ending && <T muted tone="detail">{t('Ako ste ugovorili uslugu, pitanja rada i plaćanja rešavate međusobno.')}</T>}
     </PersonDialog>
   }
   const note=required || review || action==='submit'

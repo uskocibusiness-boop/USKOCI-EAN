@@ -17,9 +17,9 @@ export function T({ tone = 'body', muted, ink, style, ...props }: Copy) {
 
 const AnimatedPress = Animated.createAnimatedComponent(Pressable)
 type TouchProps = Omit<PressableProps, 'style' | 'children'> & {
-  children: ReactNode; style?: StyleProp<ViewStyle>; quiet?: boolean
+  children: ReactNode; style?: StyleProp<ViewStyle>; quiet?: boolean; dimWhenDisabled?: boolean
 }
-export function Touch({ children, style, disabled, quiet, ...props }: TouchProps) {
+export function Touch({ children, style, disabled, quiet, dimWhenDisabled=true, ...props }: TouchProps) {
   const reduced = useReducedMotion()
   const down = useSharedValue(0)
   const response = useAnimatedStyle(() => ({
@@ -28,7 +28,7 @@ export function Touch({ children, style, disabled, quiet, ...props }: TouchProps
   }))
   return <AnimatedPress {...props} accessibilityRole={props.accessibilityRole ?? 'button'} disabled={disabled}
     accessibilityState={{ ...props.accessibilityState, disabled: !!disabled }}
-    style={[style, disabled ? { opacity: .55 } : response]}
+    style={[style, disabled ? { opacity: dimWhenDisabled ? .55 : 1 } : response]}
     onPressIn={e => { down.set(withTiming(1, { duration: reduced ? 0 : 66 })); props.onPressIn?.(e) }}
     onPressOut={e => { down.set(withTiming(0, { duration: reduced ? 0 : 144 })); props.onPressOut?.(e) }}>
     {children}
@@ -41,12 +41,13 @@ type Action = {
 }
 export function Button({ label, onPress, disabled, loading, variant = 'primary', testID, style, icon: Mark }: Action &
   { variant?: 'primary' | 'secondary' | 'destructive' | 'soft' }) {
-  const ink = variant === 'secondary' ? color.ink : variant === 'soft' ? color.green : color.paper
+  const inactive = disabled && !loading
+  const ink = inactive ? color.secondary : variant === 'secondary' ? color.ink : variant === 'soft' ? color.green : color.paper
   const { width, fontScale } = useWindowDimensions()
   const backgroundColor = { primary: color.green, destructive: color.danger, secondary: color.paper, soft: color.tint }[variant]
   return <Touch style={[s.button, variant === 'secondary' && card, { backgroundColor, borderRadius: 16 },
-    width / fontScale < 200 && { paddingHorizontal: 9 }, style]}
-    testID={testID} accessibilityLabel={label} accessibilityState={{ busy: loading }} onPress={onPress} disabled={disabled || loading}>
+    width / fontScale < 200 && { paddingHorizontal: 9 }, style, inactive && {backgroundColor:color.line}]}
+    dimWhenDisabled={false} testID={testID} accessibilityLabel={label} accessibilityState={{ busy: loading }} onPress={onPress} disabled={disabled || loading}>
     {loading ? <ActivityIndicator color={ink} /> : Mark ? <Mark size={22} color={ink} /> : null}
     <T tone="action" ink={ink} style={s.centerText}>{label}</T>
   </Touch>

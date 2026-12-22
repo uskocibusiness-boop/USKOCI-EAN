@@ -3,7 +3,10 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ProviderDisclosure } from '@/account/service-capacity'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon, FlagIcon, StarIcon } from '@/ui/icons'
+import {
+  ArrowBendUpLeftIcon, CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon,
+  FlagIcon, HandshakeIcon, InfoIcon, StarIcon, XCircleIcon,
+} from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
 import { useRead } from '@/data/requests'
 import { useLocale, type Translator } from '@/i18n'
@@ -68,12 +71,19 @@ function Status({g}: {g:AgreementDetail}) {
   const clock=pending?g.dueAt:decision?g.cancelUntil:g.mayReview?g.reviewUntil:null
   const problem=g.state==='PROBLEM'
   const alert=!!(problem || decision || (pending&&g.owner))
-  const text=problem?g.submittedAt?t('Izvršilac ponovo prijavljuje završetak, a autor zadatka ga potvrđuje.'):
-    t('Posle primedbe završetak mora da potvrdi autor zadatka.'):
-    decision ? g.cancelByMe?t('Čeka se odgovor na vaš predlog.'):t('Druga strana predlaže prekid saradnje.'):
-    pending ? g.dueAt ? t('Ako do tada nema primedbe, aplikacija označava dogovor kao završen.') :
-      t('Posle primedbe završetak mora da potvrdi autor zadatka.') :
-    g.autoDone?t('Rok za proveru je istekao'):undefined
+  let text: string | undefined
+  if (problem) text=g.owner
+    ? t('Sačekajte da druga strana prijavi završetak, pa proverite posao.')
+    : t('Kad završite posao, zatražite potvrdu od osobe koja je objavila zadatak.')
+  else if (decision) text=g.cancelByMe
+    ? t('Čeka se odgovor na vaš predlog.')
+    : t('Druga strana predlaže prekid saradnje.')
+  else if (pending) {
+    if (g.dueAt) text=t('Ako do tada nema primedbe, aplikacija označava dogovor kao završen.')
+    else text=g.owner
+      ? t('Proverite da li je sve urađeno. Potrebna je vaša potvrda.')
+      : t('Čeka se potvrda osobe koja je objavila zadatak.')
+  } else if (g.autoDone) text=t('Rok za proveru je istekao')
   if (g.state==='DONE' && !text && !clock) return <AgreementTag item={g} detail/>
   return <View style={[s.status,alert && {backgroundColor:color.warm}]}>
     <AgreementTag item={g} detail/>
@@ -173,7 +183,8 @@ function Detail({g,section,choose,reload,access}:{
         {dateActive && <Row icon={CalendarBlankIcon} label={t('Moj raspored')}
           onPress={()=>go('/raspored?agreementId='+g.id)}/>}
         {other.map(step=><Row key={step} testID={'step-'+step}
-          label={actionLabel(step,g,t)} onPress={()=>open(step)}/>)}
+          icon={step==='cancel'?XCircleIcon:step==='propose'?HandshakeIcon:step==='retract'?ArrowBendUpLeftIcon:InfoIcon}
+          danger={step==='cancel'} label={actionLabel(step,g,t)} onPress={()=>open(step)}/>)}
         <Row icon={FlagIcon} label={t('Prijavite problem podršci')} onPress={()=>go('/podrska?agreementId='+g.id)}/>
       </View>
     </Sheet>
