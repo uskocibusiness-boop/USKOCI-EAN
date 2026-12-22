@@ -26,9 +26,9 @@ const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {correct?:boolean;phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
 
-async function run({phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+async function run({correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
   let now=0,stopped=false
   const clock=new AbortController(), retry=new AbortController()
@@ -43,8 +43,9 @@ async function run({phases=false,failures=[],elapsed=0,map,fail=false}:Scenario=
   }
   const fetch=async (url:URL|string,init:RequestInit)=>{
     if (String(url).endsWith(':generateContent')) {
-      if(phases) now=4400
+      if(phases) now=correct && !steps.includes('model') ? 2050 : 4400
       steps.push('model')
+      if(correct && !steps.includes('correct')) return Response.json(envelope({...decision,reply:''}))
       if (fail) return Response.json(envelope({},'MAX_TOKENS'))
       return Response.json(envelope({...decision,...(map && {lookup:[lookup]})}))
     }
@@ -59,6 +60,7 @@ async function run({phases=false,failures=[],elapsed=0,map,fail=false}:Scenario=
     switch (step) {
       case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[]})
       case 'reserve':if(phases) now=250;return Response.json({allowed:true})
+      case 'correct':if(phases) now=2280;return Response.json({allowed:true})
       case 'BEGIN':return map==='BEGIN'?stall(clock,init):Response.json({market:'RS',language:'sr-Latn'})
       case 'RESOLVE':return map==='RESOLVE'?Object.assign(new Response(),{json:()=>stall(clock,init)}):
         Response.json({resolutionId:'11111111-2222-4333-8444-555555555555',placeId:'gn:3194360'})
@@ -99,7 +101,7 @@ async function run({phases=false,failures=[],elapsed=0,map,fail=false}:Scenario=
   runInNewContext(entry,{...runtime,exports:{}})
   const result=await handle({signal:new AbortController().signal})
   const body=await result.json()
-  assert.equal(steps.filter(s=>s==='model').length,1)
+  assert.equal(steps.filter(s=>s==='model').length,correct?2:1)
   assert.equal(steps.filter(s=>s==='reserve').length,1)
   assert.doesNotMatch(JSON.stringify({body,logs}),/hidden|fixture|session|Izmišljena|connection reset/)
   return {body,status:result.status,steps,timers,commits,stopped,logs}
@@ -163,4 +165,14 @@ test('the optional failure draft is forwarded with the safe reason, no extra SQL
   const out=await run({fail:true})
   assert.deepEqual(out.steps,['begin','reserve','model','fail'])
   assert.deepEqual(out.body,{id:'draft',state:'FAILED',draft:{id:'draft',version:0},code:'INCOMPLETE_RESPONSE'})
+})
+
+test('a metered correction separates the initial generation, preparation and new generation from location and commit',async()=>{
+  const out=await run({correct:true,phases:true,elapsed:5410,map:'ok'})
+  assert.deepEqual(out.steps,['begin','reserve','model','correct','model','BEGIN','location','RESOLVE','finish'])
+  assert.deepEqual(out.body,receipt)
+  assert.deepEqual(out.logs.map(row=>JSON.parse(row)),[
+    {event:'interview_corrected',issue:'INVALID_REPLY',initialMs:1800,prepareMs:230,correctionMs:2120},
+    {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:800,writeMs:210},
+  ])
 })

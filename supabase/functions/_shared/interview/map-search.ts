@@ -131,5 +131,18 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   // Do not ask the next question early if the model supplied a separate safe map prompt.
   if (onMap && !suggestions.some(s=>typeof s==='string') &&
       (onMap.trim()!==facts.afterMap?.reply || !safe(result.reply))) result.reply = onMap
+  // Gemini can supply a single confirmation for the whole replacement before
+  // writing any private station names. It belongs only to a resolved change.
+  // Do not repeat a search or repurpose a question about a failed result.
+  if (!onMap && !unresolved && !safe(result.reply) && isPlain(map) && map.action==='SEARCH' &&
+      facts.locationChange?.turnId===input.requestId && (input.confirmedPlaces??0)>0) {
+    const confirmation=map.confirmMove
+    const changed=facts.locationChange.stops
+    if (changed.length && changed.every(n=>isPlain(suggestions[n-1])) &&
+        safe(confirmation) && confirmation.length<=120 && !/\p{N}/u.test(confirmation) &&
+        confirmation.trim()!==facts.afterMap?.reply && !raw.some(h=>isPlain(h) &&
+          [h.ifMissing,h.ifSeveral,h.ifUnavailable].some(q=>typeof q==='string' && q.trim()===confirmation.trim())))
+      result.reply=confirmation
+  }
   request.suggestions = suggestions
 }

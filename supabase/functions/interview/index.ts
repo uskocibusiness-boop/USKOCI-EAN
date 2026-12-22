@@ -71,6 +71,7 @@ Deno.serve(async req => {
     if (started.state !== 'ACQUIRED') return json(started)
     let modelStart=0, modelEnd=0
     let firstSearch: number | undefined
+    let firstEnd=0, correctionStart=0
     let result
     let replyUsage: Usage | undefined
     let corrected: Correction | undefined
@@ -107,6 +108,8 @@ Deno.serve(async req => {
             })
             if (permission.allowed===false) replyUsage=initial
             if (permission.allowed!==true) return false
+            firstEnd=modelEnd
+            correctionStart=performance.now()
             corrected=feedback
             return true
           },fetch,images,()=>Math.max(feedback?1:23_000,windowMs()))
@@ -152,7 +155,8 @@ Deno.serve(async req => {
       const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse || error instanceof ModelTimeout
         ? error.section : undefined
       const {reason,contact} = error instanceof InvalidModelResponse ? error : {}
-      console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,metered:!!replyUsage,...(corrected && {corrected:true})}))
+      console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,metered:!!replyUsage,...(corrected && {corrected:true}),
+        ...(firstSearch!==undefined && {searched:true})}))
       // Acknowledged failure is final. The client can restore the input now.
       // Unknown network outcomes are recovered from the same request ID.
       const receipt = await step<Receipt>('fail', {includeDraft:true,...(replyUsage && {usage:replyUsage})}).catch(() => null)
@@ -177,7 +181,9 @@ Deno.serve(async req => {
     // identifiers, model output, search phrases, or per-user traces.
     const done=performance.now()
     if (corrected && receipt.state==='DONE')
-      console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section}))
+      console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section,
+        initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-firstEnd),
+        correctionMs:Math.round(modelEnd-correctionStart)}))
     if (done-received>=5000 && receipt.state==='DONE') {
       console.info(JSON.stringify({event:'interview_slow',
         setupMs:Math.round(modelStart-received),generateMs:Math.round(modelEnd-modelStart),

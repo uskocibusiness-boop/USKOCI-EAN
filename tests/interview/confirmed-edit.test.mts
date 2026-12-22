@@ -81,3 +81,37 @@ test('choosing remote work drops the visit, handoff city stays with its service 
   assert.equal(handoff.facts.locations,undefined)
   assert.equal(handoff.facts.services[0]?.handoff?.localExchange?.city,point.city)
 })
+
+test('a replacement has a private-name-free confirmation from the same generation, only after a resolved search',async()=>{
+  const facts=(await respond(task)).facts
+  const next={...base,requestId:'m4',facts,locationAllowed:true,confirmedPlaces:1,
+    text:'Ipak kod Gradske pijace. Želim ponude.'}
+  const phrase='Gradska pijaca'
+  const sensitive='Je li to kod Gradske pijace?'
+  const question='Da li odgovara novo mesto na mapi?'
+  async function attempt(confirmMove:unknown, found:typeof point|'missing'|'several'|'unavailable',onMap=sensitive) {
+    const calls:string[]=[]
+    try {
+      return await runInterview(next,async request=>{
+        calls.push('model')
+        const schema=request.generationConfig.responseJsonSchema as any
+        assert.ok(schema.properties.map.anyOf[1].required.includes('confirmMove'))
+        return envelope({...done,reply:sensitive,changedStops:[1],payment:{mode:'OFFERS'},
+          map:{action:'SEARCH',afterMap,confirmMove,stops:[{city:point.city,
+            lookup:{...outcomes,phrase,ifOnMap:onMap}}]}})
+      },undefined,async q=>{calls.push(q);return found},()=>{throw Error('unexpected correction')})
+    } finally {assert.deepEqual(calls,['model',phrase+', Novi Sad'])}
+  }
+  const ok=await attempt(question,point)
+  assert.equal(ok.reply,question)
+  assert.deepEqual(ok.facts.mapRequest?.suggestions,[point])
+  assert.equal(ok.facts.priceMode,'OFFERS')
+  assert.equal(ok.facts.price,undefined)
+  assert.equal('confirmMove' in ok.facts,false)
+  assert.equal((await attempt(question,point,outcomes.ifOnMap)).reply,outcomes.ifOnMap)
+  for(const [result,expected] of [['missing',outcomes.ifMissing],['several',outcomes.ifSeveral],
+    ['unavailable',outcomes.ifUnavailable]] as const)
+    assert.equal((await attempt(question,result)).reply,expected)
+  for(const bad of [null,'',sensitive,'Pozovite me na 061 111 2233.',outcomes.ifSeveral,outcomes.ifUnavailable])
+    await assert.rejects(attempt(bad,point),/PRIVATE_REPLY/)
+})

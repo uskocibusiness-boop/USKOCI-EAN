@@ -114,10 +114,10 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       question:{...text,description:'Jedno direktno pitanje posle potvrde mesta. Za payment ponudite obe opcije, njihov budžet ili ponude drugih.'}},['step','topic','question']),
   ]}
   const outcomes={
+    ifOnMap:{...text,description:'Kratka molba da se potvrdi označeno mesto na mapi. Bez naziva, broja ili adrese.'},
     ifMissing:{...text,description:'Kratko pitajte za grad ili drugi orijentir.'},
     ifUnavailable:{...text,description:'Ponudite izbor na mapi.'},
     ifSeveral:{...text,description:'Pitajte za grad ili bliži orijentir.'},
-    ifOnMap:{...text,description:'Zatražite potvrdu tačke, bez naziva.'},
   }
   // A city may complete a previously authorized street. It needs neither
   // a copy of the street nor a second way to express a search.
@@ -139,6 +139,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       changedStops:{...list({type:'integer',minimum:1,maximum:12}),maxItems:12},
       map:{anyOf:[{type:'null'},...resume,object({
         afterMap,action:choice(...(locationAllowed?['DETAIL','SEARCH','PICK']:['DETAIL','PICK'])),
+        ...(confirmed && locationAllowed && {confirmMove:{type:['string','null'],
+          description:'Kod SEARCH kratko pitajte da li odgovara novo mesto na mapi. Važi za celu izmenu, bez naziva, brojeva ili bilo koje pojedinosti. Inače null.'}}),
         stops:{maxItems:12,...list(object({
           city:{type:['string','null'],description:'I raniji grad ili selo.'},
           neighborhood:text,
@@ -148,7 +150,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
             ...outcomes,
           },['phrase',...Object.keys(outcomes)])]}}),
         },locationAllowed?['city','lookup']:['city']))},
-      },['action','stops','afterMap'])],description:pending?'Dopuna grada je RESUME.':confirmed?'null. Samo za izmenu mesta upišite nove tačke.':'Samo ON_SITE. REMOTE uvek null.'},
+      },['action','stops','afterMap',...(confirmed && locationAllowed?['confirmMove']:[])])],description:pending?'Dopuna grada je RESUME.':confirmed?'null. Samo za izmenu mesta upišite nove tačke.':'Samo ON_SITE. REMOTE uvek null.'},
       title:{...text,description:'Radnja i predmet, bez mesta.'},
       description:{type:['string','null'],description:continuing
         ? 'null ako je nov samo podatak za map, payment ili time. Za promenu posla ceo važeći opis u prvom licu, uključujući preuzimanje i opremu. Bez lokacija, ruta, budžeta i termina.'
@@ -169,15 +171,15 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ],description:'null dok ne odrede kada. FLEXIBLE samo na zahtev. Trajanje ili pitanje o dostupnosti nisu termin.'},
     } : {bio:{...text,description:'Samo tekst prihvaćen za objavu. Predlog i pitanje o opisu idu u reply.'}, excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500}, removeIndices:list(num)}),
     reply:{...text,description:(need && continuing
-      ? 'Počnite sledećim pitanjem ili pozivom na pregled. Bez prepričavanja i potvrde prijema. '
+      ? 'Odmah pređite na sledeći korak. Bez prepričavanja i potvrde prijema. '
       : 'Odmah jedna tema. Bez potvrde upisa, tehničkih koraka ili spajanja mesta i drugih pitanja. ') +
-      (need?'Za READY pozovite na pregled zadatka jednom rečenicom, bez uvoda. Za OFFER samo uputite na Radni profil. '+placeContext+(confirmed
+      (need?'Tek kada je zadatak READY i map=null, pozovite na pregled jednom rečenicom. Za OFFER samo uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
       : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Ne najavljujte upis. Ponudite opis ako nije rešen ili preskočen.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
-  if (need && locationAllowed) fields.reply.description += ' SEARCH samo pitanje o mestu, bez naziva, najave pretrage ili sadržaja iz afterMap.'
+  if (need && locationAllowed) fields.reply.description += ' SEARCH ima prednost čak i ako je afterMap READY. Samo neutralno pitanje o mestu bez naziva, broja, najave pretrage ili sadržaja iz afterMap.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   if (!('map' in fields)) {

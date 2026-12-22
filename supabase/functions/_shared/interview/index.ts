@@ -56,7 +56,8 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
       {stop:1,phrase:'',extend:true,ifOnMap,ifSeveral,ifMissing,ifUnavailable},
     ]}
   }
-  fields(map,['action','stops','afterMap'])
+  const replacing = input.locationAllowed && input.confirmedPlaces && input.confirmedPlaces===input.facts?.locations?.length
+  fields(map,['action','stops','afterMap',...(replacing ? ['confirmMove'] : [])])
   check(action===undefined || action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
   check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
