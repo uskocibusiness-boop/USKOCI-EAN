@@ -41,6 +41,7 @@ Deno.serve(async req => {
         : undefined,issue=>{section=issue})
       if (refresh==='CURRENT') return json({state:refresh})
       if (refresh==='CLARIFY') throw new PublicFault('SERVICE_CLARIFY',409)
+      if (refresh==='FAILED' && section==='model') throw new PublicFault('MODEL_UNAVAILABLE',409)
       // Only a bounded stage name. Never disclose a model value or a draft.
       return json({error:'SERVICE_REFRESH',section},409)
     }

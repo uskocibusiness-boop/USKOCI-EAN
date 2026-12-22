@@ -31,14 +31,19 @@ export async function refreshServices(cache:InterviewCatalog, step:Ledger, gener
   const draft:Review={role:read.role,services:read.services,pending:read.pending,excludedServiceIds:read.excludedServiceIds}
   const stamp={catalogVersion:catalog.version}
   let claim:string|undefined, status:string|undefined, usage:Usage|undefined
+  let reservationStarted=false
   const send=generate(async (model,reserve)=>{
+    reservationStarted=true
     const receipt=await step('service.reserve',{...stamp,model,reserve})
     status=receipt.state
     if (status!=='RESERVED' || !receipt.claim) return false
     claim=receipt.claim
     return true
   })
-  if (!send) return 'FAILED'
+  if (!send) {
+    report?.('model')
+    return 'FAILED'
+  }
   let decision:Record<string,unknown>={state:'FAILED'}
   let issue:ReviewIssue|undefined
   let received=false
@@ -52,6 +57,12 @@ export async function refreshServices(cache:InterviewCatalog, step:Ledger, gener
   } catch (error) {
     if (!claim) {
       if (status==='CURRENT' || status==='RETRY' || status==='CLARIFY') return status
+      // There is nothing to reconcile after a failed token count or an explicit denial.
+      // A missing reservation receipt is different: the database may have accepted it.
+      if (!reservationStarted || status==='DENIED') {
+        report?.('model')
+        return 'FAILED'
+      }
       throw error
     }
     issue = !usage ? 'model' : !received ? 'format' : error instanceof InvalidModelResponse

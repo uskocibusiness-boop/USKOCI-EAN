@@ -250,3 +250,39 @@ test('revisited workshop declarations follow the original mode even when the edi
   assert.equal(saved.facts.services[0]?.id,leaf.id)
   assert.deepEqual(saved.facts.services[0]?.handoff,need.facts.services[0]?.handoff)
 })
+
+test('a known model failure on a refresh leaves a usable draft, an uncertain receipt still requires a check',async()=>{
+  for (const failAt of ['disabled','count','denied','model','reserveReceipt','finishReceipt'] as const) {
+    const phases:string[]=[]
+    const issues:string[]=[]
+    let generations=0
+    const result=refreshServices(new InterviewCatalog(),async (phase,data)=>{
+      phases.push(phase)
+      if (phase==='service.read') return {...review,state:'REVIEW',catalog:updated,catalogVersion:live.version}
+      if (phase==='service.reserve') {
+        if (failAt==='reserveReceipt') throw Error('connection lost')
+        return failAt==='denied'?{state:'DENIED'}:{state:'RESERVED',claim:'reserved'}
+      }
+      assert.equal(data.state,'FAILED')
+      assert.equal(data.claim,'reserved')
+      if (failAt==='finishReceipt') throw Error('connection lost')
+      return {state:'FAILED'}
+    },reserve=>failAt==='disabled'?undefined:async()=>{
+      if (failAt==='count') throw Error('MODEL_UNAVAILABLE')
+      if (!await reserve('gemini-test',21000)) throw Error('MODEL_BUDGET')
+      generations++
+      throw Error('MODEL_UNAVAILABLE')
+    },issue=>issues.push(issue))
+    if (failAt==='reserveReceipt'||failAt==='finishReceipt') {
+      await assert.rejects(result,/connection lost/)
+      assert.deepEqual(issues,[])
+    } else {
+      assert.equal(await result,'FAILED')
+      assert.deepEqual(issues,['model'])
+    }
+    const started=failAt==='model'||failAt==='finishReceipt'
+    assert.equal(generations,Number(started))
+    const asked=failAt!=='disabled' && failAt!=='count'
+    assert.deepEqual(phases,['service.read',...(asked?['service.reserve']:[]),...(started?['service.finish']:[])])
+  }
+})
