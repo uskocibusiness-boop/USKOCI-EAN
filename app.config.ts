@@ -120,7 +120,7 @@ const config: ExpoConfig = {
     ['expo-location', {
       locationWhenInUsePermission: base.NSLocationWhenInUseUsageDescription,
       locationAlwaysPermission: false, locationAlwaysAndWhenInUsePermission: false,
-      locationFullAccuracyPermission: false, motionUsagePermission: false,
+      locationFullAccuracyPermission: false, isIosReducedAccuracyByDefault: true, motionUsagePermission: false,
       isIosBackgroundLocationEnabled: false,
       isAndroidBackgroundLocationEnabled: false, isAndroidForegroundServiceEnabled: false,
     }],

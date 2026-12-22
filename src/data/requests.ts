@@ -9,7 +9,18 @@ import type { Receipt } from './models'
 // filter values and passes its cancellation signal through to PostgREST.
 export function useRead<T>(op: string, body: Params = {}, enabled = true, staleTime = 30_000) {
   return useQuery<T, Error>({
-    queryKey: [op, body], queryFn: ({ signal }) => read<T>(op, body, signal),
+    queryKey: [op, body], queryFn: async ({ signal, client, queryKey }) => {
+      const initial = op === 'account.self' && client.getQueryData(queryKey) === undefined
+      const start = initial ? Date.now() : 0
+      try { return await read<T>(op, body, signal) }
+      catch (e) {
+        // Do not make the user wait for a second full transport timeout on
+        // cold start. Retain reconnection, explicit retry and pool backoff.
+        if (initial && Date.now() - start >= 8_000 && e instanceof Failure &&
+            e.code === 'NETWORK' && e.uncertain && !e.poolRetry) throw new Failure(e.code)
+        throw e
+      }
+    },
     staleTime, enabled,
   })
 }

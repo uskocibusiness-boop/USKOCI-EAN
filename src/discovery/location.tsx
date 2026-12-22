@@ -18,7 +18,7 @@ export function useLocationRequest() {
     pending.current = true
     setStatus('waiting')
     const id = ++epoch.current
-    const result = await readDeviceLocation()
+    const result = await readDeviceLocation('nearby')
     if (epoch.current !== id) return
     pending.current = false
     setStatus(result.status)

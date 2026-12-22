@@ -32,15 +32,27 @@ export async function readOnce(reader: Reader, timeoutMs = 15_000): Promise<Devi
 }
 
 /** Call only from an explicit user action. No watcher, reverse geocoding, persistence or network upload. */
-export async function readDeviceLocation(): Promise<DeviceLocation> {
+export async function readDeviceLocation(purpose: 'nearby' | 'pin'): Promise<DeviceLocation & { reduced?: boolean }> {
   try {
     const location = await import('expo-location')
-    return readOnce({
-      permission: location.getForegroundPermissionsAsync,
-      request: location.requestForegroundPermissionsAsync,
+    let precise = false
+    const assess = (grant: Awaited<ReturnType<typeof location.getForegroundPermissionsAsync>>) => {
+      precise = purpose === 'pin' && (grant.android?.accuracy === 'fine' || grant.ios?.accuracy === 'full')
+      return grant
+    }
+    const result = await readOnce({
+      permission: async () => assess(await location.getForegroundPermissionsAsync()),
+      request: async () => {
+        if (purpose === 'pin') return assess(await location.requestForegroundPermissionsAsync())
+        const { Location, RequestPermissionsAccuracyOption } = await import('expo-location/next')
+        return Location.requestForegroundPermissions({ accuracy: RequestPermissionsAccuracyOption.REDUCED })
+      },
       enabled: location.hasServicesEnabledAsync,
-      locate: () => location.getCurrentPositionAsync({ accuracy: location.Accuracy.High, mayShowUserSettingsDialog: false }),
+      locate: () => location.getCurrentPositionAsync({
+        accuracy: precise ? location.Accuracy.High : location.Accuracy.Balanced, mayShowUserSettingsDialog: false,
+      }),
     })
+    return result.status === 'ok' && !precise ? { ...result, reduced: true } : result
   } catch {
     return { status: 'unavailable' }
   }

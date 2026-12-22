@@ -62,7 +62,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const enabled=assist && !work && !draft.facts.mapRequest?.queries[index] && !draft.missing.includes('address')
   const localCenters=useCenters(enabled && !centers,draft.id)
   const centered=useTownView(choice,enabled && !editing && !moving && !locating ? centers ?? localCenters : undefined,setChoice,fly)
-  const positioned=!!choice && (choice.provided || (work && !choice.settlement && ready==='ready'))
+  const positioned=!!choice && (choice.provided || (work && !!choice.place && !choice.settlement && ready==='ready'))
   const select = (next: PinChoice) => {
     lookup.stop()
     lookup.report(undefined)
@@ -86,9 +86,23 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const here = async () => {
     locate(true)
     try {
-      const device = await readDeviceLocation()
+      const device = await readDeviceLocation(work ? 'nearby' : 'pin')
       if (!active.current) return
       if (device.status !== 'ok') { notify(t('Izaberite mesto ručno ili dozvolite pristup lokaciji.')); return }
+      // Reduced accuracy is a starting view, never a confirmed street or a reverse lookup.
+      if (device.reduced) {
+        lookup.stop()
+        lookup.report(undefined)
+        notify(undefined)
+        manualCity(false)
+        // Reuse only a nearby city or a possible settlement. Even matching coordinates lose old proof.
+        const nearby = choice && !work ? movedPin({ ...choice, provided: false },device.point,true)
+          : { pin: device.point, place: null }
+        const view = { ...nearby, zoom: 12, provided: false }
+        setChoice(view)
+        fly({ key: Date.now(), center: view.pin, zoom: view.zoom })
+        return
+      }
       reposition(device.point,true)
     } finally { if (active.current) locate(false) }
   }

@@ -7,7 +7,7 @@ import { Stack } from 'expo-router'
 import { StatusBar } from 'expo-status-bar'
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query'
 import NetInfo from '@react-native-community/netinfo'
-import type { Session } from '@supabase/supabase-js'
+import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
 import { Intro, useIntroReady } from '@/entry/intro'
 import { useGuideOrigin } from '@/entry/guide-origin'
 import { useAlertRuntime, useNotificationEntry } from '@/alerts/runtime'
@@ -15,7 +15,7 @@ import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { watchBusyReads } from '@/data/read-retry'
 import { Access } from '@/auth/access'
-import { AccountGate } from '@/auth/account'
+import { AccountGate, useDelayedStart } from '@/auth/account'
 import { forgetAccountInterviews } from '@/interview/journal'
 import { useMailLanguage } from '@/auth/use-mail-language'
 import { initialLanguage, LocaleProvider, useT } from '@/i18n'
@@ -51,10 +51,10 @@ function Routes({ permissionReady }: { permissionReady:boolean }) {
   </Stack>
 }
 
-function AccessFlow({session}:{session: Session | null}) {
+function AccessFlow({session,start}:{session: Session | null; start:number}) {
   const permissionReady = useNotificationEntry(useIntroReady())
   return <Cache key={session?.user.id ?? 'signed-out'}>
-    {session ? <AccountGate session={session}>
+    {session ? <AccountGate session={session} start={start}>
       <Routes permissionReady={permissionReady} />
     </AccountGate> : <Access />}
   </Cache>
@@ -63,16 +63,66 @@ function AccessFlow({session}:{session: Session | null}) {
 function Application() {
   useGuideOrigin()
   const [session, setSession] = useState<Session | null | undefined>()
+  const [start, setStart] = useState(Date.now)
+  const late = useDelayedStart(start, session === undefined)
+  const [retry, setRetry] = useState<() => void>()
+  const [checking, setChecking] = useState(false)
+  const [problem, setProblem] = useState<'network' | 'unknown'>()
   const reduced = useReducedMotion()
   const t = useT()
   useEffect(() => {
     if (!configured) return
     const api = backend()
     let previous:string|undefined
-    const auth = api.auth.onAuthStateChange((_event, fresh) => {
+    let waiting = true, live = true, inFlight = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    let delayedRetry: ReturnType<typeof setTimeout> | undefined
+    function accept(fresh: Session | null) {
+      if (!live) return
+      clearTimeout(delayedRetry)
+      if (!waiting && fresh && previous !== fresh.user.id) setStart(Date.now())
+      waiting = false
       if (previous && previous !== fresh?.user.id) void forgetAccountInterviews(previous).catch(()=>{})
       previous = fresh?.user.id
       setSession(fresh)
+      setRetry(undefined)
+    }
+    async function check() {
+      if (!live || !waiting || inFlight) return
+      inFlight = true
+      setChecking(true)
+      try {
+        const {data,error} = await api.auth.getSession()
+        if (!live || !waiting) return
+        if (isAuthRetryableFetchError(error)) {
+          // auth-js 2.120 caches this refresh failure for one minute.
+          // Don't offer a no-op retry during that interval.
+          setProblem('network')
+          setRetry(undefined)
+          clearTimeout(delayedRetry)
+          delayedRetry = setTimeout(() => {
+            if (live && waiting) setRetry(() => check)
+          }, 60_000)
+        }
+        else if (error) setProblem('unknown')
+        else accept(data.session)
+      } catch {
+        if (live && waiting) setProblem('unknown')
+      } finally {
+        inFlight = false
+        if (live) setChecking(false)
+      }
+    }
+    setRetry(() => check)
+    const auth = api.auth.onAuthStateChange((event, fresh) => {
+      if (!live) return
+      if (event === 'INITIAL_SESSION') {
+        if (!waiting) return
+        // Empty is ambiguous after a failed token refresh. Never await another
+        // Auth call in the event handler. An explicit sign-out always wins.
+        if (!fresh) { timer = setTimeout(check, 0); return }
+      }
+      accept(fresh)
     })
     function update(state: string) {
       const active = state === 'active'
@@ -86,13 +136,23 @@ function Application() {
       onlineManager.setOnline(state.isConnected !== false && state.isInternetReachable !== false)
     })
     return () => {
+      live = false
+      clearTimeout(timer)
+      clearTimeout(delayedRetry)
       network(); fg.remove(); auth.data.subscription.unsubscribe()
       void api.auth.stopAutoRefresh()
     }
   }, [])
   return <Intro skip={reduced || !configured} account={session?.user.id ?? null} loaded={session !== undefined}>
     {!configured ? <Screen><Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} /></Screen> :
-      session === undefined ? <Loading full /> : <AccessFlow session={session} />}
+      session !== undefined ? <AccessFlow session={session} start={start} /> :
+        !late && !problem ? <Loading full /> :
+          <Screen style={{justifyContent:'center'}}>
+            <Empty title={problem ? t('Nalog nije učitan') : t('Učitavanje')}
+              detail={problem === 'network' ? t('Proverite vezu sa internetom. Ponovo ćemo proveriti prijavu.') :
+                t('Ako se prijava ne učita, ponovo otvorite aplikaciju.')}
+              action={checking || !retry ? undefined : t('Pokušajte ponovo')} onPress={checking ? undefined : retry} />
+          </Screen>}
   </Intro>
 }
 

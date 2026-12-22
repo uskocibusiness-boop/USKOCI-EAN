@@ -162,14 +162,26 @@ function Limited({ account, session }: { account: Account; session: Session }) {
   return <Activation account={account} session={session} open={open} />
 }
 
-export function AccountGate({ session, children }: {
-  session: Session; children: ReactNode
+export function useDelayedStart(start:number, active:boolean) {
+  const [late,setLate] = useState(false)
+  useEffect(() => {
+    if (!active) return
+    const remaining = Math.min(8_000, Math.max(0, start + 8_000 - Date.now()))
+    const timer = setTimeout(() => setLate(true), remaining)
+    return () => clearTimeout(timer)
+  }, [active,start])
+  return late || Date.now() - start >= 8_000
+}
+
+export function AccountGate({ session, children, start }: {
+  session: Session; children: ReactNode; start: number
 }) {
   const result = useRead<Account>('account.self', {}, true, 120_000)
   const cache = useQueryClient()
   const { t, setLanguage } = useLocale()
   const [problem, setProblem] = useState<string>()
   const a = result.data
+  const late = useDelayedStart(start, !a && result.isPending)
   const lang = a?.profile?.language
   const status = a?.profile?.status
   useEffect(() => {
@@ -195,7 +207,10 @@ export function AccountGate({ session, children }: {
   const logout = <LinkButton label={t('Odjavite se')} style={{ alignSelf: 'center' }}
     onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
   if (!a || expired || a.userId !== session.user.id) {
-    if (result.isPending && !result.isPaused) return <Loading full />
+    if (result.isPending && !result.isPaused) return !late ? <Loading full /> :
+      <Screen style={{justifyContent:'center'}}>
+        <Empty title={t('Učitavanje')} detail={t('Proverite vezu sa internetom.')} />
+      </Screen>
     return <Screen style={{ justifyContent: 'center' }}>
       <Empty title={t('Nalog nije učitan')} detail={explain(t, result.error) ?? t('Proverite vezu sa internetom.')}
         action={t('Pokušajte ponovo')} onPress={() => void result.refetch()} />

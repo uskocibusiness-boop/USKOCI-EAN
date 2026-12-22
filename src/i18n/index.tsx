@@ -9,8 +9,14 @@ export type Translator = (source: string, values?: Vars) => string
 const preferred = 'uskoci-language'
 const device = selectLanguage(getLocales().map(locale => locale.languageTag))
 export async function initialLanguage() {
-  const saved = await AsyncStorage.getItem(preferred).catch(() => null)
-  return isLanguage(saved) ? saved : device
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    const saved = await Promise.race([
+      AsyncStorage.getItem(preferred).catch(() => null),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 1_500) }),
+    ])
+    return isLanguage(saved) ? saved : device
+  } finally { clearTimeout(timer) }
 }
 
 export function translate(language: Language, source: string, values?: Vars): string {
