@@ -13,7 +13,7 @@ const common = [
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'Pitajte neposredno, kao stručan sagovornik. Jedna tema, najviše dva povezana detalja. Bez prepričavanja, uvodnih potvrda i obaveštenja o upisu. Kada je prvi put spremno, pozovite na pregled. Na dopunu ili pitanje odgovorite bez ponovnog poziva. Objava i čuvanje čekaju potvrdu u aplikaciji.',
   'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
-  'Javno i u reply najviše naselje. Adresa je za dolazak. Telefon i mejl se ne objavljuju niti dele pri izboru. Uputite na Poruke.',
+  'Javno i u reply najviše naselje. Adresa je za dolazak. Telefon i mejl ostaju privatni. Poruke su dostupne već od prijave, bez čekanja izbora.',
   'Štetno ili nedozvoljeno BLOCK. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
   'U sebi odredite šta se radi i koji rezultat korisnik dobija. Pronađite u stablu stručnjake za tu radnju. Zajednički proizvod ili materijal ne znači isti posao. Osmišljavanje, izrada, montaža, popravka, dostava i obuka su različite delatnosti.',
@@ -201,11 +201,10 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const messaging = need
     ? ' Pre izbora samo Vi kao autor prvi pišete iz primljene prijave. Kandidat može odgovoriti.'
     : ' Pre izbora samo autor zadatka prvi piše iz Vaše prijave. Vi možete odgovoriti.'
-  fields.reply.description += ' O kontaktu samo na upit. Bez javnog broja, koristite Poruke.' + messaging
-  // A redacted turn still deserves its own answer. Do not make READY
-  // compete with the missing topic or change the draft's actual status.
-  if (hiddenContact) fields.reply.description =
-    'Odgovorite na currentTopic i uz READY. Kratko o privatnosti i Porukama bez najave pregleda.' + messaging
+  // A redacted turn still deserves its own answer, even at READY.
+  fields.reply.description = (hiddenContact
+    ? 'Odgovorite na currentTopic i uz READY. Kratko o privatnosti i Porukama bez najave pregleda.'
+    : fields.reply.description + ' Na upit o kontaktu objasnite privatnost. Poruke rade već od prijave.') + messaging
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH samo o mestu, bez naziva, brojeva, najave ili afterMap.'
@@ -375,7 +374,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(hiddenContact ? [{
-      text:'Odgovorite na currentTopic i kad je text prazan. Podaci se ne objavljuju niti šalju drugima. Za kontakt služe Poruke. Bez ponovnog pitanja. Sačuvajte druge izmene.',
+      text:'Odgovorite na currentTopic i kad je text prazan. Podaci se ne objavljuju. Za kontakt služe Poruke već pre izbora, čim postoji prijava. Ne najavljujte pregled. Sačuvajte druge izmene.',
     }] : []),...(correction ? [{
       text:repairInstructions(correction),
     }] : [])]},

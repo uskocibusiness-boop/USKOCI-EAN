@@ -390,7 +390,7 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.ok(!JSON.stringify(current).includes(email))
     assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
     assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
-    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke/)
+    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke već pre izbora/)
     assert.doesNotMatch(hidden.currentTopic,/adresa/)
     const replyHint = (request:typeof current) => (request.generationConfig.responseJsonSchema as {
       properties:{ reply:{ description:string } }
@@ -434,7 +434,8 @@ test('a contact question without a number is preserved in both roles without inf
     assert.ok(!('currentTopic' in input))
     const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string}}}
     const rule = role==='NEED' ? /samo Vi kao autor prvi pišete iz primljene prijave/ : /samo autor zadatka prvi piše iz Vaše prijave/
-    assert.match(schema.properties.reply.description,/koristite Poruke/)
+    assert.match(request.systemInstruction.parts[0]!.text,/Poruke su dostupne već od prijave, bez čekanja izbora/)
+    assert.match(schema.properties.reply.description,/Poruke rade već od prijave/)
     assert.match(schema.properties.reply.description,rule)
     const redacted=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
     assert.match((redacted.generationConfig.responseJsonSchema as typeof schema).properties.reply.description,rule)
