@@ -201,14 +201,14 @@ test('outage does not ask a misleading question or lose the paid answer', async 
   assert.equal(bad.reply,normal)
 })
 
-test('request distinguishes manual choice and pending choice, worker can add, edit or remove', () => {
+test('request distinguishes manual choice and pending choice, an empty profile can only add services', () => {
   const request = (role:'NEED'|'WORKER', offerAddress=false)=>modelRequest({...base,role,offerAddress}).request
   assert.equal(contextOf(request('NEED')).manualMap,true)
   assert.equal(contextOf(request('NEED',true)).manualMap,false)
   assert.equal(contextOf(request('NEED',true)).locationAllowed,false)
   const fields = JSON.stringify(request('WORKER').generationConfig.responseJsonSchema)
-  assert.match(fields,/removeIndices/)
-  assert.match(fields,/replaceIndex/)
+  assert.match(fields,/services/)
+  assert.doesNotMatch(fields,/removeIndices|replaceIndex/)
   assert.doesNotMatch(fields,/ifSeveral/)
 })
 

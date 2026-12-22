@@ -289,12 +289,17 @@ function permittedTaskTurn(value: string): ReturnType<typeof scrubPublicText> {
 // Mask that generic expression only in the street detector, never in the
 // text sent to the model. A following name, number or access detail still
 // takes the private path, as does any other street marker in the message.
-const visit = /\b(?:(?:dolazim(?:o)?|dolazak|izlazim(?:o)?|dostavljam(?:o)?) na (?:(?:dogovorenu|vasu|navedenu) )?adresu(?: (?:narucioca|klijenta|korisnika|musterije))?|na adresi (?:narucioca|klijenta|korisnika|musterije))\b/g
+const recipient = '(?:(?:kod )?(?:narucioca|klijenta|korisnika|musterije|stranke|kupca)|(?:mojih |nasih )?(?:klijenata|kupaca|korisnika|stranaka))'
+const visit = new RegExp(String.raw`\b(?:(?:dolazim(?:o)?|dolazak|izlazim(?:o)?|dostavljam(?:o)?) na (?:(?:dogovorenu|vasu|navedenu) )?adresu(?: ${recipient})?|na adresi ${recipient})\b`,'g')
+// Match a whole, indexed town before a sentence boundary or a purpose clause.
+// A number, street or access detail still disqualifies the visit.
+const visitInTown = new RegExp(String.raw`\bna (?:(?:dogovorenu|vasu|navedenu) )?adres[iu](?: ${recipient})? (?:u|na) ([a-z]+(?: [a-z]+){0,6}?)(?= da |[.!?;]|$)`,'g')
 function containsStreet(raw:string) {
   if (!addressMarker.test(raw)) return false
   if (/\d/.test(raw) || entryDetail.test(raw) || codeMarker.test(raw)) return true
-  const rest=raw.replace(visit,(phrase,offset:number)=>{
-    const tail=raw.slice(offset+phrase.length).trim()
+  const line=raw.replace(visitInTown,(phrase,town:string)=>knownTown(town) ? ' ' : phrase)
+  const rest=line.replace(visit,(phrase,offset:number)=>{
+    const tail=line.slice(offset+phrase.length).trim()
     if (/^[.!?;]*$/.test(tail)) return ' '
     if (!/^[,.!?;]\s+/.test(tail)) return phrase
     const next=tail.slice(1).trimStart()

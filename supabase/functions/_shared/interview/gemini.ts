@@ -81,10 +81,10 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
-  areaOptions?: string[]
+  offerCount: number; areaOptions?: string[]
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,areaOptions}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -101,17 +101,19 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Grad predaje u nominativu.'}}
   // Only remote work can involve handing the item to a workshop.
   // A visit uses map.stops; undecided users keep an empty modes list.
+  // Only existing rows have an index. On the first turn there is nothing to replace or remove.
+  const rowIndex=offerCount ? {...num,maximum:offerCount-1} : undefined
   const service=need ? {anyOf:[
     object({...branch,modes:{...list(choice('ON_SITE')),maxItems:1}},['path','modes']),
     object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...transfer},['path','modes']),
   ]} : object({
     ...branch,
-    modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'Oba samo na zahtev. Za nejasan način [] i pitajte. Uz samo ON_SITE izostavite ship i exchangeCity.'},
+    modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'Svaki način najviše jednom, oba samo na zahtev. Za nejasan način [] i pitajte. Uz samo ON_SITE izostavite ship i exchangeCity.'},
     ...transfer,
     capacity:{type:['string','null'],enum:[null,'BUSINESS','PRIVATE'],
       description:'Samo njihova izjava za uslugu. Pitajte da li pružaju privatno ili kao trgovac u okviru delatnosti. Ne tražite pravnu formu.'},
-    replaceIndex:num,
-  },['path','modes','capacity'])
+    ...(rowIndex && {replaceIndex:rowIndex}),
+  },['ref','path','modes','capacity'])
   const afterMap={anyOf:[
     object({step:choice('READY')},['step']),
     object({step:choice('ASK'),topic:choice('details','time','payment','duration','people','service'),
@@ -177,13 +179,14 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({kind:choice('FIXED_WINDOW'),from:text,until:text},['kind','from','until']),
         object({kind:choice('FLEXIBLE'),from:text,until:text},['kind']),
       ],description:'null dok ne odrede kada. FLEXIBLE samo na zahtev. Trajanje ili pitanje o dostupnosti nisu termin.'},
-    } : {bio:{...text,description:'Unesite ceo opis kad korisnik zada tekst ili sadržaj za opis, zatraži konkretnu izmenu opisa ili prihvati predlog. Inače izostavite. Predlog ide samo u reply.'}, excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500}, removeIndices:list(num)}),
+    } : {bio:{type:['string','null'],description:'Ceo tekst opisa kada ga korisnik zada, kaže šta da uđe u opis ili prihvati Vaš predlog. Kod prihvatanja prenesite tekst iz svog poslednjeg predloga. null čuva stari opis. Za brisanje clear bio. Nepotvrđeni predlog samo u reply.'}, excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'}, radiusKm:{type:'integer',minimum:1,maximum:500},
+      ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),
     reply:{...text,description:(need && continuing
       ? 'Odmah pređite na sledeći korak. Bez prepričavanja i potvrde prijema. '
       : 'Odmah jedna tema. Bez potvrde upisa, tehničkih koraka ili spajanja mesta i drugih pitanja. ') +
       (need?'Pregled samo za READY i map=null. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. READY je nacrt. Kratko pozovite na pregled pre čuvanja, bez nabrajanja podataka ili tvrdnje da je išta već promenjeno. Ako se postojeći opis kosi sa novim izborom, ponudite konkretnu doradu umesto poziva. Inače već rešeni opis ne pominjite.')},
+      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. READY ne menja profil. Ako sadašnji opis više ne odgovara onome što osoba nudi, predložite usklađen tekst. Inače kratak poziv da pregledaju nacrt. Bez izveštaja o upisu ili nabrajanja podataka.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
@@ -191,9 +194,11 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   if (!('map' in fields)) {
-    const {intent,services,missing,reply,status,...other}=fields
-    return object(preview ? {intent,status,reply,services,...other,missing}
-      : {intent,services,...other,missing,reply,status},['intent','services','places','missing','reply','status'])
+    // A null bio preserves the saved text. An accepted suggestion needs its
+    // actual wording, even if there are no changes to services or places.
+    const {intent,services,missing,reply,status,bio,...other}=fields
+    return object(preview ? {intent,status,reply,bio,services,...other,missing}
+      : {intent,services,...other,bio,missing,reply,status},['intent','services','places','bio','missing','reply','status'])
   }
   // On a follow-up the model already has the public description. Settle the
   // private map change before deciding whether public copy needs an edit.
@@ -349,7 +354,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
-        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,
+        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,

@@ -284,6 +284,14 @@ test('a visit without a street keeps the actual worker statement and its excepti
     'Долазим на адресу клијента, радим приватно.',
     'Dolazimo na dogovorenu adresu.',
     'Čistim kancelarije na adresi klijenta. Radim privatno.',
+    'Popravljam šporete na adresi u Kragujevcu. Bez opisa, molim.',
+    'Долазимо на адресу у Новом Саду.',
+    'Dolazim na adresu u Nišu da čuvam kućne ljubimce.',
+    'Radim na adresi kod stranke.',
+    'Dolazim na adresu kupca u Novom Sadu.',
+    'Radim na adresi mojih klijenata u Beogradu.',
+    'Kao trgovac radim na adresi klijenta u Nišu. Imam svoj alat.',
+    'Ugradnja na vašoj lokaciji. Dolazim na dogovorenu adresu u Šapcu.',
   ]) {
     const request=modelRequest({...base,text,role:'WORKER',history:[{role:'user',text}]}).request
     const ctx=contextOf(request)
@@ -298,13 +306,17 @@ test('a generic visit never opens a profile exception for an actual street, cont
   for(const suffix of [
     ' Ulica Izmišljena 17.', ', Izmišljena 17.', ', Kralja Petra.', ', ulaz 3, stan 12.',
     '. Šifra ulaza je 3456.', ', radim privatno, Ulica Izmišljena.', ', radim privatno, tel. 0601234567',
+    ' u Kralja Petra.', ' u Nišu, Kralja Petra.', ' klijenta u Nišu. Ulica Izmišljena.',
+    ' kupca u Novom Sadu da preuzmem paket u Ulici Izmišljena 8.',
+    ' kod stranke u Nišu, Kralja Petra.', ' kupca u Nišu. Interfon Test.',
+    ' u Novom Sadu 17.', ' u Nišu. Šifra ulaza je 3456.', ' u Nišu. Tel 0601234567',
     ' klijenta: Izmišljena 17.', ', radim privatno. Interfon Test.',
   ]) {
     const text='Dolazim na adresu'+suffix
     for(const context of [undefined,{role:'NEED',locationAllowed:false} as const,{role:'WORKER',locationAllowed:true} as const]) {
       const safe=scrubInterviewText(text,context)
       assert.ok(safe.removed.length,text)
-      assert.doesNotMatch(safe.text,/Izmišljena|Kralja|stan 12|ulaz 3|3456|0601234567|Interfon Test/)
+      assert.doesNotMatch(safe.text,/Izmišljena|Kralja|stan 12|ulaz 3|3456|0601234567|Interfon Test|Sadu 17/)
     }
   }
 })

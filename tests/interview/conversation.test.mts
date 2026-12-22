@@ -207,7 +207,21 @@ test('a proposed profile correction stays in the conversation until accepted', a
   assert.deepEqual(first.facts.services,prior.services)
   const current={...base,role,facts:first.facts,text:'Može, upišite taj opis.',
     history:[{role:'user' as const,text:'Sada radim samo u Novom Sadu.'},{role:'assistant' as const,text:reply}]}
+  const empty=modelRequest({...base,role}).request.generationConfig.responseJsonSchema as any
+  assert.ok(empty.properties.services.items.required.includes('ref'))
+  assert.ok(!('replaceIndex' in empty.properties.services.items.properties))
+  assert.ok(!('removeIndices' in empty.properties))
   const {request}=modelRequest(current)
+  for(const previewQuestion of [true,false]) {
+    const schema=modelRequest({...current,previewQuestion}).request.generationConfig.responseJsonSchema as any
+    assert.ok(schema.required.includes('bio'))
+    const last=prior.services.length-1
+    assert.equal(schema.properties.services.items.properties.replaceIndex.maximum,last)
+    assert.equal(schema.properties.removeIndices.items.maximum,last)
+    assert.equal(schema.properties.removeIndices.maxItems,prior.services.length)
+    assert.deepEqual(schema.properties.bio.type,['string','null'])
+    if (previewQuestion) assert.deepEqual(Object.keys(schema.properties).slice(0,3),['intent','status','reply'])
+  }
   const state=contextOf(request)
   assert.equal(state.known.bio,original)
   assert.deepEqual(state.known.places,['Novi Sad'])
