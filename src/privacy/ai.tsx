@@ -36,7 +36,7 @@ type Visit = { active:boolean }
 type Option = { label:string; detail:string }
 type Intent = {
   visit:Visit; scope:AiScope; proceed:(selected?:boolean)=>void
-  option?:Option; selected?:boolean; approved?:boolean
+  option?:Option; selected?:boolean; approved?:boolean; declineService?:()=>void
 }
 
 export function useAiChoice(enabled=true) {
@@ -53,6 +53,7 @@ export function useAiChoice(enabled=true) {
   const [checked,setChecked]=useState(false)
   const cancel=useCallback(()=>{
     generation.current++
+    intent.current?.declineService?.()
     intent.current=undefined
     show(undefined)
   },[])
@@ -61,21 +62,33 @@ export function useAiChoice(enabled=true) {
     cancel()
     if (!focused) return
     const subscription=AppState.addEventListener('change',next=>{ if (next!=='active') cancel() })
-    return ()=>{visit.active=false;intent.current=undefined;subscription.remove()}
+    return ()=>{visit.active=false;intent.current?.declineService?.();intent.current=undefined;subscription.remove()}
   },[visit,focused,cancel])
   useEffect(()=>{ if (focused) void store.load() },[focused,store])
 
   // This check is live even from a picker or a previous render. It does not
   // capture a copy of a grant that another screen might just have revoked.
   const isAllowed=useCallback((scope:AiScope)=>visit.active && store.allowed(scope),[visit,store])
-  const request=useCallback((scope:AiScope,proceed:Intent['proceed'],option?:Option)=>{
-    if (!visit.active || AppState.currentState!=='active' || intent.current || !store.snapshot().ready) return
+  const request=useCallback((scope:AiScope,proceed:Intent['proceed'],option?:Option,declineService?:()=>void)=>{
+    if (!visit.active || AppState.currentState!=='active' || intent.current || !store.snapshot().ready) return declineService?.()
     if (store.allowed(scope)) return proceed()
     Keyboard.dismiss()
     setChecked(false)
-    intent.current={visit,scope,proceed,option}
+    intent.current={visit,scope,proceed,option,declineService}
     show(scope)
   },[visit,store])
+
+  // Capture the initiating visit, not a copy of its grant. Closing the
+  // sheet or losing focus must release the pending save without sending.
+  function serviceApproval() {
+    const seen=generation.current
+    const current=()=>visit.active && seen===generation.current && AppState.currentState==='active'
+    const allowed=()=>current() && isAllowed('assistant')
+    return ()=>new Promise<(() => boolean)|undefined>(resolve=>{
+      if (!current()) return resolve(undefined)
+      request('assistant',()=>resolve(allowed),undefined,()=>resolve(undefined))
+    })
+  }
 
   async function approve() {
     const ticket=intent.current
@@ -95,6 +108,7 @@ export function useAiChoice(enabled=true) {
       if (intent.current!==ticket) return
       intent.current=undefined
       if (isAllowed(ticket.scope) && AppState.currentState==='active') ticket.proceed(ticket.selected)
+      else ticket.declineService?.()
     })
     return ()=>cancelAnimationFrame(frame)
   },[prompt,visit,isAllowed])
@@ -108,6 +122,7 @@ export function useAiChoice(enabled=true) {
       <LinkButton label={t('Odustanite')} testID="ai-cancel" onPress={cancel}/>
     </>}>
     {prompt==='voice' && !store.allowed('assistant') && <T>{explain('assistant',t)}</T>}
+    {intent.current?.declineService && <T>{t('Spisak usluga se promenio. Google Gemini može da proveri predloženi naziv usluge i način rada pre čuvanja.')}</T>}
     <T>{explain(prompt,t)}</T>
     {option && <Check checked={checked} onChange={setChecked} label={option.label}
       disabled={state.busy} testID="ai-optional"/>}
@@ -117,7 +132,7 @@ export function useAiChoice(enabled=true) {
   </Sheet> : null
 
   return {
-    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,
+    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,serviceApproval,
     questionNotice:explain('questions',t),
     async allowQuestion() {
       const seen=generation.current

@@ -53,7 +53,7 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   const draft:Draft={id:'draft',version:7,market:'RS',stage:'READY',role,baseProfileVersion:3,
     updatedAt:'',resultId:null,mediaIds:[],missing:[],facts:{services},points:[],pointHints:[],turns:[]}
   const calls:string[]=[], writes:unknown[]=[], edge:unknown[]=[], pinned:boolean[]=[]
-  const op=role==='NEED'?'tasks.publish':'work.accept'
+  const op:'tasks.publish'|'work.accept'=role==='NEED'?'tasks.publish':'work.accept'
   const fields=role==='WORKER'?{profileVersion:3,confirmCapacity:true}:{}
   let sequence=0
   const config={
@@ -104,12 +104,55 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   })
   const close=page.mount()
   await ready
-  const post=()=>page.mutate(op,fields)
+  const post=()=>page.mutate(op,fields,async()=>()=>true)
   const issue=()=>(page.snapshot().issue as {code:string}|undefined)?.code
   return {page,book,entries,close,post,issue,config,calls,writes,edge,pinned,draft,op,fields}
 }
 
 for (const role of ['NEED','WORKER'] as const) {
+  test(role+' checks live permission only for a rejected service and leaves the draft editable',async()=>{
+    for (const state of ['current','missing','dismissed','withdrawn']) {
+      const app=await open(role)
+      if (state==='current') app.config.write=ok
+      let asks=0
+      const choice=async()=>{
+        asks++
+        if (state==='dismissed') return
+        return ()=>app.config.authReads===0
+      }
+      app.page.write('Sačuvana dopuna')
+      await app.page.mutate(app.op,app.fields,state==='missing'?undefined:choice)
+      assert.deepEqual(app.calls,['drafts.get',app.op])
+      assert.equal(asks,state==='current' || state==='missing'?0:1)
+      assert.equal(app.config.authReads,state==='withdrawn'?1:0)
+      assert.equal(app.page.snapshot().pending,undefined)
+      if (state==='current') assert.equal(app.page.snapshot().published,'result')
+      else {
+        assert.equal(app.issue(),'SERVICE_REFRESH')
+        assert.equal(app.page.snapshot().text,'Sačuvana dopuna')
+        assert.equal(app.page.write('Izmena'),true)
+      }
+      app.close()
+    }
+  })
+
+  test(role+' checks a fresh grant on explicit publication replay, never on receipt lookup',async()=>{
+    const app=await open(role)
+    app.config.write=n=>n===1?rejected('SERVICE_REFRESH',504):rejected()
+    let asks=0
+    const decline=async()=>{asks++;return undefined}
+    await app.page.mutate(app.op,app.fields,decline)
+    await app.page.retry(app.page.snapshot(),false,decline)
+    assert.equal(app.page.snapshot().unreceived,true)
+    assert.equal(asks,0)
+    await app.page.retry(app.page.snapshot(),false,decline)
+    assert.equal(asks,1)
+    assert.equal(app.edge.length,0)
+    assert.deepEqual(app.writes[0],app.writes[1])
+    assert.equal(app.page.snapshot().pending,undefined)
+    app.close()
+  })
+
   test(role+' gets one service repair and reuses the complete approval and request ID across token rotation',async()=>{
     const app=await open(role)
     const {page,config,book,op,post}=app

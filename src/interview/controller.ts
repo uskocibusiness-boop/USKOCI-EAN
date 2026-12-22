@@ -8,6 +8,8 @@ import { fault, turnReceipt, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 
 type Change = Extract<Journal,{kind:'change'}>
+// Bound to one visible review. Never persist or replay a device grant.
+export type ServiceApproval = () => Promise<(() => boolean)|undefined>
 type Receipt = {id:string;dispatchPending?:boolean}
 type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
 type IO = Transport & {
@@ -190,7 +192,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       set({issue})
     }
   }
-  async function commitChange(op:Change) {
+  async function commitChange(op:Change,approval?:ServiceApproval) {
     try { return await io.commit(op) }
     catch (error) {
       // SQL rejected this exact publication before it took effect. Never
@@ -208,15 +210,21 @@ export function createDraftController(userId:string, role:Role, existing:string|
           throw io.failure('SESSION_EXPIRED')
         return current.access_token
       }
+      // Ordinary saves need no AI permission. Only an explicit SQL rejection
+      // can reach this point. Recheck the live grant after journal/auth I/O.
+      const allowed=await approval?.()
+      if (!allowed?.()) throw error
+      const accessToken=await token()
+      if (!allowed()) throw error
       const result=await service.refresh({operation:'refreshService',draftId:id,version:draft.version,
-        requestId:op.requestId},await token())
+        requestId:op.requestId},accessToken)
       if (result?.state!=='CURRENT') throw io.failure('NETWORK',true)
       // No recursion. Preserve the entire approved body, including capacity
       // and the profile revision. The journal stays open across both calls.
       return io.commit(op,await token())
     }
   }
-  async function change(op:Change, check:boolean) {
+  async function change(op:Change, check:boolean,approval?:ServiceApproval) {
     let dispatchId:string|null|undefined
     // A competing confirmation may return STALE or NOT_READY before we
     // learn that it published the draft. Keep the editor and journal locked
@@ -261,7 +269,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     } else {
       if (!active()) throw io.failure('INTERVIEW_DRAFT')
       let result:Receipt
-      try { result = await commitChange(op) }
+      try { result = await commitChange(op,approval) }
       catch (error) {
         if (!fault(error) || error.uncertain!==false) throw error
         if (op.op===publication && ['STALE','NOT_READY','ALREADY_PUBLISHED'].includes(error.code)) {
@@ -296,7 +304,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
     io.invalidate(publishes(op.op))
   }
-  async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false) {
+  async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false,approval?:ServiceApproval) {
     const check = mode!=='new' && mode!=='replay'
     set({pending:op,issue:undefined,unreceived:false,
       progress:check ? 'checking' : op.kind==='change' ? 'saving' : 'sending'})
@@ -345,7 +353,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
           const {locationAllowed:_,inlineLookup:__,...packet}=op.packet
           await turn({...op,packet},'send')
         } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode)
-      } else await change(op,check)
+      } else await change(op,check,approval)
     } finally { release?.() }
   }
   async function run(action:()=>Promise<void>) {
@@ -461,13 +469,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }}
     return run(()=>execute(op,'new'))
   }
-  function mutate(op:Mutation,params:Record<string,unknown>={}) {
+  function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval) {
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
         (publishes(op) && state.published)) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
       if (role!=='NEED' || op!=='drafts.points') await flush()
-      if (!state.loadFailed) await execute({kind:'change',op,body,draftId:id,requestId:io.uuid()},'new')
+      if (!state.loadFailed) await execute({kind:'change',op,body,draftId:id,requestId:io.uuid()},'new',false,approval)
     })
   }
   const checkAgain = () => run(async ()=>{
@@ -475,9 +483,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
   })
   // Bind the action to the button the user actually saw. A late status
   // event must never upgrade a stale "check" tap into a paid resubmission.
-  const retry = (shown:Pick<State,'pending'|'unreceived'>=state,allowMap=false) => run(async ()=>{
+  const retry = (shown:Pick<State,'pending'|'unreceived'>=state,allowMap=false,approval?:ServiceApproval) => run(async ()=>{
     if (shown.pending!==state.pending) return
-    if (state.pending) return execute(state.pending,shown.unreceived && state.unreceived ? 'replay' : 'check',allowMap)
+    if (state.pending) return execute(state.pending,shown.unreceived && state.unreceived ? 'replay' : 'check',allowMap,approval)
     await load()
   })
   const startNew = (shown:Pick<State,'pending'>=state) => run(async ()=>{

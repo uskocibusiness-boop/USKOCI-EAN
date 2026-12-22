@@ -73,6 +73,15 @@ export const ai = {
     sq: 'Pyetje dhe përgjigje publike',
     en: 'Public questions and answers',
   },
+  'Spisak usluga se promenio. Google Gemini može da proveri predloženi naziv usluge i način rada pre čuvanja.': {
+    'sr-Cyrl': 'Списак услуга се променио. Google Gemini може да провери предложени назив услуге и начин рада пре чувања.',
+    bs: 'Spisak usluga se promijenio. Google Gemini može provjeriti predloženi naziv usluge i način rada prije čuvanja.',
+    hr: 'Popis usluga se promijenio. Google Gemini može provjeriti predloženi naziv usluge i način rada prije spremanja.',
+    sl: 'Seznam storitev se je spremenil. Google Gemini lahko pred shranjevanjem preveri predlagano ime storitve in način dela.',
+    mk: 'Списокот на услуги се промени. Google Gemini може да ги провери предложеното име на услугата и начинот на работа пред зачувувањето.',
+    sq: 'Lista e shërbimeve ka ndryshuar. Google Gemini mund të kontrollojë emrin e propozuar të shërbimit dhe mënyrën e punës para ruajtjes.',
+    en: 'The service list changed. Google Gemini can check the proposed service name and work mode before saving.',
+  },
   'Google Gemini koristi vaše poruke, deo razgovora i priložene fotografije da pripremi zadatak ili radni profil. Sami potvrđujete objavu.': {
     'sr-Cyrl': 'Google Gemini користи ваше поруке, део разговора и приложене фотографије да припреми задатак или радни профил. Сами потврђујете објаву.',
     bs: 'Google Gemini koristi vaše poruke, dio razgovora i priložene fotografije da pripremi zadatak ili radni profil. Sami potvrđujete objavu.',

@@ -262,6 +262,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   }
   const retry=(decision?:boolean)=>{
     // Status polling, reloading and non-AI mutations do not call Gemini.
+    if (pending?.kind==='change' && session.unreceived) return void session.retry(false,ai.serviceApproval())
     if (!sending || !session.unreceived) return void session.retry()
     if (retryMap && mapChoice.state==='loading') return
     withAssistant(()=>{

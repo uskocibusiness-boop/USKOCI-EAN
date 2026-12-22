@@ -8,7 +8,7 @@ import { backend } from '@/data/client'
 import { invoke } from '@/data/edge'
 import { commit, Failure, read } from '@/data/rpc'
 import { sessionIdentity } from '@/data/session-identity'
-import { createDraftController } from './controller'
+import { createDraftController, type ServiceApproval } from './controller'
 import { invalidateInterview } from './home-resume'
 import { interviewJournal } from './journal'
 import type { Draft, Outcome, Role } from './models'
@@ -63,7 +63,7 @@ export function useDraftSession(role:Role, existing?:string) {
   const {write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate} = controller
   const uncertain = controller.uncertain()
   return {...state,write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate,
-    retry:(allowMap=false)=>controller.retry(state,allowMap),
+    retry:(allowMap=false,approval?:ServiceApproval)=>controller.retry(state,allowMap,approval),
     checkAgain:uncertain && unreceived ? controller.checkAgain : undefined,
     startNew:uncertain ? ()=>controller.startNew(state) : undefined,
     recovering:progress==='loading' || progress==='checking',

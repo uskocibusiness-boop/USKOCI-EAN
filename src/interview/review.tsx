@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AppState, StyleSheet, View } from 'react-native'
 import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from '@/ui/icons'
+import { useAiChoice } from '@/privacy/ai'
 import { useLocale, type Translator } from '@/i18n'
 import { CapacityDeclaration, CapacityHelp, capacityConfirmed, capacityLabel } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
@@ -56,6 +57,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   assist:boolean; draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: (focus?:InterviewFocus) => void
 }) {
   const { language,t } = useLocale()
+  const ai = useAiChoice()
   const a = d.facts
   const work = d.role === 'WORKER'
   const excluded = new Set(work ? a.excludedServiceIds : undefined)
@@ -112,9 +114,9 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     if (blocked) return
     if (missing >= 0) edit(missing)
     else if (confirmPoints) void session.mutate('drafts.points',{points})
-    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true})
+    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true},ai.serviceApproval())
     else if (changeTime || pastDeadline(cutoff)) change({field:'time'})
-    else void session.mutate('tasks.publish')
+    else void session.mutate('tasks.publish',{},ai.serviceApproval())
   }
   const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject) =>
     <Detail label={fieldName(field,t)} art={art}>{value}</Detail>
@@ -139,7 +141,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       {activating && <CapacityDeclaration services={a.services}/>}
       {changeTime && !session.issue && <Notice kind="warning" text={t('Izabrano vreme je prošlo. Unesite novi termin.')} />}
       <Notice text={issue(session.issue,t,language,session.pending?.kind)} />
-      {session.pending && (session.issue || session.unreceived) ? <Button onPress={() => void session.retry()}
+      {session.pending && (session.issue || session.unreceived) ? <Button onPress={() => void session.retry(false,ai.serviceApproval())}
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
           testID={missing>=0 ? 'choose-location' : changeTime ? 'correct-draft-time' : 'accept-draft'} />}
@@ -210,6 +212,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       <T tone="detail" muted>{work ? t('Drugi vide samo područje rada. Centar ostaje privatan.') :
         t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
     </>}
+    {ai.dialog}
     {index!=null && <PointEditor assist={assist} draft={d} index={index} previous={matched ? d.points[index] : points[index]}
       onClose={() => edit(undefined)} onSave={save} />}
   </Screen>
