@@ -10,6 +10,8 @@ import {
 } from 'expo-audio'
 import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from '@/ui/icons'
 import { backend } from '@/data/client'
+import { Failure } from '@/data/rpc'
+import { explain } from '@/data/errors'
 import { waitForForeground } from '@/dictation/foreground'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
@@ -80,9 +82,13 @@ export function PhotoButton(props: PhotoButtonProps) {
       } else if ('limit' in props) props.onReady(ids,sizes)
       else props.onReady(ids[0]!)
     } catch (cause) {
-      if (!current.signal.aborted) report(cause instanceof PhotoBytesExceeded ?
-        t('Fotografije u jednoj poruci mogu imati ukupno do 12 MB.') :
-        t('Ne možemo da dodamo fotografiju. Pokušajte ponovo.'))
+      if (current.signal.aborted) return
+      const code = cause instanceof Failure ? cause.code : undefined
+      if (cause instanceof PhotoBytesExceeded) report(t('Fotografije u jednoj poruci mogu imati ukupno do 12 MB.'))
+      else if (code === 'PHOTO_PICKER') report(t('Ne možemo da učitamo fotografiju iz galerije. Pokušajte ponovo.'))
+      else if (code === 'PHOTO_ENCODING') report(t('Ne možemo da obradimo ovu fotografiju. Izaberite drugu.'))
+      else if (code === 'SESSION_EXPIRED' || code === 'TOO_FAST' || code === 'NETWORK') report(explain(t,cause))
+      else report(t('Fotografija nije poslata. Pokušajte ponovo.'))
     } finally {
       job.current = null
       setBusy(false)

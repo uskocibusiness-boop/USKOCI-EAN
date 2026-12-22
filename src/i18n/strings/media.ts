@@ -10,13 +10,23 @@ export const media = {
     sl: 'Fotografija ni na voljo.', mk: 'Фотографијата не е достапна.',
     sq: 'Fotografia nuk është e disponueshme.', en: 'Photo unavailable.',
   },
-  'Ne možemo da dodamo fotografiju. Pokušajte ponovo.': {
-    'sr-Cyrl': 'Не можемо да додамо фотографију. Покушајте поново.',
-    bs: 'Ne možemo dodati fotografiju. Pokušajte ponovo.',
-    hr: 'Ne možemo dodati fotografiju. Pokušajte ponovno.',
-    sl: 'Fotografije ni mogoče dodati. Poskusite znova.',
-    mk: 'Не можеме да ја додадеме фотографијата. Обидете се повторно.',
-    sq: 'Nuk mund ta shtojmë fotografinë. Provoni sërish.', en: 'Couldn’t add the photo. Try again.',
+  'Ne možemo da učitamo fotografiju iz galerije. Pokušajte ponovo.': {
+    'sr-Cyrl': 'Не можемо да учитамо фотографију из галерије. Покушајте поново.',
+    bs: 'Ne možemo da učitamo fotografiju iz galerije. Pokušajte ponovo.', hr: 'Ne možemo učitati fotografiju iz galerije. Pokušajte ponovno.',
+    sl: 'Fotografije iz galerije ni mogoče naložiti. Poskusite znova.', mk: 'Фотографијата не се вчита од галеријата. Обидете се повторно.',
+    sq: 'Nuk mund ta ngarkojmë fotografinë nga galeria. Provoni sërish.', en: 'Couldn’t load the photo from your library. Try again.',
+  },
+  'Ne možemo da obradimo ovu fotografiju. Izaberite drugu.': {
+    'sr-Cyrl': 'Не можемо да обрадимо ову фотографију. Изаберите другу.',
+    bs: 'Ne možemo obraditi ovu fotografiju. Izaberite drugu.', hr: 'Ne možemo obraditi ovu fotografiju. Odaberite drugu.',
+    sl: 'Fotografije ni mogoče obdelati. Izberite drugo.', mk: 'Не можеме да ја обработиме фотографијата. Изберете друга.',
+    sq: 'Nuk mund ta përpunojmë këtë fotografi. Zgjidhni një tjetër.', en: 'Couldn’t process this photo. Choose another one.',
+  },
+  'Fotografija nije poslata. Pokušajte ponovo.': {
+    'sr-Cyrl': 'Фотографија није послата. Покушајте поново.',
+    bs: 'Fotografija nije poslana. Pokušajte ponovo.', hr: 'Fotografija nije poslana. Pokušajte ponovno.',
+    sl: 'Fotografija ni bila poslana. Poskusite znova.', mk: 'Фотографијата не е испратена. Обидете се повторно.',
+    sq: 'Fotografia nuk u dërgua. Provoni sërish.', en: 'Photo not sent. Try again.',
   },
   'Snimite glasovnu poruku': {
     'sr-Cyrl': 'Снимите гласовну поруку', bs: 'Snimite glasovnu poruku', hr: 'Snimite glasovnu poruku',

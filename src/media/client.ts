@@ -1,15 +1,15 @@
 import { digest, CryptoDigestAlgorithm, randomUUID } from 'expo-crypto'
 import { File, Paths } from 'expo-file-system'
 import { fetch } from 'expo/fetch'
-import { ImageManipulator, SaveFormat } from 'expo-image-manipulator'
+import { ImageManipulator, SaveFormat, type ImageRef } from 'expo-image-manipulator'
 import { launchImageLibraryAsync } from 'expo-image-picker'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { backend, build } from '@/data/client'
 import { commit, Failure, read } from '@/data/rpc'
 import {
   cleanPhoto, cleanVoice, photoLimit, voiceLimit, type MediaKind, type PhotoKind,
 } from '../../supabase/functions/media/format'
-import { inSession, type MediaSession } from './session'
+import { inSession, samePhotoSession, type MediaSession } from './session'
 import { prepareUpload, uploadPrepared, uploadReceipt } from './upload'
 import { prepareBatch } from './photo-batch'
 import { isPrivateMediaCacheFile } from './cache-name'
@@ -119,29 +119,54 @@ function clearGenerated(uri: string) {
 
 export class PhotoBytesExceeded extends Error {}
 
-async function encodePhoto(kind: PhotoKind, uri: string, signal: AbortSignal, remaining: number) {
-  const max = kind === 'AVATAR' ? 768 : 1920
+// The native image loader scales before decoding. Both the original and
+// an optional SDR pass use the same bound. Never upload a picker file.
+async function rendered<T>(uri: string, max: number, signal: AbortSignal, use: (image: ImageRef) => Promise<T>) {
   const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
   try {
     const image = await ctx.renderAsync()
     try {
       if (signal.aborted) throw new Failure('UNAVAILABLE')
-      const output = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })
-      try {
-        const file = new File(output.uri)
-        if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
-        const data = cleanPhoto(await file.bytes(),kind === 'AVATAR')
-        if (data.byteLength > remaining) throw new PhotoBytesExceeded()
-        return data
-      } finally {
-        clearGenerated(output.uri)
-      }
+      return await use(image)
     } finally {
       image.release()
     }
   } finally {
     ctx.release()
   }
+}
+
+async function encodePhoto(kind: PhotoKind, uri: string, signal: AbortSignal, remaining: number) {
+  const avatar = kind === 'AVATAR'
+  const max = avatar ? 768 : 1920
+  async function jpeg(image: ImageRef) {
+    const output = await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })
+    try {
+      const file = new File(output.uri)
+      if (!file.exists || file.size > photoLimit) throw new Failure('INVALID_INPUT')
+      return cleanPhoto(await file.bytes(),avatar)
+    } finally {
+      clearGenerated(output.uri)
+    }
+  }
+  const bytes = await rendered(uri,max,signal,async image => {
+    try { return await jpeg(image) }
+    catch (error) {
+      // Android can preserve an Ultra HDR gain map as a second JPEG even
+      // after resizing. Flatten only the small rendered bitmap and run
+      // the same strict single-image and metadata checks again.
+      if (Platform.OS !== 'android' || signal.aborted) throw error
+      const sdr = await image.saveAsync({ format: SaveFormat.PNG })
+      try {
+        if (signal.aborted) throw error
+        return await rendered(sdr.uri,max,signal,jpeg)
+      } finally {
+        clearGenerated(sdr.uri)
+      }
+    }
+  }).catch(() => { throw new Failure('PHOTO_ENCODING') })
+  if (bytes.byteLength > remaining) throw new PhotoBytesExceeded()
+  return bytes
 }
 
 // Only a task draft may pick a batch. Encode and release each image before
@@ -156,7 +181,7 @@ export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1
     mediaTypes: ['images'], allowsMultipleSelection: limit > 1, legacy: false,
     ...(limit > 1 ? { selectionLimit: limit, orderedSelection: true } : {}),
     exif: false, base64: false, allowsEditing: false, quality: 1,
-  })
+  }).catch(() => { throw new Failure('PHOTO_PICKER') })
   if (selected.canceled) return { ids:[],sizes }
   const ids: string[] = []
   try {
@@ -168,7 +193,11 @@ export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1
       },
       async data => {
         if (signal.aborted) throw new Failure('UNAVAILABLE')
-        const id = await upload(kind,data,current,signal)
+        // A system picker may cover the app until the token has rotated.
+        // Bind the transfer to the current token of the original sign-in.
+        const latest = await mediaSession()
+        if (!samePhotoSession(current,latest)) throw new Failure('SESSION_EXPIRED')
+        const id = await upload(kind,data,latest,signal)
         ids.push(id) // Cleanup journal includes late successes after a sibling failed.
         sizes[id] = data.byteLength
         return id

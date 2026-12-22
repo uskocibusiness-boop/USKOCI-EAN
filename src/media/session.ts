@@ -1,6 +1,17 @@
+import { sessionIdentity } from '../data/session-identity.ts'
+
 // Credentials are used only while a single transfer is in progress.
 // Rechecking after each asynchronous step fences account changes and logout.
 export type MediaSession = { user: { id: string }; access_token: string }
+
+// Rotation while the picker is open is allowed only on the same sign-in.
+// From reservation to receipt the existing exact-token fence still applies.
+export function samePhotoSession(initial: MediaSession, latest: MediaSession) {
+  if (initial.user.id !== latest.user.id) return false
+  if (initial.access_token === latest.access_token) return true
+  const original = sessionIdentity(initial,0)
+  return !!original && original.sessionId === sessionIdentity(latest)?.sessionId
+}
 
 export async function inSession<T>(
   initial: MediaSession,
