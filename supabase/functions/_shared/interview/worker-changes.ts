@@ -1,13 +1,9 @@
 import { lineage, type Index } from './catalog.ts'
-import { checkedReference, requireValue as check, serviceFromModel, storedService } from './services.ts'
-import { isPlain, key } from './text.ts'
+import { checkedReference, priorSelection, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, ServicePlan } from './types.ts'
 
 const maximum = 100
-
-function identity(row: ServicePlan) {
-  return row.id ?? JSON.stringify([row.parentId,row.path?.map(p=>[p.kind,key(p.label)])])
-}
 
 // An unindexed repeat can fill missing details, but cannot change a prior
 // declaration or remove a mode. A different service never inherits them.
@@ -95,7 +91,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
       continue
     }
     const i = take(replaceIndex)
-    const old = rows[i]!
+    const old = priorSelection(index,rows[i]!,fields)
     // An empty modes array is not a request to withdraw a confirmed mode.
     // Verify identity first, then validate any handoff against the retained
     // modes. A different service still needs its own declaration.

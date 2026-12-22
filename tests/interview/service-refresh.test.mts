@@ -160,3 +160,93 @@ test('a broad skill supports same and child, and the root only anchors a new bra
       [{...nested,path:path.map(x=>({...x,kind:'SERVICE'})),proposedAt:live.version}])
   }
 })
+
+test('an explicit revisit of the same leaf under a new intermediate service keeps only declared modes',async()=>{
+  const worker={role:'WORKER' as const,businessEnabled:true}
+  const branch=catalogRef(seedCatalog.nodes.find(x=>x.id===dance.parentId)!)
+  const initial=await respond({...job,services:[{ref:branch,path:[{label:newDance.label}],modes:['ON_SITE'],capacity:'BUSINESS'}]},worker)
+  const before=structuredClone(initial.facts)
+  const input={...worker,facts:initial.facts,catalog:updated,text:'Radim i u Beogradu.'}
+  const edit={replaceIndex:0,ref:choice,path:[],capacity:null}
+  for (const modes of [[],['ON_SITE']]) for (const status of ['ASK','READY']) {
+    const {facts}=await respond({status,services:[{...edit,modes}],places:['Vojvodina','Beograd']},input)
+    assert.deepEqual(facts.services,[{id:newDance.id,label:newDance.label,modes:['ON_SITE'],capacity:'BUSINESS'}])
+  }
+  const changed=await respond({status:'READY',services:[{...edit,modes:[],capacity:'PRIVATE'}]},input)
+  assert.equal(changed.facts.services[0]?.capacity,'PRIVATE')
+  const dual={...updated,nodes:[...seedCatalog.nodes,{...newDance,modes:dance.modes}]}
+  const added=await respond({services:[{...edit,modes:['REMOTE','ON_SITE']}]},{...input,catalog:dual})
+  assert.deepEqual(added.facts.services.map(s=>[s.id,s.modes,s.capacity]),[
+    [newDance.id,['ON_SITE'],'BUSINESS'],[newDance.id,['REMOTE'],undefined],
+  ])
+  const blocked={...input,facts:{...input.facts,excludedServiceIds:[dance.id]}}
+  await assert.rejects(respond({status:'READY',services:[{...edit,modes:[]}]},blocked),/INCOMPLETE_FIELDS/)
+  await assert.rejects(respond({status:'READY',services:[{...edit,modes:['ON_SITE']}]},
+    {...input,businessEnabled:false}),/INCOMPLETE_FIELDS/)
+  assert.deepEqual(initial.facts,before)
+})
+
+test('revisiting is not a transfer to a sibling, another branch or an alias and cannot guess the ID',async()=>{
+  const service:ServicePlan={...plan(newDance.label),parentId:dance.parentId!,capacity:'BUSINESS'}
+  const worker={role:'WORKER' as const,businessEnabled:true,facts:{services:[service]},catalog:updated}
+  const edit={replaceIndex:0,ref:choice,modes:[],path:[],capacity:null}
+  const untouched=await respond({places:['Srbija']},worker)
+  assert.equal(untouched.facts.services[0]?.id,null)
+  const otherParent=seedCatalog.nodes.find(n=>n.label==='Časovi matematike')!
+  const alias={...newDance,label:'Latino ples',aliases:[newDance.label]}
+  for (const node of [dance,{...newDance,parentId:otherParent.id},alias]) {
+    const catalog=node===dance ? updated : {...updated,nodes:[...seedCatalog.nodes,node]}
+    const {facts}=await respond({services:[{...edit,ref:catalogRef(node)}]},{...worker,catalog})
+    assert.equal(facts.services[0]?.id,node.id)
+    assert.deepEqual(facts.services[0]?.modes,[])
+    assert.equal(facts.services[0]?.capacity,undefined)
+  }
+  await assert.rejects(respond({services:[{...edit,ref:newDance.id+'|'+dance.label}]},worker),/INVALID_MODEL_RESPONSE/)
+})
+
+test('a repeated remote workshop ref preserves the prior handoff only for that service',async()=>{
+  const service={ref:ref('Popravka odeće'),modes:['REMOTE'],path:[]}
+  const initial=await respond({...task,services:[{...service,ship:true,exchangeCity:'Novi Sad'}],places:[]})
+  const input={facts:initial.facts,text:'Želim ponude.'}
+  const old=structuredClone(initial.facts.services)
+  for (const current of [service,{modes:['REMOTE']},{...service,ship:null,exchangeCity:' '}]) {
+    const {facts}=await respond({status:'READY',payment:{mode:'OFFERS'},services:[current]},input)
+    assert.deepEqual(facts.services,old)
+  }
+  const change=await respond({services:[{...service,exchangeCity:'Niš'}]},input)
+  assert.deepEqual(change.facts.services[0]?.handoff,{required:true,localExchange:{city:'Niš',countryCode:'RS'}})
+  for (const other of [{...service,ship:false},{...service,modes:['ON_SITE']},{...service,ref:ref('Krojačke usluge')}]) {
+    const {facts}=await respond({services:[other]},input)
+    assert.equal(facts.services[0]?.handoff,undefined)
+  }
+  assert.deepEqual(initial.facts.services,old)
+})
+
+test('revisited workshop declarations follow the original mode even when the edits arrive in reverse order',async()=>{
+  const parent=seedCatalog.nodes.find(n=>n.label==='Krojačke usluge')!
+  const leaf:CatalogNode={...parent,id:'6ca08c5f-bfa6-4058-a643-0a64a3697b16',label:'Krpanje farmerki',parentId:parent.id,aliases:[]}
+  const branch={ref:catalogRef(seedCatalog.nodes.find(n=>n.id===parent.parentId)!),path:[{label:leaf.label}]}
+  const catalog={version:seedCatalog.version+1,nodes:[...seedCatalog.nodes,leaf]}
+  const selection={ref:catalogRef(leaf),path:[]}
+  const worker={role:'WORKER' as const,businessEnabled:true}
+  const initial=await respond({...job,services:[
+    {...branch,modes:['ON_SITE'],capacity:'PRIVATE'},
+    {...branch,modes:['REMOTE'],capacity:'BUSINESS',exchangeCity:'Novi Sad'},
+  ]},worker)
+  const input={...worker,catalog,facts:initial.facts}
+  for (const swap of [false,true]) {
+    const {facts}=await respond({status:'READY',services:[
+      {...selection,replaceIndex:1,modes:swap?['ON_SITE']:[],capacity:null},
+      {...selection,replaceIndex:0,modes:swap?['REMOTE']:[],capacity:null},
+    ]},input)
+    const expected=[
+      {id:leaf.id,label:leaf.label,modes:['ON_SITE'],capacity:'PRIVATE'},
+      {id:leaf.id,label:leaf.label,modes:['REMOTE'],capacity:'BUSINESS',handoff:initial.facts.services[1]!.handoff},
+    ]
+    assert.deepEqual(facts.services,swap?expected.reverse():expected)
+  }
+  const need=await respond({...task,services:[{...branch,modes:['REMOTE'],exchangeCity:'Novi Sad'}],places:[]})
+  const saved=await respond({status:'READY',services:[{...selection,modes:['REMOTE']}]},{catalog,facts:need.facts})
+  assert.equal(saved.facts.services[0]?.id,leaf.id)
+  assert.deepEqual(saved.facts.services[0]?.handoff,need.facts.services[0]?.handoff)
+})

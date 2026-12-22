@@ -6,7 +6,7 @@ import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues } from './coverage.ts'
 import { availableModes, refFor, validateServicePlans, type Index } from './catalog.ts'
-import { cleanPlace, fields, InvalidModelResponse, requireValue as check, serviceFromModel } from './services.ts'
+import { cleanPlace, fields, InvalidModelResponse, priorSelection, requireValue as check, serviceFromModel, serviceIdentity } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -354,11 +354,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
           raw.modes.length===1 && !('ref' in raw || 'path' in raw)) {
         const choice=current.id ? {ref:refFor(index,current.id)}
           : {ref:refFor(index,current.parentId??''),path:current.path}
-        if (current.handoff && current.modes.includes('REMOTE') && raw.modes[0]==='REMOTE' &&
-            !('ship' in raw || 'exchangeCity' in raw)) {
-          raw={...raw,...choice,ship:!!current.handoff.shippingCountries?.length,
-            ...(current.handoff.localExchange && {exchangeCity:current.handoff.localExchange.city})}
-        } else raw={...raw,...choice}
+        raw={...raw,...choice}
       }
       // The catalog may permit either mode. Neither is chosen until the
       // user answers Gemini's clarification. Do not replace a saved mode.
@@ -366,7 +362,18 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
           raw.modes.length===2 && raw.modes.includes('REMOTE') && raw.modes.includes('ON_SITE')) {
         const proposal=serviceFromModel(index,input,{...raw,modes:[]})
         if (!facts.services.length) facts.services=[proposal]
-      } else facts.services=[serviceFromModel(index,input,raw)]
+      } else {
+        const selected=serviceFromModel(index,input,raw)
+        // A repeated ref and a mode-only edit preserve the same agreement.
+        // A different service or explicit transfer choice always stands alone.
+        if (current?.handoff?.required && facts.services.length===1 && isPlain(raw) &&
+            current.modes.includes('REMOTE') && selected.modes.includes('REMOTE') &&
+            !('ship' in raw || 'exchangeCity' in raw) &&
+            serviceIdentity(priorSelection(index,current,raw))===serviceIdentity(selected)) {
+          selected.handoff=current.handoff
+        }
+        facts.services=[selected]
+      }
     }
   }
   if (need) {

@@ -42,7 +42,7 @@ const reply=(status:number,value:unknown)=>new Response(JSON.stringify(value),{s
 const rejected=(message='SERVICE_REFRESH',status=400,code='P0001')=>reply(status,{code,message})
 const ok=()=>reply(200,{id:'result'})
 const noop=()=>{}
-async function open(role:Role='NEED') {
+async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   const storage=new Map<string,string>()
   const entries=createEntries({
     async getItem(key){return storage.get(key)??null},
@@ -51,7 +51,7 @@ async function open(role:Role='NEED') {
   })
   const book=entries.scope('actor',role)
   const draft:Draft={id:'draft',version:7,market:'RS',stage:'READY',role,baseProfileVersion:3,
-    updatedAt:'',resultId:null,mediaIds:[],missing:[],facts:{services:[]},points:[],pointHints:[],turns:[]}
+    updatedAt:'',resultId:null,mediaIds:[],missing:[],facts:{services},points:[],pointHints:[],turns:[]}
   const calls:string[]=[], writes:unknown[]=[], edge:unknown[]=[], pinned:boolean[]=[]
   const op=role==='NEED'?'tasks.publish':'work.accept'
   const fields=role==='WORKER'?{profileVersion:3,confirmCapacity:true}:{}
@@ -430,5 +430,53 @@ test('another screen settling the receipt during a refresh prevents replay over 
   assert.deepEqual(app.calls,['drafts.get',app.op,'interview'])
   assert.deepEqual((await other.load('draft'))?.input,replacement)
   assert.equal(app.page.snapshot().published,undefined)
+  app.close()
+})
+
+test('mixed worker capacities are preserved through the real refresh in original offer order',async()=>{
+  const {refreshServices}=await import('../../supabase/functions/_shared/interview/refresh-services.ts')
+  const {InterviewCatalog,catalogRef}=await import('../../supabase/functions/_shared/interview/catalog.ts')
+  const {seedCatalog}=await import('../interview/seed.mts')
+  const {envelope}=await import('../interview/dialogue.mts')
+  const parent=seedCatalog.nodes.find(n=>n.label==='Krojačke usluge')!
+  const fixed=seedCatalog.nodes.find(n=>n.label==='Molerski radovi')!
+  const leaf={...parent,id:'6ca08c5f-bfa6-4058-a643-0a64a3697b16',label:'Krpanje farmerki',aliases:[],parentId:parent.id}
+  const catalog={version:seedCatalog.version+1,nodes:[...seedCatalog.nodes,leaf]}
+  const plan={id:null,label:leaf.label,parentId:parent.parentId!,path:[{kind:'SERVICE' as const,label:leaf.label}],proposedAt:seedCatalog.version}
+  const services:Draft['facts']['services']=[
+    {...plan,modes:['ON_SITE'],capacity:'PRIVATE'},
+    {id:fixed.id,label:fixed.label,modes:['ON_SITE'],capacity:'BUSINESS'},
+    {...plan,modes:['REMOTE'],capacity:'BUSINESS',handoff:{required:true,localExchange:{countryCode:'RS',city:'Novi Sad'}}},
+  ]
+  const app=await open('WORKER',services)
+  const old=structuredClone(services)
+  const phases:string[]=[]
+  let saved:unknown
+  app.config.refresh=async()=>{
+    const state=await refreshServices(new InterviewCatalog(),async(phase,data)=>{
+      phases.push(phase)
+      if (phase==='service.read') return {state:'REVIEW',role:'WORKER',pending:[0,2],services,catalog,catalogVersion:catalog.version}
+      if (phase==='service.reserve') return {state:'RESERVED',claim:'fixture'}
+      saved=data.services
+      return {state:data.state as string}
+    },reserve=>async request=>{
+      assert.ok(await reserve('fixture',20000))
+      assert.doesNotMatch(JSON.stringify(request.contents),/Novi Sad|PRIVATE|BUSINESS/)
+      return envelope({choices:[2,0].map(index=>({index,decision:'SAME',ref:catalogRef(leaf)}))})
+    })
+    return {data:{state},error:null}
+  }
+  await app.post()
+  assert.deepEqual(saved,[
+    {id:leaf.id,label:leaf.label,modes:['ON_SITE'],capacity:'PRIVATE'},
+    old[1],
+    {id:leaf.id,label:leaf.label,modes:['REMOTE'],capacity:'BUSINESS',handoff:old[2]!.handoff},
+  ])
+  assert.deepEqual(services,old)
+  assert.deepEqual(phases,['service.read','service.reserve','service.finish'])
+  assert.deepEqual(app.calls,['drafts.get',app.op,'interview',app.op])
+  const write={op:'work.accept',request_id:'local-1',body:{draftId:'draft',version:7,profileVersion:3,confirmCapacity:true}}
+  assert.deepEqual(app.writes,[write,write])
+  assert.equal(app.page.snapshot().published,'result')
   app.close()
 })

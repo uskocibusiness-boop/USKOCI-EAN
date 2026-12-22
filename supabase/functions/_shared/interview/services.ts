@@ -1,6 +1,6 @@
 import { type contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { fold } from '../moderation/normalize.ts'
-import { availableModes, catalogRef, resolvePath, type Index } from './catalog.ts'
+import { availableModes, catalogRef, lineage, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
@@ -54,6 +54,20 @@ function pathLabel(index: Index, value: unknown): value is string {
   if (!node) return false
   const spelling = fold(value)
   return [node.label,...node.aliases ?? []].some(name=>fold(name)===spelling)
+}
+
+export function serviceIdentity(row: ServicePlan) {
+  return row.id ?? JSON.stringify([row.parentId,row.path?.map(p=>[p.kind,key(p.label)])])
+}
+
+// For an explicit edit only. A concurrent proposal may now have its own ID
+// one or more levels below the original service. Never choose a ref here,
+// infer a different skill from an alias, or cross an unrelated branch.
+export function priorSelection(index: Index, old: ServicePlan, fields: Record<string,unknown>): ServicePlan {
+  if (old.id || old.proposedAt!==0 || old.path?.length!==1 || 'path' in fields || !('ref' in fields)) return old
+  const node = checkedReference(index,fields.ref)
+  if (node.label!==old.label || !lineage(index,node).some(p=>p.kind==='SERVICE' && p.id===old.parentId)) return old
+  return {id:node.id,label:node.label,modes:old.modes,capacity:old.capacity,handoff:old.handoff}
 }
 
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {

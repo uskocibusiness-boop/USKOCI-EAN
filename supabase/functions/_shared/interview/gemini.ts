@@ -17,7 +17,8 @@ const common = [
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
   'U sebi odredite šta se radi i koji rezultat korisnik dobija. Pronađite u stablu stručnjake za tu radnju. Zajednički proizvod ili materijal ne znači isti posao. Osmišljavanje, izrada, montaža, popravka, dostava i obuka su različite delatnosti.',
   'Ista radnja i isti obim imaju isti ref i path=[] bez obzira na sinonime. Za široku ponudu birajte tačan zajednički obim. Za specijalizaciju koja traži različitu veštinu nađite užu uslugu ili je predložite. Nije dovoljno da neko ko radi sličan posao možda radi i ovaj.',
-  'Za novu delatnost path=[{label}]. Izaberite najuži širi ref za koji zaista važi da je novi posao vrsta te usluge. Proverite da će svima koji nude tu granu odgovarati ovakvi poslovi. Ako ne, uzmite sledeću odgovarajuću širu uslugu ili drugu granu, na kraju koren. Ne stavljajte jedan srodan zanat ispod drugog.',
+  'Za novu uslugu izaberite najuži postojeći ref koji je u potpunosti obuhvata. Da li oni koji nude celu tu granu očekuju i ovaj posao? Ako ne, tražite širu uslugu ili drugu granu, na kraju koren. Ne podređujte srodne zanate jedan drugom.',
+  'U path stavite samo nivoe koji nedostaju, od šire usluge do specijalnosti. Jedan ako je dovoljan. Poslednji naziv mora biti razumljiv i bez razgovora. Sačuvajte radnju i ono što određuje ko može da je obavi. Izostavite pojedinosti koje ne menjaju izbor izvršioca.',
   'Isto stablo za ponudu i traženje. Koji bi ref izabrao izvršilac kada sam opiše ono što je ovde potrebno? Uloge moraju da se sretnu. Ne sužavajte prema materijalu, količini i pratećim koracima. Ako bi dve različite struke došle u obzir, razjasnite cilj posla.',
   'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
   'O ON_SITE svaki rad uživo na dogovorenom mestu, bez obzira ko dolazi. R REMOTE je digitalni rad ili rad na predmetu predatom radionici. OR oba moguća. X uz R zahteva predaju. Za ličnu predaju predmeta exchangeCity, za izričito slanje i prijem poštom ship. Za digitalni rad bez predmeta izostavite oba polja. redacted nikada nije mesto. Za REMOTE nema mape.',
@@ -36,7 +37,7 @@ const instructions: Record<Role,string> = {
     'Naslov i opis bez mesta, skraćenica mesta, orijentira, rute, termina, iznosa, ponuda i broja izvršilaca. Mesta samo u map. Za promenu samo tih polja description=null.',
     'Nikada ne podrazumevajte OFFERS ni FLEXIBLE. Oboje samo ako korisnik izabere, u known su rešeni. payment je budžet ili želja da se ljudi jave sa cenom. Nije način plaćanja, ni u potvrdi.',
     'Odgovorite i na usputno pitanje.',
-    'services je glavni rezultat. Izmena samo za novi cilj ili precizniju specijalnost. Prateće radnje su u opisu, čak i doprema za montažu.',
+    'services je glavni rezultat. Menjajte samo uslugu, način ili predaju koju osoba menja. Za ostale izmene services=[]. Prateće radnje su u opisu, čak i doprema za montažu.',
     'Mesto zasebno. AWAITING_CITY već skriva adresu. Dopuna je RESUME sa city i četiri ishoda bez stops. SEARCH za novu adresu.',
     'map.stops grad ili selo u nominativu i opcioni kvart. Zadržite grad pri ispravci, changedStops od 1. REMOTE map=null, pri prelasku i clear places.',
     'DETAIL za sam grad ili kraj. Pitajte jednom za ulicu ili orijentir. Ako ne znaju, žele sami ili manualMap, PICK da označe mesto.',
@@ -91,7 +92,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const branch={
     ref:{...text,description:'ID|naziv za samu radnju. Uz path šira struka koja već obuhvata i taj rad.'},
     path:{...list(object({label:text},['label'])),maxItems:8,
-      description:'Za postojeću uslugu []. Samo za nov posao koraci od roditelja do nove usluge.'},
+      description:'Za postojeću uslugu []. Inače samo novi nivoi ispod ref, od šire do uže usluge.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Grad predaje u nominativu.'}}
   // Only remote work can involve handing the item to a workshop.
