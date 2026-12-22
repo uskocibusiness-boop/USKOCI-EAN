@@ -422,3 +422,17 @@ test('privacy context covers a profile address and mixed turns, never a private 
   assert.ok(!('currentTopic' in map))
   assert.equal(map.text,address)
 })
+
+test('a contact question without a number is preserved in both roles without inferring a new topic',()=>{
+  for (const role of ['NEED','WORKER'] as const) {
+    const text='Da li da ostavim kontakt u opisu ili da se čujemo ovde?'
+    const request=modelRequest({...base,role,text}).request
+    const input=contextOf(request)
+    assert.equal(input.text,text)
+    assert.deepEqual(input.redacted,[])
+    assert.ok(!('currentTopic' in input))
+    const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string}}}
+    assert.match(schema.properties.reply.description,/privatnost i uputite na Poruke/)
+    assert.match(request.systemInstruction.parts[0]!.text,role==='NEED'?/kao autor prvi pišete iz primljene prijave/:/autor zadatka prvi piše/)
+  }
+})
