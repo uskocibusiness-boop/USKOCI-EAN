@@ -390,7 +390,8 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.ok(!JSON.stringify(current).includes(email))
     assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
     assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
-    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke/)
+    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke.*pre izbora/)
+    assert.match(normal.systemInstruction.parts[0]!.text,/iz njene prijave i pre izbora/)
     const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
       {role:'user',text:email}, {role:'assistant',text:'Za dogovor možete koristiti Poruke.'},
     ]}).request
