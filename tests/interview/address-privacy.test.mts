@@ -385,6 +385,8 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     const hidden=contextOf(current)
     assert.equal(hidden.text,'')
     assert.ok(hidden.redacted.includes('CONTACT'))
+    assert.match(hidden.currentTopic,/Kontakt/)
+    assert.ok(!('currentTopic' in contextOf(normal)))
     assert.ok(!JSON.stringify(current).includes(email))
     assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
     assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
@@ -396,5 +398,18 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.deepEqual(historical,{text:'',redacted:['CONTACT']})
     assert.ok(!JSON.stringify(follow).includes(email))
     assert.deepEqual(follow.systemInstruction,normal.systemInstruction)
+    assert.ok(!('currentTopic' in contextOf(follow)))
   }
+})
+
+test('privacy context covers a profile address and mixed turns, never a private map search',()=>{
+  const profile=contextOf(modelRequest({...base,role:'WORKER',text:address}).request)
+  assert.equal(profile.text,'')
+  assert.match(profile.currentTopic,/adresa/)
+  const mixed=contextOf(modelRequest({...base,role:'WORKER',text:'Imam svoj alat. Kontakt: pomoc@primer.invalid.'}).request)
+  assert.match(mixed.text,/svoj alat/)
+  assert.match(mixed.currentTopic,/Kontakt/)
+  const map=contextOf(modelRequest({...base,role:'NEED',locationAllowed:true,requestId:crypto.randomUUID(),text:address}).request)
+  assert.ok(!('currentTopic' in map))
+  assert.equal(map.text,address)
 })

@@ -196,8 +196,6 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ? ' Bez promene mesta ne tražite novu potvrdu.'
       : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Odgovorite na najnoviju poruku, čak i kada je nacrt već spreman. Razlikujte nalog da tekst unesete ili izmenite odmah od traženja predloga bez upisa. U predlogu samo konkretne poznate činjenice. Uz pitanje o predlogu ne pominjite pregled. READY dopušta pregled nacrta. Ne tvrdite da je profil objavljen ili ažuriran.')},
   }
-  // Ground the model in what could not be forwarded. Preserve its decision
-  // about the rest of the turn and never synthesize a message on the server.
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH samo o mestu, bez naziva, brojeva, najave ili afterMap.'
@@ -325,6 +323,8 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
   const {areaOptions,...feedback}=correction??{}
   const resolved=areaOptions && input.role==='WORKER'
     ? [...new Set([...areaOptions,...(prior.areas??[])])] : undefined
+  const hiddenContact=current.removed.includes('CONTACT')
+    || (input.role==='WORKER' && current.removed.includes('PRIVATE_ADDRESS'))
   const privateContext = {
     role:input.role,market:input.market,language:input.language,currency:input.currency,
     timeZone:input.timeZone,today:local.date,now:local.time,
@@ -354,18 +354,17 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
       }),
       clarifyStops}),
     locationAllowed,redacted:current.removed,text:current.text,
+    // Keep the topic next to the latest text even if redaction removed
+    // the entire sentence. It is context, never a synthesized user quote.
+    ...(hiddenContact && {currentTopic:'Kontakt ili tačna adresa u javnom opisu. Vrednost je izostavljena radi privatnosti.'}),
     ...(correction && {correction:feedback}),
   }
-  const hiddenContact=current.removed.includes('CONTACT')
-    || (input.role==='WORKER' && current.removed.includes('PRIVATE_ADDRESS'))
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
   const request: GeminiRequest = {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(hiddenContact ? [{
-      // This turn can consist entirely of withheld text. The model must
-      // still know what to address without seeing the value or losing its role.
-      text:'U poslednjoj poruci je izostavljen privatni kontakt ili adresa. Čak i ako je text prazan ili je nacrt spreman, u reply prvo kratko i svojim rečima objasnite da se ti podaci ne objavljuju i da se razgovara kroz Poruke. Ne tražite ih ponovo. Obradite i preostali sadržaj. Ako nema drugih izmena, sačuvajte dosadašnji nacrt.',
+      text:'Odgovorite na currentTopic i kada nema drugog teksta. Svojim rečima objasnite da se ti podaci ne objavljuju i da se kontakt ostvaruje kroz Poruke. Ne tražite ih ponovo. Ne ponavljajte poziv na pregled. Sačuvajte sve ostale izmene.',
     }] : []),...(correction ? [{
       text:repairInstructions(correction),
     }] : [])]},
