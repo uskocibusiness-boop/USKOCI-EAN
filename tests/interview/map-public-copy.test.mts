@@ -142,3 +142,27 @@ test('a correction cannot expose either verified private name by dropping the lo
   assert.deepEqual(queries,['Dunavski park, Novi Sad','SPENS, Novi Sad'])
   assert.equal(result.facts.description,decision.description)
 })
+
+test('separate private lookup from public job edits without another generation',async()=>{
+  const first=await trial('Preuzimanje stolica u Novom Sadu.',{action:'DETAIL',stops:[{city,lookup:null}],afterMap}).turn
+  const context={...base,requestId:'amend',locationAllowed:true,facts:first.facts}
+  for (const mixed of [false,true]) {
+    const text=mixed?'Kod glavne pošte. Ipak imam četiri stolice, prevoz je potreban.':'Kod glavne pošte.'
+    const updated=mixed?'Predajem četiri stolice. Potreban je i prevoz.':null
+    const queries:string[]=[]
+    let generations=0
+    const result=await runInterview({...context,text},async request=>{
+      generations++
+      const schema=request.generationConfig.responseJsonSchema as {properties:Record<string,unknown>}
+      const keys=Object.keys(schema.properties)
+      assert.ok(keys.indexOf('map')>=0 && keys.indexOf('map')<keys.indexOf('description'))
+      return envelope({intent:'REQUEST',status:'ASK',missing:['time'],services:[],
+        description:updated,map:search(stop('glavna pošta')),reply:'Koji deo grada?'})
+    },undefined,async query=>{queries.push(query);return 'missing'})
+    assert.equal(generations,1)
+    assert.equal(queries.length,1)
+    assert.equal(result.facts.description,updated??decision.description)
+    assert.equal(result.facts.title,decision.title)
+    assert.equal(result.reply,outcomes.ifMissing)
+  }
+})
