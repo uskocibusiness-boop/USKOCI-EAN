@@ -4,9 +4,9 @@ import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/mar
 import { AmbiguousArea } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
-import { pendingStreet } from './map-request.ts'
+import { mentionsPhrase, pendingStreet } from './map-request.ts'
 import { repeatsStop, resolveMap, type SearchMap } from './map-search.ts'
-import { modelRequest } from './gemini.ts'
+import { mapQuestionRequest, modelRequest } from './gemini.ts'
 import { decodeTurn, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
@@ -159,7 +159,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       throw error
     }
   }
-  const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>) => {
+  const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>,firstPass=false) => {
     if (!decision) throw Error('INCOMPLETE_RESPONSE')
     const payload = unpackMap(input,decision)
     // A provider safety stop is an interface state, never a replacement assistant message.
@@ -190,12 +190,32 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       delete result.facts.afterMap
     // Only the selected Gemini sentence leaves this function. A discarded
     // alternative may contain a private address. Never return or store it.
-    if (privacyReason(result.reply,'assistant') || repeatsStop(result.reply,protectedStops)) throw Error('PRIVATE_REPLY')
+    const privateReply=(text:string)=>privacyReason(text,'assistant') || repeatsStop(text,protectedStops)
+    if (privateReply(result.reply)) {
+      // The result, search grant and route are already complete. Never replay
+      // them because the wording of a map question disclosed a private name.
+      const request=result.facts.mapRequest
+      const steps=request?.suggestions
+      if (!firstPass || !correct || !searched || !steps?.length || request?.turnId!==input.requestId)
+        throw Error('PRIVATE_REPLY')
+      const next=correct({issue:'PRIVATE_REPLY',section:'mapQuestion'},usage)
+      if (!next) throw Error('PRIVATE_REPLY')
+      const raw=await next(mapQuestionRequest(input.language,steps))
+      const charge=metering(raw)
+      account?.(charge)
+      const revised=responsePayload(raw)
+      const question=revised.reply
+      if (Object.keys(revised).length!==1 || !clean(question,240) || privateReply(question) ||
+          /\p{N}/u.test(question) || [...protectedStops].some(name=>mentionsPhrase(question,name,true)))
+        throw Error('PRIVATE_REPLY')
+      result.reply=question
+      result.usage=charge
+    }
     return result
   }
 
   const first=await decide(transport)
-  try { return await accept(first) }
+  try { return await accept(first,true) }
   catch (error) {
     if (searched || !correct || (first.decision && first.decision.status!=='ASK' && first.decision.status!=='READY')) throw error
     const feedback:Correction|undefined = first.decision ? correctionFor(error)

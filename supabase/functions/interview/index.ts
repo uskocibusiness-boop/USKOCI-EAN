@@ -72,7 +72,7 @@ Deno.serve(async req => {
     if (started.state !== 'ACQUIRED') return json(started)
     const process=async (preview?:(raw:string)=>void) => {
       let modelStart=0, modelEnd=0
-      let firstSearch: number | undefined
+      let firstSearch: number | undefined, afterSearch: number | undefined
       let firstEnd=0, correctionStart=0
       let result
       let replyUsage: Usage | undefined
@@ -94,6 +94,8 @@ Deno.serve(async req => {
         const windowMs=()=>generationWindow(performance.now()-received,inline)
         const generate=(feedback?:Correction,initial?:Usage)=>{
           if (!hosted || (feedback && (windowMs()<10_000 || req.signal.aborted))) return
+          // Only a question correction starts after the lookup has completed.
+          if (feedback?.section==='mapQuestion') afterSearch=performance.now()
           return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),
             async (model,reserve)=>{
               if (!feedback) {
@@ -114,7 +116,8 @@ Deno.serve(async req => {
               correctionStart=performance.now()
               corrected=feedback
               return true
-            },fetch,images,()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:preview)
+            },fetch,feedback?.section==='mapQuestion'?[]:images,
+            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:preview)
         }
         let searchSignal: AbortSignal | undefined
         result = await runInterview({
@@ -184,12 +187,16 @@ Deno.serve(async req => {
       const done=performance.now()
       if (corrected && receipt.state==='DONE')
         console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section,
-          initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-firstEnd),
+          initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-(afterSearch??firstEnd)),
           correctionMs:Math.round(modelEnd-correctionStart)}))
       if (done-received>=5000 && receipt.state==='DONE') {
+        const mapEnd=afterSearch??commit
+        const mapMs=mapEnd-(firstSearch??mapEnd)
+        const generateMs=afterSearch===undefined ? modelEnd-modelStart : (firstEnd-modelStart)+(modelEnd-afterSearch)
+        const decodeMs=commit-modelStart-generateMs-mapMs
         console.info(JSON.stringify({event:'interview_slow',
-          setupMs:Math.round(modelStart-received),generateMs:Math.round(modelEnd-modelStart),
-          decodeMs:Math.round((firstSearch??commit)-modelEnd),mapMs:Math.round(commit-(firstSearch??commit)),
+          setupMs:Math.round(modelStart-received),generateMs:Math.round(generateMs),
+          decodeMs:Math.round(decodeMs),mapMs:Math.round(mapMs),
           writeMs:Math.round(done-commit)}))
       }
       return json(receipt.state === 'FAILED' ? {id:draftId,...receipt} : receipt)

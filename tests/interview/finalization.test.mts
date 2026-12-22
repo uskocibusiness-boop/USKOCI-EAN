@@ -27,7 +27,7 @@ const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {live?:boolean;correct?:boolean;phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {live?:boolean;correct?:boolean|'mapQuestion';phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
 
 async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
@@ -53,8 +53,18 @@ async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,
       return new Response('data: '+JSON.stringify(result)+'\n\n',{headers:{'Content-Type':'text/event-stream'}})
     }
     if (String(url).endsWith(':generateContent')) {
-      if(phases) now=correct && !steps.includes('model') ? 2050 : 4400
+      if(phases) now=correct===true && !steps.includes('model') ? 2050 : 4400
       steps.push('model')
+      if(correct==='mapQuestion') {
+        if(steps.includes('correct')) {
+          if(phases) now=6500
+          assert.doesNotMatch(String(init.body),/Izmišljena|Novi Sad|inlineData/)
+          return Response.json(envelope({reply:lookup.ifOnMap},'STOP',
+            {promptTokenCount:125,candidatesTokenCount:25,totalTokenCount:150}))
+        }
+        const sensitive='Je li to Ulica Izmišljena?'
+        return Response.json(envelope({...decision,reply:sensitive,lookup:[{...lookup,ifOnMap:sensitive}]}))
+      }
       if(correct && !steps.includes('correct')) return Response.json(envelope({...decision,reply:''}))
       if (fail) return Response.json(envelope({},'MAX_TOKENS'))
       return Response.json(envelope({...decision,...(map && {lookup:[lookup]})}))
@@ -70,7 +80,7 @@ async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,
     switch (step) {
       case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[]})
       case 'reserve':if(phases) now=250;return Response.json({allowed:true})
-      case 'correct':if(phases) now=2280;return Response.json({allowed:true})
+      case 'correct':if(phases) now=correct==='mapQuestion'?5420:2280;return Response.json({allowed:true})
       case 'BEGIN':return map==='BEGIN'?stall(clock,init):Response.json({market:'RS',language:'sr-Latn'})
       case 'RESOLVE':return map==='RESOLVE'?Object.assign(new Response(),{json:()=>stall(clock,init)}):
         Response.json({resolutionId:'11111111-2222-4333-8444-555555555555',placeId:'gn:3194360'})
@@ -186,6 +196,26 @@ test('a metered correction separates the initial generation, preparation and new
     {event:'interview_corrected',issue:'INVALID_REPLY',initialMs:1800,prepareMs:230,correctionMs:2120},
     {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:800,writeMs:210},
   ])
+})
+
+test('a map question corrected after a search counts the map once and keeps all phase durations nonnegative',async()=>{
+  const out=await run({correct:'mapQuestion',phases:true,elapsed:6710,map:'ok'})
+  assert.deepEqual(out.steps,['begin','reserve','model','BEGIN','location','RESOLVE','correct','model','finish'])
+  assert.deepEqual(out.body,receipt)
+  const {args}=JSON.parse(out.commits[0]!)
+  assert.equal(args.result.reply,lookup.ifOnMap)
+  assert.equal(args.result.usage.totalTokenCount,150)
+  assert.equal(args.result.facts.mapRequest.suggestions[0].city,'Novi Sad')
+  const logs=out.logs.map(row=>JSON.parse(row))
+  assert.deepEqual(logs,[
+    {event:'interview_corrected',issue:'PRIVATE_REPLY',section:'mapQuestion',initialMs:4150,prepareMs:220,correctionMs:1080},
+    {event:'interview_slow',setupMs:250,generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
+  ])
+  const slow=logs[1]
+  assert.ok(slow && slow.setupMs!==undefined && slow.generateMs!==undefined && slow.decodeMs!==undefined &&
+    slow.mapMs!==undefined && slow.writeMs!==undefined)
+  const {setupMs,generateMs,decodeMs,mapMs,writeMs}=slow
+  assert.equal(setupMs+generateMs+decodeMs+mapMs+writeMs,6710)
 })
 
 test('streamed and classic callers use the same reservation, receipt and persistence retry',async()=>{

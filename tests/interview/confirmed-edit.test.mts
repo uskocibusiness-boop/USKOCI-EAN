@@ -89,8 +89,10 @@ test('a replacement has a private-name-free confirmation from the same generatio
   const phrase='Gradska pijaca'
   const sensitive='Je li to kod Gradske pijace?'
   const question='Da li odgovara novo mesto na mapi?'
-  async function attempt(confirmMove:unknown, found:typeof point|'missing'|'several'|'unavailable',onMap=sensitive) {
+  async function attempt(confirmMove:unknown, found:typeof point|'missing'|'several'|'unavailable',onMap=sensitive,
+    expectedCorrections=0) {
     const calls:string[]=[]
+    let corrections=0
     try {
       return await runInterview(next,async request=>{
         calls.push('model')
@@ -99,8 +101,15 @@ test('a replacement has a private-name-free confirmation from the same generatio
         return envelope({...done,reply:sensitive,changedStops:[1],payment:{mode:'OFFERS'},
           map:{action:'SEARCH',afterMap,confirmMove,stops:[{city:point.city,
             lookup:{...outcomes,phrase,ifOnMap:onMap}}]}})
-      },undefined,async q=>{calls.push(q);return found},()=>{throw Error('unexpected correction')})
-    } finally {assert.deepEqual(calls,['model',phrase+', Novi Sad'])}
+      },undefined,async q=>{calls.push(q);return found},feedback=>{
+        corrections++
+        assert.deepEqual(feedback,{issue:'PRIVATE_REPLY',section:'mapQuestion'})
+        return undefined
+      })
+    } finally {
+      assert.deepEqual(calls,['model',phrase+', Novi Sad'])
+      assert.equal(corrections,expectedCorrections)
+    }
   }
   const ok=await attempt(question,point)
   assert.equal(ok.reply,question)
@@ -113,5 +122,42 @@ test('a replacement has a private-name-free confirmation from the same generatio
     ['unavailable',outcomes.ifUnavailable]] as const)
     assert.equal((await attempt(question,result)).reply,expected)
   for(const bad of [null,'',sensitive,'Pozovite me na 061 111 2233.',outcomes.ifSeveral,outcomes.ifUnavailable])
-    await assert.rejects(attempt(bad,point),/PRIVATE_REPLY/)
+    await assert.rejects(attempt(bad,point,sensitive,1),{message:'PRIVATE_REPLY'})
+})
+
+test('only Gemini rephrases a rejected map question without a second search or a second draft',async()=>{
+  const facts=(await respond(task)).facts
+  const next={...base,requestId:'m5',facts,locationAllowed:true,confirmedPlaces:1,
+    text:'Ipak kod Gradske pijace. Želim ponude.'}
+  const sensitive='Je li to kod Gradske pijace?'
+  const clean='Da li je oznaka na odgovarajućem mestu?'
+  const phrase='Gradska pijaca'
+  for (const reply of [clean,sensitive]) {
+    const calls:string[]=[]
+    const result=runInterview(next,async()=>{
+      calls.push('model')
+      return envelope({...done,reply:sensitive,changedStops:[1],payment:{mode:'OFFERS'},
+        map:{action:'SEARCH',afterMap,confirmMove:sensitive,stops:[{city:point.city,
+          lookup:{...outcomes,phrase,ifOnMap:sensitive}}]}})
+    },charge=>calls.push('charge:'+charge.totalTokenCount),async q=>{calls.push(q);return point},
+    (feedback,first)=>{
+      assert.equal(first.totalTokenCount,7636)
+      assert.deepEqual(feedback,{issue:'PRIVATE_REPLY',section:'mapQuestion'})
+      return async request=>{
+        calls.push('question')
+        assert.doesNotMatch(JSON.stringify(request),/pijac|Novi Sad|ponude|history|inlineData/i)
+        assert.equal(request.contents.length,1)
+        return envelope({reply},'STOP',{promptTokenCount:125,candidatesTokenCount:25,totalTokenCount:150})
+      }
+    })
+    if (reply===sensitive) await assert.rejects(result,/PRIVATE_REPLY/)
+    else {
+      const value=await result
+      assert.equal(value.reply,clean)
+      assert.equal(value.usage.totalTokenCount,150)
+      assert.equal(value.facts.priceMode,'OFFERS')
+      assert.deepEqual(value.facts.mapRequest?.suggestions,[point])
+    }
+    assert.deepEqual(calls,['model','charge:7636','Gradska pijaca, Novi Sad','question','charge:150'])
+  }
 })
