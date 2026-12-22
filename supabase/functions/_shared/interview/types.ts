@@ -116,6 +116,8 @@ export type Correction = {
   reason?: string
   /** Only registry names for an unresolved selection, never free text. */
   areaChoices?: string[][]
+  /** Registry labels already resolved in an otherwise ambiguous selection. */
+  areaOptions?: string[]
 }
 
 export interface Usage {

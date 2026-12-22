@@ -9,28 +9,25 @@ import type { InterviewFacts, InterviewInput } from './types.ts'
 
 type Coverage = Pick<InterviewFacts,'areas'|'territoryIds'|'radiusKm'>
 
-// On a real ambiguity the model can ask an informed follow-up. These
-// labels come solely from the registry, never a rejected value or address.
-export class AmbiguousArea extends Error {
-  readonly choices: string[][]
-  constructor(choices: string[][]) {
+// Report a gap using only registry data. Do not send a rejected value,
+// a private address or arbitrary model text back as correction feedback.
+export class AreaGap extends Error {
+  readonly choices?: string[][]
+  readonly resolved: string[]
+  constructor(market:MarketCode,label:string,resolved:string[]) {
     super('INVALID_COVERAGE')
-    this.choices=choices
-  }
-}
-
-function unmatched(label:string,market:MarketCode): never {
-  if (typeof label==='string' && label.length<=160) {
-    const options=territoryChoices(label,market)
+    this.resolved=resolved
+    if (typeof label!=='string' || label.length>160) return
+    const municipalities=market==='RS' && municipalRS(nameKey(label))
+    const options=municipalities || territoryChoices(label,market)
     if (options.length>1 && options.length<=6) {
-      throw new AmbiguousArea(options.map(place=>{
+      this.choices=options.map(place=>{
         const parent=place.parentId && territoryById(place.parentId,market)
         const district=parent && parent.parentId && territoryById(parent.parentId,market)
         return [place.name,...(parent ? [parent.name] : []),...(district ? [district.name] : [])]
-      }))
+      })
     }
   }
-  return invalid()
 }
 
 function invalid(): never {
@@ -63,6 +60,25 @@ function namedRS(key: string): readonly Territory[] {
   return territoryChoices(wholeLabels.get(key) ?? key,'RS')
 }
 
+// This prefix belongs to a structured registry label, never a chat message.
+// Some city municipalities use the same ID as their in-app entry. Resolve
+// their names through the same municipal index as the rest of the country.
+function municipalRS(key:string): readonly Territory[] | undefined {
+  const prefix=/^(?:gradska )?opstin[aeiu] /
+  if (!prefix.test(key)) return
+  const label=key.replace(prefix,'')
+  const pair=/^([^()]+) \(([^()]+)\)$/.exec(label)
+  if (!pair) {
+    if (!registeredWords(label)) return []
+    const direct=municipalityChoices(label,'RS')
+    return direct.length ? direct : territoryChoices(key,'RS').filter(t=>t.kind==='MUNICIPALITY')
+  }
+  const parents=namedRS(pair[2]!)
+  if (!registeredWords(pair[1]!)) return []
+  return municipalityChoices(pair[1]!,'RS').filter(child=>
+    parents.some(parent=>parent.id!==child.id && territoryContains(parent.id,child.id)))
+}
+
 // A qualifier narrows one explicitly selected locality. In particular,
 // "Novi Sad, Srbija" cannot authorize work throughout Serbia. Both sides
 // must be recognized, and no homonym may survive the parent check.
@@ -84,6 +100,10 @@ function qualifiedRS(key: string): Territory | undefined {
 function territory(label: string, market: MarketCode): Territory | undefined {
   if (typeof label !== 'string' || label.length > 160) return
   const key = nameKey(label)
+  if (market==='RS') {
+    const choices=municipalRS(key)
+    if (choices) return choices.length===1 ? choices[0] : undefined
+  }
   const matches = territoryChoices(label,market).filter(t => {
     if (key === nameKey(t.name)) return true
     if (t.kind === 'COUNTRY') return languages.some(lang => key === nameKey(marketName(market,lang)))
@@ -133,15 +153,30 @@ function validRadius(km: unknown): km is number {
 
 /** Gemini supplies a complete selection of names. Only the registry assigns IDs.
  * A radius leaves every point for explicit confirmation, even in the same town. */
-export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: number): Coverage {
+export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: number, clarifying=false): Coverage {
   if (!isMarketCode(market) || !Array.isArray(labels)) invalid()
   if (!labels.length) return {}
-  if (radiusKm !== undefined) {
-    if (!validRadius(radiusKm) || labels.length > 12) invalid()
-    return { areas:Array.from(labels,label => physical(label,market) ?? unmatched(label,market)),radiusKm }
+  if (radiusKm !== undefined && (!validRadius(radiusKm) || labels.length > 12)) invalid()
+  const centers:string[]=[]
+  const units:Territory[]=[]
+  let gap=-1
+  for (const [i,label] of labels.entries()) {
+    if (radiusKm !== undefined) {
+      const place=physical(label,market)
+      if (place) { centers.push(place); continue }
+    } else {
+      const unit=territory(label,market)
+      if (unit) { units.push(unit); continue }
+    }
+    if (gap===-1) gap=i
   }
-  const selected = compact(Array.from(labels,label => territory(label,market) ?? unmatched(label,market)))
-  return { areas:selected.map(t => t.name),territoryIds:selected.map(t => t.id) }
+  const selected=compact(units)
+  const areas=radiusKm===undefined ? selected.map(t=>t.name) : centers
+  // Only Gemini's explicit question about coverage may carry a partial
+  // selection. A ready profile must resolve every area, as before.
+  if (gap!==-1 && !clarifying) throw new AreaGap(market,labels[gap]!,areas)
+  if (!areas.length) return {}
+  return radiusKm===undefined ? {areas,territoryIds:selected.map(t=>t.id)} : {areas,radiusKm}
 }
 
 export function coverageIssues(input: Pick<InterviewInput,'market'>, facts: InterviewFacts): string[] {

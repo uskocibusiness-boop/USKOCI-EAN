@@ -204,10 +204,14 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
   }
   if ('places' in patch || 'radiusKm' in patch || clear.includes('radiusKm') || clear.includes('places')) {
     check(isMarketCode(input.market))
+    const clarifying=patch.status==='ASK' && Array.isArray(patch.missing) && patch.missing.includes('places')
+    const coverage=bindCoverage(input.market,labels,radius,clarifying)
+    // An unresolved suggestion is not an instruction to erase a saved area.
+    if (labels.length && !coverage.areas) return
     delete facts.areas
     delete facts.radiusKm
     delete facts.territoryIds
-    Object.assign(facts,bindCoverage(input.market,labels,radius))
+    Object.assign(facts,coverage)
   }
 }
 

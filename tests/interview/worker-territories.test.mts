@@ -183,3 +183,88 @@ test('real homonyms reach Gemini as registry choices while another city survives
   assert.deepEqual(accepted.facts.areas,['Vršac'])
   assert.deepEqual(bindCoverage('RS',['Vršac','Bela Crkva (Vojvodina)']).territoryIds,['gn:784136','rs:n:800767'])
 })
+
+test('an explicit Gemini question keeps all resolved places across mixed modes without approving an incomplete selection',async()=>{
+  const start=await respond({...job,services:[...job.services,tutor(['REMOTE','ON_SITE'])],places:['Novi Sad']},worker)
+  const input={...base,...worker,text:'Dodajem još dva grada i širu oblast.',facts:start.facts}
+  const query='Koje gradove ili okruge na zapadu da uključimo?'
+  const places=['Novog Sada','Zapadna Srbija','Kikindi','Пожаревцу']
+  const patch={intent:'OFFER',status:'ASK',reply:query,services:[],missing:['places'],places}
+  const result=await respond(patch,input)
+  assert.equal(result.reply,query)
+  assert.equal(result.source,'GEMINI')
+  assert.equal(result.status,'ASK')
+  assert.deepEqual(result.missing,['places'])
+  assert.deepEqual(result.facts.areas,['Novi Sad','Kikinda','Požarevac'])
+  assert.deepEqual(result.facts.territoryIds,['gn:3194360','gn:789518','gn:786827'])
+  assert.deepEqual(result.facts.services,start.facts.services)
+  assert.deepEqual(start.facts.areas,['Novi Sad'])
+  await assert.rejects(respond({...patch,status:'READY',missing:[]},input),/INVALID_COVERAGE/)
+  await assert.rejects(respond({...patch,missing:['capacity']},input),/INVALID_COVERAGE/)
+  const done=await respond({status:'READY',services:[],places:[...result.facts.areas!,'Valjevo','Užice']},
+    {...input,facts:result.facts,text:'Tu mislim na Valjevo i Užice.'})
+  assert.deepEqual(done.facts.areas,['Novi Sad','Kikinda','Požarevac','Valjevo','Užice'])
+  assert.equal(done.status,'READY')
+  const replace=await respond({status:'READY',services:[],places:['Kikinda']},
+    {...input,facts:done.facts,text:'Ipak samo Kikinda.'})
+  assert.deepEqual(replace.facts.areas,['Kikinda'])
+})
+
+test('a coverage repair gives Gemini approved names and the prior selection, but no rejected text or made-up boundaries',async()=>{
+  const initial=await respond({...job,places:['Beograd']},worker)
+  const input={...base,...worker,facts:initial.facts,text:'Pored Beograda dodajte još gradove i kraj.'}
+  const unknown='Nepoznat kraj bez granice'
+  const first={status:'READY',intent:'OFFER',reply:'Pogledajte nacrt.',places:['Kikinda',unknown,'Požarevac'],services:[]}
+  let retries=0
+  const reply='Koje još gradove obuhvata taj kraj?'
+  const result=await runInterview(input,async()=>envelope(first),undefined,undefined,()=>async request=>{
+    retries++
+    assert.doesNotMatch(JSON.stringify(request),/Nepoznat kraj bez granice/)
+    const schema=request.generationConfig.responseJsonSchema as {properties:{places:{items:{enum:string[]}}}}
+    assert.deepEqual(schema.properties.places.items.enum,['Kikinda','Požarevac','Beograd'])
+    assert.equal(contextOf(request).correction.issue,'INVALID_COVERAGE')
+    return envelope({...first,status:'ASK',reply,missing:['places'],places:['Beograd','Kikinda','Požarevac']})
+  })
+  assert.equal(retries,1)
+  assert.equal(result.status,'ASK')
+  assert.equal(result.reply,reply)
+  assert.deepEqual(result.facts.areas,['Beograd','Kikinda','Požarevac'])
+  assert.deepEqual(result.facts.services,initial.facts.services)
+})
+
+test('an unresolved area cannot wipe an established radius or turn an unofficial name into a territory',async()=>{
+  const start=await respond({...job,places:['Vršac'],radiusKm:25},worker)
+  const ask={intent:'OFFER',status:'ASK',reply:'Koje mesto imate u vidu?',services:[],missing:['places']}
+  const edit=await respond({...ask,places:['Bliža okolina']},{...worker,facts:start.facts})
+  assert.equal(edit.facts.radiusKm,25)
+  assert.deepEqual(edit.facts.areas,['Vršac'])
+  const fresh=await respond({...ask,places:['Bliža okolina']},worker)
+  assert.equal(fresh.facts.territoryIds,undefined)
+  assert.equal(fresh.facts.areas,undefined)
+  const all=await respond({...job,places:['Vojvodina','Kikinda','Javni naziv oblasti','Beograd'],
+    reply:'Koje mesto još da uključimo?',status:'ASK',missing:['places']},worker)
+  assert.deepEqual(all.facts.territoryIds,[voj,bg])
+  await assert.rejects(respond({...ask,places:['Novi Sad','redacted']},worker),/INVALID_MODEL_RESPONSE/)
+})
+
+test('the municipal scope includes surrounding settlements only when explicitly selected',()=>{
+  const units=allTerritories().filter(t=>t.market==='RS' && t.kind==='MUNICIPALITY')
+  for (const unit of units) {
+    const bare=unit.name.replace(/ \(područje\)$/,'')
+    const label='Opština '+(bare==='Palilula' ? bare+' (Beograd)' : bare)
+    const result=bindCoverage('RS',[cleanPlace(label)])
+    assert.deepEqual(result.territoryIds,[unit.id],label)
+    assert.deepEqual(bindCoverage('RS',result.areas!),result,label)
+  }
+  assert.deepEqual(bindCoverage('RS',['Opštini Novom Sadu']),bindCoverage('RS',['Opština Novi Sad']))
+  const village=bindCoverage('RS',['Bela Crkva (Krupanj)']).territoryIds![0]!
+  const town=bindCoverage('RS',['Krupanj']).territoryIds![0]!
+  const local=bindCoverage('RS',['Општина Крупањ']).territoryIds![0]!
+  assert.equal(territoryContains(local,village),true)
+  assert.equal(territoryContains(local,town),true)
+  assert.equal(territoryContains(town,village),false)
+  assert.deepEqual(bindCoverage('RS',['Krupanj','Bela Crkva (Krupanj)','Opština Krupanj']).territoryIds,[local])
+  assert.throws(()=>bindCoverage('RS',['Opština Palilula']),/INVALID_COVERAGE/)
+  assert.throws(()=>bindCoverage('RS',['Opština Palilula (Novi Sad)']),/INVALID_COVERAGE/)
+  assert.throws(()=>bindCoverage('RS',['Opština Vračar (nepoznato)']),/INVALID_COVERAGE/)
+})

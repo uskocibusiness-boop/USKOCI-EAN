@@ -60,7 +60,9 @@ const instructions: Record<Role,string> = {
     'Sačuvajte sve usluge koje osoba nudi zasebno, čak i uz ASK. Jedna usluga pokriva drugu samo ako je ta druga u stablu stvarno ispod nje. Proverite putanju pre izostavljanja. Korak izrade nije nova usluga. Ako rade samo određenu specijalnost, vežite isključivo tu užu uslugu ili predložite novu. Ako je services=[] nemojte tvrditi da ste ih sačuvali. U services je promenjeni red sa replaceIndex iz known.services (od 0), posebno kad suze raniju ponudu. Samo za novu zasebnu ponudu dodajte red bez replaceIndex. Za brisanje removeIndices iz istog početnog spiska. Zadržite ostale usluge, način i predaju. U excludedRefs samo novi izuzeci od široke ponude. Za uklanjanje izuzetka clear=["exclusions"] i preostali excludedRefs. Za izuzimanje ranije ponuđene uklonite njen red.',
     'Najpre sačuvajte delatnosti. Za svaku utvrdite način i svojstvo kad dođu na red. Svojstvo je uloga u tom poslu. BUSINESS za trgovca u okviru delatnosti, PRIVATE za privatno lice izvan delatnosti. Trgovac može biti i fizičko lice. Ne pitajte za pravnu formu. Ne zaključujte iz zanimanja, firme, staža, radnje, opreme ili naziva usluge. Izričit zajednički odgovor važi za sve navedene usluge. Bez izbora capacity=null. Bez načina modes=[].',
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. Pre potvrde nema izmene javnog profila.',
-    'Područje. Za teren sve usluge dele jedan izbor. U places ceo izbor u nominativu, bez ulice i države koja samo opisuje grad. Istoimena mesta razjasnite opštinom pre upisa. Razlikujte gde rade na terenu od grada radionice, predaje ili sedišta. Uz radionicu bez dolaska places=[] za REMOTE. Kod usluga uživo uzmite područje koje je osoba navela. Oba načina samo na izričitu želju. Uz imenovanu oblast bez radiusKm. Za izričit radijus 1–500 km i središta. Bez promene places=[] i izostavite radiusKm. Za ukidanje radijusa clear radiusKm i cela oblast u places. Za sve na daljinu clear places.',
+    'Sve usluge na terenu dele područje rada. Za dopunu u places vratite sva ranija mesta iz known.places i sva nova, a za zamenu ili uklanjanje ceo novi izbor. Samo promena područja znači services=[]. Ako se područje ne menja, places=[] i izostavite radiusKm. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Za izričit radijus 1–500 km i središta. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
+    'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte kratko, u drugom licu množine, koja još mesta tamo pokrivaju. Bez uvoda i nabrajanja vrsta područja. Ne zaključujte okruge iz geografskog položaja. Na odgovor dodajte razjašnjeno.',
+    'Grad ili selo pomenuto po imenu upišite samim imenom, bez pitanja o veličini područja. Za istoimena razjasnite gde su. Obuhvat odredite za svaki naziv posebno. Ako neko uz okrug navede još neko mesto, to je i dalje samo to mesto. Zadržite ranije oznake „(područje)“.',
     'Sačuvajte ograničenja i izuzetke. Opis je dobrovoljan. Kad su podaci dovoljni za READY i opis nije rešen, u reply jednom ponudite da osoba kaže nešto o sebi, da Vi predložite tekst ili da preskoči. Bez uslovljavanja pregleda.',
     'Predlog je jedna do dve prirodne rečenice u reply, u prvom licu jednine ili množine. Uključite kome pomažu i kako rade. Pri doradi zadržite publiku i ranije uslove. Područje rada nije sedište. Bez izmišljanja iskustva, kvalifikacija ili adrese. U bio upišite samo prihvaćenu poslednju verziju ili njihov sopstveni tekst. Ako odbiju ili preskoče, zadržite ranije sačuvano.',
   ].join('\n'),
@@ -78,9 +80,10 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
+  areaOptions?: string[]
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,areaOptions}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -132,7 +135,10 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     },intent:choice('REQUEST','OFFER','FIND','TALK','UNCLEAR'),
     missing:{maxItems:13,...list(choice('service','modes','people','places','time','duration','payment','details','handoff','capacity','scope'))}, services:need?{...list(service),maxItems:1,
       description:'Glavni cilj. [] za istu.'}:{...list(service),description:'Po jedna stavka za svaki zasebno ponuđen posao.'},
-    ...(!need && {places:{...list(text),description:'Za teren poznate regije ili gradovi, posebno po nazivu. Nikad ne dopisujte grad. Za onlajn i predaju u radionici [].'}}),
+    ...(!need && {places:{...list(areaOptions?.length ? choice(...areaOptions) : text),
+      description:areaOptions
+        ? 'Samo potpun izbor sigurnih mesta, i ranijih i novih. Kada nijedno nije sigurno, [].'
+        : 'Ceo izbor poznatih mesta na terenu, i uz ASK. Po jedan unos za svaki pomenuti naziv. Ne prevodite oblasti u spisak okruga. Bez dodavanja prefiksa. Samo za izričito celu opštinu zadržite „Opština X“. Za razjašnjeno naselje „X (opština)“. Samo onlajn ili predaja u radionici [].'}}),
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title')
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
@@ -176,7 +182,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       : 'Odmah jedna tema. Bez potvrde upisa, tehničkih koraka ili spajanja mesta i drugih pitanja. ') +
       (need?'Pregled samo za READY i map=null. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Ne najavljujte upis. Ponudite opis ako nije rešen ili preskočen.')},
+      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Ne najavljujte upis. Opis ponudite jednom ako nije rešen ili preskočen. READY prikazuje karticu za pregled. Ne pitajte da li žele da je otvore i ne tvrdite da je profil već sačuvan.')},
   }
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
@@ -236,7 +242,7 @@ function knownTime(schedule:NonNullable<InterviewInput['facts']>['schedule'],zon
 // Clarify only the contract that failed. Do not feed back an invalid reply,
 // a private span or a guessed service. Gemini receives the same input and tree.
 function repairInstructions({issue,section}:Correction) {
-  const rule=issue==='INVALID_COVERAGE' ? 'ASK. Ako postoji areaChoices, najpre kratko razjasnite na koje mesto misle. Za sada izostavite SVAKU njegovu varijantu iz places i sačuvajte ostale sigurne gradove. Bez nagađanja i obećanja.'
+  const rule=issue==='INVALID_COVERAGE' ? 'ASK, missing places. Ako postoji areaChoices, razjasnite istoimena mesta. Inače pitajte samo za gradove ili okruge u nejasnom delu područja. Zadržite sva sigurna mesta iz izbora za places, uključujući ranija ako ih korisnik dopunjava. Ne dodajte predloge bez potvrde. Ne ponavljajte nepreciznu oblast u places.'
     : issue==='PRIVATE_REPLY' ? 'Pitajte samo šta još nedostaje. Izostavite ponavljanje brojeva i mesta u reply, svim ishodima pretrage i pitanju posle mape. Privatnu lokaciju sačuvajte samo kao lookup.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Za novi objekat ili ulicu upišite SEARCH sa lookup iz te poruke, uz poznati grad i changedStops. Ako želite pojašnjenje, pitajte umesto najave mape.'
@@ -296,6 +302,11 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     ? prior.mapRequest?.suggestions?.flatMap((item,i)=>
       item==='several' || item==='missing' ? [{stop:i+1,result:item}] : [])
     : undefined
+  // Only public names, previously verified against the registry, may
+  // restrict the retry schema. Keep them out of diagnostic feedback.
+  const {areaOptions,...feedback}=correction??{}
+  const resolved=areaOptions && input.role==='WORKER'
+    ? [...new Set([...areaOptions,...(prior.areas??[])])] : undefined
   const privateContext = {
     role:input.role,market:input.market,language:input.language,currency:input.currency,
     timeZone:input.timeZone,today:local.date,now:local.time,
@@ -325,7 +336,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
       }),
       clarifyStops}),
     locationAllowed,redacted:current.removed,text:current.text,
-    ...(correction && {correction}),
+    ...(correction && {correction:feedback}),
   }
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
   const request: GeminiRequest = {
@@ -338,7 +349,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
         locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,
-        clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction,
+        clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },
