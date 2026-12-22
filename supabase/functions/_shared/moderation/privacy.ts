@@ -76,7 +76,9 @@ export function contactSignal(value: string) {
   const t = key(raw)
   if (link.test(raw) || disguised.test(raw) || disguised.test(t)) return 'LINK'
   if (phoneLike(raw)) return 'NUMBER'
-  if (offPlatform.test(t) || contactIntent.test(t)) return 'REQUEST'
+  // An omission is not a request for a phone number. Only remove it from
+  // this intent check. The actual numbers, links and labels are checked intact.
+  if (offPlatform.test(t) || contactIntent.test(t.replace(/\bbez (?:mobilnog )?telefona\b/g,' '))) return 'REQUEST'
   if (socialMention.test(t)) {
     if (socialRequest.test(t)) return 'SOCIAL_REQUEST'
     if (socialChannel.test(t)) return 'CHANNEL'
@@ -292,13 +294,23 @@ function permittedTaskTurn(value: string): ReturnType<typeof scrubPublicText> {
 const recipient = '(?:(?:kod )?(?:narucioca|klijenta|korisnika|musterije|stranke|kupca)|(?:mojih |nasih )?(?:klijenata|kupaca|korisnika|stranaka))'
 const visitEndsWithRecipient = new RegExp(' '+recipient+'$')
 const visit = new RegExp(String.raw`\b(?:(?:dolazim(?:o)?|dolazak|izlazim(?:o)?|dostavljam(?:o)?) na (?:(?:dogovorenu|vasu|navedenu) )?adresu(?: ${recipient})?|na adresi ${recipient})\b`,'g')
-// Match a whole, indexed town before a sentence boundary or a purpose clause.
+// Match a whole, indexed town before a sentence or clause boundary.
 // A number, street or access detail still disqualifies the visit.
-const visitInTown = new RegExp(String.raw`\bna (?:(?:dogovorenu|vasu|navedenu) )?adres[iu](?: ${recipient})? (?:u|na) ([a-z]+(?: [a-z]+){0,6}?)(?= da |[.!?;]|$)`,'g')
+const visitInTown = new RegExp(String.raw`\bna (?:(?:dogovoren|vas|naveden)(?:u|oj) )?adres[iu](?: ${recipient})? (?:u|na) ([a-z]+(?: [a-z]+){0,6}?)(?= (?:da|i|ali|a) |[,.!?;]|$)`,'g')
+// A comma can introduce a street name. Only accept an independent clause
+// here, even if a confirmed town already appears before the comma.
+function visitContinuation(next:string) {
+  return requestStart.test(next) || /^(?:a|ali|izuzetak je|privatno|van delatnosti|u okviru delatnosti|ne radim|ne nudim|prihvatam)\b/.test(next)
+}
+const withoutAddress = /\bbez (?:(?:telefona|kontakta|mejla) i )?adrese(?: i (?:telefona|kontakta|mejla))?(?=[.!?;]|$)/
 function containsStreet(raw:string) {
   if (!addressMarker.test(raw)) return false
   if (/\d/.test(raw) || entryDetail.test(raw) || codeMarker.test(raw)) return true
-  const line=raw.replace(visitInTown,(phrase,town:string)=>knownTown(town) ? ' ' : phrase)
+  const line=raw.replace(withoutAddress,' ').replace(visitInTown,(phrase,town:string,offset:number,input:string)=>{
+    if (!knownTown(town)) return phrase
+    const tail=input.slice(offset+phrase.length)
+    return tail.startsWith(',') && !visitContinuation(tail.slice(1).trimStart()) ? phrase : ' '
+  })
   const rest=line.replace(visit,(phrase,offset:number)=>{
     const tail=line.slice(offset+phrase.length).trim()
     if (/^[.!?;]*$/.test(tail)) return ' '
@@ -307,8 +319,7 @@ function containsStreet(raw:string) {
     if (visitEndsWithRecipient.test(phrase) && /^[.!?]\s+/.test(tail)) return ' '
     if (!/^[,.!?;]\s+/.test(tail)) return phrase
     const next=tail.slice(1).trimStart()
-    return requestStart.test(next) || /^(?:izuzetak je|privatno|ne radim|ne nudim|prihvatam)\b/.test(next)
-      ? ' ' : phrase
+    return visitContinuation(next) ? ' ' : phrase
   })
   return addressMarker.test(rest)
 }

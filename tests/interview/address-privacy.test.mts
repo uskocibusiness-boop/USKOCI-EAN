@@ -284,6 +284,15 @@ test('a visit without a street keeps the actual worker statement and its excepti
     'Долазим на адресу клијента, радим приватно.',
     'Dolazimo na dogovorenu adresu.',
     'Čistim kancelarije na adresi klijenta. Radim privatno.',
+    'Privatno popravljam telefone na adresi korisnika u Novom Sadu, van delatnosti. Imam svoj alat.',
+    'Možeš li da mi napišeš kratak opis, bez telefona i adrese?',
+    'Нека буде кратко и без адресе и телефона.',
+    'Radim kao trgovac na vašoj adresi u Beogradu i montiram nameštaj.',
+    'Radim na dogovorenoj adresi u Nišu i donosim alat.',
+    'На вашој адреси у Новом Саду. Радим као трговац.',
+    'Dolazim na adresu, a vikendom sam slobodna.',
+    'Долазим на адресу, али не радим недељом.',
+    'Molim vas, dajte predlog bez telefona. Sačekajte potvrdu.',
     'Popravljam šporete na adresi u Kragujevcu. Bez opisa, molim.',
     'Долазимо на адресу у Новом Саду.',
     'Dolazim na adresu u Nišu da čuvam kućne ljubimce.',
@@ -320,6 +329,29 @@ test('a generic visit never opens a profile exception for an actual street, cont
       const safe=scrubInterviewText(text,context)
       assert.ok(safe.removed.length,text)
       assert.doesNotMatch(safe.text,/Izmišljena|Kralja|stan 12|ulaz 3|3456|0601234567|Interfon Test|Sadu 17/)
+    }
+  }
+})
+
+test('places in descriptions of visits never authorize an address or contact details',()=>{
+  for (const text of [
+    'Radim na vašoj adresi u Novom Sadu i dolazim u Ulicu Primer.',
+    'Radim na dogovorenoj adresi u Nišu i dolazim na Trg Primer.',
+    'Radim na vašoj adresi u Kralja Petra i donosim alat.',
+    'Radim na vašoj adresi u Nišu, Kralja Petra.',
+    'Bez adrese. Dolazim na adresu klijenta u Nišu, Kralja Petra.',
+    'Bez adrese i telefona. Ulica Primer 17.',
+    'Dolazim na adresu, a šifra za vrata je 3141.',
+    'Dolazim na adresu, ali me pozovite na 0601234567.',
+    'Dajte predlog bez telefona, pa mi pošaljite vaš broj telefona.',
+    'Dajte predlog bez telefona. Zovite me na 0601234567.',
+    'Dajte predlog bez telefona. Pošaljite mi kontakt.',
+  ]) {
+    const request=modelRequest({...base,text,role:'WORKER',history:[{role:'user',text}]}).request
+    const ctx=contextOf(request)
+    assert.ok(ctx.redacted.length,text)
+    for (const value of [ctx.text,ctx.history[0]?.text]) {
+      assert.doesNotMatch(value??'',/Ulic[au] Primer|Trg Primer|Kralja Petra|3141|0601234567|broj telefona|pošaljite mi kontakt/i)
     }
   }
 })
