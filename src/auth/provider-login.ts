@@ -1,7 +1,7 @@
 import { openAuthSessionAsync } from 'expo-web-browser'
 import { Linking, Platform } from 'react-native'
 import { authStorageKey, backend, build, vault } from '@/data/client'
-import { confirmationCode, confirmationTarget, exchangeConfirmation } from './confirmation'
+import { confirmationCode, confirmationTarget, exchangeConfirmation, providerRejected } from './confirmation'
 import type { Provider } from './providers'
 
 const attempt = authStorageKey + '.provider.' + build.target
@@ -20,7 +20,7 @@ async function openProvider(url:string,redirectTo:string) {
   const late = new Promise<string|null>(accept => { resolve = accept })
   let limit: ReturnType<typeof setTimeout> | undefined
   const listener = Linking.addEventListener('url', event => {
-    if (confirmationCode(event.url,build.target)) resolve(event.url)
+    if (confirmationCode(event.url,build.target) || providerRejected(event.url,build.target)) resolve(event.url)
   })
   try {
     const result = await openAuthSessionAsync(url,redirectTo)
@@ -49,17 +49,18 @@ async function exchange(code:string, flowId:string) {
   }, code)
 }
 
-// Only the initial app intent can resume an interrupted browser session.
+// Only the untouched entry screen can resume an interrupted browser session.
 // An already running browser owns its callback, including cancellations.
 export async function resumeProvider(url:string) {
   const code = confirmationCode(url,build.target)
-  if (!code) return 'NONE'
+  if (!code && !providerRejected(url,build.target)) return 'NONE'
   if (running) return 'BUSY'
   running = true
   try {
     const raw = await vault.getItem(attempt)
     if (raw === null) return 'NONE'
     await vault.removeItem(attempt)
+    if (!code) return 'FAILED'
     const {provider,flowId,at}: {provider:unknown; flowId:unknown; at:number} = JSON.parse(raw)
     if ((provider !== 'google' && provider !== 'apple') || build.signIn?.[provider] !== true ||
         !validFlow(flowId) || !fresh(at)) return 'FAILED'
@@ -89,6 +90,7 @@ export async function providerLogin(provider:Provider) {
     finally { await vault.removeItem(attempt) }
     if (response.type!=='success') return
     const code = confirmationCode(response.url,build.target)
+    if (!code && providerRejected(response.url,build.target)) throw new Error('PROVIDER_LOGIN')
     if (!code || !fresh(at)) throw new Error('INVALID_CALLBACK')
     if (await exchange(code,flowId) === 'FAILED') throw new Error('PROVIDER_LOGIN')
   } finally { running = false }

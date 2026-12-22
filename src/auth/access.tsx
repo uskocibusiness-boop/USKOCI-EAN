@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react'
-import { Keyboard, Linking, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
+import { Keyboard, Linking, Platform, ScrollView, StyleSheet, TextInput, useWindowDimensions, View } from 'react-native'
 import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { backend, build, recoveryClient } from '@/data/client'
-import { confirmationCode, confirmationTarget, exchangeConfirmation } from './confirmation'
+import { confirmationCode, confirmationTarget, exchangeConfirmation, providerRejected } from './confirmation'
 import { marketsForSignup } from '@/data/rpc'
 import { explain } from '@/data/errors'
 import { displayName } from '@/account/logic'
@@ -85,13 +85,17 @@ export function Access() {
   }
 
   useEffect(() => {
+    if (!welcome || touched.current) return
     let live = true
-    async function restore() {
-      if (build.signIn?.google || build.signIn?.apple) {
-        const url = await Linking.getInitialURL().catch(() => null)
+    const providers = build.signIn?.google || build.signIn?.apple
+    async function restore(incoming?:string) {
+      if (providers) {
+        const url = incoming ?? await Linking.getInitialURL().catch(() => null)
         const value = url && confirmationCode(url,build.target)
-        if (!live || touched.current || busy.current) return
-        if (url && value) {
+        // A provider rejection may end this attempt. It can never grant a session.
+        const rejected = url && providerRejected(url,build.target)
+        if (!live || touched.current || busy.current || processed.current || (incoming!==undefined && !value && !rejected)) return
+        if (url && (value || rejected)) {
           let handled = true
           await once(async () => {
             const {resumeProvider} = await import('./provider-login')
@@ -99,21 +103,33 @@ export function Access() {
             const result = await resumeProvider(url)
             if (!live) return
             handled = result !== 'NONE'
-            if (handled) processed.current = value
+            if (handled) {
+              processed.current = value || undefined
+              stopListening()
+            }
             if (result === 'FAILED') setError(t('Prijava nije uspela. Pokušajte ponovo ili se prijavite e-poštom.'))
           })
           if (handled || !live || touched.current) return
         }
       }
       const stored = await readRegistration()
-      if (!live || touched.current || !stored) return
+      if (!live || touched.current || processed.current || busy.current || !stored) return
       setRegistration(stored)
       setEmail(stored.email)
       setStep('confirm')
     }
+    // Android may restart at the launcher before the interrupted browser returns.
+    // Only the untouched entry screen can resume a saved, matching attempt.
+    let listener = providers && Platform.OS==='android'
+      ? Linking.addEventListener('url',event=>{ void restore(event.url).catch(()=>{}) })
+      : undefined
+    function stopListening() {
+      listener?.remove()
+      listener=undefined
+    }
     void restore().catch(() => {})
-    return () => { live = false }
-  }, [])
+    return () => { live = false; stopListening() }
+  }, [welcome])
 
   useEffect(() => {
     if (step !== 'confirm' || pending) return

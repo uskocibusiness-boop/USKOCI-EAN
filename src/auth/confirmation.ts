@@ -17,6 +17,14 @@ export function confirmationCode(raw: string, target: Channel): string | undefin
   return result && result[0].length === raw.length - prefix.length ? result[1] : undefined
 }
 
+// Only a rejection from the callback of this build can close a pending
+// browser attempt. Never display the provider's error text or exchange it.
+export function providerRejected(raw:string, target:Channel) {
+  const prefix=confirmationTarget(target)
+  return raw.length<=2048 && raw.startsWith(prefix) &&
+    /^\/?[?#]error=[a-zA-Z0-9_.-]+(?:&error_(?:code|description|uri)=[^&#\s]*)*#?$/.test(raw.slice(prefix.length))
+}
+
 type SessionResult = { data: { session: object | null }; error: unknown }
 
 // A callback can arrive after another login. Exchange only after a successful

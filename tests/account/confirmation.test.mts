@@ -131,6 +131,21 @@ test('provider resumes one matching cold intent and cannot replay, downgrade or 
   const stored = JSON.parse(map.get(marker)!)
   assert.deepEqual(stored,{flowId,provider:'google',at:stored.at})
   assert.ok(Number.isSafeInteger(stored.at))
+  const denied=confirmation.confirmationTarget('play')+'?error=access_denied&error_description=ignored'
+  const rejected=start()
+  for(const unrelated of [denied.replace('uskociapp','uskoci-staging'),denied.replace('auth?','auth/other?'),
+    denied.replace('error=access_denied','error='),denied+'#code='+code,denied+'&code='+code]) {
+    assert.equal(await rejected.resumeProvider(unrelated),'NONE')
+    assert.equal(map.has(marker),true)
+  }
+  for(const reply of [denied,denied.replace('?','#')]) {
+    map.set(marker,JSON.stringify(stored))
+    assert.equal(await rejected.resumeProvider(reply),'FAILED')
+    assert.equal(map.has(marker),false)
+    assert.equal(await rejected.resumeProvider(callback),'NONE')
+    assert.equal(calls,0)
+  }
+  map.set(marker,JSON.stringify(stored))
   const next = start()
   for (const invalid of [callback+'#token=other',callback+'&code='+code,callback.replace('uskociapp','uskoci-staging')]) {
     assert.equal(await next.resumeProvider(invalid),'NONE')
@@ -226,7 +241,13 @@ test('an Android browser dismiss races a late URL only for this open flow',async
   result='success'
   await api.providerLogin('google')
   assert.equal(exchanges,2)
-  assert.equal(removed,5)
+  result='dismiss'
+  const refused=await pending()
+  refused.send({url:target+'?error=access_denied'})
+  refused.expire()
+  await assert.rejects(refused.task,/PROVIDER_LOGIN/)
+  assert.equal(exchanges,2)
+  assert.equal(removed,6)
   assert.equal(release,undefined)
   assert.equal(elapsed,undefined)
 })
