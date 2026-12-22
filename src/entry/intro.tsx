@@ -3,22 +3,31 @@ import { AppState, Platform, Pressable, StyleSheet, Text, View, type ViewInstanc
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Asset } from 'expo-asset';
-import Animated, { cancelAnimation, Easing, useAnimatedStyle, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import Animated, { cancelAnimation, Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue,
+  withTiming, type DerivedValue } from 'react-native-reanimated';
+import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { useT } from '@/i18n'
 import { releaseEntrySplash } from './splash';
 import { Artwork, INTRO_ASSETS } from './artwork';
-import { INTRO_COVER_END, introCoverOpacity, type IntroName, type IntroRect } from './timeline';
+import { INTRO_DURATION, INTRO_REVEAL_END, canAimIntro, introCoverOpacity, introPhase, introRevealStyle,
+  type IntroName, type IntroPart, type IntroRect } from './timeline';
 import { introAccountInterrupted, introDestination, introOrdinaryLaunch } from './launch-policy';
 
 const WelcomeLogoContext = createContext<(rect: IntroRect | null) => void>(() => {});
 const EntryReadyContext = createContext(false);
+const RevealContext = createContext<DerivedValue<number> | null>(null);
 export const useLogoTarget = () => useContext(WelcomeLogoContext);
 export const useIntroReady = () => useContext(EntryReadyContext);
+
+/** The persistent logo is outside these groups. Skips and later visits show the final pose immediately. */
+export function useIntroReveal(part: IntroPart, enabled = true) {
+  const clock = useContext(RevealContext);
+  return useAnimatedStyle(() => introRevealStyle(enabled && clock ? clock.get() : null, part));
+}
 // One cosmetic intro per JS cold start, not per account or foreground event.
 let consumed = false;
 const PROBE_LIMIT = 1200;
-const PLAYBACK_LIMIT = INTRO_COVER_END + 900;
+const PLAYBACK_LIMIT = INTRO_REVEAL_END + 900;
 
 /** Launch origin, local art and native splash release, outside the component so it stays compiled. */
 async function prepareIntro(live: () => boolean, decoded: () => Promise<void>): Promise<boolean> {
@@ -40,6 +49,7 @@ export function Intro({ children, skip, account, loaded }: Props) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [origin, setOrigin] = useState({ x: 0, y: 0 });
   const [welcome, setWelcome] = useState<IntroRect | null>(null);
+  const [exposed, setExposed] = useState(false);
   // Asset.loadAsync resolves the bundled files. Native Image.onLoad observes
   // their decode. Missing callbacks from invisible views must never block entry.
   const images = useRef(new Set<IntroName>());
@@ -50,10 +60,12 @@ export function Intro({ children, skip, account, loaded }: Props) {
   }, []);
   // The clock lives on the UI thread; React renders the intro once and never per frame.
   const time = useSharedValue(0);
+  const reveal = useSharedValue(false);
   const root = useRef<ViewInstance>(null);
   const retired = useRef(stage === 'done');
   const firstAccount = useRef<{ value: string | null } | null>(null);
   const finish = useCallback(() => { retired.current = true; consumed = true; setStage('done'); }, []);
+  const uncover = useCallback(() => { if (!retired.current) setExposed(true); }, []);
   const publishLogo = useCallback((rect: IntroRect | null) => {
     if (!retired.current) setWelcome(previous => previous?.left === rect?.left && previous?.top === rect?.top
       && previous?.width === rect?.width ? previous : rect);
@@ -96,24 +108,38 @@ export function Intro({ children, skip, account, loaded }: Props) {
       () => { if (live()) finish(); });
     return () => { active = false; waiting.current?.(); };
   }, [stage, skip, hasLayout, finish]);
+  const end = useMemo(() => introDestination(size.width, size.height, origin, welcome), [size, origin, welcome]);
+  const measuredWelcome = loaded && account === null && !end.fallback;
+  useEffect(() => {
+    if (done) return;
+    scheduleOnUI(() => {
+      'worklet';
+      if (canAimIntro(time.get())) reveal.set(measuredWelcome);
+    });
+  }, [done, measuredWelcome, reveal, time]);
+  // Only stage boundaries cross to React. Unlock the controls when the cover
+  // leaves, but wait for the last group before inviting an OS permission prompt.
+  useAnimatedReaction(() => introPhase(time.get(), reveal.get()), (phase, previous) => {
+    if (phase === previous) return;
+    if (phase === 'reveal') scheduleOnRN(uncover);
+    if (phase === 'done') scheduleOnRN(finish);
+  });
   useEffect(() => {
     if (stage !== 'play' || skip || retired.current) return;
     let active = true, frame = 0;
     const timeout = setTimeout(finish, PLAYBACK_LIMIT);
     const start = () => {
       if (!active || retired.current) return;
-      time.set(withTiming(INTRO_COVER_END, { duration: INTRO_COVER_END, easing: Easing.linear }, completed => {
-        if (completed) scheduleOnRN(finish);
-      }));
+      time.set(withTiming(INTRO_REVEAL_END, { duration: INTRO_REVEAL_END, easing: Easing.linear }));
     };
     // Give native splash removal two frame opportunities before the clock begins.
     frame = requestAnimationFrame(() => { if (active && !retired.current) frame = requestAnimationFrame(start); });
     return () => { active = false; cancelAnimationFrame(frame); clearTimeout(timeout); cancelAnimation(time); };
   }, [stage, skip, finish, time]);
-  const opacity = useDerivedValue(() => introCoverOpacity(time.get()));
+  const visibility = useDerivedValue(() => reveal.get() ? Math.max(INTRO_DURATION, time.get()) : INTRO_REVEAL_END);
+  const opacity = useDerivedValue(() => introCoverOpacity(time.get(), reveal.get()));
   const fade = useAnimatedStyle(() => ({ opacity: opacity.get() }));
-  const covered = stage !== 'done' && !skip;
-  const end = useMemo(() => introDestination(size.width, size.height, origin, welcome), [size, origin, welcome]);
+  const covered = !done && !exposed;
   return <WelcomeLogoContext.Provider value={publishLogo}>
     <View ref={root} collapsable={false} style={styles.root} onLayout={event => {
       const { width, height } = event.nativeEvent.layout;
@@ -125,7 +151,9 @@ export function Intro({ children, skip, account, loaded }: Props) {
     }}>
       <View style={styles.content} pointerEvents={covered ? 'none' : 'auto'}
         accessibilityElementsHidden={covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'}>
-        <EntryReadyContext.Provider value={done && hasLayout && loaded}>{children}</EntryReadyContext.Provider>
+        <EntryReadyContext.Provider value={done && hasLayout && loaded}>
+          <RevealContext.Provider value={done ? null : visibility}>{children}</RevealContext.Provider>
+        </EntryReadyContext.Provider>
       </View>
       {covered ? <Animated.View testID="brand-intro" accessibilityViewIsModal style={[styles.cover, fade]}>
         {/* Mounted while probing (every layer is transparent at t=0) so the local art is decoded before the clock starts. */}

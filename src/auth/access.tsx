@@ -12,7 +12,7 @@ import { entryLayout } from '@/entry/layout'
 import { Button, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Loading, Screen, useBack } from '@/ui/page'
 import { type } from '@/ui/theme'
-import { Consent, Document, DocumentLinks, emptyConsent, LanguageSheet, type ConsentValue, type EntryDocument } from './consent'
+import { Consent, emptyConsent, type ConsentValue } from './consent'
 import { clearRegistration, readRegistration, saveRegistration } from './registration'
 import { createRecovery } from './recovery'
 import { clearChoice } from './document-policy'
@@ -21,7 +21,6 @@ import { AccessHeader, ProviderButtons, Welcome } from './welcome'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-// Keep the fixed wordmark visible and avoid a blank form between steps.
 const appear = FadeIn.duration(155).withInitialValues({opacity:.68}).easing(Easing.out(Easing.cubic))
 
 export function Access() {
@@ -32,8 +31,7 @@ export function Access() {
   const { margin, compact, dockSignup } = entryLayout(width,height,fontScale)
   const [step, setStep] = useState<Step>('welcome')
   const [registration, setRegistration] = useState<ConsentValue>(emptyConsent)
-  const [showLanguage, pickLanguage] = useState(false)
-  const [doc, showDocument] = useState<EntryDocument | null>(null)
+  const emailField = useRef<ComponentRef<typeof TextInput>>(null)
   const [providerBusy, setProviderBusy] = useState(false)
   const [address, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -60,7 +58,7 @@ export function Access() {
   const reset = step === 'reset'
   const marketList = useQuery({
     queryKey: ['markets'], queryFn: ({ signal }) => marketsForSignup(signal),
-    enabled: signup || !!doc, staleTime: 300_000, retry: 1,
+    enabled: signup, staleTime: 300_000, retry: 1,
   })
   const markets=marketList.isError || marketList.isPaused ? [] : marketList.data ?? []
   const market=signup ? markets.find(item=>item.id===registration.market) : undefined
@@ -75,8 +73,6 @@ export function Access() {
     }
     touched.current = true
     setStep(next)
-    showDocument(null)
-    pickLanguage(false)
     code('')
     setPassword('')
     setUnconfirmed(false)
@@ -291,9 +287,15 @@ export function Access() {
     reset ? t('Nova lozinka') : step === 'confirm' ? t('Potvrdite adresu') : t('Oporavak lozinke')
   const action = step === 'forgot' ? t('Pošaljite kod') : verifying ? t('Potvrdite kod') :
     reset ? t('Sačuvajte lozinku') : title
-  const entryMarket = markets.find(item => item.id === 'RS')
   const canRegister = registration.adult && documents.agreed
   const docked = signup && dockSignup
+  const providers = (welcome || login) && <ProviderButtons disabled={locked} onBusy={active => {
+    if (active && busy.current) return false
+    if (active) { touched.current = true; setError(undefined) }
+    busy.current = active
+    setProviderBusy(active)
+    return true
+  }}/>
   const submitButton = !welcome && <Button label={action} onPress={submit} loading={pending} testID="access-submit"
     style={s.submit} disabled={providerBusy || (signup && !canRegister)} />
   return <Screen testID={step} keyboard scroll={false}
@@ -301,14 +303,15 @@ export function Access() {
       <Notice text={error}/>
       {submitButton}
     </View>}
-    header={<AccessHeader back={welcome ? undefined : back} disabled={locked}
-      signIn={docked ? () => go('login') : undefined}
-      languagePicker={welcome || login ? () => pickLanguage(true) : undefined}/>}>
+    header={<AccessHeader back={welcome ? undefined : back} disabled={locked}/>}>
     <ScrollView key={step} ref={form} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={[s.body,{paddingHorizontal:margin}]}>
-      <Animated.View entering={reduced ? undefined : appear}
+      <Animated.View entering={welcome || reduced ? undefined : appear}
         style={[s.content,(compact || signup) && s.compact,welcome && s.welcome]}>
-        {welcome ? <Welcome signIn={() => go('login')} signUp={openSignup} disabled={locked}/> : <>
+        {welcome ? <Welcome signIn={() => go('login')} signUp={openSignup} disabled={locked}>
+          <Notice text={error}/>
+          {providers}
+        </Welcome> : <>
           <T accessibilityRole="header" tone="title" style={s.title}>{title}</T>
           {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
           {verifying && <>
@@ -325,10 +328,9 @@ export function Access() {
             <LinkButton label={step === 'confirm' ? t('Već ste potvrdili adresu? Prijavite se') : t('Vratite se na prijavu')}
               disabled={pending} onPress={() => go('login')} />
           </>}
-          {signup && (marketList.isPending && !marketList.isPaused ? <Loading /> : marketList.isError || marketList.isPaused ?
-            <LinkButton label={t('Pokušajte ponovo')} onPress={() => void marketList.refetch()} /> :
-            <Consent identityOnly locked={pending} value={registration} onChange={setRegistration} markets={markets} />)}
-          {!verifying && !reset && <Field label={t('E-pošta')} testID="email" value={address}
+          {signup && <Consent identityOnly locked={pending} value={registration} onChange={setRegistration}
+            markets={markets} onNameSubmit={() => emailField.current?.focus()} />}
+          {!verifying && !reset && <Field ref={emailField} label={t('E-pošta')} testID="email" value={address}
             autoComplete="email" keyboardType="email-address" autoCorrect={false} autoCapitalize="none"
             editable={!locked} onChangeText={value => { setEmail(value); setUnconfirmed(false) }}
             maxLength={254} returnKeyType={step === 'forgot' ? 'send' : 'next'}
@@ -344,10 +346,12 @@ export function Access() {
             maxLength={128} autoComplete={login ? 'current-password' : 'new-password'}
             onChangeText={setPassword} returnKeyType="done" onSubmitEditing={signup ?
               () => form.current?.scrollToEnd({animated:!reduced}) : submit}
-            hint={login ? undefined : t('Najmanje 10 znakova.')} />}
+            placeholder={login ? undefined : t('Najmanje 10 znakova.')} />}
           {login && <LinkButton style={s.forgot} textStyle={s.link} disabled={locked} label={t('Zaboravili ste lozinku?')} onPress={() => go('forgot')} />}
           {unconfirmed && <LinkButton label={t('Pošaljite kod za potvrdu')} disabled={locked} onPress={() => resend(false)} />}
-          {signup && <Consent locked={pending} value={registration} onChange={setRegistration} markets={markets} documents={documents} />}
+          {signup && (marketList.isPending && !marketList.isPaused ? <Loading /> : marketList.isError || marketList.isPaused ?
+            <LinkButton label={t('Pokušajte ponovo')} onPress={() => void marketList.refetch()} /> :
+            <Consent locked={pending} value={registration} onChange={setRegistration} markets={markets} documents={documents} />)}
           <Notice kind="info" text={info} />
           {!docked && <View style={s.actions}>
             <Notice text={error} />
@@ -357,32 +361,18 @@ export function Access() {
               disabled={locked} onPress={() => login ? openSignup() : go('login')} />}
           </View>}
         </>}
-        {(welcome || login) && <>
-          {welcome && <Notice text={error}/>}
-          <ProviderButtons disabled={locked} onBusy={active => {
-            if (active && busy.current) return false
-            if (active) { touched.current = true; setError(undefined) }
-            busy.current = active
-            setProviderBusy(active)
-            return true
-          }}/>
-          <DocumentLinks show={showDocument} disabled={locked}/>
-        </>}
+        {login && providers}
       </Animated.View>
     </ScrollView>
-    <LanguageSheet visible={showLanguage} onClose={() => pickLanguage(false)} />
-    <Document kind={doc} market={entryMarket} onClose={() => showDocument(null)}
-      loadingMarket={marketList.isPending && !marketList.isPaused}
-      retryMarket={!entryMarket ? () => void marketList.refetch() : undefined}/>
   </Screen>
 }
 
 const s = StyleSheet.create({
   body:{ flexGrow:1,width:'100%',maxWidth:470,alignSelf:'center',paddingTop:8,paddingBottom:12 },
   content:{ gap:15 },
-  welcome:{ flexGrow:1 },
+  welcome:{ flexGrow:1,gap:10 },
   compact:{ gap:10 },
-  title:{ textAlign:'center',marginBottom:4 },
+  title:{ textAlign:'left',marginBottom:6 },
   actions:{ gap:3 },
   signupFooter:{ gap:10,width:'100%',maxWidth:426,alignSelf:'center' },
   submit:{ borderRadius:28 },

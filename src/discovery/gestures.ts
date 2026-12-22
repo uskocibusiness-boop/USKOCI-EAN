@@ -17,20 +17,29 @@ export const ListMotion = createContext<{
   settled: (level: 0 | 1 | 2) => void
 } | null>(null)
 
-// Gorhom owns the scroll view and the hand-off to the sheet. Mirror only
-// the unlocked offset, never Android's transient overscroll while locked.
+// Gorhom owns the hand-off between the native list and the sheet. Android
+// can coalesce the last scroll into an end-drag or momentum callback. Mirror
+// each native boundary on the UI thread, after Gorhom has chosen its lock.
 export const useListScroll: ScrollEventsHandlersHookType = (ref, nativeOffset) => {
   const offset = useContext(ListMotion)?.offset
   const { animatedScrollableStatus } = useBottomSheetInternal()
   const handlers = useScrollEventsHandlersDefault(ref, nativeOffset)
-  const onScroll = handlers.handleOnScroll
-  const handleOnScroll = useCallback<ScrollEventHandlerCallbackType>((event, context) => {
-    'worklet'
-    onScroll?.(event, context)
-    const unlocked = animatedScrollableStatus.get() === SCROLLABLE_STATUS.UNLOCKED
-    offset?.set(unlocked ? Math.max(0, event.contentOffset.y) : 0)
-  }, [animatedScrollableStatus, offset, onScroll])
-  return { ...handlers, handleOnScroll }
+  const mirror = (delegate?:ScrollEventHandlerCallbackType):ScrollEventHandlerCallbackType =>
+    (event,context) => {
+      'worklet'
+      delegate?.(event,context)
+      const locked=animatedScrollableStatus.get()===SCROLLABLE_STATUS.LOCKED
+      const lock=context as {shouldLockInitialPosition?:boolean; initialContentOffsetY?:number}
+      const y=locked ? (lock.shouldLockInitialPosition ? lock.initialContentOffsetY ?? 0 : 0) : event.contentOffset.y
+      offset?.set(Math.max(0,y))
+    }
+  return {
+    handleOnScroll: mirror(handlers.handleOnScroll),
+    handleOnBeginDrag: mirror(handlers.handleOnBeginDrag),
+    handleOnEndDrag: mirror(handlers.handleOnEndDrag),
+    handleOnMomentumBegin: mirror(handlers.handleOnMomentumBegin),
+    handleOnMomentumEnd: mirror(handlers.handleOnMomentumEnd),
+  }
 }
 
 // Preserve native movement, momentum and snap bookkeeping. Adjust only the

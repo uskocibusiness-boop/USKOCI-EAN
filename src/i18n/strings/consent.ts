@@ -109,15 +109,8 @@ export const consent = {
     sq: 'Dokumenti nuk është i disponueshëm për momentin. Provoni sërish më vonë.',
     en: 'This document is currently unavailable. Try again later.',
   },
-  'Ime za prikaz': {
-    'sr-Cyrl': 'Име за приказ', bs: 'Ime za prikaz', hr: 'Ime za prikaz', sl: 'Prikazno ime',
-    mk: 'Име за приказ', sq: 'Emri që shfaqet', en: 'Display name',
-  },
-  'Ovako vas vide drugi korisnici.': {
-    'sr-Cyrl': 'Овако вас виде други корисници.', bs: 'Ovako vas vide drugi korisnici.',
-    hr: 'Ovako vas vide drugi korisnici.', sl: 'Tako vas vidijo drugi uporabniki.',
-    mk: 'Вака ве гледаат другите корисници.', sq: 'Kështu ju shohin përdoruesit e tjerë.',
-    en: 'This is how other users see you.',
+  'Ime': {
+    'sr-Cyrl': 'Име', bs: 'Ime', hr: 'Ime', sl: 'Ime', mk: 'Име', sq: 'Emri', en: 'First name',
   },
   'Zemlja naloga': {
     'sr-Cyrl': 'Земља налога', bs: 'Zemlja računa', hr: 'Zemlja računa', sl: 'Država računa',

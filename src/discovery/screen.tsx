@@ -88,7 +88,7 @@ export function DiscoveryScreen() {
   const bottom = selectedId ? bar + (peek || Math.min(sheetHeight * .5, 290)) : safe + stops[level]
   const position = useSharedValue(-1)
   const offset = useSharedValue(0)
-  const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote))
+  const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote, summary))
   const reduce = useReducedMotion()
   const floor = sheetHeight - stops[0]
   const half = sheetHeight - stops[1]

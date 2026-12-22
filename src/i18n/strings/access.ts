@@ -1,14 +1,14 @@
 import type { FeatureStrings } from './types.ts'
 
 export const access = {
-  'Ili nastavite preko': {
-    'sr-Cyrl': 'Или наставите преко',
-    bs: 'Ili nastavite preko',
-    hr: 'Ili nastavite putem',
-    sl: 'Ali nadaljujte z',
-    mk: 'Или продолжете преку',
-    sq: 'Ose vazhdoni me',
-    en: 'Or continue with',
+  'Nastavi uz {provider}': {
+    'sr-Cyrl': 'Настави уз {provider}',
+    bs: 'Nastavi uz {provider}',
+    hr: 'Nastavi uz {provider}',
+    sl: 'Nadaljuj z računom {provider}',
+    mk: 'Продолжи со {provider}',
+    sq: 'Vazhdo me {provider}',
+    en: 'Continue with {provider}',
   },
   'Prijavite se putem naloga {provider}': {
     'sr-Cyrl': 'Пријавите се путем налога {provider}',

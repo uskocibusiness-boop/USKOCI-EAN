@@ -1,7 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
 import { documentParts } from './document-links'
-import { CheckCircleIcon, TranslateIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
+import { CheckCircleIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
 import { useLocale } from '@/i18n'
 import type { MarketPolicy } from '@/data/models'
@@ -139,12 +139,12 @@ export const emptyConsent: ConsentValue = { name: '', market: 'RS', adult: false
 type ConsentProps = {
   value: ConsentValue; onChange: Dispatch<SetStateAction<ConsentValue>>; markets: MarketPolicy[]; fixed?: boolean
   locked?: boolean
-} & ({identityOnly:true; documents?:never} | {identityOnly?:false; documents:ReturnType<typeof useConsentDocuments>})
+} & ({identityOnly:true; onNameSubmit?:()=>void; documents?:never} | {identityOnly?:false; onNameSubmit?:never; documents:ReturnType<typeof useConsentDocuments>})
 
-export function Consent({ value, onChange, markets, fixed, identityOnly, documents, locked = false }:ConsentProps) {
+export function Consent({ value, onChange, markets, fixed, identityOnly, onNameSubmit, documents, locked = false }:ConsentProps) {
   const { t, language, setLanguage } = useLocale()
   const [doc, show] = useState<EntryDocument | null>(null)
-  const [picker, pick] = useState<'language' | 'market' | null>(null)
+  const [picker, pick] = useState(false)
   const selected = markets.find(it => it.id === value.market)
   const reset=documents?.reset
   useEffect(()=>{
@@ -156,30 +156,26 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, documen
     setLanguage(next)
   }
   if (identityOnly) return <>
-    <Field label={t('Ime za prikaz')} value={value.name} testID="display-name" maxLength={60} autoComplete="nickname"
-      hint={t('Ovako vas vide drugi korisnici.')} editable={!fixed && !locked}
-      onChangeText={name => onChange({ ...value, name })} />
-    <View style={s.locale}>
-      <Touch quiet style={s.option} disabled={fixed || locked}
-        accessibilityLabel={t('Zemlja naloga') + ', ' + marketName(value.market,language)} onPress={() => pick('market')}>
+    {!fixed && <Field label={t('Ime')} value={value.name} testID="display-name" maxLength={60}
+      autoComplete="given-name" autoCapitalize="words" autoCorrect={false} editable={!locked}
+      returnKeyType={onNameSubmit ? 'next' : 'done'} onSubmitEditing={onNameSubmit}
+      submitBehavior={onNameSubmit ? 'submit' : 'blurAndSubmit'}
+      onChangeText={name => onChange({ ...value, name })} />}
+    {!fixed && (markets.length > 1 || (!selected && markets.length > 0)) && <>
+      <Touch quiet style={s.option} disabled={locked}
+        accessibilityLabel={t('Zemlja naloga') + ', ' + marketName(value.market,language)} onPress={() => pick(true)}>
         <GlobeHemisphereEastIcon size={19} color={color.secondary}/>
         <T tone="detail" style={{flexShrink:1}} muted>{marketName(value.market,language)}</T>
       </Touch>
-      <Touch quiet style={s.option} disabled={locked}
-        accessibilityLabel={t('Jezik aplikacije') + ', ' + languageNames[language]} onPress={() => pick('language')}>
-        <TranslateIcon size={19} color={color.secondary}/>
-        <T tone="detail" style={{flexShrink:1}} muted>{languageNames[language]}</T>
-      </Touch>
-    </View>
-    <LanguageSheet visible={picker === 'language'} onClose={() => pick(null)} onSelect={selectLanguage} />
-    <Sheet title={t('Zemlja naloga')} visible={picker === 'market'} onClose={() => pick(null)}>
-      <View>{markets.map(item => <Row key={item.id} label={marketName(item.id, language)} detail={item.currency}
-        trailing={item.id === value.market ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> : undefined}
-        onPress={() => {
-          if (item.id !== value.market) onChange({ ...clearChoice(value),market:item.id })
-          pick(null)
-        }} />)}</View>
-    </Sheet>
+      <Sheet title={t('Zemlja naloga')} visible={picker} onClose={() => pick(false)}>
+        <View>{markets.map(item => <Row key={item.id} label={marketName(item.id, language)} detail={item.currency}
+          trailing={item.id === value.market ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> : undefined}
+          onPress={() => {
+            if (item.id !== value.market) onChange({ ...clearChoice(value),market:item.id })
+            pick(false)
+          }} />)}</View>
+      </Sheet>
+    </>}
   </>
   const {ref,docs,proof,preview,draft,ready,agreed,previewKey}=documents
   const trial=localTrial(selected)
@@ -232,6 +228,5 @@ const s = StyleSheet.create({
   links:{ flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'center',columnGap:14 },
   document:{ minHeight:44,justifyContent:'center',maxWidth:'100%',paddingHorizontal:3 },
   underlined:{ textAlign:'center',textDecorationLine:'underline' },
-  locale:{ flexDirection:'row',flexWrap:'wrap',columnGap:22,alignItems:'center' },
   option:{ maxWidth:'100%',minHeight:44,alignItems:'center',flexDirection:'row',gap:6 },
 })

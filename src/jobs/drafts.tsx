@@ -30,16 +30,18 @@ function DraftLine({item,remove}: {item:DraftSummary;remove:()=>void}) {
   const kind=work?t('Radni profil'):t('Zadatak')
   const stage=published?(work?t('Potvrđeno'):t('Objavljen')):t('Nacrt')
   const when=timeAgo(item.updatedAt,language,markets[item.market].timeZone)
+  const title=item.title||kind
+  const changed=published ? when : t('Poslednja izmena {time}',{time:when})
   return <View style={s.row}>
-    <Touch quiet style={[s.row,{flex:1,paddingVertical:15}]} testID={'draft-'+item.id}
+    <Touch accessibilityLabel={[title,stage,changed].join(', ')} quiet style={[s.row,{flex:1,paddingVertical:15}]} testID={'draft-'+item.id}
       onPress={()=>router.push('/nova?role='+item.role+'&draftId='+item.id)}>
       <DraftIcon work={work}/>
       <View style={{flex:1,gap:5}}>
-        <T tone="action" numberOfLines={2}>{item.title||kind}</T>
-        <T tone="small" muted>{stage} · {published ? when : t('Poslednja izmena {time}',{time:when})}</T>
+        <T tone="action" numberOfLines={2}>{title}</T>
+        <T tone="small" muted>{stage} · {when}</T>
       </View>
     </Touch>
-    <IconButton plain icon={TrashSimpleIcon} size={21} testID={'remove-'+item.id} label={t('Obrišite razgovor')}
+    <IconButton plain icon={TrashSimpleIcon} size={21} testID={'remove-'+item.id} label={t('Obrišite razgovor')+', '+title}
       onPress={remove}/>
   </View>
 }

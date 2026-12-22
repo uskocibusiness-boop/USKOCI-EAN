@@ -44,14 +44,23 @@ export function audienceThumb(all:number,mine:number,position:number) {
   return {width:all+(mine-all)*t, offset:all*t}
 }
 
+// Insets, sheet detents and toolbar measurements cross the native boundary
+// separately. Treat the same small rounding error alike at rest and in motion.
+const joinedTolerance=1.5
+
 // One continuous coordinate system: at the last few pixels of the lift
 // the sheet slides under the quick filters. Then the list takes over.
-export function quickLayout(top: number, rail: number, y: number, offset: number, listOnly: boolean) {
+export function quickLayout(top: number, rail: number, y: number, offset: number, listOnly: boolean, summaryHeight: number) {
   'worklet'
-  const overlap = listOnly ? rail : y < 0 ? 0 : y <= top - rail + .99 ? rail : Math.max(0, top - y)
-  const hidden = Math.max(0, Math.min(overlap, offset))
-  const joined = rail > 0 ? overlap / rail : 0
-  return { hidden, joined, summary: overlap - hidden, list: overlap - rail, collapsed: rail > 0 && hidden >= rail }
+  const overlap = listOnly ? rail : y < 0 ? 0 : Math.min(rail, Math.max(0, top - y))
+  // Preserve the fractional position, even inside the tolerance. Rounding the
+  // translation itself would create a visible strip on the last frame.
+  const joined = rail > 0 ? (rail - overlap <= joinedTolerance ? 1 : overlap / rail) : 0
+  const hidden = Math.max(0, Math.min(joined===1 ? rail : overlap, offset))
+  // The grip travels with the first card, even after the quick filters are
+  // gone. Stop it just outside the viewport so it cannot steal a card drag.
+  const summary = Math.max(-summaryHeight, overlap - Math.max(0, offset))
+  return { hidden, joined, summary, list: overlap - rail, collapsed: rail > 0 && hidden >= rail }
 }
 
 // Reserve the footprint only at the end of the list. The content height
@@ -63,13 +72,14 @@ export function mapShortcutSpace(fontScale:number) {
   return {pill,target,gap,footer:target+gap+12}
 }
 
-export function mapShortcutOpacity(frame:ReturnType<typeof quickLayout>, reduced:boolean) {
+export function mapShortcutOpacity(frame:ReturnType<typeof quickLayout>) {
   'worklet'
-  if (frame.joined < 1 || frame.hidden <= 6) return 0
-  return reduced ? 1 : Math.min(1,(frame.hidden-6)/16)
+  // A finger can stop at any fraction of a point. Never leave a touchable
+  // shortcut with opacity proportional to how far the swipe happened to go.
+  return frame.joined === 1 && frame.hidden > 6 ? 1 : 0
 }
 
-/** The sticky count lies inside the content pan detector but outside its
+/** The moving count lies inside the content pan detector but outside its
  * scroll view. Reconstruct the point of contact before pan activation. */
 export function startsOnGrip(y: number, dy: number, top: number, height: number) {
   'worklet'
@@ -82,7 +92,7 @@ export function startsOnGrip(y: number, dy: number, top: number, height: number)
 export function pullDestination(start: number, end: number, speed: number, stops: readonly number[]) {
   'worklet'
   const [low, middle, high] = stops
-  if (stops.length !== 3 || !(low > middle && middle > high) || Math.abs(start - high) > 1) return
+  if (stops.length !== 3 || !(low > middle && middle > high) || Math.abs(start - high) > joinedTolerance) return
   // ScrollView may reset its offset just before the pan ends. Letting the
   // default release see that whole translation would count the scroll twice.
   if (speed < -60 || end - high < (speed >= 1100 ? 12 : 28)) return high
@@ -94,8 +104,8 @@ export function pullDestination(start: number, end: number, speed: number, stops
 export function settledLevel(y: number, detents: readonly number[] | undefined, busy: boolean) {
   'worklet'
   if (busy || !detents || detents.length !== 3 || !(detents[0]! > detents[1]! && detents[1]! > detents[2]!)) return -1
-  if (Math.abs(y-detents[2]!) < .25) return 2
-  if (Math.abs(y-detents[1]!) < .25) return 1
-  if (Math.abs(y-detents[0]!) < .25) return 0
-  return -1
+  const upper=Math.abs(y-detents[2]!), middle=Math.abs(y-detents[1]!), lower=Math.abs(y-detents[0]!)
+  const distance=Math.min(upper,middle,lower)
+  if (distance>joinedTolerance) return -1
+  return upper===distance ? 2 : middle===distance ? 1 : 0
 }

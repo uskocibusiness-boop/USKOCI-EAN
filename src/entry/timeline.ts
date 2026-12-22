@@ -1,9 +1,15 @@
 // USKOČI R53 canvas geometry as a pure frame model. Every function is a worklet so the
 // UI thread evaluates each frame; React renders the static layer tree once.
 export const INTRO_DURATION = 4030;
-// Keep the R53 entrance and arrival times. Crossfade only when the measured
-// and animated logos coincide, otherwise two moving outlines are visible.
+// Keep a short fade for the authenticated or unmeasured route. On a measured
+// welcome screen the permanent wordmark takes over in a single frame.
 export const INTRO_COVER_END = INTRO_DURATION + 145;
+const LAST_HANDOFF = 3660;
+const REVEAL = {
+  title: [30, 520], choices: [100, 420], actions: [170, 480],
+} as const;
+export type IntroPart = keyof typeof REVEAL;
+export const INTRO_REVEAL_END = INTRO_DURATION + REVEAL.actions[0] + REVEAL.actions[1];
 export const INTRO_ATLAS = {
   joined: [77,271,615,408], o:[1349,208,390,427], ci:[1757,91,339,548],
   k:[1042,211,324,420], s:[708,207,315,429], i:[2118,217,139,414],
@@ -34,9 +40,27 @@ const smooth = (x:number) => { 'worklet'; const c=clamp(x); return c*c*(3-2*c); 
 const out = (x:number) => { 'worklet'; return 1-Math.pow(1-clamp(x),3); };
 const mix = (a:number,b:number,t:number) => { 'worklet'; return a+(b-a)*t; };
 const prog = (t:number,a:number,b:number) => { 'worklet'; return clamp((t-a)/(b-a)); };
-export function introCoverOpacity(time: number) {
+export function introCoverOpacity(time: number, welcome = false) {
   'worklet';
+  if (welcome) return time < INTRO_DURATION ? 1 : 0;
   return 1 - smooth(prog(time, INTRO_DURATION, INTRO_COVER_END));
+}
+// The artwork and the reveal must use the same last safe retargeting time.
+export function canAimIntro(time: number) {
+  'worklet';
+  return time <= LAST_HANDOFF;
+}
+export function introPhase(time: number, welcome: boolean) {
+  'worklet';
+  if (time >= (welcome ? INTRO_REVEAL_END : INTRO_COVER_END)) return 'done';
+  return welcome && time >= INTRO_DURATION ? 'reveal' : 'covered';
+}
+export function introRevealStyle(time: number | null, part: IntroPart) {
+  'worklet';
+  const [delay, duration] = REVEAL[part];
+  const start = INTRO_DURATION + delay;
+  const opacity = time === null ? 1 : out(prog(time, start, start + duration));
+  return { opacity, transform: [{ translateY: 12 * (1 - opacity) }] };
 }
 // The original squeeze held the green head flat from 1970 to 2020 ms.
 // Ease directly through its minimum, keeping the same pivot and depth.
@@ -84,7 +108,6 @@ export function introPlacement(t:number,W:number,H:number,end:IntroRect) {
 // The authenticated header may mount after the account read, while the
 // wordmark is already moving. Start a late handoff from the displayed
 // frame, never from where the new destination would have put it.
-const LAST_HANDOFF = 3660;
 export function introArrival(t:number,W:number,H:number,arrival:IntroArrival) {
   'worklet';
   const {from,end}=arrival;
@@ -98,7 +121,7 @@ export function aimIntro(t:number,W:number,H:number,current:IntroArrival,end:Int
   const old=current.end;
   // A very late measurement leaves less than 360ms to cross the screen.
   // Fade the unmeasured mark in place instead of blinking to the header.
-  if (t>LAST_HANDOFF || (old.left===end.left && old.top===end.top && old.width===end.width && old.fallback===end.fallback)) return current;
+  if (!canAimIntro(t) || (old.left===end.left && old.top===end.top && old.width===end.width && old.fallback===end.fallback)) return current;
   if (t<=3120) return {end};
   const {x,y,scale}=introArrival(t,W,H,current);
   return {end,from:{time:t,x,y,scale}};

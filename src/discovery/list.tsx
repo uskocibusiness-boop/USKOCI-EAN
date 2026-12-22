@@ -69,9 +69,8 @@ function MapShortcut({ layout, setLevel, space, bottom }: Pick<Props,'layout'|'s
   space:ReturnType<typeof mapShortcutSpace>; bottom:number
 }) {
   const t = useT()
-  const reduced = useReducedMotion()
   const motion = useAnimatedStyle(() => {
-    const opacity = mapShortcutOpacity(layout.get(),reduced)
+    const opacity = mapShortcutOpacity(layout.get())
     return {display: opacity ? 'flex' : 'none', opacity}
   })
   return <Animated.View pointerEvents="box-none" style={[s.shortcut,{bottom:bottom+space.gap},motion]}>
@@ -143,13 +142,17 @@ export function ResultsList(props: Props) {
     return index === 0 && !remote ?
       <View onLayout={event => measureCard(Math.ceil(event.nativeEvent.layout.height))}>{card}</View> : card
   }, [remote, measureCard])
+  // Keep the viewport fixed while the overlaid grip and the quick filters
+  // follow the scroll. Reserve both heights exactly once, including loading.
+  const lead = rail + props.summary
+  const paddingTop = lead + 5
+  const viewport = remote ? Math.max(1, stops[2] - props.extra) : stops[2]
   const cards = {
     data: items, renderItem: renderCard, keyExtractor: key,
     showsVerticalScrollIndicator: false,
     contentContainerStyle: [s.body, {
-      paddingTop: rail + 5, paddingBottom: remote ? 23 : props.extra + (items.length ? shortcut.footer : 23),
-      // One short result can still slide the quick filters away.
-      minHeight: items.length ? Math.max(0, stops[2] - props.summary - (remote ? props.extra : 0) + rail) : undefined,
+      paddingTop, paddingBottom: remote ? 23 : props.extra + (items.length ? shortcut.footer : 23),
+      minHeight: items.length ? viewport + lead : undefined,
     }],
     initialNumToRender: 4, maxToRenderPerBatch: 5, windowSize: 5,
     onEndReached: result.isError ? undefined : load, onEndReachedThreshold: .4,
@@ -170,11 +173,11 @@ export function ResultsList(props: Props) {
   }
   const loading = result.isPending && !items.length
   const content = <>
-    <Animated.View style={[s.bar, !remote && level !== 2 && s.rounded, barMotion]}>
+    <Animated.View pointerEvents={remote ? 'none' : 'auto'} style={[s.bar, !remote && level !== 2 && s.rounded, barMotion]}>
       <Summary {...props} />
     </Animated.View>
     <Animated.View style={[s.fill, listMotion]}>
-      {loading ? <View style={[s.initial, { paddingTop: rail + 5 }]}>
+      {loading ? <View style={[s.initial, { paddingTop }]}>
         {props.active && !hidden && (remote || level > 0) && <ListLoading count={2} variant="tasks" />}
       </View> : <Reveal key={props.revision} style={s.fill}>
         {remote ? <Animated.FlatList<JobCardData> {...cards} onScroll={scroll} scrollEventThrottle={16} /> :
@@ -184,7 +187,7 @@ export function ResultsList(props: Props) {
     </Animated.View>
   </>
   if (remote) return <View style={[s.remote, {
-    bottom: props.safe + props.extra, height: Math.max(1, stops[2] - props.extra),
+    bottom: props.safe + props.extra, height: viewport,
   }]}>
     {content}
   </View>
@@ -210,7 +213,7 @@ export function ResultsList(props: Props) {
 }
 
 const s = StyleSheet.create({
-  bar: { zIndex: 1, backgroundColor: color.paper },
+  bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1, backgroundColor: color.paper },
   rounded: { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   header: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingTop: 6,
     paddingBottom: 5, paddingHorizontal: 52, gap: 6 },
@@ -226,7 +229,7 @@ const s = StyleSheet.create({
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 19 },
   group: { flexDirection: 'row', gap: 5, minHeight: 44, alignItems: 'center' },
-  remote: { position: 'absolute', left: 0, right: 0, backgroundColor: color.paper },
+  remote: { position: 'absolute', left: 0, right: 0, overflow: 'hidden', backgroundColor: color.paper },
   fill: { flex: 1 },
   initial: { flex: 1, paddingHorizontal: 18 },
   body: { gap: 14, paddingHorizontal: 18, maxWidth: 720, width: '100%', alignSelf: 'center' },

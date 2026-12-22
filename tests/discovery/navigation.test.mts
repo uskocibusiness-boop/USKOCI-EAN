@@ -28,15 +28,15 @@ test('very large Serbian labels keep whole words on narrow screens without widen
   assert.deepEqual(audienceSize(320,1,3),{all:48,mine:83,radius:18})
 })
 
-test('map shortcut is absent at the top or while lowering, even across a fast fling back to zero', () => {
-  for (const reduced of [true,false]) {
-    for (const offset of [0,2,6,7,19,26,48,910,4,0,125,0]) {
-      const opacity = mapShortcutOpacity(quickLayout(105,48,57,offset,false),reduced)
-      assert.equal(opacity>0, offset>6)
-      if (reduced || offset>=22 || offset<=6) assert.equal(opacity,Number(offset>6))
-      for (const position of [61,86,104,311,564]) {
-        assert.equal(mapShortcutOpacity(quickLayout(105,48,position,offset,false),reduced),0)
-      }
+test('a paused scroll never leaves a translucent map control or a dead button at the top', () => {
+  for (const offset of [0,2,6,6.1,7,19,26,48,910,4,0,125,0]) {
+    for (const y of [56.9,57,57.9,58,58.5]) {
+      const layout=quickLayout(105,48,y,offset,false,52)
+      assert.equal(layout.joined,1)
+      assert.equal(mapShortcutOpacity(layout),Number(offset>6))
+    }
+    for (const position of [59,61,86,104,311,564]) {
+      assert.equal(mapShortcutOpacity(quickLayout(105,48,position,offset,false,52)),0)
     }
   }
 })
@@ -60,16 +60,18 @@ test('quick rail meets the count continuously, parking cards immediately below i
     assert.ok(height - middle > top)
     assert.equal(low, summary)
     for (let y = top; y >= fixed; y--) {
-      const frame = quickLayout(top, rail, y, 0, false)
+      const frame = quickLayout(top, rail, y, 0, false, summary)
       assert.equal(y + frame.summary, top)
       assert.equal(rail + frame.list, frame.summary)
     }
-    for (const remote of [true, false]) for (const offset of [0, 1, 14, rail - 1, rail, 450, 2, 0]) {
-      const frame = quickLayout(top, rail, remote ? -1 : fixed, offset, remote)
-      assert.equal(top - frame.hidden, fixed + frame.summary)
+    for (const remote of [true, false]) for (const offset of [0, 1, 14, rail - 1, rail, rail + 1,
+      rail + summary - 1, rail + summary, 450, rail + 12, rail, 2, 0]) {
+      const frame = quickLayout(top, rail, remote ? -1 : fixed, offset, remote, summary)
+      assert.equal(frame.summary, Math.max(-summary, rail - offset))
       assert.equal(frame.hidden, Math.min(offset, rail))
       assert.equal(frame.list, 0)
-      if (offset <= rail) assert.equal(fixed + rail + summary - offset, fixed + frame.summary + summary)
+      if (offset <= rail) assert.equal(top - frame.hidden, fixed + frame.summary)
+      if (offset <= rail + summary) assert.equal(fixed + rail + summary - offset, fixed + frame.summary + summary)
     }
   }
 })
@@ -81,12 +83,27 @@ test('fractional display pixels cannot leave a seam between the modes and the fu
     const y = height - full
     assert.equal(Math.round(y * scale), 172)
     assert.ok(Math.abs(height - low + summary - height) < .001)
-    assert.equal(quickLayout(top, rail, y, 0, false).joined, 1)
-    assert.equal(quickLayout(top, rail, height - half, 0, false).joined, 0)
-    for (const offset of [0, 1, rail / 2, rail, 1000]) {
-      const frame = quickLayout(top, rail, y, offset, false)
-      assert.ok(Math.abs(y + frame.summary - (top - frame.hidden)) < .001)
+    assert.equal(quickLayout(top, rail, y, 0, false, summary).joined, 1)
+    assert.equal(quickLayout(top, rail, height - half, 0, false, summary).joined, 0)
+    for (const offset of [0, 1, rail / 2, rail, rail + summary / 2, rail + summary, 1000]) {
+      const frame = quickLayout(top, rail, y, offset, false, summary)
+      assert.ok(Math.abs(y + frame.summary - Math.max(y - summary, top - offset)) < .001)
       assert.equal(frame.collapsed, offset >= rail)
+    }
+  }
+})
+
+test('lifting or lowering the sheet never separates the visible grip from the first card', () => {
+  const fixed = 57, rail = 48, top = fixed + rail, summary = 52
+  for (const y of [715, 372, top, 95.75, 69, fixed + 1.51, fixed + 1.5, fixed, fixed - .2]) {
+    for (const offset of [0, 3.25, 24, 47.75, 48, 50, 88, 100, 133, 99, 42, 1, 0]) {
+      const frame = quickLayout(top, rail, y, offset, false, summary)
+      const countEnd = frame.summary + summary
+      const cardTop = frame.list + rail + summary + 5 - offset
+      assert.ok(countEnd >= 0)
+      if (countEnd > 0) assert.ok(Math.abs(cardTop - countEnd - 5) < .001)
+      else assert.ok(cardTop <= 5)
+      assert.equal(startsOnGrip(Math.max(0,cardTop), 0, frame.summary, summary), false)
     }
   }
 })
@@ -103,12 +120,13 @@ test('only actual pull past the top counts, with a fast or deep pull reaching th
   assert.equal(pullDestination(57, 93, 240, []), undefined)
 })
 
-test('the sticky grip owns its drag at any depth, cards only pass the excess pull to the sheet', () => {
+test('only the visible part of the moving grip owns a drag, cards pass only the excess pull', () => {
   const stops = [680, 347, 57]
-  for (const offset of [0, 12, 48, 385, 900]) {
-    const barY = quickLayout(105, 48, 57, offset, false).summary
+  for (const offset of [0, 12, 48, 69, 99, 100, 385, 900, 95, 48, 0]) {
+    const barY = quickLayout(105, 48, 57, offset, false, 52).summary
     for (const firstDelta of [-8, 0, 13]) {
-      assert.ok(startsOnGrip(barY + 34 + firstDelta, firstDelta, barY, 52))
+      const visibleStart = Math.max(0, barY)
+      assert.equal(startsOnGrip(visibleStart + firstDelta, firstDelta, barY, 52), offset < 100)
       assert.ok(!startsOnGrip(barY + 52 + firstDelta, firstDelta, barY, 52))
     }
     const end = (dy: number, speed: number, grip = false) =>
@@ -117,7 +135,7 @@ test('the sticky grip owns its drag at any depth, cards only pass the excess pul
     assert.equal(end(offset + 15, 0), 57)
     assert.equal(end(offset + 35, 130), 347)
     assert.equal(end(offset + 85, 1500), 680)
-    assert.equal(end(75, 150, true), 347)
+    if (offset < 100) assert.equal(end(75, 150, true), 347)
   }
 })
 
@@ -168,12 +186,14 @@ test('a pan clamped exactly at either endpoint reports the visible level even wi
   for (const pos of stops) assert.equal(settledLevel(pos,stops,true),-1)
   assert.equal(settledLevel(56.75,stops,false),2)
   assert.equal(settledLevel(56.76,stops,false),2)
+  assert.equal(settledLevel(57.9,stops,false),2)
+  assert.equal(settledLevel(58.5,stops,false),-1)
   assert.equal(settledLevel(476.5,stops,false),1)
   assert.equal(settledLevel(845.25,stops,false),0)
   assert.equal(settledLevel(321,stops,false),-1)
   assert.equal(settledLevel(0,undefined,false),-1)
   assert.equal(settledLevel(0,[0,0,0],false),-1)
-  const frame=quickLayout(104.75,48,56.75,202,false)
-  assert.equal(mapShortcutOpacity(frame,false),1)
-  assert.equal(mapShortcutOpacity(quickLayout(104.75,48,56.75,0,false),false),0)
+  const frame=quickLayout(104.75,48,56.75,202,false,52)
+  assert.equal(mapShortcutOpacity(frame),1)
+  assert.equal(mapShortcutOpacity(quickLayout(104.75,48,56.75,0,false,52)),0)
 })

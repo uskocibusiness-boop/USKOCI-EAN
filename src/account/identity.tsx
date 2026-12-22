@@ -50,8 +50,8 @@ export function PersonalScreen() {
       <Portrait name={profile.name} avatarId={profile.avatarId} size={106} />
       <View style={s.camera}><CameraIcon size={20} weight="bold" color={color.paper} /></View>
     </Touch>
-    <Field label={t('Ime za prikaz')} value={text} testID="profile-name" maxLength={60}
-      autoComplete="nickname" hint={t('Ovako vas vide drugi korisnici.')} editable={!action.pending}
+    <Field label={t('Ime')} value={text} testID="profile-name" maxLength={60}
+      autoComplete="given-name" autoCapitalize="words" autoCorrect={false} editable={!action.pending}
       error={invalid ? t('Upišite ime od 2 do 60 znakova, bez brojeva i adrese.') : undefined}
       onChangeText={value => { setText(value); setInvalid(false); action.clear() }} />
     <Row icon={BriefcaseIcon} label={t('Radni profil')} detail={t('O meni, usluge i područje rada')}

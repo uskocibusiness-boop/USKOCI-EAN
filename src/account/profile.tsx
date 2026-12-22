@@ -147,7 +147,6 @@ function PublicProfile({ target }: { target: string }) {
           </View>
           <Stats data={data} />
         </Group>
-        {own && <T muted tone="detail">{t('Ovako vas vide drugi korisnici.')}</T>}
         {work && <WorkDetails work={work} />}
         <Section title={t('Komentari')}>
           {comments.length ? comments.map(review => <View key={review.id} style={s.comment}>

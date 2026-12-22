@@ -177,3 +177,28 @@ test('all system permission prompts are localized and no plugin requests recordi
   }
   assert.ok(!denied?.includes('android.permission.RECORD_AUDIO'))
 })
+
+test('the Play release uses the intended build number, version label and explicit sign-in providers', () => {
+  const android = config('play',{ ...play, USKOCI_VERSION_CODE:'46',USKOCI_APP_VERSION:'1.0.1',
+    USKOCI_GOOGLE_SIGNIN:'1',USKOCI_APPLE_SIGNIN:'0' })
+  assert.equal(android.android?.versionCode,46)
+  assert.equal(android.version,'1.0.1')
+  assert.deepEqual(android.extra?.signIn,{google:true,apple:false})
+  assert.ok((plugin(android,'expo-font').fonts as string[]).includes('./assets/fonts/GoogleSans-Medium.ttf'))
+  assert.ok(!(plugin(config('play',play),'expo-font').fonts as string[]).some(path => path.includes('GoogleSans')))
+  assert.equal(config('play',{...play,USKOCI_VERSION_CODE:'2100000000'}).android?.versionCode,2100000000)
+})
+
+test('mistyped release options cannot quietly change sign-in methods or the store version', () => {
+  for (const value of ['0','00','-4','+3','4e1','45.0',' 48','46 ','47.5','2100000001','']) {
+    assert.throws(()=>config('play',{...play,USKOCI_VERSION_CODE:value}),/Invalid version code/)
+  }
+  for (const value of ['','1.2','0.01.1','1.0.0-beta','1a.0.0','1.0.0 ']) {
+    assert.throws(()=>config('play',{...play,USKOCI_APP_VERSION:value}),/USKOCI_APP_VERSION/)
+  }
+  for (const flag of ['USKOCI_GOOGLE_SIGNIN','USKOCI_APPLE_SIGNIN']) {
+    for (const value of ['true','yes','2','1 ']) {
+      assert.throws(()=>config('play',{...play,[flag]:value}),new RegExp(flag))
+    }
+  }
+})

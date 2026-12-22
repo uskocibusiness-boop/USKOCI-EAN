@@ -21,14 +21,25 @@ const iosPush = !play && !!projectId;
 const googleServicesFile = local || appStore ? undefined : process.env.USKOCI_GOOGLE_SERVICES || undefined;
 const androidPush = !!projectId && !!googleServicesFile;
 const iosBuild = process.env.USKOCI_IOS_BUILD_NUMBER ?? '1';
-const versionCode = Number(process.env.USKOCI_VERSION_CODE ?? 45);
+const androidNumber = process.env.USKOCI_VERSION_CODE ?? '45';
+const versionCode = Number(androidNumber);
+const appVersion = process.env.USKOCI_APP_VERSION ?? '1.0.0';
+function signInFlag(name: 'USKOCI_GOOGLE_SIGNIN' | 'USKOCI_APPLE_SIGNIN') {
+  const value = process.env[name];
+  if (value !== undefined && value !== '0' && value !== '1') throw new Error(`Set ${name} to 0 or 1`);
+  return value === '1';
+}
+const signIn = { google: signInFlag('USKOCI_GOOGLE_SIGNIN'), apple: signInFlag('USKOCI_APPLE_SIGNIN') };
 
 if (dev && dev.url?.replace(/\/$/, '') !== localUrl) throw new Error('Unexpected local server');
 if ((!local || dev) && (!url || (!local && !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url))
     || !/^sb_publishable_[\w-]+$/.test(publishableKey ?? ''))) {
   throw new Error('Provide a publishable client key and the matching endpoint');
 }
-if (!Number.isSafeInteger(versionCode) || versionCode < 1) throw new Error('Invalid version code');
+if (!/^[1-9]\d{0,9}$/.test(androidNumber) || versionCode > 2100000000) throw new Error('Invalid version code');
+if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(appVersion)) {
+  throw new Error('USKOCI_APP_VERSION must be a release label like 1.0.1');
+}
 if (!play && !/^[1-9]\d{0,3}(?:\.\d{1,2}){0,2}$/.test(iosBuild)) throw new Error('Invalid iOS build number');
 if ((production || projectId) && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(projectId ?? '')) {
   throw new Error('Provide a valid EAS project ID for push notifications');
@@ -56,7 +67,7 @@ const config: ExpoConfig = {
   name: production ? 'USKOČI' : local ? 'USKOČI · Lokalno' : 'USKOČI · Test',
   slug: 'uskoci',
   scheme: production ? 'uskociapp' : local ? 'uskoci-integral' : 'uskoci-staging',
-  version: '1.0.0',
+  version: appVersion,
   platforms: play ? ['android'] : appStore ? ['ios'] : ['android', 'ios'],
   locales: play ? undefined : locales,
   icon: './assets/brand/icon.png',
@@ -100,8 +111,10 @@ const config: ExpoConfig = {
     'expo-router',
     ['expo-splash-screen', { backgroundColor: '#ffffff', image: './assets/brand/splash.png',
       imageWidth: 144, resizeMode: 'contain' }],
-    ['expo-font', { fonts: ['Regular', 'Medium', 'SemiBold', 'Bold'].map(weight =>
-      './assets/fonts/UskociSans-' + weight + '.ttf') }],
+    ['expo-font', { fonts: [
+      ...['Regular', 'Medium', 'SemiBold', 'Bold'].map(weight => './assets/fonts/UskociSans-' + weight + '.ttf'),
+      ...(signIn.google ? ['./assets/fonts/GoogleSans-Medium.ttf'] : []),
+    ] }],
     ['expo-localization', { supportedLocales: { ios: Object.keys(locales) } }],
     ['expo-secure-store', { configureAndroidBackup: false, faceIDPermission: false }],
     ['expo-notifications', {
@@ -128,6 +141,6 @@ const config: ExpoConfig = {
     ['./scripts/android-policy.cjs', { local, play }],
   ],
   extra: { target, url, publishableKey, androidPush,
-    signIn: { google:process.env.USKOCI_GOOGLE_SIGNIN==='1', apple:process.env.USKOCI_APPLE_SIGNIN==='1' }, ...(projectId ? { eas: { projectId } } : {}) },
+    signIn, ...(projectId ? { eas: { projectId } } : {}) },
 };
 export default config;

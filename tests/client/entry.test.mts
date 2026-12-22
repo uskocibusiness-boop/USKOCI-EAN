@@ -153,3 +153,31 @@ test('isolated artwork, wink and placement clocks match every full frame through
     }
   }
 })
+
+test('the entry screen keeps the two illustrations together across phone sizes',()=>{
+  for (const [width,height] of [[274,578],[300,620],[320,568],[354,720],[360,760],[390,844],[430,932],[812,380],[1024,1200]]) {
+    const layout=entryLayout(width,height,1)
+    assert.equal(layout.stacked,false)
+    const content=Math.min(width,470)-2*layout.margin
+    assert.ok(2*layout.artwork+12<=content)
+    assert.ok(layout.artwork>=50 && layout.artwork<=132)
+    assert.ok(layout.slogan>=25 && layout.slogan<=36)
+    assert.equal(entryLayout(width,height,1.6).stacked,true)
+    assert.equal(entryLayout(width,height,1.6).logo,layout.logo)
+  }
+  assert.ok(entryLayout(390,844,1).artwork>entryLayout(360,640,1).artwork)
+  assert.ok(entryLayout(390,844,1).slogan>entryLayout(320,640,1).slogan)
+  assert.ok(entryLayout(390,844,1).slogan>=30)
+  assert.ok(entryLayout(360,740,1).logo>230)
+  assert.equal(entryLayout(344,720,1).dockSignup,false)
+})
+
+test('normal text fits a short portrait with safe insets and a configured sign-in provider',()=>{
+  for(const [w,h,chrome] of [[274,578,102],[320,568,72],[360,640,90],[390,845,100],[412,923,114]]) {
+    const {space,logo,artwork,slogan,gap}=entryLayout(w,h,1)
+    const branding=space+Math.ceil(logo*724/2322)
+    const intro=2*Math.ceil(1.5*slogan)+gap+artwork+6+2*22
+    const actions=2*53+9+8+50
+    assert.ok(branding+intro+actions+30<=h-chrome,'portrait '+w+'×'+h)
+  }
+})
