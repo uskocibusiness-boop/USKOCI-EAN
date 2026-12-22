@@ -269,6 +269,22 @@ test('the municipal scope includes surrounding settlements only when explicitly 
   assert.throws(()=>bindCoverage('RS',['Opština Vračar (nepoznato)']),/INVALID_COVERAGE/)
 })
 
+test('a district next to a named settlement does not enlarge that settlement',async()=>{
+  const labels=['Kolubarski okrug','Čajetina']
+  const restricted=await respond({...job,services:[tutor(['ON_SITE'])],places:labels,
+    status:'ASK',missing:['places'],reply:'Za koja još mesta želite da dobijate ponude?'},worker)
+  assert.deepEqual(restricted.facts.areas,labels)
+  const place=bindCoverage('RS',['Čajetina']).territoryIds![0]!
+  const expanded=bindCoverage('RS',['Opština Čajetina']).territoryIds![0]!
+  assert.notEqual(place,expanded)
+  assert.equal(restricted.facts.territoryIds![1],place)
+  const changed=await respond({status:'READY',services:[],places:['Kolubarski okrug','Opština Čajetina']},
+    {...worker,facts:restricted.facts,text:'I cela opština Čajetina.'})
+  assert.deepEqual(changed.facts.territoryIds,[restricted.facts.territoryIds![0],expanded])
+  assert.equal(territoryContains(expanded,place),true)
+  assert.equal(territoryContains(place,expanded),false)
+})
+
 test('a qualified urban municipality survives a simultaneous question about another area',async()=>{
   const areas=['Beograd','Novi Sad','Palilula (Niš) (područje)']
   for (const label of ['Palilula (Niš)','Палилула, Ниш','Opština Palilula (Niš)','Palilula (Nišu)']) {
