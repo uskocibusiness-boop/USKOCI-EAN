@@ -73,7 +73,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,
       LinkButton:Control,Touch:Control,Row:Control,T:Control,
-      Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:noop},
+      Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:({leading}:{leading?:React.ReactNode})=>leading??null},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
     '@/privacy/ai':{useAiChoice:()=>({ready:true})},'@/jobs/problem':{issue:noop},
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
@@ -122,7 +122,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       const payload=writes[0]![1] as {points:{longitude:number}[]}
       assert.deepEqual(Object.keys(payload),['points'])
       assert.deepEqual(payload.points.map(p=>p.longitude),[19.82,19.85])
-      assert.equal(find('interview-input').value,session.text)
+      if (kind==='photo') assert.ok(!widgets.has('interview-input'))
+      else assert.equal(find('interview-input').value,session.text)
       assert.ok(widgets.has('interview-send'))
     }
     session.issue={code:'INTERVIEW_POINT_STORAGE'}

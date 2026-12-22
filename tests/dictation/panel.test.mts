@@ -97,10 +97,11 @@ async function exercise(root:Root,os:string,target='staging',work=false){
   new Function('exports','require','WebSocket',source)(result,(id:string)=>mods[id]??require('../../src/dictation/'+id+'.ts'),Socket)
   return result
  }
+ mods['@/ui/revealed-text']=load(code('../ui/revealed-text.ts'))
  mods['./capture']=load(microphone)
  const {Dictation}=load(panel) as typeof import('../../src/dictation/index.tsx')
  let voiceAllowed=false,requests=0
- const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,conversationKey:key,voiceAllowed:()=>voiceAllowed,
+ const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,onKeyboard:no,conversationKey:key,voiceAllowed:()=>voiceAllowed,
    requestVoice:()=>{requests++},onText:(t,send)=>received.push([t,send]),onBusy:v=>busy.push(v)})))
  const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
  const click=(id:string,method='onPress',ms=0,y=520)=>act(async()=>get(id)[method]({nativeEvent:{pageX:280,pageY:y,timestamp:ms,touches:[{}],identifier:1}}))

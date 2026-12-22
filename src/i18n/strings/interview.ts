@@ -730,6 +730,10 @@ export const interview = {
     sq: 'Ndryshoni kohëzgjatjen',
     en: 'Change duration',
   },
+  'Tastatura': {
+    'sr-Cyrl': 'Тастатура', bs: 'Tastatura', hr: 'Tipkovnica', sl: 'Tipkovnica',
+    mk: 'Тастатура', sq: 'Tastiera', en: 'Keyboard',
+  },
   'Izmenite tekst': {
     'sr-Cyrl': 'Измените текст',
     bs: 'Izmijenite tekst',

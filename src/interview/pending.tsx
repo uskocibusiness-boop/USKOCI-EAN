@@ -4,6 +4,8 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
   withRepeat, withTiming, type SharedValue } from 'react-native-reanimated'
 import { useT } from '@/i18n'
 import { AssistantFace } from '@/ui/assistant'
+import { T } from '@/ui/controls'
+import { useRevealedText } from '@/ui/revealed-text'
 import { color } from '@/ui/theme'
 
 function Dot({ phase, start }: {phase: SharedValue<number>; start:number}) {
@@ -26,10 +28,13 @@ export function AnswerFace({ work, fresh, typing }: {work:boolean; fresh:boolean
   return <AssistantFace work={work} pose={typing?'attention':smile && fresh?'smile':'normal'} />
 }
 
-export function PendingAnswer({work,fresh}:{work:boolean;fresh:boolean}) {
+export function PendingAnswer({work,fresh,preview,onGrow}:{
+  work:boolean;fresh:boolean;preview?:string;onGrow?:(animated:boolean)=>void
+}) {
   const t=useT()
   const phase=useSharedValue(0)
   const reduced=useReducedMotion()
+  const text=useRevealedText(preview ?? '',reduced)
   const [pose,show]=useState<'smile'|'wink'|'normal'>('smile')
   useEffect(()=>{
     if (!fresh || reduced) return
@@ -38,10 +43,14 @@ export function PendingAnswer({work,fresh}:{work:boolean;fresh:boolean}) {
     return ()=>{clearTimeout(wink);clearTimeout(open)}
   },[fresh,reduced])
   useEffect(()=>{
-    if(reduced) {phase.set(0);return}
+    if(reduced || preview) {phase.set(0);return}
     phase.set(withRepeat(withTiming(1,{duration:1050,easing:Easing.linear}),-1,false))
     return ()=>cancelAnimation(phase)
-  },[reduced,phase])
+  },[reduced,phase,preview])
+  if (text) return <View testID="interview-preview" style={s.question} onLayout={()=>onGrow?.(false)}>
+    <AssistantFace work={work} pose={fresh && !reduced?pose:'normal'}/>
+    <T style={{flex:1,lineHeight:24}} accessibilityLiveRegion="none">{text}</T>
+  </View>
   return <View style={s.row} accessible accessibilityLabel={t('Čekanje odgovora…')}
     accessibilityLiveRegion="polite" accessibilityState={{busy:true}}>
     <AssistantFace work={work} pose={fresh && !reduced?pose:'normal'}/>
@@ -49,6 +58,7 @@ export function PendingAnswer({work,fresh}:{work:boolean;fresh:boolean}) {
   </View>
 }
 const s=StyleSheet.create({
+  question:{flexDirection:'row',alignItems:'flex-start',gap:10,paddingRight:43,marginTop:-4},
   row:{flexDirection:'row',alignItems:'center',gap:12,minHeight:40},
   dots:{flexDirection:'row',gap:5,alignItems:'center',paddingVertical:12},
   dot:{width:7,height:7,borderRadius:4,backgroundColor:color.green},

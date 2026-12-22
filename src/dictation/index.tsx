@@ -1,17 +1,17 @@
-import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { AccessibilityInfo, ActivityIndicator, AppState, Keyboard, Linking, Platform, ScrollView,
   StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native'
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, type SharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated'
 import { requireOptionalNativeModule } from 'expo'
 import { getRecordingPermissionsAsync, requestRecordingPermissionsAsync } from 'expo-audio'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect } from 'expo-router'
-import { ArrowUpIcon, MicrophoneIcon, StopIcon, XIcon } from '@/ui/icons'
+import { ArrowUpIcon, KeyboardIcon, MicrophoneIcon, PencilSimpleIcon, StopIcon, XIcon } from '@/ui/icons'
 import { backend, build } from '@/data/client'
 import { useAccount } from '@/auth/account'
 import { useLocale } from '@/i18n'
 import { Button, IconButton, LinkButton, T } from '@/ui/controls'
-import { Assistant } from '@/ui/assistant'
+import { useRevealedText } from '@/ui/revealed-text'
 import { useBack } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { dictationSession, type LocalSpeech, type Phase, type Session } from './session'
@@ -28,7 +28,10 @@ type Props = {
   conversationKey?: string
   disabled?: boolean
   voiceAllowed(): boolean
-  requestVoice(): void
+  requestVoice(authorized:()=>void): void
+  onLevel?(level?:SharedValue<number>):void
+  leading?: ReactNode
+  onKeyboard():void
   onText(text: string, sendNow: boolean): void
   onBusy?(active: boolean): void
 }
@@ -41,7 +44,7 @@ const local = ios && !native?.authorizeSpeech ? undefined : native
 
 // Only the interview owns its turn, location choice and attachments. Dictation
 // hands back a validated final transcript and the user's intent, never audio.
-export function Dictation({ work, conversationKey, disabled, voiceAllowed, requestVoice, onText, onBusy }: Props) {
+export function Dictation({ work, conversationKey, disabled, voiceAllowed, requestVoice, onText, onBusy, leading, onKeyboard, onLevel }: Props) {
   const { t, language } = useLocale()
   const { account: { userId } } = useAccount()
   const { height } = useWindowDimensions()
@@ -101,9 +104,14 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     })
     return () => { start?.remove(); sub?.remove(); sound?.remove() }
   }, [meter,reduced])
-  const callbacks = useRef({ onText, onBusy })
-  callbacks.current = { onText, onBusy }
+  const callbacks = useRef({ onText, onBusy, onLevel })
+  callbacks.current = { onText, onBusy, onLevel }
   const recording = phase === 'device' || phase === 'capture'
+  const transcript=useRevealedText(partial, reduced || reader || !recording)
+  const audible=phase==='capture' || (phase==='device' && ready)
+  useEffect(()=>{
+    callbacks.current.onLevel?.(audible?level:undefined)
+  },[audible,level])
   useEffect(() => {
     if (!recording) return
     const start = Date.now()
@@ -150,7 +158,16 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     // Granting access never starts the microphone. Tap or hold again so
     // the release belongs to the gesture that actually began recording.
     if (hosted && !voiceAllowed()) {
-      requestVoice()
+      // The disclosure is accepted first. Ask the OS in the same visit,
+      // without turning a permission tap into a fresh recording gesture.
+      const valid=()=>focused.current && context===scope.current && !job.current &&
+        AppState.currentState==='active' && voiceAllowed()
+      requestVoice(()=>{
+        if (!valid()) return
+        void getRecordingPermissionsAsync().then(async status=>{
+          if (!status.granted && status.canAskAgain && valid()) await requestRecordingPermissionsAsync()
+        }).catch(()=>{}) // The next explicit press can retry or open settings.
+      })
       return
     }
     const id = randomUUID()
@@ -223,7 +240,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
   const denied = phase === 'denied' || phase === 'speechDenied'
   const closing = denied || phase === 'unavailable' || phase === 'incomplete' || phase === 'connection'
   const waiting = phase === 'waiting'
-  const controls = !phase || busy || recording || confirmed
+  const controls = !phase || busy || recording || confirmed || waiting
 
   function press(explicit: boolean) {
     if (disabled || AppState.currentState !== 'active' || touch.current) return
@@ -257,7 +274,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     if (action === 'finish') active.stop(!review.current && !reader)
   }
   const edit = reader || review.current
-  const tip = busy ? t('Učitavanje') :
+  const tip = waiting ? t('Pripremamo tekst…') : busy ? t('Učitavanje') :
     edit ? confirmed ? t('Izmenite tekst') : t('Govorite. Tekst možete ispraviti pre slanja.') :
     holding ? t('Pustite za slanje. Povucite nagore za otkazivanje.') : t('Dodirnite za slanje')
   const hint = phase === 'speechDenied' ? t('Za diktiranje dozvolite prepoznavanje govora.') :
@@ -266,33 +283,39 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     phase === 'incomplete' ? t('Nismo dobili jasan prepis. Pokušajte ponovo ili unesite tekst.') :
     phase === 'partial' ? t('Prepis nije potpun. Proverite tekst pre slanja.') :
     phase === 'connection' ? t('Veza za diktiranje nije dostupna. Pokušajte ponovo.') :
-    waiting ? t('Pripremamo tekst…') : undefined
+    undefined
   const active = (recording && !busy) || confirmed
   const Mark = !active ? MicrophoneIcon : edit ? StopIcon : ArrowUpIcon
   const button = !phase ? t('Diktirajte tekst') :
     busy ? t('Učitavanje') : confirmed ? t('Izmenite tekst') : t('Završite snimanje')
   const limit = Math.max(72, Math.min(150, height * .23))
-  return <View collapsable={false} testID={phase ? 'dictation-panel' : undefined} style={phase && s.panel}
+  return <View collapsable={false} testID={phase ? 'dictation-panel' : undefined} style={s.panel}
     onAccessibilityEscape={cancel}>
     {!!hint && <ScrollView style={{ maxHeight:limit }} contentContainerStyle={s.info}>
       <T tone="detail" style={s.center} accessibilityLiveRegion="polite">{hint}</T>
     </ScrollView>}
-    {!!partial && (recording || confirmed || waiting || phase === 'partial') &&
-      <ScrollView ref={words} style={[s.transcript,{maxHeight:height < 560 ? 66 : 92}]}
-        contentContainerStyle={s.words} onContentSizeChange={() => words.current?.scrollToEnd({animated:false})}>
-        <T testID="dictation-preview" accessibilityLiveRegion="polite">{partial}</T>
+    {!!transcript && (recording || confirmed || waiting || phase === 'partial') &&
+      <ScrollView ref={words} style={[s.transcript,{maxHeight:height < 560 ? 54 : 79}]}
+        contentContainerStyle={s.words} onContentSizeChange={() => words.current?.scrollToEnd({animated:!reduced})}>
+        <T testID="dictation-preview" accessibilityLiveRegion="polite">{transcript}</T>
       </ScrollView>}
-    {controls && <View collapsable={false} style={s.row}>
-      {!!phase && <View style={s.wing}>
-        {recording && !busy ? <Assistant work={work} height={66} level={level}/> : null}
-      </View>}
-      <View key="voice" style={[s.trigger,phase && s.large,disabled && s.muted]} accessible
+    {!!phase && controls && <View style={s.status}>
+      {(recording || confirmed) && !busy &&
+        <T tone="label" style={s.timer}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}</T>}
+      <T tone="small" muted style={s.center} accessibilityLiveRegion="polite">{tip}</T>
+    </View>}
+    {controls && <View collapsable={false} style={s.row} key="controls">
+      <View style={s.wing}>
+        {!phase ? leading : <IconButton plain icon={XIcon} onPress={cancel} testID="dictation-cancel"
+          label={t('Otkažite snimanje')}/>}
+      </View>
+      <View key="voice" style={[s.trigger,disabled && s.muted]} accessible
         testID={!phase ? 'dictation-begin' : 'dictation-stop'}
-        accessibilityRole="button" accessibilityLabel={button} accessibilityState={{ disabled:!!disabled,busy }}
+        accessibilityRole="button" accessibilityLabel={button} accessibilityState={{ disabled:!!disabled || waiting,busy:busy || waiting }}
         accessibilityHint={phase ? undefined : !permitted ? t('Google Gemini prepisuje dok govorite.') : t('Dodirnite ili držite dok govorite.')}
         accessibilityActions={[{name:'activate'}]}
         onAccessibilityAction={event => { if (event.nativeEvent.actionName === 'activate') press(true) }}
-        onStartShouldSetResponder={() => !disabled && !busy && !reader}
+        onStartShouldSetResponder={() => !disabled && !busy && !reader && !waiting}
         onResponderGrant={down}
         onResponderMove={({nativeEvent}) => {
           const finger = touch.current
@@ -302,41 +325,37 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
         onResponderTerminate={() => { if (touch.current) cancel() }}
         onResponderTerminationRequest={() => true}>
         {recording && !reduced && <Animated.View pointerEvents="none" style={[s.ring, ring]}/>}
-        {busy ? <ActivityIndicator color={color.paper} /> :
-          <Mark size={phase ? 34 : 26} weight={active && edit ? 'fill' : 'regular'} color={color.paper}/>}
+        {busy || waiting ? <ActivityIndicator color={color.paper} /> :
+          <Mark size={32} weight={active && edit ? 'fill' : 'regular'} color={color.paper}/>}
       </View>
-      {!!phase && <View style={s.wing}>
-        <IconButton plain icon={XIcon} onPress={cancel} testID="dictation-cancel"
-          label={t('Otkažite snimanje')}/>
-      </View>}
+      <View style={s.wing}>
+        {!phase ? <IconButton icon={KeyboardIcon} plain size={28} label={t('Tastatura')}
+          onPress={onKeyboard} testID="interview-keyboard" disabled={disabled}/> :
+          ((confirmed || capture) && !edit && !holding) ? <IconButton icon={PencilSimpleIcon} plain
+            label={t('Izmenite tekst')} testID="dictation-edit" onPress={()=>job.current?.stop(false)}/> : null}
+      </View>
     </View>}
-    {!!phase && controls && <View style={s.status}>
-      {(recording || confirmed) && !busy &&
-        <T tone="label" style={s.timer}>{Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2,'0')}</T>}
-      <T tone="detail" muted style={s.center} accessibilityLiveRegion="polite">{tip}</T>
-    </View>}
-    {((confirmed || capture) && !edit || phase === 'partial') && <LinkButton label={t('Izmenite tekst')} style={s.link}
+    {phase === 'partial' && <LinkButton label={t('Izmenite tekst')} style={s.link}
       onPress={() => job.current?.stop(false)} testID="dictation-edit" />}
     {denied && <Button label={t('Otvorite podešavanja telefona')} variant="secondary"
       onPress={() => { cancel(); void Linking.openSettings().catch(() => {}) }} />}
-    {waiting && <ActivityIndicator color={color.green}/>}
+
     {!controls && <LinkButton label={closing ? t('Zatvorite') : t('Odustanite')} style={s.link}
       testID="dictation-cancel" onPress={cancel}/>}
   </View>
 }
 
 const s = StyleSheet.create({
-  panel: { width:'100%', gap:8, paddingVertical:6 },
-  row: { flexDirection:'row', alignItems:'center', justifyContent:'center' },
+  panel: { width:'100%', gap:4 },
+  row: { flexDirection:'row', alignItems:'center', justifyContent:'center', minHeight:80, width:'100%', maxWidth:358, alignSelf:'center' },
   wing: { flex:1, alignItems:'center', justifyContent:'center' },
-  trigger: { width:46, height:46, alignItems:'center', justifyContent:'center', borderRadius:23, backgroundColor:color.green },
-  large: { width:72, height:72, borderRadius:36, marginVertical:8 },
+  trigger: { width:64, height:64, alignItems:'center', justifyContent:'center', borderRadius:32, backgroundColor:color.green },
   ring: { ...StyleSheet.absoluteFill, backgroundColor:color.green, borderRadius:36 },
   muted: { opacity:.5 },
   center: { textAlign:'center', flexShrink:1 },
   timer: { color:color.green, fontVariant:['tabular-nums'] },
-  transcript: { backgroundColor:color.tint, borderRadius:18 },
-  words: { paddingHorizontal:14, paddingVertical:10 },
+  transcript: { flexGrow:0 },
+  words: { paddingHorizontal:10, paddingVertical:3 },
   status: { flexDirection:'row', alignItems:'center', justifyContent:'center', gap:8, paddingHorizontal:6 },
   info: { paddingHorizontal:8 },
   link: { alignSelf:'center', paddingHorizontal:12 },

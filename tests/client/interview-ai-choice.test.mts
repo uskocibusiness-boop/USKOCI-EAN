@@ -72,7 +72,7 @@ test('interview consent gates an actual send or replay, never status, history or
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end},
     '@/ui/controls':{IconButton:Button,Button,Check:Button,LinkButton:Button,Notice:noop,T:noop,Touch:Button,Row:noop},
     '@/ui/loading':{Reveal:View},'@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},
-    '@/jobs/problem':{issue:noop},'@/dictation':{Dictation:(p:Control)=>h(Button,{...p,testID:'voice'})},
+    '@/jobs/problem':{issue:noop},'@/dictation':{Dictation:(p:Control & {leading?:React.ReactNode})=>h(View,{...p,testID:'voice'},p.leading)},
     './ai-state.ts':choiceState,'./session':{useDraftSession:()=>session},'./submit':{fault:noop},
     './point-flow':{inlinePointTurn:noop,visibleAfterMap:noop,shouldPresentPoint:noop},
     './models':models,'./draft-summary':{reviewStep:noop},'./recovery':{interruptedEdit:noop},

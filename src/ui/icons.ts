@@ -46,6 +46,7 @@ export const GlobeHemisphereEastIcon: Icon = require('phosphor-react-native/src/
 export const HandshakeIcon: Icon = require('phosphor-react-native/src/icons/Handshake').HandshakeIcon
 export const ImageIcon: Icon = require('phosphor-react-native/src/icons/Image').ImageIcon
 export const InfoIcon: Icon = require('phosphor-react-native/src/icons/Info').InfoIcon
+export const KeyboardIcon: Icon = require('phosphor-react-native/src/icons/Keyboard').KeyboardIcon
 export const KeyIcon: Icon = require('phosphor-react-native/src/icons/Key').KeyIcon
 export const LifebuoyIcon: Icon = require('phosphor-react-native/src/icons/Lifebuoy').LifebuoyIcon
 export const ListChecksIcon: Icon = require('phosphor-react-native/src/icons/ListChecks').ListChecksIcon

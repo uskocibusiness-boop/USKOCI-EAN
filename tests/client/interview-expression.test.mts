@@ -98,7 +98,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     './photos':{AddPhotos:noop,PrivateChatPhoto:noop,ChatPhotosComposer:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,reportChatError:noop})},
   }
-  for(const [name,path] of Object.entries({'@/ui/theme':'ui/theme.ts','@/ui/assistant':'ui/assistant.tsx',
+  for(const [name,path] of Object.entries({'@/ui/revealed-text':'ui/revealed-text.ts','@/ui/theme':'ui/theme.ts','@/ui/assistant':'ui/assistant.tsx',
     './pending':'interview/pending.tsx','@/dictation':'dictation/index.tsx','./chat':'interview/chat.tsx'})){
     const result={}
     new Function('exports','require','setTimeout','clearTimeout',source(path))(result,(key:string)=>modules[key]??{},later,
@@ -108,11 +108,20 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
   let role:'NEED'|'WORKER'='NEED'
   const render=(run?:()=>void)=>act(async()=>{run?.();root.render(h(Interview,{role,key:role}))})
-  const edit=(text:string)=>render(()=>get('interview-input').onChangeText!(text))
+  const edit=async(text:string)=>{
+    if (![...nodes].some(p=>p.testID==='interview-input')) await render(()=>get('interview-keyboard').onPress!())
+    return render(()=>get('interview-input').onChangeText!(text))
+  }
   try{
     for (role of ['NEED','WORKER'] as const) {
       await render()
       ask(role==='NEED'?'task':'work')
+      get('dictation-begin');get('interview-keyboard')
+      assert.ok(![...nodes].some(p=>p.testID==='interview-input'))
+      await render(()=>get('interview-keyboard').onPress!())
+      get('interview-input');ask('normal')
+      await render(()=>get('interview-voice-mode').onPress!())
+      get('dictation-begin');ask(role==='NEED'?'task':'work')
       assert.ok([...nodes].some(n=>n.accessibilityRole==='header' && n.children===(role==='NEED'?'Šta vam treba?':'Čime se bavite?')))
       if(role==='NEED') {
         session.chatMediaIds=['photo']
@@ -128,10 +137,10 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await render(()=>get('interview-input').onBlur!());ask('normal')
       await edit('Još nešto');await render(()=>changes.forEach(f=>f('background')));ask('normal')
       await edit('');ask(role==='NEED'?'task':'work')
-      await render(()=>get('dictation-begin').onAccessibilityAction!({nativeEvent:{actionName:'activate'}}));ask()
+      await render(()=>get('dictation-begin').onAccessibilityAction!({nativeEvent:{actionName:'activate'}}));ask('normal')
       await render(()=>voice.render('capture'));ask('attention')
-      await render(()=>voice.render('waiting'));ask()
-      await render(()=>voice.render('confirmed'));ask()
+      await render(()=>voice.render('waiting'));ask('normal')
+      await render(()=>voice.render('confirmed'));ask('normal')
       await render(()=>voice.close('Prepis'));ask('normal')
       await edit('Novi tekst');ask('attention')
       await render(()=>get('interview-send').onPress!());ask('smile')

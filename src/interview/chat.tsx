@@ -2,8 +2,8 @@ import { type ComponentRef, useCallback, useEffect, useMemo, useRef, useState } 
 import { AppState, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, useWindowDimensions, View,
   type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
-import Animated, { Easing, FadeIn, useReducedMotion } from 'react-native-reanimated'
-import { MapPinIcon, InfoIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
+import Animated, { Easing, FadeIn, type SharedValue, useReducedMotion } from 'react-native-reanimated'
+import { MapPinIcon, InfoIcon, MicrophoneIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
@@ -116,6 +116,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const photos = useDraftPhotos(session,viewing)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
   const [speech,listening] = useState(false)
+  const [level,meter]=useState<SharedValue<number>>()
+  const [keyboard,showKeyboard]=useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
   const reduced = useReducedMotion()
@@ -130,6 +132,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const {width,height} = useWindowDimensions()
   const heroSize = Math.max(126,Math.min(240,width*.62,height*.29))
   const hasInput = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
+  const writing=!speech && (keyboard || !!text || !!focus)
+  const composed=speech || hasInput || writing
   const completed = d?.stage === 'PUBLISHED'
   const locked = photos.busy || speech || saving || session.busy || !!mapChoice.saving
   const code=fault(session.issue) ? session.issue.code : undefined
@@ -164,11 +168,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     markTyping(true)
     pause.current=setTimeout(stopTyping,1400)
   }
-  const looking=typing && inputActive
+  const looking=(typing && inputActive) || (speech && !!level)
   const shown=useRef<string|undefined>(undefined)
   const pins=useRef<PointSubmission|undefined>(undefined)
   const follow=useRef(true)
-  const step=!view && !locationEditing && !focus && !hasInput && !speech && !saving && !pending && !session.loadFailed &&
+  const step=!view && !locationEditing && !focus && !hasInput && !saving && !pending && !session.loadFailed &&
     !session.removed && !session.published &&
     (progress==='idle' || (progress==='loading' && shown.current===d?.id)) ? proposal : undefined
   const arriving=!!d && step==='ready' && firstArrival(d,shown.current,session.sentId,pins.current)
@@ -216,7 +220,14 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const awaitingHistory=useRef(true)
   const settled=progress==='idle' && !pending && !saving && !speech && !locationEditing
   const historyReady=settled && !!d?.turns.length && !session.loadFailed && !session.sentId
-  const end=sending ? pending.packet.requestId : d && settled && !hasInput
+  const previewed=useRef<string|undefined>(undefined)
+  const preview=sending && !checking && session.preview ? session.preview : undefined
+  useEffect(()=>{ if (sending && preview) previewed.current=pending.packet.requestId },[pending,preview,sending])
+  const last=d?.turns.at(-1)
+  const saved=sending && d && d.id===pending.packet.draftId && d.version===pending.packet.version+1 &&
+    last && last.requestId===pending.packet.requestId && last.state==='DONE'
+  const end=saved ? [d.id,d.version,undefined].join('/') :
+    sending ? pending.packet.requestId : d && settled && !hasInput
     ? [d.id,d.version,step].join('/') : undefined
   useEffect(() => {
     if (view) { endSeen.current=undefined;cancelScroll();return }
@@ -234,6 +245,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const edit = (field?: InterviewFocus) => {
     review(false)
     session.dismiss()
+    showKeyboard(true)
     correct(field)
     requestAnimationFrame(() => input.current?.focus())
   }
@@ -289,6 +301,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       const result = session.send(content,focus,allow ?? mapChoice.enabled,
         allow===undefined && mapChoice.state==='choose')
       if (!result) return
+      showKeyboard(false)
       follow.current=true
       saveInput(true)
       photos.reportChatError(undefined)
@@ -311,6 +324,13 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     work && intent==='REQUEST' ? {to:'/nova',label:t('Objavi zadatak')} as const : undefined
   const hint = d?.stage==='READY' ? t('Unesite izmenu') : work ? t('Opišite čime se bavite') : t('Opišite zadatak')
   const initial = !previousProfile && !d?.turns.length && !sending && !saving && progress!=='sending' && d?.stage !== 'READY'
+  const attach=!work && !focus && <AddPhotos photos={photos} chat compact disabled={locked}/>
+  const sendButton=hasInput && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon}
+    style={s.go} ink={color.paper} plain disabled={locked || !ai.ready} onPress={() => send()} />
+  const openKeyboard=()=>{
+    showKeyboard(true)
+    requestAnimationFrame(()=>input.current?.focus())
+  }
   return <Screen keyboard testID="interview" scroll={false}
     header={<Header title="" back={back} end={<View style={s.actions}>
       <IconButton icon={ClockCounterClockwiseIcon} plain label={t('AI razgovori')} disabled={locked}
@@ -339,47 +359,54 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
           </View>}
           {!work && !speech && <ChatPhotosComposer photos={photos} disabled={locked}/>}
-          <View style={speech?s.speaking:s.composer}>
-            {!speech && !work && !focus && <AddPhotos photos={photos} chat compact disabled={locked} />}
-            {!speech && <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={changeText} onBlur={stopTyping}
-              maxLength={8192} multiline textAlignVertical="center" editable={!locked && mapChoice.state!=='loading'}
-              accessibilityLabel={hint} selectionColor={color.green} placeholderTextColor={color.secondary}
-              onFocus={() => {follow.current=true;toBottom()}} placeholder={focus ? t('Unesite izmenu') : hint} />}
-            {!text.trim() && <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
-              disabled={!ai.ready || photos.busy || saving || session.busy || mapChoice.state==='loading' || !!mapChoice.saving}
-              voiceAllowed={()=>ai.isAllowed('voice')} requestVoice={()=>ai.request('voice',selected=>{
-                if (selected!==undefined) void rememberMap(selected)
-              },searchOption)}
-              onBusy={active=>{
-                if (active) Keyboard.dismiss()
-                listening(active)
-              }}
-              onText={(phrase,sendNow) => {
-                const content=phrase.trim().slice(0,8192)
-                if (!content) return
-                write(content)
-                if (sendNow) send(undefined,content)
-              }} />}
-            {hasInput && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon} style={s.go}
-                ink={color.paper} plain disabled={locked || !ai.ready} onPress={() => send()} />}
-          </View>
+          {writing ? <View style={s.composer}>
+            {attach}
+            <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={changeText}
+              onBlur={stopTyping} maxLength={8192} multiline textAlignVertical="center"
+              editable={!locked && mapChoice.state!=='loading'} accessibilityLabel={hint}
+              selectionColor={color.green} placeholderTextColor={color.secondary}
+              onFocus={() => {showKeyboard(true);follow.current=true;toBottom()}} placeholder={focus ? t('Unesite izmenu') : hint} />
+            {sendButton || (!focus && <IconButton icon={MicrophoneIcon} label={t('Diktirajte tekst')} plain
+              testID="interview-voice-mode" disabled={locked} onPress={()=>{
+                Keyboard.dismiss();stopTyping();showKeyboard(false);write('')
+              }}/>)}
+          </View> : <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
+            leading={sendButton || attach} onKeyboard={openKeyboard} onLevel={meter}
+            disabled={!ai.ready || photos.busy || saving || session.busy || mapChoice.state==='loading' || !!mapChoice.saving}
+            voiceAllowed={()=>ai.isAllowed('voice')} requestVoice={authorized=>ai.request('voice',selected=>{
+              if (selected!==undefined) void rememberMap(selected)
+              authorized?.()
+            },searchOption)}
+            onBusy={active=>{
+              if (active) Keyboard.dismiss()
+              else meter(undefined)
+              listening(active)
+            }}
+            onText={(phrase,sendNow) => {
+              const content=phrase.trim().slice(0,8192)
+              if (!content) return
+              write(content)
+              if (sendNow) send(undefined,content)
+              else openKeyboard()
+            }} />}
         </>}
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={s.conversation}
-      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing) toBottom()}}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing && !speech) toBottom()}}
       onScrollBeginDrag={()=>{awaitingHistory.current=false;follow.current=false;cancelScroll()}}
       onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
       {staleInput && <T selectable testID="stale-map-input">{text}</T>}
-      {initial && !failedLoad && !speech ? <Reveal style={s.greeting}>
-        {hasInput ? <AssistantFace work={work} size={114} pose={looking?'attention':'normal'}/> :
+      {initial && !failedLoad ? <Reveal style={s.greeting}>
+        {speech && level ? <Assistant work={work} height={114} level={level}/> :
+          composed ? <AssistantFace work={work} size={114} pose={looking?'attention':'normal'}/> :
           <Assistant work={work} height={heroSize} paused={speech || !!menu || photos.busy}/>}
-        {!hasInput && <T tone="title" accessibilityRole="header" style={s.center}>
+        {!composed && <T tone="title" accessibilityRole="header" style={s.center}>
           {work?t('Čime se bavite?'):t('Šta vam treba?')}
         </T>}
-        {!hasInput && <T muted tone="detail" style={s.center}>{work ?
+        {!composed && <T muted tone="detail" style={s.center}>{work ?
           t('Napišite koje usluge nudite i gde možete da radite.') :
           t('Recite šta vam treba, gde i kada. Detalje možete dodati kasnije.')}</T>}
-        {!hasInput && <Touch testID="about-ai" accessibilityHint={t('USKOČI · AI pomoćnik')} style={s.transparent} onPress={() => open('info')}>
+        {!composed && <Touch testID="about-ai" accessibilityHint={t('USKOČI · AI pomoćnik')} style={s.transparent} onPress={() => open('info')}>
           <T tone="small" ink={color.green}>{t('Kako radi AI pomoćnik?')}</T>
         </Touch>}
       </Reveal> : null}
@@ -391,7 +418,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
               (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>
-            {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply ? answerEntry : undefined}>
+            {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply && previewed.current!==turn.requestId ? answerEntry : undefined}>
               <AnswerFace work={work} typing={reply===turn && looking && !question}
                 fresh={reply===turn && session.sentId===turn.requestId && !error}/>
               <T selectable style={{ flex:1,lineHeight:24 }} accessibilityLiveRegion={turn===reply?'polite':'none'}>{turn.reply}</T>
@@ -424,7 +451,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
           <UserTurn text={pending.packet.text} chatMediaIds={pending.packet.chatMediaIds}/>}
         {sending && !checking && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
-          <PendingAnswer key={pending.packet.requestId} work={work} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
+          <PendingAnswer key={pending.packet.requestId} work={work} preview={preview} onGrow={toBottom} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
         {previousProfile && !!text.trim() && <View style={s.user}>
           <T tone="small" muted>{t('Nacrt')}</T>
           <T selectable testID="previous-profile-input">{text}</T>
@@ -487,7 +514,6 @@ const s = StyleSheet.create({
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
   noReply:{ flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:10 },
   actions:{ flexDirection:'row',alignItems:'center' },
-  speaking:{ width:'100%',alignItems:'center',justifyContent:'center' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,
     borderWidth:1,borderColor:color.line,backgroundColor:color.wash },
   input:{ ...type.body, flex:1,minHeight:46,maxHeight:144,paddingHorizontal:10,paddingVertical:10 },
