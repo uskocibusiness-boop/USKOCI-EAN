@@ -37,7 +37,7 @@ test('a private work note survives a detour and a missing prior image, and is re
   assert.equal(update.facts.price?.minor,600000)
   assert.equal(update.facts.scope,changed)
   const finish=await send({...base,facts:{...update.facts,locations:['Novi Sad']},text:'Alat imam. Jedna osoba, svejedno kad.'},
-    {...ready,task:{people:1,title:task.title,description:description+' Imam i alat.',time:{kind:'FLEXIBLE'}}},changed)
+    {...ready,task:{people:1,title:task.title,description:[description,'Imam i alat.'],time:{kind:'FLEXIBLE'}}},changed)
   assert.equal(finish.status,'READY')
   assert.ok(!Object.hasOwn(finish.facts,'scope'))
   assert.equal(finish.facts.description,description+' Imam i alat.')
@@ -65,6 +65,44 @@ test('a changed scope must be resolved in the copy before either path to review'
   assert.equal(done.facts.scope,undefined)
   assert.equal(done.facts.description,description)
 })
+test('echoing old public copy cannot erase an amendment, but an explicit edit works during ASK',async()=>{
+  const before=(await respond(task)).facts
+  const note='U cenu treba uključiti skidanje tapeta.'
+  const first=await send({...base,facts:before,text:'Treba i skinuti tapete. Da li moram da navedem površinu?'},
+    {...answer,task:{scope:note,description:[before.description]}})
+  assert.equal(first.facts.scope,note)
+  assert.equal(first.facts.description,before.description)
+  const pending={...base,facts:first.facts}
+  await assert.rejects(send(pending,{...ready,task:{description:[' '+before.description+' ']}},note),
+    {section:'details',absent:['description']})
+  const title='Krečenje i skidanje tapeta'
+  const heading=await send({...pending,text:'Zasad samo promeni naslov.'},{...answer,task:{title}},note)
+  assert.equal(heading.facts.title,title)
+  assert.equal(heading.facts.scope,note)
+  const description=before.description+' '+note
+  const copy=await send({...base,text:'Dodaj i tu rečenicu u opis.',facts:heading.facts},
+    {...answer,task:{description:[description]}},note)
+  assert.equal(copy.facts.title,title)
+  assert.equal(copy.facts.description,description)
+  assert.equal(copy.facts.scope,undefined)
+  const finish=await send({...base,text:'U redu.',facts:copy.facts},{...ready,task:null})
+  assert.equal(finish.status,'READY')
+})
+
+test('changing service allows new public copy or consciously retaining a still accurate title',async()=>{
+  const starting={...task,title:'Privatan čas',description:'Treba mi čas engleskog na daljinu.',
+    services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],places:[]}
+  const before=(await respond(starting)).facts
+  const services=[{ref:ref('Časovi italijanskog jezika'),path:[],modes:['REMOTE']}]
+  const description='Treba mi čas italijanskog na daljinu.'
+  const changed=await send({...base,facts:before,text:'Ipak italijanski. Da li mogu posle da izmenim cenu?'},
+    {...ready,reply:'Da, pre objave možete promeniti cenu.',task:{services,description:[description]}})
+  assert.equal(changed.facts.services[0]?.label,'Časovi italijanskog jezika')
+  assert.equal(changed.facts.description,description)
+  assert.equal(changed.facts.title,starting.title)
+  assert.deepEqual(changed.facts.price,before.price)
+})
+
 test('notes cannot carry contact data, private landmarks or edits to the other role',async()=>{
   const input={...base,text:'U Novom Sadu kod SPENS-a.',requestId:'one',locationAllowed:true}
   const map={action:'SEARCH',stops:[{city:'Novi Sad',lookup:{phrase:'SPENS'}}],next:'details'}

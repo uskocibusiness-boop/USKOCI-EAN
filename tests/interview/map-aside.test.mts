@@ -24,6 +24,22 @@ function aside(facts:InterviewFacts,requestId:string,intent:string,changes:objec
   },undefined,async()=>assert.fail('repeat lookup'),undefined,undefined,async()=>assert.fail('repeat answer'))
 }
 
+test('a side question preserves an unconfirmed replacement pin in an otherwise complete draft',async()=>{
+  const initial=await runInterview(base,async()=>envelope(task))
+  const moved=await runInterview({...base,facts:initial.facts,locationAllowed:true,
+    confirmedPlaces:1,requestId:'b',text:'Ipak drugo mesto u gradu. Pokazaću na mapi.'},
+    async()=>envelope({intent:'REQUEST',status:'ASK',task:null,reply:{action:'PICK',changedStops:[1],
+      stops:[{city:point.city}],next:'READY',question:'Pokažite drugo mesto na mapi.'}}))
+  assert.equal(moved.status,'READY')
+  assert.deepEqual(moved.facts.locationChange,{turnId:'b',stops:[1]})
+  const answer=await aside(moved.facts,'c','TALK')
+  assert.equal(answer.status,'ASK')
+  assert.deepEqual(answer.facts,{...moved.facts,intent:'TALK'})
+  const question=await aside(moved.facts,'c','REQUEST',{missing:['time']})
+  assert.equal(question.status,'ASK')
+  assert.equal(question.facts.locationChange,undefined)
+})
+
 test('side questions keep one pin at the original search and one follow-up after the latest reply',async()=>{
   const original=await proposal()
   const a=await aside(original,'b','TALK')

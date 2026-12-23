@@ -34,7 +34,10 @@ export function checkedReference(index: Index, ref: unknown) {
   // snapshot. Never guess from the title, allow a bare ID or create a node here.
   requireValue(clean(ref,133) && ref.indexOf('|')>0,'serviceRef')
   const node = index.names.get(key(ref.slice(ref.indexOf('|')+1)))
-  requireValue(node && fold(catalogRef(node))===fold(ref.trim()),'serviceRef')
+  // Always cross-check both pieces. An old snapshot number alone can
+  // denote a different row, even if the surrounding conversation is valid.
+  const mirror=fold(ref.trim())
+  requireValue(node && (fold(refFor(index,node.id)!)===mirror || fold(catalogRef(node))===mirror),'serviceRef')
   return node
 }
 
@@ -163,6 +166,6 @@ export function storedService(index: Index, service:ServicePlan): ServicePlan {
       resolvePath({...index,names:new Map()},service.parentId,service.path,service.modes))
     return {...service,proposedAt:0}
   requireValue(resolved,'servicePath')
-  return {...resolved,...(service.territoryIds && {areas:service.areas,territoryIds:service.territoryIds}),...(!resolved.id && service.proposedAt!==undefined && {proposedAt:service.proposedAt}),
+  return {...resolved,...(service.territoryIds && {areas:service.areas,territoryIds:service.territoryIds}),...(!resolved.id && {proposedAt:service.proposedAt ?? 0}),
     ...(service.capacity?{capacity:service.capacity}:{}),...(service.handoff?{handoff:service.handoff}:{})}
 }

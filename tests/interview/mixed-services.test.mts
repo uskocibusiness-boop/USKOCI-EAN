@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { InterviewCatalog, runInterview, serviceMatches, type Catalog, type CatalogNode } from '../../supabase/functions/_shared/interview/index.ts'
-import {catalogId,catalogRef,indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {catalogId,catalogRef,indexCatalog,refFor} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {seedCatalog} from './seed.mts'
 import {base,envelope,job,ref,respond,task,treeOf} from './dialogue.mts'
@@ -40,7 +40,7 @@ test('the provider chooses the novel parent and path, later snapshots rebind the
     const saved=await runInterview({...base,role,facts:draft.facts,catalog:future},async req=>{
       assert.equal(treeOf(req).rows.length,seedCatalog.nodes.length+1)
       const context=JSON.parse(req.contents[0]!.parts[0]!.text)
-      assert.equal(context.known.services[0].ref,catalogRef(added))
+      assert.equal(context.known.services[0].ref,refFor(indexCatalog(future),added.id))
       assert.equal(context.known.services[0].path,undefined)
       return envelope({reply:'Pogledajte sačuvane izmene.',status:'READY',intent:role==='NEED'?'REQUEST':'OFFER'})
     })
@@ -73,7 +73,7 @@ test('one conditional snapshot per turn survives out-of-order Edge calls and doe
   for(const role of ['NEED','WORKER'] as const){
     const body=modelRequest({...base,role,catalog:cache.bind(cache.latest,null)}).request
     const current=treeOf(body)
-    const addedAt=current.rows.findIndex(([choice])=>choice===catalogRef(added))
+    const addedAt=current.rows.findIndex(([choice])=>choice===refFor(indexCatalog(future),added.id))
     const parentAt=current.rows.findIndex(row=>row[0]===catalogRef(anchor))
     assert.ok(parentAt>=0 && addedAt===parentAt+1)
     assert.equal(current.rows[addedAt]?.[1],catalogId(anchor.id))

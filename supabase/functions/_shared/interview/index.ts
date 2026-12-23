@@ -79,7 +79,14 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   check(!keys.some(k=>k in envelope),'shape')
   if (delta===null) return envelope
   fields(delta,keys)
-  if (!need && ('services' in delta || !input.facts?.services.length)) {
+  // One paragraph assembled from Gemini's own sentences. Validate the
+  // joined copy (including any contact split across entries) only once.
+  if (need && Array.isArray(delta.description)) {
+    const parts=delta.description
+    check(parts.length>=1 && parts.length<=6 && parts.every(s=>typeof s==='string' && s.trim()),'description')
+    return {...envelope,...delta,description:parts.map(s=>s.trim()).join(' ')}
+  }
+  if (!need && 'services' in delta) {
     check(Array.isArray(delta.services),'service')
     // Only a full row in an indexed profile can explicitly request an
     // addition with null. Legacy rows keep their original index contract.
@@ -259,14 +266,13 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const result = decodeTurn(index,input,facts,payload,usage,decision.map)
     if (isPlain(decision.map) && result.facts.services.some(s=>s.modes.includes('REMOTE')))
       throw new InvalidModelResponse('remoteMap')
-    // Only the independent review at confirmation can certify a new
-    // proposal. Keep its revision across unrelated edits to the same path.
+    // A later edit to price, timing, location or modes must never certify
+    // an old proposal against a catalogue it was not selected from.
     for (const row of result.facts.services) {
       if (row.id || !row.path) continue
       const prior=facts.services.find(s=>!s.id && s.parentId===row.parentId &&
         JSON.stringify(s.path)===JSON.stringify(row.path))
-      if (prior?.proposedAt!==undefined) row.proposedAt=prior.proposedAt
-      else delete row.proposedAt
+      row.proposedAt=prior ? prior.proposedAt ?? 0 : index.version
     }
     if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
     const authorizedStops=new Set<string>()
@@ -281,6 +287,11 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     if (!clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
     if (unsafeReply(result.reply,protectedStops,authorizedStops)) throw Error('PRIVATE_REPLY')
     markLookup(input,result,payload.lookup)
+    // A side question is read-only. A concurrently accepted service path
+    // can now resolve to an ID for the model, but rewriting its stored form
+    // here would make SQL treat TALK as an edit and hide the READY card.
+    if (input.facts && result.facts.intent==='TALK' && result.status==='ASK')
+      result.facts.services=structuredClone(input.facts.services)
     return result
   }
 

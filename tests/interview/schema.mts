@@ -21,6 +21,7 @@ export function checkedDecision(schema:unknown, value:object) {
       changes[key]=wire[key]
       delete wire[key]
     }
+    if (typeof changes.description==='string') changes.description=[changes.description]
     wire.task=Object.keys(changes).length?changes:null
     if (wire.task) for (const key of spec.required??[]) {
       if (!(key in changes)) changes[key]=key==='services'?[]:null
@@ -33,7 +34,7 @@ export function checkedDecision(schema:unknown, value:object) {
       changes[key]=wire[key]
       delete wire[key]
     }
-    wire.profile=Object.keys(changes).length?{services:[],...changes}:null
+    wire.profile=Object.keys(changes).length?changes:null
   }
   assertSchema(schema,wire)
   return wire

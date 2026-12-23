@@ -23,6 +23,22 @@ test('greetings and wrong-role turns carry the model reply without assignment, l
   await assert.rejects(runInterview(base,async()=>envelope({...task,intent:undefined})),/INCOMPLETE_FIELDS/)
 })
 
+test('an explicit outstanding question is not a pure aside, even if marked TALK',async()=>{
+  for(const role of ['NEED','WORKER'] as const) {
+    const need=role==='NEED'
+    const input={role,businessEnabled:true}
+    const ready=await respond(need?task:job,input)
+    const missing=[need?'time':'capacity']
+    const reply=need?'Koji termin Vam odgovara?':'Kako nudite tu uslugu?'
+    const result=await respond({intent:'TALK',status:'ASK',reply,missing,...(need?{task:null}:{profile:null})},
+      {...input,facts:ready.facts})
+    assert.equal(result.status,'ASK')
+    assert.equal(result.reply,reply)
+    assert.deepEqual(result.missing,missing)
+    assert.deepEqual(result.facts,{...ready.facts,intent:'TALK'})
+  }
+})
+
 test('a person offering a budget for hired help is not routed as a worker by keyword',async()=>{
   const result=await respond(task,{text:'Moler sam, nudim 6000 da mi neko okreči hodnik.'})
   assert.equal(result.status,'READY')
@@ -151,7 +167,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.ok(!('quote' in price.properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
   assert.deepEqual(work.required,['intent','status','reply','profile'])
-  assert.deepEqual(work.properties.profile.required,['services'])
+  assert.ok(!work.properties.profile.required?.includes('services'))
   assert.deepEqual(work.properties.profile.properties.places.items,{type:'string'})
   assert.equal(work.properties.profile.properties.services.items.properties.modes.maxItems,2)
   assert.equal(work.properties.profile.properties.services.maxItems,undefined)

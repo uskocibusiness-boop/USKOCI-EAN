@@ -69,6 +69,25 @@ test('asking about the prior duration can accompany a shorter slot but cannot by
   assert.equal(result.facts.schedule?.endsAt,'2026-12-24T11:10:00.000Z')
 })
 
+test('either topic retains a first conflicting duration until the user resolves the pair',async()=>{
+  const time={kind:'FIXED_WINDOW',from:day+'09:00',until:day+'09:30'}
+  const {durationMinutes:_,schedule:__,...saved}=(await first()).facts
+  for (const topic of ['duration','time']) for (const split of [false,true]) {
+    const facts=split ? (await step({...base,facts:saved,text:'U četvrtak između devet i pola deset.'},{time})).facts : saved
+    const out=await step({...base,facts,text:split?'Treba nam ceo sat.':'Imamo pola sata od 9 u četvrtak, a za posao treba sat.'},
+      {reply:'Posao traje duže od termina. Šta biste promenili?',missing:[topic],duration:{minutes:60},...(!split && {time})})
+    assert.equal(out.facts.durationMinutes,60)
+    assert.equal(out.facts.schedule?.endsAt,'2026-12-24T08:30:00.000Z')
+    const next={...base,facts:out.facts}
+    await assert.rejects(step(next,{status:'READY'}),{section:'durationWindow'})
+    const end=await step({...next,text:'Onda imamo do deset.'},{status:'READY',time:{...time,until:day+'10:00'}})
+    assert.equal(end.facts.durationMinutes,60)
+    const shorter=await step({...next,text:'Zapravo dvadeset minuta.'},{status:'READY',duration:{minutes:20}})
+    assert.equal(shorter.facts.durationMinutes,20)
+    assert.deepEqual(shorter.facts.schedule,out.facts.schedule)
+  }
+})
+
 test('a correction keeps one complete model reply, never a concatenation of two questions',async()=>{
   const input={...base,facts:(await first()).facts,previewQuestion:true}
   for (const [answer,expected] of [

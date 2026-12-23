@@ -4,6 +4,7 @@ import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 export interface Index {
   version: number
   byId: Map<string, CatalogNode>
+  codes: ReadonlyMap<string,number>
   names: Map<string, CatalogNode>
   rows: CatalogNode[]
   tree: string
@@ -24,7 +25,8 @@ export function catalogRef(node: CatalogNode) {
 
 export function refFor(index: Index, id: string) {
   const node=index.byId.get(id)
-  return node ? catalogRef(node) : undefined
+  const code=index.codes.get(id)
+  return node && code!==undefined ? code+'|'+node.label : undefined
 }
 
 /** Each immutable version includes every node, even after the tree grows. */
@@ -53,13 +55,22 @@ export function indexCatalog(catalog: Catalog): Index {
     }
   }
   if (roots !== 1) throw Error('INVALID_CATALOG_ROOT')
-  const index: Index = { version:catalog.version, byId,names,rows,tree:'' }
+  // Short numbers are local to the immutable tree sent on this very turn.
+  // The first 1,000 belong exclusively to the seed namespace. A new UUID
+  // may move these other numbers on the next snapshot, never a stored ID.
+  const codes=new Map<string,number>()
+  let next=1000
+  for (const node of rows) {
+    const id=catalogId(node.id)
+    codes.set(node.id,typeof id==='number' ? id : next++)
+  }
+  const index: Index = { version:catalog.version, byId,names,rows,codes,tree:'' }
   const data = rows.map(node=>{
     const parent = node.parentId == null ? null : refs.get(node.parentId)
     if (parent === undefined || !lineage(index,node).length) throw Error('INCOMPLETE_CATALOG')
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
-    return [catalogRef(node),node.parentId==null ? null : catalogId(node.parentId),flags]
+    return [refFor(index,node.id),node.parentId==null ? null : codes.get(node.parentId),flags]
   })
   // A newly approved service has a random UUID. Show the model each parent
   // alongside its descendants, even when a new UUID sorts before the root.

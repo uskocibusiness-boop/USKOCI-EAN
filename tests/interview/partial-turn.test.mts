@@ -23,7 +23,7 @@ test('the real provider envelope has no blank form on a detour and no repeated f
   assert.throws(()=>assertSchema(schema,{...hello,task:{reply:'Ne može'}}))
   assert.throws(()=>assertSchema(schema,{...hello,description:'Javno'}))
   const data={services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
-    title:'Čas engleskog',description:'Želimo da naučimo prve reči.',people:1,duration:{minutes:60},
+    title:'Čas engleskog',description:['Želimo da naučimo prve reči.'],people:1,duration:{minutes:60},
     time:{kind:'FLEXIBLE'},payment:{mode:'MY_PRICE',minor:350000,basis:'TOTAL',currency:'RSD'}}
   const step={...edit,status:'READY',reply:'Pregledajte zadatak.'}
   const saved=await runInterview({...input,text:'Želim uvodni čas engleskog onlajn od sat vremena. Kada god. Nudim 3500 dinara.'},async req=>{
@@ -50,7 +50,7 @@ test('profile changes are explicit, sparse and distinct from an aside or an unsa
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   assertSchema(schema,{...message,profile:null})
   assert.throws(()=>assertSchema(schema,message))
-  assert.throws(()=>assertSchema(schema,{...profile,profile:{bio:{action:'KEEP'}}}))
+  assert.throws(()=>assertSchema(schema,{...profile,profile:{bio:{action:'KEEP',text:'Nedozvoljeno'}}}))
   const services=[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}]
   const change={...profile,profile:{services},status:'READY'}
   assertSchema(schema,change)
@@ -63,6 +63,20 @@ test('profile changes are explicit, sparse and distinct from an aside or an unsa
     await assert.rejects(runInterview(input,async()=>envelope(bad)),/INVALID_MODEL_RESPONSE/)
   }
   await assert.rejects(runInterview({...base,text:'Pitanje'},async()=>envelope(change)),/INVALID_MODEL_RESPONSE/)
+})
+
+test('an explicit bio can precede the first service without a placeholder',async()=>{
+  const worker={...base,role:'WORKER' as const,text:'Upišite mi za opis da radim sa odraslima. Usluge ću navesti posle.'}
+  const text='Radim sa odraslima.'
+  const first=await send(worker,{...profile,reply:'Koje usluge nudite?',profile:{bio:{action:'WRITE',text}},missing:['service']})
+  assert.deepEqual(first.facts,{intent:'OFFER',services:[],bio:text})
+  const next={...worker,facts:first.facts,text:'Privatno držim engleski na daljinu.'}
+  const turn=await send(next,{...profile,status:'READY',profile:{services:[
+    {ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'},
+  ]}})
+  assert.equal(turn.facts.bio,text)
+  assert.equal(turn.facts.services.length,1)
+  await assert.rejects(runInterview(worker,async()=>envelope({...profile,status:'READY',profile:{bio:{action:'WRITE',text}}})),{section:'service'})
 })
 
 test('an incomplete ready decision identifies the omitted fields instead of asking Gemini to guess the error',async()=>{

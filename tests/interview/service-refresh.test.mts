@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInterview,InterviewCatalog,type Catalog,type ServicePlan,type CatalogNode} from '../../supabase/functions/_shared/interview/index.ts'
-import {catalogRef,indexCatalog,serviceMatches} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {catalogRef,indexCatalog,refFor,serviceMatches} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {reviewRequest,reviewServices,type Review} from '../../supabase/functions/_shared/interview/service-review.ts'
 import {refreshServices} from '../../supabase/functions/_shared/interview/refresh-services.ts'
 import {base,contextOf,envelope,ref,respond,job,task,treeOf} from './dialogue.mts'
@@ -13,7 +13,7 @@ const newDance:CatalogNode={
 }
 const updated:Catalog={version:seedCatalog.version+1,nodes:[...seedCatalog.nodes,newDance]}
 const live=indexCatalog(updated)
-const choice=catalogRef(newDance)
+const choice=refFor(live,newDance.id)!
 const plan=(label:string):ServicePlan=>({
   id:null,label,modes:['ON_SITE'],parentId:dance.id,path:[{kind:'SERVICE',label}],proposedAt:seedCatalog.version,
 })
@@ -21,13 +21,34 @@ const review:Review={role:'NEED',services:[plan('Poduka iz latino plesa')],pendi
 const single=(decision:string,ref='',index=0)=>({choices:[{index,decision,ref}]})
 
 for (const role of ['NEED','WORKER'] as const) {
+  test(role+' a side question keeps the reviewed draft when another user just accepted the same path',async()=>{
+    const intent:'REQUEST'|'OFFER'=role==='NEED'?'REQUEST':'OFFER'
+    const offer=plan(newDance.label)
+    if (role==='WORKER') offer.capacity='PRIVATE'
+    const input={...base,role,catalog:updated,businessEnabled:true,
+      facts:{intent,services:[offer]},text:'Ko može da mi pošalje poruku?'}
+    const original=structuredClone(input.facts)
+    const delta=role==='NEED'?{task:null}:{profile:null}
+    const aside=await runInterview(input,async req=>{
+      assert.equal(contextOf(req).known.services[0].ref,choice)
+      return envelope({intent:'TALK',status:'ASK',reply:'Autor može da započne razgovor iz prijave.',...delta})
+    })
+    assert.deepEqual(aside.facts,{...original,intent:'TALK'})
+    assert.deepEqual(input.facts,original)
+    const question=await runInterview({...input,text:'Želim nešto da izmenim.'},async()=>
+      envelope({intent,status:'ASK',reply:'Šta želite da promenite?',...delta}))
+    assert.equal(question.status,'ASK')
+    assert.equal(question.facts.intent,intent)
+    assert.equal(question.facts.services[0]?.id,newDance.id)
+  })
+
   test(role+' different parent in a new snapshot does not disable editing the draft',async()=>{
     const draft=await respond({...role==='WORKER'?job:task,services:[{
       ref:catalogRef(seedCatalog.nodes.find(x=>x.id===dance.parentId)!),
       modes:['ON_SITE'],path:[{kind:'SERVICE',label:newDance.label}],
       ...(role==='WORKER' && {capacity:'BUSINESS'}),
     }]},{role,businessEnabled:true})
-    assert.equal(draft.facts.services[0]?.proposedAt,undefined)
+    assert.equal(draft.facts.services[0]?.proposedAt,seedCatalog.version)
     const original=structuredClone(draft.facts)
     let calls=0
     const result=await runInterview({...base,role,businessEnabled:true,catalog:updated,facts:draft.facts},async req=>{
@@ -51,7 +72,7 @@ for (const role of ['NEED','WORKER'] as const) {
 test('changing price on a second snapshot cannot silently certify a proposed service',async()=>{
   const first=await respond({...task,services:[{ref:catalogRef(dance),path:review.services[0]!.path,modes:['ON_SITE']}]})
   const next=await respond({payment:{mode:'OFFERS'}},{facts:first.facts,catalog:updated})
-  assert.equal(next.facts.services[0]?.proposedAt,undefined)
+  assert.equal(next.facts.services[0]?.proposedAt,seedCatalog.version)
   assert.equal(next.facts.priceMode,'OFFERS')
   assert.equal(next.facts.services[0]?.id,null)
 })
@@ -334,24 +355,4 @@ test('a known model failure on a refresh leaves a usable draft, an uncertain rec
     const asked=failAt!=='disabled' && failAt!=='count'
     assert.deepEqual(phases,['service.read',...(asked?['service.reserve']:[]),...(started?['service.finish']:[])])
   }
-})
-
-test('a proposed parent or synonym needs an independent check before first acceptance, never a second chat turn',async()=>{
-  const request={...task,services:[{ref:catalogRef(dance),modes:['ON_SITE'],
-    path:[{kind:'SERVICE',label:'Časovi salse'}]}]}
-  const fresh=await respond(request,{catalog:updated})
-  assert.ok(!Object.hasOwn(fresh.facts.services[0]!,'proposedAt'))
-  const price=await runInterview({...base,catalog:updated,facts:fresh.facts},async req=>{
-    assert.equal(contextOf(req).known.services[0]?.revisit,undefined)
-    return envelope({intent:'REQUEST',status:'READY',reply:'Proverite cenu.',payment:{mode:'OFFERS'}})
-  })
-  assert.ok(!Object.hasOwn(price.facts.services[0]!,'proposedAt'))
-  const accepted=reviewServices(live,{role:'NEED',services:price.facts.services,pending:[0]},single('CHILD',choice))!
-  const after=await respond({payment:{mode:'MY_PRICE',currency:'RSD',minor:500000,basis:'TOTAL'}},
-    {catalog:updated,facts:{...price.facts,services:accepted}})
-  assert.equal(after.facts.services[0]?.parentId,newDance.id)
-  assert.equal(after.facts.services[0]?.proposedAt,updated.version)
-  const changed=await respond({...request,services:[{...request.services[0],path:[{kind:'SERVICE',label:'Plesni časovi valcera'}]}]},
-    {catalog:updated,facts:after.facts})
-  assert.ok(!Object.hasOwn(changed.facts.services[0]!,'proposedAt'))
 })

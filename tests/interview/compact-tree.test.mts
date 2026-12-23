@@ -1,0 +1,76 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {runInterview, type CatalogNode} from '../../supabase/functions/_shared/interview/index.ts'
+import {catalogRef,indexCatalog,refFor,serviceMatches} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {checkedReference} from '../../supabase/functions/_shared/interview/services.ts'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {base,envelope,task,treeOf,contextOf} from './dialogue.mts'
+import {seedCatalog} from './seed.mts'
+import {assertSchema} from './schema.mts'
+
+const parent=seedCatalog.nodes.find(n=>n.label==='Časovi plesa')!
+const sub:CatalogNode={kind:'SERVICE',id:'ba04b37c-93fa-4418-a777-58696dd4d854',label:'Časovi latino plesa',parentId:parent.id,modes:['ON_SITE']}
+const leaf:CatalogNode={...sub,id:'b90912d5-f2c6-417d-85a2-b380c95dfc28',label:'Časovi bačate',parentId:sub.id}
+const first={nodes:[...seedCatalog.nodes,sub,leaf],version:4}
+const extra={...sub,id:'122e23a4-35ef-41d6-9b87-ab7a915b5980',label:'Časovi valcera'}
+const later={nodes:[extra,...first.nodes].reverse(),version:5}
+
+test('short references point only to the matching name in the exact accepted tree',()=>{
+  const one=indexCatalog(first), two=indexCatalog(later)
+  const code=refFor(one,leaf.id)!
+  assert.equal(refFor(one,parent.id),catalogRef(parent))
+  assert.equal(refFor(two,parent.id),catalogRef(parent))
+  assert.match(code,/^\d+\|Časovi bačate$/)
+  assert.notEqual(refFor(two,leaf.id),code)
+  assert.equal(checkedReference(one,code).id,leaf.id)
+  assert.equal(checkedReference(two,refFor(two,leaf.id)).id,leaf.id)
+  assert.throws(()=>checkedReference(two,code),{section:'serviceRef'})
+  assert.throws(()=>checkedReference(two,code.split('|')[0]),{section:'serviceRef'})
+  assert.throws(()=>checkedReference(two,refFor(two,sub.id)!.replace(sub.label,leaf.label)),{section:'serviceRef'})
+  assert.equal(checkedReference(two,catalogRef(leaf)).id,leaf.id)
+  assert.equal(one.tree,indexCatalog({...first,nodes:[...first.nodes].reverse()}).tree)
+  for(const role of ['NEED','WORKER'] as const){
+    const request=modelRequest({...base,role,catalog:first}).request
+    const tree=treeOf(request)
+    const ids=tree.rows.map(r=>r[0].split('|')[0])
+    assert.equal(tree.count,first.nodes.length)
+    assert.equal(new Set(ids).size,first.nodes.length)
+    assert.ok(ids.every(id=>/^\d+$/.test(id!)))
+    assert.equal(tree.rows.find(row=>row[0]===code)![1],Number(refFor(one,sub.id)!.split('|')[0]))
+    assert.ok(!JSON.stringify(request).includes(leaf.id))
+  }
+})
+test('compact references never enter a saved draft or its matching keys',async()=>{
+  const snapshot=indexCatalog(first)
+  const answer=await runInterview({...base,catalog:first,facts:{services:[],locations:['Novi Sad']}},async req=>{
+    const decision={intent:'REQUEST',status:'READY',reply:'Pogledajte pripremljen čas.',task:{
+      services:[{ref:refFor(snapshot,leaf.id),path:[],modes:['ON_SITE']}],
+      title:'Čas bačate',description:['Želim da naučim osnovni korak.'],time:task.time,people:1,payment:task.payment,
+    }}
+    assertSchema(req.generationConfig.responseJsonSchema,decision)
+    return envelope(decision)
+  })
+  assert.equal(answer.facts.services[0]!.id,leaf.id)
+  const request=modelRequest({...base,catalog:later,facts:answer.facts}).request
+  assert.equal(contextOf(request).known.services[0].ref,refFor(indexCatalog(later),leaf.id))
+  assert.ok(serviceMatches(later,leaf.id,parent.id,'ON_SITE'))
+  assert.ok(serviceMatches(later,leaf.id,sub.id,'ON_SITE'))
+  assert.ok(!serviceMatches(later,extra.id,sub.id,'ON_SITE'))
+})
+test('the model writes one coherent paragraph. Check every sentence together before storing it',async()=>{
+  const {facts}=await runInterview(base,async()=>envelope(task))
+  const parts=['Treba mi krečenje četiri zida u hodniku.','Boju imam.','Plafon ostaje kakav jeste.']
+  const wire=(description:unknown)=>({status:'READY',intent:'REQUEST',reply:'Pogledajte opis.',task:{description}})
+  const decision=wire(parts)
+  const input={...base,text:'Dodaj da se plafon ne dira.',facts}
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  assertSchema(schema,decision)
+  const result=await runInterview(input,async()=>envelope(decision))
+  assert.equal(result.reply,decision.reply)
+  assert.equal(result.facts.description,parts.join(' '))
+  for(const invalid of [[],[{},'Posao.'],Array(7).fill('Ista stvar.')]){
+    assert.throws(()=>assertSchema(schema,wire(invalid)))
+    await assert.rejects(runInterview(input,async()=>envelope(wire(invalid))),{section:'description'})
+  }
+  await assert.rejects(runInterview(input,async()=>envelope(wire(['Kontakt 064','123 45 67']))),{section:'privateDescription'})
+})

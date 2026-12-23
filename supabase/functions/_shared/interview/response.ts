@@ -165,8 +165,11 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   // Keep work details separate from public copy and out of map lookups.
   if ('scope' in patch) facts.scope = publicField(patch.scope,4000,'description')
   if ('description' in patch) {
-    facts.description = publicField(patch.description,4000,'description')
-    delete facts.scope
+    const description = publicField(patch.description,4000,'description')
+    // An echo of the previous public copy cannot retire a new work note.
+    // Gemini can still discard a withdrawn amendment explicitly via clear.
+    if (description !== input.facts?.description) delete facts.scope
+    facts.description = description
   }
   if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
   if ('duration' in patch) {
@@ -275,7 +278,7 @@ function complete(section:Section,value:unknown): asserts value {
 
 // An exact departure is a point unless the user also gave an end. A
 // duration is neither an end nor evidence that an interval was intended.
-function checkTime(facts: InterviewFacts, now: string) {
+function checkTime(facts: InterviewFacts, now: string, askAboutPair=false) {
   if (!facts.schedule) return
   const {kind,startsAt,endsAt} = facts.schedule
   if (kind === 'FIXED_WINDOW') complete('schedule',startsAt)
@@ -285,8 +288,10 @@ function checkTime(facts: InterviewFacts, now: string) {
   if (start !== undefined && end !== undefined) complete('scheduleOrder',end > start)
   const cutoff = kind === 'FIXED_WINDOW' ? start : end
   if (cutoff !== undefined) complete('schedulePast',cutoff > Date.parse(now))
-  if (start !== undefined && end !== undefined && facts.durationMinutes)
-    complete('durationWindow',end - start >= facts.durationMinutes * 60_000)
+  const tooLong = start !== undefined && end !== undefined && facts.durationMinutes !== undefined &&
+    end - start < facts.durationMinutes * 60_000
+  if (!askAboutPair) complete('durationWindow',!tooLong)
+  return tooLong
 }
 
 function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
@@ -424,7 +429,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   delete facts.intent
   delete facts.mapNext
   delete facts.pendingStreet
-  delete facts.locationChange
+  // An unrelated question cannot settle or retire an unconfirmed change
+  // of address. The points write removes its marker after confirmation.
+  if (status!=='ASK' || patch.intent!=='TALK') delete facts.locationChange
   if (patch.showPoints===true && need && input.requestId && initial.locations?.length &&
       input.confirmedPlaces===initial.locations.length && !initial.partialRoute &&
       (patch.intent==='TALK' || patch.intent==='REQUEST') && (status==='ASK' || status==='READY'))
@@ -437,7 +444,12 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (intent!==(need?'REQUEST':'OFFER')) {
       // A different destination needs an explicit tap. Apply no changes and
       // make no location lookup even if the model also returned suggestions.
-      return {source:'GEMINI',reply,usage,status:'ASK',missing:need && facts.partialRoute?['places','locations']:[],facts}
+      // SQL retains READY on an unchanged TALK with no open question.
+      // Do not silently discard a topic the model explicitly left open.
+      const missing=need && facts.partialRoute ? ['places','locations'] :
+        intent==='TALK' && status==='ASK' && Array.isArray(patch.missing) &&
+          patch.missing.every(s=>clean(s,160)) ? patch.missing : []
+      return {source:'GEMINI',reply,usage,status:'ASK',missing,facts}
     }
   } else if (status==='READY') throw Error('INCOMPLETE_FIELDS')
   patch=suggestions(patch,need)
@@ -509,8 +521,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       const time=changes.time
       if (isPlain(time) && time.kind==='FLEXIBLE' && !time.from && !time.until) delete changes.time
     }
-    if ((missing.includes('durationMinutes') || missing.includes('duration')) &&
-        (!initial.durationMinutes || (isPlain(changes.duration) && changes.duration.minutes===0))) delete changes.duration
+    const revisitDuration=missing.includes('durationMinutes') || missing.includes('duration')
+    if (revisitDuration && isPlain(changes.duration) && changes.duration.minutes===0) delete changes.duration
     if (missing.includes('payment') || missing.includes('price')) {
       const offer=changes.payment
       if (isPlain(offer)) {
@@ -528,9 +540,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // still checked here, and either path to READY verifies the whole pair.
     if (status==='ASK' && ('time' in changes || 'duration' in changes)) {
       const revisitTime=missing.includes('time')
-      const revisitPair=revisitTime || missing.includes('duration')
-      if (!revisitTime || 'time' in changes)
-        checkTime(revisitPair ? {...facts,durationMinutes:undefined} : facts,input.now)
+      const conflict=(!revisitTime || 'time' in changes) && checkTime(facts,input.now,revisitTime || revisitDuration)
+      // Asking which term should change preserves both sides of a conflict
+      // even on first entry. A guessed duration alone is still unconfirmed.
+      if (revisitDuration && !initial.durationMinutes && !conflict) delete facts.durationMinutes
     }
     if (facts.partialRoute) {
       complete('places',status!=='READY')

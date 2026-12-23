@@ -36,7 +36,7 @@ export interface ServicePlan {
   }
   /** For a new service only. The final step is always the service itself. */
   parentId?: string
-  /** Catalogue verified at confirmation. Absent for a new suggestion, zero on collision. */
+  /** Catalogue the model saw when proposing this unresolved path. */
   proposedAt?: number
   path?: { kind: 'GROUP' | 'SERVICE'; label: string }[]
 }
