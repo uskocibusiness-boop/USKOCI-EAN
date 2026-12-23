@@ -114,7 +114,7 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
     }
     steps.push(step)
     switch (step) {
-      case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[],
+      case 'begin':if(phases) now=129;return Response.json({...base,text:street,state:'ACQUIRED',history:[],
         ...(live && correct===true && {facts:{services:[],title:'Raniji naslov'}})})
       case 'reserve':if(phases) now=250;return Response.json({allowed:true})
       case 'correct':revisions.push(wire);if(phases) now=2280;return Response.json({allowed:true})
@@ -154,8 +154,8 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
     Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
   }
   runInNewContext(edge,{...runtime,exports:shared})
-  Object.assign(shared,{inputObject:async()=>packet,uuidPattern:/^(request|draft)$/,
-    verifiedSession:async()=>({actor:'owner',session_key:'session'})})
+  Object.assign(shared,{inputObject:async()=>{if(phases)now=3;return packet},uuidPattern:/^(request|draft)$/,
+    verifiedSession:async()=>{if(phases)now=47;return {actor:'owner',session_key:'session'}}})
   runInNewContext(entry,{...runtime,exports:{}})
   const result=await handle({signal:new AbortController().signal})
   const body=live ? (await result.text()).trim().split('\n').map(line=>JSON.parse(line)) : await result.json()
@@ -169,7 +169,7 @@ test('only a slow completed turn records phase durations without any data from t
   const slow=await run({elapsed:5410,phases:true})
   assert.deepEqual(slow.body,receipt)
   assert.deepEqual(slow.logs.map(row=>JSON.parse(row)),[
-    {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:0,writeMs:1010},
+    {event:'interview_slow',setupMs:250,setupPartsMs:{input:3,auth:44,begin:82,prepare:0,reserve:121},generateMs:4150,decodeMs:0,mapMs:0,writeMs:1010},
   ])
   assert.deepEqual((await run({elapsed:4999})).logs,[])
   assert.deepEqual((await run({failures:[400],elapsed:6000})).logs,[])
@@ -240,7 +240,7 @@ test('a metered correction separates the initial generation, preparation and new
   assert.deepEqual(JSON.parse(out.commits[0]!).args.result.usage,secondUsage)
   assert.deepEqual(out.logs.map(row=>JSON.parse(row)),[
     {event:'interview_corrected',issue:'INVALID_REPLY',initialMs:1800,prepareMs:230,correctionMs:2120},
-    {event:'interview_slow',setupMs:250,generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
+    {event:'interview_slow',setupMs:250,setupPartsMs:{input:3,auth:44,begin:82,prepare:0,reserve:121},generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
   ])
 })
 
@@ -259,13 +259,14 @@ test('only the real search outcome goes to the short question, billed independen
   assert.equal(args.result.facts.mapRequest.suggestions[0].city,'Novi Sad')
   const logs=out.logs.map(row=>JSON.parse(row))
   assert.deepEqual(logs,[
-    {event:'interview_slow',setupMs:250,generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
+    {event:'interview_slow',setupMs:250,setupPartsMs:{input:3,auth:44,begin:82,prepare:0,reserve:121},generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
   ])
   const slow=logs[0]
   assert.ok(slow && slow.setupMs!==undefined && slow.generateMs!==undefined && slow.decodeMs!==undefined &&
     slow.mapMs!==undefined && slow.writeMs!==undefined)
   const {setupMs,generateMs,decodeMs,mapMs,writeMs}=slow
   assert.equal(setupMs+generateMs+decodeMs+mapMs+writeMs,6710)
+  assert.equal((Object.values(slow.setupPartsMs) as number[]).reduce((a,b)=>a+b,0),setupMs)
 })
 
 test('a streamed map search never previews the action, the query or a hypothetical question',async()=>{

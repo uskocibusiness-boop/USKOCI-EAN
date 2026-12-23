@@ -72,7 +72,9 @@ Deno.serve(async req => {
         (focus != null && (version === 0 || !validFocus(focus, role)))) {
       throw new PublicFault('INVALID_INPUT')
     }
+    const authStart=performance.now()
     const session = await verifiedSession(req)
+    const authenticated=performance.now()
     const step = <T>(phase: string, extra: Record<string, unknown> = {}, signal?: AbortSignal) => privilegedRpc<T>(
       'uskoci_interview_step', { ...session, step: phase, args: { requestId, draftId, ...extra } }, signal,
     )
@@ -82,8 +84,9 @@ Deno.serve(async req => {
       ...(mapEnabled ? { locationAllowed:true } : {}),
       ...(chatMediaIds.length ? {chatMediaIds} : {}), ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
+    const acquired=performance.now()
     const process=async (preview?:QuestionPreview) => {
-      let modelStart=0, modelEnd=0
+      let reserveStart=0, modelStart=0, modelEnd=0
       let firstSearch: number | undefined, afterSearch: number | undefined
       let firstEnd=0, correctionStart=0
       let firstWordMs:number | undefined
@@ -114,6 +117,7 @@ Deno.serve(async req => {
           return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),
             async (model,reserve)=>{
               if (!feedback) {
+                reserveStart=performance.now()
                 const permission=await step<{allowed:boolean}>('reserve',{model,reserve})
                 modelStart=performance.now()
                 return permission.allowed===true
@@ -218,8 +222,14 @@ Deno.serve(async req => {
         const mapMs=mapEnd-(firstSearch??mapEnd)
         const generateMs=modelEnd-modelStart+(afterSearch===undefined ? 0 : commit-afterSearch)
         const decodeMs=commit-modelStart-generateMs-mapMs
-        console.info(JSON.stringify({event:'interview_slow',firstWordMs,
-          setupMs:Math.round(modelStart-received),generateMs:Math.round(generateMs),
+        // Round cumulative milestones so the parts add up exactly. Preparation
+        // includes the catalog, any chat files and optional prefix token count.
+        const [input,identity,claim,prepared,setupMs]=[authStart,authenticated,acquired,reserveStart,modelStart]
+          .map(time=>Math.round(time-received))
+        const setupPartsMs={input,auth:identity-input,begin:claim-identity,
+          prepare:prepared-claim,reserve:setupMs-prepared}
+        console.info(JSON.stringify({event:'interview_slow',firstWordMs,setupPartsMs,
+          setupMs,generateMs:Math.round(generateMs),
           decodeMs:Math.round(decodeMs),mapMs:Math.round(mapMs),
           writeMs:Math.round(done-commit)}))
       }
