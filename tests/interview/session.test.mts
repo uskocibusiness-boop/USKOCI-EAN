@@ -904,6 +904,100 @@ test('a saved pin remains usable if a confirmed-map question is skipped, absent 
   }
 })
 
+test('closing just after pin settlement preserves only the confirmed question receipt',async()=>{
+  const {app,draft,points,calls,reply}=mapContinuation()
+  const first=await app.open('NEED',draft.id)
+  const settle=first.book.settle
+  first.book.settle=async(...args)=>{
+    const ok=await settle(...args)
+    first.close()
+    return ok
+  }
+  await first.mutate('drafts.points',{points})
+  assert.deepEqual(calls,[])
+  const parked=await first.book.load(draft.id)
+  assert.equal(parked?.question?.requestId,app.commits[0]!.requestId)
+  assert.equal(parked?.operation,undefined)
+  const back=await app.open('NEED',draft.id)
+  assert.equal(back.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.deepEqual([calls.length,app.commits.length,app.sent.length],[1,1,0])
+  assert.equal(await back.book.load(draft.id),undefined)
+  back.close()
+})
+
+test('one lost question before delivery resumes on re-entry with the same receipt, never another pin or editor send',async()=>{
+  const {app,draft,api,points,reply,calls}=mapContinuation()
+  const first=await app.open('NEED',draft.id)
+  const ask=api.ask
+  let attempt:unknown
+  api.ask=async body=>{attempt=body;throw fail('NETWORK',true)}
+  const save=first.mutate('drafts.points',{points})
+  assert.equal(first.mutate('drafts.points',{points}),undefined)
+  await save
+  const entry=await first.book.load(draft.id)
+  assert.ok(entry?.question)
+  assert.equal(entry.operation,undefined)
+  assert.equal(await first.book.load(),undefined)
+  assert.doesNotMatch(JSON.stringify(entry),/latitude|longitude|note|access_token|points/)
+  first.write('Još ne šaljem')
+  first.addChatPhotos(['private-file'])
+  await first.flush()
+  first.close()
+  api.ask=ask
+  const [a,b]=await Promise.all([app.open('NEED',draft.id),app.open('NEED',draft.id)])
+  assert.equal(calls.length,1)
+  assert.deepEqual((calls[0] as {body:unknown}).body,attempt)
+  assert.ok([a,b].some(c=>c.snapshot().draft?.facts.afterMap?.reply===reply))
+  for (const view of [a,b]) {
+    assert.equal(view.snapshot().text,'Još ne šaljem')
+    assert.deepEqual(view.snapshot().chatMediaIds,['private-file'])
+    assert.equal((await view.book.load(draft.id))?.question,undefined)
+    view.close()
+  }
+  const back=await app.open('NEED',draft.id)
+  assert.equal(back.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.deepEqual([calls.length,app.commits.length,app.sent.length],[1,1,0])
+  back.close()
+})
+
+test('a map receipt is single-use across interruption, revision changes, revocation, races and session renewal',async()=>{
+  for (const mode of ['lost','revoked','session','owner','turn','revision','inflight','forgotten','rejected','skip','expiry']) {
+    const {app,draft,updated,api,points}=mapContinuation()
+    const page=await app.open('NEED',draft.id)
+    let tries=0
+    api.ask=async()=>{
+      tries++
+      if (mode==='skip') return {state:'SKIP'}
+      if (mode==='rejected') throw fail('UNAVAILABLE',false)
+      throw fail('NETWORK',true)
+    }
+    const now=Date.now
+    await page.mutate('drafts.points',{points})
+    page.close()
+    const session=app.io.session
+    const allowed=api.canSend
+    if (mode==='revoked') api.canSend=()=>false
+    if (mode==='session') app.io.session=async()=>({user:{id:'user'},access_token:'fake'})
+    if (mode==='owner') app.io.session=async()=>({user:{id:'another'},access_token:'fake'})
+    if (mode==='turn') updated.facts.mapNext={turnId:'changed',topic:'time'}
+    if (mode==='revision') updated.version++
+    if (mode==='inflight') updated.turns=[...updated.turns,{requestId:'later',state:'SENT',at:'',text:'Novo',reply:null}]
+    if (mode==='forgotten') await app.entries.forgetAccount('user')
+    try {
+      if (mode==='expiry') Date.now=()=>now()+6*60_000
+      const resumed=await app.open('NEED',draft.id)
+      assert.equal(resumed.snapshot().issue,undefined,mode)
+      assert.equal((await resumed.book.load(draft.id))?.question,undefined,mode)
+      resumed.close()
+    } finally { Date.now=now }
+    app.io.session=session
+    api.canSend=allowed
+    const again=await app.open('NEED',draft.id)
+    assert.deepEqual([tries,app.commits.length,app.sent.length],[mode==='lost'?2:1,1,0],mode)
+    again.close()
+  }
+})
+
 test('a pending topic anchors the map but cannot itself render an assistant sentence',()=>{
   const {draft,turnId}=mapContinuation()
   draft.facts.services=[{id:'transport',modes:['ON_SITE']} as Draft['facts']['services'][number]]

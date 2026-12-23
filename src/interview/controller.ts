@@ -1,8 +1,8 @@
-import type { createEntries, Fields, Input, Journal, Mutation } from './entries.ts'
+import type { createEntries, Fields, Input, Journal, MapTicket, Mutation } from './entries.ts'
 import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
-import { activeTurn, outdatedProfile, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
-import { acknowledgedRoute } from './point-flow.ts'
+import { activeTurn, outdatedProfile, readyPoints, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
+import { acknowledgedRoute, samePin } from './point-flow.ts'
 import { editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, withoutSearch, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
@@ -151,11 +151,11 @@ export function createDraftController(userId:string, role:Role, existing:string|
     set({pending:undefined,unreceived:false,delayMs:1400})
     await load({verified})
   }
-  async function settle(op:Journal, next?:Input, verified?:Draft) {
+  async function settle(op:Journal, next?:Input, verified?:Draft, question?:MapTicket) {
     // Another screen may already have accepted the same receipt and sent
     // the next turn. Never erase its newer entry or restore over it.
     if (op.kind!=='interview' || !op.watchOnly) {
-      const owned = await book.settle(op,next).catch(()=>{throw io.failure('INTERVIEW_STORAGE')})
+      const owned = await book.settle(op,next,question).catch(()=>{throw io.failure('INTERVIEW_STORAGE')})
       if (!owned) {
         if (verified && op.kind==='interview') await reconcile(verified)
         else if (active()) set({pending:undefined,loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
@@ -275,41 +275,57 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return io.commit(op,await token())
     }
   }
-  // A map confirmation is already durable. This optional question cannot
-  // put its change back in the journal or submit the user's unsent editor.
-  async function askAfterMap(op:Change) {
-    const api=io.confirmedMap
-    const draft=state.draft
-    const next=draft?.facts.mapNext
-    if (!api || !active() || !next?.turnId || !next.topic || draft?.stage!=='ASK' ||
-        draft.facts.afterMap || !Number.isSafeInteger(draft.version) || draft.version<1 ||
-        !acknowledgedRoute(draft,op) || activeTurn(draft) ||
-        !draft.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && !t.afterMapReply) ||
-        !api.canSend()) return
-    const current=await io.session()
-    if (!active() || !current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==api.sessionId ||
-        !api.canSend()) return
-    const cancel=new AbortController()
-    let timer:ReturnType<typeof setTimeout>|undefined
+  // At most one recovery, using the same server receipt, not another pin
+  // write or another user turn. SQL can reserve only once per confirmation.
+  async function askAfterMap(question:MapTicket,resume=false) {
+    const release=book.claimQuestion(id,question)
+    if (!release) return
+    let uncertain=false
     try {
+      if (resume && !await book.finishQuestion(id,question)) return
+      const api=io.confirmedMap
+      const draft=state.draft
+      const next=draft?.facts.mapNext
+      if (!api || api.sessionId!==question.sessionId || !api.canSend() || !(question.until>Date.now()) ||
+          draft?.role!=='NEED' || draft.market!=='RS' || draft.stage!=='ASK' || draft.version!==question.version ||
+          !Number.isSafeInteger(draft.version) || draft.version<1 || !readyPoints(draft.points) ||
+          draft.points.length!==draft.facts.locations?.length ||
+          !next?.topic || next.turnId!==question.turnId || draft.facts.afterMap || activeTurn(draft) ||
+          !draft.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && !t.afterMapReply)) return
+      if (!active()) { uncertain=true; return }
+      const current=await io.session()
+      if (!current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==api.sessionId ||
+          !api.canSend() || !(question.until>Date.now())) return
+      if (!active()) { uncertain=true; return }
+      const cancel=new AbortController()
+      let timer:ReturnType<typeof setTimeout>|undefined
       set({askingMap:next.turnId})
-      const sent=api.ask({operation:'confirmedMap',requestId:op.requestId,draftId:id,version:draft.version},
-        current.access_token,cancel.signal)
-      // Bound the response body as well as the connection. A lost reply
-      // permits a single read of the draft, never another generation.
       try {
+        const sent=api.ask({operation:'confirmedMap',requestId:question.requestId,draftId:id,version:draft.version},
+          current.access_token,cancel.signal)
         const receipt=await Promise.race([sent,new Promise<undefined>(resolve=>{
           timer=setTimeout(()=>{resolve(undefined);cancel.abort()},8_000)
         })])
         if (receipt?.state==='SKIP') return
-      } catch { /* The server may already have saved the question. */ }
-      finally { clearTimeout(timer) }
+        uncertain=!receipt
+      } catch (error) {
+        uncertain=fault(error) && error.code==='NETWORK' && error.uncertain===true
+      } finally { clearTimeout(timer) }
       if (!active()) return
       const value=await io.get(id)
-      if (active() && value.version===draft.version && acknowledgedRoute(value,op) &&
+      if (active() && value.version===draft.version && value.points.length===draft.points.length &&
+          draft.points.every((p,i)=>samePin(p,value.points[i])) &&
           (value.facts.afterMap?.turnId===next.turnId ||
-           value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && t.afterMapReply))) saved(value)
-    } finally { set({askingMap:undefined}) }
+           value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && t.afterMapReply))) {
+        saved(value)
+        uncertain=false
+      }
+    } finally {
+      set({askingMap:undefined})
+      try {
+        if (!resume && !uncertain) await book.finishQuestion(id,question)
+      } finally { release() }
+    }
   }
   async function change(op:Change, check:boolean,approval?:ServiceApproval) {
     let dispatchId:string|null|undefined
@@ -389,11 +405,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (publishes(op.op)) restore()
     // Only one screen can consume this exact journal entry. A concurrent
     // recovery must not send a second hint even if both saw the result.
-    const owned=await settle(op,input())
-    if (owned && role==='NEED' && op.op==='drafts.points') {
-      // Even loss of the session or of the final read leaves the saved pins.
-      await askAfterMap(op).catch(()=>{})
-    }
+    const question=op.question && op.question.requestId===op.requestId && acknowledgedRoute(state.draft,op)
+      ? op.question : undefined
+    const owned=await settle(op,input(),undefined,question)
+    if (owned && question) await askAfterMap(question).catch(()=>{})
     if (owned && dispatchId && io.dispatch && role==='NEED' && op.op==='tasks.publish' &&
         op.draftId===id && op.body.draftId===id) {
       void signalMatches(userId,dispatchId,io.session,()=>book.valid(op.draftId),io.dispatch)
@@ -534,6 +549,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       }
     }
     set({pending:undefined,unreceived:false})
+    if (entry?.question && current) await askAfterMap(entry.question,true).catch(()=>{})
     if (current?.stage==='PUBLISHED') {
       discardEditor()
       if (fields) await book.compose(id)
@@ -582,7 +598,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
       if (role!=='NEED' || op!=='drafts.points') await flush()
-      if (!state.loadFailed) await execute({kind:'change',op,body,draftId:id,requestId:io.uuid()},'new',false,approval)
+      if (state.loadFailed) return
+      const requestId=io.uuid()
+      const turnId=state.draft?.facts.mapNext?.turnId
+      const api=io.confirmedMap
+      const question=role==='NEED' && op==='drafts.points' && turnId && api?.canSend()
+        ? {requestId,version:body.version+1,turnId,sessionId:api.sessionId,until:Date.now()+5*60_000} : undefined
+      await execute({kind:'change',op,body,draftId:id,requestId,...(question && {question})},'new',false,approval)
     })
   }
   const checkAgain = (shown:Pick<State,'pending'>=state) => run(async ()=>{

@@ -2,9 +2,12 @@ import type { InterviewFocus, PendingTurn, Role } from './models.ts'
 import type { PendingRoute } from './route-memory.ts'
 
 export type Mutation = 'drafts.points' | 'drafts.photos' | 'work.accept' | 'tasks.publish' | 'drafts.remove'
+// Only the existing receipt can resume a question. Never keep accepted pins,
+// the editor, or a bearer token here. The account and draft are the vault key.
+export type MapTicket = { requestId:string; version:number; turnId:string; sessionId:string; until:number }
 export type Journal =
   | { kind:'interview'; packet:PendingTurn; watchOnly?:boolean }
-  | { kind:'change'; draftId:string; requestId:string; op:Mutation; body:Record<string,unknown> }
+  | { kind:'change'; draftId:string; requestId:string; op:Mutation; body:Record<string,unknown>; question?:MapTicket }
 
 // With no acknowledged revision there may be no link to this conversation
 // in server history. The device's pointer may be the only way back.
@@ -16,7 +19,7 @@ export function unconfirmedFirstTurn(op:Journal) {
 // permission to repeat the failed request.
 export type Fields = { text:string; focus?:InterviewFocus; chatMediaIds?:string[]; restoredRequestId?:string }
 export type Input = Fields & { version:number; fromServer:boolean }
-type Entry = { operation?:Journal; input?:Input; route?:PendingRoute; at:number }
+type Entry = { operation?:Journal; question?:MapTicket; input?:Input; route?:PendingRoute; at:number }
 type Store = {
   getItem(key:string):Promise<string|null>
   setItem(key:string,value:string):Promise<void>
@@ -70,7 +73,7 @@ export function createEntries(store:Store, now = Date.now) {
           op.kind !== 'change' || (op.body.id ?? op.body.draftId) !== id))) throw Error('INTERVIEW_STORAGE')
       if (entry.input && (typeof entry.input.text !== 'string' || !Number.isInteger(entry.input.version)))
         throw Error('INTERVIEW_STORAGE')
-      if (!op && !entry.input && !entry.route) throw Error('INTERVIEW_STORAGE')
+      if (!op && !entry.input && !entry.route && !entry.question) throw Error('INTERVIEW_STORAGE')
       return entry
     }
     async function unpin(id:string) {
@@ -85,7 +88,8 @@ export function createEntries(store:Store, now = Date.now) {
     }
     async function put(id:string, data:Omit<Entry,'at'>, pin=true, at=now()) {
       if (data.route && !(data.route.until>now())) delete data.route
-      if (!data.operation && !data.input && !data.route) return drop(id)
+      if (data.question && !(data.question.until>now())) delete data.question
+      if (!data.operation && !data.input && !data.route && !data.question) return drop(id)
       const list = (await index()).filter(item=>item.id!==id)
       const first = localFirst(data)
       const previous = pin ? await store.getItem(prefix+'last') : null
@@ -116,6 +120,12 @@ export function createEntries(store:Store, now = Date.now) {
     }
     return {
       valid,
+      claimQuestion(id:string,question:MapTicket) {
+        const key='map:'+question.requestId
+        if (role!=='NEED' || !valid(id) || account.sending.has(key)) return
+        account.sending.add(key)
+        return () => { account.sending.delete(key) }
+      },
       claim(op:Journal) {
         const request = requestOf(op)
         if (!valid(idOf(op)) || account.sending.has(request)) return
@@ -143,7 +153,7 @@ export function createEntries(store:Store, now = Date.now) {
           await store.setItem(prefix+'index',JSON.stringify([...live,{id,at:entry.at,localFirst:localFirst(entry)}]))
         }
         // An unfinished map is not a pending mutation or a new conversation.
-        if (entry.operation || entry.input) {
+        if (entry.operation || entry.input || (named && entry.question)) {
           const {route:_,...receipt}=entry
           return {id,...receipt}
         }
@@ -153,7 +163,7 @@ export function createEntries(store:Store, now = Date.now) {
         const entry=await read(id)
         if (!valid(id) || !entry?.route) return
         if (entry.route.until>now() && !expired(entry.at)) return entry.route
-        await put(id,{operation:entry.operation,input:entry.input},false,entry.at)
+        await put(id,{operation:entry.operation,input:entry.input,question:entry.question},false,entry.at)
       }),
       saveRoute: (id:string,version:number,route?:PendingRoute) => queue(async () => {
         if (role!=='NEED' || !valid(id) || (route && (route.id!==id || route.version!==version))) return false
@@ -161,7 +171,7 @@ export function createEntries(store:Store, now = Date.now) {
         if (!valid(id) || (entry?.route && entry.route.version>version) ||
             (entry?.input && entry.input.version>version)) return false
         // A local pin must never renew the lifetime of an older receipt.
-        if (entry?.route || route) await put(id,{operation:entry?.operation,input:entry?.input,route},false,
+        if (entry?.route || route) await put(id,{operation:entry?.operation,input:entry?.input,question:entry?.question,route},false,
           entry?.operation || entry?.input ? entry.at : now())
         return valid(id)
       }),
@@ -169,7 +179,7 @@ export function createEntries(store:Store, now = Date.now) {
         if (!valid(id)) return false
         const current = await read(id)
         if (current?.operation || (input && current?.input && input.version < current.input.version)) return false
-        if (input || current) await put(id,{input,route:current?.route})
+        if (input || current) await put(id,{input,route:current?.route,question:current?.question})
         return true
       }),
       begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queue(async () => {
@@ -192,14 +202,23 @@ export function createEntries(store:Store, now = Date.now) {
         await put(id,{operation:op,input:op.kind==='change' ? input : undefined,route})
         return valid(id)
       }),
-      settle: (op:Journal, input?:Input) => queue(async () => {
+      settle: (op:Journal, input?:Input, question?:MapTicket) => queue(async () => {
         const id = idOf(op)
         if (!valid(id)) return false
         const entry=await read(id)
         const current = entry?.operation
         if (!current || requestOf(current) !== requestOf(op) || current.kind !== op.kind) return false
-        await put(id,{input,route:entry?.route},false)
+        await put(id,{input,route:entry?.route,question},false)
         return true
+      }),
+      finishQuestion: (id:string,question:MapTicket) => queue(async () => {
+        if (role!=='NEED' || !valid(id)) return false
+        const entry=await read(id)
+        if (!valid(id) || !entry?.question || entry.operation ||
+            entry.question.requestId!==question.requestId) return false
+        // Consume before the sole recovery attempt. Preserve newer edits.
+        await put(id,{input:entry.input,route:entry.route},false,entry.at)
+        return valid(id)
       }),
       detach: (id:string, expected?:Journal) => queue(async ()=>{
         if (!valid(id)) return false
