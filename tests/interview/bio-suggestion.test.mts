@@ -90,3 +90,35 @@ test('an older version without a stored suggestion uses the same edit contract a
   })
   assert.equal(old.facts.bio,suggestion)
 })
+
+test('narrowing an offer retires only an unaccepted suggestion, including after reopening',async()=>{
+  const broad={ref:ref('Molerski radovi'),path:[],modes:['ON_SITE'],capacity:'PRIVATE'}
+  const narrow={...broad,replaceIndex:0,ref:ref('Krečenje zidova')}
+  const old='Radim sve molerske poslove.'
+  const current='Krečim zidove.'
+  const user={...actor,text:'Privatno radim sve molerske poslove u Novom Sadu.'}
+  const send=(input:InterviewInput,profile:Record<string,unknown>)=>runInterview(input,async req=>
+    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,profile})))
+  const start=await send(user,{services:[broad],places:['Novi Sad'],bio:{action:'SUGGEST',text:old}})
+  const before={...user,text:'Ipak samo krečim zidove.',facts:{...start.facts,bio:'Radim u Novom Sadu.'}}
+  const edit={services:[narrow]}
+  const changed=await send(before,edit)
+  assert.equal(changed.status,'READY')
+  assert.equal(changed.facts.services[0]!.label,'Krečenje zidova')
+  assert.equal(changed.facts.bio,before.facts.bio)
+  assert.equal(changed.facts.bioSuggestion,undefined)
+  const reopened={...user,text:'Može.',facts:structuredClone(changed.facts)}
+  const req=modelRequest(reopened).request
+  assert.equal(contextOf(req).known.bioSuggestion,undefined)
+  assert.throws(()=>checkedDecision(req.generationConfig.responseJsonSchema,confirm))
+  assert.equal(before.facts.bioSuggestion,old)
+  const updated=await send(before,{...edit,bio:{action:'SUGGEST',text:current}})
+  assert.equal(updated.facts.bioSuggestion,current)
+  assert.equal(updated.facts.bio,before.facts.bio)
+  const ok=await send({...reopened,facts:updated.facts},{bio:{action:'ACCEPT'}})
+  assert.equal(ok.facts.bio,current)
+  const same=await send(before,{services:[{...broad,replaceIndex:0}]})
+  assert.equal(same.facts.bioSuggestion,old)
+  const excluded=await send(before,{excludedRefs:[ref('Gletovanje zidova')]})
+  assert.equal(excluded.facts.bioSuggestion,undefined)
+})

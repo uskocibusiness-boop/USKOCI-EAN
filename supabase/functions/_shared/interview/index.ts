@@ -18,6 +18,7 @@ import type { Correction, GeminiTransport, InterviewInput, InterviewResult, Usag
 export type * from './types.ts'
 export { serviceMatches, InterviewCatalog } from './catalog.ts'
 export { validFocus } from './focus.ts'
+export { interviewFetch } from './provider-retry.ts'
 
 export { metering }
 export { afterSearch, confirmedMap, type MapTransport } from './map-dialogue.ts'

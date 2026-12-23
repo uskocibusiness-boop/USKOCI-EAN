@@ -179,6 +179,7 @@ test('only a confirmed failure extends the compatible SKIP receipt on the wire',
       },
     }
     runInNewContext(source,{exports:{},require:(id:string)=>modules[id],performance:{now:()=>0},
+      fetch:()=>{throw Error('an existing receipt must never generate a reply')},
       Deno:{serve:(fn:typeof handle)=>{handle=fn}}})
     const value=await handle(new Request('https://fixture.invalid'))
     assert.deepEqual(JSON.parse(JSON.stringify(value)),state==='FAILED'?{state:'SKIP',reason:'FAILED'}:
@@ -308,6 +309,51 @@ const rejected={status:'ASK',intent:'REQUEST',title:'stari naslov',reply:'Odbač
 const correctedUsage={...usage,candidatesTokenCount:132,totalTokenCount:7646}
 const revised={status:'ASK',intent:'REQUEST',description:'Obrada snimka.',missing:['details'],
   reply:'Koliko ukupno traje snimak?'}
+
+test('an explicit 503 retries the same model input once with one reservation and one saved reply',async t=>{
+  const events:unknown[]=[]
+  t.mock.method(console,'info',(line:string)=>events.push(JSON.parse(line)))
+  const sent:string[]=[]
+  const out=await execute(async (_url,init)=>{
+    sent.push(String(init?.body))
+    return sent.length===1 ? new Response('not logged',{status:503,headers:{'retry-after':'0'}})
+      : proposal(init,revised)
+  },false,{finish:true})
+  assert.equal(sent.length,2)
+  assert.equal(sent[0],sent[1])
+  assert.equal(out.result.state,'DONE')
+  assert.equal(out.finished.result.reply,revised.reply)
+  assert.equal(out.corrected,undefined)
+  assert.deepEqual(events,[{event:'model_http_retry',status:503,wait:0}])
+})
+
+test('a refusal never replays another call in the turn or outlives the shared deadline',async t=>{
+  t.mock.method(console,'info',()=>{})
+  const request={method:'POST',body:'fixture'}
+  for(const [status,after,left,expected] of [
+    [503,'0',8000,2],[503,'0',250,1],[503,'30',8000,1],[503,'bad',8000,1],
+    [400,'0',8000,1],[403,'0',8000,1],[429,'0',8000,1],[504,'0',8000,1],
+  ] as const) {
+    let calls=0
+    const send=interview.interviewFetch(async()=>{
+      calls++
+      return new Response(null,{status,headers:{'retry-after':after}})
+    },new AbortController().signal,()=>left)
+    await send('https://fixture.invalid',request)
+    assert.equal(calls,expected)
+    await send('https://fixture.invalid',request)
+    assert.equal(calls,expected+1)
+  }
+  let attempts=0
+  const caller=new AbortController()
+  const send=interview.interviewFetch(async()=>{
+    attempts++
+    caller.abort()
+    return new Response(null,{status:503,headers:{'retry-after':'0'}})
+  },caller.signal,()=>8000)
+  await send('https://fixture.invalid',request)
+  assert.equal(attempts,1)
+})
 
 test('only Gemini may revise a rejected decision, against the original state and a distinct grant',async()=>{
   const sent:string[]=[]

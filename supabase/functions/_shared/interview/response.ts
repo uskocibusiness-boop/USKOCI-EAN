@@ -667,6 +667,15 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     syncOfferCoverage(input,facts,shared && areaAccepted)
     if (summary) check(facts.territoryIds?.length===summary.length &&
       summary.every(id=>facts.territoryIds!.includes(id)),'places')
+    // A pending suggestion may refer to an offer that no longer exists.
+    // Honor explicit bio decisions. Keep the approved text and history,
+    // but stop offering the obsolete suggestion to future ACCEPT actions.
+    if (facts.bioSuggestion && !('bio' in patch)) {
+      const offered=new Set(facts.services.flatMap(s=>s.modes.map(mode=>serviceIdentity(s)+':'+mode)))
+      if (initial.services.some(s=>s.modes.some(mode=>!offered.has(serviceIdentity(s)+':'+mode))) ||
+          facts.excludedServiceIds?.some(id=>!initial.excludedServiceIds?.includes(id)))
+        delete facts.bioSuggestion
+    }
   }
   if (status === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')

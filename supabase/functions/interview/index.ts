@@ -1,5 +1,5 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
-import { runInterview, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { runInterview, interviewFetch, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
 import { InvalidModelResponse } from '../_shared/interview/services.ts'
 import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
@@ -27,10 +27,11 @@ Deno.serve(async req => {
     const retryUntil = received + 48_000
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
+    const sendModel=interviewFetch(fetch,req.signal,()=>retryUntil-performance.now()-8_500)
     const smallRequest:MapTransport=reserve=>{
       const remaining=()=>Math.max(1,Math.floor(Math.min(12_000, retryUntil-performance.now()-1_500)))
       if(!hostedProject(Deno.env.get('SUPABASE_URL')) || remaining()<500) return
-      return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,fetch,[],remaining)
+      return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,sendModel,[],remaining)
     }
     if (data.operation==='refreshService' || data.operation==='confirmedMap') {
       if (Object.keys(data).some(k=>!['operation','requestId','draftId','version'].includes(k)) ||
@@ -50,7 +51,7 @@ Deno.serve(async req => {
       const refresh=await refreshServices(cache,(phase,extra)=>privilegedRpc('uskoci_interview_step',{
         ...session,step:phase,args:{draftId,requestId,version,...extra},
       },req.signal),reserve=>hostedProject(Deno.env.get('SUPABASE_URL'))
-        ? modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve)
+        ? modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,sendModel)
         : undefined,issue=>{section=issue})
       if (refresh==='CURRENT') return json({state:refresh})
       if (refresh==='CLARIFY') throw new PublicFault('SERVICE_CLARIFY',409)
@@ -138,7 +139,7 @@ Deno.serve(async req => {
               correctionStart=performance.now()
               corrected=feedback
               return true
-            },fetch,images,
+            },sendModel,images,
             ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify)
         }
         let searchSignal: AbortSignal | undefined
