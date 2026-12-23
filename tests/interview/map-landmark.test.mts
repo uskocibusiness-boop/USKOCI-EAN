@@ -30,7 +30,7 @@ const examples=[
   ['Ispred Srpskog narodnog pozorišta.','Српско народно позориште'],
 ] as const
 
-type Outcome='one'|'many'|'none'|'territory'|'offline'
+type Outcome='one'|'many'|'none'|'territory'|'offline'|'mall'|'city'|'otherCity'
 
 // Only the provider response and account-bound proof RPC are synthetic.
 // Keep the classification identical to the inline interview adapter.
@@ -45,10 +45,17 @@ function provider(outcome:Outcome) {
         steps.push(step)
         if (step==='BEGIN') return {market:'RS',language:'sr-Latn'}
         if (outcome==='territory') throw new GeoFault('GEO_UNRESOLVED')
-        return {resolutionId:'00000000-0000-4000-8000-000000000001',placeId:'gn:3194360'}
+        return {resolutionId:'00000000-0000-4000-8000-000000000001',
+          placeId:outcome==='otherCity'?'gn:792680':'gn:3194360'}
       },{enabled:'enabled',token:'fixture',transport:async url=>{
         calls.push(url.searchParams.get('q')!)
         if (outcome==='offline') throw Error('fixture offline')
+        if (outcome==='city') return Response.json([{...hit,class:'place',type:'city',
+          display_name:city+', Srbija',address:{city,country_code:'rs'}}])
+        if (outcome==='otherCity') return Response.json([{...hit,lat:44.81,lon:20.46,
+          address:{...hit.address,city:'Beograd'}}])
+        if (outcome==='mall') return Response.json([{...hit,class:'shop',type:'mall',
+          display_name:'Променада, Нови Сад, Србија',address:{city,country_code:'rs',shop:'Променада'}}])
         return Response.json(outcome==='none'?[]:outcome==='many'?[hit,{...hit,lat:45.29}]:[hit])
       }})
       if (!('candidates' in found)) return 'unavailable'
@@ -63,6 +70,77 @@ function provider(outcome:Outcome) {
   }
   return {search,calls,steps}
 }
+
+test('a landmark next to another object is one stop, never a city centre or a pin in another city',async()=>{
+  for(const outcome of ['city','otherCity','mall'] as const) {
+    const p=provider(outcome)
+    const point=outcome==='mall'
+    const result=await runInterview({...input,text:'Promenada kod pošte.',facts:{locations:[city],services:[]}},async req=>{
+      const body={...decision,map:lookup(stop('Promenada'))}
+      assertSchema(req.generationConfig.responseJsonSchema,body)
+      return envelope(body)
+    },undefined,p.search,()=>assert.fail('the original decision has a safe question for each outcome'))
+    assert.deepEqual(p.calls,['Promenada, '+city])
+    assert.deepEqual(p.steps,point?['BEGIN','RESOLVE']:['BEGIN'])
+    assert.equal(result.reply,point?outcomes.ifOnMap:outcomes.ifMissing)
+    assert.equal(automaticStop({facts:result.facts,missing:result.missing} as Draft,[null]),point?0:undefined)
+    const {mapRequest,...publicFields}=result.facts
+    const suggestion=mapRequest?.suggestions?.[0]
+    assert.deepEqual(publicFields.locations,[city])
+    assert.doesNotMatch(JSON.stringify(publicFields),/promenad|променад|pošt/iu)
+    if (point) {
+      assert.ok(suggestion && typeof suggestion==='object')
+      assert.equal(suggestion.privateLabel,'Променада')
+      assert.equal(suggestion.city,city)
+      assert.equal(suggestion.area,null)
+      assert.equal(suggestion.latitude,45.26)
+      assert.ok(!('label' in suggestion))
+    } else assert.equal(suggestion,'missing')
+  }
+})
+
+test('a same-town DETAIL retires the sole unconfirmed result while price-only follow-ups keep it',async()=>{
+  const p=provider('one')
+  const a=await runInterview(input,async()=>envelope({...decision,map:lookup(stop('Promenada'))}),undefined,p.search)
+  assert.ok(a.facts.mapRequest?.suggestions?.[0])
+  for (const action of ['PICK','DETAIL'] as const) {
+    const detail=action==='DETAIL'
+    const next=await runInterview({...input,requestId:'b',facts:a.facts,
+      text:detail?'Nije to mesto.':'Neka bude po dogovoru.'},async req=>{
+      assert.equal(contextOf(req).mapState,'PROPOSED')
+      const body={...decision,map:{action,stops:[{city,lookup:null}],afterMap}}
+      assertSchema(req.generationConfig.responseJsonSchema,body)
+      return envelope(body)
+    },undefined,p.search)
+    assert.equal(next.reply,reply)
+    assert.deepEqual(next.facts.locations,[city])
+    assert.deepEqual(next.facts.mapRequest,detail?undefined:a.facts.mapRequest)
+    assert.deepEqual(next.facts.locationChange,detail?{turnId:'b',stops:[1]}:undefined)
+    assert.equal(automaticStop({facts:next.facts,missing:next.missing} as Draft,[null]),detail?undefined:0)
+  }
+  assert.deepEqual(p.calls,['Promenada, '+city])
+})
+
+test('a rejected or city-only query cannot fall back to confirming an earlier hit or opening a town centre',async()=>{
+  const p=provider('one')
+  const a=await runInterview(input,async()=>envelope({...decision,map:lookup(stop('Promenada'))}),undefined,p.search)
+  for (const facts of [a.facts,{services:[],locations:[city]}]) {
+    for (const phrase of ['Novom Sadu','Нови Сад','Izmišljeni objekat']) {
+      const next=await runInterview({...input,text:'U Novom Sadu je, to nije to.',requestId:'b',facts},async req=>{
+        const body={...decision,map:lookup(stop(phrase))}
+        assertSchema(req.generationConfig.responseJsonSchema,body)
+        return envelope(body)
+      },undefined,p.search)
+      assert.equal(next.status,'ASK')
+      assert.equal(next.reply,reply)
+      assert.deepEqual(next.facts.locations,[city])
+      assert.equal(next.facts.mapRequest,undefined)
+      assert.ok(next.missing.includes('address'))
+      assert.equal(automaticStop({facts:next.facts,missing:next.missing} as Draft,[null]),undefined)
+    }
+  }
+  assert.deepEqual(p.calls,['Promenada, '+city])
+})
 
 test('a named place is authorized only as a complete phrase, in both scripts and both copy directions',()=>{
   const find=(text:string,phrase:string)=>newMapRequest({...input,text},{services:[],locations:[city]},

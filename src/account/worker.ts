@@ -2,7 +2,7 @@ import { accountId } from './logic.ts'
 import type { WorkerDraft, WorkProfile } from './models.ts'
 import type { Preferences } from '../data/models.ts'
 import { placeById, placeName } from '../places/index.ts'
-import { territoryName } from '../places/territories.ts'
+import { separateAreas, territoryName } from '../places/territories.ts'
 import type { Language } from '../region/index.ts'
 
 const openStages = new Set(['EMPTY', 'ASK', 'READY', 'REVIEW', 'BLOCK'])
@@ -12,6 +12,7 @@ export type WorkPlace = { label: string; art: 'map' | 'pin'; radiusKm?: number }
 /** Do not pass private centres, notes or identifiers to the presentation.
  * Named territories have no implied radius. Keep the owner's order. */
 export function workPlaces(work: WorkProfile, language: Language): WorkPlace[] {
+  if (separateAreas(work.services)) return []
   const places: WorkPlace[] = (work.territories ?? []).map(item => ({
     art: item.kind === 'PLACE' ? 'pin' : 'map', label: territoryName(item, language),
   }))

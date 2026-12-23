@@ -8,8 +8,12 @@ import { readyPoints, selectedPoints, type Confirmed, type Draft, type Turn } fr
 import type { Journal } from './entries.ts'
 
 function needsDetail(draft:Draft,index:number) {
-  const result=draft.facts.mapRequest?.suggestions?.[index]
-  return result==='several' || result==='missing' || (!result && draft.missing.includes('address'))
+  const lookup=draft.facts.mapRequest
+  const result=lookup?.suggestions?.[index]
+  // An older draft may carry a query without an outcome. Never present
+  // the locality's default centre as the result of that search.
+  if (!result) return !!lookup?.queries[index] || draft.missing.includes('address')
+  return result==='several' || result==='missing'
 }
 
 /** A known city is enough to offer a manual pin. Keep the collapsed row
@@ -25,6 +29,7 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   // A street correction within one city has the same locality label. Anchor
   // the map to the new address turn instead of leaving it above the fold.
   const anchor=answered.findLast(turn => turn.requestId===d.facts.mapRequest?.turnId ||
+    (turn.requestId===d.facts.showPointsAt && d.points.length===labels.length && readyPoints(d.points)) ||
     turn.requestId===d.facts.locationChange?.turnId ||
     turn.requestId===d.facts.afterMap?.turnId || turn.placesChanged)
   if (anchor) return anchor.requestId

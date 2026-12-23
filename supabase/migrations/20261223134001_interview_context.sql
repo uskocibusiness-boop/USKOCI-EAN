@@ -1,5 +1,6 @@
--- Keep the two latest profile replies intact for selecting a proposed bio.
--- The private map history boundary also covers unresolved route segments.
+-- Record only the permission used on the original turn. Neither an old
+-- lookup nor a later opt-in grants permission retroactively.
+alter table private.turns add column location_shared boolean not null default false;
 create or replace function gateway.interview_step(actor uuid, session_key uuid, step text, args jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -98,21 +99,27 @@ begin
           and cardinality(t.chat_media_ids)>0 and t.started_at>now()-interval '90 seconds'
           and t.chat_media_ids && chat_ids) then perform private.fail('INVALID_MEDIA'); end if;
     end if;
-    -- Bounded context for follow-up and corrections. Exact confirmed map
-    -- points, attachment paths, email and account identity never enter it.
+    -- Complete exchanges in chronological order. Bound the SQL result by
+    -- the same raw byte ceiling as transport, which accounts for the actual
+    -- model prefix, images and escaped JSON before choosing the final suffix.
     select coalesce(jsonb_agg(jsonb_build_array(
-      jsonb_build_object('role','user','text',case when q.map_lookup then '' else left(q.question,900) end),
-      -- The focused gate still verifies the original answer for a pending
-      -- street. The model adapter omits this entire pair from its context.
-      jsonb_build_object('role','assistant','text',left(q.answer,
-        case when d.kind='WORKER' and q.recency<=2 then 4000 else 420 end)) ||
-        case when q.map_lookup then '{"privateMap":true}'::jsonb else '{}'::jsonb end
+      jsonb_build_object('role','user','text',case when q.map_lookup and not q.can_share then '' else q.question end)
+        || case when q.can_share then '{"sharedLocation":true}'::jsonb else '{}'::jsonb end,
+      jsonb_build_object('role','assistant','text',case when q.map_lookup and not q.can_share then q.answer
+        else concat_ws(E'\n',q.answer,q.after_map_reply) end)
+        || case when q.map_lookup and not q.can_share then '{"privateMap":true}'::jsonb else '{}'::jsonb end
     ) order by q.started_at,q.version),'[]') into history
-    from (select recent.*,row_number() over(order by started_at desc,version desc) recency
-      from (select * from private.turns where draft_id=draft_key and owner_id=actor and state='DONE' and provider_reply
-      order by started_at desc,version desc limit 12) recent) q;
-    insert into private.turns(owner_id,request_id,draft_id,version,question,chat_media_ids,chat_media_digest)
-      values(actor,rid,draft_key,d.version,requested,chat_ids,chat_digest);
+    from (select h.*,
+        sum(octet_length(h.answer)+case when h.map_lookup and not h.can_share then 0
+          else octet_length(h.question)+coalesce(octet_length(h.after_map_reply),0) end)
+          over(order by h.started_at desc,h.version desc rows unbounded preceding) as history_bytes
+      from (select t.started_at,t.version,t.question,t.answer,t.after_map_reply,t.map_lookup,
+          (t.location_shared and d.kind='NEED' and coalesce(args->'locationAllowed'='true'::jsonb,false)) can_share
+        from private.turns t where t.draft_id=draft_key and t.owner_id=actor and t.state='DONE' and t.provider_reply) h) q
+    where q.history_bytes<=42000;
+    insert into private.turns(owner_id,request_id,draft_id,version,question,chat_media_ids,chat_media_digest,location_shared)
+      values(actor,rid,draft_key,d.version,requested,chat_ids,chat_digest,
+        d.kind='NEED' and coalesce(args->'locationAllowed'='true'::jsonb,false));
     select case when c.version=coalesce((args->>'catalogVersion')::bigint,-1) then null else c.snapshot end
       into snapshot from private.catalog_state c where c.singleton;
     return jsonb_build_object('id',draft_key,'state','ACQUIRED','market',m.id,'language',a.language,
@@ -247,6 +254,9 @@ begin
     end;
   end if;
   update private.turns set state='DONE',finished_at=now(),answer=result->>'reply',method='GEMINI',
+    -- A street waiting for a city belongs to the short-lived continuation
+    -- in focused_interview_step. It is never replayable as a confirmed lookup.
+    location_shared=location_shared and not (payload?'pendingStreet'),
     provider_reply=true,map_lookup=payload?'partialRoute' or coalesce(payload#>>'{mapRequest,turnId}'=rid::text,false),
     places_changed=coalesce(d.facts->'locations','[]'::jsonb) is distinct from coalesce(payload->'locations','[]'::jsonb)
     where owner_id=actor and request_id=rid;
@@ -260,6 +270,117 @@ begin
 end $$;
 
 revoke all on function gateway.interview_step(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
+
+-- Compare the whole stored response with its history projection. A prefix
+-- check would break an authorized city continuation after a long answer.
+create or replace function gateway.focused_interview_step(actor uuid, session_key uuid, step text, args jsonb)
+returns jsonb language plpgsql security definer set search_path = '' as $$
+declare
+  receipt jsonb;
+  focus jsonb := nullif(args->'focus','null'::jsonb);
+  field_name text := focus->>'field';
+  supplied_role text := args->>'role';
+  previous_focus jsonb;
+  previous_role text;
+  idx int;
+  place_field text;
+  marker jsonb;
+  prior_question text;
+begin
+  -- The original step owns authorization, account / session checks, throttles,
+  -- version checks, token reservations and the lock for (actor, request_id).
+  receipt := gateway.interview_step(actor, session_key, step, args);
+  if step='finish' and receipt#>'{draft,facts,pendingStreet}' is not null
+      and receipt#>>'{draft,role}'='NEED' and receipt->>'state'='DONE' then
+    update private.turns t set map_lookup=true
+      where t.owner_id=actor and t.request_id=(args->>'requestId')::uuid
+        and t.draft_id=(args->>'draftId')::uuid and t.state='DONE' and t.provider_reply
+        and t.version+1=(receipt#>>'{draft,version}')::int and not t.map_lookup;
+  end if;
+  if step <> 'begin' then return receipt; end if;
+
+  if receipt->>'state' <> 'ACQUIRED' then
+    select t.edit_focus, d.kind::text into previous_focus, previous_role
+      from private.turns t join private.drafts d on d.id = t.draft_id
+      where t.owner_id = actor and t.request_id = (args->>'requestId')::uuid;
+    if not found or previous_focus is distinct from focus or previous_role is distinct from supplied_role
+      then perform private.fail('REQUEST_REUSED'); end if;
+    return receipt;
+  end if;
+  -- Never grant the exception on a receipt replay. The underlying step
+  -- has already locked the draft and inserted this one STARTED turn.
+  marker:=receipt#>'{facts,pendingStreet}';
+  if marker is not null then
+    if supplied_role='NEED' and args->'locationAllowed'='true'::jsonb
+        and marker->'stop'='1'::jsonb and marker->>'expiresAt' ~ '^[0-9]{13}$'
+        and marker->>'start' ~ '^[0-9]{1,3}$' and marker->>'size' ~ '^[0-9]{1,3}$'
+        and marker->>'length' ~ '^[0-9]{1,3}$'
+        and receipt#>>'{history,-1,0,text}'='' then
+      select prev.question into prior_question
+      from private.turns cur join private.turns prev
+        on prev.draft_id=cur.draft_id and prev.owner_id=cur.owner_id and prev.version=cur.version-1
+      where cur.owner_id=actor and cur.request_id=(args->>'requestId')::uuid and cur.state='STARTED'
+        and prev.state='DONE' and prev.provider_reply and prev.map_lookup
+        and char_length(prev.question)<=900 and prev.started_at>clock_timestamp()-interval '15 minutes'
+        and concat_ws(E'\n',prev.answer,prev.after_map_reply)=receipt#>>'{history,-1,1,text}'
+        and (marker->>'expiresAt')::bigint>floor(extract(epoch from clock_timestamp())*1000)
+        and (marker->>'size')::int between 3 and 120
+        and (marker->>'length')::int between (marker->>'start')::int+(marker->>'size')::int and 900
+        -- A fresh ID after a failed request is safe only for an identical
+        -- previously authorized continuation. A new answer cannot reuse it.
+        and not exists (
+          select from private.turns attempt
+          where attempt.owner_id=cur.owner_id and attempt.draft_id=cur.draft_id
+            and attempt.version=cur.version and attempt.request_id<>cur.request_id
+            and (attempt.state<>'FAILED' or not attempt.map_lookup or attempt.question<>cur.question
+              or attempt.edit_focus is distinct from focus
+              or attempt.chat_media_digest is distinct from cur.chat_media_digest)
+        );
+    end if;
+    if prior_question is null then
+      receipt:=receipt #- '{facts,pendingStreet}';
+    else
+      -- This flag survives FAILED for retry checks. A successful finish
+      -- replaces it with that turn's actual map usage as before.
+      update private.turns set map_lookup=true
+        where owner_id=actor and request_id=(args->>'requestId')::uuid and state='STARTED';
+      receipt:=jsonb_set(receipt,'{history,-1,0,text}',to_jsonb(prior_question),false);
+    end if;
+  end if;
+  if focus is null then return receipt; end if;
+
+  -- A failed validation rolls back acquisition. A client cannot bind an index
+  -- to a different saved revision or invent entries by passing an extra key.
+  if (args->>'version')::int <= 0 or jsonb_typeof(focus) <> 'object'
+    or coalesce(field_name,'') not in ('title','description','service','mode','handoff','places',
+      'people','time','duration','price','bio','capacity','radius')
+    or (supplied_role = 'NEED' and field_name in ('bio','capacity','radius'))
+    or (supplied_role = 'WORKER' and field_name in ('title','description','people','time','duration','price'))
+  then perform private.fail('INVALID_INPUT'); end if;
+  if focus - 'field' - 'serviceIndex' - 'placeIndex' <> '{}'::jsonb then perform private.fail('INVALID_INPUT'); end if;
+
+  if focus ? 'serviceIndex' then
+    if field_name not in ('service','mode','capacity','handoff')
+      or jsonb_typeof(focus->'serviceIndex') <> 'number'
+      or (focus->>'serviceIndex') !~ '^(0|[1-9][0-9]?)$' then perform private.fail('INVALID_INPUT'); end if;
+    idx := (focus->>'serviceIndex')::int;
+    if (supplied_role = 'NEED' and idx <> 0)
+      or idx >= coalesce(jsonb_array_length(receipt#>'{facts,services}'),0) then perform private.fail('INVALID_INPUT'); end if;
+  end if;
+  if focus ? 'placeIndex' then
+    if field_name <> 'places' or jsonb_typeof(focus->'placeIndex') <> 'number'
+      or (focus->>'placeIndex') !~ '^(0|[1-9][0-9]{0,8})$' then perform private.fail('INVALID_INPUT'); end if;
+    place_field := case when supplied_role = 'NEED' then 'locations' else 'areas' end;
+    idx := (focus->>'placeIndex')::int;
+    if (idx>=12 and (supplied_role<>'WORKER' or not (receipt->'facts'?'territoryIds')))
+      or idx >= coalesce(jsonb_array_length(receipt->'facts'->place_field),0) then perform private.fail('INVALID_INPUT'); end if;
+  end if;
+  update private.turns set edit_focus = focus
+    where owner_id = actor and request_id = (args->>'requestId')::uuid and state = 'STARTED';
+  if not found then perform private.fail('STALE'); end if;
+  return receipt || jsonb_build_object('focus',focus);
+end
+$$;
 
 -- Retain the confirmed points while asking about an ambiguous change.
 create or replace function private.update_drafts(actor uuid,op text,body jsonb)

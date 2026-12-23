@@ -5,8 +5,8 @@ import { deadlinePassed } from './deadline.ts'
 // Both the declaration and the submitted application use the current options.
 // Never replace an explicit choice with a different one on a live refresh.
 export function applicationCapacity(available: readonly Capacity[], chosen?: Capacity | null): Capacity | undefined {
-  if (chosen != null) return knownCapacity(chosen) && available.includes(chosen) ? chosen : undefined
-  return available.length === 1 && knownCapacity(available[0]) ? available[0] : undefined
+  // A single permitted option is still not the applicant's declaration.
+  return knownCapacity(chosen) && available.includes(chosen) ? chosen : undefined
 }
 
 // An application keeps its own declaration after a profile edit. Only the

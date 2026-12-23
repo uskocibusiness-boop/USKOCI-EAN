@@ -5,6 +5,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { BriefcaseIcon, CaretDownIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
 import { capacityLabel, ProviderDisclosure } from '@/account/service-capacity'
+import { PersonDialog } from '@/account/person-dialog'
 import { back, Retry, useVisit } from '@/account/shared'
 import { useAccount } from '@/auth/account'
 import { useCommand, useRead } from '@/data/requests'
@@ -40,9 +41,9 @@ const Candidate=memo(function Candidate({item,job,linked}: {item:Application;job
       {item.worker?<PersonName person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)} />:
         <T muted>{t('Kontakt nije dostupan')}</T>}
       {!item.blocked && <>
-        <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined} small suffix={job.people>1?
+        <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined} suffix={job.people>1?
           <T tone="small" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
-        {!!item.note && <T numberOfLines={3}>{item.note}</T>}
+        {!!item.note && <T tone="detail" numberOfLines={3}>{item.note}</T>}
       </>}
       {(item.state!=='PENDING' || item.selectionStatus==='UNAVAILABLE') && <OfferLabel item={item}/>}
     </Touch>
@@ -157,7 +158,7 @@ function CorrectCapacity({item,visible,close,reload,visit}:PanelProps) {
   const submit=async()=>{
     if (!visible || !body || pending || !canCorrectCapacity(item)) return
     const current=visit()
-    const result=await run('applications.capacity',body,['applications.get','applications.mine'])
+    const result=await run('applications.capacity',body,['applications.get','applications.mine','tasks.get'])
     if (!current()) return
     if (!result) {reload();return}
     close()
@@ -192,27 +193,26 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
     if (select) router.replace('/dogovor/'+result.id)
     else back()
   }
-  return <Sheet visible={visible} title={label} onClose={()=>{if (!pending) close()}}>
-    {!!item.task && <Fact art="applications"><T tone="action">{item.task.title}</T></Fact>}
-    {person && <PersonName person={person} detail={countText('person',item.covers,language)}/>}
+  if (!visible) return null
+  return <PersonDialog person={person} subtitle={item.task?.title} label={label}
+    pending={pending} destructive={!select} error={issue(error,t,language)}
+    testID="offer-confirmation" submitID="confirm-offer" onSubmit={submit} onClose={close}>
     {select ? <>
+      <View style={s.quote}>
+        <PriceLine price={{...item,amount:item.selectionAmount}} suffix={
+          <T muted tone="detail">· {countText('person',item.covers,language)}</T>}/>
+        {!!item.note && <T selectable tone="detail">{item.note}</T>}
+      </View>
       <ProviderDisclosure capacity={item.capacity} selecting/>
       {item.capacity==='BUSINESS' && <LinkButton testID="ask-trader" label={t('Pitajte trgovca u porukama')}
         disabled={pending} onPress={()=>{if (visible && !pending) { close();router.push('/razgovor/'+item.id) }}}/>}
       {item.task?.mode==='ON_SITE' && <Fact art="pin" small>
         <T muted tone="detail">{t('Izabrana osoba će videti tačnu lokaciju.')}</T>
       </Fact>}
-      <View style={s.quote}>
-        <PriceLine price={{...item,amount:item.selectionAmount}}/>
-        <T tone="detail">{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru. USKOČI ne naplaćuje niti rezerviše novac.')}</T>
-      </View>
+      <T muted tone="detail">{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru. USKOČI ne naplaćuje niti rezerviše novac.')}</T>
     </> : <Notice kind="warning" text={cancel?t('Za ovaj zadatak se ne možete ponovo prijaviti.'):
       t('Ovu prijavu kasnije ne možete prihvatiti.')}/>}
-    <Notice text={issue(error,t,language)}/>
-    <Button testID="confirm-offer" label={label}
-      loading={pending} variant={select?'primary':'destructive'} onPress={submit}/>
-    <LinkButton label={t('Odustanite')} style={s.middle} onPress={close} disabled={pending}/>
-  </Sheet>
+  </PersonDialog>
 }
 
 export function ApplicationDetail({id}: {id:string}) {
@@ -260,7 +260,7 @@ export function ApplicationDetail({id}: {id:string}) {
     (action.name==='capacity'?editable:available.includes(action.name))
   const chat=()=>router.push('/razgovor/'+id)
   return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application"
-    end={contact?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
+    end={contact && !available.includes('select')?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
     footer={item.agreementId ? <Button label={t('Pogledajte dogovor')} onPress={()=>router.replace('/dogovor/'+item.agreementId)}/>:
       available.length ? <>
         {available.includes('select') && <Button testID="offer-select" icon={CheckIcon} label={t('Izaberite osobu')}
@@ -275,20 +275,22 @@ export function ApplicationDetail({id}: {id:string}) {
         <OfferLabel item={item}/>
         {!!submitted && <T tone="small" muted style={{maxWidth:'100%'}}>{submitted}</T>}
       </View>
-      {!!job && <T tone="title" accessibilityRole="header">{job.title}</T>}
       {person ? <PersonName person={person} link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
-      {contact && available.includes('select') &&
-        <Row icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
-      {contact && <ProviderDisclosure capacity={item.capacity} mine={item.mine}/>}
+      {job && <View style={s.offer}>
+        <T tone="card" accessibilityRole="header">{job.title}</T>
+        <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
+      </View>}
       {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
       {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
         onPress={()=>present(item,'capacity')}/>}
-      {job && <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>}
       {!!history?.price && <PriceLine price={history.price} minimum={history.minimum} proposal/>}
       {!!note && <View style={s.message}>
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
         <T selectable>{note}</T>
       </View>}
+      {contact && <ProviderDisclosure capacity={item.capacity} mine={item.mine} compact/>}
+      {contact && available.includes('select') &&
+        <Button variant="soft" icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
       {job && <>
         <Rule/>
         {suggestion && <Row icon={BriefcaseIcon} label={t('Dopunite radni profil')} detail={suggestion}
@@ -317,6 +319,7 @@ const s=StyleSheet.create({
   chosen:{backgroundColor:color.tint},
   explanation:{flex:1,gap:3},
   sorted:{paddingTop:4},
+  offer:{gap:12},
   middle:{alignSelf:'center'},
   quote:{backgroundColor:color.tint,paddingVertical:12,paddingHorizontal:14,borderRadius:16,gap:6},
   message:{backgroundColor:color.wash,padding:14,borderRadius:17,gap:8},

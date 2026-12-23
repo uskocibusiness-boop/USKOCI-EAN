@@ -1,13 +1,13 @@
 import type { Preferences } from '../data/models.ts'
 import { isMarketCode } from '../region/index.ts'
-import type { WorkProfile } from './models.ts'
+import type { PersonView, WorkProfile } from './models.ts'
 
 export function accountId(raw: unknown) {
   return typeof raw === 'string' && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(raw)
     ? raw.toLowerCase() : null
 }
 
-// Expose only the agreed public locality and shipping markets, never a
+// Show the owner the agreed locality and shipping markets, never a
 // contact, precise point, note or an arbitrary nested object from a draft.
 export function serviceHandoff({ modes, handoff }: WorkProfile['services'][number]) {
   if (!modes.includes('REMOTE') || handoff?.required !== true) return
@@ -22,20 +22,11 @@ export function serviceHandoff({ modes, handoff }: WorkProfile['services'][numbe
     ...(shippingCountries.length > 0 && { shippingCountries }) }
 }
 
-// A self-preview gets the owner's richer payload. Keep exactly the same fields that a visitor may see.
-export function visibleWork(work: WorkProfile | null): WorkProfile | null {
-  if (!work?.active) return null
-  return {
-    userId: work.userId, active: work.active, version: work.version,
-    services: work.services.map(service => {
-      const { id, modes, capacity, label } = service
-      const handoff = serviceHandoff(service)
-      return { id, modes, capacity, label, ...(handoff && { handoff }) }
-    }),
-    areas: work.areas.map(({ placeId, name }) => ({ placeId, name })),
-    ...(work.territories?.length ? { territories: work.territories.map(({ id, name, kind }) => ({ id, name, kind })) } : {}),
-    radiusKm: work.radiusKm, bio: work.bio,
-  }
+// Older responses and the owner preview may contain the full matching profile.
+// Only the active public description belongs on a person's page.
+export function visibleWork(work: PersonView['work']) {
+  if (work?.active !== true || typeof work.bio !== 'string' || !work.bio.trim()) return null
+  return { bio: work.bio }
 }
 
 export function displayName(raw: string): string | null {

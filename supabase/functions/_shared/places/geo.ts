@@ -1,9 +1,10 @@
 import { hasContact, privacyReason } from '../moderation/privacy.ts'
 import { isLanguage, isMarketCode, type MarketCode } from '../region/markets.ts'
+import { anchorFor } from './anchor.ts'
 import { sources } from './data.ts'
 import { GeoFault, locationIQ, resultLimit, type GeoInput, type GeoTransport } from './geo-provider.ts'
 import { searchKey } from './names.ts'
-import { resolveTerritory, territoryChoices } from './territories.ts'
+import { resolveTerritory, territoryById, territoryChoices, territoryContains } from './territories.ts'
 
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
@@ -74,13 +75,17 @@ type Hit = NonNullable<ReturnType<typeof candidate>>
 const areaKinds = new Set(['administrative','country','state','region','county','district','city_district',
   'municipality','city','town','borough','village','hamlet','locality','suburb','quarter',
   'neighbourhood','neighborhood','postcode','postal_code','island'])
+const namedFeatures = ['amenity','tourism','leisure','shop','building','office','railway','historic',
+  'public_transport','man_made','aeroway','house_name']
+const preciseFields = ['house_number','road','pedestrian','square',...namedFeatures]
 function areaOnly(hit: Hit) {
   if (hit.category === 'boundary' || (typeof hit.kind === 'string' && areaKinds.has(hit.kind))) return true
-  if (typeof hit.category === 'string' && hit.category !== 'place') return false
-  // Some services return just the locality fields, without any feature type.
-  return !['house_number','house_name','road','pedestrian','square','amenity','tourism','leisure',
-    'building','shop','office','railway','historic','public_transport','man_made','aeroway']
-    .some(key => typeof hit.address[key] === 'string' && String(hit.address[key]).trim())
+  if (preciseFields.some(key => typeof hit.address[key] === 'string' && String(hit.address[key]).trim())) return false
+  if (typeof hit.category !== 'string' || hit.category === 'place') return true
+  // Even a feature class can accompany a locality-only fallback. The display
+  // label can veto such a hit, never supply an address or a proof by itself.
+  const first=searchKey(hit.label.split(',',1)[0]!)
+  return [...areaKinds].some(key=>typeof hit.address[key]==='string' && searchKey(String(hit.address[key]))===first)
 }
 
 function searchResults(raw: unknown,market: MarketCode,token: string) {
@@ -108,7 +113,10 @@ function locality(address: Row, token: string, market: MarketCode) {
       if (!name || !/\p{L}/u.test(name) || !/^[\p{L}\p{M}\p{N} .()'’–-]+$/u.test(name)
         || name.includes(token) || privacyReason(name)) continue
       if (except && searchKey(name) === searchKey(except)) continue
-      if (['road','pedestrian','house_name','house_number','postcode'].some(k => address[k] === name)) continue
+      // A name repeated as a suburb in the provider response is still a
+      // private landmark. Check both Serbian scripts before projecting it.
+      if ([...preciseFields,'postcode'].some(k => typeof address[k]==='string' &&
+          searchKey(String(address[k]))===searchKey(name))) continue
       return name
     }
     return null
@@ -130,6 +138,33 @@ function closeEnough(a:Position,b:Position) {
 }
 
 const houseNumber=/^\d{1,5}\p{L}?(?:[-/]\d{1,4}\p{L}?)?$/u
+
+function cityArea(label:string) {
+  const anchor=anchorFor(label,'RS')
+  if (anchor?.kind!=='city') return
+  const [place,other]=territoryChoices(label,'RS')
+  if (!place || other || place.kind!=='PLACE' || place.id!==anchor.placeId) return
+  const parent=place.parentId ? territoryById(place.parentId,'RS') : null
+  return parent?.kind==='MUNICIPALITY' ? parent.id : place.id
+}
+
+// A verified provider hit can belong to a different city. Veto only a
+// definite contradiction, never infer the intended town from a distance,
+// a neighborhood, a village, an ambiguous name or a user's own moved pin.
+export function conflictingCities(expected:string|undefined, hit:{city:string;placeId:string}) {
+  if (!expected || expected===hit.city) return false
+  const before=cityArea(expected), found=cityArea(hit.city)
+  return !!before && !!found && before!==found && territoryContains(found,hit.placeId)
+    && !territoryContains(before,found) && !territoryContains(found,before)
+}
+
+// An explicit address, town[, country] has an independent town component.
+// A free-form sentence or a moved pin does not.
+function searchTown(text:string) {
+  const [line,town,country,...rest]=text.split(',').map(s=>s.trim())
+  if (!line || !town || rest.length || (country && searchKey(country)!=='srbija')) return
+  return town.replace(/^\d{5}\s+/,'')
+}
 
 /** Match only the supplied street, full number and town against structured
  * fields. A named place by itself remains a normal, single-result lookup. */
@@ -205,7 +240,7 @@ export async function processGeo(body: unknown,step: GeoStep,options: Settings):
       const hit=market==='RS' ? matchingHouse(hits,input.text,token,single) : single
       if (!hit) return {candidates}
       const {latitude,longitude,label}=hit
-      const verified=await verifyPoint(hit,hit,market,token,step,inline,signal)
+      const verified=await verifyPoint(hit,hit,market,token,step,inline,signal,market==='RS'?searchTown(input.text):undefined)
       return {candidates:[{latitude,longitude,label}],verified}
     }
     catch (e) {
@@ -226,15 +261,19 @@ export function privateStreet(address: Row,token: string) {
   const number = plainText(address.house_number,15)
   const suffix = number && houseNumber.test(number) ? ' ' + number : ''
   if (road && /\p{L}/u.test(road)) return road + suffix
-  return part(address.amenity) ?? part(address.tourism) ?? part(address.leisure)
+  for (const key of namedFeatures) {
+    const name=part(address[key])
+    if (name && /\p{L}/u.test(name)) return name
+  }
 }
 
 async function verifyPoint(hit:ReturnType<typeof candidate>,pin:Position,market:MarketCode,token:string,
-  step:GeoStep,inline:boolean,signal?:AbortSignal):Promise<Verified> {
+  step:GeoStep,inline:boolean,signal?:AbortSignal,town?:string):Promise<Verified> {
   if (!hit) throw new GeoFault('GEO_UNRESOLVED')
   const territoryId = resolveTerritory(market,hit.address)
   if (!territoryId) throw new GeoFault('GEO_UNRESOLVED')
   const {city,area} = locality(hit.address,token,market)
+  if (town && conflictingCities(town,{city,placeId:territoryId})) throw new GeoFault('GEO_UNRESOLVED')
   const placeId = placeMarkets.get(territoryId) === market ? territoryId : null
   // Never replace the submitted pin with the provider's nearby feature.
   // Only a structured street or landmark, not the full response or search text.

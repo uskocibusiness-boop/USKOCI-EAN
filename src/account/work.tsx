@@ -10,6 +10,7 @@ import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { issue } from '@/jobs/problem'
 import { marketName } from '@/region'
+import { namedAreas } from '@/places/territories'
 import { Art } from '@/ui/art'
 import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
@@ -35,6 +36,7 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
   const { t, language } = useLocale()
   return items.map((service, i) => {
     const { modes } = service
+    const areas = modes.includes('ON_SITE') ? namedAreas(service,language) : []
     const handoff = serviceHandoff(service)
     const where = modes.includes('REMOTE') && modes.includes('ON_SITE') ? t('Na lokaciji i na daljinu')
       : modes.includes('REMOTE') ? t('Na daljinu') : t('Na lokaciji')
@@ -49,6 +51,7 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
         <View style={s.copy}>
           <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
           <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity} own/></View>
+          {!!areas.length && <T tone="detail">{t('Područje rada')} · {areas.join(' · ')}</T>}
           {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
           {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
             .map(country => marketName(country, language)).join(', ')}</T>}
@@ -64,21 +67,10 @@ function Places({ items }: { items: WorkPlace[] }) {
     detail={item.radiusKm ? t('Do {n} km', { n: item.radiusKm }) : undefined} />)
 }
 
-function Bio({ text }: { text: string | null }) {
+export function Bio({ text, published = false }: { text: string | null; published?: boolean }) {
   const t = useT()
   if (!text) return null
-  return <Section title={t('O meni')}><T style={s.bio} selectable>{text}</T></Section>
-}
-
-// The public view receives no account preferences, draft or owner actions.
-export function WorkDetails({ work }: { work: WorkProfile }) {
-  const { t, language } = useLocale()
-  const places = workPlaces(work, language)
-  return <>
-    <Section title={t('Usluge')}><Services items={work.services} /><CapacityHelp/></Section>
-    {places.length > 0 && <Section title={t('Područje rada')}><Places items={places} /></Section>}
-    <Bio text={work.bio} />
-  </>
+  return <Section title={published ? t('Javni opis „O meni“') : t('O meni')}><T style={s.bio} selectable>{text}</T></Section>
 }
 
 function OfferSummary({ work, edit }: { work: WorkProfile; edit: ReactNode }) {
@@ -132,7 +124,7 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
   const { account } = useAccount()
   const { alerts, quiet, jobs } = workLinks(work, account.preferences)
   const visibility = work.active ? t('Aktivan profil') : t('Profil je na pauzi')
-  const detail = work.active ? t('Drugi mogu videti vaše usluge.') : t('Vaše usluge nisu vidljive drugima.')
+  const detail = t('Spisak usluga i područja rada vidite samo vi.')
   const action = work.active ? t('Pauzirajte profil') : t('Aktivirajte profil')
   const Toggle = work.active ? PauseIcon : PlayIcon
   const setting = alerts === 'OFF' ? t('Obaveštenja su isključena') :
@@ -235,12 +227,12 @@ export function WorkScreen() {
         <OfferSummary work={work} edit={editControl} />
         <Notice text={confirm ? undefined : explain(t, action.error)} />
         <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
-        <Bio text={work.bio} />
+        <Bio text={work.bio} published={work.active} />
       </Reveal> : draft ? <>
         <DraftLink draft={draft} disabled={editBusy || stale} />
-        <T tone="detail" muted>{t('Vaše usluge nisu vidljive drugima.')}</T>
+        <T tone="detail" muted>{t('Nacrt vidite samo vi.')}</T>
       </> : list && <Empty art="workProfile" title={t('Šta možete da radite?')}
-        detail={t('Opišite usluge i područje rada. Profil postaje vidljiv tek posle vaše potvrde.')}
+        detail={t('Opišite čime se bavite i gde radite da biste dobili preporuke zadataka.')}
         action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
     {!error && !loading && drafts.isError && <Group>
       <Row art="resume" label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
@@ -250,8 +242,8 @@ export function WorkScreen() {
     {!!list && list.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
     <Sheet visible={!!confirm} title={confirm?.active ? t('Pauzirajte profil') : t('Aktivirajte profil')}
       onClose={() => { if (!action.pending) { setConfirm(null); action.clear() } }}>
-      <T>{confirm?.active ? t('Usluge se neće prikazivati drugima i nećete dobijati nove preporuke.') :
-        t('Vaše usluge će biti vidljive i ponovo ćete dobijati preporuke.')}</T>
+      <T>{confirm?.active ? t('Na pauzi se opis „O meni“ ne prikazuje i ne dobijate preporuke zadataka.') :
+        t('Opis „O meni“ će opet biti javan i dobijaćete preporuke zadataka.')}</T>
       <T muted>{t('Postojeći dogovori i ocene ostaju sačuvani.')}</T>
       {(draft || !list) && <T muted>{t('Za sledeću izmenu profila biće vam potreban nov nacrt.')}</T>}
       {confirm && !confirm.active && !stale && !error && <View>

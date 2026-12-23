@@ -87,10 +87,10 @@ test('only current private context is variable, with focus and no account, galle
   assert.equal(current.selectedPhotoCount,undefined)
   assert.deepEqual(current.redacted,['CONTACT'])
   assert.equal(current.text,'Imam dvorište.')
-  assert.equal(current.history.length,24)
-  assert.equal(current.history[0].text,'poruka 1')
+  assert.equal(current.history.length,26)
+  assert.equal(current.history[0].text,'poruka 0')
   assert.equal(current.today,'2026-12-20')
-  assert.doesNotMatch(JSON.stringify(request),/kontakt@example|0601112233|private\/blob|user@invalid|45\.230012|poruka 0/)
+  assert.doesNotMatch(JSON.stringify(request),/kontakt@example|0601112233|private\/blob|user@invalid|45\.230012/)
   assert.equal(modelRequest({...base,role:'NEED'}).request.systemInstruction.parts[0]!.text.includes('photoCount'),false)
 })
 

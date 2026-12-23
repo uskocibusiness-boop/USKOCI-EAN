@@ -2,7 +2,7 @@ import { capacityConfirmed, capacityLabel } from '../account/capacity.ts'
 import type { Translator } from '../i18n/index.tsx'
 import { countText } from '../i18n/quantities.ts'
 import { amountText, minutesLabel, priceUnit, routeCaption, scheduleLabel } from '../jobs/format.ts'
-import { territoryName } from '../places/territories.ts'
+import { namedAreas, separateAreas } from '../places/territories.ts'
 import { markets, type Language } from '../region/index.ts'
 import { activeTurn, outdatedProfile, stops, type Draft } from './models.ts'
 import { pointName, usablePin } from './point-flow.ts'
@@ -41,6 +41,9 @@ export function reviewStep(d?:Draft):'points'|'ready'|undefined {
     if (onSite!==!!a.areas?.length || a.areas?.some(name=>!name?.trim())) return
     if (a.territoryIds?.length && (a.territoryIds.length!==a.areas?.length ||
         a.territoryIds.some(id=>!id?.trim()) || a.radiusKm!=null)) return
+    if (separateAreas(a.services) && (!a.territoryIds?.length || a.services.some(s=>s.modes.includes('ON_SITE') &&
+        (!s.territoryIds?.length || s.territoryIds.length!==s.areas?.length ||
+        s.territoryIds.some(id=>!id?.trim()) || s.areas.some(name=>!name?.trim()))))) return
     if (onSite && !a.territoryIds?.length && (!a.radiusKm || a.radiusKm<1 || !Number.isInteger(a.radiusKm))) return
   }
   const anchors=stops(d)
@@ -74,15 +77,24 @@ export function draftSummary(d:Draft,language:Language,t:Translator):Summary {
   const facts:Fact[]=[]
   const names=stops(d).length ? d.points.map(pin=>pointName('',pin,language)) : []
   if (d.role==='WORKER') {
-    const remote=a.services.some(s=>s.modes.includes('REMOTE'))
-    const local=a.services.some(s=>s.modes.includes('ON_SITE'))
-    const areas=a.territoryIds?.length ? a.territoryIds.map((id,i)=>territoryName({id,name:a.areas?.[i] ?? ''},language)) : names
-    if (local) facts.push({art:'map',text:[compact(areas),a.radiusKm && t('Do {n} km',{n:a.radiusKm})]
-      .filter(Boolean).join(' · ')})
-    if (remote) facts.push({art:'remote',text:local?t('Na lokaciji i na daljinu'):t('Na daljinu')})
+    const split=separateAreas(a.services)
+    if (split) {
+      for (const offer of a.services.slice(0,3)) {
+        const local=offer.modes.includes('ON_SITE')
+        facts.push({art:local?'map':'remote',text:[offer.label,local && compact(namedAreas(offer,language)),
+          offer.modes.includes('REMOTE') && t('Na daljinu')].filter(Boolean).join(' · ')})
+      }
+    } else {
+      const remote=a.services.some(s=>s.modes.includes('REMOTE'))
+      const local=a.services.some(s=>s.modes.includes('ON_SITE'))
+      const areas=a.territoryIds?.length ? namedAreas(a,language) : names
+      if (local) facts.push({art:'map',text:[compact(areas),a.radiusKm && t('Do {n} km',{n:a.radiusKm})]
+        .filter(Boolean).join(' · ')})
+      if (remote) facts.push({art:'remote',text:local?t('Na lokaciji i na daljinu'):t('Na daljinu')})
+    }
     const capacities=new Set(a.services.map(s=>s.capacity))
     if (capacities.size===1 && !capacities.has(undefined)) facts.push({art:'people',text:capacityLabel(a.services[0]?.capacity,t,true)})
-    return {title:compact(a.services.map(s=>s.label)),facts}
+    return {title:split ? t('Usluge koje nudite')+' ('+a.services.length+')' : compact(a.services.map(s=>s.label)),facts}
   }
   const market=markets[d.market]
   const price=a.priceMode==='MY_PRICE' && a.price && a.priceBasis

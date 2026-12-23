@@ -1,5 +1,6 @@
 import { privacyReason, scrubInterviewText, hasContact } from '../moderation/privacy.ts'
 import { cyrillic } from '../moderation/normalize.ts'
+import { anchorFor } from '../places/anchor.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
 
@@ -216,6 +217,12 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       else if (!literalSpan(full,oldName) && !nameSpan(full,oldName,true)) street=original+' '+phrase
     }
     if (street.length < 3 || !/\p{L}/u.test(street) || localityKey(city)===localityKey(street)) continue
+    // A registered inflection of the same town is not an address. Do not
+    // search for the town twice and turn its centre into a proposed pin.
+    if (input.market==='RS') {
+      const town=anchorFor(city,'RS'), lookup=anchorFor(street,'RS')
+      if (town && town.placeId===lookup?.placeId && town.kind===lookup.kind && town.label===lookup.label) continue
+    }
     const query = street + ', ' + city
     if (query.length <= 200 && !queries[i]) queries[i] = query
   }

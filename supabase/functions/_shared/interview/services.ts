@@ -67,7 +67,8 @@ export function priorSelection(index: Index, old: ServicePlan, fields: Record<st
   if (old.id || old.proposedAt!==0 || old.path?.length!==1 || 'path' in fields || !('ref' in fields)) return old
   const node = checkedReference(index,fields.ref)
   if (node.label!==old.label || !lineage(index,node).some(p=>p.kind==='SERVICE' && p.id===old.parentId)) return old
-  return {id:node.id,label:node.label,modes:old.modes,capacity:old.capacity,handoff:old.handoff}
+  return {id:node.id,label:node.label,modes:old.modes,capacity:old.capacity,handoff:old.handoff,
+    ...(old.territoryIds && {territoryIds:old.territoryIds,areas:old.areas})}
 }
 
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {
@@ -137,6 +138,6 @@ export function storedService(index: Index, service:ServicePlan): ServicePlan {
       resolvePath({...index,names:new Map()},service.parentId,service.path,service.modes))
     return {...service,proposedAt:0}
   requireValue(resolved,'servicePath')
-  return {...resolved,...(!resolved.id && {proposedAt:service.proposedAt ?? 0}),
+  return {...resolved,...(service.territoryIds && {areas:service.areas,territoryIds:service.territoryIds}),...(!resolved.id && {proposedAt:service.proposedAt ?? 0}),
     ...(service.capacity?{capacity:service.capacity}:{}),...(service.handoff?{handoff:service.handoff}:{})}
 }

@@ -5,7 +5,7 @@ import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
-import { bindCoverage, coverageIssues } from './coverage.ts'
+import { bindCoverage, coverageIssues, syncOfferCoverage } from './coverage.ts'
 import { availableModes, refFor, validateServicePlans, type Index } from './catalog.ts'
 import { cleanPlace, fields, InvalidModelResponse, priorSelection, requireValue as check, serviceFromModel, serviceIdentity } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
@@ -219,19 +219,20 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     delete facts.areas
     delete facts.territoryIds
     delete facts.radiusKm
-    return
+    return true
   }
-  if ('places' in patch || 'radiusKm' in patch || clear.includes('radiusKm') || clear.includes('places')) {
+  if ((Array.isArray(patch.places) && patch.places.length) || 'radiusKm' in patch || clear.includes('radiusKm') || clear.includes('places')) {
     check(isMarketCode(input.market))
     const clarifying=patch.status==='ASK' && Array.isArray(patch.missing) && patch.missing.includes('places')
     const coverage=bindCoverage(input.market,labels,radius,clarifying)
     // An unresolved suggestion is not an instruction to erase a saved area.
-    if (labels.length && !coverage.areas) return
+    if (labels.length && !coverage.areas) return false
     delete facts.areas
     delete facts.radiusKm
     delete facts.territoryIds
     Object.assign(facts,coverage)
   }
+  return true
 }
 
 type Section = 'service'|'modes'|'capacity'|'exclusions'|'handoff'|'coverage'|'places'|'details'|'price'|'schedule'
@@ -350,7 +351,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   patch: Record<string,unknown>, usage: Usage, offerManual=false): InterviewResult {
   const need = input.role === 'NEED'
   fields(patch, ['reply','intent','status','missing','services','places','clear',...(need
-    ? ['title','description','people','duration','payment','time','lookup','changedStops','afterMap']
+    ? ['title','description','people','duration','payment','time','lookup','changedStops','afterMap','showPoints']
     : ['bio','radiusKm','excludedRefs','removeIndices'])])
   const {reply,status} = patch
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
@@ -370,6 +371,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   delete facts.intent
   delete facts.pendingStreet
   delete facts.locationChange
+  if (patch.showPoints===true && need && input.requestId && initial.locations?.length &&
+      input.confirmedPlaces===initial.locations.length && !initial.partialRoute &&
+      (patch.intent==='TALK' || patch.intent==='REQUEST') && (status==='ASK' || status==='READY'))
+    facts.showPointsAt=input.requestId
   if (status === 'BLOCK' || status === 'REVIEW') return {source:'GEMINI',reply,usage,status,missing:[],facts}
   const intent=patch.intent
   if (intent!==undefined) {
@@ -388,7 +393,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   if ('services' in patch || 'removeIndices' in patch) {
     const services = 'services' in patch ? patch.services : []
     check(Array.isArray(services) && services.length <= (need ? 1 : 100))
-    if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices)
+    if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices,status==='ASK' && missing.includes('places'))
     else if (services.length) {
       let raw=services[0]
       // A mode-only edit refers to the one saved selection, including an
@@ -454,7 +459,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       }
     }
     if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
-        JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
+        JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) {
+      delete facts.afterMap
+      delete facts.showPointsAt
+    }
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
     // The model can ask about a finer landmark while offering manual
     // placement. Keep its follow-up for either path until every point
@@ -478,7 +486,17 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       facts.afterMap={turnId:input.requestId,reply:next.question.trim(),
         ...(typeof topic==='string' && ['details','service','people','duration','payment','time'].includes(topic) && {topic})}
     }
-  } else workerFields(index,input,facts,patch,clear)
+  } else {
+    const shared=clear.includes('places')
+    const changingAll=(Array.isArray(patch.places) && patch.places.length>0) || 'radiusKm' in patch
+    const changingOne=Array.isArray(patch.services) && patch.services.some(s=>isPlain(s) && Array.isArray(s.places) && s.places.length)
+    // A repeated profile-wide summary must not silently expand a narrower
+    // service or replace all the other territories during an edit.
+    check(!changingOne || !(shared || changingAll),'places')
+    check(shared || !changingAll || !facts.services.some(s=>s.territoryIds),'places')
+    const areaAccepted=workerFields(index,input,facts,patch,clear)
+    syncOfferCoverage(input,facts,shared && areaAccepted)
+  }
   if (status === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')
     ready(index,input,facts)

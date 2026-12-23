@@ -26,7 +26,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   const visit=useVisit()
   // Bind the initial hint to this opening. A later profile refresh cannot silently
   // change the declaration while a person types a quote.
-  const [chosen,choose]=useState<Capacity|undefined>(()=>job.capacityHint ?? applicationCapacity(job.capacities))
+  const [chosen,choose]=useState<Capacity|undefined>(()=>applicationCapacity(job.capacities,job.capacityHint))
   const capacity=applicationCapacity(job.capacities,chosen)
   const [covers,seat]=useState(1)
   const [offer,amount]=useState('')
@@ -58,7 +58,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   return <Sheet testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
     footer={scrollAction?undefined:action}>
     <Fact art="applications"><T tone="action">{job.title}</T></Fact>
-    <CapacityChoice available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
+    <CapacityChoice compact available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
     {job.people>1 && <View style={[s.people,narrow && s.stack]}>
       <T style={!narrow && s.grow}>{t('Koliko vas radi na zadatku?')}</T>
       {job.free>1 && !expired ? <View style={s.counter}>

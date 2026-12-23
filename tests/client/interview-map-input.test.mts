@@ -103,6 +103,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:({leading}:{leading?:React.ReactNode})=>leading??null},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
     '@/privacy/ai':{useAiChoice:()=>({ready:true})},'@/jobs/problem':{issue:noop},
+    '@/places/names':require('../../src/places/names.ts'),
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
     './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
@@ -111,6 +112,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       return body.mode==='REVERSE'?reading:searchResult??{candidates:[reading],verified:reading}
     }},
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
+    '@/places/territories':require('../../src/places/territories.ts'),
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
@@ -274,6 +276,50 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(lookups.length,2,'opening a verified suggestion never repeats the address search')
       assert.equal(saved.length,2,'only a deliberate confirmation saves a location')
     })
+    await t.test('a fresh landmark focuses both maps on its verified point only, never a city in its place',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const saved:Confirmed[][]=[]
+      const from=lookups.length
+      const hit={...reading,privateLabel:reading.label}
+      const query={turnId:'new',queries:['Probni objekat, Novi Sad']}
+      type Request=NonNullable<Draft['facts']['mapRequest']>
+      const show=(id:string,mapRequest?:Request,assist=true,missing=['pin'])=>{
+        const draft:Draft={id,market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],
+          missing,updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+          facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad'],mapRequest}}
+        return actOn(()=>root.render(h(InlinePoint,{key:id,draft,active:true,assist,suggestMap:true,
+          onPan:noop,onSave:points=>saved.push(points)})))
+      }
+      const collapsed=()=>{
+        assert.ok(widgets.has('inline-point-0'))
+        assert.ok(!widgets.has('map-inline') && !widgets.has('map-pick'))
+      }
+      await show('city',undefined,true,['address'])
+      collapsed()
+      for (const issue of ['missing','several',null] as const) {
+        await show('result-'+issue,{...query,suggestions:[issue]})
+        collapsed()
+      }
+      await show('no-result',query,true,[])
+      collapsed()
+      await show('unknown-anchor',{...query,suggestions:[{...hit,placeId:'unknown'}]})
+      collapsed()
+      await show('revoked',{...query,suggestions:[hit]},false)
+      collapsed()
+      await press('inline-point-0')
+      assert.equal(find('confirm-inline-pin').disabled,true)
+      assert.notEqual(find('map-address').children,hit.privateLabel)
+      await show('outage',{...query,suggestions:['unavailable']})
+      assert.ok(widgets.has('map-inline') && widgets.has('inline-find') && !widgets.has('confirm-inline-pin'))
+      await show('found',{...query,suggestions:[hit]})
+      const camera={center:{latitude:hit.latitude,longitude:hit.longitude},zoom:17}
+      assert.deepEqual(find('map-inline').initialCamera,camera)
+      assert.ok(!widgets.has('map-pick'))
+      await press('inline-expand')
+      assert.deepEqual(find('map-pick').initialCamera,camera)
+      assert.equal(lookups.length,from)
+      assert.equal(saved.length,0)
+    })
     await t.test('a return to the same suggested pin needs a separate tap and keeps the middle visit in order',async()=>{
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
       const from=lookups.length
@@ -307,7 +353,9 @@ test('inline maps preserve pending input and only offer a saved route for review
       const initial='TC Promenada, Novi Sad'
       const from=lookups.length
       const fail=()=>assert.fail('an inconclusive lookup cannot supply a pin')
-      await actOn(()=>root.render(h(GeoSearch,{initial,market:'RS',manual:false,assign:false,onLocal:fail,onCandidate:fail})))
+      const selected:geo.PinChoice[]=[]
+      await actOn(()=>root.render(h(GeoSearch,{initial,market:'RS',manual:false,assign:false,onLocal:fail,
+        onCandidate:item=>selected.push(item)})))
       assert.equal(lookups.length,from)
       for (const [candidates,expected] of [
         [[reading,{...reading,longitude:19.8}],'Više mesta odgovara pretrazi. Dodajte bliži detalj.'],
@@ -319,8 +367,35 @@ test('inline maps preserve pending input and only offer a saved route for review
         assert.equal(find('notice').value,expected)
         assert.equal(find('find-place').value,initial)
       }
+      searchResult={areaOnly:true,candidates:[{...reading,label:'Нови Сад, Србија'}]}
+      await press('search-address')
+      assert.equal(find('notice').value,'Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.')
+      assert.equal(find('find-place').value,initial)
+      assert.equal(selected.length,0)
+      await actOn(()=>find('find-place').onChangeText!('Novi Sad'))
+      await press('search-address')
+      assert.equal(selected.length,1)
+      assert.equal(selected[0]?.provided,false)
+      assert.equal(selected[0]?.receipt,undefined)
       searchResult=undefined
-      assert.equal(lookups.length-from,3)
+      assert.equal(lookups.length-from,5)
+    })
+    await t.test('the full review displays each named territory only under the service it belongs to',async()=>{
+      const draft:Draft={id:'split',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:1,resultId:null,missing:[],
+        facts:{territoryIds:['country:RS'],areas:['Srbija'],services:[
+          {id:'one',label:'Krečenje',modes:['ON_SITE'],capacity:'PRIVATE',territoryIds:['gn:3194360'],areas:['Novi Sad']},
+          {id:'two',label:'Obuka',modes:['ON_SITE','REMOTE'],capacity:'BUSINESS',territoryIds:['country:RS'],areas:['Srbija']},
+          {id:'three',label:'Prevod',modes:['REMOTE'],capacity:'PRIVATE'},
+        ]},turns:[{requestId:'offer',state:'DONE',text:'Radim.',reply:'Spremno.',at:''}]}
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      await actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      assert.ok(!widgets.has('map-inline') && !widgets.has('choose-location'))
+      await press('review-draft')
+      assert.ok(widgets.has('accept-draft'))
+      assert.equal(occurrences('Područje rada'),2)
+      const labels=[...texts].map(w=>w.children).filter(x=>['Krečenje','Obuka','Prevod','Novi Sad','Srbija'].includes(String(x)))
+      assert.deepEqual(labels,['Krečenje','Novi Sad','Obuka','Srbija','Prevod'])
     })
     await t.test('Android Back closes a visible review and passes through immediately after saving',async()=>{
       const draft:Draft={id:'review-back',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],

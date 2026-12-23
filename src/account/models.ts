@@ -22,6 +22,8 @@ export type WorkProfile = {
     modes: ('ON_SITE' | 'REMOTE')[]
     capacity: 'BUSINESS' | 'PRIVATE'
     handoff?: ServicePlan['handoff']
+    territoryIds?: string[]
+    areas?: string[]
   }[]
   territoryIds?: string[]
   territories?: WorkTerritory[]
@@ -31,7 +33,8 @@ export type WorkProfile = {
 export type PersonView = {
   person: Person
   completed: number
-  work: WorkProfile | null
+  // The public profile and the owner's preview use the same projection.
+  work: Pick<WorkProfile,'active'|'bio'> | null
   ratings: {
     id: string
     score: number

@@ -83,11 +83,12 @@ test('istek dok je prozor otvoren ili telefon u pozadini ne šalje zakašnjelu p
   const agreement=load('agreements/details.tsx').AgreementPage!
   const closing=()=>new Date(Date.now()+500).toISOString()
   const task={id:'demo',title:'Primer',version:1,state:'OPEN',free:1,people:1,workActive:true,
-    capacities:['PRIVATE'],priceMode:'MY_PRICE',slotPrices:[300],minimumPrices:[300],closesAt:closing()}
+    capacities:['PRIVATE'],capacityHint:'PRIVATE',priceMode:'MY_PRICE',slotPrices:[300],minimumPrices:[300],closesAt:closing()}
   data=task
   await fire(()=>root.render(h(job,{id:'demo'})))
   await press('apply')
   await fire(()=>control('apply-note').onChangeText!('Primer beleške'))
+  assert.equal(control('apply-send').disabled,false)
   const send=control('apply-send').onPress!
   await fire(()=>t.mock.timers.tick(500))
   assert.ok(!widgets.has('apply')&&!widgets.has('apply-send'))

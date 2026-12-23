@@ -26,6 +26,9 @@ export interface ServicePlan {
   label: string
   modes: Mode[]
   capacity?: Capacity
+  /** Named on-site coverage only when it differs between offers. */
+  areas?: string[]
+  territoryIds?: string[]
   handoff?: {
     required: boolean
     shippingCountries?: string[]
@@ -63,6 +66,8 @@ export interface InterviewFacts {
   /** Provisional localities in travel order. Nulls keep the unresolved positions.
    * Never a source of pin proofs, private lookup phrases or publication data. */
   partialRoute?: (string | null)[]
+  /** Anchor for the owner-only confirmed point card. Never carries a label. */
+  showPointsAt?: string
   /** Short-lived reference only. The street is never part of this marker. */
   pendingStreet?: { stop:number; start:number; size:number; length:number; expiresAt:number }
   /** Ordinal stops explicitly changed in this turn, including a move within a city. */
@@ -98,7 +103,7 @@ export interface InterviewInput {
   facts?: InterviewFacts
   /** A review action still uses one versioned, conversational turn. */
   focus?: InterviewFocus
-  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true }[]
+  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true; sharedLocation?: true }[]
   catalog?: Catalog
   businessEnabled?: boolean
   /** Verified images attached to the current private message only. */

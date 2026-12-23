@@ -26,7 +26,7 @@ begin
     and not has_function_privilege('authenticated','gateway.focused_interview_step(uuid,uuid,text,jsonb)','execute'),
     'no exposed path around history restrictions');
 
-  foreach scenario in array array['normal','expired','stale','manual','failed','different','focus','revoked','retry_expired'] loop
+  foreach scenario in array array['normal','expired','stale','manual','failed','different','focus','revoked','retry_expired','long_reply'] loop
     -- Do not increase the per-person throttle or touch existing activity.
     member_id:=pg_temp.person('Sanja');
     sid:=gen_random_uuid();
@@ -34,6 +34,9 @@ begin
     insert into auth.sessions(id,user_id,created_at) values(sid,member_id,now());
     draft:=gen_random_uuid();
     rid:=gen_random_uuid();
+    if scenario='long_reply' then
+      done:=done||jsonb_build_object('reply',repeat('Duža poruka. ',35)||'U kom gradu?');
+    end if;
     marker:=jsonb_build_object('stop',1,'start',0,'size',length(original),'length',length(original),
       'expiresAt',floor(extract(epoch from clock_timestamp())*1000)::bigint+
         case when scenario='expired' then -1 else 900000 end);

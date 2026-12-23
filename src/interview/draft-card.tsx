@@ -29,7 +29,7 @@ export function DraftCard({draft,enter,disabled,open}:{
       <T tone="card" accessibilityRole="header" numberOfLines={fontScale>1.25?undefined:2}>{summary.title}</T>
     </View>
     <View style={s.facts}>
-      {summary.facts.map(({art,text})=><View key={art} style={s.row}>
+      {summary.facts.map(({art,text},i)=><View key={art+i} style={s.row}>
         <Art name={art} size={23}/>
         <T tone={art==='money'?'action':'detail'} style={s.shrink} numberOfLines={fontScale>1.25?undefined:2}>{text}</T>
       </View>)}

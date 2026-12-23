@@ -7,6 +7,8 @@ import ts from 'typescript'
 import * as worker from '../../src/account/worker.ts'
 import * as logic from '../../src/account/logic.ts'
 import * as region from '../../src/region/index.ts'
+import * as territories from '../../src/places/territories.ts'
+import * as quantities from '../../src/i18n/quantities.ts'
 import { work as labels } from '../../src/i18n/strings/work.ts'
 
 const require=createRequire(import.meta.url)
@@ -50,6 +52,7 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     '@/ui/page':{Empty:()=> 'create',Rule:noop,Screen:(p:Control)=>React.createElement(React.Fragment,null,p.end,p.children),Sheet:noop},
     '@/ui/loading':{ListLoading:()=> 'pending',Reveal:box},
     './worker.ts':worker,'./service-capacity':{CapacityHelp:noop,CapacityBadge:noop},'./logic.ts':logic,'@/region':region,
+    '@/places/territories':territories,'@/i18n/quantities':quantities,
     './shared.tsx':{Group:box,Section:box,Portrait:noop,useContactChange:()=>({pending:false}),
       Retry:({reload}:{reload:()=>void})=>control({testID:'retry',onPress:reload,children:'retry'}),useVisit:noop},
   }
@@ -70,31 +73,56 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
   return {buttons,press,requests,routes,text}
 }
 
-test('sopstveni i javni profil prikazuju samo ugovorenu predaju uz odgovarajuću uslugu',()=>{
+test('samo radni profil prikazuje usluge i predaju, javni prikaz ostavlja opis i ocene',()=>{
   const localExchange={city:'Novi Sad',countryCode:'RS',note:'Skriveno'}
   const service={id:'a',label:'Servis bicikala',modes:['REMOTE'],capacity:'PRIVATE'}
   const active={...work,services:[
     {...service,handoff:{required:true,localExchange}},
     {...service,id:'b',label:'Popravka torbi',handoff:{required:true,shippingCountries:['RS']}},
   ]}
-  const personData={person:{...person,name:'Ana'},ratings:[],work:active}
+  const personData={person:{...person,name:'Ana',reviews:1,rating:5},work:active,
+    ratings:[{id:'rating',comment:'Sve po dogovoru.',score:5,asWorker:true}]}
+  const own=screen('work',{data:active},{data:[]})
+  assert.match(own.text,/Servis bicikala.*Lična predaja · Novi Sad.*Popravka torbi.*Slanje predmeta · Srbija/)
+  assert.doesNotMatch(own.text,/Skriveno/)
+  assert.equal(own.text.match(/Lična predaja|Slanje predmeta/g)?.length,2)
   for (const page of [
-    screen('work',{data:active},{data:[]}),
     screen('public',{data:personData},{data:[]}),
     screen('public',{data:personData},{data:[]},'sr-Latn',empty.id),
+    screen('public',{data:{...personData,work:{active:true,bio:active.bio,services:[],areas:[]}}},{data:[]},'sr-Latn',empty.id),
   ]) {
-    assert.match(page.text,/Servis bicikala.*Lična predaja · Novi Sad.*Popravka torbi.*Slanje predmeta · Srbija/)
-    assert.doesNotMatch(page.text,/Skriveno/)
-    assert.equal(page.text.match(/Lična predaja|Slanje predmeta/g)?.length,2)
+    assert.match(page.text,/Profil je sačuvan.*Sve po dogovoru/)
+    assert.ok(page.buttons.has('Sve ocene'))
+    assert.doesNotMatch(page.text,/Servis bicikala|Lična predaja|Slanje predmeta|Novi Sad|Srbija|Skriveno|Popravka torbi/)
     assert.deepEqual(page.requests,[])
   }
   const both={...work,services:[{...service,handoff:{required:true,localExchange,shippingCountries:['RS']}}]}
-  const cyr=screen('public',{data:{...personData,work:both}},{data:[]},'sr-Cyrl',empty.id)
+  const cyr=screen('work',{data:both},{data:[]},'sr-Cyrl')
   assert.match(cyr.text,/Лична предаја · Novi Sad.*Слање предмета · Србија/)
   const paused={...personData,work:{...active,active:false}}
   for (const primary of [{data:paused},{...failed,data:personData}]) {
     const screenText=screen('public',primary,{data:[]},'sr-Latn',empty.id).text
-    assert.doesNotMatch(screenText,/Servis bicikala|Predaja|Lična predaja|Slanje predmeta|Novi Sad|Srbija/)
+    assert.doesNotMatch(screenText,/Profil je sačuvan|Servis bicikala|Predaja|Lična predaja|Slanje predmeta|Novi Sad|Srbija/)
+  }
+})
+
+test('svaka usluga ima svoje područje, a objedinjeni indeks i mesta nikad ne izlaze na javni profil',()=>{
+  const country={territoryIds:['country:RS'],areas:['Srbija']}
+  const profile={...work,territories:[{id:'country:RS',name:'Srbija',kind:'COUNTRY'}],services:[
+    {id:'a',label:'Krečenje',modes:['ON_SITE'],capacity:'PRIVATE',territoryIds:['gn:3194360'],areas:['Novi Sad']},
+    {id:'b',label:'Prevoz',modes:['ON_SITE','REMOTE'],capacity:'BUSINESS',...country},
+  ]}
+  for(const language of ['sr-Latn','sr-Cyrl'] as const) {
+    const own=screen('work',{data:profile},{data:[]},language)
+    const [city,all]=language==='sr-Latn'?['Novi Sad','Srbija']:['Нови Сад','Србија']
+    assert.match(own.text,new RegExp('Krečenje.*'+city+'.*Prevoz.*'+all))
+    assert.equal(own.text.split(all).length,2,'the combined area is not shown as a shared rule')
+    assert.doesNotMatch(own.text,/country:RS|gn:|3194360/)
+    for(const viewer of [owner,empty.id]) {
+      const page=screen('public',{data:{person:{...person,name:'Ana'},ratings:[],work:profile}},{data:[]},language,viewer)
+      assert.doesNotMatch(page.text,/Krečenje|Prevoz|Novi Sad|Нови Сад|Srbija|Србија|BUSINESS|PRIVATE/)
+      assert.match(page.text,/Profil je sačuvan/)
+    }
   }
 })
 

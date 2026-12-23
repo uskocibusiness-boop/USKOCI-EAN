@@ -64,6 +64,26 @@ test('a radius needs a centre per area, named coverage and remote work skip the 
   assert.equal(draftSummary(named,'sr-Cyrl',key=>catalog[key]?.['sr-Cyrl'] ?? key).facts[0].text,'Нови Сад')
 })
 
+test('different on-site offers retain their own places even when the search index collapses to all Serbia',()=>{
+  const split:Draft={...work,facts:{territoryIds:['country:RS'],areas:['Srbija'],services:[
+    {...work.facts.services[0]!,territoryIds:['gn:3194360'],areas:['Novi Sad']},
+    {id:'two',label:'Obuka',modes:['REMOTE','ON_SITE'],capacity:'BUSINESS',territoryIds:['country:RS'],areas:['Srbija']},
+    {id:'three',label:'Prevod',modes:['REMOTE'],capacity:'PRIVATE'},
+  ]}}
+  assert.equal(reviewStep(split),'ready')
+  const rows=draftSummary(split,'sr-Latn',t).facts
+  assert.deepEqual(rows.map(r=>r.text),['Krečenje · Novi Sad','Obuka · Srbija · Na daljinu','Prevod · Na daljinu'])
+  assert.deepEqual(rows.map(r=>r.art),['map','map','remote'])
+  const cyr=draftSummary(split,'sr-Cyrl',key=>catalog[key]?.['sr-Cyrl'] ?? key)
+  assert.match(cyr.facts[0]!.text,/Нови Сад/)
+  assert.match(cyr.facts[1]!.text,/Србија/)
+  assert.doesNotMatch(JSON.stringify(cyr),/country:|gn:|3194360|Privatna/)
+  for (const incomplete of [{areas:[]},{territoryIds:undefined},{areas:[' ']},{areas:undefined,territoryIds:undefined}]) {
+    const services=split.facts.services.map((s,i)=>i===0?{...s,...incomplete}:s)
+    assert.equal(reviewStep({...split,facts:{...split.facts,services}}),undefined)
+  }
+})
+
 test('incomplete corrections and inconsistent saved work or price data cannot claim readiness',()=>{
   const fixed={kind:'FIXED_WINDOW' as const, startsAt:'2026-12-26T09:00:00Z', endsAt:'2026-12-26T11:00:00Z'}
   const visit:Draft={...task,facts:{...task.facts,schedule:fixed,priceBasis:'HOURLY',durationMinutes:120}}

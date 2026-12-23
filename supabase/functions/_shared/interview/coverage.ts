@@ -202,3 +202,43 @@ export function coverageIssues(input: Pick<InterviewInput,'market'>, facts: Inte
   }
   return validRadius(radiusKm) ? [] : ['radius']
 }
+
+/** The profile index is the union of the offers, never the default for
+ * a new service in a split profile. A shared edit resets all overrides. */
+export function syncOfferCoverage(input: InterviewInput, facts: InterviewFacts, sharedEdit:boolean) {
+  const site=facts.services.filter(s=>s.modes.includes('ON_SITE'))
+  const reset=()=>{for (const s of site) {delete s.territoryIds;delete s.areas}}
+  if (sharedEdit) {reset();return}
+  const hadSplit=input.facts?.services.some(s=>s.territoryIds)
+  if (!site.some(s=>s.territoryIds)) {
+    if (hadSplit) {
+      delete facts.territoryIds
+      delete facts.areas
+    }
+    return
+  }
+  if (facts.radiusKm || !isMarketCode(input.market)) invalid()
+  const combined:Territory[]=[]
+  let pending=false
+  for (const row of site) {
+    if (!row.territoryIds && !hadSplit && facts.territoryIds) {
+      row.territoryIds=facts.territoryIds
+      row.areas=facts.areas
+    }
+    if (!row.territoryIds) { pending=true; continue }
+    if (coverageIssues(input,{services:[],areas:row.areas,territoryIds:row.territoryIds}).length) invalid()
+    for (const id of row.territoryIds) combined.push(territoryById(id,input.market)!)
+  }
+  if (pending) {
+    // An ASK can retain the known services. No global claim until every
+    // on-site offer has an assigned scope. READY checks coverageIssues.
+    delete facts.areas
+    delete facts.territoryIds
+    return
+  }
+  const union=compact(combined)
+  facts.areas=union.map(t=>t.name)
+  facts.territoryIds=union.map(t=>t.id)
+  const first=new Set(site[0]!.territoryIds)
+  if (site.every(s=>s.territoryIds?.length===first.size && s.territoryIds.every(id=>first.has(id)))) reset()
+}

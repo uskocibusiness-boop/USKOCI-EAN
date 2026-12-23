@@ -61,11 +61,14 @@ begin
   perform pg_temp.refuse_territory(worker,region,'{"radiusKm":50}');
 
   version_now:=pg_temp.area_profile(worker,region);
-  view_result:=private.read_domain(owner_id,'work.profile',jsonb_build_object('userId',worker));
+  view_result:=private.read_domain(worker,'work.profile','{}');
   perform pg_temp.expect(view_result->'territoryIds'=region and view_result#>>'{territories,0,name}'='Vojvodina'
     and view_result->'areas'='[]' and view_result->>'radiusKm' is null
-    and not view_result?'excludedServiceIds' and not view_result::text like '%latitude%',
-    'only named areas in a public worker profile');
+    and not view_result::text like '%latitude%',
+    'the owner sees named work areas without radius pins');
+  view_result:=private.read_domain(owner_id,'work.profile',jsonb_build_object('userId',worker));
+  perform pg_temp.expect(view_result='{"active":true,"bio":null,"services":[],"areas":[]}'::jsonb,
+    'no public service, territory, exception or exact centre');
   perform pg_temp.expect((private.read_domain(worker,'work.person','{}')#>'{work,territoryIds}')=region,
     'the person page includes the same work territory');
   jid:=pg_temp.task(owner_id);

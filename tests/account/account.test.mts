@@ -24,7 +24,7 @@ test('display names follow the account boundary and preserve the selected script
   }
 })
 
-test('the public work preview cannot leak locations, hidden service filters or a paused profile', () => {
+test('the public preview exposes only an active biography, even with an owner or old profile response', () => {
   const area = { placeId: 'gn:1', name: 'Niš', lat: 44, exact: 'Skriveno' }
   const service = { id: 'x', modes: ['ON_SITE'], label: 'Rad', capacity: 'PRIVATE', internal: true } as
     WorkProfile['services'][number] & { internal: boolean }
@@ -33,16 +33,14 @@ test('the public work preview cannot leak locations, hidden service filters or a
     services: [service],
     areas: [area], excludedServiceIds: ['x'], privateFields: 'Skriveno',
   } satisfies WorkProfile & Record<string, unknown>
-  assert.deepEqual(visibleWork(worker), {
-    userId: id(1), active: true, version: 4, bio: 'Opis', radiusKm: 15,
-    services: [{ id: 'x', label: 'Rad', modes: ['ON_SITE'], capacity: 'PRIVATE' }],
-    areas: [{ placeId: 'gn:1', name: 'Niš' }],
-  })
+  assert.deepEqual(visibleWork(worker), {bio:'Opis'})
+  assert.deepEqual(visibleWork({active:true,bio:'Opis'}),{bio:'Opis'})
+  assert.equal(visibleWork({active:true,bio:'  '}),null)
   assert.equal(visibleWork({ ...worker, active: false }), null)
   assert.equal(visibleWork(null), null)
 })
 
-test('the work preview exposes only the specified city and shipping markets of a remote offer', () => {
+test('the owner sees handoff options, the public profile cannot disclose them', () => {
   const handoff = {
     required: true,
     localExchange: { countryCode: 'RS', city: ' Novi Sad ', street: 'Private', point: [1,2] },
@@ -56,8 +54,8 @@ test('the work preview exposes only the specified city and shipping markets of a
     userId: id(1), active: true, version: 1, bio: null, radiusKm: null, areas: [], services: [service],
   }
   const publicValue = { required: true, localExchange: { countryCode: 'RS', city: 'Novi Sad' }, shippingCountries: ['RS'] }
-  const visible = visibleWork(work)
-  assert.deepEqual(visible?.services[0]?.handoff, publicValue)
+  assert.equal(visibleWork(work), null)
+  assert.deepEqual(visibleWork({ ...work, bio:'Opis' }),{bio:'Opis'})
   assert.deepEqual(serviceHandoff(service), publicValue)
   assert.equal(visibleWork({ ...work, active: false }), null)
   assert.equal(serviceHandoff({ ...service, modes: ['ON_SITE'] }), undefined)

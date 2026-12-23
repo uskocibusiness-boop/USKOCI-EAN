@@ -6,11 +6,11 @@ import { useLocale } from '@/i18n'
 import { TaskMap, type MapPoint } from '@/map'
 import { Button, IconButton, LinkButton, Notice, T } from '@/ui/controls'
 import { color } from '@/ui/theme'
-import { confirmPin, manualSearchMode, matchReading, movedPin, pinTitle, searchPin, startingPin,
+import { confirmPin, manualSearchMode, movedPin, pinTitle, startingPin,
   type PinChoice, type PlaceSearchMode } from './geo'
 import { GeoCredit, errorText, usePinLabel } from './geo-lookup'
 import type { Confirmed, Draft } from './models'
-import { expiredProof, pastDeadline, suggestedCity } from './map-suggestions'
+import { expiredProof, pastDeadline, suggestedCity, suggestedPin } from './map-suggestions'
 
 type Props = {
   draft: Draft
@@ -35,12 +35,8 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     ? draft.facts.mapRequest?.suggestions?.[index] : undefined)
   const [choice,setChoice] = useState(() => {
     if (initial) return initial
-    if (suggestion && typeof suggestion === 'object') {
-      const reading = {...suggestion,label:suggestion.privateLabel || suggestion.city}
-      const found = matchReading(searchPin(reading),draft.market,reading)
-      if (found) return found
-    }
-    return startingPin(label,draft.market,false,previous)
+    return (suggestion ? suggestedPin(draft,index) : null)
+      ?? startingPin(label,draft.market,false,previous)
       ?? startingPin(suggestedCity(label),draft.market,false,previous)
   })
   const focused = useIsFocused()

@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import test from 'node:test'
+import React,{act,createElement as h} from 'react'
+import ts from 'typescript'
+import * as status from '../../src/account/capacity.ts'
+import * as capacity from '../../src/jobs/apply-capacity.ts'
+import * as deadline from '../../src/jobs/deadline.ts'
+import * as offer from '../../src/jobs/offer.ts'
+import type { Job } from '../../src/jobs/models.ts'
+
+const require=createRequire(import.meta.url)
+const {createRoot}=require('react-dom/client')
+const noop=()=>null
+type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;disabled?:boolean
+  selected?:boolean;value?:string;onPress?():void;onChangeText?(v:string):void}
+
+test('a capacity suggestion stays visible and editable, while only sending declares the actual choice',async()=>{
+  const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
+  doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
+  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
+  const mounted=new Set<Control>()
+  function widget(p:Control) {
+    React.useLayoutEffect(()=>{mounted.add(p);return ()=>{mounted.delete(p)}})
+    return typeof p.children==='string'?null:h(React.Fragment,null,p.children,p.footer)
+  }
+  const control=(id:string)=>[...mounted].find(w=>w.testID===id)
+  const texts=()=>[...mounted].flatMap(w=>typeof w.children==='string'?[w.children]:[]).join('\n')
+  const press=(id:string)=>act(async()=>{
+    const button=control(id)
+    assert.ok(button?.onPress,id)
+    assert.ok(!button.disabled,id)
+    await button.onPress()
+  })
+  const calls:[string,Record<string,unknown>][]=[]
+  const t=(s:string,vars?:{status:string})=>s.replace('{status}',vars?.status??'')
+  const mocks:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:widget,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},
+      useWindowDimensions:()=>({width:320,height:640,fontScale:1.65})},
+    'expo-router':{router:{replace:noop}},'@/ui/icons':new Proxy({},{get:()=>noop}),
+    '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Chip:widget,Notice:widget},
+    '@/ui/theme':{color:{}},'@/ui/page':{Sheet:widget},
+    '@/i18n':{useLocale:()=>({t,language:'sr-Latn'}),useT:()=>t},'@/i18n/quantities':{countText:noop},
+    '@/account/shared':{useVisit:()=>()=>()=>true},
+    '@/data/requests':{useCommand:()=>({pending:false,clear:noop,run:async(op:string,body:Record<string,unknown>)=>{
+      calls.push([op,body]);return {id:'synthetic'}
+    }})},
+    './capacity':status,'@/account/capacity':status,'./apply-capacity':capacity,'./deadline.ts':deadline,
+    './card':{Fact:widget,PriceLine:noop},'./offer':offer,'./problem':{issue:noop},
+  }
+  function load(file:string) {
+    const code=ts.transpileModule(readFileSync(new URL('../../src/'+file,import.meta.url),'utf8'),{
+      fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText
+    const out:Record<string,unknown>={}
+    new Function('exports','require',code)(out,(key:string)=>mocks[key]??{})
+    return out
+  }
+  mocks['@/account/service-capacity']=load('account/service-capacity.tsx')
+  mocks['./capacity-choice']=load('jobs/capacity-choice.tsx')
+  const {Apply}=load('jobs/apply.tsx') as typeof import('../../src/jobs/apply.tsx')
+  const job={id:'task',title:'Zadatak za probu',version:1,mine:false,state:'OPEN',workActive:true,people:1,free:1,
+    capacities:['PRIVATE','BUSINESS'],priceMode:'MY_PRICE',slotPrices:[12000],minimumPrices:[12000],
+    currency:'RSD',basis:'TOTAL',capacityHint:'BUSINESS',restricted:false} as Job
+  const show=(key:string,changes:Partial<Job>={})=>act(async()=>{
+    root.render(h(Apply,{key,job:{...job,...changes},visible:true,close:noop,reload:noop}))
+  })
+  try {
+    await show('known')
+    assert.doesNotMatch(texts(),/Kako nudite ovu uslugu/)
+    assert.match(texts(),/Vaša izjava · Trgovac/)
+    assert.match(texts(),/Pre nego što se potrošač obaveže/)
+    assert.match(texts(),/Slanjem potvrđujete da uslugu nudite kao trgovac/)
+    await press('provider-info')
+    assert.match(texts(),/Ime i poslovni kontakt trgovca/)
+    await press('provider-info')
+    assert.equal(calls.length,0)
+    await press('apply-send')
+    assert.equal(calls[0]?.[0],'applications.apply')
+    assert.equal(calls[0]?.[1].capacity,'BUSINESS')
+
+    await show('edit')
+    await act(async()=>{control('apply-note')!.onChangeText!('Primer')})
+    await press('apply-change-capacity')
+    assert.equal(control('apply-BUSINESS')?.selected,true)
+    await press('apply-PRIVATE')
+    assert.equal(control('apply-note')?.value,'Primer')
+    assert.match(texts(),/Vaša izjava · Privatno/)
+    assert.doesNotMatch(texts(),/Pre nego što se potrošač obaveže/)
+    assert.equal(calls.length,1)
+    await press('apply-send')
+    assert.equal(calls[1]?.[1].capacity,'PRIVATE')
+    assert.equal(job.capacityHint,'BUSINESS')
+
+    await show('unknown',{capacityHint:null})
+    assert.match(texts(),/Kako nudite ovu uslugu/)
+    assert.ok(control('apply-send')?.disabled)
+    await show('unknown',{capacityHint:'BUSINESS'})
+    assert.ok(control('apply-send')?.disabled,'a late refresh cannot declare a capacity')
+    await press('apply-BUSINESS')
+    assert.equal(control('apply-send')?.disabled,false)
+    await show('unknown',{capacities:['PRIVATE'],capacityHint:'PRIVATE'})
+    assert.ok(control('apply-send')?.disabled,'a changed market cannot silently switch an explicit selection')
+    await press('apply-PRIVATE')
+    assert.equal(control('apply-send')?.disabled,false)
+    assert.ok(!control('apply-change-capacity'))
+    await show('sole',{capacityHint:null,capacities:['PRIVATE']})
+    assert.ok(control('apply-send')?.disabled,'even a sole legal option requires a declaration in the absence of a hint')
+    await press('apply-PRIVATE')
+    assert.equal(control('apply-send')?.disabled,false)
+    await show('invalid',{capacityHint:'BUSINESS',capacities:['PRIVATE']})
+    await show('invalid')
+    assert.ok(control('apply-send')?.disabled,'an initially disallowed hint is not a valid choice after a refresh')
+    assert.equal(calls.length,2)
+  } finally {await act(async()=>{root.unmount()})}
+})

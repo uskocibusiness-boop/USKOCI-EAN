@@ -93,7 +93,7 @@ test('an authorized fuller name is checked as a whole, leaving the original noun
   assert.deepEqual(safe.queries,['Narodno pozorište, '+city])
   const town=trial('U Novom Sadu.',search(stop('Novom Sadu')),{description})
   assert.equal((await town.turn).facts.description,description)
-  assert.deepEqual(town.queries,['Novom Sadu, '+city])
+  assert.deepEqual(town.queries,[])
 })
 
 test('a rejected replacement is not permission to reuse an old query or to censor a private reply',async()=>{

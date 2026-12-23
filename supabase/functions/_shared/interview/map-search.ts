@@ -1,6 +1,6 @@
 import { privacyReason } from '../moderation/privacy.ts'
+import { conflictingCities } from '../places/geo.ts'
 import { copiesLookupName, mentionsPhrase, pendingStreet, protectRouteHints } from './map-request.ts'
-import { conflictingCities } from './map-route.ts'
 import { InvalidModelResponse } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
@@ -39,6 +39,24 @@ export function repeatsStop(sentence:string, names:ReadonlySet<string>) {
   return false
 }
 
+// DETAIL asks for a finer location. A rejected new SEARCH likewise cannot
+// be answered with an earlier proof. Only the sole, unconfirmed stop is
+// unambiguous without changedStops. Never interpret the user's wording here.
+function clarifySingleStop(input:InterviewInput,result:InterviewResult,map:unknown) {
+  const {facts}=result
+  if (!input.requestId || !isPlain(map) || facts.intent!=='REQUEST' || (input.confirmedPlaces??0)>0 ||
+      facts.locations?.length!==1 || facts.partialRoute || facts.mapRequest?.turnId===input.requestId) return
+  const rejected=map.action==='SEARCH' && Array.isArray(map.stops) && map.stops.length===1 &&
+    isPlain(map.stops[0]) && isPlain(map.stops[0].lookup)
+  if (map.action!=='DETAIL' && !rejected) return
+  if (result.status==='ASK' && !result.missing.includes('address'))
+    result.missing=[...result.missing.filter(k=>k!=='pin'),'address']
+  if (!isPlain(facts.mapRequest?.suggestions?.[0])) return
+  delete facts.mapRequest
+  facts.locationChange={turnId:input.requestId,stops:[1]}
+  if (facts.afterMap?.turnId!==input.requestId) delete facts.afterMap
+}
+
 /** The model supplies its own sentences for the actual outcomes of a lookup.
  * Never invent text on the server or pass provider labels back to the model.
  * Only this turn's validated private phrases can cause a search. */
@@ -52,6 +70,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   // Only newMapRequest can issue a pending marker or a query for this
   // turn. Inspect every authorized stop before sending even the first one.
   const {facts}=result
+  clarifySingleStop(input,result,map)
   const request=facts.mapRequest
   // Private fragments already authorized against the user's own text
   // remain private even if Gemini omits or changes the lookup on correction.

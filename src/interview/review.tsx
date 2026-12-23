@@ -8,7 +8,7 @@ import { countText } from '@/i18n/quantities'
 import { markets, marketName, isMarketCode } from '@/region'
 import { placeById, placeLabel } from '@/places'
 import { stopText } from '@/jobs/stops'
-import { territoryName } from '@/places/territories'
+import { namedAreas, separateAreas } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
 import { Button, IconButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Rule, Screen } from '@/ui/page'
@@ -60,6 +60,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const ai = useAiChoice()
   const a = d.facts
   const work = d.role === 'WORKER'
+  const split = work && separateAreas(a.services)
   const excluded = new Set(work ? a.excludedServiceIds : undefined)
   const exceptions = a.excludedServices?.filter(s => excluded.has(s.id)) ?? []
   const market = markets[d.market]
@@ -152,12 +153,18 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       <ReviewPhotos photos={photos} disabled={disabled}/>
       <Rule />
     </>}
-    {work && <T tone="section">{t('Usluge koje nudite')}</T>}
+    {work && <>
+      <T tone="section">{t('Usluge koje nudite')}</T>
+      <T tone="detail" muted>{t('Spisak usluga i područja rada vidite samo vi.')}</T>
+    </>}
     {a.services.map((service,i) => <View key={i} style={{gap:3}}>
       {work && <T tone="card">{service.label}</T>}
       {row('mode',service.modes.length===2 ? t('Na lokaciji i na daljinu') :
         service.modes.includes('ON_SITE') ? t('Na lokaciji') : t('Na daljinu'),
         service.modes.includes('ON_SITE')?'map':'remote')}
+      {split && service.modes.includes('ON_SITE') && <Detail label={t('Područje rada')} art="map">
+        {namedAreas(service,language).map((name,j)=><T key={j}>{name}</T>)}
+      </Detail>}
       {work && row('capacity',capacityLabel(service.capacity,t),'people')}
       {service.handoff?.required && row('handoff',[
         service.handoff.localExchange?.city,
@@ -171,9 +178,9 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         {exceptions.length === excluded.size ? exceptions.map(s => <T key={s.id}>{s.label}</T>) :
           <T>{excluded.size}</T>}
       </Detail>}
-      {!!a.bio && row('bio',a.bio)}
-      {!!a.territoryIds?.length && <Detail label={t('Područje rada')} art="map">
-        {a.territoryIds.map((id,i) => <T key={id}>{territoryName({id,name:a.areas?.[i] ?? ''},language)}</T>)}
+      {!!a.bio && <Detail label={t('Javni opis „O meni“')}>{a.bio}</Detail>}
+      {!split && !!a.territoryIds?.length && <Detail label={t('Područje rada')} art="map">
+        {namedAreas(a,language).map((name,i)=><T key={i}>{name}</T>)}
       </Detail>}
       {anchors.length > 0 && row('radius',t('Do {n} km',{ n:a.radiusKm || 0 }),'map')}
     </> : <>

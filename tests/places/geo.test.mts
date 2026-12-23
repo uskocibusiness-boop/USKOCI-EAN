@@ -284,6 +284,7 @@ test('a whole neighbourhood or city centres a search but never issues an address
   for (const source of [
     {...hit,address:area},
     {...hit,address:area,class:'place',type:'suburb'},
+    {...hit,address:area,class:'shop',display_name:'Нови Сад, Србија'},
     {...hit,address:area,addresstype:'city'},
     {...hit,class:'boundary',type:'administrative'},
     {...hit,type:'neighbourhood'},
@@ -300,6 +301,50 @@ test('a whole neighbourhood or city centres a search but never issues an address
   assert.ok('resolutionId' in selected)
   assert.equal(selected.latitude,reverse.latitude)
   assert.equal(selected.longitude,reverse.longitude)
+})
+
+test('private shop and building names stay out of public neighborhoods, full labels and unsafe metadata',async()=>{
+  for (const kind of ['shop','building']) {
+    const address={country_code:'rs',city:'Novi Sad',[kind]:'Galerija Proleće',suburb:'Галерија Пролеће'}
+    const ref=harness(async()=>Response.json([{...hit,class:kind,address}]))
+    const result=await ref.run({...search,text:'Galerija Proleće, Novi Sad',inline:true})
+    assert.ok('candidates' in result && result.verified)
+    assert.equal(result.verified.privateLabel,'Galerija Proleće')
+    assert.equal(result.verified.area,null)
+    assert.equal(ref.calls[1]?.[1].privateLabel,'Galerija Proleće')
+    assert.equal(ref.calls[1]?.[1].area,null)
+    assert.ok(!JSON.stringify(ref.calls).includes(hit.display_name))
+    assert.equal(ref.requests.length,1)
+    for (const name of ['<a>',token,'ime@example.org','+381 60 000 0000']) {
+      const rejected=harness(async()=>Response.json({...hit,class:kind,address:{...address,[kind]:name}}))
+      const moved=await rejected.run({...reverse,inline:true})
+      assert.ok('resolutionId' in moved)
+      assert.equal(moved.privateLabel,undefined)
+      assert.equal(moved.latitude,reverse.latitude)
+    }
+  }
+})
+
+test('an explicit unambiguous town in a manual landmark search rules out a different city, never a moved pin',async()=>{
+  const poi={...hit,class:'shop',type:'mall',display_name:'Primer galerije, Beograd, Srbija',
+    lat:44.81,lon:20.46,address:{country_code:'rs',city:'Beograd',shop:'Primer galerije'}}
+  for (const [text,rejected] of [
+    ['Primer galerije, Novi Sad',true],['Primer galerije, Нови Сад, Србија',true],
+    ['Primer galerije, 21000 Novi Sad',true],['Primer galerije, Beograd',false],
+    ['Primer galerije',false],['Primer galerije, Novi Beograd',false],
+    ['Primer galerije, Subotica',false],['Primer galerije, Zaseok',false],
+  ] as const){
+    const ref=harness(async()=>Response.json([poi]),account,{...receipt,placeId:'gn:792680'})
+    const found=await ref.run({...search,inline:true,text})
+    assert.ok('candidates' in found)
+    assert.equal(!!found.verified,!rejected,text)
+    assert.equal(ref.calls.length,rejected?1:2,text)
+  }
+  const manual=harness(async()=>Response.json(poi),account,{...receipt,placeId:'gn:792680'})
+  const chosen=await manual.run({...reverse,inline:true,latitude:44.82,longitude:20.47})
+  assert.ok('resolutionId' in chosen)
+  assert.equal(chosen.latitude,44.82)
+  assert.equal(chosen.longitude,20.47)
 })
 
 test('a named landmark stays a single automatically marked point, without a second provider lookup',async()=>{

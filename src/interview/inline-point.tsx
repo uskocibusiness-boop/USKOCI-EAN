@@ -7,7 +7,7 @@ import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import type { Confirmed, Draft } from './models'
 import { ConversationMap } from './conversation-map'
-import { deadlineAlarm, pastDeadline } from './map-suggestions'
+import { deadlineAlarm, pastDeadline, suggestedPin } from './map-suggestions'
 import type { PinChoice, PlaceSearchMode } from './geo'
 import { PointEditor } from './point-editor'
 import { automaticStop, choosePoint, pointName, pointProgress, samePin } from './point-flow'
@@ -18,6 +18,12 @@ type Props = {
   onSave: (points: Confirmed[]) => void; onPan:(busy:boolean)=>void
   onEditing?: (active:boolean)=>void
   onDiscardEdit?: () => void
+}
+
+// A withdrawn choice or an unrecognised anchor leaves the manual row intact.
+function canOpen(draft:Draft,index:number,assist:boolean) {
+  const hit=draft.facts.mapRequest?.suggestions?.[index]
+  return !hit || typeof hit!=='object' || (assist && !!suggestedPin(draft,index))
 }
 
 /** Keep the small map with the answer which introduced it. No device
@@ -59,11 +65,11 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     if (!active || locked || requested.current !== draft.version || index != null || !labels?.length ||
         draft.market !== 'RS' || draft.role !== 'NEED') return
     requested.current = undefined
-    if (first===undefined) return
+    if (first===undefined || !canOpen(draft,first,assist)) return
     Keyboard.dismiss()
     search(true)
     edit({ ...flow, index:first })
-  },[suggestMap,active,locked,draft,labels,points,index,flow,edit])
+  },[suggestMap,active,locked,draft,labels,points,index,flow,edit,assist])
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 
   const route = points.length > 1
@@ -94,7 +100,10 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     // A rejected write leaves the changed pin available to retry or cancel.
     if (draft.points.length===points.length) {
       edit(change.save ? {...change.next,index} : {...cancelReplacement(),index:undefined})
-    } else edit(change.next,true)
+    } else {
+      const next=change.next
+      edit(next.index!=null && !canOpen(draft,next.index,assist) ? {...next,index:undefined} : next,true)
+    }
     if (change.save) onSave(change.save)
   }
 
@@ -120,7 +129,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
         accessibilityHint={saved ? t('Proverite ili pomerite pin') : !point ? t('Odredite mesto na mapi') : undefined}>
         <Art name={route ? i === 0 ? 'startPin' : 'endPin' : saved ? 'selected' : 'map'} size={route ? 30 : 38} />
         <View style={s.text}>
-          <T tone="action" numberOfLines={2}>{title}</T>
+          <T tone="action" numberOfLines={street ? undefined : 2}>{title}</T>
           <T tone="small" ink={color.green} accessibilityLiveRegion="polite">{[place,street && name,action].filter(Boolean).join(' · ')}</T>
         </View>
         {saved ? <CheckCircleIcon size={22} color={color.green} weight="fill" /> :

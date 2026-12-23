@@ -1,9 +1,32 @@
 import { lineage, type Index } from './catalog.ts'
-import { checkedReference, priorSelection, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { checkedReference, cleanPlace, priorSelection, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { AreaGap, bindCoverage } from './coverage.ts'
+import { isMarketCode } from '../region/markets.ts'
 import { isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, ServicePlan } from './types.ts'
 
 const maximum = 100
+
+function setArea(input: InterviewInput, row:ServicePlan, places:unknown, clarifying:boolean) {
+  if (places==null) return
+  check(Array.isArray(places),'places')
+  if (!places.length) return
+  check(row.modes.includes('ON_SITE') && isMarketCode(input.market),'places')
+  const labels=places.map(cleanPlace)
+  const scope=bindCoverage(input.market,labels,undefined,clarifying)
+  // An entirely unresolved selection cannot be treated as an omitted
+  // scope: a new offer would silently inherit the whole profile area.
+  if (!scope.territoryIds) throw new AreaGap(input.market,labels[0]!,[])
+  Object.assign(row,scope)
+}
+
+function stripUnused(row:ServicePlan) {
+  if (!row.modes.includes('REMOTE')) delete row.handoff
+  if (!row.modes.includes('ON_SITE')) {
+    delete row.territoryIds
+    delete row.areas
+  }
+}
 
 // An unindexed repeat can fill missing details, but cannot change a prior
 // declaration or remove a mode. A different service never inherits them.
@@ -19,13 +42,18 @@ function append(rows: ServicePlan[], incoming: ServicePlan) {
   for (const row of prior) {
     if (row.modes.length && incoming.modes.length && !row.modes.some(m=>incoming.modes.includes(m))) continue
     if (!row.modes.length) row.modes = incoming.modes
+    if (incoming.territoryIds && row.modes.includes('ON_SITE')) {
+      check(!row.territoryIds || JSON.stringify(row.territoryIds)===JSON.stringify(incoming.territoryIds),'places')
+      row.areas=incoming.areas
+      row.territoryIds=incoming.territoryIds
+    }
     if (!row.capacity && incoming.capacity) row.capacity = incoming.capacity
     if (!row.handoff && incoming.handoff && row.modes.includes('REMOTE')) row.handoff = incoming.handoff
     unused = unused.filter(m=>!row.modes.includes(m))
   }
   if (unused.length) {
     const next = {...incoming,modes:unused}
-    if (!unused.includes('REMOTE')) delete next.handoff
+    stripUnused(next)
     rows.push(next)
   }
 }
@@ -43,7 +71,7 @@ function distinctOffers(rows: ServicePlan[]): ServicePlan[] {
       const offer = id + ':' + mode
       const handoff = mode === 'REMOTE' ? row.handoff : undefined
       const declaration = JSON.stringify([row.capacity,handoff?.required,handoff?.shippingCountries,
-        handoff?.localExchange?.countryCode,handoff?.localExchange?.city])
+        handoff?.localExchange?.countryCode,handoff?.localExchange?.city,mode==='ON_SITE'?row.territoryIds:undefined])
       const prior = declared.get(offer)
       if (prior !== undefined) {
         check(prior === declaration)
@@ -56,7 +84,7 @@ function distinctOffers(rows: ServicePlan[]): ServicePlan[] {
     if (modes.length === row.modes.length) result.push(row)
     else if (modes.length) {
       const next = {...row,modes}
-      if (!modes.includes('REMOTE')) delete next.handoff
+      stripUnused(next)
       result.push(next)
     }
   }
@@ -65,7 +93,8 @@ function distinctOffers(rows: ServicePlan[]): ServicePlan[] {
 
 /** All indices refer to the pre-turn order. Decode only the structured
  * changes selected by Gemini. An omitted row is never a deletion. */
-export function mergeWorkerServices(index: Index, input: InterviewInput, raw: unknown[], removed: unknown): ServicePlan[] {
+export function mergeWorkerServices(index: Index, input: InterviewInput, raw: unknown[], removed: unknown,
+  clarifying=false): ServicePlan[] {
   check(input.role==='WORKER' && Array.isArray(raw) && raw.length<=maximum)
   const original = input.facts?.services ?? []
   const rows = original.map(row=>storedService(index,row))
@@ -83,11 +112,14 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
   const additions: ServicePlan[] = []
   const newModes: ServicePlan[] = []
   const previousModes: ServicePlan[] = []
+  const sites = new Map<string,ServicePlan>()
   for (const item of raw) {
     check(isPlain(item))
-    const {replaceIndex,...fields} = item
+    const {replaceIndex,places,...fields} = item
     if (!('replaceIndex' in item)) {
-      additions.push(serviceFromModel(index,input,fields))
+      const addition=serviceFromModel(index,input,fields)
+      setArea(input,addition,places,clarifying)
+      additions.push(addition)
       continue
     }
     const i = take(replaceIndex)
@@ -102,7 +134,13 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
       if (identity(serviceFromModel(index,input,selector))===identity(old)) fields.modes = old.modes
     }
     const next = serviceFromModel(index,input,fields)
+    setArea(input,next,places,clarifying)
+    if (next.modes.includes('ON_SITE') && !next.territoryIds && old.territoryIds) {
+      next.areas=old.areas
+      next.territoryIds=old.territoryIds
+    }
     if (identity(old)===identity(next)) {
+      if (old.territoryIds && !next.modes.includes('ON_SITE')) sites.set(identity(old),old)
       // SQL compares the first offer's mode array when invalidating pins.
       // Keep its exact order for a set-preserving edit, never for a switch.
       if (old.modes.length===next.modes.length && old.modes.every(m=>next.modes.includes(m)))
@@ -113,7 +151,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
         const added = next.modes.filter(m=>!old.modes.includes(m))
         if (added.length) {
           const fresh = {...next,modes:added}
-          if (!added.includes('REMOTE')) delete fresh.handoff
+          stripUnused(fresh)
           newModes.push(fresh)
           previousModes.push(old)
           next.modes = next.modes.filter(m=>old.modes.includes(m))
@@ -121,7 +159,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
             rows[i] = fresh
             continue
           }
-          if (!next.modes.includes('REMOTE')) delete next.handoff
+          stripUnused(next)
           rows.push(fresh)
         }
       }
@@ -140,6 +178,17 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const sibling = merged.find(sameMode) ?? previousModes.find(sameMode)
     if (sibling?.capacity) fresh.capacity = sibling.capacity
     if (sibling?.handoff && !fresh.handoff && fresh.modes.includes('REMOTE')) fresh.handoff = sibling.handoff
+  }
+  // Two rows can exchange modes even when both specify capacity. Carry
+  // the matching on-site selection only, never one withdrawn by index.
+  for (const row of merged) if (row.territoryIds) sites.set(identity(row),row)
+  for (const row of merged) {
+    if (row.territoryIds || !row.modes.includes('ON_SITE')) continue
+    const sibling=sites.get(identity(row))
+    if (sibling) {
+      row.areas=sibling.areas
+      row.territoryIds=sibling.territoryIds
+    }
   }
   for (const addition of additions) append(merged,addition)
   const result = distinctOffers(merged)

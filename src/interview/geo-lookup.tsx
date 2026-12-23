@@ -5,6 +5,7 @@ import { mapLookups } from './map-suggestions'
 import { invoke } from '@/data/edge'
 import { explain } from '@/data/errors'
 import { useLocale, type Translator } from '@/i18n'
+import { searchKey } from '@/places/names'
 import type { MarketCode } from '@/region'
 import type { Settlement } from './pick-area'
 import { Button, Field, Notice, Row, T, Touch } from '@/ui/controls'
@@ -120,7 +121,15 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
           : t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'))
         return
       }
-      if (found.areaOnly) return onCandidate(areaView(only))
+      if (found.areaOnly) {
+        // A town-only result can centre a town search, not a failed
+        // landmark query. Keep the search open for an explicit correction.
+        const area=only.label.split(',').map(searchKey)
+        const asked=text.split(',').map(searchKey).filter(Boolean)
+        if (asked.length && asked[0]===area[0] && asked.every(part=>area.includes(part)))
+          return onCandidate(areaView(only))
+        return report(t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'))
+      }
       const point=searchPin(only)
       const verified=found.verified && matchReading(point,market,found.verified)
       if (verified) onCandidate(verified)

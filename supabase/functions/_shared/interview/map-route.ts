@@ -1,28 +1,9 @@
 import { anchorFor } from '../places/anchor.ts'
-import { territoryById, territoryChoices, territoryContains } from '../places/territories.ts'
+import { territoryChoices } from '../places/territories.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { cleanPlace, fields, requireValue as check } from './services.ts'
 import { key } from './text.ts'
 import type { InterviewFacts } from './types.ts'
-
-function cityArea(label:string) {
-  const anchor=anchorFor(label,'RS')
-  if (anchor?.kind!=='city') return
-  const [place,other]=territoryChoices(label,'RS')
-  if (!place || other || place.kind!=='PLACE' || place.id!==anchor.placeId) return
-  const parent=place.parentId ? territoryById(place.parentId,'RS') : null
-  return parent?.kind==='MUNICIPALITY' ? parent.id : place.id
-}
-
-// A verified provider hit can belong to a different city. Veto only a
-// definite contradiction, never infer the intended town from a distance,
-// a neighborhood, a village, an ambiguous name or a user's own moved pin.
-export function conflictingCities(expected:string|undefined, hit:{city:string;placeId:string}) {
-  if (!expected || expected===hit.city) return false
-  const before=cityArea(expected), found=cityArea(hit.city)
-  return !!before && !!found && before!==found && territoryContains(found,hit.placeId)
-    && !territoryContains(before,found) && !territoryContains(found,before)
-}
 
 function stopLabel(value:unknown) {
   if (typeof value==='string') return cleanPlace(value)

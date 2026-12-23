@@ -32,9 +32,12 @@ begin
     and exists(select from private.drafts where id=draft and stage='READY'),'no partial activation');
   reply:=private.write_domain(worker,'work.accept',accept_body||'{"confirmCapacity":true}');
   perform pg_temp.expect(reply->>'version'='1','mixed activation');
+  reply:=private.read_domain(worker,'work.profile','{}');
+  perform pg_temp.expect((reply->'services') @> (profile->'services'),
+    'the owner sees service-specific declarations');
   reply:=private.read_domain(author,'work.profile',jsonb_build_object('userId',worker));
-  perform pg_temp.expect((reply->'services') @> (profile->'services') and not (reply?'excludedServiceIds'),
-    'service-specific declarations, no private preferences');
+  perform pg_temp.expect(reply='{"active":true,"bio":null,"services":[],"areas":[]}'::jsonb,
+    'the public profile reveals neither declarations nor private preferences');
 
   job:=pg_temp.task(author);
   reply:=private.read_domain(worker,'tasks.get',jsonb_build_object('id',job));

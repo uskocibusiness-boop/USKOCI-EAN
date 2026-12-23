@@ -11,10 +11,12 @@ const job = {
   slotPrices:[33334,66668,100001],minimumPrices:[33333,66667,100001],
 } as Job
 
-test('the only available capacity is declared before submission and a second option requires a choice',()=>{
+test('a market option alone cannot declare how a person acts, even when it is the sole option',()=>{
   for (const sole of ['PRIVATE','BUSINESS'] as const) {
     const capacities=[sole]
-    const declared=applicationCapacity(capacities)
+    assert.equal(applicationCapacity(capacities),undefined)
+    assert.equal(applicationCapacity(capacities,null),undefined)
+    const declared=applicationCapacity(capacities,sole)
     assert.equal(declared,sole)
     assert.equal(applicationBody({...job,capacities},declared,1,'','','sr-Latn')?.capacity,declared)
   }

@@ -18,16 +18,36 @@ begin
     user_day_tokens=9000,day_tokens=1000000000 where singleton;
   perform set_config('request.jwt.claims','{"role":"service_role"}',true);
   insert into private.drafts(id,owner_id,kind,market,stage,version)
-    values(draft,actor,'WORKER','RS','ASK',3);
+    values(draft,actor,'WORKER','RS','ASK',15);
   insert into private.turns(owner_id,request_id,draft_id,version,state,question,answer,method,
       provider_reply,started_at,finished_at)
-    select actor,gen_random_uuid(),draft,n-1,'DONE','Tekst',repeat('a',420)||n,'GEMINI',true,
-      now()-(4-n)*interval '1 minute',now()-(4-n)*interval '1 minute' from generate_series(1,3) n;
-  msg:=jsonb_build_object('draftId',draft,'version',3,'role','WORKER','requestId',rid,'text','Prva od poslednje dve.');
+    select actor,gen_random_uuid(),draft,n-1,'DONE',
+      case when n=14 then repeat('ž',901)||' Važi i za vikend.' else 'Tekst '||n end,repeat('a',420)||n,'GEMINI',true,
+      now()-(16-n)*interval '1 minute',now()-(16-n)*interval '1 minute' from generate_series(1,15) n;
+  msg:=jsonb_build_object('draftId',draft,'version',15,'role','WORKER','requestId',rid,'text','Prva od poslednje dve.');
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
-  perform pg_temp.expect(length(receipt#>>'{history,0,1,text}')=420
-    and receipt#>>'{history,1,1,text}'=repeat('a',420)||'2'
-    and receipt#>>'{history,2,1,text}'=repeat('a',420)||'3','last two profile suggestions complete and bounded');
+  perform pg_temp.expect(jsonb_array_length(receipt->'history')=15
+    and receipt#>>'{history,0,1,text}'=repeat('a',420)||'1'
+    and receipt#>>'{history,13,0,text}'=repeat('ž',901)||' Važi i za vikend.'
+    and receipt#>>'{history,13,1,text}'=repeat('a',420)||'14'
+    and receipt#>>'{history,14,1,text}'=repeat('a',420)||'15','complete long exchanges beyond the old cutoff');
+  perform public.uskoci_interview_step(actor,sid,'fail',msg);
+
+  -- Revoked lookups must not consume the byte budget of an earlier safe message.
+  draft:=gen_random_uuid();
+  insert into private.drafts(id,owner_id,kind,market,stage,version)
+    values(draft,actor,'NEED','RS','ASK',8);
+  insert into private.turns(owner_id,request_id,draft_id,version,state,question,answer,method,
+      provider_reply,map_lookup,location_shared,started_at,finished_at)
+    select actor,gen_random_uuid(),draft,n-1,'DONE',
+      case when n=1 then 'Može i vikendom.' else repeat('ž',3100) end,'Pitanje '||n,'GEMINI',true,n>1,true,
+      now()-(9-n)*interval '1 minute',now()-(9-n)*interval '1 minute' from generate_series(1,8) n;
+  msg:=jsonb_build_object('draftId',draft,'version',8,'role','NEED','requestId',gen_random_uuid(),
+    'locationAllowed',false,'text','Kada mogu?');
+  receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
+  perform pg_temp.expect(receipt#>>'{history,0,0,text}'='Može i vikendom.'
+      and receipt#>>'{history,-1,0,text}'='' and position('žžž' in receipt::text)=0,
+    'withheld lookups leave room for earlier conditions without revealing the hidden text');
   perform public.uskoci_interview_step(actor,sid,'fail',msg);
 
   draft:=gen_random_uuid();
@@ -38,6 +58,12 @@ begin
   receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',answer));
   perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,version}'='1','partial route durable');
   msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'version',1,'text','Srednja stanica je Subotica.');
+  receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
+  perform pg_temp.expect(receipt#>>'{history,0,0,text}'='Probni trg 14, zatim neodređeno mesto, pa nazad.'
+    and receipt#>>'{history,0,0,sharedLocation}'='true' and receipt#>'{history,0,1,privateMap}' is null
+    and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}','consented route stays available');
+  perform public.uskoci_interview_step(actor,sid,'fail',msg);
+  msg:=msg||jsonb_build_object('locationAllowed',false,'requestId',gen_random_uuid());
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='' and receipt#>>'{history,0,1,privateMap}'='true'
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}' and receipt#>>'{facts,people}'='1',

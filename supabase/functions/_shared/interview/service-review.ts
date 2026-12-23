@@ -76,7 +76,7 @@ export function reviewServices(index: Index, draft: Review, payload: unknown): S
     }
     if (!plan) return
     rows[i]={...plan,...(!plan.id && {proposedAt:index.version}),...(old.capacity && {capacity:old.capacity}),
-      ...(old.handoff && {handoff:old.handoff})}
+      ...(old.handoff && {handoff:old.handoff}),...(old.territoryIds && {areas:old.areas,territoryIds:old.territoryIds})}
   }
   check(!todo.size)
   try {

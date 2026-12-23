@@ -1,6 +1,14 @@
 import type { Draft } from './models.ts'
 import type { MapPoint } from '../map/types.ts'
 import { namedAnchor, settlementFor } from './pick-area.ts'
+import { matchReading, searchPin } from './geo.ts'
+
+export function suggestedPin(draft:Draft,index:number) {
+  const hit=draft.facts.mapRequest?.suggestions?.[index]
+  if (!hit || typeof hit!=='object') return null
+  const reading={...hit,label:hit.privateLabel || hit.city}
+  return matchReading(searchPin(reading),draft.market,reading)
+}
 
 /** This is only a fallback viewport, never a confirmed address. */
 export function suggestedCity(label:string) {

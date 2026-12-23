@@ -32,7 +32,7 @@ begin
   update private.model_limits set enabled=true,model='gemini-fixture',max_turn_tokens=1000,
     day_tokens=1000000000000,user_day_tokens=1000 where singleton;
 
-  -- One older exchange falls outside the new 12-pair window. For a private
+  -- Keep every complete exchange within the transport budget. For a private
   -- lookup, only the server sees the previous answer and its suppression flag.
   insert into private.drafts(id,owner_id,kind,market,stage,version) values(draft,member_id,'NEED','RS','ASK',13);
   insert into private.turns(owner_id,request_id,draft_id,version,state,question,answer,method,
@@ -43,11 +43,11 @@ begin
   ids:=jsonb_build_object('draftId',draft,'requestId',rid);
   message:=ids||'{"role":"NEED","version":13,"text":"Nastavak"}';
   receipt:=public.uskoci_interview_step(member_id,sid,'begin',message);
-  perform pg_temp.expect(receipt->>'state'='ACQUIRED' and jsonb_array_length(receipt->'history')=12
-    and receipt#>>'{history,0,0,text}'='Ulaz 2' and receipt#>>'{history,11,0,text}'='Ulaz 13'
-    and receipt#>'{history,10}'='[{"role":"user","text":""},{"role":"assistant","text":"Odgovor 12","privateMap":true}]'::jsonb
-    and receipt#>'{history,11,1}'='{"role":"assistant","text":"Odgovor 13"}'::jsonb,
-    'chronological history, exactly the last 12, with a hidden map input and flag only on its reply');
+  perform pg_temp.expect(receipt->>'state'='ACQUIRED' and jsonb_array_length(receipt->'history')=13
+    and receipt#>>'{history,0,0,text}'='Ulaz 1' and receipt#>>'{history,12,0,text}'='Ulaz 13'
+    and receipt#>'{history,11}'='[{"role":"user","text":""},{"role":"assistant","text":"Odgovor 12","privateMap":true}]'::jsonb
+    and receipt#>'{history,12,1}'='{"role":"assistant","text":"Odgovor 13"}'::jsonb,
+    'chronological history, all 13, with a hidden map input and flag only on its reply');
   begin
     perform public.uskoci_interview_step(member_id,sid,'correct',ids||correction);
     raise exception 'Correction without first reservation';

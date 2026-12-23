@@ -96,17 +96,21 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
     const ceiling = reservationSize(text, candidate.generationConfig.maxOutputTokens, imageCount) - prefixCredit
     return {request:candidate,text,ceiling}
   }
-  let fitted = pack(request)
+  const fitted = pack(request)
   // Never put earlier images on a new message. Trim whole exchanges,
   // retaining the current input even if the prefix still needs counting.
   let start=0
   const turns=request.contents
-  while (fitted.ceiling>turnCeiling && start<turns.length-1) {
-    start++
-    if (start<turns.length-1 && turns[start]?.role==='model') start++
-    fitted=pack({...request,contents:turns.slice(start)})
+  // Each removed item also removes exactly one JSON comma. Avoid
+  // serializing the entire catalogue again for every old exchange.
+  let ceiling=fitted.ceiling
+  while (ceiling>turnCeiling && start<turns.length-1) {
+    do {
+      ceiling-=bytes.encode(JSON.stringify(turns[start])).length+1
+      start++
+    } while (start<turns.length-1 && turns[start]?.role==='model')
   }
-  return fitted
+  return start ? pack({...request,contents:turns.slice(start)}) : fitted
 }
 
 // Both measurements share the same two public slots. Do not cache a response,

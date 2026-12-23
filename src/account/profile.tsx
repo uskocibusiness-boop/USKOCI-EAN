@@ -20,7 +20,7 @@ import { accountId, visibleWork } from './logic.ts'
 import type { PersonView } from './models.ts'
 import { back, Group, Portrait, Retry, Section, useContactChange } from './shared.tsx'
 import { PersonDialog } from './person-dialog'
-import { useWorkDrafts, WorkDetails } from './work.tsx'
+import { Bio, useWorkDrafts } from './work.tsx'
 import { editableDraft } from './worker.ts'
 
 function photo() { router.push('/profil/fotografija') }
@@ -147,7 +147,7 @@ function PublicProfile({ target }: { target: string }) {
           </View>
           <Stats data={data} />
         </Group>
-        {work && <WorkDetails work={work} />}
+        {work && <Bio text={work.bio} />}
         <Section title={t('Komentari')}>
           {comments.length ? comments.map(review => <View key={review.id} style={s.comment}>
             <View style={s.rating}>
