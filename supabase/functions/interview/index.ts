@@ -7,7 +7,7 @@ import { GeoFault } from '../_shared/places/geo-provider.ts'
 import { generationWindow, hostedProject, ModelTimeout, modelTransport } from '../_shared/interview/transport.ts'
 import { loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
-import { streamTurn } from '../_shared/interview/reply-stream.ts'
+import { streamTurn, type QuestionPreview } from '../_shared/interview/reply-stream.ts'
 import { refreshServices } from '../_shared/interview/refresh-services.ts'
 
 const cache = new InterviewCatalog()
@@ -70,10 +70,15 @@ Deno.serve(async req => {
       ...(mapEnabled ? { locationAllowed:true } : {}),
       ...(chatMediaIds.length ? {chatMediaIds} : {}), ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
-    const process=async (preview?:(raw:string)=>void) => {
+    const process=async (preview?:QuestionPreview) => {
       let modelStart=0, modelEnd=0
       let firstSearch: number | undefined, afterSearch: number | undefined
       let firstEnd=0, correctionStart=0
+      let firstWordMs:number | undefined
+      const notify=preview && ((raw:string)=>{
+        preview(raw)
+        if (firstWordMs===undefined && preview.started()) firstWordMs=Math.round(performance.now()-received)
+      })
       let result
       let replyUsage: Usage | undefined
       let corrected: Correction | undefined
@@ -117,7 +122,7 @@ Deno.serve(async req => {
               corrected=feedback
               return true
             },fetch,feedback?.section==='mapQuestion'?[]:images,
-            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:preview)
+            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify)
         }
         let searchSignal: AbortSignal | undefined
         result = await runInterview({
@@ -148,7 +153,7 @@ Deno.serve(async req => {
             return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
               ? 'missing' : 'unavailable'
           }
-        } : undefined,generate)
+        } : undefined,generate,preview?.delivered)
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.
         const code = error instanceof ModelTimeout ? 'MODEL_TIMEOUT' :
@@ -195,7 +200,7 @@ Deno.serve(async req => {
         const mapMs=mapEnd-(firstSearch??mapEnd)
         const generateMs=afterSearch===undefined ? modelEnd-modelStart : (firstEnd-modelStart)+(modelEnd-afterSearch)
         const decodeMs=commit-modelStart-generateMs-mapMs
-        console.info(JSON.stringify({event:'interview_slow',
+        console.info(JSON.stringify({event:'interview_slow',firstWordMs,
           setupMs:Math.round(modelStart-received),generateMs:Math.round(generateMs),
           decodeMs:Math.round(decodeMs),mapMs:Math.round(mapMs),
           writeMs:Math.round(done-commit)}))

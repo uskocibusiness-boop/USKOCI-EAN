@@ -21,6 +21,10 @@ export async function readGeminiStream(response: Response, signal: AbortSignal, 
   let usageMetadata:unknown, promptFeedback:Record<string,unknown>|undefined
   let ratings:unknown[]|undefined
   let blocked=false, preview=true
+  const emit=()=>{
+    // A failed preview cannot cancel or repeat an already paid generation.
+    if (preview) try { onText(text) } catch { preview=false }
+  }
   const frame=(data:string) => {
     signal.throwIfAborted()
     const value:unknown=JSON.parse(data)
@@ -78,10 +82,9 @@ export async function readGeminiStream(response: Response, signal: AbortSignal, 
     // An escaped surrogate pair can straddle two independently parsed events.
     if (finishReason==='MAX_TOKENS' || text.length===before || /[\uD800-\uDBFF]$/.test(text)) return
     if (/[\uD800-\uDFFF]/u.test(text)) invalid()
-    if (preview) {
-      // A failed preview cannot cancel or repeat an already paid generation.
-      try { onText(text) } catch { preview=false }
-    }
+    // Stream genuine fragments immediately. If the provider buffered the
+    // entire object, don't flash it before a separate terminal safety event.
+    if (!text.trimEnd().endsWith('}')) emit()
   }
 
   const reader=response.body.getReader()
@@ -127,6 +130,7 @@ export async function readGeminiStream(response: Response, signal: AbortSignal, 
     if (!finishReason && !promptFeedback?.blockReason) invalid()
     if (finishReason==='STOP' && /[\uD800-\uDFFF]/u.test(text)) invalid()
     const visible=!blocked && text && (finishReason==='STOP' || finishReason==='MAX_TOKENS')
+    if (visible && finishReason==='STOP' && text.trimEnd().endsWith('}')) emit()
     return {
       ...(modelVersion!==undefined && {modelVersion}),
       ...(usageMetadata!==undefined && {usageMetadata}),

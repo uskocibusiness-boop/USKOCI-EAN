@@ -3,35 +3,59 @@ import { rememberQueries, repeatsStop } from './map-search.ts'
 import { clean } from './text.ts'
 import type { InterviewFacts, Role } from './types.ts'
 
-// An ordinary question precedes the draft fields on the wire. Never forward
-// JSON fragments, unfinished strings, alternative map outcomes or a decision
-// to publish. Unrecognized orders simply take the normal receipt-only path.
-const question=/^\s*\{\s*"intent"\s*:\s*"(TALK|FIND|REQUEST|OFFER|UNCLEAR)"\s*,\s*"status"\s*:\s*"ASK"\s*,\s*("map"\s*:\s*null\s*,\s*)?"reply"\s*:\s*("(?:[^"\\]|\\.)*")\s*[,}]/
+// Read only the model's public-facing reply in the expected envelope.
+// Strings elsewhere (including alternative map outcomes) never stream.
+// Unexpected orders remain on the receipt-only path.
+const question=/^\s*\{\s*"intent"\s*:\s*"(TALK|FIND|REQUEST|OFFER|UNCLEAR)"\s*,\s*"status"\s*:\s*"ASK"\s*,\s*("map"\s*:\s*null\s*,\s*)?"reply"\s*:\s*"/
 type Context={role:Role;facts?:InterviewFacts}
+
 export function questionPreview({role,facts}:Context, show:(text:string)=>void) {
-  let closed=false
-  return (raw:string)=>{
-    if (closed || raw.length>32768) return
+  const names=new Set<string>()
+  rememberQueries(facts,names,true)
+  let closed=false, shown='', count=0
+  const accept=(raw:string)=>{
+    if (closed || facts?.pendingStreet || raw.length>32768) return
     const match=question.exec(raw)
     if (!match) return
-    closed=true
-    // A greeting or detour cannot launch a job search. For a task request,
-    // wait for an explicit no-map decision or the validated final receipt.
-    const [,intent,noMap,quoted]=match
-    if (facts?.pendingStreet || (role==='NEED' ? intent==='REQUEST' && !noMap : !!noMap)) return
-    let reply:string
-    try { reply=JSON.parse(quoted!) } catch { return }
-    if (!clean(reply.replace(/\r?\n/g,' '),4000) || privacyReason(reply,'assistant')) return
-    const names=new Set<string>()
-    rememberQueries(facts,names,true)
-    if (repeatsStop(reply,names)) return
-    show(reply)
+    const [,intent,noMap]=match
+    if (role==='NEED' ? intent==='REQUEST' && !noMap : !!noMap) return
+    const start=match[0].length
+    let end=start
+    while (end<raw.length && raw[end]!=='"') {
+      if (raw[end]==='\\') end++
+      end++
+    }
+    const complete=end<raw.length
+    if (complete) {
+      if (!/^\s*[,}]/.test(raw.slice(end+1))) return
+      closed=true
+    } else if (names.size || count>=64 || end>raw.length) return
+    // JSON.parse rejects incomplete escapes. A later chunk can finish them.
+    let text:string
+    try { text=JSON.parse('"'+raw.slice(start,end)+'"') } catch { return }
+    if (!complete) {
+      // Hold the current word and potential contact/address fragments.
+      // For a complete question the regular privacy check has all context.
+      let cut=text.length
+      while (cut>shown.length && !/\s/u.test(text[cut-1]!)) cut--
+      if (cut<=shown.length) return
+      text=text.slice(0,cut).trimEnd()
+      if (/[\d@:/\\#{}[\]\uD800-\uDFFF]/u.test(text)) return
+    }
+    if (!text.startsWith(shown) || text.length===shown.length || !clean(text.replace(/\r?\n/g,' '),4000) ||
+        privacyReason(text,'assistant') || repeatsStop(text,names)) return
+    show(text)
+    shown=text
+    count++
   }
+  return Object.assign(accept,{delivered:()=>closed ? shown : '',started:()=>!!shown})
 }
+
+export type QuestionPreview=ReturnType<typeof questionPreview>
 
 // One authenticated POST, one reservation, one durable outcome. A disconnected
 // reader stops output only. Finishing the same turn is important for recovery.
-export function streamTurn(context:Context, process:(preview:(text:string)=>void)=>Promise<Response>,
+export function streamTurn(context:Context, process:(preview:QuestionPreview)=>Promise<Response>,
   failure:(error:unknown)=>Response) {
   let connected=true
   const body=new ReadableStream<Uint8Array>({

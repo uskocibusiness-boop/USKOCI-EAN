@@ -125,6 +125,7 @@ function correctionFor(error:unknown):Correction|undefined {
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
   account?: (usage: Usage)=>void, search?: SearchMap,
   correct?: (feedback: Correction, usage: Usage) => GeminiTransport|undefined,
+  delivered?: () => string,
 ): Promise<InterviewResult> {
   if (!transport) throw Error('MODEL_UNAVAILABLE')
   const count = input.chatImageCount ?? 0
@@ -145,8 +146,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const protectedStops=new Set<string>()
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
-  const decide = async (send:GeminiTransport,feedback?:Correction) => {
-    const {request}=modelRequest(context,feedback)
+  const decide = async (send:GeminiTransport,feedback?:Correction,deliveredQuestion?:string) => {
+    const {request}=modelRequest(context,feedback,deliveredQuestion)
     const raw=await send(request)
     const usage=metering(raw)
     account?.(usage)
@@ -229,8 +230,22 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     if (!feedback) throw error
     const retry=correct(feedback,first.usage)
     if (!retry) throw error
-    // Start from the same approved input. The rejected patch is never
-    // applied or shown, and the correction goes through the same checks.
-    return accept(await decide(retry,feedback))
+    // Reuse only an entire, already visible question from this very response.
+    // No untrusted proposal, partial text or client-supplied reply is replayed.
+    const sent=delivered?.()
+    const previous=first.decision
+    const asked=input.previewQuestion && sent && feedback.issue!=='PRIVATE_REPLY' && feedback.issue!=='INVALID_REPLY' &&
+      previous?.status==='ASK' && previous.reply===sent &&
+      previous.map==null && !previous.lookup && !unsafeReply(sent,protectedStops,new Set()) ? sent : undefined
+    const repaired=await decide(retry,feedback,asked)
+    const next=repaired.decision
+    if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {
+      // Both paragraphs, if present, are verbatim model output. The ordinary
+      // decoder still checks the entire text and the full proposed change.
+      if (next.reply===undefined) next.reply=asked
+      else if (typeof next.reply==='string' && next.reply.trim() && !next.reply.startsWith(asked))
+        next.reply=asked+'\n\n'+next.reply
+    }
+    return accept(repaired)
   }
 }

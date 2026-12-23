@@ -13,7 +13,7 @@ const common = [
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'Odgovorite pa pitajte prirodno o jednoj temi. Povežite bliska pitanja bez nabrajanja. Ponudite pregled prvi put kad je spreman. Objava i upis čekaju potvrdu.',
   'Kod nesporazuma uvažite poslednju ispravku i razjasnite samo ono što i dalje menja ishod. Ne predstavljajte pretpostavke ni nepoznate podatke o aplikaciji kao činjenice.',
-  'known je stvarno stanje nacrta. Tumačite ga uz razgovor i poslednju poruku. Raniji predlog nije potvrda. Uvek vratite intent, status i reply. Za pozdrav ili usputno pitanje to je dovoljno.',
+  'known je stvarno stanje nacrta. Tumačite ga uz razgovor i poslednju poruku. Raniji predlog nije potvrda. Vratite intent, status i reply. Ako je Vaše pitanje već prikazano, sledite uputstvo uz deliveredQuestion. Za pozdrav ili usputno pitanje to je dovoljno.',
   'Dodajte samo nove i izmenjene podatke, sve zajedno i uz ASK. Izostanak i null čuvaju staro. clear za uklanjanje. Cele vratite samo izmenjene tekstove. focus cilja izmenu. missing za nepoznato. READY tek kad je sve obavezno poznato.',
   'Privatan reply odvojite od javnih polja. Ne tražite ili ponavljajte kontakt, tajne i koordinate. Redakcija ne znači zahtev za objavu.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
@@ -89,10 +89,10 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
-  offerCount: number; areaOptions?: string[]; hiddenContact: boolean
+  offerCount: number; areaOptions?: string[]; hiddenContact: boolean; continuingReply: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact,continuingReply}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -223,7 +223,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH u reply samo dopunsko pitanje ako mesto ostane nejasno. Potvrda tek u ifOnMap.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
-  const required=['intent','status','reply']
+  const required=continuingReply ? ['intent','status'] : ['intent','status','reply']
+  if (continuingReply) fields.reply.description+=' Za istu temu i ASK izostavite ako već prikazano pitanje važi. Ako je potrebna dopuna, samo nova rečenica. Za promenu teme, mapu ili bezbednosnu odluku vratite ceo odgovarajući tekst.'
   if (!('map' in fields)) {
     // Keep suggestions conversational. A write carries the full text and
     // the reason Gemini is editing it, independently of service changes.
@@ -325,7 +326,7 @@ export function mapQuestionRequest(language:string, steps:readonly unknown[]):Ge
   }
 }
 
-export function modelRequest(input: InterviewInput, correction?:Correction) {
+export function modelRequest(input: InterviewInput, correction?:Correction, deliveredQuestion?:string) {
   if (!input.catalog) throw Error('CATALOG_UNAVAILABLE')
   const index = indexCatalog(input.catalog)
   const prior = input.facts ?? {services:[]}
@@ -409,7 +410,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     // the entire sentence. It is context, never a synthesized user quote.
     ...(hiddenContact && {currentTopic:current.removed.includes('CONTACT')
       ? 'Kontakt izostavljen.' : 'Tačna adresa izostavljena.'}),
-    ...(correction && {correction:feedback}),
+    ...(correction && {correction:feedback,...(deliveredQuestion && {deliveredQuestion})}),
   }
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
   const request: GeminiRequest = {
@@ -417,14 +418,16 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(hiddenContact ? [{
       text:'Ako je text prazan ili žele javan kontakt, objasnite da se podaci ne objavljuju i kako rade Poruke prema messagesBeforeSelection. Inače odgovorite na stvarno pitanje i sačuvajte sve ostale uslove.',
-    }] : []),...(correction ? [{
-      text:repairInstructions(correction,input.role),
+    }] : []),...(correction ? [{text:repairInstructions(correction,input.role)}] : []),
+    ...(correction && deliveredQuestion ? [{
+      text:'Osoba već čita Vaše pitanje u deliveredQuestion. Za ovu ispravku istog ASK ispravite podatke bez ponavljanja odgovora. Izostavite reply, osim ako je potrebno nešto dodatno razjasniti. Tada u reply napišite samo dopunu.',
     }] : [])]},
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:{
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
         locationAllowed,confirmed,hiddenContact,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
+        continuingReply:!!correction && !!deliveredQuestion,
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },

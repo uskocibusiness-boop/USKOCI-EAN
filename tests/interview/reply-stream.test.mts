@@ -20,10 +20,12 @@ for (const role of ['NEED','WORKER'] as const) test('one complete safe preview b
   const show=questionPreview({role},value=>seen.push(value))
   for(let i=1;i<=raw.length;i++) {
     show(raw.slice(0,i))
-    if (i===JSON.stringify(prefix).length-1) assert.deepEqual(seen,[])
-    if (i===JSON.stringify(prefix).length) assert.deepEqual(seen,[question])
+    if (i===JSON.stringify(prefix).length-1) assert.notEqual(seen.at(-1),question)
+    if (i===JSON.stringify(prefix).length) assert.equal(seen.at(-1),question)
   }
-  assert.deepEqual(seen,[question])
+  assert.equal(seen[0],'Da')
+  assert.equal(seen.at(-1),question)
+  assert.ok(seen.length>2 && seen.every((p,i)=>question.startsWith(p) && (!i || p.length>seen[i-1]!.length)))
   let done!:()=>void
   const wait=new Promise<void>(resolve=>{done=resolve})
   const response=streamTurn({role},async emit=>{
@@ -46,7 +48,7 @@ test('no technical fields, partial contact, map alternatives or premature card i
     {...start,status:'READY'}, {...start,status:'BLOCK'}, {...start,status:'REVIEW'},
     {...start,map:{action:'SEARCH',ifSeveral:question}}, {missing:[start]}, {data:JSON.stringify(start)},
     {intent:'REQUEST',status:'ASK',reply:question},
-    {...start,reply:'Kontakt je 064 111 2222.'}, {...start,reply:'test@example.com'},
+    {...start,reply:'064 111 2222.'}, {...start,reply:'test@example.com'},
     {...start,reply:'   '}, {...start,reply:'a'.repeat(4001)},
   ]
   for(const value of raw){
@@ -58,7 +60,8 @@ test('no technical fields, partial contact, map alternatives or premature card i
   const show=questionPreview({role:'NEED',facts:{services:[],locations:['Novi Sad'],
     mapRequest:{turnId:'before',queries:['Trg slobode 11, Novi Sad']}}},
     ()=>assert.fail('private map'))
-  show(JSON.stringify({...start,reply:'Da li je Trg slobode 11 blizu?' }))
+  const previous=JSON.stringify({...start,reply:'Da li je Trg slobode 11 blizu?' })
+  for(let i=1;i<=previous.length;i++) show(previous.slice(0,i))
 })
 
 test('reader cancellation cannot prevent the single final receipt',async()=>{
@@ -92,4 +95,36 @@ test('a reference to a field cannot replace a real title on a budget change',asy
   assert.equal(result.facts.title,before)
   assert.equal(result.facts.price?.minor,240000)
   assert.equal(data.facts.title,before)
+})
+
+test('word boundaries are real input, not a typewriter over a completed JSON answer',()=>{
+  const api='{"intent":"REQUEST","status":"ASK","map":null,"reply":"'
+  const seen:string[]=[]
+  const show=questionPreview({role:'NEED'},s=>seen.push(s))
+  show(api+'Који')
+  assert.deepEqual(seen,[])
+  show(api+'Који д')
+  assert.deepEqual(seen,['Који'])
+  show(api+'Који дан Вам ')
+  assert.deepEqual(seen,['Који','Који дан Вам'])
+  show(api+'Који дан Вам одговара?", "title":')
+  assert.equal(seen.at(-1),'Који дан Вам одговара?')
+  show(api+'Који дан Вам одговара?", "title":"privatno"}')
+  assert.equal(seen.length,3)
+})
+
+test('escaped quotes, emoji and control boundaries never reveal fields, digits or split escapes',()=>{
+  for(const sentence of ['Uz "isti termin" ide i prevoz? 🪑','Da li je i petak u redu?\nAko jeste, kada?']){
+    const seen:string[]=[]
+    const show=questionPreview({role:'NEED'},s=>seen.push(s))
+    const raw=JSON.stringify({...start,reply:sentence,title:'interno'}).replace('🪑','\\ud83e\\ude91')
+    for(let n=1;n<=raw.length;n++) show(raw.slice(0,n))
+    assert.equal(seen.at(-1),sentence)
+    assert.ok(seen.every(p=>sentence.startsWith(p) && !/[\ud800-\udfff]/u.test(p)))
+  }
+  for(const contact of ['Kontakt je 064 111 2222.', 'Pišite na test@example.com.', 'Stan 42, šifra 7777.']) {
+    const raw=JSON.stringify({...start,reply:contact})
+    const show=questionPreview({role:'NEED'},s=>assert.doesNotMatch(s,/[0-9@]|example|7777/))
+    for(let n=1;n<=raw.length;n++)show(raw.slice(0,n))
+  }
 })

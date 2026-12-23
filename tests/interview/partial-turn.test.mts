@@ -38,7 +38,9 @@ for(const role of ['NEED','WORKER'] as const) for(const previewQuestion of [fals
     const show=questionPreview({role},reply=>seen.push(reply))
     const raw=JSON.stringify(message)
     for(let i=1;i<=raw.length;i++) show(raw.slice(0,i))
-    assert.deepEqual(seen,[message.reply])
+    assert.equal(seen[0],'Zdravo!')
+    assert.equal(seen.at(-1),message.reply)
+    assert.ok(seen.every(s=>message.reply.startsWith(s)))
   })
 }
 

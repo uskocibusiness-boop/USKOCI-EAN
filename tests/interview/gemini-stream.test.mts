@@ -97,6 +97,8 @@ test('a prompt block, safety rating or provider stop is never previewed or clear
   for(const data of [
     event({promptFeedback:{blockReason:'SAFETY'},usageMetadata:usage}),
     event(blocked)+event(final),
+    event(frame(JSON.stringify({intent:'TALK',status:'ASK',reply:'hidden'})))+
+      event({...frame('','SAFETY'),usageMetadata:usage}),
     ...['SAFETY','BLOCKLIST','PROHIBITED_CONTENT','SPII'].map(reason=>event({...frame('hidden',reason),usageMetadata:usage})),
   ]){
     const seen:string[]=[]

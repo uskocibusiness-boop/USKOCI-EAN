@@ -27,9 +27,9 @@ const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {live?:boolean;correct?:boolean|'mapQuestion';phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {live?:boolean;supplement?:string;correct?:boolean|'mapQuestion';phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
 
-async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+async function run({live=false,supplement,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
   let now=0,stopped=false
   const clock=new AbortController(), retry=new AbortController()
@@ -45,16 +45,24 @@ async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,
   const fetch=async (url:URL|string,init:RequestInit)=>{
     if (String(url).endsWith(':streamGenerateContent?alt=sse')) {
       assert.ok(live)
+      if(phases) now=1540
       const schema=JSON.parse(String(init.body)).generationConfig.responseJsonSchema
       assert.deepEqual(Object.keys(schema.properties).slice(0,4),['intent','status','map','reply'])
       steps.push('model')
       const result=envelope({intent:'REQUEST',status:'ASK',map:null,reply:decision.reply,
-        missing:['details'],duration:null,payment:null,time:null,description:null})
+        ...(correct && {title:':field_token'}),missing:['details']},fail?'SAFETY':'STOP')
       return new Response('data: '+JSON.stringify(result)+'\n\n',{headers:{'Content-Type':'text/event-stream'}})
     }
     if (String(url).endsWith(':generateContent')) {
       if(phases) now=correct===true && !steps.includes('model') ? 2050 : 4400
       steps.push('model')
+      if (live && correct===true) {
+        const wire=JSON.parse(String(init.body))
+        assert.equal(JSON.parse(wire.contents.at(-1).parts[0].text).deliveredQuestion,decision.reply)
+        assert.doesNotMatch(init.body as string,/:field_token/)
+        assert.ok(!wire.generationConfig.responseJsonSchema.required.includes('reply'))
+        return Response.json(envelope({intent:'REQUEST',status:'ASK',title:'Krečenje sobe',...(supplement && {reply:supplement}),missing:['details']}))
+      }
       if(correct==='mapQuestion') {
         if(steps.includes('correct')) {
           if(phases) now=6500
@@ -225,4 +233,33 @@ test('streamed and classic callers use the same reservation, receipt and persist
   assert.deepEqual(out.body,[{type:'preview',text:decision.reply},{type:'result',value:receipt}])
   const uncertain=await run({live:true,failures:['disconnect','disconnect']})
   assert.deepEqual(uncertain.body.at(-1),{type:'error',status:503,value:{error:'INTERVIEW_INTERRUPTED'}})
+})
+
+test('a repair of a structured field keeps the streamed question and commits the corrected data once',async()=>{
+  const out=await run({live:true,correct:true})
+  assert.deepEqual(out.steps,['begin','reserve','model','correct','model','finish'])
+  assert.equal(out.commits.length,1)
+  const saved=JSON.parse(out.commits[0]!).args.result
+  assert.equal(saved.facts.title,'Krečenje sobe')
+  assert.equal(saved.reply,decision.reply)
+  assert.deepEqual(out.body,[{type:'preview',text:saved.reply},{type:'result',value:receipt}])
+  assert.doesNotMatch(JSON.stringify(out.logs),/zidova|sobe|:field_token/)
+})
+test('a new Gemini sentence after a streamed question is a continuation with one receipt',async()=>{
+  for (const supplement of ['I da li imate boju?',decision.reply,decision.reply+' Imate li boju?']) {
+    const out=await run({live:true,correct:true,supplement,phases:true,elapsed:5410})
+    assert.equal(out.commits.length,1)
+    const saved=JSON.parse(out.commits[0]!).args.result
+    assert.equal(saved.reply,supplement.startsWith(decision.reply)?supplement:decision.reply+'\n\n'+supplement)
+    assert.equal(out.body[0].text,decision.reply)
+    assert.equal(JSON.parse(out.logs.at(-1)!).firstWordMs,1540)
+    assert.doesNotMatch(JSON.stringify(out.logs),/zidova|sobe|boju|:field_token/)
+  }
+})
+test('a terminal safety stop cannot become a normal streamed answer or an automatic retry',async()=>{
+  const out=await run({live:true,fail:true})
+  assert.deepEqual(out.steps,['begin','reserve','model','fail'])
+  assert.equal(out.body.length,1)
+  assert.equal(out.body[0].value.state,'FAILED')
+  assert.doesNotMatch(JSON.stringify(out.body),/zidova/)
 })

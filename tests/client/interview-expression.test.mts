@@ -67,7 +67,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   let voice:{render(phase:string):void;close(text?:string):void}
   let reduced=false,question=false
   const draft={id:'chat',version:1,stage:'ASK',facts:{},turns:[{requestId:'before',state:'DONE',text:'X',reply:'Još nešto?'}]}
-  const session={text:'',progress:'idle',busy:false,chatMediaIds:[] as string[],draft:undefined as typeof draft|undefined,
+  const session={text:'',preview:'',progress:'idle',busy:false,chatMediaIds:[] as string[],draft:undefined as typeof draft|undefined,
     sentId:undefined as string|undefined,pending:undefined as undefined|{kind:string;packet:{requestId:string;text:string}},
     write:(text:string)=>{session.text=text},
     send:async(text:string)=>{session.pending={kind:'interview',packet:{requestId:'new',text}};session.sentId='new';session.busy=true}}
@@ -148,6 +148,22 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await advance(480);ask('wink')
       await render();await advance(280);ask('normal')
       await advance(5000);ask('normal')
+      const visible=(text:string)=>[...nodes].some(p=>p.children===text)
+      await render(()=>{session.preview='Koliko Vam'})
+      get('interview-preview')
+      assert.ok(visible('Koliko'))
+      await advance(16)
+      await render(()=>{session.preview='Koliko Vam je'})
+      await advance(16)
+      assert.ok(visible('Koliko Vam'))
+      await render(()=>{session.preview='Koliko Vam je potrebno?'})
+      await advance(32)
+      await advance(32)
+      assert.ok(visible('Koliko Vam je potrebno?'))
+      await render(()=>{session.preview='Druga rečenica.'})
+      assert.ok(visible('Druga rečenica.'))
+      ask('normal')
+      session.preview=''
       session.pending=undefined;session.busy=false;session.text='';session.sentId=undefined
     }
     role='NEED';session.draft=draft;question=true
@@ -160,6 +176,8 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     await edit('Bez animacije');await render(()=>get('interview-send').onPress!());ask('normal')
     await advance(490);ask('normal')
     await advance(400);ask('normal')
+    await render(()=>{session.preview='Odmah ceo odgovor.'})
+    assert.ok([...nodes].some(p=>p.children==='Odmah ceo odgovor.'))
   }finally{
     await act(async()=>root.unmount())
     assert.equal(timers.size,0)
