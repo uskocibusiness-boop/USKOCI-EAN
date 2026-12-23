@@ -143,7 +143,8 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   for(const row of [local,remote]) {
     const service=row.properties
     assert.ok(service.ref && service.path && !('parent' in service))
-    assert.equal(Object.keys(service)[0],'ref')
+    // Define the requested skill before choosing its nearest existing parent.
+    assert.deepEqual(Object.keys(service).slice(0,2),['path','ref'])
     assert.equal(service.path.maxItems,8)
     assert.ok(row.required.includes('path') && row.required.includes('modes'))
     assert.equal(row.additionalProperties,false)
