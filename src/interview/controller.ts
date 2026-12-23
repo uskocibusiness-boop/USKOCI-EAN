@@ -6,6 +6,7 @@ import { acknowledgedRoute } from './point-flow.ts'
 import { editableFields, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, withoutSearch, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
+import { waitForReceipt, type Connectivity } from './receipt.ts'
 
 type Change = Extract<Journal,{kind:'change'}>
 // Bound to one visible review. Never persist or replay a device grant.
@@ -28,6 +29,7 @@ type State = Fields & {
   preview:string|null
   unreceived:boolean; published?:string; removed:boolean; loadFailed:boolean
   delayMs:number
+  recovery?:'network'|'reconnect'
 }
 const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
@@ -59,6 +61,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   let state = initial
   let alive = false
   let running = false
+  let attempts=0
+  let lostReads=0
   let dirty = false
   let timer:ReturnType<typeof setTimeout>|undefined
   const listeners = new Set<()=>void>()
@@ -160,6 +164,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
             state.pending.packet.draftId===packet.draftId) set({preview:text})
       })
     if (result.state!=='DONE') hidePreview()
+    lostReads=0
+    if (state.recovery) set({recovery:undefined})
     if (result.state==='UNKNOWN') {
       // A prior profile may still receive a late receipt. Keep the journal
       // readable without offering another generation for that revision.
@@ -167,7 +173,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return
     }
     if (result.state==='STARTED' || result.state==='SENT') {
-      set({delayMs:Math.min(9000,state.delayMs*1.6)})
+      // The server retires an unfinished turn after 90 s. Allow time for
+      // that receipt, then leave the local message available for checking.
+      if (++attempts>=15) set({issue:io.failure('INTERVIEW_UNKNOWN',true)})
+      else set({delayMs:Math.min(9000,state.delayMs*1.6)})
       return
     }
     let fields:Fields|undefined
@@ -342,6 +351,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
   async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false,approval?:ServiceApproval) {
     const check = mode!=='new' && mode!=='replay'
     const attempt=++stream
+    if (!check || op!==state.pending) {
+      lostReads=attempts=0
+      set({delayMs:initial.delayMs,recovery:undefined})
+    }
     set({pending:op,issue:undefined,unreceived:false,
       progress:check ? 'checking' : op.kind==='change' ? 'saving' : 'sending'})
     if (!check) {
@@ -400,7 +413,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
     try { await action() }
     catch (error) {
       if (state.pending?.kind==='interview') {
-        set({issue:fault(error) && error.code==='INTERVIEW_STORAGE' ? error : io.failure('INTERVIEW_UNKNOWN',true)})
+        const transient=state.progress==='checking' && fault(error) && error.code==='NETWORK'
+        const recovery=transient ? (++lostReads<=3 ? 'network' : 'reconnect') : undefined
+        set({issue:fault(error) && error.code==='INTERVIEW_STORAGE' ? error : io.failure('INTERVIEW_UNKNOWN',true),
+          recovery,...(transient && {delayMs:Math.min(9000,initial.delayMs*2**(lostReads-1))})})
       } else if (state.pending) set({issue:error,unreceived:state.pending.op!=='drafts.photos' && !publishes(state.pending.op)})
       else set({issue:error,loadFailed:true})
     } finally {
@@ -417,7 +433,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   async function load(reconciled?:{verified?:Draft}) {
     const version=state.draft?.version
     clearTimeout(timer)
-    set({progress:'loading',loadFailed:false,issue:undefined})
+    lostReads=attempts=0
+    set({progress:'loading',loadFailed:false,issue:undefined,recovery:undefined,delayMs:initial.delayMs})
     let entry
     try { entry = await book.load(id || undefined) }
     catch (error) {
@@ -516,9 +533,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
       if (!state.loadFailed) await execute({kind:'change',op,body,draftId:id,requestId:io.uuid()},'new',false,approval)
     })
   }
-  const checkAgain = () => run(async ()=>{
-    if (state.pending) await execute(state.pending,'check')
+  const checkAgain = (shown:Pick<State,'pending'>=state) => run(async ()=>{
+    if (active() && state.pending && shown.pending===state.pending) await execute(state.pending,'check')
   })
+  const watchReceipt=(shown:State,network:Connectivity,visible:()=>boolean)=>{
+    if (shown.pending?.kind!=='interview' || shown.progress!=='idle' || shown.unreceived ||
+        (shown.issue && !shown.recovery)) return
+    return waitForReceipt(network,shown.recovery==='reconnect'?undefined:shown.delayMs,()=>{
+      if (visible() && active() && state===shown) void checkAgain(shown)
+    })
+  }
   // Bind the action to the button the user actually saw. A late status
   // event must never upgrade a stale "check" tap into a paid resubmission.
   const retry = (shown:Pick<State,'pending'|'unreceived'>=state,allowMap=false,approval?:ServiceApproval) => run(async ()=>{
@@ -556,7 +580,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     },
     flush,hidePreview,
     refocus:()=>run(load),
-    uncertain,checkAgain,retry,startNew,send,mutate,
+    uncertain,checkAgain,watchReceipt,retry,startNew,send,mutate,
     write:(next:string|((previous:string)=>string)) =>
       edit({text:typeof next==='function' ? next(state.text) : next}),
     correct:(next?:InterviewFocus|((previous:InterviewFocus|undefined)=>InterviewFocus|undefined)) =>

@@ -1,6 +1,24 @@
 import type { FeatureStrings } from './types.ts'
 
 export const interview = {
+  'Proveravamo da li je poruka stigla…': {
+    'sr-Cyrl': 'Проверавамо да ли је порука стигла…',
+    bs: 'Provjeravamo je li poruka stigla…',
+    hr: 'Provjeravamo je li poruka stigla…',
+    sl: 'Preverjamo, ali je sporočilo prispelo…',
+    mk: 'Проверуваме дали пораката пристигна…',
+    sq: 'Po kontrollojmë nëse mesazhi ka mbërritur…',
+    en: 'Checking whether your message arrived…',
+  },
+  'Čim se veza vrati, proverićemo da li je poruka stigla.': {
+    'sr-Cyrl': 'Чим се веза врати, проверићемо да ли је порука стигла.',
+    bs: 'Čim se veza vrati, provjerit ćemo je li poruka stigla.',
+    hr: 'Čim se veza vrati, provjerit ćemo je li poruka stigla.',
+    sl: 'Ko se povezava obnovi, bomo preverili, ali je sporočilo prispelo.',
+    mk: 'Штом се врати врската, ќе провериме дали пораката пристигна.',
+    sq: 'Kur të rikthehet lidhja, do të kontrollojmë nëse mesazhi ka mbërritur.',
+    en: 'We’ll check whether your message arrived when you’re back online.',
+  },
   'Šta vam treba?': {
     'sr-Cyrl': 'Шта вам треба?',
     bs: 'Šta vam treba?',

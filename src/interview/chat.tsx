@@ -146,7 +146,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     staleInput ? t('Nacrt je izmenjen. Kopirajte poruku pre osvežavanja.') :
     code==='INTERVIEW_SWITCH' ? t('Novi razgovor nije otvoren. Poruka je i dalje ovde.') :
     issue(session.issue ?? (previousProfile ? {code:'PROFILE_CHANGED'} : undefined),t,language,pending?.kind)
-  const checking = pending && progress==='idle' && (session.issue != null || session.unreceived)
+  const automatic = sending && session.recovery==='network' && session.online!==false
+  const offline = sending && session.online===false && !session.unreceived &&
+    (!!session.recovery || (!session.issue && progress==='idle'))
+  const checking = pending && !automatic && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
   const [reportId,selectReport] = useState<string>()
   // Only the native editor can start a glance. Restoring a draft, attaching
@@ -321,6 +324,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const reply = d?.turns.at(-1)
   const interrupted = !previousProfile && !focus && !hasInput && !text && !pending && !locationEditing
     ? interruptedEdit(d) : undefined
+  // This is a transport status, never a generated assistant sentence. Keep
+  // it next to the message, without a duplicate error in the composer.
+  const receiptNote=offline ? t('Čim se veza vrati, proverićemo da li je poruka stigla.') :
+    automatic ? t('Proveravamo da li je poruka stigla…') :
+    checking && sending && (code==='INTERVIEW_UNKNOWN' || code==='NETWORK') ? error : undefined
+  const timedOut=code==='MODEL_TIMEOUT' && reply?.state==='FAILED' && !pending && !session.loadFailed
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
   const afterMap=visibleAfterMap(d,locationEditing,pending)
@@ -344,7 +353,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         testID="draft-menu" onPress={() => {Keyboard.dismiss(); open('menu')}} />
     </View>} />}
     footer={<>
-      <Notice text={error ?? (!work && mapChoice.failed && mapChoice.failed!=='read'
+      <Notice text={receiptNote || timedOut ? undefined : error ?? (!work && mapChoice.failed && mapChoice.failed!=='read'
         ? t('Izbor nije sačuvan. Pokušajte ponovo.') : undefined)} />
       {checking && <Button variant="secondary" testID="interview-retry"
         label={session.unreceived ? sending ? t('Pošaljite ponovo') : t('Pokušajte ponovo') : t('Proverite ishod')}
@@ -416,10 +425,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d && messages?.map(turn => {
           const question=mapQuestionAt(d,turn,afterMap)
           const current=afterMap?.turnId===turn.requestId && !afterMap.answered
+          const restored=turn===reply && turn.state==='FAILED' && turn.requestId===session.sentId &&
+            !!text && text===turn.text && !turn.chatMediaIds?.length && !pending && !previousProfile
           return <View key={turn.requestId} style={{gap:16}}>
-            <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
+            {!restored && <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
-              (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>
+              (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>}
             {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply && previewed.current!==turn.requestId ? answerEntry : undefined}>
               <AnswerFace work={work} typing={reply===turn && looking && !question}
                 fresh={reply===turn && session.sentId===turn.requestId && !error}/>
@@ -427,8 +438,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
-            </Animated.View> : turn.state==='FAILED' && <View style={s.noReply}>
-              <T tone="detail" muted>{t('Bez odgovora')}</T>
+            </Animated.View> : turn.state==='FAILED' && (!restored || timedOut) && <View style={s.noReply}>
+              <T tone="detail" muted style={s.explanation}>{turn===reply && timedOut ? error : t('Bez odgovora')}</T>
               {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
                 disabled={locked} label={interrupted.focus ? t('Nastavite izmenu') : t('Vratite tekst')}
                 onPress={() => {
@@ -452,7 +463,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         })}
         {pending?.kind==='interview' && reply?.requestId!==pending.packet.requestId &&
           <UserTurn text={pending.packet.text} chatMediaIds={pending.packet.chatMediaIds}/>}
-        {sending && !checking && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
+        {receiptNote && <T muted tone="detail" accessibilityLiveRegion="polite" testID="interview-receipt">{receiptNote}</T>}
+        {sending && !checking && !receiptNote && !(reply?.requestId===pending.packet.requestId && reply.state==='DONE') &&
           <PendingAnswer key={pending.packet.requestId} work={work} preview={preview} onGrow={toBottom} fresh={pending.packet.requestId===session.sentId && !session.issue}/>}
         {previousProfile && !!text.trim() && <View style={s.user}>
           <T tone="small" muted>{t('Nacrt')}</T>
@@ -515,6 +527,7 @@ const s = StyleSheet.create({
   replyMenu:{ marginTop:-9,marginRight:-11 },
   answer:{ flexDirection:'row',gap:10,alignItems:'flex-start' },
   noReply:{ flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:10 },
+  explanation:{flexShrink:1},
   actions:{ flexDirection:'row',alignItems:'center' },
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:2,borderRadius:26,padding:3,
     borderWidth:1,borderColor:color.line,backgroundColor:color.wash },

@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createEntries } from '../../src/interview/entries.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
+import {receiptRead} from '../../src/interview/receipt.ts'
 import { visibleAfterMap } from '../../src/interview/point-flow.ts'
 import type { Draft, Outcome, PendingTurn, Role } from '../../src/interview/models.ts'
 
@@ -516,6 +517,161 @@ test('rapid taps and focus overlap still issue one paid turn, one status and one
   assert.equal(page.snapshot().issue,undefined)
   assert.equal(await page.book.load(),undefined)
 })
+function connection(online:boolean) {
+  const listeners=new Set<(connected:boolean)=>void>()
+  return {
+    isOnline:()=>online,
+    subscribe(listener:(next:boolean)=>void){listeners.add(listener);return ()=>{listeners.delete(listener)}},
+    change(next:boolean){online=next;for (const fn of listeners) fn(next)},
+    count:()=>listeners.size,
+  }
+}
+const finishCheck=()=>new Promise<void>(done=>setImmediate(done))
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' resumes a lost receipt on reconnect and never replays voice text or photos',async t=>{
+    t.mock.timers.enable({apis:['setTimeout']})
+    const app=fixture()
+    const page=await app.open(role)
+    const status=app.io.status
+    const net=connection(false)
+    const requests:string[]=[]
+    app.io.status=async id=>{requests.push(id);throw fail('NETWORK',true)}
+    if (role==='NEED') page.addChatPhotos(['a','b'])
+    await page.send('Ipak u sredu, sa istim uslovima.',undefined,true)
+    const sent=app.sent[0]!
+    assert.equal(page.snapshot().recovery,'network')
+    assert.equal(page.snapshot().unreceived,false)
+    assert.equal((await page.book.load())?.operation?.kind,'interview')
+    const stop=page.watchReceipt(page.snapshot(),net,()=>true)!
+    t.mock.timers.tick(80_000)
+    assert.deepEqual(requests,[sent.requestId])
+    app.record(sent)
+    app.io.status=status
+    net.change(true)
+    net.change(false)
+    net.change(true)
+    await finishCheck()
+    stop()
+    assert.equal(net.count(),0)
+    assert.equal(page.snapshot().draft?.turns.at(-1)?.requestId,sent.requestId)
+    assert.equal(page.snapshot().pending,undefined)
+    assert.equal(page.snapshot().issue,undefined)
+    assert.equal(page.snapshot().recovery,undefined)
+    assert.deepEqual(app.statuses,[sent.requestId])
+    assert.equal(app.sent.length,1)
+    assert.equal(await page.book.load(),undefined)
+    page.close()
+  })
+}
+
+test('receipt failures retry only reads with backoff, then wait for an actual reconnection',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const app=fixture()
+  const page=await app.open()
+  const net=connection(true)
+  const status=app.io.status
+  let reads=0
+  app.io.status=async()=>{reads++;throw fail('NETWORK',true)}
+  await page.send('Da li može fotografija?')
+  for (const delay of [1400,2800,5600]) {
+    const previous=reads
+    const stop=page.watchReceipt(page.snapshot(),net,()=>true)!
+    t.mock.timers.tick(delay-1)
+    assert.equal(reads,previous)
+    t.mock.timers.tick(1)
+    await finishCheck()
+    stop()
+    assert.equal(reads,previous+1)
+  }
+  assert.equal(page.snapshot().recovery,'reconnect')
+  const stop=page.watchReceipt(page.snapshot(),net,()=>true)!
+  t.mock.timers.tick(300_000)
+  assert.equal(reads,4)
+  app.io.status=status
+  net.change(false)
+  net.change(true)
+  await finishCheck()
+  stop()
+  assert.equal(page.snapshot().unreceived,true)
+  assert.equal(page.watchReceipt(page.snapshot(),net,()=>true),undefined)
+  assert.equal(app.sent.length,1)
+  assert.deepEqual(app.statuses,[app.sent[0]!.requestId])
+  page.close()
+})
+
+test('a perpetually pending receipt stops polling and keeps the same message for a later read',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const app=fixture()
+  const page=await app.open()
+  const net=connection(true)
+  app.io.send=async p=>{app.sent.push(p);return {id:p.draftId,state:'STARTED'}}
+  app.io.status=async id=>{
+    app.statuses.push(id)
+    return {id:app.sent[0]!.draftId,state:'SENT'}
+  }
+  await page.send('Trebaju mi časovi jezika.')
+  let elapsed=0
+  for(let i=0;i<14;i++){
+    const shown=page.snapshot()
+    const stop=page.watchReceipt(shown,net,()=>true)!
+    assert.ok(stop)
+    elapsed+=Math.ceil(shown.delayMs)
+    t.mock.timers.tick(Math.ceil(shown.delayMs))
+    await finishCheck()
+    stop()
+  }
+  assert.ok(elapsed>90_000 && elapsed<130_000)
+  assert.equal((page.snapshot().issue as {code:string}).code,'INTERVIEW_UNKNOWN')
+  assert.equal(page.watchReceipt(page.snapshot(),net,()=>true),undefined)
+  assert.equal(net.count(),0)
+  assert.equal(app.sent.length,1)
+  assert.deepEqual(app.statuses,Array(14).fill(app.sent[0]!.requestId))
+  const op=(await page.book.load())?.operation
+  assert.equal(op?.kind,'interview')
+  assert.equal(op.packet.requestId,app.sent[0]!.requestId)
+  page.close()
+})
+
+test('a stale, hidden or closed receipt timer cannot check another turn or a paused screen',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const app=fixture()
+  const page=await app.open()
+  const net=connection(true)
+  app.io.send=async p=>{app.sent.push(p);return {id:p.draftId,state:'SENT'}}
+  await page.send('U utorak ujutro.')
+  const shown=page.snapshot()
+  const hide=page.watchReceipt(shown,net,()=>false)!
+  t.mock.timers.tick(20_000)
+  assert.equal(app.statuses.length,0)
+  hide()
+  const stale=page.watchReceipt(shown,net,()=>true)!
+  app.record(app.sent[0]!)
+  await page.checkAgain()
+  await page.send('Može i u petak.')
+  t.mock.timers.tick(20_000)
+  await finishCheck()
+  assert.deepEqual(app.statuses,[app.sent[0]!.requestId])
+  stale()
+  const close=page.watchReceipt(page.snapshot(),net,()=>true)!
+  page.close()
+  t.mock.timers.tick(20_000)
+  close()
+  assert.equal(app.statuses.length,1)
+  assert.equal(net.count(),0)
+})
+
+test('a stalled response body cannot keep the receipt read open or finish it twice',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  let signal!:AbortSignal
+  let release!:(value:string)=>void
+  const pending=receiptRead(s=>{signal=s;return new Promise<string>(resolve=>{release=resolve})},()=>Error('NETWORK'))
+  t.mock.timers.tick(12_000)
+  await assert.rejects(pending,/NETWORK/)
+  assert.ok(signal.aborted)
+  release('late receipt')
+  assert.equal(await receiptRead(async()=>123,()=>Error('NETWORK')),123)
+})
+
 test('a failed check only permits checking again, then confirmed UNKNOWN allows explicit identical replay',async()=>{
   const app=fixture()
   const page = await app.open()

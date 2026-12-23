@@ -11,6 +11,7 @@ import * as stream from '../../src/data/interview-stream.ts'
 import { streamTurn } from '../../supabase/functions/_shared/interview/reply-stream.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
 import * as submit from '../../src/interview/submit.ts'
+import * as receipt from '../../src/interview/receipt.ts'
 import { createEntries } from '../../src/interview/entries.ts'
 import type { Draft, Role } from '../../src/interview/models.ts'
 
@@ -108,10 +109,10 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   let page!:ReturnType<typeof createDraftController>
   const session=sessionModule({
     react:{useEffect:noop,useMemo:(read:()=>unknown)=>read(),useRef:noop,useState:()=>[true],useSyncExternalStore:(_:unknown,get:()=>unknown)=>get()},
-    '@tanstack/react-query':{useQueryClient:noop},'expo-crypto':crypto,'expo-router':{useIsFocused:()=>true},
+    '@tanstack/react-query':{useQueryClient:noop,onlineManager:{isOnline:()=>true}},'expo-crypto':crypto,'expo-router':{useIsFocused:()=>true},
     'react-native':{AppState:{currentState:'active'}},'@/auth/account':{useAccount:()=>({account:{userId:'actor'},session:config.current})},
     '@/data/rpc':rpc,'@/data/client':client,'@/data/edge':invoke,'@/data/session-identity':identity,
-    './submit.ts':submit,'./journal':{interviewJournal:()=>book},'./home-resume':{invalidateInterview:noop},
+    './submit.ts':submit,'./receipt.ts':receipt,'./journal':{interviewJournal:()=>book},'./home-resume':{invalidateInterview:noop},
     './controller':{createDraftController:(...args:Parameters<typeof createDraftController>)=>page=createDraftController(...args)},
   }) as typeof import('../../src/interview/session.ts')
   session.useDraftSession(role,draft.id,()=>config.allowed(),()=>config.search())

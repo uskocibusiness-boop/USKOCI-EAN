@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import { randomUUID } from 'expo-crypto'
 import { AppState } from 'react-native'
 import { useIsFocused } from 'expo-router'
@@ -12,9 +12,14 @@ import { createDraftController, type ServiceApproval } from './controller'
 import { invalidateInterview } from './home-resume'
 import { interviewJournal } from './journal'
 import { withoutSearch } from './submit.ts'
+import { receiptRead } from './receipt.ts'
 import type { Draft, Outcome, Role } from './models'
 
 export type { Mutation } from './entries'
+
+const expired=()=>new Failure('NETWORK',true)
+const onConnection=(notify:()=>void)=>onlineManager.subscribe(notify)
+const connected=()=>onlineManager.isOnline()
 
 export function useDraftSession(role:Role, existing:string|undefined, canSend:()=>boolean, canSearch:()=>boolean) {
   const { account:{userId},session } = useAccount()
@@ -35,8 +40,8 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
       const body=packet.locationAllowed && !canSearch() ? withoutSearch(packet) : packet
       return interview<Outcome>(body,token,preview)
     },
-    status:requestId=>read<Outcome>('drafts.turn',{requestId}),
-    get:id=>read<Draft>('drafts.get',{id}),
+    status:requestId=>receiptRead(signal=>read<Outcome>('drafts.turn',{requestId},signal),expired),
+    get:id=>receiptRead(signal=>read<Draft>('drafts.get',{id},signal),expired),
     commit:(op,token)=>commit(op.op,op.body,op.requestId,token),
     service:sessionId ? {sessionId,refresh:(request,token)=>invoke<{state:'CURRENT'}>('interview',request,token)} : undefined,
     dispatch:(taskId,token,signal)=>backend().functions.invoke('match-dispatch',{
@@ -45,7 +50,8 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     invalidate:all=>invalidateInterview(query,role,all),
   }),[userId,role,existing,query,sessionId,canSend,canSearch])
   const state = useSyncExternalStore(controller.subscribe,controller.snapshot)
-  const {progress,pending,issue,unreceived,delayMs,loadFailed} = state
+  const online = useSyncExternalStore(onConnection,connected)
+  const {progress,pending,unreceived,loadFailed} = state
   useEffect(controller.mount,[controller])
   useEffect(()=>{
     const listener = AppState.addEventListener('change',next=>{
@@ -67,17 +73,16 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     focused.current = active
   },[active,controller])
   useEffect(()=>{
-    if (!active || !foreground || pending?.kind!=='interview' || progress!=='idle' || unreceived || issue) return
-    const timer = setTimeout(()=>void controller.checkAgain(),delayMs)
-    return ()=>clearTimeout(timer)
-  },[active,foreground,pending,progress,unreceived,issue,delayMs,controller])
+    if (active && foreground) return controller.watchReceipt(state,onlineManager,
+      ()=>focused.current && AppState.currentState==='active')
+  },[active,foreground,state,controller])
 
   const {write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate} = controller
   const uncertain = controller.uncertain()
-  return {...state,preview:active && foreground ? state.preview : null,
+  return {...state,online,preview:active && foreground ? state.preview : null,
     write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate,
     retry:(allowMap=false,approval?:ServiceApproval)=>controller.retry(state,allowMap,approval),
-    checkAgain:uncertain && unreceived ? controller.checkAgain : undefined,
+    checkAgain:uncertain && unreceived ? ()=>controller.checkAgain(state) : undefined,
     startNew:uncertain ? ()=>controller.startNew(state) : undefined,
     recovering:progress==='loading' || progress==='checking',
     busy:progress!=='idle' || !!pending || loadFailed}
