@@ -1,6 +1,6 @@
 import { mapReplyReason } from '../moderation/privacy.ts'
 import { conflictingCities } from '../places/geo.ts'
-import { copiesLookupName, mentionsPhrase, protectRouteHints, withoutStops } from './map-request.ts'
+import { copiesLookupName, lookupSpans, mentionsPhrase, previousLookupNames, protectRouteHints, withoutStops } from './map-request.ts'
 import { InvalidModelResponse } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
@@ -28,6 +28,17 @@ export function rememberQueries(facts:InterviewFacts | undefined, names:Set<stri
     if (previous && !phrase.includes(' ') && typeof facts.mapRequest.suggestions?.[index]==='string') continue
     names.add(phrase)
   }
+}
+
+export function markLookup(input:InterviewInput, result:InterviewResult, hints:unknown) {
+  if (input.role!=='NEED' || !input.locationAllowed || !input.requestId ||
+      (result.status!=='ASK' && result.status!=='READY')) return
+  const names=new Set<string>()
+  const facts=result.facts
+  if (facts.mapRequest?.turnId===input.requestId) rememberQueries(facts,names,true)
+  if (facts.partialRoute) protectRouteHints(input,hints,facts.partialRoute.length,names)
+  const spans=lookupSpans(input,names)
+  if (spans.length) result.mapSpans=spans
 }
 
 export function repeatsStop(sentence:string, names:ReadonlySet<string>) {
@@ -93,6 +104,9 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   }
   if (facts.partialRoute) protectRouteHints(input,raw,facts.partialRoute.length,protectedStops)
   for (const name of protectedStops) checkPublicCopy(input,facts,name)
+  if (facts.title!==input.facts?.title || facts.description!==input.facts?.description) {
+    for (const name of previousLookupNames(input)) checkPublicCopy(input,facts,name)
+  }
   // As with other private follow-ups, omit only the unsafe optional question.
   // Do not lose a valid map or request a second search for the same point.
   if (facts.afterMap && !facts.afterMap.answered && repeatsStop(facts.afterMap.reply,protectedStops))

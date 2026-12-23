@@ -3,7 +3,7 @@ import { cyrillic } from '../moderation/normalize.ts'
 import { anchorFor } from '../places/anchor.ts'
 import { names } from '../places/names.ts'
 import { clean, isPlain } from './text.ts'
-import type { InterviewFacts, InterviewInput } from './types.ts'
+import type { InterviewFacts, InterviewInput, MapSpan } from './types.ts'
 
 const wordHyphens = (s:string) => s.replace(/(?<=\p{L})[‐‑](?=\p{L})/gu,'-')
 const normalize = (s:string, source=false) => wordHyphens(s.normalize('NFC'))
@@ -67,9 +67,25 @@ function cutNumber(source:string,start:number,end:number) {
     (numericTail.test(rest) || /^ ?[/⁄∕／‐‑‒–—−-] ?\p{L}|^ \p{L}(?:$|[.,;!?])/u.test(rest))
 }
 
+// After confirmation the source and public sentence can both be inflected.
+// Compare against a common form under the existing rules, only to exclude
+// a name from publication. Never expand what can be searched or displayed.
+function sharedStem(first:string,second:string,compound:boolean) {
+  const a=cyrillic(first), b=cyrillic(second)
+  if (!compound && Math.min(a.length,b.length)<6) return false
+  for (let end=a.length-1;end>=Math.max(3,a.length-3);end--) {
+    const stem=a.slice(0,end)
+    if (!b.startsWith(stem)) continue
+    for (const base of [stem,stem+'и',stem+'а',stem+'о']) {
+      if (declined(base,a,compound) && declined(base,b,compound)) return true
+    }
+  }
+  return false
+}
+
 // Only words may change endings or script. An optional final house number
 // (including any suffix) must be a single unchanged token in the same span.
-function nameSpan(source:string, name:string, redact=false) {
+function nameSpan(source:string, name:string, mode:'source'|'compare'|'public'='source') {
   const words = name.split(' ')
   const numbered=houseNumber.test(words.at(-1)!)
   const names=numbered ? words.length-1 : words.length
@@ -84,9 +100,10 @@ function nameSpan(source:string, name:string, redact=false) {
       end=token.index+token[0].length
       const word=token[0]
       if (j===names) return word===part
-      return sameName(part,word,names>1) || (redact && sameName(word,part,names>1))
+      return sameName(part,word,names>1) || (mode!=='source' && sameName(word,part,names>1))
+        || (mode==='public' && sharedStem(part,word,names>1))
     })) continue
-    if (!redact && (/\p{N} $/u.test(source.slice(0,start)) || cutNumber(source,start,end))) continue
+    if (mode==='source' && (/\p{N} $/u.test(source.slice(0,start)) || cutNumber(source,start,end))) continue
     // A declined abbreviation already contains the exact selected name.
     const dash=numbered ? -1 : source.slice(start,end).lastIndexOf('-')
     const size=dash>0 && cyrillic(source.slice(start,start+dash))===cyrillic(name) ? dash : end-start
@@ -102,7 +119,7 @@ export function withoutStops(sentence:string, accepted:ReadonlySet<string>) {
   for (const value of [...accepted].sort((a,b)=>b.length-a.length)) {
     const name=cyrillic(normalize(value))
     if (name.length<3) continue
-    const span=literalSpan(text,name) ?? nameSpan(text,name,true)
+    const span=literalSpan(text,name) ?? nameSpan(text,name,'compare')
     if (span && !cutNumber(text,span.start,span.start+span.size))
       text=text.slice(0,span.start)+'…'+text.slice(span.start+span.size)
   }
@@ -117,7 +134,7 @@ export function mentionsPhrase(sentence:string, value:string, bareStreet=false) 
   // Dropping the house number is not a safe way to repeat a private street.
   const last=bareStreet ? name.lastIndexOf(' ') : -1
   const street=last>=3 && houseNumber.test(name.slice(last+1)) ? name.slice(0,last) : name
-  return !!nameSpan(text,street,true)
+  return !!nameSpan(text,street,'compare')
 }
 
 function literalSpan(source:string, phrase:string) {
@@ -138,14 +155,14 @@ export function copiesLookupName(value:string, phrase:string, locations:readonly
   const dash=name.lastIndexOf('-')
   if (dash>=3 && !name.includes(' ') && declined(name.slice(0,dash),name)) name=name.slice(0,dash)
   const text=cyrillic(normalize(value))
-  if (full!==name && (literalSpan(text,full) || nameSpan(text,full,true))) return true
+  if (full!==name && (literalSpan(text,full) || nameSpan(text,full,'public'))) return true
   if ((name.match(/\p{L}/gu)?.length ?? 0)<4) return false
   for (const location of locations) for (const part of location.split(',')) {
     const town=cyrillic(normalize(part))
-    const span=nameSpan(town,name,true)
+    const span=nameSpan(town,name,'compare')
     if (town===name || (span?.start===0 && span.size===town.length)) return false
   }
-  return !!(literalSpan(text,name) || nameSpan(text,name,true))
+  return !!(literalSpan(text,name) || nameSpan(text,name,'public'))
 }
 
 /** A street may arrive one turn before the city. Keep only offsets into the
@@ -177,6 +194,38 @@ function checkedSpan(source:string, phrase:string, inflected:boolean) {
 }
 
 const normalizedHint=(phrase:string)=>wordHyphens(phrase.normalize('NFC').trim().replace(/ +/g,' '))
+
+// Confirming a pin retires the geocoder's response immediately. Mark the
+// words actually found in the owner's message, never the provider label.
+export function lookupSpans(input:InterviewInput, names:ReadonlySet<string>):MapSpan[] {
+  if (!names.size || input.role!=='NEED' || !input.locationAllowed || !input.requestId) return []
+  const source=authorized(input.text)
+  const out:MapSpan[]=[]
+  for (const name of names) {
+    const span=checkedSpan(source,name,input.market==='RS')
+    if (span && span.size>=3 && span.size<=120 && !out.some(([a,b])=>a===span.start && b===span.size))
+      out.push([span.start,span.size])
+  }
+  return out
+}
+
+// This data is only for checking a change to public copy. A past location
+// never gives permission to look anything up or to propose another pin.
+export function* previousLookupNames(input:InterviewInput) {
+  if (!input.locationAllowed || input.role!=='NEED' || !input.requestId) return
+  for (const turn of input.history??[]) {
+    if (turn.role!=='user' || !turn.sharedLocation || turn.privateMap ||
+        !Array.isArray(turn.mapSpans) || !turn.mapSpans.length || turn.mapSpans.length>12) continue
+    const text=authorized(turn.text)
+    for (const span of turn.mapSpans) {
+      if (!Array.isArray(span) || span.length!==2) continue
+      const [start,size]=span
+      if (!Number.isInteger(start) || !Number.isInteger(size) || start<0 || size<3 ||
+          size>120 || start+size>text.length) continue
+      yield text.slice(start,start+size)
+    }
+  }
+}
 
 function sameLocality(a:string,b:string,serbian:boolean) {
   if (!serbian) return normalize(a)===normalize(b)
@@ -261,7 +310,7 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       // newly supplied numbered address stands on its own.
       if (townOnly) street=original
       else if (priorStreet && houseNumber.test(phrase)) street=priorStreet+' '+phrase
-      else if (!(priorStreet && numberedStreet(phrase)) && !literalSpan(full,oldName) && !nameSpan(full,oldName,true))
+      else if (!(priorStreet && numberedStreet(phrase)) && !literalSpan(full,oldName) && !nameSpan(full,oldName,'compare'))
         street=original+' '+phrase
     }
     if (street.length < 3 || !/\p{L}/u.test(street)) continue

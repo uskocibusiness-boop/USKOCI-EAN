@@ -36,31 +36,35 @@ begin
   -- Revoked lookups must not consume the byte budget of an earlier safe message.
   draft:=gen_random_uuid();
   insert into private.drafts(id,owner_id,kind,market,stage,version)
-    values(draft,actor,'NEED','RS','ASK',8);
+    values(draft,actor,'NEED','RS','ASK',37);
   insert into private.turns(owner_id,request_id,draft_id,version,state,question,answer,method,
       provider_reply,map_lookup,location_shared,started_at,finished_at)
     select actor,gen_random_uuid(),draft,n-1,'DONE',
-      case when n=1 then 'Može i vikendom.' else repeat('ž',3100) end,'Pitanje '||n,'GEMINI',true,n>1,true,
-      now()-(9-n)*interval '1 minute',now()-(9-n)*interval '1 minute' from generate_series(1,8) n;
-  msg:=jsonb_build_object('draftId',draft,'version',8,'role','NEED','requestId',gen_random_uuid(),
+      case when n=1 then 'Može i vikendom.' else repeat('ž',3100) end,
+      case when n=1 then 'Kojim danom?' else repeat('š',590) end,'GEMINI',true,n>1,true,
+      now()-(38-n)*interval '1 minute',now()-(38-n)*interval '1 minute' from generate_series(1,37) n;
+  msg:=jsonb_build_object('draftId',draft,'version',37,'role','NEED','requestId',gen_random_uuid(),
     'locationAllowed',false,'text','Kada mogu?');
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='Može i vikendom.'
-      and receipt#>>'{history,-1,0,text}'='' and position('žžž' in receipt::text)=0,
+      and receipt#>>'{history,-1,0,text}'='' and position('žžž' in receipt::text)=0 and position('ššš' in receipt::text)=0,
     'withheld lookups leave room for earlier conditions without revealing the hidden text');
   perform public.uskoci_interview_step(actor,sid,'fail',msg);
 
   draft:=gen_random_uuid();
   msg:=jsonb_build_object('draftId',draft,'requestId',gen_random_uuid(),'version',0,'role','NEED',
     'locationAllowed',true,'text','Probni trg 14, zatim neodređeno mesto, pa nazad.');
+  answer:=answer || '{"mapSpans":[[0,13]]}'::jsonb;
   perform public.uskoci_interview_step(actor,sid,'begin',msg);
   perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
   receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',answer));
-  perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,version}'='1','partial route durable');
+  perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,version}'='1' and
+    position('mapSpans' in receipt::text)=0,'private offsets never appear in the phone receipt');
   msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'version',1,'text','Srednja stanica je Subotica.');
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='Probni trg 14, zatim neodređeno mesto, pa nazad.'
     and receipt#>>'{history,0,0,sharedLocation}'='true' and receipt#>'{history,0,1,privateMap}' is null
+    and receipt#>'{history,0,0,mapSpans}'='[[0,13]]'::jsonb and receipt#>'{facts,mapSpans}' is null
     and receipt#>>'{history,0,1,text}'=answer->>'reply'
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}','consented route stays available');
   perform public.uskoci_interview_step(actor,sid,'fail',msg);
@@ -68,10 +72,24 @@ begin
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='' and receipt#>>'{history,0,1,privateMap}'='true'
     and receipt#>>'{history,0,1,text}'='' and position('Probnog trga' in receipt::text)=0
+    and position('mapSpans' in receipt::text)=0
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}' and receipt#>>'{facts,people}'='1',
     'coarse order without reuse of a private address');
   perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
-  answer:=jsonb_set(answer,'{facts,schedule}',
+  receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',answer));
+  perform pg_temp.expect(receipt->>'state'='FAILED' and (select map_spans is null from private.turns
+    where owner_id=actor and request_id=(msg->>'requestId')::uuid),'revoked input cannot add location markers');
+  msg:=msg||jsonb_build_object('locationAllowed',true,'requestId',gen_random_uuid());
+  perform public.uskoci_interview_step(actor,sid,'begin',msg);
+  perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
+  receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',
+    answer||'{"mapSpans":[[1,"not a position"]]}'::jsonb));
+  perform pg_temp.expect(receipt->>'state'='FAILED' and (select map_spans is null from private.turns
+    where owner_id=actor and request_id=(msg->>'requestId')::uuid),'markers can never carry private labels');
+  msg:=msg||jsonb_build_object('requestId',gen_random_uuid());
+  perform public.uskoci_interview_step(actor,sid,'begin',msg);
+  perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
+  answer:=jsonb_set(answer-'mapSpans','{facts,schedule}',
     '{"kind":"FIXED_WINDOW","startsAt":"2031-03-01T08:00:00Z","endsAt":"2031-03-01T08:00:00Z"}');
   receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',answer));
   perform pg_temp.expect(receipt->>'state'='FAILED' and (select version=1 and not facts?'schedule'

@@ -1,6 +1,9 @@
 -- Record only the permission used on the original turn. Neither an old
 -- lookup nor a later opt-in grants permission retroactively.
 alter table private.turns add column location_shared boolean not null default false;
+-- Store offsets into the owner's existing text, never an extra copy of a
+-- search, label or coordinate. Retire them with the original turn.
+alter table private.turns add column map_spans jsonb;
 create or replace function gateway.interview_step(actor uuid, session_key uuid, step text, args jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -104,7 +107,9 @@ begin
     -- model prefix, images and escaped JSON before choosing the final suffix.
     select coalesce(jsonb_agg(jsonb_build_array(
       jsonb_build_object('role','user','text',case when q.map_lookup and not q.can_share then '' else q.question end)
-        || case when q.can_share then '{"sharedLocation":true}'::jsonb else '{}'::jsonb end,
+        || case when q.can_share then '{"sharedLocation":true}'::jsonb else '{}'::jsonb end
+        || case when q.can_share and q.map_lookup and q.map_spans is not null
+             then jsonb_build_object('mapSpans',q.map_spans) else '{}'::jsonb end,
       -- The owner's private answer may repeat their street. Withhold both
       -- sides together whenever that location is no longer authorized.
       jsonb_build_object('role','assistant','text',case when q.map_lookup and not q.can_share then ''
@@ -112,10 +117,10 @@ begin
         || case when q.map_lookup and not q.can_share then '{"privateMap":true}'::jsonb else '{}'::jsonb end
     ) order by q.started_at,q.version),'[]') into history
     from (select h.*,
-        sum(octet_length(h.answer)+case when h.map_lookup and not h.can_share then 0
-          else octet_length(h.question)+coalesce(octet_length(h.after_map_reply),0) end)
+        sum(case when h.map_lookup and not h.can_share then 0
+          else octet_length(h.answer)+octet_length(h.question)+coalesce(octet_length(h.after_map_reply),0) end)
           over(order by h.started_at desc,h.version desc rows unbounded preceding) as history_bytes
-      from (select t.started_at,t.version,t.question,t.answer,t.after_map_reply,t.map_lookup,
+      from (select t.started_at,t.version,t.question,t.answer,t.after_map_reply,t.map_lookup,t.map_spans,
           (t.location_shared and d.kind='NEED' and coalesce(args->'locationAllowed'='true'::jsonb,false)) can_share
         from private.turns t where t.draft_id=draft_key and t.owner_id=actor and t.state='DONE' and t.provider_reply) h) q
     where q.history_bytes<=42000;
@@ -223,6 +228,17 @@ begin
       then perform private.fail('INVALID_DRAFT'); end if;
     -- Reject invalid state from any Edge version without losing usage or
     -- overwriting a draft. An existing broken draft can still be repaired.
+    if result?'mapSpans' and (d.kind<>'NEED' or not started.location_shared or
+        not (payload?'partialRoute' or coalesce(payload#>>'{mapRequest,turnId}'=rid::text,false)) or
+        case when jsonb_typeof(result->'mapSpans')='array' then
+          jsonb_array_length(result->'mapSpans') not between 1 and 12 or exists (
+            select from jsonb_array_elements(result->'mapSpans') x
+             where case when jsonb_typeof(x)='array' and jsonb_typeof(x->0)='number' and jsonb_typeof(x->1)='number'
+                then jsonb_array_length(x)<>2 or (x->>0) !~ '^[0-9]{1,5}$' or (x->>1) !~ '^[0-9]{1,3}$'
+                  or (x->>1)::numeric not between 3 and 120 or (x->>0)::numeric+(x->>1)::numeric>16384
+                else true end)
+        else true end)
+      then step:='fail'; end if;
     if (payload?'partialRoute' and (d.kind<>'NEED' or result->>'status'='READY'))
       or (payload#>>'{schedule,startsAt}')::timestamptz >= (payload#>>'{schedule,endsAt}')::timestamptz
       then step:='fail'; end if;
@@ -259,6 +275,7 @@ begin
     -- A street waiting for a city belongs to the short-lived continuation
     -- in focused_interview_step. It is never replayable as a confirmed lookup.
     location_shared=location_shared and not (payload?'pendingStreet'),
+    map_spans=result->'mapSpans',
     provider_reply=true,map_lookup=payload?'partialRoute' or coalesce(payload#>>'{mapRequest,turnId}'=rid::text,false),
     places_changed=coalesce(d.facts->'locations','[]'::jsonb) is distinct from coalesce(payload->'locations','[]'::jsonb)
     where owner_id=actor and request_id=rid;

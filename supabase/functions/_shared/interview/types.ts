@@ -103,7 +103,7 @@ export interface InterviewInput {
   facts?: InterviewFacts
   /** A review action still uses one versioned, conversational turn. */
   focus?: InterviewFocus
-  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true; sharedLocation?: true }[]
+  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true; sharedLocation?: true; mapSpans?: MapSpan[] }[]
   catalog?: Catalog
   businessEnabled?: boolean
   /** Verified images attached to the current private message only. */
@@ -150,7 +150,12 @@ export interface GeminiRequest {
 
 export type GeminiTransport = (body: GeminiRequest) => Promise<unknown>
 
+// Offsets into that turn's normalized user text. Only Edge and the private
+// turn record see these. They are neither model inputs nor reusable lookups.
+export type MapSpan = [start:number,size:number]
+
 export interface InterviewResult {
+  mapSpans?: MapSpan[]
   reply: string
   facts: InterviewFacts
   missing: string[]

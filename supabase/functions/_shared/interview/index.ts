@@ -4,7 +4,7 @@ import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
 import { mentionsPhrase, pendingStreet } from './map-request.ts'
-import { unsafeReply, resolveMap, type SearchMap } from './map-search.ts'
+import { markLookup, unsafeReply, resolveMap, type SearchMap } from './map-search.ts'
 import { mapQuestionRequest, modelRequest } from './gemini.ts'
 import { decodeTurn, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
@@ -213,6 +213,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       result.reply=question
       result.usage=charge
     }
+    markLookup(input,result,payload.lookup)
     return result
   }
 

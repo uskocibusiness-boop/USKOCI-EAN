@@ -19,6 +19,61 @@ const answer={intent:'REQUEST',status:'ASK',reply,missing:['time'],services:[{re
   title:'Prevoz dve kutije',description:'Potreban mi je prevoz dve kutije.',duration:null,payment:null,time:null,
   map:{action:'SEARCH',stops:[stop(street)],afterMap:{step:'ASK',topic:'time',question:'Kada Vam odgovara prevoz?'}}}
 
+test('after confirmation removes the search, only the owner can still see the lookup in the conversation',async()=>{
+  for (const [text,phrase,copy] of [
+    ['Kod SPENS-a u Novom Sadu.','SPENS','Преузимање код СПЕНС-а.'],
+    ['📦 Dve  kutije u Dunavskom parku.','Dunavski park','Preuzimanje kod Dunavskog parka.'],
+    ['Сутра код Трга Лампице.','Trg Lampice','Dolazim do Trga Lampice.'],
+  ] as const){
+    const a={...answer,map:{...answer.map,stops:[stop(phrase,'Da li je oznaka tačna?')]}}
+    const first=await runInterview({...input,text},async()=>envelope(a),undefined,async()=>point)
+    const {mapRequest,...confirmed}=first.facts
+    assert.ok(mapRequest?.suggestions?.length)
+    const history=[{role:'user' as const,text,sharedLocation:true as const,mapSpans:first.mapSpans},
+      {role:'assistant' as const,text:first.reply}]
+    const next={...input,requestId:'b',facts:confirmed,text:'Dodajte i nošenje na sprat.',confirmedPlaces:1,history}
+    const ask={intent:'REQUEST',status:'ASK',reply:'Na koji sprat?',missing:['details'],map:null}
+    for(const field of ['title','description']){
+      const rejected={...ask,[field]:copy}
+      await assert.rejects(runInterview(next,async()=>envelope(rejected)),/INVALID_MODEL_RESPONSE/,
+        [field,text,JSON.stringify(first.mapSpans)].join(' '))
+    }
+    assert.equal(first.mapSpans?.length,1)
+    assert.equal('mapSpans' in first.facts,false)
+    let calls=0
+    const fixed=await runInterview(next,async req=>{
+      calls++
+      assert.doesNotMatch(JSON.stringify(req),/mapSpans|privateLabel|resolutionId/)
+      assert.equal(contextOf(req).history[0].text.replace(/ +/g,' '),text.replace(/ +/g,' '))
+      return envelope({...ask,description:copy})
+    },undefined,async()=>assert.fail('history cannot authorize a lookup'),feedback=>async()=>{
+      assert.equal(feedback.section,'privateDescription')
+      calls++
+      return envelope({...ask,description:'Treba prevesti dve kutije i poneti ih na sprat.'})
+    })
+    assert.equal(calls,2)
+    assert.equal(fixed.reply,ask.reply)
+    assert.equal(fixed.facts.description,'Treba prevesti dve kutije i poneti ih na sprat.')
+    assert.equal(fixed.facts.mapRequest,undefined)
+    assert.equal(fixed.mapSpans,undefined)
+  }
+})
+
+test('only authorized ordered owner fragments are markers, without pin coordinates or a repeat search',async()=>{
+  const text='Od SPENS-a preko Dunavskog parka nazad do SPENS-a.'
+  const where='Pogledajte sva mesta.'
+  const a={...answer,map:{...answer.map,stops:[stop('SPENS',where),stop('Dunavski park',where),stop('SPENS',where)]}}
+  const first=await runInterview({...input,text},async()=>envelope(a),undefined,async()=>point)
+  assert.equal(first.mapSpans?.length,2)
+  for (const marker of first.mapSpans!) assert.ok(marker.length===2 && marker.every(Number.isSafeInteger))
+  const second=await runInterview({...input,text:'Treba mi i prikolica.',requestId:'c',
+    history:[{role:'user',text,sharedLocation:true,mapSpans:[[-1,100],[0,8000],[0,0]]},
+      {role:'assistant',text:'Ko još pomaže?'}]},
+    async()=>envelope({...answer,map:null,description:'Kutije staju u prikolicu.'}),undefined,
+    async()=>assert.fail('no lookup from history'))
+  assert.equal(second.facts.description,'Kutije staju u prikolicu.')
+})
+
 test('the author sees their own full address privately on the first generation, independently of the public job',async()=>{
   const calls:string[]=[]
   const result=await runInterview(input,async req=>{
