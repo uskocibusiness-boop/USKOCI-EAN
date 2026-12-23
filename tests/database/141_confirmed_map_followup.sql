@@ -112,11 +112,11 @@ begin
   perform pg_temp.expect(jsonb_array_length(result->'history')=1 and
     position(response->>'reply' in result#>>'{history,0,1,text}')>0,'next answer can refer to the real question');
 
-  foreach scenario in array array['moved','failed','unknown','malformed','disabled','timeout','redacted','ready','no_marker'] loop
+  foreach scenario in array array['moved','failed','unknown','malformed','disabled','timeout','private_context','ready','no_marker'] loop
     draft:=gen_random_uuid(); anchor:=gen_random_uuid(); rid:=gen_random_uuid();
     packet:=jsonb_build_object('draftId',draft,'requestId',rid,'version',2);
     tag:=jsonb_build_object('turnId',anchor);
-    perform pg_temp.followup_draft(person,sid,draft,anchor,case when scenario='redacted'
+    perform pg_temp.followup_draft(person,sid,draft,anchor,case when scenario='private_context'
       then '{"description":"Pozovite 060 123 4567"}'::jsonb else '{}'::jsonb end);
     if scenario='ready' then update private.drafts set stage='READY',missing='[]' where id=draft; end if;
     if scenario='no_marker' then update private.drafts set facts=facts-'mapNext' where id=draft; end if;
@@ -127,9 +127,9 @@ begin
         public.uskoci_interview_step(person,sid,'map.reserve',packet||tag||reserve)='{"state":"SKIP"}',scenario);
       continue;
     end if;
-    if scenario='redacted' then
-      perform pg_temp.expect(result->>'state'='ACQUIRED' and result#>'{known,description}' is null
-        and position('060' in result::text)=0,'unsafe public copy omitted');
+    if scenario='private_context' then
+      perform pg_temp.expect(result->>'state'='ACQUIRED' and result#>>'{known,description}'='Pozovite 060 123 4567'
+        and not exists(select from private.jobs where draft_id=draft), 'owner draft context does not publish a task');
       continue;
     end if;
     result:=public.uskoci_interview_step(person,sid,'map.reserve',packet||tag||reserve);

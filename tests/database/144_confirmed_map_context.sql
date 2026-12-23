@@ -70,8 +70,13 @@ begin
     '"Шифра 1221"','"primer@example.com"','"45.25199, 19.83066"','{"foo":"bar"}',to_jsonb(repeat('x',4001))] loop
     update private.drafts set facts=jsonb_set(facts,'{scope}',secret) where id=draft;
     turn:=public.uskoci_interview_step(person,sid,'map.begin',request);
-    perform pg_temp.expect(turn->>'state'='ACQUIRED' and turn#>'{facts,scope}' is null and turn#>'{known,scope}' is null,
-      'an unsafe or malformed scope cannot reach the follow-up');
+    if jsonb_typeof(secret)='string' and char_length(secret#>>'{}') between 2 and 4000 then
+      perform pg_temp.expect(turn->>'state'='ACQUIRED' and turn#>'{facts,scope}'=secret and turn#>'{known,scope}'=secret,
+        'owner text reaches the same private conversation unchanged');
+    else
+      perform pg_temp.expect(turn->>'state'='ACQUIRED' and turn#>'{facts,scope}' is null and turn#>'{known,scope}' is null,
+        'non-text or oversized note is not a valid field');
+    end if;
   end loop;
   update private.drafts set facts=jsonb_set(facts,'{scope}',to_jsonb(details)) where id=draft;
   request:=request||jsonb_build_object('turnId',anchor);

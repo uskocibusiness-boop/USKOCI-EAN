@@ -69,10 +69,10 @@ begin
     exception when raise_exception then if sqlerrm<>'SESSION_EXPIRED' then raise; end if; end;
     result:=public.uskoci_interview_step(person,sid,'map.finish',response);
     after_view:=private.draft_view(person,draft);
-    if scenario in ('ready','fixed') then
+    if scenario in ('ready','fixed','contact','address') then
       perform pg_temp.expect(result='{"state":"DONE"}' and after_view->>'stage'='READY' and after_view->'missing'='[]'
         and after_view->'version'='2' and after_view->'points'=before_view->'points'
-        and after_view->'facts'=(facts-array['scope','mapNext'])||review||
+        and after_view->'facts'=(facts-array['scope','mapNext'])||candidate||
           jsonb_build_object('afterMap',jsonb_build_object('turnId',anchor,'topic','details','reply',response->>'reply'))
         and jsonb_array_length(after_view->'turns')=1 and after_view#>>'{turns,0,text}'='Krečenje dve sobe.',
         scenario||' only copy and ready state change, no fake turn');
@@ -91,5 +91,9 @@ begin
     perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',person,'session_id',another)::text,true);
     perform pg_temp.expect(public.uskoci_commit('drafts.points',patch,rid)=saved and private.draft_view(person,draft)=after_view,
       'same pin receipt on second device');
+    if scenario in ('contact','address') then
+      perform pg_temp.expect(not exists(select from private.jobs where draft_id=draft),
+        'private model turns never authorize publishing');
+    end if;
   end loop;
 end $$;
