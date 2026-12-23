@@ -1,10 +1,11 @@
+import { cyrillic } from '../moderation/normalize.ts'
 import { hasContact, privacyReason } from '../moderation/privacy.ts'
 import { isLanguage, isMarketCode, type MarketCode } from '../region/markets.ts'
 import { anchorFor } from './anchor.ts'
 import { sources } from './data.ts'
 import { GeoFault, locationIQ, resultLimit, type GeoInput, type GeoTransport } from './geo-provider.ts'
 import { searchKey } from './names.ts'
-import { resolveTerritory, territoryById, territoryChoices, territoryContains } from './territories.ts'
+import { fullLocalName, qualifiedSettlement, resolveTerritory, territoryById, territoryChoices, territoryContains } from './territories.ts'
 
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
@@ -158,44 +159,101 @@ export function conflictingCities(expected:string|undefined, hit:{city:string;pl
     && !territoryContains(before,found) && !territoryContains(found,before)
 }
 
-// An explicit address, town[, country] has an independent town component.
-// A free-form sentence or a moved pin does not.
-function searchTown(text:string) {
-  const [line,town,country,...rest]=text.split(',').map(s=>s.trim())
-  if (!line || !town || rest.length || (country && searchKey(country)!=='srbija')) return
-  return town.replace(/^\d{5}\s+/,'')
+// Parse the authorized lookup, never the chat. A final administrative
+// qualifier is part of the town, not an inferred country or a second stop.
+function target(text:string) {
+  const [line,local='',...tail]=text.split(',').map(s=>s.trim())
+  if (tail.length && searchKey(tail.at(-1)!)==='srbija') tail.pop()
+  if (!line || tail.length>1 || (tail.length && (!local || !tail[0]))) return
+  const town=local.replace(/^\d{5}\s+/,'')
+  const postcode=local.match(/^\d{5}(?=\s)/)?.[0]
+  const area=tail[0]
+  const settlement=qualifiedSettlement(area ? town+', '+area : town)
+  return {line,town,postcode,area,settlement}
 }
 
-/** Match only the supplied street, full number and town against structured
- * fields. A named place by itself remains a normal, single-result lookup. */
-function matchingHouse(hits:Hit[],text:string,token:string,single:Hit|undefined) {
-  const [line,town,country,...extra]=text.split(',').map(part=>part.trim())
-  const split=line!.lastIndexOf(' ')
-  const number=line!.slice(split+1).toLowerCase()
-  if (split<1 || !houseNumber.test(number)) {
-    // Do not silently drop a separate unit/entrance or an unsupported suffix.
-    const street=single?.address.road ?? single?.address.pedestrian ?? single?.address.square
-    if (typeof street==='string') {
-      const prefix=searchKey(street)+' ', key=searchKey(line!)
-      if (key.startsWith(prefix) && /^\d/.test(key.slice(prefix.length))) return
-    }
-    return single && hits.every(h=>h.label===single.label) ? single : undefined
+const streetKey=(s:string)=>searchKey(s).replace(/^(?:ulica|ul) /,'')
+const houseKey=(s:string)=>cyrillic(s.toLowerCase())
+
+// A POI can stand on an unrelated road. Its structured name may corroborate
+// the lookup; a road alone or part of a word cannot establish a landmark.
+function namedHit(hit:Hit,line:string,exact=false) {
+  const query=searchKey(line)
+  if (!query) return false
+  let identified=false
+  for (const field of namedFeatures) {
+    const raw=hit.address[field]
+    if (typeof raw!=='string') continue
+    identified=true
+    const name=searchKey(raw)
+    if (name===query) return true
+    if (!exact && Math.min(name.length,query.length)>=3 &&
+      ((' '+query+' ').includes(' '+name+' ') || (' '+name+' ').includes(' '+query+' '))) return true
   }
-  const road=searchKey(line!.slice(0,split))
-  const city=searchKey((town??'').replace(/^\d{5}\s+/,''))
-  const postcode=town?.match(/^\d{5}(?=\s)/)?.[0]
-  if (!road || (!city && hits.length>1) || extra.length || (country && searchKey(country)!=='srbija')) return
+  // Some named POIs have a structured class and road, but no separate
+  // POI label. A display name alone cannot establish a numbered address.
+  return !identified && !exact && typeof hit.category==='string' && namedFeatures.includes(hit.category)
+    && searchKey(hit.label.split(',',1)[0]!)===query
+}
+
+function matchesPlace(hit:Hit,scope:NonNullable<ReturnType<typeof target>>,token:string,requireCity:boolean) {
+  const {town,postcode,area,settlement}=scope
+  const a=hit.address
+  if (postcode && a.postcode!=null && postcode!==a.postcode) return false
+  if (!town) return true
+  const local=locality(a,token,'RS')
+  if (settlement) return resolveTerritory('RS',a)===settlement.id
+  if (area) return !!local.area && searchKey(local.area)===searchKey(town) && searchKey(local.city)===searchKey(area)
+  const actual=resolveTerritory('RS',a)
+  const options=territoryChoices(town,'RS')
+  if (searchKey(local.city)===searchKey(town))
+    return options.length<2 || options.some(option=>option.id===actual)
+  if (!requireCity) return !!actual && !conflictingCities(town,{city:local.city,placeId:actual})
+  const [expected,other]=options
+  return fullLocalName(searchKey(town)) && !!expected && !other && expected.kind==='PLACE' && expected.id===actual
+}
+
+function matchingSearch(hits:Hit[],text:string,token:string,single:Hit|undefined) {
+  const scope=target(text)
+  if (!scope) return
+  const {line,town}=scope
+  const split=line.lastIndexOf(' ')
+  const number=line.slice(split+1).toLowerCase()
+  if (split<1 || !houseNumber.test(number)) {
+    if (!single) return
+    for (const hit of hits) {
+      if (hit.label!==single.label || areaOnly(hit)) return
+      const street=hit.address.road ?? hit.address.pedestrian ?? hit.address.square
+      const road=typeof street==='string' ? streetKey(street) : undefined
+      const key=streetKey(line)
+      if (!key || (road && key.startsWith(road+' ') && /^\d/.test(key.slice(road.length+1)))) return
+      if (road && road!==key && (key!==searchKey(line) || !namedHit(hit,line))) return
+      if (!matchesPlace(hit,scope,token,road===key)) return
+    }
+    return single
+  }
+  const road=streetKey(line.slice(0,split))
+  if (!road || (!town && hits.length>1)) return
+  // Numbers can also be part of a complete official name. Do not infer
+  // this from a display label, drop a supplied house number, or merge hits.
+  if (single && hits.length===1 && !single.entrance) {
+    const a=single.address
+    const street=a.road ?? a.pedestrian ?? a.square
+    const key=typeof street==='string' ? streetKey(street) : undefined
+    if (a.house_number==null && !['entrance','door','unit','flat'].some(k=>a[k]!=null) &&
+        key!==road && (key===streetKey(line) || namedHit(single,line,true)) &&
+        matchesPlace(single,scope,token,true)) return single
+  }
   let preferred:Hit|undefined
   let numbered:Hit|undefined
   let territory:string|undefined
   for (const hit of hits) {
     const a=hit.address
     const street=a.road ?? a.pedestrian ?? a.square
-    if (areaOnly(hit) || typeof street!=='string' || searchKey(street)!==road ||
-        typeof a.house_number!=='string' || a.house_number.toLowerCase()!==number ||
+    if (areaOnly(hit) || typeof street!=='string' || streetKey(street)!==road ||
+        typeof a.house_number!=='string' || houseKey(a.house_number)!==houseKey(number) ||
         hit.entrance || ['entrance','door','unit','flat'].some(k=>a[k]!=null) ||
-        (postcode && a.postcode!=null && postcode!==a.postcode)) return
-    if (city && searchKey(locality(a,token,'RS').city)!==city) return
+        !matchesPlace(hit,scope,token,true)) return
     if (hits.length===1) return hit
     const id=resolveTerritory('RS',a)
     if (!id || (territory && id!==territory) || hits.some(other=>!closeEnough(hit,other))) return
@@ -237,10 +295,10 @@ export async function processGeo(body: unknown,step: GeoStep,options: Settings):
     // A unique search hit already contains structured address details.
     // Reuse it without a second billed request for the same coordinates.
     try {
-      const hit=market==='RS' ? matchingHouse(hits,input.text,token,single) : single
+      const hit=market==='RS' ? matchingSearch(hits,input.text,token,single) : single
       if (!hit) return {candidates}
       const {latitude,longitude,label}=hit
-      const verified=await verifyPoint(hit,hit,market,token,step,inline,signal,market==='RS'?searchTown(input.text):undefined)
+      const verified=await verifyPoint(hit,hit,market,token,step,inline,signal)
       return {candidates:[{latitude,longitude,label}],verified}
     }
     catch (e) {
@@ -268,12 +326,11 @@ export function privateStreet(address: Row,token: string) {
 }
 
 async function verifyPoint(hit:ReturnType<typeof candidate>,pin:Position,market:MarketCode,token:string,
-  step:GeoStep,inline:boolean,signal?:AbortSignal,town?:string):Promise<Verified> {
+  step:GeoStep,inline:boolean,signal?:AbortSignal):Promise<Verified> {
   if (!hit) throw new GeoFault('GEO_UNRESOLVED')
   const territoryId = resolveTerritory(market,hit.address)
   if (!territoryId) throw new GeoFault('GEO_UNRESOLVED')
   const {city,area} = locality(hit.address,token,market)
-  if (town && conflictingCities(town,{city,placeId:territoryId})) throw new GeoFault('GEO_UNRESOLVED')
   const placeId = placeMarkets.get(territoryId) === market ? territoryId : null
   // Never replace the submitted pin with the provider's nearby feature.
   // Only a structured street or landmark, not the full response or search text.

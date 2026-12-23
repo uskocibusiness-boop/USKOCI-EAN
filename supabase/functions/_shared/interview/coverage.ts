@@ -1,7 +1,7 @@
 import { neighborhoods } from '../places/anchor.ts'
 import { names, searchKey } from '../places/names.ts'
 import {
-  municipalityChoices, territoryById, territoryChoices, territoryContains, type Territory,
+  fullLocalName, municipalityChoices, qualifiedSettlement, territoryById, territoryChoices, territoryContains, type Territory,
 } from '../places/territories.ts'
 import { isMarketCode, languages, type MarketCode } from '../region/markets.ts'
 import { marketName } from '../region/translation.ts'
@@ -54,7 +54,7 @@ const wholeLabels = new Map([
 // Shortcuts are convenient in an interactive picker, but "KG" can also
 // be a unit, and the unaccented "Indija" can name a foreign country.
 function registeredWords(key: string) {
-  return /^[a-z]+(?: [a-z]+)*$/.test(key) && !/^(?:kg|ns|n?bgd?|indij[aei])$/.test(key)
+  return /^[a-z]+(?: [a-z]+)*$/.test(key) && fullLocalName(key)
 }
 
 function namedRS(key: string): readonly Territory[] {
@@ -125,7 +125,7 @@ export function territory(label: string, market: MarketCode): Territory | undefi
   if (market === 'RS' && !matches.length) {
     const alternatives = namedRS(key)
     if (alternatives.length === 1) return alternatives[0]
-    return qualifiedRS(key)
+    return qualifiedSettlement(label) ?? qualifiedRS(key)
   }
 }
 

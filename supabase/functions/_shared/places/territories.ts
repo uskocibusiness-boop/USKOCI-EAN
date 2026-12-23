@@ -215,6 +215,27 @@ function administration(label: string, market: MarketCode): readonly Territory[]
   return territoryChoices(key,market).filter(t => t.id === belgrade || t.id === nis)
 }
 
+// Picker shortcuts can also name a unit of measure or another country.
+// Keep this check shared by the profile and the qualified address lookup.
+export function fullLocalName(key:string) {
+  return !/^(?:kg|ns|n?bgd?|indij[aei])$/.test(key)
+}
+
+// A municipality is a qualifier, not another settlement. Resolve only a
+// registered pair, including official names that contain parentheses. Never
+// choose a namesake by proximity or widen it to the whole municipality.
+export function qualifiedSettlement(label:string): Territory | undefined {
+  if (label.length>160) return
+  const parts=label.includes(',') ? label.split(',').map(v=>v.trim())
+    : /^(.+?) \(([^()]+(?: \([^()]+\))?)\)$/u.exec(label.trim())?.slice(1)
+  if (!parts || parts.length!==2 || !parts.every(v=>/^[\p{L}]+(?:[ -][\p{L}]+)*(?: \([\p{L} -]+\))?$/u.test(v))) return
+  if (!parts.every(value=>fullLocalName(searchKey(value)))) return
+  const parents=administration(parts[1]!,'RS')
+  const matches=territoryChoices(parts[0]!,'RS').filter(t=>t.kind==='PLACE' &&
+    parents.some(parent=>parent.id!==t.id && territoryContains(parent.id,t.id)))
+  return matches.length===1 ? matches[0] : undefined
+}
+
 /** Uses the address fields of an already verified reverse-geocoding result.
  * Never look up an address on the network, guess the nearest municipality,
  * or promote an unverified country to a supported work market. */

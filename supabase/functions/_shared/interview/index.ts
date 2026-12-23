@@ -1,5 +1,6 @@
 import { responsePayload } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
+import { qualifiedSettlement } from '../places/territories.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
@@ -150,10 +151,21 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     const confirmed=input.confirmedLocalities?.[index]
     // A different city cannot inherit this pin, even if it happens to
     // equal the earlier suggestion and Gemini omitted the stop number.
-    if (confirmed && !sameLocality(confirmed,stop.city,true)) changed.add(index+1)
-    const keep=saved && confirmed && !changed.has(index+1) && !stop.neighborhood && stop.lookup==null &&
+    const pair=typeof stop.neighborhood==='string' && stop.neighborhood
+      ? stop.neighborhood+', '+stop.city : stop.city
+    const settlement=input.market==='RS' ? qualifiedSettlement(pair) : undefined
+    // SQL may shorten the registered label to its public settlement. Keep
+    // an unchanged neighbouring stop only for this exact registered pair.
+    const echoed=settlement && confirmed && saved && stop.lookup==null &&
+      qualifiedSettlement(saved)?.id===settlement.id &&
+      sameLocality(confirmed,settlement.name.replace(/ \([^()]+\)$/u,''),true)
+    if (confirmed && !echoed && !sameLocality(confirmed,stop.city,true)) changed.add(index+1)
+    const keep=saved && confirmed && !changed.has(index+1) && (!stop.neighborhood || echoed) && stop.lookup==null &&
       !(Array.isArray(turn.clear) && turn.clear.includes('places'))
-    places.push(keep ? {city:saved} : {city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
+    // The provider may receive a registered settlement, never a tentative
+    // district, a private approach instruction or an unrelated second lookup.
+    const area=!search || stop.lookup==null || settlement ? stop.neighborhood : undefined
+    places.push(keep ? {city:saved} : {city:stop.city,area})
   }
   if (changed.size) turn.changedStops=[...changed]
   // Do not shift numbered stops when one town on a route is still unknown.
