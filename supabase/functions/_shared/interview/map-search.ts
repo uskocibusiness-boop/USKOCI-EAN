@@ -1,5 +1,6 @@
 import { privacyReason } from '../moderation/privacy.ts'
-import { copiesLookupName, mentionsPhrase, pendingStreet } from './map-request.ts'
+import { copiesLookupName, mentionsPhrase, pendingStreet, protectRouteHints } from './map-request.ts'
+import { conflictingCities } from './map-route.ts'
 import { InvalidModelResponse } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
@@ -7,9 +8,10 @@ import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } f
 export type SearchMap = (query: string) => Promise<MapSuggestion>
 
 function checkPublicCopy(input:InterviewInput, facts:InterviewFacts, phrase:string) {
+  const locations=facts.partialRoute?.filter((s):s is string=>s!==null) ?? facts.locations ?? []
   for (const field of ['title','description'] as const) {
     const value=facts[field]
-    if (value && value!==input.facts?.[field] && copiesLookupName(value,phrase,facts.locations??[]))
+    if (value && value!==input.facts?.[field] && copiesLookupName(value,phrase,locations))
       throw new InvalidModelResponse(field==='title'?'privateTitle':'privateDescription','PRIVATE_ADDRESS')
   }
 }
@@ -57,6 +59,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   if (Array.isArray(raw) && facts.pendingStreet && raw.length===1 && isPlain(raw[0]) && typeof raw[0].phrase==='string')
     protectedStops.add(raw[0].phrase)
   if (input.requestId && request?.turnId===input.requestId) rememberQueries(facts,protectedStops)
+  if (facts.partialRoute) protectRouteHints(input,raw,facts.partialRoute.length,protectedStops)
   for (const name of protectedStops) checkPublicCopy(input,facts,name)
   // As with other private follow-ups, omit only the unsafe optional question.
   // Do not lose a valid map or request a second search for the same point.
@@ -79,13 +82,19 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     const hint=raw.find(h=>isPlain(h) && h.stop===result.facts.pendingStreet?.stop)
     const noTown=isPlain(map) && map.action==='SEARCH' && Array.isArray(map.stops) && map.stops.length===1 &&
       isPlain(map.stops[0]) && map.stops[0].city===null
-    const question=isPlain(hint) && [hint.ifSeveral,noTown && hint.ifMissing].find(safe)
-    if (!question) throw Error('PRIVATE_REPLY')
+    // Only the original flat decision format used ifSeveral to ask for
+    // a city. A new stop with city=null has a dedicated Gemini alternative.
+    const question=isPlain(hint) && (noTown ? hint.ifMissing : hint.ifSeveral)
+    if (!safe(question)) throw Error('PRIVATE_REPLY')
     result.reply=question
     return
   }
   if (!search || !request || request.turnId!==input.requestId || request.suggestions) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
+  // A round trip can visit the exact same address twice. Only reuse a
+  // verified hit obtained in this call, indexed by the whole authorized
+  // query including the town. Each position still needs its own user tap.
+  const verified=new Map<string,Exclude<MapSuggestion,string>>()
   let unresolved = false
   let onMap: string | undefined
   let offline = false
@@ -102,15 +111,23 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
       }
       continue
     }
-    if (offline) {
+    const same=verified.get(query)
+    if (offline && !same) {
       suggestions[index]='unavailable'
       continue
     }
     const hint = raw.find(row=>isPlain(row) && row.stop===index+1)
     if (!isPlain(hint)) continue
     let found: MapSuggestion
-    try { found = await search(query) }
-    catch { found = 'unavailable' }
+    if (same) found={...same}
+    else {
+      try { found = await search(query) }
+      catch { found = 'unavailable' }
+      if (typeof found==='object') {
+        if (input.market==='RS' && conflictingCities(facts.locations?.[index],found)) found='missing'
+        else verified.set(query,found)
+      }
+    }
     suggestions[index] = found
     if (found === 'unavailable') {
       offline = true

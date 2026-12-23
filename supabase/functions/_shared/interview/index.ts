@@ -56,12 +56,13 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
       {stop:1,phrase:'',extend:true,ifOnMap,ifSeveral,ifMissing,ifUnavailable},
     ]}
   }
-  const replacing = input.locationAllowed && input.confirmedPlaces && input.confirmedPlaces===input.facts?.locations?.length
+  const replacing = !input.facts?.partialRoute && input.locationAllowed && input.confirmedPlaces &&
+    input.confirmedPlaces===input.facts?.locations?.length
   fields(map,['action','stops','afterMap',...(replacing ? ['confirmMove'] : [])])
   check(action===undefined || action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
   check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
-  const places:{city:string;area?:unknown}[]=[]
+  const places:({city:string;area?:unknown}|null)[]=[]
   for (const [index,stop] of map.stops.entries()) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
@@ -72,22 +73,25 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
       fields(hint,['phrase','extend',...outcomes])
       if (hint.phrase!=='' || hint.extend!==true) lookup.push({...hint,stop:index+1})
     }
-    if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) continue
+    if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) {
+      places.push(null)
+      continue
+    }
     check(typeof stop.city==='string','mapStops')
     places.push({city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
   }
   // Do not shift numbered stops when one town on a route is still unknown.
-  const complete=places.length===map.stops.length
+  const complete=!places.includes(null)
   const previous=input.facts?.locations
   const waitingForTown=map.stops.length===1 && !previous?.length
   // A repeated, unchanged PICK alongside the model's completed draft
   // must not turn an existing confirmation into a new pin request.
-  if (action==='PICK' && complete && previous?.length && input.confirmedPlaces===previous.length &&
+  if (action==='PICK' && !input.facts?.partialRoute && complete && previous?.length && input.confirmedPlaces===previous.length &&
       turn.status==='READY' && Array.isArray(turn.missing) && !turn.missing.length &&
       (turn.changedStops===undefined || (Array.isArray(turn.changedStops) && !turn.changedStops.length)) &&
       !(Array.isArray(turn.clear) && turn.clear.includes('places')) &&
       (!places.length || (places.length===previous.length &&
-        places.every((p,i)=>!p.area && p.city===previous[i])))) return turn
+        places.every((p,i)=>!!p && !p.area && p.city===previous[i])))) return turn
   // Gemini, not a street detector, chooses whether to ask or show the map.
   // Keep the wire flags understood by existing phones. A location selected
   // manually has exactly the same proof requirement as a search result.
@@ -97,7 +101,7 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     turn.missing=[...missing,action==='PICK'?'pin':'address']
     turn.status='ASK'
   }
-  return {...turn,places:complete?places:[],lookup:complete||waitingForTown?lookup:[],afterMap:map.afterMap}
+  return {...turn,places:complete||places.length>1?places:[],lookup:complete||waitingForTown||places.length>1?lookup:[],afterMap:map.afterMap}
 }
 
 // Only a completed, metered model decision can be corrected. A network
@@ -181,7 +185,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
         JSON.stringify(s.path)===JSON.stringify(row.path))
       row.proposedAt=prior ? prior.proposedAt ?? 0 : index.version
     }
-    if (changeSearch && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
+    if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
     // Compare only with the selected sentence. A lookup can replace the
     // default reply, so checking against it earlier loses a real question.

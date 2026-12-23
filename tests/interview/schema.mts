@@ -1,0 +1,38 @@
+import assert from 'node:assert/strict'
+
+// Validate simulated provider output against the actual contract for this
+// turn. Refuse unknown keywords rather than silently accepting a new rule.
+export function assertSchema(schema:unknown,value:unknown,path='$'):void {
+  assert.ok(schema && typeof schema==='object',path)
+  const s=schema as Record<string,any>
+  for (const name of Object.keys(s)) assert.ok([
+    'type','enum','description','anyOf','properties','required','additionalProperties',
+    'items','minItems','maxItems','minimum','maximum',
+  ].includes(name),'unsupported schema keyword '+name)
+  if (s.anyOf) {
+    const errors:string[]=[]
+    for (const option of s.anyOf) {
+      try { assertSchema(option,value,path); return }
+      catch (error) {
+        if (!(error instanceof assert.AssertionError) || error.message.includes('unsupported schema')) throw error
+        errors.push(error.message)
+      }
+    }
+    assert.fail(path+' no matching branch: '+errors.join(', '))
+  }
+  const type=value===null?'null':Array.isArray(value)?'array':Number.isInteger(value)?'integer':typeof value
+  assert.ok([s.type].flat().includes(type),path+' type '+type)
+  if (s.enum) assert.ok(s.enum.includes(value),path+' enum')
+  if (typeof value==='number') {
+    assert.ok(Number.isSafeInteger(value) && value >= (s.minimum??-Infinity) && value <= (s.maximum??Infinity),path+' range')
+  } else if (Array.isArray(value)) {
+    assert.ok(value.length >= (s.minItems??0) && value.length <= (s.maxItems??Infinity),path+' size')
+    value.forEach((item,i)=>assertSchema(s.items,item,path+'['+i+']'))
+  } else if (value && typeof value==='object') {
+    for (const key of s.required??[]) assert.ok(Object.hasOwn(value,key),path+' missing '+key)
+    for (const [key,child] of Object.entries(value)) {
+      if (Object.hasOwn(s.properties,key)) assertSchema(s.properties[key],child,path+'.'+key)
+      else assert.notEqual(s.additionalProperties,false,path+' unexpected '+key)
+    }
+  }
+}

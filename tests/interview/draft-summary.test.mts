@@ -68,14 +68,27 @@ test('incomplete corrections and inconsistent saved work or price data cannot cl
   const fixed={kind:'FIXED_WINDOW' as const, startsAt:'2026-12-26T09:00:00Z', endsAt:'2026-12-26T11:00:00Z'}
   const visit:Draft={...task,facts:{...task.facts,schedule:fixed,priceBasis:'HOURLY',durationMinutes:120}}
   assert.equal(reviewStep(visit),'ready')
-  for (const change of [{schedule:{...fixed,endsAt:undefined}},{schedule:{...fixed,startsAt:fixed.endsAt}},
-      {schedule:{...fixed,endsAt:'invalid'}},{durationMinutes:undefined},{locations:['  ']},
+  for (const change of [{schedule:{...fixed,startsAt:undefined}},{schedule:{...fixed,startsAt:fixed.endsAt}},
+      {schedule:{...fixed,endsAt:'invalid'}},{durationMinutes:121},{durationMinutes:undefined},{locations:['  ']},
       {price:{minor:120000,currency:'EUR'}}]) {
     assert.equal(reviewStep({...visit,facts:{...visit.facts,...change}}),undefined)
   }
   for (const change of [{services:[{...work.facts.services[0],capacity:undefined}]},{areas:[]},
       {areas:['  ']},{radiusKm:0},{territoryIds:[''],radiusKm:undefined}]) {
     assert.equal(reviewStep({...work,points:[pin],facts:{...work.facts,...change}}),undefined)
+  }
+})
+
+test('an exact start without an end keeps the cutoff and is not an open flexible interval',()=>{
+  const startsAt='2026-12-26T09:00:00Z'
+  for (const terms of [{priceBasis:'TOTAL' as const},{priceBasis:'HOURLY' as const,durationMinutes:30}]) {
+    const fixed:Draft={...task,facts:{...task.facts,...terms,schedule:{kind:'FIXED_WINDOW',startsAt}}}
+    assert.equal(reviewStep(fixed),'ready')
+    assert.equal(reviewStep({...fixed,points:[]}),'points')
+    assert.equal(publishCutoff(fixed),Date.parse(startsAt))
+    const label=draftSummary(fixed,'sr-Latn',t).facts.find(f=>f.art==='calendar')?.text ?? ''
+    assert.match(label,/26.*2026.*10:00/u)
+    assert.doesNotMatch(label,/Od |Do | – |10:30/u)
   }
 })
 

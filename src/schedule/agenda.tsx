@@ -47,7 +47,7 @@ export function Summary({ item, day, plan }: { item: Scheduled; day?: string; pl
   const context = [item.person, city].filter(Boolean).join(' · ')
   const role = item.owner ? t('Vaš zadatak') : t('Uskačete')
   const title = item.title || t('Dogovor')
-  const standard = item.startsAt && item.endsAt
+  const standard = item.startsAt
     ? intervalText(item.startsAt, item.endsAt, item.zone, language, day)
     : item.state === 'CANCELLED' ? t('Otkazan')
     : validDate(item.flexibleDate) ? t('{date} · po dogovoru', { date: dayText(item.flexibleDate, language) })

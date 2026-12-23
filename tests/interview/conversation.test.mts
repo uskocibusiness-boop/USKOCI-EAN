@@ -116,7 +116,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   const [noTime,deadline,fixed]=schema.properties.time.anyOf
   assert.equal(noTime.type,'null')
   assert.deepEqual(deadline.required,['kind','until'])
-  assert.deepEqual(fixed.required,['kind','from','until'])
+  assert.deepEqual(fixed.required,['kind','from'])
   assert.equal(deadline.additionalProperties,false)
   assert.equal(schema.properties.services.maxItems,1)
   const [local,remote]=schema.properties.services.items.anyOf

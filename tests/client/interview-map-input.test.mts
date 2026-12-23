@@ -8,6 +8,7 @@ import * as recovery from '../../src/interview/recovery.ts'
 import * as geo from '../../src/interview/geo.ts'
 import * as points from '../../src/interview/point-flow.ts'
 import * as suggestions from '../../src/interview/map-suggestions.ts'
+import {offerSearch} from '../../src/interview/map-disclosure.ts'
 import * as routes from '../../src/interview/route-memory.ts'
 import * as summaryModule from '../../src/interview/draft-summary.ts'
 import * as models from '../../src/interview/models.ts'
@@ -24,6 +25,14 @@ type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:bool
   onPick?(point:{latitude:number;longitude:number}):void}
 const noop=()=>null
 const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
+
+test('a question about places offers a choice before a named landmark, without guessing from the name',()=>{
+  const text='Kod Promenade u Novom Sadu'
+  assert.equal(offerSearch(text,{missing:['places'],points:[]}),true)
+  assert.equal(offerSearch(text,{missing:['service'],points:[]}),false)
+  assert.equal(offerSearch(text),false)
+  assert.equal(offerSearch('',{missing:['places'],points:[]}),false)
+})
 
 test('inline maps preserve pending input and only offer a saved route for review',async t=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
@@ -58,6 +67,7 @@ test('inline maps preserve pending input and only offer a saved route for review
   const destinations:string[]=[]
   const writes:unknown[][]=[]
   const lookups:unknown[]=[]
+  let searchResult:unknown
   const reading={placeId:'gn:3194360',city:'Novi Sad',area:'Futog',resolutionId:'proof',
     latitude:45.24,longitude:19.71,label:'Probni objekat'}
   const session={
@@ -98,7 +108,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
     '@/data/edge':{invoke:async(route:string,body:{mode:string})=>{
       lookups.push([route,body])
-      return body.mode==='REVERSE'?reading:{candidates:[reading],verified:reading}
+      return body.mode==='REVERSE'?reading:searchResult??{candidates:[reading],verified:reading}
     }},
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
@@ -263,6 +273,54 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(widgets.has(credit) && !find('confirm-inline-pin').disabled)
       assert.equal(lookups.length,2,'opening a verified suggestion never repeats the address search')
       assert.equal(saved.length,2,'only a deliberate confirmation saves a location')
+    })
+    await t.test('a return to the same suggested pin needs a separate tap and keeps the middle visit in order',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const from=lookups.length
+      const start={...reading,privateLabel:'Početak i povratak'}
+      const middle={...reading,privateLabel:'Međustanica',longitude:19.77,resolutionId:'second'}
+      const saved:Confirmed[][]=[]
+      const draft:Draft={id:'trip',market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],
+        missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+        facts:{services:[{id:'test',label:'Prevoz robe',modes:['ON_SITE']}],locations:['Futog','Futog','Futog'],
+          mapRequest:{turnId:'a',queries:['Prvi, Futog','Drugi, Futog','Prvi, Futog'],suggestions:[start,middle,start]}}}
+      const show=(key:string)=>actOn(()=>root.render(h(InlinePoint,{key,draft,active:true,assist:true,
+        onPan:noop,onSave:points=>saved.push(points)})))
+      await show('first')
+      await press('inline-point-0')
+      assert.equal(find('map-address').children,start.privateLabel)
+      await press('confirm-inline-pin')
+      assert.equal(find('map-address').children,middle.privateLabel)
+      await press('confirm-inline-pin')
+      assert.equal(find('map-address').children,start.privateLabel)
+      assert.equal(saved.length,0)
+      await show('resumed')
+      await press('inline-point-2')
+      assert.equal(find('map-address').children,start.privateLabel)
+      assert.equal(saved.length,0)
+      await press('confirm-inline-pin')
+      assert.deepEqual(saved.map(points=>points.map(p=>p.resolutionId)),[['proof','second','proof']])
+      assert.equal(lookups.length,from)
+    })
+    await t.test('expanded map distinguishes several from unverified results without asking for the same city',async()=>{
+      const {GeoSearch}=modules['./geo-lookup'] as typeof import('../../src/interview/geo-lookup.tsx')
+      const initial='TC Promenada, Novi Sad'
+      const from=lookups.length
+      const fail=()=>assert.fail('an inconclusive lookup cannot supply a pin')
+      await actOn(()=>root.render(h(GeoSearch,{initial,market:'RS',manual:false,assign:false,onLocal:fail,onCandidate:fail})))
+      assert.equal(lookups.length,from)
+      for (const [candidates,expected] of [
+        [[reading,{...reading,longitude:19.8}],'Više mesta odgovara pretrazi. Dodajte bliži detalj.'],
+        [[reading],'Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'],
+        [[],'Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'],
+      ] as const) {
+        searchResult={candidates}
+        await press('search-address')
+        assert.equal(find('notice').value,expected)
+        assert.equal(find('find-place').value,initial)
+      }
+      searchResult=undefined
+      assert.equal(lookups.length-from,3)
     })
     await t.test('Android Back closes a visible review and passes through immediately after saving',async()=>{
       const draft:Draft={id:'review-back',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],

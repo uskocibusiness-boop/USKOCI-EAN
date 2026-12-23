@@ -309,7 +309,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       saveInput(true)
       photos.reportChatError(undefined)
       void result.finally(()=>saveInput(false))
-    },askSearch)
+    // Offer the independent, initially unchecked choice in the existing
+    // first consent sheet. Never open another sheet for a greeting.
+    },askSearch || (!!content && !d && !ai.isAllowed('assistant') && decision===undefined))
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)

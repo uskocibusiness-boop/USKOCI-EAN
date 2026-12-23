@@ -23,10 +23,14 @@ export function proposedMap(facts: InterviewFacts, now: string): boolean {
 
 // Compare only the ending of an intact word. Do not derive a name, infer
 // what is a landmark, or fold accents in the stem. Gemini supplies the name.
-function declined(name:string, word:string): boolean {
+function declined(name:string, word:string, compound=false): boolean {
   if (word===name) return true
-  if (name.length>=3 && word.startsWith(name+'-') &&
+  if (name.length>=(compound?2:3) && word.startsWith(name+'-') &&
       /^(?:а|у|ом|ем|и|е)$/u.test(cyrillic(word.slice(name.length+1)))) return true
+  // Fleeting "a" before r (centar → centra) is only admissible inside
+  // a complete multi-word name. Never omit or rearrange a source token.
+  if (compound && name.length>=6 && cyrillic(name.slice(-3))==='тар' &&
+      word.startsWith(name.slice(0,-2)) && /^р(?:а|у|ом)$/u.test(cyrillic(word.slice(name.length-2)))) return true
   const last = cyrillic(name.slice(-1))
   const stem = /^[аеио]$/u.test(last) ? name.slice(0,-1) : name
   if (stem.length<3 || !word.startsWith(stem)) return false
@@ -37,7 +41,7 @@ function declined(name:string, word:string): boolean {
   return /^(?:а|у|ом|ем)$/u.test(ending)
 }
 
-function sameName(name:string, word:string) {
+function sameName(name:string, word:string, compound:boolean) {
   // Compare words across scripts without folding accents or changing the
   // source indices. A Latin digraph can be a single Cyrillic letter.
   if (name!==word && /[а-яђјљњћџ]/u.test(name)!==/[а-яђјљњћџ]/u.test(word)) {
@@ -46,7 +50,7 @@ function sameName(name:string, word:string) {
     word=cyrillic(word)
   }
   const parts=name.split('-'), given=word.split('-')
-  if (parts.length===1) return declined(name,word)
+  if (parts.length===1) return declined(name,word,compound)
   return parts.length===given.length && parts.every((part,i)=>declined(part,given[i]!))
 }
 
@@ -78,7 +82,7 @@ function nameSpan(source:string, name:string, redact=false) {
       end=token.index+token[0].length
       const word=token[0]
       if (j===names) return word===part
-      return sameName(part,word) || (redact && sameName(word,part))
+      return sameName(part,word,names>1) || (redact && sameName(word,part,names>1))
     })) continue
     if (!redact && (/\p{N} $/u.test(source.slice(0,start)) || cutNumber(source,start,end))) continue
     // A declined abbreviation already contains the exact selected name.
@@ -148,6 +152,27 @@ export function pendingStreet(input:InterviewInput) {
   return {stop:marker.stop,phrase}
 }
 
+function checkedSpan(source:string, phrase:string, inflected:boolean) {
+  if (!clean(phrase,120) || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase)
+    || hasContact(phrase) || privacyReason(phrase) === 'PRIVATE_DATA') return
+  const name=normalize(phrase)
+  return literalSpan(source,name) ?? (inflected ? nameSpan(source,name) : undefined)
+}
+
+const normalizedHint=(phrase:string)=>wordHyphens(phrase.normalize('NFC').trim().replace(/ +/g,' '))
+
+/** A route with a gap must not issue even a partial lookup. Still protect
+ * the same authorized private fragments from publication on this turn. */
+export function protectRouteHints(input:InterviewInput, hints:unknown, size:number, names:Set<string>) {
+  if (!input.locationAllowed || !input.requestId || !Array.isArray(hints) || !hints.length || hints.length>size) return
+  const source=authorized(input.text)
+  for (const hint of hints) {
+    if (!hint || !Number.isInteger(hint.stop) || hint.stop<1 || hint.stop>size || typeof hint.phrase!=='string') continue
+    const phrase=normalizedHint(hint.phrase)
+    if (checkedSpan(source,phrase,input.market==='RS' && !hint.extend)) names.add(phrase)
+  }
+}
+
 /** A lookup must be a fragment Gemini identified in an authorized user turn.
  * Malformed optional hints never trigger a network call or erase a valid turn. */
 export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hints: unknown) {
@@ -164,11 +189,8 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
     const city = facts.locations?.[i]
     const resume = !!pending && pending.stop===hint.stop && hint.extend===true && hint.phrase===''
     const source = resume ? pending.phrase : current
-    const phrase = resume ? source : wordHyphens(hint.phrase.normalize('NFC').trim().replace(/ +/g,' '))
-    if (!clean(phrase,120) || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase)
-      || hasContact(phrase) || privacyReason(phrase) === 'PRIVATE_DATA') continue
-    const name=normalize(phrase)
-    const span=literalSpan(source,name) ?? (input.market==='RS' && !hint.extend ? nameSpan(source,name) : undefined)
+    const phrase = resume ? source : normalizedHint(hint.phrase)
+    const span=checkedSpan(source,phrase,input.market==='RS' && !hint.extend)
     if (!span) continue
     if (!city) {
       if (!resume && hint.stop===1 && !input.facts?.locations?.length && current.length<=900 &&

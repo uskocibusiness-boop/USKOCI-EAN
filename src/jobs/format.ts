@@ -57,7 +57,8 @@ export function scheduleLabel(time: JobTime, language: Language, t: Translator) 
   const finish = endsAt ? localDateTime(endsAt, zone) : null
   const date = (at: string | number) => formatDate(at, zone, language)
   const instant = (at: string) => formatDateTime(at, zone, language)
-  if (timeKind === 'FIXED_WINDOW' && startsAt && endsAt && start && finish) {
+  if (timeKind === 'FIXED_WINDOW' && startsAt && start) {
+    if (!endsAt || !finish) return instant(startsAt)
     const sameClock = start.date === finish.date && start.offset === finish.offset
     const end = instant(endsAt)
     return instant(startsAt) + (sameClock && !end.includes('UTC') ?

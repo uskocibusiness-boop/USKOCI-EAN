@@ -28,9 +28,13 @@ export function reviewStep(d?:Draft):'points'|'ready'|undefined {
     if (a.priceMode==='MY_PRICE' && (!a.price?.minor || !a.priceBasis ||
         a.price.currency!==markets[d.market].currency || (a.priceBasis==='HOURLY' && !a.durationMinutes))) return
     const {kind,startsAt,endsAt}=a.schedule
-    if (kind==='FIXED_WINDOW' && (!startsAt || !endsAt)) return
-    if ([startsAt,endsAt].some(at=>at!=null && !Number.isFinite(Date.parse(at))) ||
-        (startsAt && endsAt && Date.parse(endsAt)<=Date.parse(startsAt))) return
+    if (kind==='FIXED_WINDOW' && !startsAt) return
+    if ([startsAt,endsAt].some(at=>at!=null && !Number.isFinite(Date.parse(at)))) return
+    if (a.durationMinutes!=null && (!Number.isInteger(a.durationMinutes) || a.durationMinutes<1)) return
+    if (startsAt && endsAt) {
+      const span=Date.parse(endsAt)-Date.parse(startsAt)
+      if (span<=0 || (a.durationMinutes && span<a.durationMinutes*60_000)) return
+    }
     if (onSite!==!!a.locations?.length || a.locations?.some(name=>!name?.trim())) return
   } else {
     if (!capacityConfirmed(a.services) || a.services.some(s=>!s.label?.trim())) return

@@ -1,5 +1,6 @@
 import { contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { newMapRequest, proposedMap } from './map-request.ts'
+import { saveRoute } from './map-route.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
@@ -37,6 +38,7 @@ function schedule(value: unknown, zone: string): Schedule {
     return {kind:'FLEXIBLE',endsAt:instant(until,zone,true,true)}
   }
   check(kind === 'FLEXIBLE' || kind === 'FIXED_WINDOW','schedule')
+  check(kind !== 'FIXED_WINDOW' || from !== undefined,'schedule')
   const result: Schedule = {kind}
   if (from !== undefined) result.startsAt = instant(from,zone,false,kind === 'FLEXIBLE')
   if (until !== undefined) result.endsAt = instant(until,zone,true,kind === 'FLEXIBLE')
@@ -83,20 +85,12 @@ function manualStops(input: InterviewInput, facts: InterviewFacts, patch: Record
     (selected===undefined || selected===i) ? [i+1] : [])
 }
 
-// A task has one entry per stop. City and district travel together in
-// the existing draft label. Never collapse two visits to the same town.
-function stopLabel(value:unknown) {
-  if (typeof value==='string') return cleanPlace(value)
-  fields(value,['city','area'])
-  const city=cleanPlace(value.city)
-  if (value.area==null || value.area==='') return city
-  const area=cleanPlace(value.area)
-  return key(area)===key(city) ? city : cleanPlace(area+', '+city)
-}
-
 function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>, clear: string[]) {
   for (const field of clear) {
-    if (field === 'places') delete facts.locations
+    if (field === 'places') {
+      delete facts.locations
+      delete facts.partialRoute
+    }
     else if (field === 'price') clearPrice(facts)
     else {
       check(field === 'schedule' || field === 'durationMinutes' || field === 'people'
@@ -106,7 +100,7 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
   }
   if ('places' in patch) {
     check(Array.isArray(patch.places) && patch.places.length <= 12)
-    if (patch.places.length) facts.locations = patch.places.map(stopLabel)
+    if (patch.places.length) saveRoute(facts,patch.places,input.market)
   }
   const remote = facts.services.some(s => s.modes.includes('REMOTE'))
   const cleared = clear.includes('places')
@@ -117,18 +111,30 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     if ((Array.isArray(patch.places) && patch.places.length) ||
         (Array.isArray(patch.lookup) && patch.lookup.length)) throw new InvalidModelResponse('remoteMap')
     delete facts.locations
+    delete facts.partialRoute
+    delete facts.afterMap
+  } else if (facts.partialRoute) {
+    delete facts.mapRequest
     delete facts.afterMap
   } else {
     const before = input.facts?.locations
     const places = facts.locations
     if (input.requestId && places?.length && before?.length) {
       const changes = patch.changedStops ?? []
-      const stops = !Array.isArray(changes) ? [] : changes.length
+      const stops = cleared ? places.map((_,i)=>i+1) : !Array.isArray(changes) ? [] : changes.length
         ? [...new Set(changes.filter((n): n is number => Number.isInteger(n) && n>=1 && n<=places.length))]
         : manualStops(input,facts,patch)
+      // An old pin at a previously unknown stop cannot be inherited solely
+      // because the new destination happens to have the same city label.
+      if (!cleared) input.facts?.partialRoute?.forEach((label,i)=>{
+        if (label===null && i<before.length && !stops.includes(i+1)) stops.push(i+1)
+      })
       if (stops.length) facts.locationChange={turnId:input.requestId,stops}
     }
-    const mapRequest = cleared ? undefined : newMapRequest(input,facts,patch.lookup)
+    // An explicit reset may also provide the replacement in the same
+    // message. It cannot extend, resume or inherit any previous search.
+    const mapRequest = cleared && !places?.length ? undefined
+      : newMapRequest(cleared ? {...input,facts:undefined} : input,facts,patch.lookup)
     if (mapRequest) facts.mapRequest = mapRequest
     else if (facts.mapRequest) {
       // Drop an obsolete private search even when the new pin is in the same city.
@@ -228,7 +234,8 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
   }
 }
 
-type Section = 'service'|'modes'|'capacity'|'exclusions'|'handoff'|'coverage'|'places'|'details'|'price'|'duration'|'schedule'
+type Section = 'service'|'modes'|'capacity'|'exclusions'|'handoff'|'coverage'|'places'|'details'|'price'|'schedule'
+  |'scheduleOrder'|'schedulePast'|'durationWindow'|'durationRequired'
 
 // Only a fixed section code can leave this boundary, never a user's values.
 export class IncompleteDraft extends Error {
@@ -240,6 +247,22 @@ export class IncompleteDraft extends Error {
 }
 function complete(section:Section,value:unknown): asserts value {
   if (!value) throw new IncompleteDraft(section)
+}
+
+// An exact departure is a point unless the user also gave an end. A
+// duration is neither an end nor evidence that an interval was intended.
+function checkTime(facts: InterviewFacts, now: string) {
+  if (!facts.schedule) return
+  const {kind,startsAt,endsAt} = facts.schedule
+  if (kind === 'FIXED_WINDOW') complete('schedule',startsAt)
+  const start = startsAt ? Date.parse(startsAt) : undefined
+  const end = endsAt ? Date.parse(endsAt) : undefined
+  check((start === undefined || Number.isFinite(start)) && (end === undefined || Number.isFinite(end)),'schedule')
+  if (start !== undefined && end !== undefined) complete('scheduleOrder',end > start)
+  const cutoff = kind === 'FIXED_WINDOW' ? start : end
+  if (cutoff !== undefined) complete('schedulePast',cutoff > Date.parse(now))
+  if (start !== undefined && end !== undefined && facts.durationMinutes)
+    complete('durationWindow',end - start >= facts.durationMinutes * 60_000)
 }
 
 function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
@@ -270,19 +293,13 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   }
   if (onSite) complete('places',facts.locations?.length)
   else complete('places',!facts.locations?.length)
-  complete('details',facts.title && facts.description && facts.people && facts.schedule && facts.priceMode)
+  complete('details',facts.title && facts.description && facts.people && facts.priceMode)
+  complete('schedule',facts.schedule)
+  checkTime(facts,input.now)
   if (facts.priceMode === 'MY_PRICE') {
     complete('price',facts.priceBasis && facts.price?.currency === input.currency && isPriceMinor(facts.price.minor,
       facts.priceBasis === 'TOTAL' ? facts.people : 1))
-    if (facts.priceBasis === 'HOURLY') complete('duration',facts.durationMinutes)
-  }
-  const {startsAt,endsAt,kind} = facts.schedule
-  const now = Date.parse(input.now)
-  if (kind === 'FIXED_WINDOW') complete('schedule',startsAt && endsAt && Date.parse(startsAt) > now)
-  if (endsAt) complete('schedule',Date.parse(endsAt) > now)
-  if (startsAt && endsAt) {
-    const span = Date.parse(endsAt) - Date.parse(startsAt)
-    complete('duration',span > 0 && (!facts.durationMinutes || span >= facts.durationMinutes * 60_000))
+    if (facts.priceBasis === 'HOURLY') complete('durationRequired',facts.durationMinutes)
   }
 }
 
@@ -339,9 +356,17 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
   check(status === 'ASK' || status === 'READY' || status === 'REVIEW' || status === 'BLOCK')
   const facts = structuredClone(initial)
-  if (need && initial.afterMap && initial.locations?.length &&
-      input.confirmedPlaces===initial.locations.length) facts.afterMap={...initial.afterMap,answered:true}
-  else delete facts.afterMap
+  // A legacy contradictory range must not break even a detour or a BLOCK.
+  // Keep the known appointment, never silently promote a date range.
+  const prior = facts.schedule
+  const broken = prior?.startsAt && prior.endsAt && Date.parse(prior.endsAt) <= Date.parse(prior.startsAt)
+  if (need && broken) {
+    if (prior.kind === 'FIXED_WINDOW') delete prior.endsAt
+    else delete facts.schedule
+  }
+  // Keep the question across asides, both before and after a pin is confirmed.
+  // A message on a different subject is not an answer to it.
+  if (!need || !initial.locations?.length) delete facts.afterMap
   delete facts.intent
   delete facts.pendingStreet
   delete facts.locationChange
@@ -353,7 +378,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (intent!==(need?'REQUEST':'OFFER')) {
       // A different destination needs an explicit tap. Apply no changes and
       // make no location lookup even if the model also returned suggestions.
-      return {source:'GEMINI',reply,usage,status:'ASK',missing:[],facts}
+      return {source:'GEMINI',reply,usage,status:'ASK',missing:need && facts.partialRoute?['places','locations']:[],facts}
     }
   } else if (status==='READY') throw Error('INCOMPLETE_FIELDS')
   patch=suggestions(patch,need)
@@ -396,13 +421,38 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     }
   }
   if (need) {
-    // A field explicitly marked missing by Gemini is not a confirmed change.
-    // Never promote contradictory suggestions into defaults or change its reply.
+    // A missing time is not consent to a default. An explicit clock can
+    // still supply a known start or repair an invalid earlier suggestion.
     const changes = {...patch}
-    if (missing.includes('time') || missing.includes('schedule')) delete changes.time
+    if (missing.includes('time') || missing.includes('schedule')) {
+      const time=changes.time
+      const start = !prior && isPlain(time) && time.kind==='FIXED_WINDOW'
+      const repair = broken && isPlain(time) && (time.from || time.until)
+      if (!start && !repair) delete changes.time
+    }
     if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
     if (missing.includes('payment') || missing.includes('price')) delete changes.payment
     needFields(input,facts,changes,clear)
+    if (status==='ASK' && ('time' in changes || 'duration' in changes)) checkTime(facts,input.now)
+    if (facts.partialRoute) {
+      complete('places',status!=='READY')
+      // "locations" hides the former route on clients that still have its
+      // approved points. Only a complete model decision can open a new map.
+      const fields=missing.filter(k=>k!=='pin' && k!=='address')
+      return {source:'GEMINI',reply,usage,status:'ASK',missing:[...new Set([...fields,'places','locations'])],facts}
+    }
+    if (facts.afterMap && !facts.afterMap.answered) {
+      const topic=facts.afterMap.topic
+      const field=topic==='details'?'description':topic==='service'?'services':topic
+      const resolved=status==='READY' || (topic && field && Object.hasOwn(changes,field) && !missing.includes(topic)
+        && (field!=='services' || !!facts.services.length))
+      if (input.confirmedPlaces===initial.locations?.length) {
+        if (resolved || !topic) facts.afterMap.answered=true
+      } else if (resolved) {
+        // It was answered before the pin was confirmed. It was never shown.
+        delete facts.afterMap
+      }
+    }
     if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) delete facts.afterMap
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
@@ -424,7 +474,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     } else if (waitingForMap && input.requestId && status==='ASK' && (mapAvailable || !missing.includes('address'))
         && isPlain(next) && next.step==='ASK' && typeof next.question==='string'
         && clean(next.question,600) && !privacyReason(next.question,'assistant')) {
-      facts.afterMap={turnId:input.requestId,reply:next.question.trim()}
+      const topic=next.topic
+      facts.afterMap={turnId:input.requestId,reply:next.question.trim(),
+        ...(typeof topic==='string' && ['details','service','people','duration','payment','time'].includes(topic) && {topic})}
     }
   } else workerFields(index,input,facts,patch,clear)
   if (status === 'READY') {

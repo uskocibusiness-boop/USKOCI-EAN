@@ -102,7 +102,9 @@ export function hasContact(value:string): boolean {
 }
 
 const exactRequest = /\b(?:tacn\w* adres\w*|tocn\w* adres\w*|cela adresa|kucni broj|broj ulaza|tacen naslov|tocen naslov|exact address|full address|street address|adresa e sakte|posalji lokaciju|posaljite lokaciju|send (?:the |your )?(?:location|coordinates)|sifra (?:za )?(?:ulaz\w*|vrat\w*|interfon\w*)|entry code|door code|kod za ulaz)\b/
-const addressLine = /\b(?:ulic[aeiu]|ul|ulicata|bulevar\w*|bul|trg\w*|avenij\w*|kej|aleja|cesta|naslov|bb|staza|adresa|address|street|road|avenue|boulevard|rruga|rruge|rr)\b(?:[\s.'-]+[a-z\d]{1,32}){0,6}?\s+(?:(?:broj|br|nr|no)\.?\s*)?(?:\d{1,4}[a-d]?(?:\/\d+)?|bb)\b(?![.,]\d|\s*(?:km|m2|kg|rsd|eur|bam|mkd|all|din|h|osob|ljudi|€)\b)/
+// A merchant declaration is not the start of a square name. Keep the
+// whole number (including 3D) sensitive after every actual street marker.
+const addressLine = /\b(?:ulic[aeiu]|ul|ulicata|bulevar\w*|bul|trg(?!ov(?:ac|aca|c(?:[aeiu]|em|ima))\b)\w*|avenij\w*|kej|aleja|cesta|naslov|bb|staza|adresa|address|street|road|avenue|boulevard|rruga|rruge|rr)\b(?:[\s.'-]+[a-z\d]{1,32}){0,6}?(?:\s+|[,:]\s*)(?:(?:broj|br|nr|no)\.?\s*)?(?:\d{1,4}[a-d]?(?:\/\d+)?|bb)\b(?![.,]\d|\s*(?:km|m2|kg|rsd|eur|bam|mkd|all|din|h|osob|ljudi|€)\b)/
 const addressEnding = /\b(?:[a-z]{3,}(?:ovic[ae]|evic[ae]|ick[aeiou]|sk[aeiou]|[oe]v(?:[aeiu]|oj)|inoj|ino|ina|insk[aeiou]|ansk[aeiou]|ceva|cevoj)|cara dusana|vojvode stepe|kralja petra|kralja milana|kralja aleksandra|kneza milosa|knez mihailov[ae]|kraljice marije)\s+(?:(?:br|broj|nr)\.?\s*)?\d{1,4}[a-d]?(?:\/\d+)?\b(?![.,]\d|\s*(?:km|kg|m2|m²|m|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
 const addressEnglish = /\b\d{1,5}\s+(?:[a-z'-]+\s+){1,5}(?:street|road|avenue|lane|drive|boulevard|st|rd|ave)\b/
 const unitCode = /\b(?:stan|apartman|ulaz|interfon|sifra ulaza|vhod|vvlez|apartment|apt|flat|hyrja)\s*(?:(?:br|broj|nr|no)\.?\s*)?[#:]?\s*\d{1,5}[a-z]?\b(?![.,]\d|\s*(?:km|m2|m²|kg|kvadrata|rsd|eur|bam|mkd|all|din|h|sati|sat|osob|ljudi|€)\b)/
@@ -117,7 +119,8 @@ const technicalLabel = String.raw`gresk[aeiu](?=\s+(?:(?:br\.?|broj)\s+)?[1-5]\d
 // Read complete quantities and dates in the scratch copy only. A house
 // suffix alone is ambiguous. Explicit street markers are checked separately.
 const measureUnit = String.raw`(?:sek(?:und[aeiu]?)?|min(?:ut[ae]?)?|sat[aiu]?|cas(?:a|u|ova)?|h|c|dan[ae]?|nedelj[aeu]|put[ae]|(?:mm|cm|m|km)[23]?|(?:mili|centi|kilo)?met(?:ar|ra|ara)|kv(?:adrata?|adratn[iaeh]+)?|kg|kilogram[ai]?|ton[aeu]|lit(?:ar|ra|ara)|komad[ae]?|kutij[aeu]|paket[ae]?|dzak[ae]?|osob[aeu]|ljudi|radnik[au]?|covek[au]?|majstor[au]?|polaznik[au]?|ucenik[au]?|grup[aeu]|student[au]?|rsd|din(?:ara)?|eur|bam|mkd|all)`
-const measuredNumber = String.raw`(?:(?:0?[1-9]|[12]\d|3[01])\.\s*(?:(?:0?[1-9]|1[0-2])\.\s*(?:19|20|21)\d{2}|(?:januar|februar|mart|april|maj|jun|jul|avgust|septembr?|oktobr?|novembr?|decembr?)a?)|(?:[01]?\d|2[0-3]):[0-5]\d|[1-9]\d{0,3}\s*(?:[–-]|do)\s*amount|[1-9]\d{0,3}(?:\s*(?:[x×-]|–|do|po)\s*\d{1,4})?\s*(?:(?:radn[ai]|skolsk[ai]|po)\s+)?${measureUnit})\b`
+const month = '(?:januar|februar|mart|april|maj|jun|jul|avgust|septembr?|oktobr?|novembr?|decembr?)a?'
+const measuredNumber = String.raw`(?:(?:0?[1-9]|[12]\d|3[01])\.\s*(?:(?:0?[1-9]|1[0-2])\.\s*(?:19|20|21)\d{2}|${month})|(?:[01]?\d|2[0-3]):[0-5]\d|[1-9]\d{0,3}\s*(?:[–-]|do)\s*amount|[1-9]\d{0,3}(?:\s*(?:[x×-]|–|do|po)\s*\d{1,4})?\s*(?:(?:radn[ai]|skolsk[ai]|po)\s+)?${measureUnit})\b`
 const measuredLabel = new RegExp(String.raw`\b(?:${technicalLabel}|broj spratova(?=\s+[1-9]\d?[.!?]?$)|(?:[a-z]{3,}ovi|(?:duz|sir|vis|tez|deblj|povrs|kolic|zaprem|brz|dub)ina)(?=\s+${measuredNumber})|na osnovu(?=\s+${duration}))\b`,'g')
 
 const distances = /\b(?:oko|od|(?:duz|sir|vis|dub|deblj)ine)\s+\d{1,5}(?:\s+do\s+[0-9]{1,4})?\s*(?:[ckm]?m|(?:centi|kilo)?met(?:ar|ra|ara)|sat[ai]?|h|dan[ae]?)\b/g
@@ -230,7 +233,7 @@ const codeMarker = /\b(?:sifr\w*|lozink\w*|passcode|password|kod (?:za|na|od) (?
 const accessMarker = /\b(?:broj stana|ulaz(?! (?:u|za)\b)|sprat|interfon(?= )(?!(?: u| na| kod| za)\b)|zvon[io]\w*|kljuc (?:je|se|ispod|pod|kod|ostav\w*|u|na|iza)|otirac\w*|napomena|(?:vrata|kapija) (?:su |je )?(?:otkljucan\w*|otvoren\w*))\b/
 const identityMarker = /\b(?:(?:na vratima |na zvonu |moje )?ime|na (?:vratima|zvonu) (?:je|pise)|prezime|zovem se|zove se|stanar\w*|komsij\w*|gospodin\w*|gospodj\w*)\b/
 const contactMarker = /\b(?:pozovi(?:te)?|nazovi(?:te)?|zovi(?:te)?|javite se na|moj broj|broj telefona|tel|(?:telefon|kontakt) (?=\d)|mob|e mail|mejl)\b/
-const incompleteSecret = /\b(?:sifra(?: za \w+)?|lozinka|password|passcode|broj stana|ulazni kod|interfon|pin kod|jmbg|otp|cvv|ime|prezime|zovem se)(?: je| glasi)?$/
+const incompleteSecret = /\b(?:sifra(?: za \w+)?|lozinka|password|passcode|broj stana|ulazni kod|interfon|pin kod|jmbg|otp|cvv|ime(?: na (?:vratima|interfonu|zvonu))?|prezime|zovem se)(?: je| glasi)?$/
 const privateName = /^(?:\p{Lu}\p{Ll}+[ -]){1,2}\p{Lu}\p{Ll}+(?:ić|ић)(?=$|[.!?])/u
 const unsafeNumber = /\b\d{1,4}[a-z]?\s*\/\s*\d+\b|\b0\d{4,}\b/
 const fullDate = /\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:19|20|21)\d\d\b/g
@@ -312,7 +315,9 @@ function visitContinuation(next:string) {
   return requestStart.test(next) || /^(?:a|ali|izuzetak je|privatno|van delatnosti|u okviru delatnosti|ne radim|ne nudim|prihvatam)\b/.test(next)
 }
 const withoutAddress = /\bbez (?:(?:telefona|kontakta|mejla) i )?adrese(?: i (?:telefona|kontakta|mejla))?(?=[.!?;]|$)/
+const inflectedSquare = /\btrg(?:a|u|om)\b/
 function containsStreet(raw:string) {
+  if (inflectedSquare.test(raw)) return true
   if (!addressMarker.test(raw)) return false
   if (/\d/.test(raw) || entryDetail.test(raw) || codeMarker.test(raw)) return true
   const line=raw.replace(withoutAddress,' ').replace(visitInTown,(phrase,town:string,offset:number,input:string)=>{
@@ -333,6 +338,39 @@ function containsStreet(raw:string) {
   return addressMarker.test(rest)
 }
 
+// Only recover complete, independently quantified clauses from a mixed
+// private turn. No free-standing digits, extra names, contact, address or
+// entry instructions. Never derive facts or rewrite what the person said.
+const measured = new RegExp(String.raw`\b${measuredNumber}`,'g')
+const startsWithMonth = new RegExp('^'+month+'\\b')
+function measuredClause(value:string):boolean {
+  if (!value || value.length>240) return false
+  const raw = normalized(value)
+  if (addressMarker.test(raw) || inflectedSquare.test(raw) || startsWithMonth.test(raw)
+      || entryDetail.test(raw) || privateDetail.test(raw)
+      || beforeDetail(value)!==value || privacyReason(value)) return false
+  const rest=raw.replace(moneyAfter,' amount ').replace(moneyBefore,' amount ')
+    .replace(measured,' measure ').replace(/\b[23]d(?=\s+[a-z])/g,' dimension ')
+  return rest!==raw && /^[a-z ]+[.!?]?$/.test(rest)
+    && !/\p{Lu}/u.test(value.slice(1).replace(/(?<!\p{L})(?:RSD|DIN|EUR|РСД|ДИН|ЕУР)(?!\p{L})|[23][DД]/gu,''))
+}
+
+// Dictation often omits sentence boundaries. Insert a boundary only next
+// to a complete contact, leaving the original contact for the usual checks.
+// Never split a number into individually harmless pieces.
+const contactValue = /(?<!\S)(?:[^\s@]+@[^\s@]+|\+?\p{Nd}(?:[\s./()-]{0,4}\p{Nd}){5,17}[.!?]?)(?=\s|$)/u
+function separateContact(value:string):string {
+  const hit=contactValue.exec(value)
+  if (!hit || !hasContact(hit[0]) || !hasContact(value)) return value
+  const left=beforeDetail(value).slice(0,hit.index).trimEnd()
+  const end=hit.index+hit[0].length
+  const right=value.slice(end).trimStart()
+  const first=measuredClause(left) || afterStreet(left).length>1 ? left.length : 0
+  const last=measuredClause(right) ? value.length-right.length : value.length
+  if (!first && last===value.length) return value
+  return [value.slice(0,first),value.slice(first,last).trim(),value.slice(last)].filter(Boolean).join('\n')
+}
+
 function separateStreet(part: string): string[] {
   const words = part.split(' ')
   const start = words.findIndex(word => streetLead.test(key(word)))
@@ -341,32 +379,63 @@ function separateStreet(part: string): string[] {
   if (/^(?:na|u)$/.test(key(prefix.at(-1)!))) prefix.pop()
   const lead = prefix.join(' ')
   if (/^(?:na )?adres[ai](?: je)?$/.test(key(lead))) return [words.slice(start).join(' ')]
-  return lead && safeOpening(lead) ? [lead,words.slice(start).join(' ')] : [part]
+  return lead && (safeOpening(lead) || measuredClause(lead)) ? [lead,words.slice(start).join(' ')] : [part]
+}
+
+// A number immediately after a street marker may be the beginning of a
+// name such as "Ulica 1. maja". Do not release its continuation.
+function numberedStreet(raw:string) {
+  const line=addressLine.exec(raw)
+  if (line) return line[0].split(/\s+/).length>=3 ? line : null
+  return addressEnding.exec(raw)
+}
+
+// Compare folded prefixes rather than slicing the original at a
+// transliterated offset.
+function afterStreet(part:string):string[] {
+  const raw=normalized(part)
+  const address=numberedStreet(raw)
+  if (!address) return [part]
+  const prefix=raw.slice(0,address.index+address[0].length)
+  const at=prefix.split(' ').length
+  const words=part.split(' ')
+  const rest=words.slice(at).join(' ')
+  if (!measuredClause(rest)) return [part]
+  const withheld=words.slice(0,at).join(' ')
+  return normalized(withheld)===prefix ? [withheld,rest] : [part]
 }
 
 /** This exception is private to a location-enabled task turn. Neither
  * profile interviews nor public text can opt in by mentioning an address. */
 export function scrubInterviewText(value: string, context?: InterviewPrivacy): ReturnType<typeof scrubPublicText> {
+  value=separateContact(value)
   if (context?.role === 'NEED' && context.locationAllowed === true) return permittedTaskTurn(value)
   const base = scrubPublicText(value)
   const raw = normalized(value)
   const street = base.removed.includes('PRIVATE_ADDRESS') || containsStreet(raw) || bareStreet.test(raw)
-  if (!street && (!entryDetail.test(raw) || base.removed.length)) return base
+  const detail=entryDetail.test(raw)
+  const contactOnly=!street && !detail && base.removed.includes('CONTACT')
+  if (!street && !detail && (!contactOnly || base.text)) return base
   if (!base.removed.length && onlyConditions(value,raw)) return base
-  const parts = value.normalize('NFC').trim().split(/[,;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)(?!\s+(?:sprat|спрат))/iu)
-    .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet)
+  const parts = value.normalize('NFC').trim().split(/(?<!\d),|,(?!\d)|[;!?\r\n]+|(?<!\bul)(?<!\bbul)(?<!\bbr)(?<!ул)(?<!бул)(?<!бр)\.(?=\s|$)(?!\s+(?:sprat|спрат))/iu)
+    .map(part => part.trim().replace(/ +/g,' ')).filter(Boolean).flatMap(separateStreet).flatMap(afterStreet)
   const kept: string[] = []
   let dropped = false
+  let continuation=false
   for (const [i,part] of parts.entries()) {
-    if ((!i && safeOpening(part)) || (!dropped && knownTown(part)) || safeCarryingPart(part)
-        || (i === parts.length - 1 && /^[\p{L} ]+$/u.test(part) && safeWhen.test(fold(part)))) {
+    const hidden:boolean=continuation
+    const line=normalized(part)
+    continuation=incompleteSecret.test(key(line)) || (hidden && /^[\d ./+-]+$/.test(line))
+      || ((addressMarker.test(line) || inflectedSquare.test(line)) && !numberedStreet(line))
+    if (!hidden && ((!i && safeOpening(part)) || (!dropped && knownTown(part)) || safeCarryingPart(part) || measuredClause(part)
+        || (i === parts.length - 1 && /^[\p{L} ]+$/u.test(part) && safeWhen.test(fold(part))))) {
       kept.push(part)
       continue
     }
     dropped = true
   }
   const removed = new Set(base.removed)
-  if (dropped) removed.add(street ? 'PRIVATE_ADDRESS' : 'PRIVATE_DATA')
+  if (dropped && !contactOnly) removed.add(street ? 'PRIVATE_ADDRESS' : 'PRIVATE_DATA')
   if (hasContact(value)) removed.add('CONTACT')
   const text = kept.join(', ') + (kept.length && value.trimEnd().endsWith('.') ? '.' : '')
   const reason = privacyReason(text)

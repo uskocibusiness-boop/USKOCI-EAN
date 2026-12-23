@@ -28,7 +28,7 @@ export function GeoCredit({compact=false}:{compact?:boolean}) {
 export function errorText(error: unknown,t: Translator) {
   const code = error && typeof error === 'object' && 'code' in error ? error.code : null
   switch (code) {
-    case 'GEO_UNRESOLVED': return t('Nismo našli mesto. Dodajte grad ili pomerite pin.')
+    case 'GEO_UNRESOLVED': return t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.')
     case 'RATE_LIMITED': return t('Sačekajte malo pa pokušajte ponovo.')
     case 'INVALID_INPUT':
     case 'SESSION_EXPIRED':
@@ -73,7 +73,7 @@ export function usePinLabel(enabled:boolean,market:MarketCode,apply:(point:PinCh
       if (!reading || !available()) return
       const result=matchReading(choice,market,reading)
       if (result) apply(result)
-      else report(t('Nismo našli mesto. Dodajte grad ili pomerite pin.'))
+      else report(t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'))
     },e=>{working(false);report(errorText(e,t))},480)
   }
   return {resolve,stop,busy,problem,report,used}
@@ -116,14 +116,15 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
       if (ticket!==serial.current || AppState.currentState!=='active') return
       const only=found.candidates.length===1 ? found.candidates[0] : undefined
       if (!only) {
-        report(t('Za preciznije rezultate dodajte grad.'))
+        report(found.candidates.length>1 ? t('Više mesta odgovara pretrazi. Dodajte bliži detalj.')
+          : t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'))
         return
       }
       if (found.areaOnly) return onCandidate(areaView(only))
       const point=searchPin(only)
       const verified=found.verified && matchReading(point,market,found.verified)
       if (verified) onCandidate(verified)
-      else report(t('Nismo našli mesto. Dodajte grad ili pomerite pin.'))
+      else report(t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'))
     } catch (error) {
       if (ticket===serial.current) report(errorText(error,t))
     } finally {

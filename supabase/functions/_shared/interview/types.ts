@@ -49,7 +49,7 @@ export interface InterviewFacts {
   /** The last explicit model decision. A routing choice never changes the draft's role. */
   intent?: Intent
   /** An optional Gemini follow-up, shown only once all stops in this draft are confirmed. */
-  afterMap?: { turnId: string; reply: string; answered?: true }
+  afterMap?: { turnId: string; reply: string; topic?: string; answered?: true }
   services: ServicePlan[]
   title?: string
   description?: string
@@ -60,6 +60,9 @@ export interface InterviewFacts {
   schedule?: { kind: 'FLEXIBLE' | 'FIXED_WINDOW'; startsAt?: string; endsAt?: string }
   durationMinutes?: number
   locations?: string[]
+  /** Provisional localities in travel order. Nulls keep the unresolved positions.
+   * Never a source of pin proofs, private lookup phrases or publication data. */
+  partialRoute?: (string | null)[]
   /** Short-lived reference only. The street is never part of this marker. */
   pendingStreet?: { stop:number; start:number; size:number; length:number; expiresAt:number }
   /** Ordinal stops explicitly changed in this turn, including a move within a city. */

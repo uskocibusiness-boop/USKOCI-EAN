@@ -8,6 +8,6 @@ export function offerSearch(text:string, draft?:Pick<Draft,'missing'|'points'>, 
   if (!text.trim()) return false
   if (focus?.field==='places') return true
   if (!draft?.points.length && draft?.missing.some(value=>
-    value==='address' || value==='locations' || value==='pin')) return true
+    value==='places' || value==='address' || value==='locations' || value==='pin')) return true
   return scrubInterviewText(text,{role:'NEED',locationAllowed:false}).removed.includes('PRIVATE_ADDRESS')
 }
