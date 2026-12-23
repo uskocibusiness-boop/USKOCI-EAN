@@ -71,6 +71,23 @@ function provider(outcome:Outcome) {
   return {search,calls,steps}
 }
 
+test('a confirmed search can open review when only the place was pending',async()=>{
+  for (const topic of ['places','time']) {
+    const p=provider('mall')
+    const result=await runInterview(input,async req=>{
+      const body={...decision,map:{...lookup(stop('Promenada')),afterMap:{step:'READY'}},
+        title:'Snimanje video materijala',description:'Treba mi jedan kratak video proizvoda.',people:1,
+        time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'},missing:[topic]}
+      assertSchema(req.generationConfig.responseJsonSchema,body)
+      return envelope(body)
+    },undefined,p.search,()=>assert.fail('extra call'))
+    assert.equal(result.status,topic==='places'?'READY':'ASK')
+    assert.deepEqual(result.missing,topic==='places'?[]:['time'])
+    assert.deepEqual(p.calls,['Promenada, '+city])
+    assert.equal(result.reply,outcomes.ifOnMap)
+  }
+})
+
 test('a landmark next to another object is one stop, never a city centre or a pin in another city',async()=>{
   for(const outcome of ['city','otherCity','mall'] as const) {
     const p=provider(outcome)

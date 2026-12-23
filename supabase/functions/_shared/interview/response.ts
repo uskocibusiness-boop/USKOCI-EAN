@@ -503,7 +503,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // infer readiness from a sentence. The independent point proof and all
     // publication checks still have to succeed before the user can publish.
     if (waitingForMap && isPlain(next) && intent==='REQUEST' && next.step==='READY'
-        && missing.every(k=>k==='pin' || (mapAvailable && k==='address'))) {
+        && missing.every(k=>k==='pin' || (mapAvailable && (k==='address' || k==='places')))) {
       ready(index,input,facts)
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
     } else if (waitingForMap && input.requestId && status==='ASK' && (mapAvailable || !missing.includes('address'))

@@ -74,8 +74,19 @@ test('unknown offsets, gaps, repetitions, past deadlines and reversed intervals 
 
 test('only the model interprets duration, and omitted or pending terms stay open',async()=>{
   const reply='Da li imate određeni rok ili ste fleksibilni?'
-  const first=await respond({...task,status:'ASK',reply,missing:['payment','time','duration'],
-    duration:{minutes:480}},{text:'Treba mi majstor za krečenje dnevne sobe u Novom Sadu.'})
+  // The provider now reports just the open question. Older decisions with
+  // several pending fields must still decode without inventing defaults.
+  const text='Treba mi majstor za krečenje dnevne sobe u Novom Sadu.'
+  const first=await malformed({...task,status:'ASK',reply,missing:['payment','time','duration'],
+    duration:{minutes:480}},{...input,text})
+  for (const [topic,field,val] of [
+    ['payment','payment',task.payment],['time','time',task.time],['duration','duration',{minutes:480}],
+  ] as const) {
+    const pending=await respond({reply,missing:[topic],[field]:val},{text})
+    assert.equal(pending.facts.priceMode,undefined)
+    assert.equal(pending.facts.schedule,undefined)
+    assert.equal(pending.facts.durationMinutes,undefined)
+  }
   assert.equal(first.reply,reply)
   assert.deepEqual(first.facts.locations,['Novi Sad'])
   assert.equal(first.facts.schedule,undefined)

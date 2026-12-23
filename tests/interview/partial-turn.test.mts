@@ -22,7 +22,7 @@ async function send(input:InterviewInput,payload:Record<string,unknown>){
 }
 
 for(const role of ['NEED','WORKER'] as const) for(const previewQuestion of [false,true]){
-  test('a greeting only needs intent, status and the actual reply '+role+' preview='+previewQuestion,async()=>{
+  test('a greeting sends no empty draft fields '+role+' preview='+previewQuestion,async()=>{
     const input={...base,requestId:'a',role,previewQuestion,text:'Ćao ćao'}
     const schema=modelRequest(input).request.generationConfig.responseJsonSchema
     for (const name of Object.keys(message)) {
@@ -31,12 +31,13 @@ for(const role of ['NEED','WORKER'] as const) for(const previewQuestion of [fals
       assert.throws(()=>assertSchema(schema,invalid))
     }
     assert.throws(()=>assertSchema(schema,{...message,confirmed:true}))
-    const out=await send(input,message)
+    const greeting=role==='NEED' && previewQuestion ? {...message,map:null} : message
+    const out=await send(input,greeting)
     assert.deepEqual(out.facts,{services:[],intent:'TALK'})
     assert.deepEqual(out.missing,[])
     const seen:string[]=[]
     const show=questionPreview({role},reply=>seen.push(reply))
-    const raw=JSON.stringify(message)
+    const raw=JSON.stringify(greeting)
     for(let i=1;i<=raw.length;i++) show(raw.slice(0,i))
     assert.equal(seen[0],'Zdravo!')
     assert.equal(seen.at(-1),message.reply)
@@ -199,4 +200,25 @@ test('a malformed position cannot turn an edit into an extra offer',async()=>{
     {...row,replaceIndex:0,ref:ref('Časovi engleskog jezika')},
   ]}))
   assert.deepEqual(actual.facts.services.map(s=>s.label),['Časovi engleskog jezika'])
+})
+
+test('the open topic cannot enumerate and mask independent changes or mix roles',async()=>{
+  const input={...base,previewQuestion:true,text:'Treba nam lektor za 4 stranice sutra u 11, do 900 dinara ukupno. Šta još treba?'}
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  const ask={intent:'REQUEST',status:'ASK',map:null,reply:'Na kojem jeziku je tekst?',missing:['details']}
+  const invalid=['details','places','time','payment','handoff','capacity','scope','people','duration','modes','service','time','payment']
+  for (const missing of [invalid,['people','time'],['capacity'],['scope']])
+    assert.throws(()=>assertSchema(schema,{...ask,missing}))
+  assert.throws(()=>assertSchema(schema,edit))
+  const work=modelRequest({...input,role:'WORKER'}).request.generationConfig.responseJsonSchema
+  for(const missing of [['people'],['time'],['duration'],['payment']])
+    assert.throws(()=>assertSchema(work,{...profile,missing}))
+  for(const missing of [['capacity'],['scope'],['places'],['modes']])
+    assertSchema(work,{...profile,missing})
+  const out=await send(input,{...ask,people:1,description:'Treba mi lektura četiri stranice.',time:{kind:'FIXED_WINDOW',from:'2026-12-21T11:00'},
+    payment:{mode:'MY_PRICE',minor:90000,basis:'TOTAL',currency:'RSD'}})
+  assert.equal(out.facts.price?.minor,90000)
+  assert.equal(out.facts.schedule?.startsAt,'2026-12-21T10:00:00.000Z')
+  assert.equal(out.facts.people,1)
+  assert.deepEqual(out.missing,['details'])
 })

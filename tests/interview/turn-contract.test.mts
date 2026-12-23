@@ -91,7 +91,7 @@ test('a question resolved before the pin is never displayed as conversation hist
   const pin=await turn(input,{...ask,missing:['people'],reply:'Označite mesto.',
     map:{action:'PICK',stops:[{city:'Novi Sad'}],afterMap:{step:'ASK',topic:'people',question:'Koliko ljudi treba?'}}})
   const price=await turn({...input,facts:pin.facts,requestId:'b',text:'Ukupno tri hiljade.'},
-    {...ask,missing:['places','people'],payment:{mode:'MY_PRICE',currency:'RSD',minor:300000,basis:'TOTAL'}})
+    {...ask,missing:['people'],payment:{mode:'MY_PRICE',currency:'RSD',minor:300000,basis:'TOTAL'}})
   assert.ok(price.facts.afterMap && !price.facts.afterMap.answered)
   const two=await turn({...input,facts:price.facts,requestId:'c',text:'Potrebno je dvoje.'},
     {...ask,missing:['places'],people:2})
