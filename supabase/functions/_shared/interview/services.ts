@@ -163,6 +163,6 @@ export function storedService(index: Index, service:ServicePlan): ServicePlan {
       resolvePath({...index,names:new Map()},service.parentId,service.path,service.modes))
     return {...service,proposedAt:0}
   requireValue(resolved,'servicePath')
-  return {...resolved,...(service.territoryIds && {areas:service.areas,territoryIds:service.territoryIds}),...(!resolved.id && {proposedAt:service.proposedAt ?? 0}),
+  return {...resolved,...(service.territoryIds && {areas:service.areas,territoryIds:service.territoryIds}),...(!resolved.id && service.proposedAt!==undefined && {proposedAt:service.proposedAt}),
     ...(service.capacity?{capacity:service.capacity}:{}),...(service.handoff?{handoff:service.handoff}:{})}
 }

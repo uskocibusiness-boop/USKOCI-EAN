@@ -20,6 +20,14 @@ type ReviewIssue = 'format'|'position'|'path'|'reference'|'kind'|'model'|'commit
 // or superseded decision can never be substituted with a server guess.
 export async function refreshServices(cache:InterviewCatalog, step:Ledger, generate:Generate,
   report?:(issue:ReviewIssue)=>void) {
+  // Only a definitive catalogue change before reservation may be retried.
+  // The same ledger rereads the session, draft, permissions and budget.
+  const reload=()=>reviewOnce(cache,step,generate,report)
+  return reviewOnce(cache,step,generate,report,reload)
+}
+
+async function reviewOnce(cache:InterviewCatalog, step:Ledger, generate:Generate,
+  report?:(issue:ReviewIssue)=>void, reload?:()=>Promise<string>):Promise<string> {
   const base=cache.latest
   const read=await step('service.read',{catalogVersion:base?.version})
   if (read.state==='CURRENT' || read.state==='CLARIFY') return read.state
@@ -56,6 +64,7 @@ export async function refreshServices(cache:InterviewCatalog, step:Ledger, gener
     decision=services ? {state:'CURRENT',services} : {state:'CLARIFY'}
   } catch (error) {
     if (!claim) {
+      if (status==='RETRY' && reload) return reload()
       if (status==='CURRENT' || status==='RETRY' || status==='CLARIFY') return status
       // There is nothing to reconcile after a failed token count or an explicit denial.
       // A missing reservation receipt is different: the database may have accepted it.

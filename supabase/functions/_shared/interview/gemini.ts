@@ -250,7 +250,7 @@ function serviceRef(index: Index,row: ServicePlan) {
   const ref = row.id ? refFor(index,row.id) : undefined
   return {
     ...(ref != null ? {ref} : {ref:refFor(index,row.parentId ?? ''),path:row.path?.map(({label})=>({label})),
-      ...(row.proposedAt!==index.version && {revisit:true})}),
+      ...(row.proposedAt!==undefined && row.proposedAt!==index.version && {revisit:true})}),
     modes:row.modes, capacity:row.capacity, ship:row.handoff?.shippingCountries?.length ? true:undefined,
     exchangeCity:row.handoff?.localExchange?.city,places:row.areas,
   }
@@ -409,7 +409,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
       ? 'Kontakt izostavljen.' : 'Tačna adresa izostavljena.'}),
     ...(correction && {correction:feedback,...(deliveredQuestion && {deliveredQuestion})}),
   }
-  const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
+  const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==undefined && s.proposedAt!==index.version)
   const request: GeminiRequest = {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
