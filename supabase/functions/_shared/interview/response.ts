@@ -398,6 +398,21 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   // Keep the question across asides, both before and after a pin is confirmed.
   // A message on a different subject is not an answer to it.
   if (!need || !initial.locations?.length) delete facts.afterMap
+  // A text-only aside cannot authorize another lookup or change the task.
+  // Keep the pin at its own turn. Only the follow-up's receipt must match
+  // the latest completed revision immediately before drafts.points.
+  const pending=facts.mapNext, origin=facts.mapRequest?.turnId
+  if (need && status==='ASK' && (patch.intent==='TALK' || patch.intent==='REQUEST') &&
+      pending && origin && (facts.showPointsAt ?? pending.turnId)===origin && facts.intent==='REQUEST' &&
+      input.requestId && input.locationAllowed && !input.confirmedPlaces && !input.focus && !input.chatImageCount &&
+      !map && !broken && !facts.afterMap && !facts.locationChange && !facts.partialRoute && !facts.pendingStreet &&
+      proposedMap(facts,input.now) && afterMapTopics.some(t=>t===pending.topic) &&
+      Object.entries(patch).every(([key,value])=>['status','intent','reply'].includes(key) ||
+        (['clear','missing'].includes(key) && Array.isArray(value) && !value.length))) {
+    facts.showPointsAt=origin
+    facts.mapNext={turnId:input.requestId,topic:pending.topic}
+    return {source:'GEMINI',reply,usage,status,missing:[],facts}
+  }
   delete facts.intent
   delete facts.mapNext
   delete facts.pendingStreet

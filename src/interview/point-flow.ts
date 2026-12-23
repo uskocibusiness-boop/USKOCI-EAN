@@ -26,6 +26,11 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   const answered = d.turns.filter(turn => turn.state === 'DONE' && turn.reply?.trim())
   if (!answered.length) return
   if (!d.points.length && labels.some((_,i)=>needsDetail(d,i))) return answered.at(-1)?.requestId
+  // The map can predate a side question. The follow-up belongs to the
+  // latest reply, but it must not move or reopen that map.
+  const pin=d.facts.showPointsAt
+  if (pin && (d.facts.mapNext || d.facts.afterMap) && answered.some(t=>t.requestId===pin) &&
+      (pin===d.facts.mapRequest?.turnId || (d.points.length===labels.length && readyPoints(d.points)))) return pin
   // A street correction within one city has the same locality label. Anchor
   // the map to the new address turn instead of leaving it above the fold.
   const anchor=answered.findLast(turn => turn.requestId===d.facts.mapRequest?.turnId ||
