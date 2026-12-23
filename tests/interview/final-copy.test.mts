@@ -57,7 +57,15 @@ test('a changed scope must be resolved in the copy before either path to review'
   await assert.rejects(send({...base,facts},{...ready,task:null},scope),{section:'details',absent:['description']})
   const input={...base,text:'U Novom Sadu kod SPENS-a.',facts,requestId:'new',locationAllowed:true,confirmedPlaces:1}
   const map={action:'SEARCH',stops:[{city:'Novi Sad',lookup:{phrase:'SPENS'}}],next:'READY',changedStops:[1]}
-  await assert.rejects(send(input,{...answer,reply:map,task:null},scope),{section:'details'})
+  // A mapped change must keep the amendment, but cannot open the stale
+  // preview. A confirmed map can now finish the copy in this conversation.
+  const pending=await runInterview(input,async()=>envelope({...answer,reply:map,task:null}),undefined,
+    async()=>({resolutionId:'proof',placeId:'place',city:'Novi Sad',area:null,latitude:45,longitude:20}),
+    undefined,undefined,async()=> 'Da li je to mesto?')
+  assert.equal(pending.status,'ASK')
+  assert.equal(pending.facts.scope,scope)
+  assert.equal(pending.facts.description,before.description)
+  assert.deepEqual(pending.facts.mapNext,{turnId:'new',topic:'details'})
   const done=await runInterview(input,async()=>envelope({...answer,reply:map,task:{description}}),undefined,
     async()=>({resolutionId:'proof',placeId:'place',city:'Novi Sad',area:null,latitude:45,longitude:20}),
     undefined,undefined,async()=> 'Da li je to mesto?')

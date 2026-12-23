@@ -8,7 +8,7 @@ import { Button, IconButton, LinkButton, Notice, T } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import { confirmPin, manualSearchMode, movedPin, pinTitle, startingPin,
   type PinChoice, type PlaceSearchMode } from './geo'
-import { GeoCredit, errorText, usePinLabel } from './geo-lookup'
+import { GeoCredit, errorText, usePinLabel, usePinPosition } from './geo-lookup'
 import type { Confirmed, Draft } from './models'
 import { expiredProof, pastDeadline, suggestedCity, suggestedPin } from './map-suggestions'
 
@@ -33,7 +33,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   const label = draft.facts.locations![index]!
   const [suggestion] = useState(() => !previous && enabled && allowSearch
     ? draft.facts.mapRequest?.suggestions?.[index] : undefined)
-  const [choice,setChoice] = useState(() => {
+  const {choice,setChoice,moving,setMoving:move,claim} = usePinPosition(() => {
     if (initial) return initial
     return (suggestion ? suggestedPin(draft,index) : null)
       ?? startingPin(label,draft.market,false,previous)
@@ -41,7 +41,6 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   })
   const focused = useIsFocused()
   const [mapStatus,status] = useState<'loading'|'ready'|'error'>('loading')
-  const [moving,move] = useState(false)
   const canAct = focused && active
   const lookup = usePinLabel(enabled && canAct,draft.market,setChoice)
   const {busy,problem,used}=lookup
@@ -100,7 +99,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
       <LinkButton testID="inline-find" label={t('Izaberite mesto')} disabled={!canAct}
         onPress={()=>onExpand(choice,manualSearchMode(choice))}/> :
       <Button label={t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
-        style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object' && !expiredProof(draft,selected.resolutionId)) onConfirm(selected)}}/>}
+        style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object' && !expiredProof(draft,selected.resolutionId) && claim()) onConfirm(selected)}}/>}
     {(used || !!choice?.receipt || (!!suggestion && typeof suggestion==='object')) && <GeoCredit compact/>}
   </View>
 }

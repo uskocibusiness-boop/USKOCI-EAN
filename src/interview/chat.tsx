@@ -21,7 +21,7 @@ import { offerSearch } from './map-disclosure'
 import { InlinePoint } from './inline-point'
 import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
-import { outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
+import { mapAnswer, outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
 import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
 import { interruptedEdit, visibleTurns } from './recovery'
@@ -478,6 +478,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34} pose={reply===turn && looking?'attention':'normal'}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>
+              {mapAnswer(turn) && <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
+                testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
+                style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>}
             </View>}
             {!previousProfile && !!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&
               <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}

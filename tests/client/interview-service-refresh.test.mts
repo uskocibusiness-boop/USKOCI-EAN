@@ -685,7 +685,7 @@ test('the last check can narrow map permission without losing a turn or adding a
     app.config.refresh=async()=>({data:null,error:{context:reply(409,{error:'UNAVAILABLE'})}})
     await app.page.send('Dopuna',undefined,selected)
     assert.equal(app.edge.length,1)
-    const expected=selected && current ? {locationAllowed:true,inlineLookup:true} : {}
+    const expected=selected && current ? {locationAllowed:true,inlineLookup:true,mapAck:true} : {}
     assert.deepEqual(app.edge[0],{role:'NEED',draftId:'draft',version:7,requestId:'local-1',text:'Dopuna',streamReply:true,...expected})
     app.close()
   }

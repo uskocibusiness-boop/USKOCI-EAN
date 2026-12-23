@@ -38,6 +38,27 @@ export function errorText(error: unknown,t: Translator) {
   }
 }
 
+/** Native gesture, reverse result and button events can arrive in the same
+ * render. Only the current, still visible position can be submitted. */
+export function usePinPosition(initial:()=>PinChoice|null) {
+  const [view,render]=useState(()=>({choice:initial(),moving:false,locating:false}))
+  const current=useRef(view)
+  const change=(patch:Partial<typeof view>)=>{
+    current.current={...current.current,...patch}
+    render(current.current)
+  }
+  return {...view,
+    setChoice:(choice:PinChoice)=>change({choice}),
+    setMoving:(moving:boolean)=>{if (current.current.moving!==moving) change({moving})},
+    locate:(locating:boolean)=>change({locating}),
+    claim:()=>{
+      if (current.current!==view || view.moving || view.locating || AppState.currentState!=='active') return false
+      change({}) // retire this button synchronously, allow retry after render
+      return true
+    },
+  }
+}
+
 /** Call only on a new, deliberate gesture. The inline and expanded map
  * share the same account preference and discard stale reverse results. */
 export function usePinLabel(enabled:boolean,market:MarketCode,apply:(point:PinChoice)=>void) {

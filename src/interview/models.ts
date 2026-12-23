@@ -9,6 +9,8 @@ export type Turn = {
   requestId: string; state: TurnState; text: string; reply: string | null; at: string
   /** Display-only link to the identical failed task attempt, verified by SQL. */
   repeatOf?: string
+  /** The verified map itself was the answer. Never permission to save a pin. */
+  mapAck?: true
   /** Previous Gemini question shown only after confirming its full route. */
   afterMapReply?: string
   chatMediaIds?: string[]
@@ -46,11 +48,16 @@ export type PendingTurn = {
   locationAllowed?: boolean
   offerAddress?: boolean
   inlineLookup?: boolean
+  mapAck?: true
   text: string
   chatMediaIds?: string[]
   focus?: InterviewFocus
 }
 export type Outcome = { id?: string; state: TurnState | 'UNKNOWN'; draft?: Draft; code?: string }
+
+export function mapAnswer(turn:Turn) {
+  return turn.state==='DONE' && turn.mapAck===true && turn.placesChanged===true && turn.reply===''
+}
 
 /** A previous work conversation is still readable but may no longer update the profile. */
 export function outdatedProfile(d?:Draft) {

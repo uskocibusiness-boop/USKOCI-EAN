@@ -1,4 +1,11 @@
-import type { Draft, InterviewFocus, Outcome, PendingTurn } from './models.ts'
+import { mapAnswer, type Draft, type InterviewFocus, type Outcome, type PendingTurn, type Turn } from './models.ts'
+
+/** A watcher cannot repeat a request and does not know the sending device's grants. */
+function answeredTurn(turn:Turn,packet:PendingTurn,watchOnly=false) {
+  if (!turn.mapAck) return typeof turn.reply==='string' && !!turn.reply.trim()
+  return packet.role==='NEED' && mapAnswer(turn) &&
+    (watchOnly || (packet.locationAllowed===true && packet.inlineLookup===true && packet.mapAck===true))
+}
 
 function sameFocus(a:InterviewFocus, b?:InterviewFocus) {
   return !!b && a.field === b.field && a.serviceIndex === b.serviceIndex && a.placeIndex === b.placeIndex
@@ -29,7 +36,7 @@ export function visibleTurns({turns,role,stage,id,version}: Draft, pending?: Pen
       if (stage==='BLOCK' || stage==='REVIEW' || next.repeatOf!==turn.requestId) return true
       const ids=turn.chatMediaIds
       if (ids && (ids.length!==next.chatMediaIds?.length || ids.some((id,i)=>id!==next.chatMediaIds?.[i]))) return true
-      return !((next.state==='DONE' && !!next.reply) || (next.state==='FAILED' && next.reply==null))
+      return !((next.state==='DONE' && (!!next.reply || mapAnswer(next))) || (next.state==='FAILED' && next.reply==null))
     }
     if (!turn.text.trim() || next.afterMapReply || next.placesChanged || turn.chatMediaIds || next.chatMediaIds) return true
     const answered=work && next.state==='DONE' && !!next.reply
@@ -80,7 +87,7 @@ export function restoredOutcome(draft: Draft, packet: PendingTurn): Outcome | un
   if (turn.state === 'DONE') {
     const ids = packet.chatMediaIds ?? []
     if ((turn.chatMediaIds?.length ?? 0) !== ids.length || ids.some((id,i) => id !== turn.chatMediaIds?.[i])) return
-    if (!turn.reply || draft.version !== packet.version + 1) return
+    if (!answeredTurn(turn,packet) || draft.version !== packet.version + 1) return
   } else if (!['FAILED','STARTED','SENT'].includes(turn.state) || draft.version !== packet.version) return
   return { id:draft.id, state:turn.state, draft }
 }
@@ -96,7 +103,7 @@ export function verifiedTurn(draft:Draft, packet:PendingTurn, state:'DONE'|'FAIL
       (turn.version != null && turn.version !== packet.version) ||
       (turn.focus && !sameFocus(turn.focus,packet.focus))) return false
   if (state==='FAILED') return true
-  if (typeof turn.reply !== 'string' || !turn.reply.trim()) return false
+  if (!answeredTurn(turn,packet,watchOnly)) return false
   const ids = packet.chatMediaIds ?? []
   return watchOnly || (ids.length === (turn.chatMediaIds?.length ?? 0) &&
     ids.every((id,i)=>turn.chatMediaIds?.[i]===id))

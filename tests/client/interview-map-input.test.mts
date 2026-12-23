@@ -22,7 +22,7 @@ type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:bool
   label?:string;accessibilityLabel?:string;trailing?:React.ReactElement
   children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
   initialCamera?:{center:{latitude:number;longitude:number};zoom:number};onChangeText?(text:string):void
-  onPick?(point:{latitude:number;longitude:number}):void}
+  onMoving?(busy:boolean):void;onPick?(point:{latitude:number;longitude:number}):void}
 const noop=()=>null
 const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
 
@@ -76,9 +76,11 @@ test('inline maps preserve pending input and only offer a saved route for review
   const destinations:string[]=[]
   const writes:unknown[][]=[]
   const lookups:unknown[]=[]
+  let mapEnabled=false
   let searchResult:unknown
   const reading={placeId:'gn:3194360',city:'Novi Sad',area:'Futog',resolutionId:'proof',
     latitude:45.24,longitude:19.71,label:'Probni objekat'}
+  let reverse:(()=>Promise<typeof reading>)|undefined
   const session={
     text:'',chatMediaIds:[] as string[],busy:false,progress:'idle',loadFailed:false,issue:undefined as {code:string}|undefined,
     draft:{id:'demo',market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],missing:['pin'],
@@ -116,9 +118,10 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/places/names':require('../../src/places/names.ts'),
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
-    './map-choice':{useMapChoice:()=>({state:'manual',enabled:false})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
+    './map-choice':{useMapChoice:()=>({state:mapEnabled?'enabled':'manual',enabled:mapEnabled})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
     '@/data/edge':{invoke:async(route:string,body:{mode:string})=>{
       lookups.push([route,body])
+      if(body.mode==='REVERSE' && reverse)return reverse()
       return body.mode==='REVERSE'?reading:searchResult??{candidates:[reading],verified:reading}
     }},
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
@@ -315,6 +318,51 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(widgets.has(credit) && !find('confirm-inline-pin').disabled)
       assert.equal(lookups.length,2,'opening a verified suggestion never repeats the address search')
       assert.equal(saved.length,2,'only a deliberate confirmation saves a location')
+    })
+    await t.test('both pickers reject a press on an old frame, stale lookups and a duplicate press',async t=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const saved:Confirmed[][]=[]
+      const pending:((value:typeof reading)=>void)[]=[]
+      reverse=()=>new Promise(resolve=>pending.push(resolve))
+      t.mock.timers.enable({apis:['setTimeout']})
+      const at=(longitude:number)=>({latitude:reading.latitude,longitude})
+      for (const full of [false,true]) {
+        const map=full?'map-pick':'map-inline'
+        const submit=full?'confirm-pin':'confirm-inline-pin'
+        const mount=async(name:string)=>{
+          const id=map+'-'+name
+          const draft:Draft={id,market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],
+            missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+            facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad'],
+              mapRequest:{turnId:'new',queries:[reading.label],suggestions:[{...reading,privateLabel:reading.label}]}}}
+          await actOn(()=>root.render(h(InlinePoint,{key:id,draft,active:true,assist:true,suggestMap:true,
+            onPan:noop,onSave:points=>saved.push(points)})))
+          if (full) await press('inline-expand')
+          assert.equal(find(submit).disabled,false)
+        }
+        await mount('move')
+        await actOn(()=>{find(map).onMoving!(true);find(submit).onPress!()})
+        assert.equal(saved.length,0)
+        await mount('pick')
+        await actOn(()=>{find(map).onPick!(at(19.789));find(submit).onPress!()})
+        assert.equal(saved.length,0)
+        assert.equal(find(submit).disabled,true)
+        await actOn(()=>{t.mock.timers.tick(500)})
+        await actOn(()=>find(map).onPick!(at(19.811)))
+        await actOn(()=>{t.mock.timers.tick(500)})
+        assert.equal(pending.length,2)
+        const [late,last]=pending.splice(0)
+        await actOn(()=>last!({...reading,...at(19.811),resolutionId:'last'}))
+        await actOn(()=>late!({...reading,...at(19.789),resolutionId:'late'}))
+        assert.equal(saved.length,0)
+        assert.equal(find(submit).disabled,false)
+        await actOn(()=>{find(submit).onPress!();find(submit).onPress!()})
+        assert.equal(saved.length,1)
+        assert.equal(saved[0]![0]!.resolutionId,'last')
+        assert.equal(saved[0]![0]!.longitude,19.811)
+        saved.length=0
+      }
+      reverse=undefined
     })
     await t.test('a fresh landmark focuses both maps on its verified point only, never a city in its place',async()=>{
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
@@ -622,6 +670,49 @@ test('inline maps preserve pending input and only offer a saved route for review
         assert.equal(session.text,failed.text)
         assert.deepEqual(writes,[])
       }
+    })
+    await t.test('a verified native map is the reply, never an implicit confirmation',async()=>{
+      const id='map-answer'
+      const draft:Draft={id,role:'NEED',market:'RS',stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,
+        points:[],pointHints:[],resultId:null,mediaIds:[],missing:['pin'],
+        turns:[{requestId:'a',text:reading.label,state:'DONE',reply:'',mapAck:true,placesChanged:true,at:''}],
+        facts:{services:[{id:'service',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad'],
+          mapRequest:{turnId:'a',queries:[reading.label],suggestions:[{...reading,privateLabel:reading.label}]},
+          mapNext:{turnId:'a',topic:'time'}}}
+      mapEnabled=true
+      const show=(d:Draft)=>actOn(()=>{
+        Object.assign(session,{draft:d,issue:undefined,loadFailed:false,sentId:'a',restoredRequestId:undefined,text:'',chatMediaIds:[]})
+        root.render(h(Interview,{key:id,role:'NEED'}))
+      })
+      writes.length=0
+      const from=lookups.length
+      await show({...draft,version:0,stage:'EMPTY',turns:[],facts:{services:[]}})
+      await show(draft)
+      assert.equal(find('map-address').children,reading.label)
+      assert.ok(!widgets.has('answer-options-a') && !widgets.has('review-draft'))
+      assert.equal(writes.length,0)
+      await press('confirm-inline-pin')
+      assert.equal(writes.length,1)
+      assert.equal(writes[0]![0],'drafts.points')
+      const points=(writes[0]![1] as {points:Confirmed[]}).points
+      assert.deepEqual(points.map(p=>p.resolutionId),[reading.resolutionId])
+      const saved={...draft,version:2,points,facts:{...draft.facts,mapRequest:undefined}}
+      await show(saved)
+      assert.ok(!widgets.has('map-inline') && !widgets.has('answer-options-a'))
+      const afterMap={turnId:'a',reply:'Kada Vam odgovara?'}
+      await show({...saved,facts:{...saved.facts,mapNext:undefined,afterMap}})
+      assert.ok(widgets.has('answer-options-a'))
+      assert.equal(occurrences(afterMap.reply),1)
+      const expired={...draft,id:'expired',facts:{...draft.facts,mapRequest:undefined}}
+      Object.assign(session,{draft:expired})
+      await actOn(()=>root.render(h(Interview,{key:expired.id,role:'NEED'})))
+      assert.ok(!widgets.has('map-inline'))
+      assert.ok(find('inline-point-0').accessibilityLabel?.includes('Predlog je istekao.'))
+      await press('inline-point-0')
+      assert.ok(widgets.has('find-place') && !widgets.has('map-pick'))
+      assert.equal(lookups.length,from)
+      assert.equal(writes.length,1)
+      mapEnabled=false
     })
   } finally {
     await actOn(()=>root.unmount())

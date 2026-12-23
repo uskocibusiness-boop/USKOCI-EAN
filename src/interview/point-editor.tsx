@@ -10,7 +10,7 @@ import { Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { associateCity, confirmPin, localPin, movedPin, pinTitle, startingPin,
   type PinChoice, type PlaceSearchMode } from './geo'
-import { GeoCredit, GeoSearch, usePinLabel } from './geo-lookup'
+import { GeoCredit, GeoSearch, usePinLabel, usePinPosition } from './geo-lookup'
 import { expiredProof } from './map-suggestions'
 import { stops, type Confirmed, type Draft } from './models'
 
@@ -48,15 +48,14 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const title = work ? t('Područje rada') : anchors.length === 1 ? t('Mesto zadatka') :
     index === 0 ? t('Polazište') : index === anchors.length-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
   const hint = anchors[index] ?? ''
-  const [choice,setChoice] = useState(() => initial ?? startingPin(hint,draft.market,work,previous))
+  const {choice,setChoice,moving,setMoving,locating,locate,claim} = usePinPosition(() =>
+    initial ?? startingPin(hint,draft.market,work,previous))
   const [editing,edit] = useState<PlaceSearchMode|undefined>(choice ? initialSearch : 'find')
   const lookup = usePinLabel(assist && !work && !editing,draft.market,setChoice)
   const [offline,manualCity] = useState(false)
   const [memo,annotate] = useState(previous?.note || '')
   const [typing,openNote] = useState(false)
   const [note,setNote] = useState(memo)
-  const [moving,setMoving] = useState(false)
-  const [locating,locate] = useState(false)
   const [command,fly] = useState<MapCommand>()
   const [problem,notify] = useState<string>()
   const [ready,status] = useState<'loading'|'ready'|'error'>('loading')
@@ -121,8 +120,10 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
       edit('assign')
       return
     }
-    active.current = false
-    onSave(pin)
+    if (claim()) {
+      active.current = false
+      onSave(pin)
+    }
   }
   const dismiss = () => {
     if (typing) openNote(false)

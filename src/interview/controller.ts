@@ -4,7 +4,7 @@ import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, outdatedProfile, readyPoints, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute, samePin } from './point-flow.ts'
 import { editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
-import { fault, turnReceipt, withoutSearch, type Transport } from './submit.ts'
+import { fault, turnReceipt, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 import { waitForReceipt, type Connectivity } from './receipt.ts'
 
@@ -165,7 +165,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     set({pending:undefined,unreceived:false,delayMs:1400})
     return true
   }
-  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:'send'|'check'|Outcome, attempt:number) {
+  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:'send'|'manual'|'check'|Outcome, attempt:number) {
     const packet = op.packet
     const result = await turnReceipt(io,userId,packet,active,mode,op.watchOnly,
       ()=>set({progress:'checking',preview:null}),text=>{
@@ -466,7 +466,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         // Reconcile against the exact journal first. A retry can narrow a
         // previous grant but must never grant access to a manual turn.
         if (mode==='replay' && !allowMap && op.packet.locationAllowed) {
-          await turn({...op,packet:withoutSearch(op.packet)},'send',attempt)
+          await turn(op,'manual',attempt)
         } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode,attempt)
       } else await change(op,check,approval)
     } finally {
@@ -587,7 +587,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     const op:Journal = {kind:'interview',packet:{
       draftId:id,role,requestId:io.uuid(),text:text.trim(),version:state.draft?.version ?? 0,focus,
       ...(withPhotos ? {chatMediaIds:[...chatMediaIds]} : {}),
-      ...(role==='NEED' && locationAllowed ? {locationAllowed:true,inlineLookup:true} : {}),
+      ...(role==='NEED' && locationAllowed ? {locationAllowed:true,inlineLookup:true,mapAck:true as const} : {}),
       ...(role==='NEED' && offerAddress && !locationAllowed ? {offerAddress:true} : {}),
     }}
     return run(()=>execute(op,'new'))

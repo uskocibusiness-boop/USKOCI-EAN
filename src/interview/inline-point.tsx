@@ -10,7 +10,7 @@ import { ConversationMap } from './conversation-map'
 import { deadlineAlarm, pastDeadline, suggestedPin } from './map-suggestions'
 import type { PinChoice, PlaceSearchMode } from './geo'
 import { PointEditor } from './point-editor'
-import { automaticStop, choosePoint, pointName, pointProgress, samePin } from './point-flow'
+import { automaticStop, choosePoint, expiredMapTurn, pointName, pointProgress, samePin } from './point-flow'
 import { useRouteMemory } from './use-route-memory'
 
 type Props = {
@@ -73,6 +73,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 
   const route = points.length > 1
+  const purged=!!expiredMapTurn(draft)
   const longRoute = points.length > 3
   const Arrow = expanded ? CaretUpIcon : CaretDownIcon
   const partial = route && points.some(p => !p) && points.some(Boolean)
@@ -88,7 +89,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     if (locked) return
     Keyboard.dismiss()
     search(true)
-    enlarge(undefined)
+    enlarge(purged && !points[i] ? {index:i,version:draft.version,choice:null,initialSearch:'find'} : undefined)
     edit({ ...cancelReplacement(), index: i })
   }
   const save = (pin: Confirmed) => {
@@ -123,6 +124,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       const street = saved ? point.privateLabel : undefined
       const title = street || name || t('Izaberite mesto')
       const action = saved ? t('Potvrđeno') : point ? t('Proverite ili pomerite pin') :
+        purged ? t('Predlog je istekao. Ponovo odredite mesto.') :
         name ? t('Postavite pin') : t('Grad, naselje, ulica ili objekat')
       return <Touch key={i} quiet style={[s.row, i > 0 && s.line]} disabled={locked} onPress={() => open(i)}
         testID={'inline-point-' + i} accessibilityLabel={[place, title, action].filter(Boolean).join(', ')}
@@ -148,7 +150,10 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     {!locked && index != null && full?.index===index && <PointEditor assist={assist} draft={draft} index={index} previous={points[index] ?? null}
       initial={full.choice ?? undefined} initialSearch={full.initialSearch}
       more={points.some((p, i) => i !== index && !p)}
-      onClose={() => {enlarge({...full,closed:true});search(false)}} onSave={save} />}
+      onClose={() => {
+        enlarge({...full,closed:true});search(false)
+        if(purged && !points[index]) edit({...flow,index:undefined})
+      }} onSave={save} />}
   </View>
 }
 

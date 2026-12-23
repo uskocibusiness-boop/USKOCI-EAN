@@ -19,7 +19,7 @@ type Receipt =
 // Revoking automatic search must not lose the message or give an old
 // manual turn new authority. Keep its original request ID and local journal.
 export function withoutSearch(turn:PendingTurn):PendingTurn {
-  const {locationAllowed:_,inlineLookup:__,...manual}=turn
+  const {locationAllowed:_,inlineLookup:__,mapAck:___,...manual}=turn
   return manual
 }
 
@@ -31,7 +31,7 @@ export function fault(error:unknown):error is Fault {
 // trigger one read for that request ID, never an implicit second send.
 export async function turnReceipt(
   io:Transport, userId:string, packet:PendingTurn, active:()=>boolean,
-  mode:'send'|'check'|Outcome, watchOnly=false, checking?:()=>void, preview?:(text:string)=>void,
+  mode:'send'|'manual'|'check'|Outcome, watchOnly=false, checking?:()=>void, preview?:(text:string)=>void,
 ):Promise<Receipt> {
   const unknown = () => io.failure('INTERVIEW_UNKNOWN',true)
   function requireLive() { if (!active()) throw unknown() }
@@ -41,7 +41,7 @@ export async function turnReceipt(
     return io.status(packet.requestId)
   }
   let result:Outcome
-  if (mode==='send') {
+  if (mode==='send' || mode==='manual') {
     if (watchOnly) throw unknown()
     requireLive()
     const current = await io.session().catch(()=>null)
@@ -49,7 +49,10 @@ export async function turnReceipt(
     if (!current?.access_token || current.user.id !== userId)
       return {state:'REJECTED',error:io.failure('SESSION_EXPIRED')}
     try {
-      result = await io.send(packet,current.access_token,preview ?? (()=>{}))
+      // A delayed receipt may already exist for the original grant. Narrow
+      // the outgoing request only, never the journal used to verify it.
+      const wire=mode==='manual' ? withoutSearch(packet) : packet
+      result = await io.send(wire,current.access_token,preview ?? (()=>{}))
       if (!result || result.id !== packet.draftId || !['STARTED','SENT','DONE','FAILED'].includes(result.state) ||
           (result.draft && (result.state==='DONE' || result.state==='FAILED') &&
            !verifiedTurn(result.draft,packet,result.state))) throw unknown()

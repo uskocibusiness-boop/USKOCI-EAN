@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { afterSearch, confirmedMap, runInterview, type InterviewFacts, type MapSuggestion } from '../../supabase/functions/_shared/interview/index.ts'
+import { afterSearch, confirmedMap, InterviewCatalog, runInterview, type InterviewFacts, type MapSuggestion } from '../../supabase/functions/_shared/interview/index.ts'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import type { MapAnswer, MapOutcome } from '../../supabase/functions/_shared/interview/map-dialogue.ts'
 import { fitHistory, reservationSize, turnCeiling } from '../../supabase/functions/_shared/interview/transport.ts'
@@ -733,7 +733,7 @@ test('the follow-up belongs to the confirmed place, not an unused Gemini alterna
   let afterMap:InterviewFacts['afterMap']
   const outcome=await confirmedMap(async (phase,extra)=>{
     phases.push(phase)
-    if(phase==='map.begin') return {state:'ACQUIRED',...mapNext,known:{},language:input.language,currency:input.currency}
+    if(phase==='map.begin') return {...base,state:'ACQUIRED',...mapNext,facts:known,history:[],confirmedPlaces:1,confirmedLocalities:[town]}
     if(phase==='map.reserve') return {state:'RESERVED',claim:'follow'}
     assert.equal(phase,'map.finish')
     assert.equal(extra.reply,next)
@@ -746,11 +746,11 @@ test('the follow-up belongs to the confirmed place, not an unused Gemini alterna
     assert.equal(contextOf(req).topic,mapNext.topic)
     assert.ok(!JSON.stringify(req).includes(street))
     return envelope({reply:next},'STOP',smallUsage)
-  })
+  },new InterviewCatalog())
   assert.equal(outcome,'CURRENT')
   assert.deepEqual(phases,['map.begin','map.reserve','map.finish'])
   assert.equal(issued,1)
   const facts={...known,afterMap}
   assert.equal(contextOf(modelRequest({...context,facts,confirmedPlaces:1}).request).lastQuestionAfterMap,next)
-  assert.equal(await confirmedMap(async()=>({state:'DONE'}),()=>{throw Error('duplicate generation')}),'CURRENT')
+  assert.equal(await confirmedMap(async()=>({state:'DONE'}),()=>{throw Error('duplicate generation')},new InterviewCatalog()),'CURRENT')
 })

@@ -53,6 +53,14 @@ function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration'
 
 const fieldReference = (value: unknown) => typeof value === 'string' && /^:[\w.-]+$/u.test(value.trim())
 
+// Only join the model's own sentences. Validate once on the joined
+// paragraph so a split phone number or address cannot escape the check.
+export function descriptionValue(parts:unknown) {
+  if (!Array.isArray(parts)) return parts
+  check(parts.length>=1 && parts.length<=6 && parts.every(s=>typeof s==='string' && s.trim()),'description')
+  return parts.map(s=>s.trim()).join(' ')
+}
+
 function publicField(value: unknown, max: number, name:'title'|'description'|'bio') {
   check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
     // A field reference is not public copy. Let the model supply a real
@@ -294,7 +302,7 @@ function checkTime(facts: InterviewFacts, now: string, askAboutPair=false) {
   return tooLong
 }
 
-function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
+function ready(index: Index, input: InterviewInput, facts: InterviewFacts, needsCopy=true) {
   const work = input.role === 'WORKER'
   complete('service',facts.services.length && (work || facts.services.length === 1))
   try { validateServicePlans(index,facts.services) } catch (error) {
@@ -329,7 +337,7 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   else complete('places',!facts.locations?.length)
   // Tell the model exactly which fields are still absent *after* merging.
   // Do not resend rejected values, application text or an invented answer.
-  const absent=Object.entries({title:facts.title,description:facts.scope ? undefined : facts.description,
+  const absent=Object.entries({...(needsCopy && {title:facts.title,description:facts.scope ? undefined : facts.description}),
     people:facts.people,payment:facts.priceMode,time:facts.schedule})
     .filter(([,v])=>!v).map(([k])=>k)
   if (absent.some(k=>k!=='time')) throw new IncompleteDraft('details',absent)
@@ -340,6 +348,31 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
       facts.priceBasis === 'TOTAL' ? facts.people : 1))
     if (facts.priceBasis === 'HOURLY') complete('durationRequired',facts.durationMinutes)
   }
+}
+
+/** The confirmed position cannot supply price, timing or any other missing
+ * term. Only the final title and prose may still need composing. */
+export function canFinishCopy(index:Index,input:InterviewInput) {
+  if (input.role!=='NEED' || !input.facts || !input.confirmedPlaces ||
+      input.confirmedPlaces!==input.facts.locations?.length) return false
+  try {
+    ready(index,input,input.facts,false)
+    return true
+  } catch (error) {
+    if (error instanceof IncompleteDraft) return false
+    throw error
+  }
+}
+
+export function finalCopy(index:Index,input:InterviewInput,proposal:unknown) {
+  check(isPlain(proposal) && input.facts && canFinishCopy(index,input),'details')
+  fields(proposal,['title','description'])
+  const title=publicField(proposal.title,160,'title')
+  const description=publicField(descriptionValue(proposal.description),4000,'description')
+  const facts={...input.facts,title,description}
+  if (description!==input.facts.description) delete facts.scope
+  ready(index,input,facts)
+  return {title,description}
 }
 
 // Gemini occasionally serializes a blank optional value instead of omitting
@@ -587,6 +620,14 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // publication checks still have to succeed before the user can publish.
     if (!unresolved && waitingForMap && isPlain(next) && intent==='REQUEST' && next.step==='READY'
         && missing.every(k=>k==='pin' || (mapAvailable && (k==='address' || k==='places')))) {
+      // The map is a proposal. Gemini can have all the terms without
+      // having written a public description. Keep the live map and terms,
+      // then let the same conversation compose the preview on confirmation.
+      if (input.requestId && (!facts.title || !facts.description || facts.scope) &&
+          facts.services[0]?.modes.includes('ON_SITE')) {
+        facts.mapNext={turnId:input.requestId,topic:'details'}
+        return {source:'GEMINI',reply,usage,status:'ASK',missing:missing.length?missing:['pin'],facts}
+      }
       ready(index,input,facts)
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
     } else if (waitingForMap && input.requestId && status==='ASK' && isPlain(next) && next.step==='ASK'

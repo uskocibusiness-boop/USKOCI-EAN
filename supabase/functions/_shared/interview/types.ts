@@ -120,6 +120,8 @@ export interface InterviewInput {
   canRepeatMapQuestion?: boolean
   /** Only Gemini's conversational question may stream, never a tool request. */
   previewQuestion?: boolean
+  /** Can render a verified search card without a separate assistant bubble. */
+  mapAck?: boolean
   locationAllowed?: boolean
   offerAddress?: boolean
   requestId?: string
@@ -169,6 +171,7 @@ export type MapSpan = [start:number,size:number]
 
 export interface InterviewResult {
   mapSpans?: MapSpan[]
+  mapAck?: true
   reply: string
   facts: InterviewFacts
   missing: string[]

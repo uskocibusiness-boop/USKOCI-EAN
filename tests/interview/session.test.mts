@@ -654,13 +654,41 @@ test('a reopened UNKNOWN turn can be resent manually with the original ID but ne
     assert.equal(app.sent.length,1)
     app.io.send=async p=>app.success(p)
     await replay.retry(replay.snapshot(),!originalConsent)
-    const {locationAllowed:_,inlineLookup:__,...manual}=original
+    const {locationAllowed:_,inlineLookup:__,mapAck:___,...manual}=original
     assert.equal(app.sent.length,2)
     assert.deepEqual(app.sent[1],JSON.parse(JSON.stringify(manual))) // the vault preserves the wire form
     assert.equal(replay.snapshot().pending,undefined)
     assert.equal(await replay.book.load(original.draftId),undefined)
     replay.close()
   }
+})
+
+test('a narrowed replay can recover the first map receipt without reauthorizing search',async()=>{
+  const app=fixture(), first=await app.open()
+  first.addChatPhotos(['photo'])
+  await first.send('Probni trg, Novi Sad',undefined,true)
+  const original=app.sent[0]!
+  first.close()
+  const next=await app.open('NEED',original.draftId)
+  await next.checkAgain()
+  app.io.send=async packet=>{
+    assert.equal(packet.requestId,original.requestId)
+    assert.deepEqual(packet.chatMediaIds,['photo'])
+    assert.ok(!packet.locationAllowed && !packet.inlineLookup && !packet.mapAck)
+    const draft=app.record(original)
+    draft.facts={locations:['Novi Sad'],services:[{id:'paint',label:'Rad',modes:['ON_SITE']}],
+      mapRequest:{turnId:original.requestId,queries:[original.text],suggestions:[{latitude:45.25,longitude:19.84,
+        placeId:'gn:3194360',city:'Novi Sad',area:null,resolutionId:'proof'}]}}
+    Object.assign(draft.turns[0]!,{mapAck:true,reply:'',placesChanged:true})
+    return {id:draft.id,state:'DONE',draft}
+  }
+  const reads=app.statuses.length
+  await next.retry(next.snapshot(),false)
+  assert.equal(app.statuses.length,reads)
+  assert.equal(next.snapshot().pending,undefined)
+  assert.equal(next.snapshot().issue,undefined)
+  assert.equal(inlinePointTurn(next.snapshot().draft),original.requestId)
+  next.close()
 })
 test('a new interview leaves an unresolved receipt intact without repeating the previous request',async()=>{
   const app=fixture()

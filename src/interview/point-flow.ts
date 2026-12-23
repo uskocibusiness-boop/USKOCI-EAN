@@ -4,11 +4,23 @@ import { namedAnchor, settlementById, settlementFor } from './pick-area.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { localityName } from '../places/locality.ts'
 import type { Language } from '../region/index.ts'
-import { readyPoints, selectedPoints, type Confirmed, type Draft, type Turn } from './models.ts'
+import { mapAnswer, readyPoints, selectedPoints, type Confirmed, type Draft, type Turn } from './models.ts'
 import type { Journal } from './entries.ts'
+
+/** Geo proofs expire before the conversation. Keep a manual choice only
+ * for the still-pending stop, never for an older or replaced route. */
+export function expiredMapTurn(d:Draft) {
+  const {mapNext,mapRequest,showPointsAt,locationChange}=d.facts
+  if (d.role!=='NEED' || d.stage!=='ASK' || d.points.length || mapRequest || !mapNext) return
+  const id=showPointsAt ?? mapNext.turnId
+  if (locationChange && locationChange.turnId!==id) return
+  const changed=d.turns.findLast(t=>t.state==='DONE' && t.placesChanged)
+  if (changed?.requestId===id && mapAnswer(changed)) return id
+}
 
 function needsDetail(draft:Draft,index:number) {
   const lookup=draft.facts.mapRequest
+  if (!lookup && expiredMapTurn(draft)) return true
   const result=lookup?.suggestions?.[index]
   // An older draft may carry a query without an outcome. Never present
   // the locality's default centre as the result of that search.
@@ -23,7 +35,16 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   const labels = d.facts.locations
   if (!labels?.length || labels.length > 12 || labels.some(label => !label?.trim()) || d.missing.includes('locations')) return
   if (!d.facts.services.some(s => s.modes.length === 1 && s.modes[0] === 'ON_SITE')) return
-  const answered = d.turns.filter(turn => turn.state === 'DONE' && turn.reply?.trim())
+  const expired=expiredMapTurn(d)
+  if (expired) return expired
+  // Never reuse a historical map-only answer as a fallback for a later search.
+  // After confirmation the query disappears, but the selected route stays.
+  const confirmed=d.points.length===labels.length && readyPoints(d.points)
+  const receipt=d.facts.mapRequest?.turnId ?? (confirmed
+    ? d.facts.showPointsAt ?? d.turns.findLast(t=>t.state==='DONE' && t.placesChanged)?.requestId
+    : undefined)
+  const answered = d.turns.filter(turn => turn.state === 'DONE' &&
+    (turn.reply?.trim() || (turn.requestId===receipt && mapAnswer(turn))))
   if (!answered.length) return
   if (!d.points.length && labels.some((_,i)=>needsDetail(d,i))) return answered.at(-1)?.requestId
   // The map can predate a side question. The follow-up belongs to the
@@ -68,7 +89,7 @@ export function visibleAfterMap(draft:Draft|undefined,editing:boolean,pending?:J
 /** History belongs to its original turn. A stale copy must not bypass a
  * still-pending confirmation or become another map on the new route. */
 export function mapQuestionAt(draft:Draft,turn:Turn,current:ReturnType<typeof visibleAfterMap>) {
-  if (draft.role!=='NEED' || turn.state!=='DONE' || !turn.reply) return
+  if (draft.role!=='NEED' || turn.state!=='DONE' || (!turn.reply && !mapAnswer(turn))) return
   if (draft.facts.afterMap?.turnId===turn.requestId)
     return current?.turnId===turn.requestId ? current.reply : undefined
   return turn.afterMapReply

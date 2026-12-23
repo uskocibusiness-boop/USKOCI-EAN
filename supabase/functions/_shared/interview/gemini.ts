@@ -21,7 +21,7 @@ const common = [
   'Isti posao i obim imaju isti ref i path=[]. Za zadatak najuža pouzdana usluga. Za profil najšira stvarno ponuđena, jer obuhvata sve potomke.',
   'Za novu specijalnost pitajte se čiji izvođači bi propustili taj posao ako preskočite njihovu granu. Spustite se do najuže postojeće usluge koja je obuhvata. Njen ref i samo novi deo puta. Srodni zanati nisu podređeni.',
   'U path idu novi nivoi od šireg do užeg. Svaki naziv sam opisuje radnju i potrebnu veštinu.',
-  'Materijal, količina i prateći koraci nisu nove usluge. Između dve struke razjasnite cilj.',
+  'Nivo znanja i uzrast klijenta, materijal, količina i prateći koraci spadaju u opis, ne u novu uslugu. Između dve struke razjasnite cilj.',
   'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
   'O ON_SITE je rad uživo ili obavezan dolazak izvršioca na zadatu tačku, makar samo da preuzme ili vrati predmet koji obrađuje drugde. R REMOTE je digitalni rad ili obrada predmeta bez tog dolaska. OR dopušta oba načina. X uz R zahteva način predaje. Ako korisnik sam predaje predmet, exchangeCity je samo javni grad ili naselje. Za izričito slanje ship. Obe opcije samo ako prihvata obe. Za digitalni rad izostavite obe. redacted nikada nije mesto.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
@@ -66,7 +66,7 @@ const instructions: Record<Role,string> = {
     'Ista oblast svih terenskih usluga ide samo u places profila. Za različite oblasti unesite places posebno uz svaku terensku uslugu. Pri prvom razdvajanju prepišite prethodni zajednički obuhvat na postojeće redove i uključite dopune. Ne dodajte zbirnu oblast. Za povratak na isto područje svih clear places i nova places profila.',
     'Za svaki posao primenite izjavu osobe. Rad privatno je PRIVATE, kao trgovac ili u okviru delatnosti BUSINESS. Zajednička izjava važi za sve poslove i načine koje obuhvata. Zanimanje i mesto rada nisu izjava. Ako nedostaje pitajte da li rade privatno ili kao trgovac. Ne pitajte za pravnu formu.',
     'Pri dodavanju načina rada zadržite raniji i dodajte novi red. Samo za način bez izjave capacity=null uz ASK i missing=["capacity"]. Pri zameni koristite replaceIndex. Ako menjate svojstvo samo jednog od dva načina, razdvojite ih u dva reda. Za još nepoznat način modes=[].',
-    'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. ACCEPT potvrđuje samo opis nacrta. Ne obećavajte aktivaciju, zadatke ni isporuku obaveštenja.',
+    'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. ACCEPT prihvata tekst opisa u nacrt, ne aktivira profil.',
     'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Nepromenjeno područje izostavite. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Radijus 1–500 km samo ako je zajednički, inače tražite imenovana područja. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
     'Svako mesto ima svoj obuhvat. „U celom okrugu A i u mestu B“ znači taj okrug i samo naselje B. Opis jednog područja ne širi drugo. Za grad ili selo dajte samo naziv, bez pitanja o okolini. Opštinu upišite samo kada korisnik želi opštinu ili njena naselja. Zadržite prethodni obuhvat ako ga korisnik nije izmenio. Za istoimena mesta razjasnite gde su. Sačuvajte naziv grada uz gradsku opštinu, čak i kad je pomenuta druga istoimena.',
@@ -214,14 +214,14 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       : 'Bez najave upisa. ') +
       (need?'Pregled samo za READY. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' Uz ON_SITE i naziv ili adresu SEARCH bez poruke.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER pitajte samo ono što nedostaje. Kod SUGGEST samo predlog i pitanje da li odgovara.')},
+      : ' Uz ON_SITE i naziv ili adresu SEARCH bez poruke.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER poštujte profileState. READY nudi pregled, čak i posle saglasnosti profil je i dalje nacrt. SUGGEST samo predlog i pitanje da li odgovara.')},
   }
   // Apply to requests in natural language too. Only Gemini interprets
   // intent. A privacy question need not contain any sensitive values.
   if (hiddenContact) fields.reply.description +=
     ' Uvažite currentTopic i uz READY. Na pitanje objasnite Poruke. Obradite i ostatak.'
   else fields.reply.description += ' Na upit o kontaktu objasnite privatnost i Poruke.'
-  fields.reply.description += ' Za Poruke važi messagesBeforeSelection. Jedno kratko pitanje, bez spiskova.'
+  fields.reply.description += ' Samo za pitanje o kontaktu važi messagesBeforeSelection. Kratko, bez spiskova.'
   const required=continuingReply ? ['intent','status'] : ['intent','status','reply']
   if (continuingReply) fields.reply.description+=' Za istu temu i ASK izostavite ako već prikazano pitanje važi. Ako je potrebna izmena, ceo konačan odgovor ili radnja.'
   if (!('actions' in fields)) {
@@ -236,7 +236,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // pending core fields only when recovering an incomplete decision.
   const {intent,status,missing,reply:prose,actions,services,people,duration,time,payment,scope,title,description,...edits}=fields
   const details={services,people,duration,time,payment}
-  const pendingFields=incomplete ? Object.keys(details).filter(key=>!known.includes(key)) : []
+  const pendingFields=incomplete ? Object.keys({...details,title,description}).filter(key=>!known.includes(key)) : []
   const task={...object({...details,scope,title,description},pendingFields),type:incomplete?'object':['object','null'],
     description:'Samo promene. Razgovor bez izmene: null.'}
   // A displayed sentence and a tool call are mutually exclusive. The
@@ -291,7 +291,7 @@ function knownTime(schedule:NonNullable<InterviewInput['facts']>['schedule'],zon
 function repairInstructions({issue,section,offerArea}:Correction,role:Role) {
   const rule=issue==='INVALID_COVERAGE' ? 'ASK, missing places. Ako postoji areaChoices, razjasnite istoimena mesta. Inače pitajte samo za gradove ili okruge u nejasnom delu područja. Zadržite sva sigurna mesta iz izbora za places, uključujući ranija ako ih korisnik dopunjava. Ne dodajte predloge bez potvrde. Ne ponavljajte nepreciznu oblast u places.'
     : section==='service' ? 'Nedostaje važeći izbor posla. Vratite usluge u services sa tačnim ref i path. Ako tek treba da se utvrdi šta osoba želi, ASK i jedno pitanje za razjašnjenje.'
-    : section==='details' ? 'U correction.absent su polja koja nisu stigla. Rekonstruišite sve nove podatke iz razgovora. Ako podatak ipak nije poznat, ASK i pitajte za njega.'
+    : section==='details' ? 'Dopunite tačno correction.absent iz razgovora i sačuvajte ostale izmene. Naslov i opis sastavite sami. Pitajte samo za nepoznate uslove.'
     : section==='scheduleOrder' ? 'Kraj nije posle početka. Ako je poznat samo početak vratite FIXED_WINDOW sa from i until=null. Ako je rečen protivrečan raspon pitajte za ispravku, time=null.'
     : section==='schedulePast' ? 'Termin ili rok je prošao. Proverite lokalne today i now. Za nejasan novi termin pitajte, ne pomerajte ga sami.'
     : section==='durationWindow' ? 'Trajanje prelazi interval. Ako je greška u računu, vratite tačno trajanje prema poruci. Za izričito tražene neuskladive uslove zadržite oba, ASK i missing=["time"]. Pitajte šta menjaju. Zadržite nesporne podatke. Ne produžavajte termin sami.'
@@ -322,7 +322,14 @@ function repairInstructions({issue,section,offerArea}:Correction,role:Role) {
     (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ne uključujte mesta drugih usluga. Ako nijedno mesto nove ponude nije poznato, sačekajte razjašnjenje pre njenog dodavanja.' : '')
 }
 
-export function modelRequest(input: InterviewInput, correction?:Correction, deliveredQuestion?:string) {
+/** A confirmed map is an event in the original interview, never a made-up
+ * message from the owner. Only the allowed response fields change. */
+export type InterviewEvent = {
+  data:Record<string,unknown>
+  instruction:string
+  generation:GeminiRequest['generationConfig']
+}
+export function modelRequest(input: InterviewInput, correction?:Correction, deliveredQuestion?:string, event?:InterviewEvent) {
   if (!input.catalog) throw Error('CATALOG_UNAVAILABLE')
   const index = indexCatalog(input.catalog)
   const prior = input.facts ?? {services:[]}
@@ -397,13 +404,18 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
       ...(proposed && {mapState:'PROPOSED'}),
       clarifyStops,...(locationAllowed && !confirmed && !pending && {editableStops:editableProposals(input)})}),
     // Capability facts, separate from the user's words and the draft.
+    ...(input.role==='WORKER' && {profileState:{
+      stage:'DRAFT', action:'Pregledajte profil', activation:'Korisnik sam čuva i aktivira profil na pregledu.',
+      matches:'Za mene na Početnoj i u Zadacima posle aktivacije. Prijava je posebna radnja. Bez uvida u broj zadataka.',
+    }}),
     messagesBeforeSelection:{
       user:input.role==='NEED'?'autor zadatka':'kandidat',
       when:'odmah po prijavi, bez čekanja na izbor',
       starts:'isključivo autor zadatka iz prijave',
       candidate:'tek odgovara autoru',
     },
-    locationAllowed,redacted:current.removed,text:current.text,
+    locationAllowed,
+    ...(event ? event.data : {redacted:current.removed,text:current.text}),
     // Keep the topic next to the latest text even if redaction removed
     // the entire sentence. It is context, never a synthesized user quote.
     ...(hiddenContact && {currentTopic:current.removed.includes('CONTACT')
@@ -412,16 +424,16 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
   }
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
   const request: GeminiRequest = {
-    systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting ? [{
+    systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(revisiting && !event ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i prazan path. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
-    }] : []),...(hiddenContact ? [{
+    }] : []),...(event ? [{text:event.instruction}] : []),...(hiddenContact ? [{
       text:'Sačuvajte ostale izmene. Ako traže javan kontakt ili je text prazan, odmah u reply objasnite da se podaci ne objavljuju. Poruke prema messagesBeforeSelection može pokrenuti autor iz prijave i pre izbora.',
     }] : []),...(correction ? [{text:repairInstructions(correction,input.role)}] : []),
     ...(correction && deliveredQuestion ? [{
       text:'Osoba već čita Vaše pitanje u deliveredQuestion. Ako pitanje i dalje važi za isti ASK, ispravite samo podatke i izostavite reply. Ako se smisao mora promeniti, vratite ceo ispravan odgovor ili radnju.',
     }] : [])]},
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
-    generationConfig:{
+    generationConfig:event?.generation ?? {
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
         locationAllowed,confirmed,hiddenContact,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,
@@ -429,7 +441,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
         boundedTime:!!(privateContext.known.time?.from && privateContext.known.time.until),
         continuingReply:!!correction && !!deliveredQuestion,
         incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
-        known:Object.entries({...privateContext.known,services:prior.services.length,duration:prior.durationMinutes})
+        known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length,duration:prior.durationMinutes})
           .filter(([,value])=>!!value).map(([name])=>name),
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,

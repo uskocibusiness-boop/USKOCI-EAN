@@ -8,7 +8,7 @@ import { markLookup, unsafeReply, mapOutcome, resolveMap, type SearchMap } from 
 import { modelRequest } from './gemini.ts'
 import { metering } from './metering.ts'
 import type { MapAnswer } from './map-dialogue.ts'
-import { decodeTurn, IncompleteDraft } from './response.ts'
+import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { Correction, GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
@@ -79,13 +79,8 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   check(!keys.some(k=>k in envelope),'shape')
   if (delta===null) return envelope
   fields(delta,keys)
-  // One paragraph assembled from Gemini's own sentences. Validate the
-  // joined copy (including any contact split across entries) only once.
-  if (need && Array.isArray(delta.description)) {
-    const parts=delta.description
-    check(parts.length>=1 && parts.length<=6 && parts.every(s=>typeof s==='string' && s.trim()),'description')
-    return {...envelope,...delta,description:parts.map(s=>s.trim()).join(' ')}
-  }
+  if (need && Array.isArray(delta.description))
+    return {...envelope,...delta,description:descriptionValue(delta.description)}
   if (!need && 'services' in delta) {
     check(Array.isArray(delta.services),'service')
     // Only a full row in an indexed profile can explicitly request an
@@ -283,10 +278,25 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       // Even a missing town or unavailable service is a real outcome.
       // Once the tool step began, never regenerate the whole proposal.
       searched=true
-      if(!answerMap) throw Error('MODEL_UNAVAILABLE')
-      result.reply=await answerMap(mapOutcome(input,result.facts,decision.map))
+      const outcome=mapOutcome(input,result.facts,decision.map)
+      // An approved location search is a tool action. Only a capable
+      // client may render a complete set of new, proven proposals directly.
+      const {mapRequest:proposals,services,locations}=result.facts
+      const count=locations?.length ?? 0
+      if (input.mapAck && input.locationAllowed && input.market==='RS' && outcome.result==='found' &&
+          count>0 && count<=12 && !result.missing.includes('locations') && !result.facts.awaitingAddress &&
+          !result.facts.partialRoute && !result.facts.pendingStreet && !result.facts.afterMap &&
+          services.length===1 && services[0]?.modes.length===1 && services[0].modes[0]==='ON_SITE' &&
+          proposals && proposals.turnId===input.requestId && proposals.queries.length===count &&
+          proposals.queries.every(q=>q?.trim()) && proposals.suggestions?.length===count &&
+          proposals.suggestions.every(hit=>isPlain(hit) && !!hit.resolutionId)) {
+        result.mapAck=true
+      } else {
+        if (!answerMap) throw Error('MODEL_UNAVAILABLE')
+        result.reply=await answerMap(outcome)
+      }
     }
-    if (!clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
+    if (!result.mapAck && !clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
     if (unsafeReply(result.reply,protectedStops,authorizedStops)) throw Error('PRIVATE_REPLY')
     markLookup(input,result,payload.lookup)
     // A side question is read-only. A concurrently accepted service path

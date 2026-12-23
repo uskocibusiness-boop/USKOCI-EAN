@@ -150,8 +150,9 @@ test('after a saved pin a model deadline skips only the follow-up and does not s
   t.mock.method(console,'warn',(value:string)=>logs.push(value))
   const state=await interview.confirmedMap(async (phase,args)=>{
     operations.push({phase,args})
-    if(phase==='map.begin') return {state:'ACQUIRED',turnId:'origin',language:'sr-Latn',
-      topic:'time',currency:'RSD',known:{title:'Krečenje zidova'}}
+    if(phase==='map.begin') return {...base,state:'ACQUIRED',turnId:'origin',language:'sr-Latn',
+      topic:'time',currency:'RSD',facts:{title:'Krečenje zidova',services:[],locations:['Kikinda']},
+      confirmedPlaces:1,confirmedLocalities:['Kikinda'],history:[]}
     if(phase==='map.reserve') return {state:'RESERVED',claim:'grant'}
     if(phase==='map.fail') return {state:'FAILED'}
     throw Error('unexpected operation')
@@ -159,15 +160,19 @@ test('after a saved pin a model deadline skips only the follow-up and does not s
     requests.push(String(init?.body))
     deadline.abort()
     return new Promise<never>(()=>{})
-  }))
+  }),new interview.InterviewCatalog())
   assert.equal(state,'SKIP')
   assert.deepEqual(operations.map(s=>s.phase),['map.begin','map.reserve','map.fail'])
   assert.deepEqual(operations[2]!.args,{turnId:'origin',claim:'grant'})
   assert.deepEqual(logs,[JSON.stringify({event:'map_followup_failed'})])
   assert.equal(requests.length,1)
-  assert.deepEqual(JSON.parse(JSON.parse(requests[0]!).contents[0].parts[0].text),{
-    language:'sr-Latn',topic:'time',currency:'RSD',known:{title:'Krečenje zidova'},
-  })
+  const event=JSON.parse(JSON.parse(requests[0]!).contents.at(-1).parts[0].text)
+  assert.equal(event.event,'POINTS_CONFIRMED')
+  assert.equal(event.topic,'time')
+  assert.equal(event.known.title,'Krečenje zidova')
+  assert.equal(event.known.address,'CONFIRMED_PRIVATE')
+  assert.equal(event.text,undefined)
+  assert.equal(operations[0]!.args.catalogVersion,null)
 })
 
 test('a late response is released and a timeout cannot spend the reservation twice',async t=>{

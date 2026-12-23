@@ -42,7 +42,7 @@ Deno.serve(async req => {
       if (data.operation==='confirmedMap') {
         const state=await confirmedMap((phase,extra)=>privilegedRpc('uskoci_interview_step',{
           ...session,step:phase,args:{draftId,requestId,version,...extra},
-        }),smallRequest)
+        }),smallRequest,cache)
         return json({state})
       }
       let section:string|undefined
@@ -80,8 +80,9 @@ Deno.serve(async req => {
     )
     const known = cache.latest
     const mapEnabled = role === 'NEED' && data.locationAllowed === true
+    const mapAck=mapEnabled && data.inlineLookup===true && data.mapAck===true
     const started = await step<Turn>('begin', { version, role, text: text.trim(), catalogVersion: known?.version,
-      ...(mapEnabled ? { locationAllowed:true } : {}),
+      ...(mapEnabled ? { locationAllowed:true } : {}),...(mapAck && {mapAck:true}),
       ...(chatMediaIds.length ? {chatMediaIds} : {}), ...(focus != null ? { focus } : {}) })
     if (started.state !== 'ACQUIRED') return json(started)
     const acquired=performance.now()
@@ -140,7 +141,7 @@ Deno.serve(async req => {
         }
         let searchSignal: AbortSignal | undefined
         result = await runInterview({
-          requestId, locationAllowed:mapEnabled, offerAddress:role==='NEED' && data.offerAddress===true,
+          requestId, locationAllowed:mapEnabled, mapAck, offerAddress:role==='NEED' && data.offerAddress===true,
           role: started.role, text: started.text, market: started.market, language: started.language,
           timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
           history: started.history.flat(), catalog, focus: started.focus,
@@ -186,8 +187,9 @@ Deno.serve(async req => {
         const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse || error instanceof ModelTimeout
           ? error.section : undefined
         const {reason,contact} = error instanceof InvalidModelResponse ? error : {}
-        console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,metered:!!replyUsage,...(corrected && {
+        console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,...(error instanceof IncompleteDraft && {absent:error.absent}),metered:!!replyUsage,...(corrected && {
           corrected:true,firstIssue:corrected.issue,firstSection:corrected.section,
+          firstAbsent:corrected.absent,
         }),
           ...(firstSearch!==undefined && {searched:true})}))
         // Acknowledged failure is final. The client can restore the input now.
