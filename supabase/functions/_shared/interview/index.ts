@@ -79,7 +79,21 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   check(!keys.some(k=>k in envelope),'shape')
   if (delta===null) return envelope
   fields(delta,keys)
-  if (!need && ('services' in delta || !input.facts?.services.length)) check(Array.isArray(delta.services),'service')
+  if (!need && ('services' in delta || !input.facts?.services.length)) {
+    check(Array.isArray(delta.services),'service')
+    // Only a full row in an indexed profile can explicitly request an
+    // addition with null. Legacy rows keep their original index contract.
+    if (input.facts?.services.length) {
+      const services=delta.services.map(row=>{
+        check(isPlain(row) && 'replaceIndex' in row,'offerIndex')
+        if (row.replaceIndex!==null) return row
+        const {replaceIndex,...addition}=row
+        check('ref' in addition && 'path' in addition && 'modes' in addition && 'capacity' in addition,'offerIndex')
+        return addition
+      })
+      return {...envelope,...delta,services}
+    }
+  }
   return {...envelope,...delta}
 }
 

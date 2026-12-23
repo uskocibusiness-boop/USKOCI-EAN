@@ -50,6 +50,10 @@ test('a changed scope must be resolved in the copy before either path to review'
   const before=(await respond(task)).facts
   const facts=(await send({...base,facts:before}, {...answer,task:{scope}})).facts
   assert.equal(facts.description,before.description)
+  const revert=await send({...base,facts,text:'Odustajem od dopuna, ostaje prethodno.'},
+    {...ready,task:null,clear:['scope']},scope)
+  assert.equal(revert.facts.scope,undefined)
+  assert.equal(revert.facts.description,before.description)
   await assert.rejects(send({...base,facts},{...ready,task:null},scope),{section:'details',absent:['description']})
   const input={...base,text:'U Novom Sadu kod SPENS-a.',facts,requestId:'new',locationAllowed:true,confirmedPlaces:1}
   const map={action:'SEARCH',stops:[{city:'Novi Sad',lookup:{phrase:'SPENS'}}],next:'READY',changedStops:[1]}

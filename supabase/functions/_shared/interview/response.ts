@@ -108,7 +108,7 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     else if (field === 'price') clearPrice(facts)
     else {
       check(field === 'schedule' || field === 'durationMinutes' || field === 'people'
-        || field === 'description' || field === 'title')
+        || field === 'description' || field === 'title' || field === 'scope')
       delete facts[field]
     }
   }

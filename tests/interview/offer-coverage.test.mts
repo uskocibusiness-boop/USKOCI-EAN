@@ -25,7 +25,7 @@ test('a first area split may include a default for remaining trades and a specif
   const old=await turn('Privatno nudim fizičku pomoć u Novom Sadu.',
     {services:[site(broad)],places:['Novi Sad']})
   const next=await turn('Fizička pomoć i u Kikindi. Uz to privatno držim časove samo u Nišu.',
-    {places:['Novi Sad','Kikinda'],services:[site(lesson,['Niš'])]},old.facts)
+    {places:['Novi Sad','Kikinda'],services:[{...site(lesson,['Niš']),replaceIndex:null}]},old.facts)
   assert.deepEqual(next.facts.services.map(s=>s.areas),[['Novi Sad','Kikinda'],['Niš']])
   assert.deepEqual(next.facts.areas,['Novi Sad','Kikinda','Niš'])
   const both=[site(broad,['Novi Sad']),site(lesson,['Niš'])]
@@ -123,7 +123,7 @@ test('multiple cities for each named offer and online-only teaching stay indepen
 
 test('a new offer in a split profile does not inherit the union, and a contradictory shared update cannot erase it',async()=>{
   const a=await split()
-  const incomplete={services:[site('Dostava paketa i dokumenata')]}
+  const incomplete={services:[{...site('Dostava paketa i dokumenata'),replaceIndex:null}]}
   await assert.rejects(turn('Radim i dostavu.',incomplete,a.facts),/INCOMPLETE_FIELDS/)
   const partial=await turn('Radim i dostavu.',{...incomplete,status:'ASK',missing:['places'],
     reply:'U kojim mestima dostavljate?'},a.facts)
@@ -206,7 +206,7 @@ test('only clarification may keep the known part of a single offer, never the wh
   await assert.rejects(turn('Radim i na jugu.',{...ask,missing:['capacity'],services:[service]},first.facts),/INVALID_COVERAGE/)
   const shared=await turn('Pomažem po celoj Srbiji.',{services:[site(broad)],places:['Srbija']})
   await assert.rejects(turn('Berem voće samo u svom kraju.',{
-    ...ask,services:[site('Berba voća',['Nepoznat kraj'])]},shared.facts),/INVALID_COVERAGE/)
+    ...ask,services:[{...site('Berba voća',['Nepoznat kraj']),replaceIndex:null}]},shared.facts),/INVALID_COVERAGE/)
 })
 
 test('a different occupation cannot silently inherit the replaced service’s personal territory',async()=>{

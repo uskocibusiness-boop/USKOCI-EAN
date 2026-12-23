@@ -15,7 +15,12 @@ test('the real provider envelope has no blank form on a detour and no repeated f
   const input={...base,text:'Ćao',previewQuestion:true}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   assertSchema(schema,hello)
-  assert.throws(()=>assertSchema(schema,{...hello,task:{title:'Čas'}}))
+  // Even the first real change can be sparse. A TALK never applies it.
+  const one={title:'Čas'}
+  assertSchema(schema,{...edit,task:one})
+  const detour=await runInterview(input,async()=>envelope({...hello,task:one}))
+  assert.equal(detour.facts.title,undefined)
+  assert.throws(()=>assertSchema(schema,{...hello,task:{reply:'Ne može'}}))
   assert.throws(()=>assertSchema(schema,{...hello,description:'Javno'}))
   const data={services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
     title:'Čas engleskog',description:'Želimo da naučimo prve reči.',people:1,duration:{minutes:60},
@@ -178,7 +183,7 @@ test('one work turn can amend a service, add a new one and leave the third untou
   const input={...worker,facts:first.facts,text:'Za krečenje dodaj Novi Sad. Privatno radim i sajtove na daljinu.'}
   const result=await send(input,{...profile,status:'READY',services:[
     {replaceIndex:0,places:['Kikinda','Novi Sad']},
-    {ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE',path:[]},
+    {replaceIndex:null,ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE',path:[]},
   ],reply:'Proverite dopune u pregledu.'})
   assert.deepEqual(first.facts,before)
   assert.equal(result.facts.services.length,3)

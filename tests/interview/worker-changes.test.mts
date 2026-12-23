@@ -95,7 +95,7 @@ test('a new mode without a declaration can be clarified while keeping an accepte
     {role:'assistant' as const,text:bio},
   ],text:'Može opis. Dodaj i rad na daljinu.'}
   const accepted={action:'ACCEPT',text:bio}
-  const profile={services:[{...specific,modes:['REMOTE'],capacity:null}],bio:accepted,removeIndices:[0]}
+  const profile={services:[{...specific,replaceIndex:null,modes:['REMOTE'],capacity:null}],bio:accepted,removeIndices:[0]}
   const reply='U kom svojstvu držite časove na daljinu?'
   const question={intent:'OFFER',status:'ASK',missing:['capacity'],profile,reply}
   const direct=await respond(question,input)
