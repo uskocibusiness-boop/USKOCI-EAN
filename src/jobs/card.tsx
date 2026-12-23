@@ -13,7 +13,7 @@ import { cardTitleLayout, stackCardSlots } from '@/ui/home-layout'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
 import type { JobCardData, Price } from './models'
-import { amountText, applicationBadge, jobState, ownerSummary, placeText, priceUnit, scheduleLabel } from './format'
+import { amountText, applicationBadge, jobState, jobTimeLabel, ownerSummary, placeText, priceUnit } from './format'
 
 export function Tag({ label, tone = 'green', tick }: {
   label: string; tone?: 'green' | 'gray' | 'amber' | 'red'; tick?: boolean
@@ -92,7 +92,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
   const distance = job.meters == null || job.mode === 'REMOTE' ? '' : job.meters < 1000 ?
     t('manje od 1 km') : t('oko {n} km',{ n: Math.round(job.meters/1000) })
   const label = location ?? placeText(job,language,t)
-  const date = time ?? scheduleLabel(job,language,t)
+  const date = time ?? jobTimeLabel(job,language,t)
   const { width, fontScale } = useWindowDimensions()
   const lines = compact && fontScale <= 1.25 ? 2 : undefined
   return <View style={{ gap: compact ? 5 : 9 }}>

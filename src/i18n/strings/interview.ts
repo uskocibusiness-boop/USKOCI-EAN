@@ -532,14 +532,14 @@ export const interview = {
     sq: 'Dorëzimi i sendit',
     en: 'Item handover',
   },
-  'Broj osoba': {
-    'sr-Cyrl': 'Број особа',
-    bs: 'Broj osoba',
-    hr: 'Broj osoba',
-    sl: 'Število oseb',
-    mk: 'Број на лица',
-    sq: 'Numri i personave',
-    en: 'Number of people',
+  'Broj izvršilaca': {
+    'sr-Cyrl': 'Број извршилаца',
+    bs: 'Broj izvršilaca',
+    hr: 'Broj izvršitelja',
+    sl: 'Število izvajalcev',
+    mk: 'Број на извршители',
+    sq: 'Numri i personave që kryejnë punën',
+    en: 'People needed for the task',
   },
   'Trajanje': {
     'sr-Cyrl': 'Трајање',

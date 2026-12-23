@@ -35,7 +35,7 @@ export function fieldName(field: InterviewFocus['field'], t: Translator) {
     case 'handoff': return t('Predaja predmeta')
     case 'places': return t('Mesto')
     case 'radius': return t('Područje rada')
-    case 'people': return t('Broj osoba')
+    case 'people': return t('Broj izvršilaca')
     case 'time': return t('Termin')
     case 'duration': return t('Trajanje')
     case 'price': return t('Cena')

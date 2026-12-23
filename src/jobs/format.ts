@@ -48,6 +48,16 @@ export function minutesLabel(minutes: number) {
   return [hours && hours + ' h', remainder && remainder + ' min'].filter(Boolean).join(' ')
 }
 
+/** Cards use one line for the appointment and the requested amount of work.
+ * The editor has two independent controls and uses scheduleLabel alone. */
+export function jobTimeLabel(time: JobTime, language: Language, t: Translator) {
+  const label = scheduleLabel(time, language, t)
+  const minutes = time.durationMinutes
+  return minutes != null && Number.isSafeInteger(minutes) && minutes > 0
+    ? label + ' · ' + minutesLabel(minutes)
+    : label
+}
+
 /** For a flexible day the server sends an exclusive end. Never show
  * "tomorrow 00:00" to someone who asked for today. Fixed times retain the
  * agreed clock and identify a repeated autumn hour. */

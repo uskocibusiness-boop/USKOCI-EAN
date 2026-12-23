@@ -1,7 +1,7 @@
 import { capacityConfirmed, capacityLabel } from '../account/capacity.ts'
 import type { Translator } from '../i18n/index.tsx'
 import { countText } from '../i18n/quantities.ts'
-import { amountText, minutesLabel, priceUnit, routeCaption, scheduleLabel } from '../jobs/format.ts'
+import { amountText, jobTimeLabel, priceUnit, routeCaption } from '../jobs/format.ts'
 import { namedAreas, separateAreas } from '../places/territories.ts'
 import { markets, type Language } from '../region/index.ts'
 import { activeTurn, outdatedProfile, stops, type Draft } from './models.ts'
@@ -105,9 +105,9 @@ export function draftSummary(d:Draft,language:Language,t:Translator):Summary {
     facts.push({art:'pin',text:routeCaption(names,language)})
   } else facts.push({art:'remote',text:t('Na daljinu')})
   if (a.schedule) {
-    const when=scheduleLabel({timeKind:a.schedule.kind,startsAt:a.schedule.startsAt ?? null,
+    const when=jobTimeLabel({timeKind:a.schedule.kind,startsAt:a.schedule.startsAt ?? null,
       endsAt:a.schedule.endsAt ?? null,zone:market.timeZone,durationMinutes:a.durationMinutes ?? null},language,t)
-    facts.push({art:'calendar',text:[when,a.durationMinutes && minutesLabel(a.durationMinutes)].filter(Boolean).join(' · ')})
+    facts.push({art:'calendar',text:when})
   }
   if (a.people && a.people>1) facts.push({art:'people',text:countText('person',a.people,language)})
   return {title:a.title ?? '',facts}
