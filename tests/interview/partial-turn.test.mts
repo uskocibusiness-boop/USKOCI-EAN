@@ -93,7 +93,8 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
         assert.deepEqual(retry.previousChanges,{title:first.title,time:first.time,services:first.services})
         assert.equal(retry.known.title,undefined)
         assert.equal(JSON.stringify(retry).includes(first.reply),false)
-        const answer={...first,people:1,description:'Želimo čas engleskog na daljinu.',payment:{mode:'OFFERS'},duration:null}
+        // No hourly fee or stated duration. A recovery must not demand one.
+        const answer={...first,people:1,description:'Želimo čas engleskog na daljinu.',payment:{mode:'OFFERS'}}
         assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,{...edit,task:null}))
         return envelope(checkedDecision(req.generationConfig.responseJsonSchema,answer))
       }

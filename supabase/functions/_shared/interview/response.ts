@@ -421,6 +421,18 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
   return patch
 }
 
+// Only the unaccepted draft copy depends on this snapshot. Never infer
+// its meaning from words, and ignore order and shared vs per-offer storage.
+function bioContext(facts: InterviewFacts) {
+  const rows=facts.services.flatMap(s=>s.modes.map(mode=>{
+    const coverage=mode==='ON_SITE'
+      ? [facts.radiusKm,[...(s.territoryIds ?? facts.territoryIds ?? s.areas ?? facts.areas ?? [])].sort()]
+      : [s.handoff?.localExchange?.city,[...(s.handoff?.shippingCountries ?? [])].sort()]
+    return JSON.stringify([serviceIdentity(s),mode,s.capacity,coverage])
+  }))
+  return JSON.stringify([rows.sort(),[...(facts.excludedServiceIds ?? [])].sort()])
+}
+
 /** Decode one model decision. No selection, draft interpretation, recovery
  * reply or follow-up question is derived from the user's text here. */
 export function decodeTurn(index: Index, input: InterviewInput, initial: InterviewFacts,
@@ -671,15 +683,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     syncOfferCoverage(input,facts,shared && areaAccepted)
     if (summary) check(facts.territoryIds?.length===summary.length &&
       summary.every(id=>facts.territoryIds!.includes(id)),'places')
-    // A pending suggestion may refer to an offer that no longer exists.
-    // Honor explicit bio decisions. Keep the approved text and history,
-    // but stop offering the obsolete suggestion to future ACCEPT actions.
-    if (facts.bioSuggestion && !('bio' in patch)) {
-      const offered=new Set(facts.services.flatMap(s=>s.modes.map(mode=>serviceIdentity(s)+':'+mode)))
-      if (initial.services.some(s=>s.modes.some(mode=>!offered.has(serviceIdentity(s)+':'+mode))) ||
-          facts.excludedServiceIds?.some(id=>!initial.excludedServiceIds?.includes(id)))
-        delete facts.bioSuggestion
-    }
+    // A change to the underlying offer can make a pending suggestion
+    // obsolete. Preserve explicit edits, already approved text and history.
+    if (facts.bioSuggestion && !('bio' in patch) && bioContext(initial)!==bioContext(facts))
+      delete facts.bioSuggestion
   }
   if (status === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')
