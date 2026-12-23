@@ -3,13 +3,12 @@ import assert from 'node:assert/strict'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {base,contextOf,envelope} from './dialogue.mts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 
 const ask={intent:'REQUEST',status:'ASK',time:null,duration:null,title:null,description:null,
   map:null,payment:null,missing:[],reply:'Koji je sledeći korak?'}
 const turn=(input:InterviewInput,output:object)=>runInterview(input,async request=>{
-  assertSchema(request.generationConfig.responseJsonSchema,output)
-  return envelope(output)
+  return envelope(checkedDecision(request.generationConfig.responseJsonSchema,output))
 })
 
 test('provider schema represents a departure without inventing a return time',async()=>{
@@ -22,7 +21,7 @@ test('provider schema represents a departure without inventing a return time',as
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   for (const bad of [{...ask,missing:['until']},{...ask,time:{kind:'FIXED_WINDOW'}},
     {...ask,time:{...time,from:42}}, {...ask,wrong:true},{...ask,reply:undefined}])
-    assert.throws(()=>assertSchema(schema,bad))
+    assert.throws(()=>checkedDecision(schema,bad))
 })
 
 test('a withheld lookup never reappears through an old or planned question, but its topic is available',()=>{
@@ -118,8 +117,7 @@ test('a correction contains the exact diagnostic without a bad patch, then retai
   const out=await runInterview(input,async req=>{
     attempts++
     const invalid={...data,time:{...fixed,until:from}}
-    assertSchema(req.generationConfig.responseJsonSchema,invalid)
-    return envelope(invalid)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,invalid))
   },undefined,undefined,feedback=>{
     assert.equal(feedback.section,'scheduleOrder')
     return async req=>{
@@ -127,8 +125,7 @@ test('a correction contains the exact diagnostic without a bad patch, then retai
       assert.equal(contextOf(req).text,input.text)
       assert.equal(contextOf(req).known.time,undefined)
       const valid={...data,time:fixed}
-      assertSchema(req.generationConfig.responseJsonSchema,valid)
-      return envelope(valid)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,valid))
     }
   })
   assert.equal(attempts,2)

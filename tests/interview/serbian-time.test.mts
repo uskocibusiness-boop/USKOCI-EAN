@@ -3,7 +3,7 @@ import test from 'node:test'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { runInterview, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, contextOf, envelope, ref, respond as malformed } from './dialogue.mts'
-import { assertSchema } from './schema.mts'
+import { checkedDecision } from './schema.mts'
 
 const task={
   title:'Krečenje zidova',description:'Potrebno je okrečiti hodnik od 12 m².',people:1,
@@ -19,8 +19,7 @@ const defaults={intent:'REQUEST',status:'ASK',reply:'Šta biste želeli da izmen
 function respond(patch:Record<string,unknown>, changes:Partial<InterviewInput>={}) {
   return runInterview({...input,...changes},async request=>{
     const decision={...defaults,...patch}
-    assertSchema(request.generationConfig.responseJsonSchema,decision)
-    return envelope(decision)
+    return envelope(checkedDecision(request.generationConfig.responseJsonSchema,decision))
   })
 }
 
@@ -40,7 +39,7 @@ test('an exact start can be kept during clarification and an optional end suppli
   assert.equal(start.facts.schedule,undefined)
   const time={kind:'FIXED_WINDOW',from:'2026-12-21T09:00'}
   const schema=modelRequest({...input,facts:start.facts}).request.generationConfig.responseJsonSchema
-  assert.throws(()=>assertSchema(schema,{...defaults,time:{...time,until:'2026-12-21T10:00'},missing:['until']}),/missing\[0\] enum/)
+  assert.throws(()=>checkedDecision(schema,{...defaults,time:{...time,until:'2026-12-21T10:00'},missing:['until']}),/missing\[0\] enum/)
   const known=await respond({time,missing:['details'],
     reply:'Da li treba zaštititi nameštaj?'},{facts:start.facts,text:'Sutra u devet.'})
   assert.equal(known.facts.schedule?.startsAt,'2026-12-21T08:00:00.000Z')

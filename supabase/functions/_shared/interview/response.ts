@@ -1,5 +1,6 @@
 import { contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { afterMapTopics, newMapRequest, proposedMap } from './map-request.ts'
+import { unresolvedSearch } from './map-search.ts'
 import { saveRoute } from './map-route.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
@@ -370,7 +371,7 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
 /** Decode one model decision. No selection, draft interpretation, recovery
  * reply or follow-up question is derived from the user's text here. */
 export function decodeTurn(index: Index, input: InterviewInput, initial: InterviewFacts,
-  patch: Record<string,unknown>, usage: Usage, offerManual=false): InterviewResult {
+  patch: Record<string,unknown>, usage: Usage, map:unknown): InterviewResult {
   const need = input.role === 'NEED'
   fields(patch, ['reply','intent','status','missing','services','places','clear',...(need
     ? ['title','description','people','duration','payment','time','lookup','changedStops','afterMap','showPoints']
@@ -498,6 +499,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       delete facts.showPointsAt
     }
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
+    const offerManual=isPlain(map) && map.action==='DETAIL' && Array.isArray(patch.places) && patch.places.length>0
+    const unresolved=unresolvedSearch(input,facts,map).length>0
     // The model can ask about a finer landmark while offering manual
     // placement. Keep its follow-up for either path until every point
     // has been confirmed. The client never displays it earlier.
@@ -509,7 +512,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // Only a model decision can select preview or the next question. Do not
     // infer readiness from a sentence. The independent point proof and all
     // publication checks still have to succeed before the user can publish.
-    if (waitingForMap && isPlain(next) && intent==='REQUEST' && next.step==='READY'
+    if (!unresolved && waitingForMap && isPlain(next) && intent==='REQUEST' && next.step==='READY'
         && missing.every(k=>k==='pin' || (mapAvailable && (k==='address' || k==='places')))) {
       ready(index,input,facts)
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
@@ -520,6 +523,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       facts.afterMap={turnId:input.requestId,reply:next.question.trim(),
         ...(typeof topic==='string' && afterMapTopics.some(t=>t===topic) && {topic})}
     }
+    if (unresolved) return {source:'GEMINI',reply,usage,status:'ASK',missing,facts}
   } else {
     const shared=clear.includes('places')
     const changingAll=(Array.isArray(patch.places) && patch.places.length>0) || 'radiusKm' in patch

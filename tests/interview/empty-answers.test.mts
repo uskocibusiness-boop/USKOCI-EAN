@@ -3,14 +3,13 @@ import {test} from 'node:test'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 
 const service=(name:string)=>({ref:ref(name),path:[],modes:['ON_SITE']})
 const quote={mode:'MY_PRICE',currency:'RSD'}
 const turn=(input:InterviewInput,patch:object)=>runInterview(input,async req=>{
   const output={intent:'REQUEST',status:'ASK',reply:'Koji je obim posla?',...patch}
-  assertSchema(req.generationConfig.responseJsonSchema,output)
-  return envelope(output)
+  return envelope(checkedDecision(req.generationConfig.responseJsonSchema,output))
 })
 
 async function waiting(topic:'service'|'payment',confirmedPlaces:number):Promise<InterviewInput> {

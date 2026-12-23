@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { runInterview, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
-import { assertSchema } from './schema.mts'
+import { checkedDecision } from './schema.mts'
 
 const text='Trebaju mi časovi plesa na daljinu za nas dvoje. Jedan instruktor, 3.000 dinara ukupno.'
 const description='Želimo da nas dvoje zajedno učimo ples putem video-poziva.'
@@ -22,9 +22,9 @@ test('a reference is not draft content, nor a reason to repeat an open question 
     const first={...proposal,title,[field]:':draft.unknown'}
     let calls=0
     const turn=await runInterview(input, async req=>{
-      assertSchema(req.generationConfig.responseJsonSchema,first)
+      const wire=checkedDecision(req.generationConfig.responseJsonSchema,first)
       calls++
-      return envelope(first)
+      return envelope(wire)
     }, undefined,undefined,()=>assert.fail('a new, optional generated field can wait'))
     assert.equal(turn.facts[field],undefined)
     assert.equal(turn.facts[other],other==='description'?description:title)
@@ -45,8 +45,7 @@ test('a reference is not draft content, nor a reason to repeat an open question 
       assert.ok(!JSON.stringify(req).includes(':draft.unknown'))
       const next={intent:'REQUEST',status:'READY',map:null,reply:'Pogledajte pripremljen zadatak.',
         time:{kind:'FLEXIBLE'},[field]:field==='title'?title:description}
-      assertSchema(req.generationConfig.responseJsonSchema,next)
-      return envelope(next)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,next))
     })
     assert.equal(saved.status,'READY')
     assert.equal(saved.facts.description,description)
@@ -60,7 +59,7 @@ test('a reference is not draft content, nor a reason to repeat an open question 
 test('a saved description by itself cannot suppress the request for a missing title',()=>{
   function instructions(facts:InterviewInput['facts']){
     const schema=modelRequest({...base,facts}).request.generationConfig.responseJsonSchema
-    return (schema.properties as Record<string,{description:string}>).title!.description
+    return (schema.properties as {task:{properties:{title:{description:string}}}}).task.properties.title.description
   }
   assert.equal(instructions({services:[],description}),instructions({services:[]}))
   assert.match(instructions({services:[],description}),/radnj/i)
@@ -78,8 +77,7 @@ test('an explicit revision, private content, or preview cannot silently discard 
     ] as const){
       const bad={...proposal,title,...change,[field]:value}
       await assert.rejects(runInterview({...base,text,...context} as InterviewInput,async req=>{
-        assertSchema(req.generationConfig.responseJsonSchema,bad)
-        return envelope(bad)
+        return envelope(checkedDecision(req.generationConfig.responseJsonSchema,bad))
       }),{message:'INVALID_MODEL_RESPONSE',section:reason})
     }
   }
@@ -89,18 +87,16 @@ test('only a saved service can take a mode-only patch, and uncertainty can omit 
   const question={intent:'REQUEST',status:'ASK',map:null,reply:'Koju vrstu časa tražite?'}
   const modeOnly={...question,services:[{modes:['REMOTE'],path:[]}]}
   const initial=modelRequest(base).request.generationConfig.responseJsonSchema
-  assertSchema(initial,question)
-  assertSchema(initial,{...question,services:[]})
-  assert.throws(()=>assertSchema(initial,modeOnly),/missing ref/)
+  checkedDecision(initial,question)
+  checkedDecision(initial,{...question,services:[]})
+  assert.throws(()=>checkedDecision(initial,modeOnly),/missing ref/)
   const before=await runInterview({...base,text},async req=>{
     const unknownMode={...question,services:[{ref:ref('Časovi plesa'),modes:[],path:[]}],missing:['modes']}
-    assertSchema(req.generationConfig.responseJsonSchema,unknownMode)
-    return envelope(unknownMode)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,unknownMode))
   })
   const after=await runInterview({...base,text:'Na daljinu',facts:before.facts},async req=>{
     const next={...modeOnly,reply:'Koliko časova želite?'}
-    assertSchema(req.generationConfig.responseJsonSchema,next)
-    return envelope(next)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,next))
   })
   assert.equal(after.facts.services[0]?.id,before.facts.services[0]?.id)
   assert.deepEqual(after.facts.services[0]?.modes,['REMOTE'])

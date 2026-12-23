@@ -1,5 +1,27 @@
 import assert from 'node:assert/strict'
 
+// Fixtures describe business changes. Send the complete, schema-checked
+// provider envelope to runInterview, including explicit unknowns only for
+// the parts the draft does not have yet.
+export function checkedDecision(schema:unknown, value:object) {
+  const spec=(schema as {properties:{task?:{required?:string[]}}}).properties.task
+  const wire:Record<string,unknown>={...value}
+  if (spec && !('task' in wire)) {
+    const changes:Record<string,unknown>={}
+    for (const key of ['people','time','payment','duration','title','description','services']) {
+      if (!Object.hasOwn(wire,key)) continue
+      changes[key]=wire[key]
+      delete wire[key]
+    }
+    wire.task=Object.keys(changes).length?changes:null
+    if (wire.task) for (const key of spec.required??[]) {
+      if (!(key in changes)) changes[key]=key==='services'?[]:null
+    }
+  }
+  assertSchema(schema,wire)
+  return wire
+}
+
 // Validate simulated provider output against the actual contract for this
 // turn. Refuse unknown keywords rather than silently accepting a new rule.
 export function assertSchema(schema:unknown,value:unknown,path='$'):void {

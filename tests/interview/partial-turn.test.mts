@@ -3,26 +3,56 @@ import assert from 'node:assert/strict'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {questionPreview} from '../../supabase/functions/_shared/interview/reply-stream.ts'
-import {assertSchema} from './schema.mts'
+import {assertSchema,checkedDecision} from './schema.mts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
 
 const message={intent:'TALK',status:'ASK',reply:'Zdravo! Kako mogu da pomognem?'}
 const edit={intent:'REQUEST',status:'ASK',reply:'Da li treba još nešto da dopunimo?'}
 const profile={intent:'OFFER',status:'ASK',reply:'Šta biste još želeli da dodate?'}
+
+test('the real provider envelope has no blank form on a detour and no repeated fields on an edit',async()=>{
+  const hello={...message,map:null,task:null}
+  const input={...base,text:'Ćao',previewQuestion:true}
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  assertSchema(schema,hello)
+  assert.throws(()=>assertSchema(schema,{...hello,task:{title:'Čas'}}))
+  assert.throws(()=>assertSchema(schema,{...hello,description:'Javno'}))
+  const data={services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
+    title:'Čas engleskog',description:'Želimo da naučimo prve reči.',people:1,duration:{minutes:60},
+    time:{kind:'FLEXIBLE'},payment:{mode:'MY_PRICE',minor:350000,basis:'TOTAL',currency:'RSD'}}
+  const step={...edit,map:null,status:'READY',reply:'Pregledajte zadatak.'}
+  const saved=await runInterview({...input,text:'Želim uvodni čas engleskog onlajn od sat vremena. Kada god. Nudim 3500 dinara.'},async req=>{
+    const answer={...step,task:data}
+    assertSchema(req.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  const changed=await runInterview({...input,facts:saved.facts,text:'Može i četiri hiljade.'},async req=>{
+    const answer={...step,task:{payment:{mode:'MY_PRICE',minor:400000,currency:'RSD'}}}
+    assertSchema(req.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  assert.deepEqual(changed.facts,{...saved.facts,price:{currency:'RSD',minor:400000}})
+  for(const invalid of [{...step,task:{reply:'Ne'}},{...step,task:{showPoints:true}},
+    {...step,task:{status:'READY'}},{...step,task:data,title:'Drugo'},{...step,task:{map:null}}]) {
+    assert.throws(()=>assertSchema(schema,invalid))
+    await assert.rejects(runInterview(input,async()=>envelope(invalid)),/INVALID_MODEL_RESPONSE/)
+  }
+  await assert.rejects(runInterview({...input,role:'WORKER'},async()=>envelope({...profile,task:data})),/INVALID_MODEL_RESPONSE/)
+})
+
 test('an incomplete ready decision identifies the omitted fields instead of asking Gemini to guess the error',async()=>{
   const first={...edit,status:'READY',reply:'Pogledajte zadatak.',map:null,
     services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
     title:'Čas engleskog',time:{kind:'FLEXIBLE'}}
   const result=await runInterview({...base,text:'Treba nam jedan predavač engleskog na daljinu, bilo kada. Tražimo ponude.'},
-    async req=>{assertSchema(req.generationConfig.responseJsonSchema,first);return envelope(first)},undefined,undefined,
+    async req=>{return envelope(checkedDecision(req.generationConfig.responseJsonSchema,first))},undefined,undefined,
     feedback=>{
       assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'details',absent:['description','people','payment']})
       return async req=>{
         assert.deepEqual(contextOf(req).correction,feedback)
         const answer={...first,people:1,description:'Želimo čas engleskog na daljinu.',payment:{mode:'OFFERS'},duration:null}
-        assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,first))
-        assertSchema(req.generationConfig.responseJsonSchema,answer)
-        return envelope(answer)
+        assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,{...edit,map:null,task:null}))
+        return envelope(checkedDecision(req.generationConfig.responseJsonSchema,answer))
       }
     })
   assert.equal(result.status,'READY')
@@ -32,9 +62,9 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
 async function send(input:InterviewInput,payload:Record<string,unknown>){
   let calls=0
   const out=await runInterview(input,async req=>{
-    assertSchema(req.generationConfig.responseJsonSchema,payload)
+    const wire=checkedDecision(req.generationConfig.responseJsonSchema,payload)
     calls++
-    return envelope(payload)
+    return envelope(wire)
   },undefined,async()=>assert.fail('unexpected map search'),()=>assert.fail('unnecessary correction'))
   assert.equal(calls,1)
   assert.equal(out.reply,payload.reply)
@@ -48,9 +78,9 @@ for(const role of ['NEED','WORKER'] as const) for(const previewQuestion of [fals
     for (const name of Object.keys(message)) {
       const invalid={...message}
       Reflect.deleteProperty(invalid,name)
-      assert.throws(()=>assertSchema(schema,invalid))
+      assert.throws(()=>checkedDecision(schema,invalid))
     }
-    assert.throws(()=>assertSchema(schema,{...message,confirmed:true}))
+    assert.throws(()=>checkedDecision(schema,{...message,confirmed:true}))
     const greeting=role==='NEED' && previewQuestion ? {...message,map:null} : message
     const out=await send(input,greeting)
     assert.deepEqual(out.facts,{services:[],intent:'TALK'})
@@ -146,15 +176,14 @@ test('one work turn can amend a service, add a new one and leave the third untou
   assert.deepEqual(next.facts.services.slice(0,2),result.facts.services.slice(0,2))
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   for(const row of [{places:['Niš']},{replaceIndex:2,places:['Niš']},{replaceIndex:0,path:[{label:'Drugo'}]}])
-    assert.throws(()=>assertSchema(schema,{...profile,services:[row]}))
+    assert.throws(()=>checkedDecision(schema,{...profile,services:[row]}))
 })
 
 test('a short reply cannot mark an incomplete task or profile ready',async()=>{
   for (const role of ['NEED','WORKER'] as const){
     const payload={...(role==='NEED'?edit:profile),status:'READY'}
     await assert.rejects(runInterview({...base,role},async req=>{
-      assertSchema(req.generationConfig.responseJsonSchema,payload)
-      return envelope(payload)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,payload))
     }),/INCOMPLETE_FIELDS/)
   }
 })
@@ -228,13 +257,13 @@ test('the open topic cannot enumerate and mask independent changes or mix roles'
   const ask={intent:'REQUEST',status:'ASK',map:null,reply:'Na kojem jeziku je tekst?',missing:['details']}
   const invalid=['details','places','time','payment','handoff','capacity','scope','people','duration','modes','service','time','payment']
   for (const missing of [invalid,['people','time'],['capacity'],['scope']])
-    assert.throws(()=>assertSchema(schema,{...ask,missing}))
-  assert.throws(()=>assertSchema(schema,edit))
+    assert.throws(()=>checkedDecision(schema,{...ask,missing}))
+  assert.throws(()=>checkedDecision(schema,edit))
   const work=modelRequest({...input,role:'WORKER'}).request.generationConfig.responseJsonSchema
   for(const missing of [['people'],['time'],['duration'],['payment']])
-    assert.throws(()=>assertSchema(work,{...profile,missing}))
+    assert.throws(()=>checkedDecision(work,{...profile,missing}))
   for(const missing of [['capacity'],['scope'],['places'],['modes']])
-    assertSchema(work,{...profile,missing})
+    checkedDecision(work,{...profile,missing})
   const out=await send(input,{...ask,people:1,description:'Treba mi lektura četiri stranice.',time:{kind:'FIXED_WINDOW',from:'2026-12-21T11:00'},
     payment:{mode:'MY_PRICE',minor:90000,basis:'TOTAL',currency:'RSD'}})
   assert.equal(out.facts.price?.minor,90000)

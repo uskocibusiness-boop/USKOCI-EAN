@@ -1,0 +1,108 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
+import {automaticStop} from '../../src/interview/point-flow.ts'
+import {reviewStep} from '../../src/interview/draft-summary.ts'
+import type {Draft} from '../../src/interview/models.ts'
+import {base,envelope,ref} from './dialogue.mts'
+import {checkedDecision} from './schema.mts'
+
+const city='Novi Sad'
+const point={city,area:null,latitude:45.26,longitude:19.82,placeId:'gn:3194360',resolutionId:'proof'}
+const text='Mesto je kod Promenade blizu pošte u Novom Sadu.'
+const outcomes={ifOnMap:'Je li oznaka na dobrom mestu?',ifMissing:'Koji je najbliži ulaz?',
+  ifSeveral:'Koji od tih objekata?',ifUnavailable:'Možete li da označite mesto?'}
+const reply='Možete li da precizirate mesto?'
+const stop=(phrase:string|null,ifMissing=outcomes.ifMissing)=>({city,lookup:phrase?{phrase,...outcomes,ifMissing}:null})
+const search=(...stops:ReturnType<typeof stop>[])=>({action:'SEARCH',stops,afterMap:{step:'READY'}})
+const task={intent:'REQUEST',status:'ASK',missing:[],reply,services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],
+  title:'Prevoz kutija',description:'Treba mi prevoz tri kutije.',people:1,time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'}}
+
+async function trial(map:unknown,answer:object={},context:Partial<InterviewInput>={}) {
+  const calls:string[]=[]
+  const input={...base,text,locationAllowed:true,requestId:'new',previewQuestion:true,...context}
+  const result=await runInterview(input,async req=>
+    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...task,map,...answer})),
+  undefined,async q=>{calls.push(q);return point},()=>assert.fail('no second model call'))
+  const draft:Draft={id:'example',version:1,updatedAt:base.now,resultId:null,baseProfileVersion:null,
+    stage:result.status,market:'RS',role:'NEED',facts:result.facts,missing:result.missing,
+    turns:[],points:[],pointHints:[],mediaIds:[]}
+  return {result,calls,review:reviewStep(draft),auto:automaticStop(draft,result.facts.locations!.map(()=>null))}
+}
+
+test('a declined or transliterated principal landmark is the only search and still needs confirmation',async()=>{
+  for (const phrase of ['Promenada','Променада']) {
+    const {result,calls,review,auto}=await trial(search(stop(phrase)))
+    assert.deepEqual(calls,[phrase+', '+city])
+    assert.equal(result.reply,outcomes.ifOnMap)
+    assert.equal(review,'points')
+    assert.equal(auto,0)
+  }
+})
+
+test('an unverified name never opens the city centre, even when all other facts are ready',async()=>{
+  for (const phrase of ['TC Promenada','Promenada kod pošte','Променада 17',null]) {
+    for (const ask of [{},{status:'READY',missing:['places']}]) {
+      const {result,calls,review,auto}=await trial(search(stop(phrase)),ask)
+      assert.deepEqual(calls,[])
+      assert.equal(result.status,'ASK')
+      assert.ok(result.missing.includes('address'))
+      assert.equal(result.reply,phrase?outcomes.ifMissing:reply)
+      assert.deepEqual(result.facts.locations,[city])
+      assert.equal(result.facts.title,task.title)
+      assert.equal(result.facts.mapRequest,undefined)
+      assert.equal(review,undefined)
+      assert.equal(auto,undefined)
+    }
+  }
+})
+
+test('an unsafe clarification never displaces the original safe model question',async()=>{
+  const {result,calls}=await trial(search(stop('TC Promenada','Može li kontakt na 060 123 4567?')))
+  assert.deepEqual(calls,[])
+  assert.equal(result.reply,reply)
+})
+
+test('a rejected replacement retires the previous proposal and a new exact answer can recover',async()=>{
+  for(const old of [point,'unavailable' as const]) {
+    const failed=await trial(search(stop('Tržni centar Promenada')),{},{
+      facts:{services:[],locations:[city],mapRequest:{turnId:'old',queries:['Park, '+city],suggestions:[old]}}})
+    assert.equal(failed.result.facts.mapRequest,undefined)
+    assert.equal(failed.auto,undefined)
+    assert.deepEqual(failed.calls,[])
+    const fixed=await trial(search(stop('Gradski park')),{},
+      {requestId:'later',text:'Ipak kod Gradskog parka.',facts:failed.result.facts})
+    assert.deepEqual(fixed.calls,['Gradski park, '+city])
+    assert.equal(fixed.result.reply,outcomes.ifOnMap)
+    assert.equal(fixed.review,'points')
+    assert.equal(fixed.auto,0)
+  }
+})
+
+test('no successful stop can answer for a rejected neighbour, even in the same town',async()=>{
+  for (const rejected of [0,1]) {
+    const stops=[stop('Gradski park'),stop('Gradski park')]
+    stops[rejected]=stop('Drugi most','Koji je naziv mosta?')
+    const {result,calls,review,auto}=await trial(search(...stops),{},
+      {text:'Gradski park i most su u istom gradu.',facts:{services:[],locations:[city,city],
+        mapRequest:{turnId:'old',queries:['Prva tačka, '+city,'Druga tačka, '+city],suggestions:[point,point]}}})
+    assert.deepEqual(calls,['Gradski park, '+city])
+    assert.equal(result.reply,'Koji je naziv mosta?')
+    assert.equal(result.status,'ASK')
+    assert.equal(result.facts.mapRequest?.queries[rejected],null)
+    assert.equal(result.facts.mapRequest?.suggestions?.[rejected],null)
+    assert.deepEqual(result.facts.mapRequest?.suggestions?.[1-rejected],point)
+    assert.deepEqual(result.facts.locationChange?.stops,[rejected+1])
+    assert.equal(review,undefined)
+    assert.equal(auto,undefined)
+  }
+})
+
+test('an untouched route stop can reuse its existing point without a second search',async()=>{
+  const {result,calls,review}=await trial(search(stop(null),stop('Promenada')),{changedStops:[2]},
+    {facts:{services:[],locations:[city,city],mapRequest:{turnId:'old',queries:['Park, '+city,null],suggestions:[point,null]}}})
+  assert.deepEqual(calls,['Promenada, '+city])
+  assert.deepEqual(result.facts.mapRequest?.suggestions,[point,point])
+  assert.equal(result.reply,outcomes.ifOnMap)
+  assert.equal(review,'points')
+})

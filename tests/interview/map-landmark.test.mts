@@ -7,7 +7,7 @@ import { GeoFault } from '../../supabase/functions/_shared/places/geo-provider.t
 import { automaticStop } from '../../src/interview/point-flow.ts'
 import type {Draft} from '../../src/interview/models.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
-import { assertSchema } from './schema.mts'
+import { checkedDecision } from './schema.mts'
 
 const city='Novi Sad'
 const outcomes={ifOnMap:'Da li je pin na pravom mestu?',ifMissing:'Ima li još neki orijentir u blizini?',
@@ -78,8 +78,7 @@ test('a confirmed search can open review when only the place was pending',async(
       const body={...decision,map:{...lookup(stop('Promenada')),afterMap:{step:'READY'}},
         title:'Snimanje video materijala',description:'Treba mi jedan kratak video proizvoda.',people:1,
         time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'},missing:[topic]}
-      assertSchema(req.generationConfig.responseJsonSchema,body)
-      return envelope(body)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
     },undefined,p.search,()=>assert.fail('extra call'))
     assert.equal(result.status,topic==='places'?'READY':'ASK')
     assert.deepEqual(result.missing,topic==='places'?[]:['time'])
@@ -94,8 +93,7 @@ test('a landmark next to another object is one stop, never a city centre or a pi
     const point=outcome==='mall'
     const result=await runInterview({...input,text:'Promenada kod pošte.',facts:{locations:[city],services:[]}},async req=>{
       const body={...decision,map:lookup(stop('Promenada'))}
-      assertSchema(req.generationConfig.responseJsonSchema,body)
-      return envelope(body)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
     },undefined,p.search,()=>assert.fail('the original decision has a safe question for each outcome'))
     assert.deepEqual(p.calls,['Promenada, '+city])
     assert.deepEqual(p.steps,point?['BEGIN','RESOLVE']:['BEGIN'])
@@ -126,8 +124,7 @@ test('a same-town DETAIL retires the sole unconfirmed result while price-only fo
       text:detail?'Nije to mesto.':'Neka bude po dogovoru.'},async req=>{
       assert.equal(contextOf(req).mapState,'PROPOSED')
       const body={...decision,map:{action,stops:[{city,lookup:null}],afterMap}}
-      assertSchema(req.generationConfig.responseJsonSchema,body)
-      return envelope(body)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
     },undefined,p.search)
     assert.equal(next.reply,reply)
     assert.deepEqual(next.facts.locations,[city])
@@ -145,11 +142,10 @@ test('a rejected or city-only query cannot fall back to confirming an earlier hi
     for (const phrase of ['Novom Sadu','Нови Сад','Izmišljeni objekat']) {
       const next=await runInterview({...input,text:'U Novom Sadu je, to nije to.',requestId:'b',facts},async req=>{
         const body={...decision,map:lookup(stop(phrase))}
-        assertSchema(req.generationConfig.responseJsonSchema,body)
-        return envelope(body)
+        return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
       },undefined,p.search)
       assert.equal(next.status,'ASK')
-      assert.equal(next.reply,reply)
+      assert.equal(next.reply,outcomes.ifMissing)
       assert.deepEqual(next.facts.locations,[city])
       assert.equal(next.facts.mapRequest,undefined)
       assert.ok(next.missing.includes('address'))
@@ -187,8 +183,7 @@ test('a known city distinguishes one verified hit, ambiguity, absence, failed ve
       generations++
       assert.deepEqual(contextOf(req).known.places,[city])
       const body={...decision,map:lookup(stop(phrase))}
-      assertSchema(req.generationConfig.responseJsonSchema,body)
-      return envelope(body)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
     },undefined,p.search,()=>assert.fail('the corresponding Gemini question is already usable'))
     assert.equal(generations,1)
     assert.deepEqual(p.calls,[phrase+', '+city],text)
@@ -212,8 +207,7 @@ test('denied and undecided permission cannot expose a search, even for a matchin
       assert.equal(ctx.locationAllowed,false)
       assert.doesNotMatch(JSON.stringify(schema),/"lookup"|"SEARCH"/)
       const body={...decision,map:{action:'PICK',stops:[{city}],afterMap}}
-      assertSchema(schema,body)
-      return envelope(body)
+      return envelope(checkedDecision(schema,body))
     },undefined,p.search)
     assert.equal(result.facts.mapRequest,undefined)
     assert.deepEqual(result.facts.locations,[city])
@@ -228,8 +222,7 @@ test('no-town fallback asks for the missing town, never for an entrance inferred
   const p=provider('one')
   const a=await runInterview({...input,text:'Ispred TC Promenada.'},async req=>{
     const body={...decision,map:lookup(initial),reply:'Mislite na TC Promenada?',missing:['places']}
-    assertSchema(req.generationConfig.responseJsonSchema,body)
-    return envelope(body)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
   },undefined,p.search)
   assert.equal(a.reply,question)
   assert.deepEqual(p.calls,[])
@@ -238,8 +231,7 @@ test('no-town fallback asks for the missing town, never for an entrance inferred
   ]},async req=>{
     assert.doesNotMatch(JSON.stringify(req.contents),/promenad/iu)
     const body={...decision,map:{action:'RESUME',city,...outcomes,afterMap}}
-    assertSchema(req.generationConfig.responseJsonSchema,body)
-    return envelope(body)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
   },undefined,p.search)
   assert.equal(b.reply,outcomes.ifOnMap)
   assert.deepEqual(p.calls,['tc promenada, '+city])
@@ -264,8 +256,7 @@ test('only a contradiction between unambiguous registered cities can veto an aut
     const candidate={city:returned,area:null,placeId,latitude:45,longitude:20,resolutionId:'fixture'}
     const result=await runInterview({...input,text:'Kod glavne pošte.',facts:{services:[],locations:[asked]}},async req=>{
       const body={...decision,map:lookup(stop('Glavna pošta',asked))}
-      assertSchema(req.generationConfig.responseJsonSchema,body)
-      return envelope(body)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
     },undefined,async()=>{requests++;return candidate})
     assert.equal(requests,1)
     assert.equal(result.reply,rejected?outcomes.ifMissing:outcomes.ifOnMap,asked+' → '+returned)
@@ -278,8 +269,7 @@ test('a street correction keeps the known town, suppresses the private question 
   const first=provider('many')
   const a=await runInterview(input,async req=>{
     const body={...decision,map:lookup(stop('Promenada'))}
-    assertSchema(req.generationConfig.responseJsonSchema,body)
-    return envelope(body)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
   },undefined,first.search)
   assert.equal(a.reply,outcomes.ifSeveral)
   assert.deepEqual(first.calls,['Promenada, Novi Sad'])
@@ -292,8 +282,7 @@ test('a street correction keeps the known town, suppresses the private question 
     assert.deepEqual(contextOf(req).clarifyStops,[{stop:1,result:'several'}])
     const body={...decision,map:lookup(stop('Ulica Primera 17')),changedStops:[1],
       reply:'Da li je to Ulica Primera 17?'}
-    assertSchema(req.generationConfig.responseJsonSchema,body)
-    return envelope(body)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
   },undefined,async q=>{calls.push(q);return 'missing'},()=>assert.fail('the first generation has a safe question'))
   assert.equal(next.reply,outcomes.ifMissing)
   assert.deepEqual(calls,['Ulica Primera 17, Novi Sad'])

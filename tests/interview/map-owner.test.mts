@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {runInterview} from '../../supabase/functions/_shared/interview/index.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 
 const city='Novi Sad'
 const street='Bulevar Primera 17'
@@ -77,10 +77,10 @@ test('only authorized ordered owner fragments are markers, without pin coordinat
 test('the author sees their own full address privately on the first generation, independently of the public job',async()=>{
   const calls:string[]=[]
   const result=await runInterview(input,async req=>{
-    assertSchema(req.generationConfig.responseJsonSchema,answer)
+    const wire=checkedDecision(req.generationConfig.responseJsonSchema,answer)
     assert.equal(contextOf(req).text,text)
     calls.push('model')
-    return envelope(answer)
+    return envelope(wire)
   },undefined,async q=>{calls.push(q);return point},()=>assert.fail('no correction'))
   assert.deepEqual(calls,['model',street+', '+city])
   assert.equal(result.reply,where)

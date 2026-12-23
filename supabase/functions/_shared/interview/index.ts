@@ -26,6 +26,18 @@ export function metering(raw: unknown): Usage {
 
 const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
 
+// The provider can send one nullable set of task changes. No other fields
+// (reply, location, safety or ownership) are writable through this object.
+function unpackTask(input:InterviewInput, decision:Record<string,unknown>) {
+  if (!('task' in decision)) return decision
+  const {task,...envelope}=decision
+  const keys=['services','people','duration','time','payment','title','description']
+  check(input.role==='NEED' && !keys.some(k=>k in envelope),'shape')
+  if (task===null) return envelope
+  fields(task,keys)
+  return {...envelope,...task}
+}
+
 // A map and the next conversational step are one decision from Gemini.
 // Unpack it here so the draft and the client keep the same wire format.
 function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
@@ -167,7 +179,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   }
   const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>,firstPass=false) => {
     if (!decision) throw Error('INCOMPLETE_RESPONSE')
-    const payload = unpackMap(input,decision)
+    const payload = unpackMap(input,unpackTask(input,decision))
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
     // A named correction to a confirmed route must be resolvable before
@@ -176,9 +188,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       (input.confirmedPlaces??0)>0 && isPlain(decision.map) && decision.map.action==='SEARCH' &&
       payload.intent==='REQUEST' && (payload.status==='ASK' || payload.status==='READY') &&
       Array.isArray(payload.changedStops) && payload.changedStops.length>0
-    const offerManual=input.role==='NEED' && isPlain(decision.map) && decision.map.action==='DETAIL' &&
-      Array.isArray(payload.places) && payload.places.length>0
-    const result = decodeTurn(index,input,facts,payload,usage,offerManual)
+    const result = decodeTurn(index,input,facts,payload,usage,decision.map)
     // A later edit to price, timing, location or modes must never certify
     // an old proposal against a catalogue it was not selected from.
     for (const row of result.facts.services) {

@@ -4,7 +4,7 @@ import {runInterview,type InterviewFacts,type InterviewInput,type MapSuggestion}
 import {inlinePointTurn} from '../../src/interview/point-flow.ts'
 import type {Draft} from '../../src/interview/models.ts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 
 // These are explicit model decisions, not a simulator interpreting the user's words.
 const town='Novi Sad'
@@ -29,8 +29,7 @@ function turn(input:InterviewInput,map:unknown,patch:Record<string,unknown>={},f
   const result=runInterview(input,async req=>{
     decisions.push(contextOf(req))
     const decision={...ask,map,...patch}
-    assertSchema(req.generationConfig.responseJsonSchema,decision)
-    return envelope(decision)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,decision))
   },undefined,async query=>{calls.push(query);return found[calls.length-1]??'missing'})
   return {calls,decisions,result}
 }

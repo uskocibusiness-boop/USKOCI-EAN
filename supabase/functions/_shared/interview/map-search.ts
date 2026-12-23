@@ -55,21 +55,42 @@ export function unsafeReply(sentence:string, protectedStops:ReadonlySet<string>,
   return mapReplyReason(sentence,rest) || repeatsStop(rest,protectedStops)
 }
 
-// DETAIL asks for a finer location. A rejected new SEARCH likewise cannot
-// be answered with an earlier proof. Only the sole, unconfirmed stop is
-// unambiguous without changedStops. Never interpret the user's wording here.
-function clarifySingleStop(input:InterviewInput,result:InterviewResult,map:unknown) {
+// Compare Gemini's requested stops to this turn's authorized queries. A
+// missing phrase is not permission to guess a name or pin the town centre.
+// On a route, null can also mean an unchanged stop that already has a point.
+export function unresolvedSearch(input:InterviewInput,facts:InterviewFacts,map:unknown):number[] {
+  if (!input.requestId || !input.locationAllowed || facts.intent!=='REQUEST' || !facts.locations?.length ||
+      facts.partialRoute || !isPlain(map) || (map.action!=='SEARCH' && map.action!=='RESUME')) return []
+  const current=facts.mapRequest?.turnId===input.requestId ? facts.mapRequest : undefined
+  const stops=Array.isArray(map.stops) ? map.stops : []
+  const confirmed=input.confirmedPlaces===input.facts?.locations?.length && !!input.confirmedPlaces
+  return facts.locations.flatMap((city,i)=>{
+    if (current?.queries[i]) return []
+    if (stops.length>1 && stops[i]?.lookup==null && !facts.locationChange?.stops.includes(i+1) &&
+        input.facts?.locations?.[i]===city && (confirmed || isPlain(input.facts.mapRequest?.suggestions?.[i]))) return []
+    return [i+1]
+  })
+}
+
+// A new request cannot reuse an earlier proof for a rejected stop. The
+// locationChange marker also retires only those positions in stored routes.
+function clarifyStops(input:InterviewInput,result:InterviewResult,map:unknown,rejected:number[]) {
   const {facts}=result
-  if (!input.requestId || !isPlain(map) || facts.intent!=='REQUEST' || (input.confirmedPlaces??0)>0 ||
-      facts.locations?.length!==1 || facts.partialRoute || facts.mapRequest?.turnId===input.requestId) return
-  const rejected=map.action==='SEARCH' && Array.isArray(map.stops) && map.stops.length===1 &&
-    isPlain(map.stops[0]) && isPlain(map.stops[0].lookup)
-  if (map.action!=='DETAIL' && !rejected) return
+  if (!input.requestId || !isPlain(map) || facts.intent!=='REQUEST' || facts.partialRoute) return
+  const detail=map.action==='DETAIL' && !input.confirmedPlaces && facts.locations?.length===1
+  if (!detail && !rejected.length) return
   if (result.status==='ASK' && !result.missing.includes('address'))
     result.missing=[...result.missing.filter(k=>k!=='pin'),'address']
-  if (!isPlain(facts.mapRequest?.suggestions?.[0])) return
-  delete facts.mapRequest
-  facts.locationChange={turnId:input.requestId,stops:[1]}
+  const stale=(detail?[1]:rejected).filter(n=>{
+    const old=input.facts?.mapRequest?.suggestions?.[n-1]
+    const replacement=Array.isArray(map.stops) && map.stops[n-1]?.lookup!=null
+    return input.confirmedPlaces || isPlain(old) || old==='unavailable' || (old && replacement)
+  })
+  if (!stale.length) return
+  const stops=[...new Set([...(facts.locationChange?.stops??[]),...stale])]
+  if (facts.mapRequest?.turnId!==input.requestId && facts.mapRequest?.queries.every((q,i)=>!q || stops.includes(i+1)))
+    delete facts.mapRequest
+  facts.locationChange={turnId:input.requestId,stops}
   if (facts.afterMap?.turnId!==input.requestId) delete facts.afterMap
 }
 
@@ -86,7 +107,8 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   // Only newMapRequest can issue a pending marker or a query for this
   // turn. Inspect every authorized stop before sending even the first one.
   const {facts}=result
-  clarifySingleStop(input,result,map)
+  const rejected=unresolvedSearch(input,facts,map)
+  clarifyStops(input,result,map,rejected)
   const request=facts.mapRequest
   // Private fragments already authorized against the user's own text
   // remain private even if Gemini omits or changes the lookup on correction.
@@ -113,6 +135,10 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     delete facts.afterMap
   if (!input.locationAllowed || !input.requestId || !Array.isArray(raw)) return
   const safe=(sentence:unknown):sentence is string=>clean(sentence,600) && !unsafeReply(sentence,protectedStops,accepted)
+  if (rejected.length) {
+    const hint=raw.find(h=>isPlain(h) && h.stop===rejected[0])
+    if (isPlain(hint) && safe(hint.ifMissing)) result.reply=hint.ifMissing
+  }
   // For this exact no-town branch the schema gives ifMissing a distinct
   // meaning. A provider's missing result or an incomplete route cannot use it.
   if (result.facts.pendingStreet && !result.facts.locations?.length && result.status==='ASK') {
@@ -134,7 +160,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   // result from this turn for the identical authorized query including
   // the town. Each position still needs its own confirmation.
   const resolved=new Map<string,MapSuggestion>()
-  let unresolved = false
+  let unresolved = rejected.length>0
   let onMap: string | undefined
   let offline = false
   for (const [index,query] of request.queries.entries()) {

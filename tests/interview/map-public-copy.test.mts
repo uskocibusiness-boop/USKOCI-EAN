@@ -155,7 +155,8 @@ test('separate private lookup from public job edits without another generation',
       generations++
       const schema=request.generationConfig.responseJsonSchema as {properties:Record<string,unknown>}
       const keys=Object.keys(schema.properties)
-      assert.ok(keys.indexOf('map')>=0 && keys.indexOf('map')<keys.indexOf('description'))
+      assert.ok(keys.indexOf('map')>=0 && keys.indexOf('map')<keys.indexOf('task'))
+      assert.ok((schema.properties.task as {properties:{description:unknown}}).properties.description)
       return envelope({intent:'REQUEST',status:'ASK',missing:['time'],services:[],
         description:updated,map:search(stop('glavna pošta')),reply:'Koji deo grada?'})
     },undefined,async query=>{queries.push(query);return 'missing'})

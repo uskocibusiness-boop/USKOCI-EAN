@@ -7,7 +7,7 @@ import {runInterview,type InterviewInput} from '../../supabase/functions/_shared
 import {inlinePointTurn} from '../../src/interview/point-flow.ts'
 import type {Draft} from '../../src/interview/models.ts'
 import {base,contextOf,envelope} from './dialogue.mts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 
 test('preserve both speakers and late facts over 12 exchanges, not just the first sentence',()=>{
   const first='Za večernju smenu važe drugačiji uslovi.'
@@ -56,8 +56,7 @@ test('ask for the saved address again without generating a copy, searching or tr
     assert.equal(contextOf(req).known.address,'CONFIRMED_PRIVATE')
     const body={intent:'TALK',status:'ASK',time:null,duration:null,title:null,description:null,showPoints:true,
       map:null,payment:null,missing:[],reply:'Evo mesta koje ste potvrdili.'}
-    assertSchema(req.generationConfig.responseJsonSchema,body)
-    return envelope(body)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
   },undefined,async()=>assert.fail('no new search'))
   assert.equal(result.facts.showPointsAt,'second')
   const at='2026-12-23T09:00:00Z'

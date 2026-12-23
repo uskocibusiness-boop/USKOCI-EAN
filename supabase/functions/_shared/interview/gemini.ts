@@ -13,7 +13,7 @@ const common = [
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'Govorite jasno, bez svečanog uvoda. Pitajte o jednoj temi koja menja ishod. Ponudite pregled čim je spreman. Samo korisnik potvrđuje objavu ili čuvanje profila.',
   'Kod nesporazuma uvažite poslednju ispravku i razjasnite samo ono što i dalje menja ishod. Ne predstavljajte pretpostavke ni nepoznate podatke o aplikaciji kao činjenice.',
-  'known je sačuvan nacrt. Povežite ga sa razgovorom i novom porukom. Vaš predlog nije pristanak. Vratite intent, status i reply. Za pozdrav to je dovoljno. Uvažite deliveredQuestion.',
+  'known je sačuvan nacrt. Povežite ga sa razgovorom i novom porukom. Vaš predlog nije pristanak. Vratite intent, status i reply. Uvažite deliveredQuestion.',
   'Vratite SVE novo i izmenjeno u odnosu na known odmah, čak i dok pitate za nešto drugo (ASK). Izostanak i null čuvaju staro. clear uklanja. focus cilja izmenu. Izmenjene tekstove vratite cele.',
   'Privatan reply odvojite od javnih polja. Ne tražite ili ponavljajte kontakt, tajne i koordinate. Redakcija ne znači zahtev za objavu.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
@@ -33,7 +33,8 @@ const instructions: Record<Role,string> = {
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
     'Jedna usluga i jedan način. Za nepoznat način pitajte uživo ili na daljinu. Nova usluga modes=[], ranija bez promene. ASK missing modes.',
     'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
-    'Pitajte šta je bitno za procenu, preskočite sporedne želje. Čim je posao dovoljno jasan, pripremite ga.',
+    'Ako ima novih podataka, sastavite task čak i uz ASK. Samo kada nema promene ili je druga tema task=null. Za nepoznato u obaveznim poljima null ili []. Već upisano ne prepisujte.',
+    'Pitajte ono bez čega izvođač ne može da proceni posao. Ne uvodite nove kriterijume ili sporedne želje. Čim je posao dovoljno jasan, pripremite ga.',
     'Ne ponavljajte pitanje. Prihvatite usputni odgovor i „ne znam“.',
     'Naslov i opis dajte čim je posao jasan. Iz razgovora, u prvom licu osobe kojoj treba usluga.',
     'U ceo opis uključite mere, trajanje, izuzetke, ko dolazi, donosi i preuzima, i iz poruke sa adresom.',
@@ -45,12 +46,12 @@ const instructions: Record<Role,string> = {
     'U privatnom pitanju slobodno ponovite autorovu adresu ili orijentir. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME. Za novu adresu SEARCH.',
     'map.stops grad ili selo u nominativu i opcioni kvart. Zadržite grad pri ispravci, changedStops od 1. Sve stanice redom, uključujući povratak. Za spornu stanicu city=null i ASK places. Dopunite ceo known.partialRoute. Zamena nije nova stanica. Za skraćenje rute clear places i novi redosled. REMOTE map=null i clear places.',
     'Grad ili kvart prvo DETAIL i pitajte za adresu ili orijentir. PICK kada ne znaju, žele sami ili manualMap.',
-    'Uz locationAllowed i adresu ili objekat odmah SEARCH sa lookup. „Kod“ takođe označava objekat. U phrase glavni cilj u nominativu, bez uvoda. Susedni orijentir ne zamenjuje cilj. Grad u city. Bez njega pitajte koji je.',
+    'Uz locationAllowed i adresu ili objekat odmah SEARCH sa lookup. „Kod“ takođe označava objekat. U phrase samo glavni cilj u nominativu, korisnikovim rečima, bez dodavanja vrste objekta, uvoda ili susednog orijentira. Grad u city. Bez njega pitajte koji je.',
     'Promena oznake traži changedStops i SEARCH za nove podatke, inače DETAIL i razjasnite razliku.',
     'clarifyStops su neodređena mesta. Za bliži naziv SEARCH. Ako ne znaju, PICK i lookup=null.',
     'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED ne traži novu potvrdu. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic njegova tema. Povežite i naknadni odgovor.',
     'Ako mesto nije nađeno ili je nejasno, tražite razlikovni detalj. Ne pitajte za poznat grad. Posle pomeranja oznake važi potvrđeno mesto, bez obzira na raniju adresu.',
-    'Do potvrde samo o mestu. Sledeće pitanje jedino u afterMap, kao da su tačke potvrđene. Ako ništa drugo ne treba, afterMap READY.',
+    'Do potvrde mesta status ASK i pitanje samo o mestu. Sledeće pitanje jedino u afterMap, kao da su tačke potvrđene. Ako ništa drugo ne treba, afterMap READY.',
     'Samostalan posao jedna osoba. Ne nagađajte veličinu tima. Budžet ili ponude? MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato.',
     'Druga valuta bez payment, missing payment i pitajte za lokalni iznos ili ponude. Bez preračunavanja valuta, dnevnica i timskih satnica.',
     'Za bilo kada ili po dogovoru FLEXIBLE bez datuma.',
@@ -90,10 +91,10 @@ type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
   offerCount: number; areaOptions?: string[]; hiddenContact: boolean; continuingReply: boolean
-  incomplete: boolean
+  incomplete: boolean; known: readonly string[]
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact,continuingReply,incomplete}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact,continuingReply,incomplete,known}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -101,9 +102,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     ? 'Mesto potvrđeno. Isti grad i novi objekat ili ulica traže SEARCH i changedStops.'
     : proposed ? 'Mapa već čeka potvrdu. Bez promene mesta upišite nastavak u afterMap.'
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME. SEARCH samo za novu adresu.'
-    : 'Sam grad ili kraj traži DETAIL. Pitajte adresu ili orijentir, bez potvrde tačke.'
+    : 'Za sam grad ili kraj pitajte adresu ili orijentir.'
   const branch={
-    ref:{...text,description:'ID|naziv glavne radnje. Uz path šira usluga.'},
+    ref:{...text,description:'ID|naziv glavne radnje ili roditelja.'},
     path:{...list(object({label:text},['label'])),maxItems:8,
       description:'[] za postojeću. Novi nivoi ispod ref od šireg do užeg.'},
   }
@@ -140,7 +141,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       question:{...text,description:'Posle potvrde mesta jedno pitanje. Za payment budžet ili ponude drugih.'}},['step','topic','question']),
   ]}
   const outcomes={
-    ifOnMap:{...text,description:'Tražite potvrdu oznake. Možete imenovati cilj koji je autor naveo.'},
+    ifOnMap:{...text,description:'Tražite potvrdu oznake za navedeni cilj.'},
     ifMissing:{...text,description:'Bez grada tražite grad. Inače bliži orijentir.'},
     ifUnavailable:{...text,description:'Ponudite izbor na mapi.'},
     ifSeveral:{...text,description:'Bliži detalj?'},
@@ -161,9 +162,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     missing:{maxItems:1,...list(need
       ? choice('service','modes','people','places','time','duration','payment','details','handoff')
       : choice('service','modes','places','handoff','capacity','scope','details')),
-      description:'Samo ono što upravo pitate i još ne znate. Izostavite za READY.'},
+      description:'Tema pitanja. Za READY izostavite.'},
     services:need?{...list(item),maxItems:1,
-      description:'Glavni posao pri prvom zahtevu i izmenama.'}:{...list(item),description:rowIndex
+      description:'Glavni posao.'}:{...list(item),description:rowIndex
         ? 'Samo izmene. Za istu uslugu replaceIndex i novo svojstvo, način ili područje. Za novu ceo red bez indeksa.'
         : 'Po jedan red za svaki zasebno ponuđen posao.'},
     ...(!need && {places:{...list(areaOptions?.length ? choice(...areaOptions) : text),
@@ -183,29 +184,29 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
           neighborhood:text,
           ...(locationAllowed && {lookup:{anyOf:[{type:'null'},object({
             ...outcomes,
-            phrase:{...text,description:'Naziv u nominativu ili ulica i broj. Bez predloga i grada.'},
+            phrase:{...text,description:'Navedeni naziv ili ulica i broj, bez grada.'},
             ...(clarifying && {extend:{...flag,description:'Dopuna iste tačke. Za ispravku broja u phrase samo ceo novi broj, za dopunu grada samo grad. Za drugu adresu nova pretraga.'}}),
           },['phrase',...Object.keys(outcomes)])]}}),
         },locationAllowed?['city','lookup']:['city']))},
-      },['action','stops','afterMap'])],description:pending?'Dopuna grada je RESUME.':'Prvo mesto i svaka izmena. Adresa ili imenovan objekat uz grad → SEARCH i lookup. Sam grad ili kraj → DETAIL. Inače null.'},
-      title:{type:['string','null'],description:'Kad nema naslova ili se posao menja, sažmite radnju i predmet bez mesta. Dok nije jasno, izostavite.'},
+      },['action','stops','afterMap'])],description:pending?'Dopuna grada je RESUME.':'Adresa ili objekat → SEARCH i lookup. Grad ili kraj → DETAIL. Bez izmene null.'},
+      title:{type:['string','null'],description:'Radnja i predmet, bez mesta.'},
       description:{type:['string','null'],description:continuing
         ? 'Ceo izmenjeni opis s preuzimanjem i opremom, bez mesta, budžeta i termina.'
-        : 'Šta Vam treba, obim i uslovi u prvom licu. Nikad ruta, mesto, adresa, cena i termin.'},
-      people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca. Za jednu osobu 1. Ne brojite korisnike.'},
+        : 'Obim i uslovi u prvom licu, bez mesta, cene i termina.'},
+      people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca, obično 1.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
-        description:'Samo izričito trajanje rada. Čekanje ide u opis.'},
+        description:'Izričito trajanje rada.'},
       payment:{anyOf:[
         {type:'null'},
         object({mode:choice('OFFERS')},['mode']),
         object({mode:choice('MY_PRICE'),currency:text,minor:{...num,minimum:1},basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode','currency']),
-      ],description:'Svaki nov iznos ili traženje ponuda. Bez pretpostavki i strane valute.'},
+      ],description:'Budžet ili traženje ponuda. Bez procene.'},
       time:{anyOf:[
         {type:'null'},
         object({kind:choice('DEADLINE'),until:text},['kind','until']),
         object({kind:choice('FIXED_WINDOW'),from:text,until:text},['kind','from']),
         object({kind:choice('FLEXIBLE'),from:text,until:text},['kind']),
-      ],description:'Svaki novi početak, rok ili izričita fleksibilnost. Trajanje je zasebno.'},
+      ],description:'Početak, rok ili izražena fleksibilnost.'},
     } : {
       bio:{anyOf:[
         object({action:choice('KEEP','SUGGEST')},['action']),
@@ -229,7 +230,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   fields.reply.description += ' Sledite messagesBeforeSelection.'
   // A lookup is still pending when the model writes the answer. Its default
   // must stand on its own even if the hint cannot be authorized or resolved.
-  if (need && locationAllowed) fields.reply.description += ' Uz SEARCH u reply samo dopunsko pitanje ako mesto ostane nejasno. Potvrda tek u ifOnMap.'
+  if (need && locationAllowed) fields.reply.description += ' SEARCH traži detalj. Potvrda tek u ifOnMap.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
   // The stream can expose a question only after Gemini decides it does
@@ -244,17 +245,18 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     return object(preview ? {intent,status,reply,bio,services,...other,missing}
       : {intent,services,...other,bio,missing,reply,status},required)
   }
-  // On a follow-up the model already has the public description. Settle the
-  // private map change before deciding whether public copy needs an edit.
-  const {intent,status,missing,reply,map,services,description,...facts}=fields
+  // A detour has no task. On a real update account for the parts not yet
+  // in the draft, without requiring the model to copy saved values back.
+  const {intent,status,missing,reply,map,services,people,duration,time,payment,title,description,...edits}=fields
+  const changes={services,people,duration,time,payment,title,description}
+  const pendingFields=Object.keys(changes).filter(key=>!known.includes(key))
+  const task={...object(changes,pendingFields),type:incomplete?'object':['object','null'],
+    description:'Sve novo. Bez izmene null.'}
   // Only a null map has a single possible reply. Keep location-dependent
   // alternatives ahead of the prose and wait for the actual lookup result.
-  const data = preview ? {intent,status,map,reply,...facts,description,services,missing} : continuing
-    ? {intent,...facts,services,missing,map,description,reply,status}
-    : {intent,...facts,description,services,missing,map,reply,status}
-  // Only a rejected claim of completeness warrants an explicit review of
-  // all sections. Normal questions and edits remain sparse.
-  return object(data,incomplete ? [...required,'title','description','services','people','time','payment','duration','map'] : required)
+  const data = preview ? {intent,status,map,reply,task,...edits,missing} : continuing
+    ? {intent,map,task,...edits,missing,reply,status} : {intent,task,...edits,missing,map,reply,status}
+  return object(data,[...required,'task',...(incomplete?['map']:[])])
 }
 
 function serviceRef(index: Index,row: ServicePlan) {
@@ -444,6 +446,8 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
         continuingReply:!!correction && !!deliveredQuestion,
         incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
+        known:Object.entries({...privateContext.known,services:prior.services.length,duration:prior.durationMinutes})
+          .filter(([,value])=>!!value).map(([name])=>name),
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },

@@ -111,15 +111,17 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.equal(detail.facts.priceMode,'OFFERS')
   }
   const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
-  assert.deepEqual(schema.required,['intent','status','reply'])
-  assert.deepEqual(schema.properties.duration.type,['object','null'])
-  const [noTime,deadline,fixed]=schema.properties.time.anyOf
+  assert.deepEqual(schema.required,['intent','status','reply','task'])
+  const changes=schema.properties.task
+  assert.deepEqual(changes.type,['object','null'])
+  assert.deepEqual(changes.properties.duration.type,['object','null'])
+  const [noTime,deadline,fixed]=changes.properties.time.anyOf
   assert.equal(noTime.type,'null')
   assert.deepEqual(deadline.required,['kind','until'])
   assert.deepEqual(fixed.required,['kind','from'])
   assert.equal(deadline.additionalProperties,false)
-  assert.equal(schema.properties.services.maxItems,1)
-  const [local,remote]=schema.properties.services.items.anyOf
+  assert.equal(changes.properties.services.maxItems,1)
+  const [local,remote]=changes.properties.services.items.anyOf
   for(const row of [local,remote]) {
     const service=row.properties
     assert.ok(service.ref && service.path && !('parent' in service))
@@ -136,7 +138,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.ok(remote.properties.ship && remote.properties.exchangeCity)
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))
   assert.ok(!schema.required.includes('payment'))
-  const [unchanged,offers,price]=schema.properties.payment.anyOf
+  const [unchanged,offers,price]=changes.properties.payment.anyOf
   assert.equal(unchanged.type,'null')
   assert.deepEqual(offers.properties.mode.enum,['OFFERS'])
   assert.deepEqual(Object.keys(offers.properties),['mode'])

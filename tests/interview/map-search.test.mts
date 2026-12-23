@@ -340,7 +340,7 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
   const second=await runInterview({...input,locationAllowed:false,text:'Promenio bih adresu u istom gradu.',
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
-    assert.deepEqual(schema.required,['intent','status','reply'])
+    assert.deepEqual(schema.required,['intent','status','reply','task'])
     assert.deepEqual(schema.properties.map.anyOf[1].required,['action','stops','afterMap'])
     assert.ok(!schema.properties.map.anyOf[1].properties.stops.items.properties.lookup)
     return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',map:{stops:[],afterMap:{step:'ASK',question:ask}}})

@@ -4,7 +4,7 @@ import { runInterview, type InterviewFacts, type MapSuggestion } from '../../sup
 import { newMapRequest } from '../../supabase/functions/_shared/interview/map-request.ts'
 import { processGeo } from '../../supabase/functions/_shared/places/geo.ts'
 import { base, envelope, ref } from './dialogue.mts'
-import { assertSchema } from './schema.mts'
+import { checkedDecision } from './schema.mts'
 
 const city='Novi Sad'
 const name='Trg Kapljica'
@@ -27,8 +27,7 @@ async function attempt(text:string,stops:ReturnType<typeof stop>[],search:(query
       title:null,description:null,services:[service],time:null,duration:null,payment:null,
       ...(facts && {changedStops:[1]}),
       map:{action:'SEARCH',stops,afterMap:{step:'ASK',topic:'time',question:'Kada treba prevesti kutije?'}}}
-    assertSchema(req.generationConfig.responseJsonSchema,decision)
-    return envelope(decision)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,decision))
   },undefined,search,()=>assert.fail('a valid correction needs only its own generation'))
   assert.equal(calls,1)
   return result
