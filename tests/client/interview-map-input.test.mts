@@ -16,6 +16,7 @@ import type { Confirmed, Draft } from '../../src/interview/models.ts'
 import type { WorkProfile } from '../../src/account/models.ts'
 import {createEntries} from '../../src/interview/entries.ts'
 import {fault} from '../../src/interview/submit.ts'
+import {fixture} from '../interview/session-fixture.mts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
@@ -186,6 +187,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       }
       assert.equal(writes.length,1)
       assert.equal(writes[0]![0],'drafts.points')
+      assert.equal(writes[0]![3],session.draft)
       const payload=writes[0]![1] as {points:{longitude:number}[]}
       assert.deepEqual(Object.keys(payload),['points'])
       assert.deepEqual(payload.points.map(p=>p.longitude),[19.82,19.85])
@@ -532,6 +534,65 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(!widgets.has('confirm-work-changes'))
       savedWork.data=undefined
     })
+    for (const role of ['NEED','WORKER'] as const) await t.test(role+' shows only the current proposal and cannot accept a superseded one',async()=>{
+      const need=role==='NEED',app=fixture()
+      const draft:Draft={id:'live-'+role,market:'RS',role,stage:'READY',version:1,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:need?null:0,resultId:null,missing:[],
+        facts:need ? {intent:'REQUEST',title:'Prvi predlog',description:'Dve ilustracije',schedule:{kind:'FLEXIBLE'},
+          people:1,priceMode:'OFFERS',services:[{id:'drawing',label:'Ilustracija',modes:['REMOTE']}]} :
+          {intent:'OFFER',services:[{id:'drawing',label:'Prvi predlog',modes:['REMOTE'],capacity:'PRIVATE'}]},
+        turns:[{requestId:'first',state:'DONE',text:'Ilustracija',reply:'Pregledajte predlog.',at:''}]}
+      let remote=draft
+      app.io.get=async()=>remote
+      const page=await app.open(role,draft.id)
+      const original=session.mutate
+      let pending:Promise<void>|undefined
+      const show=async(next:Draft)=>{
+        remote=next
+        await page.refocus()
+        Object.assign(session,{draft:page.snapshot().draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[],
+          mutate:(...args:Parameters<typeof page.mutate>)=>{pending=page.mutate(...args)}})
+        await actOn(()=>root.render(h(Interview,{role,key:draft.id})))
+      }
+      try {
+        await show(draft)
+        assert.equal(occurrences('Spremno za pregled'),1)
+        // An unchanged TALK preserves the business fields and decision in SQL.
+        const aside:Draft={...draft,version:2,turns:[...draft.turns,
+          {requestId:'aside',state:'DONE',text:'Kako radi aplikacija?',reply:'Objašnjenje.',at:''}]}
+        await show(aside)
+        assert.equal(occurrences('Spremno za pregled'),1)
+        assert.equal(occurrences('Prvi predlog'),1)
+        await press('review-draft')
+        const previousAccept=find('accept-draft').onPress!
+        await show({...aside,stage:'ASK',version:3,missing:[need?'price':'areas']})
+        assert.ok(!widgets.has('review-draft') && !widgets.has('accept-draft'))
+        await show({...aside,version:4,missing:[need?'price':'areas']})
+        assert.ok(!widgets.has('review-draft') && !widgets.has('accept-draft'))
+        if (need) {
+          const suggested:Confirmed={placeId:'gn:3194360',latitude:45.25,longitude:19.83,confirmed:true}
+          await show({...aside,version:5,pointHints:[suggested],facts:{...aside.facts,locations:['Novi Sad'],
+            services:[{id:'drawing',label:'Ilustracija',modes:['ON_SITE']}]}})
+          assert.ok(!widgets.has('review-draft') && !widgets.has('accept-draft'))
+        }
+        const updated:Draft={...aside,version:6,facts:need?{...aside.facts,title:'Novi predlog'}:
+          {intent:'OFFER',services:[{id:'new',label:'Novi predlog',modes:['REMOTE'],capacity:'PRIVATE'}]}}
+        await show(updated)
+        assert.equal(occurrences('Spremno za pregled'),1)
+        assert.equal(occurrences('Prvi predlog'),0)
+        assert.equal(occurrences('Novi predlog'),1)
+        await actOn(previousAccept)
+        await pending
+        assert.deepEqual(app.commits.map(op=>op.body.version),[],'a delayed old tap cannot authorize a newer draft')
+        await press('review-draft')
+        await press('accept-draft')
+        await pending
+        assert.deepEqual(app.commits.map(op=>op.body.version),[6])
+      } finally {
+        page.close()
+        session.mutate=original
+      }
+    })
     await t.test('Android Back closes a visible review and passes through immediately after saving',async()=>{
       const draft:Draft={id:'review-back',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
         updatedAt:'',mediaIds:[],baseProfileVersion:1,resultId:null,missing:[],
@@ -607,7 +668,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(find('accept-draft').disabled,true,'reopening the preview must not reuse an unsent confirmation')
       await press('confirm-work-changes')
       await press('accept-draft')
-      assert.deepEqual(writes,[['work.accept',{profileVersion:5,confirmCapacity:true},null]])
+      assert.deepEqual(writes,[['work.accept',{profileVersion:5,confirmCapacity:true},null,session.draft]])
       savedWork.data=undefined
       writes.length=0
     })

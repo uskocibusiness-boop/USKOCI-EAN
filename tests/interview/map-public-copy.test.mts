@@ -151,7 +151,7 @@ test('separate private lookup from public job edits without repeating the full i
       generations++
       const schema=request.generationConfig.responseJsonSchema as {properties:Record<string,unknown>}
       const keys=Object.keys(schema.properties)
-      assert.ok(!keys.includes('map') && keys.indexOf('reply')<keys.indexOf('task'))
+      assert.ok(!keys.includes('map') && keys.includes('task') && keys.indexOf('task')<keys.indexOf('reply'))
       assert.ok((schema.properties.task as {properties:{description:unknown}}).properties.description)
       return envelope({intent:'REQUEST',status:'ASK',missing:['time'],services:[],
         description:updated,reply:search(stop('glavna pošta'))})

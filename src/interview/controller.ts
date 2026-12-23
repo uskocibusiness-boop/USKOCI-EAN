@@ -637,7 +637,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }}
     return run(()=>execute(op,'new'))
   }
-  function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval) {
+  function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval,shown?:Draft) {
+    // A late tap belongs to the displayed revision. Never stamp it with a newer version.
+    if (shown && state.draft!==shown) return
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
         (publishes(op) && state.published) || ((state.heldPhotos || outdatedProfile(state.draft)) && op!=='drafts.remove')) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}

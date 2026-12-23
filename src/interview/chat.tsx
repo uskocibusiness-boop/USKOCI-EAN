@@ -190,7 +190,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     if (!d || locked) return
     pins.current={id:d.id,version:d.version}
     follow.current=true
-    void session.mutate('drafts.points',{points})
+    void session.mutate('drafts.points',{points},undefined,d)
   }
   const close = () => { open(undefined);selectReport(undefined) }
   const reportAnswer = (id:string) => {

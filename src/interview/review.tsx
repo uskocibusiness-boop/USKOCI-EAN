@@ -111,7 +111,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     const next = points.map((p,i) => i===index ? point : p)
     remember({id:d.id,version:d.version,pins:next})
     if (readyPoints(next)) {
-      void session.mutate('drafts.points', {points:next})
+      void session.mutate('drafts.points', {points:next},undefined,d)
     }
   }
   // Only show a confirmed state when the saved version contains every selected stop.
@@ -130,10 +130,10 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const done = () => {
     if (blocked) return
     if (missing >= 0) edit(missing)
-    else if (confirmPoints) void session.mutate('drafts.points',{points})
-    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true},ai.serviceApproval())
+    else if (confirmPoints) void session.mutate('drafts.points',{points},undefined,d)
+    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true},ai.serviceApproval(),d)
     else if (changeTime || pastDeadline(cutoff)) change({field:'time'})
-    else void session.mutate('tasks.publish',{},ai.serviceApproval())
+    else void session.mutate('tasks.publish',{},ai.serviceApproval(),d)
   }
   const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject) =>
     <Detail label={fieldName(field,t)} art={art}>{value}</Detail>
