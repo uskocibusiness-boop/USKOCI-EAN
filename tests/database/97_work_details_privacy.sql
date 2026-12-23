@@ -56,7 +56,7 @@ begin
     perform pg_temp.expect(private.public_text_reason(item,'TASK')='CONTACT','contact stays private '||item);
   end loop;
   perform pg_temp.expect(private.public_text_reason('Nema dodatnih uslova','ANSWER') is null,'unrelated answer context');
-  perform pg_temp.expect(not has_function_privilege('authenticated','private.public_text_rule(text,text)','EXECUTE')
-    and not has_function_privilege('anon','private.public_text_rule(text,text)','EXECUTE'),'private detector stays internal');
+  perform pg_temp.expect(not has_function_privilege('authenticated','private.public_text_rule(text,text,boolean)','EXECUTE')
+    and not has_function_privilege('anon','private.public_text_rule(text,text,boolean)','EXECUTE'),'private detector stays internal');
 end
 $checks$;

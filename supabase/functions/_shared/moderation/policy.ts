@@ -1,5 +1,5 @@
 import { key } from './normalize.ts'
-import { hasContact, privacyReason } from './privacy.ts'
+import { hasContact, participantPrivacyReason, privacyReason } from './privacy.ts'
 import type { PublicCheck } from './types.ts'
 
 const prohibited = /\b(?:oruzj\w*|pistolj\w*|eksploziv\w*|bomb\w*|drog[aeuiom]*|narkoti\w*|kokain\w*|heroin\w*|ubistv\w*|kradj\w*|prostitu\w*|porn\w*|seksual\w*|hakovan\w*|hakuj\w*|hacking|weapons?|gun[s]?|drugs?|sex|kill|cocaine|stolen|steal|vjedhj\w*|arme|droge|oruzje|ukrad\w*|falsifik\w*)\b/
@@ -23,10 +23,18 @@ function contentPolicy(text: string): PublicCheck | undefined {
 }
 
 export function checkPublicText(text: string): PublicCheck {
+  return checkText(text,privacyReason)
+}
+
+export function checkParticipantText(text: string): PublicCheck {
+  return checkText(text,participantPrivacyReason)
+}
+
+function checkText(text:string, check:(text:string)=>ReturnType<typeof privacyReason>):PublicCheck {
   if (typeof text !== 'string' || !text.trim()) return { decision: 'BLOCK', reason: 'INVALID_TEXT' }
   const policy = contentPolicy(text)
   if (policy?.decision === 'BLOCK') return policy
-  const privacy = privacyReason(text)
+  const privacy = check(text)
   if (privacy) return { decision: 'BLOCK', reason: privacy }
   if (/[\p{Cf}\p{Cc}<>]/u.test(text.replace(/[\n\r\t]/g, '')) || !/[\p{L}\p{N}\p{Extended_Pictographic}]/u.test(text)) {
     return { decision: 'BLOCK', reason: 'INVALID_TEXT' }

@@ -138,7 +138,11 @@ export function mapReplyReason(value:string, withoutAuthorizedStops:string) {
   return checkPrivacy(value,'assistant',withoutAuthorizedStops)
 }
 
-function checkPrivacy(value:string, context:'public'|'assistant', streetText:string): PrivacyReason | undefined {
+export function participantPrivacyReason(value:string): PrivacyReason | undefined {
+  return checkPrivacy(value,'participant',value)
+}
+
+function checkPrivacy(value:string, context:'public'|'assistant'|'participant', streetText:string): PrivacyReason | undefined {
   const raw = normalized(value)
   const t = key(raw)
   if (moneyData.test(t) || /\b(?:rs|hr|si|ba|me|mk|al)\s*\d{2}(?:\s*\d){12,}\b/.test(raw)) return 'PRIVATE_DATA'
@@ -146,14 +150,12 @@ function checkPrivacy(value:string, context:'public'|'assistant', streetText:str
     .replace(/\b(?:zidova|radova|casova|podova|prozora|sati|kutija|paketa|namestaja|namjestaja)\s+(?=\d)/g, ' ')
   if (context === 'assistant' && privateAccess.test(t)) return 'PRIVATE_ADDRESS'
   if (context === 'assistant' && contactQuestion.test(t)) return 'CONTACT'
-  // The task interview may ask where the job is. A public post may not
-  // request an exact address. Do not prescribe how the model asks in private.
-  // Contacts, entry details and coordinates are never exempt.
-  if (coordinates.test(raw) || (context === 'public' && exactRequest.test(t)) ||
+  // A voluntary contact in a participant's own text does not exempt other data.
+  if (coordinates.test(raw) || (context !== 'assistant' && exactRequest.test(t)) ||
       addressLine.test(address.replace(distances,'mera').replace(stopCondition,'mesto')) ||
       addressEnglish.test(address) || unitCode.test(streetText===value ? address : raw)) return 'PRIVATE_ADDRESS'
   if (addressEnding.test(address) && addressEnding.test(address.replace(measuredLabel,'mera'))) return 'PRIVATE_ADDRESS'
-  if (contactSignal(value,context)) return 'CONTACT'
+  if (context !== 'participant' && contactSignal(value,context)) return 'CONTACT'
 }
 
 /** Never silently publish the cleaned version. This is for a safe preview or for

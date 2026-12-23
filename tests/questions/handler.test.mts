@@ -47,7 +47,8 @@ test('a local development stack cannot opt into paid checks', () => {
 })
 
 test('plain public question and factual answer each use a single local decision, with no external calls', async () => {
-  for (const req of [ask, reply]) {
+  for (const req of [ask, reply, { ...ask, text: 'Pišite na test@example.invalid' },
+    { ...reply, text: 'Telefon +381 64 123 4567.' }, { ...reply, text: 'Pišite na test@example.invalid' }]) {
     const phases: string[] = []
     let calls = 0
     const result = await processQuestion(req, async (phase, extra) => {
@@ -62,9 +63,9 @@ test('plain public question and factual answer each use a single local decision,
   }
 })
 
-test('obvious contacts, addresses and threats never reach the classification transport or the database', async () => {
+test('addresses and threats, including when mixed with contacts, never reach the classification transport or the database', async () => {
   for (const [text, reason] of [
-    ['Pišite na test@example.invalid', 'CONTACT'],
+    ['Pišite na test@example.invalid. Ulica Kralja Petra 22, stan 7', 'PRIVATE_ADDRESS'],
     ['Ulica Kralja Petra 22, stan 7', 'PRIVATE_ADDRESS'],
     ['Prebiću te.', 'THREAT'],
   ] as const) {

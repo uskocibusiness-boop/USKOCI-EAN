@@ -1,5 +1,5 @@
 import type { GeminiTransport } from '../_shared/interview/types.ts'
-import { checkPublicText, moderatePublic, type PublicInput } from '../_shared/moderation/index.ts'
+import { checkParticipantText, moderatePublic, type PublicInput } from '../_shared/moderation/index.ts'
 import { isPlain } from '../_shared/moderation/normalize.ts'
 
 export interface QuestionRequest {
@@ -41,7 +41,7 @@ function receipt(value: unknown): QuestionReceipt {
 export async function processQuestion(
   request: QuestionRequest, step: Step, provider?: Transport,
 ): Promise<QuestionReceipt> {
-  const early = checkPublicText(request.text)
+  const early = checkParticipantText(request.text)
   if (early.decision !== 'ALLOW') return { error: 'PUBLIC_' + early.reason }
   const start = await step('begin')
   if (!isPlain(start) || start.state !== 'ACQUIRED') return receipt(start)

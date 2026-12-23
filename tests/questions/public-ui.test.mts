@@ -63,9 +63,14 @@ test('only normalized public content reaches the question endpoint and a lost re
   assert.equal(receiptMatches(reply.body,{}),false)
 })
 
-test('private details cannot start publication and code point limits match the endpoint', () => {
+test('voluntary contacts stay intact, addresses cannot start publication and code point limits match the endpoint', () => {
   const fail = ():string => {throw Error('no new request expected')}
-  assert.deepEqual(prepare(open,undefined,'Kontakt osoba@example.com',fail),{code:'PUBLIC_CONTACT'})
+  for (const text of ['Kontakt osoba@example.com','Pozovite 064 123 4567','Kontakt @primer']) {
+    const request = prepare(open,undefined,text,() => id(7))
+    assert.ok('body' in request)
+    assert.equal(request.body.text,text)
+    assert.deepEqual(parseQuestion(request.body,uuid),request.body)
+  }
   assert.deepEqual(prepare(owner,entry,'Ulica Primer 15',fail),{code:'PUBLIC_PRIVATE_ADDRESS'})
   assert.deepEqual(prepare(open,undefined,'a'.repeat(501),fail),{code:'INVALID_INPUT'})
   assert.deepEqual(prepare(owner,entry,'a'.repeat(1001),fail),{code:'INVALID_INPUT'})

@@ -94,7 +94,7 @@ export function QuestionEditor({ job,question,version,visible,close }:Props) {
     {question && <T tone="detail">{question.text}</T>}
     <T tone="detail" muted>{question ?
       t('Odgovor je javan. Pojasnite objavljene uslove bez menjanja cene, mesta ili termina.') :
-      t('Pitanje je javno. Izostavite kontakt podatke i tačnu adresu.')}</T>
+      t('Pitanje je javno. Izostavite tačnu adresu.')}</T>
     <Field testID="public-text" label={question ? t('Vaš odgovor') : t('Vaše pitanje')}
       autoFocus={visible && !retry && !changed} multiline editable={!busy && !retry && !changed}
       value={text} onChangeText={value => { edit(value); fail(undefined) }} style={{maxHeight:180}} />

@@ -42,7 +42,7 @@ begin
   perform pg_temp.question_error(asker,holder,'begin',request,'SESSION_EXPIRED');
   perform pg_temp.question_error(owner_id,holder,'begin',request,'UNAVAILABLE');
   perform pg_temp.question_error(asker,session_id,'begin',request||'{"version":2}','STALE');
-  perform pg_temp.question_error(asker,session_id,'begin',request||'{"text":"ime@example.invalid"}','PUBLIC_CONTACT');
+  perform pg_temp.question_error(asker,session_id,'begin',request||'{"text":"ime@example.invalid, koja je tačna adresa?"}','PUBLIC_PRIVATE_ADDRESS');
   perform pg_temp.question_error(asker,session_id,'begin',request||jsonb_build_object('text',repeat('a',501)),'INVALID_INPUT');
   perform pg_temp.question_error(asker,session_id,'finish',request||accepted,'UNAVAILABLE');
   data:=public.uskoci_question_step(asker,session_id,'begin',request);

@@ -1,6 +1,6 @@
 import type { Person } from '../account/models.ts'
 import type { Job } from '../jobs/models.ts'
-import { checkPublicText } from '../../supabase/functions/_shared/moderation/policy.ts'
+import { checkParticipantText } from '../../supabase/functions/_shared/moderation/policy.ts'
 
 export type Question = {
   id: string
@@ -66,7 +66,7 @@ export function prepare(
   }
   if (!writable(job,question)) return { code:'UNAVAILABLE' }
   if (Array.from(text).length > limitFor(question?.id)) return { code:'INVALID_INPUT' }
-  const check = checkPublicText(text)
+  const check = checkParticipantText(text)
   if (check.decision !== 'ALLOW') return { code:'PUBLIC_' + check.reason }
   return { body:{ requestId:id(), taskId:job.id, version:job.version, text, ...(question ? {questionId:question.id} : {}) } }
 }

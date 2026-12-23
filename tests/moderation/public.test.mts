@@ -128,9 +128,15 @@ test('hard local decisions stay local across all public surfaces and supported l
   const transport = async () => { calls++; throw new Error('UNEXPECTED') }
   for (const kind of ['TASK','BIO','QUESTION','ANSWER','RATING'] as const) {
     for (const language of languages) {
-      const unsafe = await moderatePublic({ ...base, kind, language, text: 'Ime: @primer' }, transport)
+      const participant = kind !== 'TASK' && kind !== 'BIO'
+      if (participant) {
+        const result = await moderatePublic({ ...base, kind, language, text: 'Ime: @primer' }, transport)
+        assert.equal(result.decision, 'ALLOW')
+      }
+      const text = participant ? 'Ulica Primer 15, kontakt @primer' : 'Ime: @primer'
+      const unsafe = await moderatePublic({ ...base, kind, language, text }, transport)
       assert.equal(unsafe.decision, 'BLOCK')
-      assert.equal(unsafe.reason, 'CONTACT')
+      assert.equal(unsafe.reason, participant ? 'PRIVATE_ADDRESS' : 'CONTACT')
       assert.ok(unsafe.reply.length > 8)
       assert.doesNotMatch(unsafe.reply, /primer|@|undefined/)
       if (language === 'sr-Cyrl' || language === 'mk') assert.match(unsafe.reply, /[А-Я]/)
@@ -144,7 +150,9 @@ test('hard local decisions stay local across all public surfaces and supported l
 test('safety and contract failures cannot be converted into an implicit allow', async () => {
   const bad = await moderatePublic({ ...base, text: 'Pitanje', market: 'unknown' })
   assert.equal(bad.decision, 'REVIEW')
-  const hidden = await moderatePublic({ ...base, kind: 'ANSWER', text: 'Da.', question: 'Pišite na ime@example.invalid' })
+  const direct = await moderatePublic({ ...base, kind: 'ANSWER', text: 'Lift radi.', question: 'Pišite na ime@example.invalid' })
+  assert.equal(direct.decision, 'ALLOW')
+  const hidden = await moderatePublic({ ...base, kind: 'ANSWER', text: 'Da.', question: 'Ulica Primer 15, kontakt ime@example.invalid' })
   assert.equal(hidden.reason, 'CONTEXT')
   assert.equal(checkPublicText('  ').reason, 'INVALID_TEXT')
   assert.equal(checkPublicText('<script>').reason, 'INVALID_TEXT')
