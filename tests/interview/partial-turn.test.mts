@@ -40,6 +40,26 @@ test('the real provider envelope has no blank form on a detour and no repeated f
   await assert.rejects(runInterview({...input,role:'WORKER'},async()=>envelope({...profile,task:data})),/INVALID_MODEL_RESPONSE/)
 })
 
+test('profile changes are explicit, sparse and distinct from an aside or an unsafe envelope',async()=>{
+  const input={...base,text:'Privatno držim časove engleskog na daljinu.',role:'WORKER' as const,previewQuestion:true}
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  assertSchema(schema,{...message,profile:null})
+  assert.throws(()=>assertSchema(schema,message))
+  assert.throws(()=>assertSchema(schema,{...profile,profile:{bio:{action:'KEEP'}}}))
+  const services=[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}]
+  const change={...profile,profile:{services},status:'READY'}
+  assertSchema(schema,change)
+  const result=await runInterview(input,async()=>envelope(change))
+  assert.equal(result.facts.services.length,1)
+  assert.equal(result.status,'READY')
+  for(const bad of [{...change,services},{...change,profile:{services,reply:'Drugi odgovor'}},
+      {...change,profile:{services,price:'1000'}},{...change,profile:{services,status:'READY'}}]){
+    assert.throws(()=>assertSchema(schema,bad))
+    await assert.rejects(runInterview(input,async()=>envelope(bad)),/INVALID_MODEL_RESPONSE/)
+  }
+  await assert.rejects(runInterview({...base,text:'Pitanje'},async()=>envelope(change)),/INVALID_MODEL_RESPONSE/)
+})
+
 test('an incomplete ready decision identifies the omitted fields instead of asking Gemini to guess the error',async()=>{
   const first={...edit,status:'READY',reply:'Pogledajte zadatak.',map:null,
     services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],

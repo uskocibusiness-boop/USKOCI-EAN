@@ -134,6 +134,19 @@ test('external cancellation, provider exceptions and metered invalid content are
   assert.deepEqual(invalid.logs,[{event:'interview_failed',code:'INCOMPLETE_RESPONSE',metered:true}])
 })
 
+test('a failed retry reports both failure stages without logging the input or either response',async()=>{
+  let calls=0
+  const r=await execute(async()=>{
+    if (++calls===1) return Response.json(envelope({
+      status:'READY',intent:'REQUEST',reply:'Ne beleži ovo pitanje.',description:'kontakt@example.org',
+    }))
+    return Response.json(envelope({},'MAX_TOKENS'))
+  },false,{correct:'allow'})
+  assert.equal(calls,2)
+  assert.deepEqual(r.logs,[{event:'interview_failed',code:'INCOMPLETE_RESPONSE',metered:true,
+    corrected:true,firstIssue:'INVALID_MODEL_RESPONSE',firstSection:'privateDescription'}])
+})
+
 test('a refused public field counts the rule without exposing model text in logs or receipts',async()=>{
   for (const [reason,description,contact] of [
     ['CONTACT','Javite se na IG probni_nalog','REQUEST'],

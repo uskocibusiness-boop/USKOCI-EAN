@@ -220,8 +220,8 @@ test('a coverage repair gives Gemini approved names and the prior selection, but
   const result=await runInterview(input,async()=>envelope(first),undefined,undefined,()=>async request=>{
     retries++
     assert.doesNotMatch(JSON.stringify(request),/Nepoznat kraj bez granice/)
-    const schema=request.generationConfig.responseJsonSchema as {properties:{places:{items:{enum:string[]}}}}
-    assert.deepEqual(schema.properties.places.items.enum,['Kikinda','Požarevac','Beograd'])
+    const schema=request.generationConfig.responseJsonSchema as {properties:{profile:{properties:{places:{items:{enum:string[]}}}}}}
+    assert.deepEqual(schema.properties.profile.properties.places.items.enum,['Kikinda','Požarevac','Beograd'])
     assert.equal(contextOf(request).correction.issue,'INVALID_COVERAGE')
     return envelope({...first,status:'ASK',reply,missing:['places'],places:['Beograd','Kikinda','Požarevac']})
   })

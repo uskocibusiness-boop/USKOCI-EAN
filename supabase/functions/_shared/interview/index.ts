@@ -26,16 +26,20 @@ export function metering(raw: unknown): Usage {
 
 const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
 
-// The provider can send one nullable set of task changes. No other fields
-// (reply, location, safety or ownership) are writable through this object.
-function unpackTask(input:InterviewInput, decision:Record<string,unknown>) {
-  if (!('task' in decision)) return decision
-  const {task,...envelope}=decision
-  const keys=['services','people','duration','time','payment','title','description']
-  check(input.role==='NEED' && !keys.some(k=>k in envelope),'shape')
-  if (task===null) return envelope
-  fields(task,keys)
-  return {...envelope,...task}
+// Profile and task deltas have disjoint allowlists. In particular a
+// nested change can never override the reply, status or map authorization.
+function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
+  const need=input.role==='NEED'
+  const key=need?'task':'profile'
+  if (!(key in decision)) return decision
+  const {[key]:delta,...envelope}=decision
+  const keys=need?['services','people','duration','time','payment','title','description']
+    :['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']
+  check(!keys.some(k=>k in envelope),'shape')
+  if (delta===null) return envelope
+  fields(delta,keys)
+  if (!need) check(Array.isArray(delta.services),'shape')
+  return {...envelope,...delta}
 }
 
 // A map and the next conversational step are one decision from Gemini.
@@ -179,7 +183,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   }
   const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>,firstPass=false) => {
     if (!decision) throw Error('INCOMPLETE_RESPONSE')
-    const payload = unpackMap(input,unpackTask(input,decision))
+    const payload = unpackMap(input,unpackChanges(input,decision))
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
     // A named correction to a confirmed route must be resolvable before

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict'
 // provider envelope to runInterview, including explicit unknowns only for
 // the parts the draft does not have yet.
 export function checkedDecision(schema:unknown, value:object) {
-  const spec=(schema as {properties:{task?:{required?:string[]}}}).properties.task
+  const properties=(schema as {properties:{task?:{required?:string[]};profile?:object}}).properties
+  const spec=properties.task
   const wire:Record<string,unknown>={...value}
   if (spec && !('task' in wire)) {
     const changes:Record<string,unknown>={}
@@ -17,6 +18,15 @@ export function checkedDecision(schema:unknown, value:object) {
     if (wire.task) for (const key of spec.required??[]) {
       if (!(key in changes)) changes[key]=key==='services'?[]:null
     }
+  }
+  if (properties.profile && !('profile' in wire)) {
+    const changes:Record<string,unknown>={}
+    for(const key of ['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']) {
+      if (!Object.hasOwn(wire,key)) continue
+      changes[key]=wire[key]
+      delete wire[key]
+    }
+    wire.profile=Object.keys(changes).length?{services:[],...changes}:null
   }
   assertSchema(schema,wire)
   return wire

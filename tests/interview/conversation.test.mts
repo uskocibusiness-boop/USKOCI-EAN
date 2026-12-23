@@ -148,10 +148,11 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(price.properties.minor.minimum,1)
   assert.ok(!('quote' in price.properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
-  assert.deepEqual(work.required,['intent','status','reply'])
-  assert.deepEqual(work.properties.places.items,{type:'string'})
-  assert.equal(work.properties.services.items.properties.modes.maxItems,2)
-  assert.equal(work.properties.services.maxItems,undefined)
+  assert.deepEqual(work.required,['intent','status','reply','profile'])
+  assert.deepEqual(work.properties.profile.required,['services'])
+  assert.deepEqual(work.properties.profile.properties.places.items,{type:'string'})
+  assert.equal(work.properties.profile.properties.services.items.properties.modes.maxItems,2)
+  assert.equal(work.properties.profile.properties.services.maxItems,undefined)
 })
 
 test('a mode-only edit preserves the selected leaf without preventing a later change of service',async()=>{
@@ -210,24 +211,25 @@ test('a proposed profile correction stays in the conversation until accepted', a
   const current={...base,role,facts:first.facts,text:'Može, upišite taj opis.',
     history:[{role:'user' as const,text:'Sada radim samo u Novom Sadu.'},{role:'assistant' as const,text:reply}]}
   const empty=modelRequest({...base,role}).request.generationConfig.responseJsonSchema as any
-  assert.ok(empty.properties.services.items.required.includes('ref'))
-  assert.ok(!('replaceIndex' in empty.properties.services.items.properties))
-  assert.ok(!('removeIndices' in empty.properties))
+  assert.ok(empty.properties.profile.properties.services.items.required.includes('ref'))
+  assert.ok(!('replaceIndex' in empty.properties.profile.properties.services.items.properties))
+  assert.ok(!('removeIndices' in empty.properties.profile.properties))
   const {request}=modelRequest(current)
   for(const previewQuestion of [true,false]) {
     const schema=modelRequest({...current,previewQuestion}).request.generationConfig.responseJsonSchema as any
-    assert.ok(!schema.required.includes('bio'))
+    const delta=schema.properties.profile
+    assert.ok(!delta.required.includes('bio'))
     const last=prior.services.length-1
-    for(const row of schema.properties.services.items.anyOf)
+    for(const row of delta.properties.services.items.anyOf)
       assert.equal(row.properties.replaceIndex.maximum,last)
-    assert.equal(schema.properties.removeIndices.items.maximum,last)
-    assert.equal(schema.properties.removeIndices.maxItems,prior.services.length)
-    const [unchanged,edit]=schema.properties.bio.anyOf
+    assert.equal(delta.properties.removeIndices.items.maximum,last)
+    assert.equal(delta.properties.removeIndices.maxItems,prior.services.length)
+    const [unchanged,edit]=delta.properties.bio.anyOf
     assert.deepEqual(unchanged.properties.action.enum,['KEEP','SUGGEST'])
     assert.ok(!('text' in unchanged.properties))
     assert.deepEqual(edit.properties.action.enum,['WRITE','ACCEPT'])
     assert.deepEqual(edit.required,['action','text'])
-    assert.deepEqual(Object.keys(schema.properties).slice(0,2),['intent','services'])
+    assert.deepEqual(Object.keys(schema.properties).slice(0,2),['intent','profile'])
     assert.deepEqual(Object.keys(schema.properties).slice(-2),['status','reply'])
   }
   const state=contextOf(request)

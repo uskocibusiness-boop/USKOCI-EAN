@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {base,contextOf,envelope,ref,treeOf} from './dialogue.mts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 import {runInterview,type InterviewFacts} from '../../supabase/functions/_shared/interview/index.ts'
 
 const broad='Fizička pomoć', narrow='Pomoć pri nošenju stvari', lesson='Časovi engleskog jezika'
@@ -16,8 +16,7 @@ async function turn(text:string,patch:Record<string,unknown>,facts?:InterviewFac
     known=contextOf(req).known
     rows=treeOf(req).rows
     const candidate={...data,...patch}
-    assertSchema(req.generationConfig.responseJsonSchema,candidate)
-    return envelope(candidate)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,candidate))
   })
   return {facts:result.facts,known,rows,status:result.status}
 }
@@ -163,8 +162,7 @@ test('a concurrent narrower service ID preserves its location when editing the d
   const first=await runInterview({...base,role:'WORKER',catalog:original,
     text:'Nudim nošenje u Novom Sadu i časove engleskog širom Srbije, privatno.'},async req=>{
     const answer={...data,services:[proposal,site(lesson,['Srbija'])]}
-    assertSchema(req.generationConfig.responseJsonSchema,answer)
-    return envelope(answer)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,answer))
   })
   assert.equal(first.facts.services[0]?.id,null)
   const changed=await turn('Nošenje ipak radim kao trgovac.',{
