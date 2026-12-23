@@ -55,14 +55,14 @@ export const questions = {
     sq: 'Përgjigjja është publike. Sqaroni kushtet e publikuara pa ndryshuar çmimin, vendin ose orarin.',
     en: 'Your answer is public. Clarify the published terms without changing the price, location or time.',
   },
-  'Pitanje je javno. Izostavite tačnu adresu.': {
-    'sr-Cyrl': 'Питање је јавно. Изоставите тачну адресу.',
-    bs: 'Pitanje je javno. Izostavite tačnu adresu.',
-    hr: 'Pitanje je javno. Izostavite točnu adresu.',
-    sl: 'Vprašanje je javno. Izpustite točen naslov.',
-    mk: 'Прашањето е јавно. Изоставете ја точната адреса.',
-    sq: 'Pyetja është publike. Mos përfshini adresën e saktë.',
-    en: 'Your question is public. Leave out the exact address.',
+  'Pitanje je javno. Izostavite kontakt podatke i tačnu adresu.': {
+    'sr-Cyrl': 'Питање је јавно. Изоставите контакт податке и тачну адресу.',
+    bs: 'Pitanje je javno. Izostavite kontakt podatke i tačnu adresu.',
+    hr: 'Pitanje je javno. Izostavite podatke za kontakt i točnu adresu.',
+    sl: 'Vprašanje je javno. Izpustite kontaktne podatke in točen naslov.',
+    mk: 'Прашањето е јавно. Изоставете ги податоците за контакт и точната адреса.',
+    sq: 'Pyetja është publike. Mos përfshini të dhëna kontakti ose adresën e saktë.',
+    en: 'Your question is public. Leave out contact details and the exact address.',
   },
   'Vaš odgovor': {
     'sr-Cyrl': 'Ваш одговор',
