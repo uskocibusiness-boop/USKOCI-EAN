@@ -501,6 +501,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
     const offerManual=isPlain(map) && map.action==='DETAIL' && Array.isArray(patch.places) && patch.places.length>0
     const unresolved=unresolvedSearch(input,facts,map).length>0
+    // READY below means all the other details are available once the owner
+    // confirms a point. Preserve how Gemini offered this map across edits.
+    if (facts.locations?.length && (offerManual || unresolved)) facts.awaitingAddress=true
+    else if (newLookup || isPlain(map) || !facts.locations?.length || input.confirmedPlaces) delete facts.awaitingAddress
     // The model can ask about a finer landmark while offering manual
     // placement. Keep its follow-up for either path until every point
     // has been confirmed. The client never displays it earlier.

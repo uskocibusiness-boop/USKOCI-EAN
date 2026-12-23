@@ -47,7 +47,9 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
       assert.ok(live)
       if(phases) now=1540
       const schema=JSON.parse(String(init.body)).generationConfig.responseJsonSchema
-      assert.deepEqual(Object.keys(schema.properties).slice(0,4),['intent','status','map','reply'])
+      const order=Object.keys(schema.properties)
+      assert.deepEqual(order.slice(-2),['status','reply'])
+      for(const field of ['intent','task','map']) assert.ok(order.includes(field))
       steps.push('model')
       const result=envelope({intent:'REQUEST',status:'ASK',map:null,reply:decision.reply,
         ...((correct || newTitle) && {title:':field_token'}),missing:['details']},fail?'SAFETY':'STOP')

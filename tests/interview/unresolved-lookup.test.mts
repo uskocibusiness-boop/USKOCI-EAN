@@ -30,6 +30,25 @@ async function trial(map:unknown,answer:object={},context:Partial<InterviewInput
   return {result,calls,review:reviewStep(draft),auto:automaticStop(draft,result.facts.locations!.map(()=>null))}
 }
 
+test('when address is the last question, keep manual placement available without opening the city centre',async()=>{
+  const detail={action:'DETAIL',stops:[stop(null)],afterMap:{step:'READY'}}
+  const offer=await trial(detail,{missing:['places']},{text:'U Novom Sadu.'})
+  assert.equal(offer.auto,undefined)
+  assert.equal(offer.result.facts.awaitingAddress,true)
+  assert.equal(offer.review,'points')
+  assert.deepEqual(offer.calls,[])
+  const context={facts:offer.result.facts,requestId:'edit',text:'Ipak želim sam da označim gde.'}
+  const waiting=await trial(null,{missing:['places']},{...context,text:'Koliko traje dogovor?'})
+  assert.equal(waiting.auto,undefined)
+  const picked=await trial({...detail,action:'PICK'},{},context)
+  assert.equal(picked.result.facts.awaitingAddress,undefined)
+  assert.equal(picked.auto,0)
+  const found=await trial(search(stop('Promenada')),{},{...context,text})
+  assert.equal(found.result.facts.awaitingAddress,undefined)
+  assert.equal(found.auto,0)
+  assert.deepEqual(found.calls,['Promenada, '+city])
+})
+
 test('a declined or transliterated principal landmark is the only search and still needs confirmation',async()=>{
   for (const phrase of ['Promenada','Променада']) {
     const {result,calls,review,auto}=await trial(search(stop(phrase)))

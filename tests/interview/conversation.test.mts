@@ -227,7 +227,8 @@ test('a proposed profile correction stays in the conversation until accepted', a
     assert.ok(!('text' in unchanged.properties))
     assert.deepEqual(edit.properties.action.enum,['WRITE','ACCEPT'])
     assert.deepEqual(edit.required,['action','text'])
-    if (previewQuestion) assert.deepEqual(Object.keys(schema.properties).slice(0,3),['intent','status','reply'])
+    assert.deepEqual(Object.keys(schema.properties).slice(0,2),['intent','services'])
+    assert.deepEqual(Object.keys(schema.properties).slice(-2),['status','reply'])
   }
   const state=contextOf(request)
   assert.equal(state.known.bio,original)

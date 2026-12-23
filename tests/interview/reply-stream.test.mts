@@ -9,6 +9,23 @@ const question='Da li želite da zadržite „isti raspored“?\nMoguće je i dr
 const start={intent:'REQUEST',status:'ASK',map:null,reply:question}
 const noError=()=>Response.json({error:'INTERRUPTED'},{status:503})
 
+test('changes precede the decision and only a root question can stream',()=>{
+  for(const role of ['NEED','WORKER'] as const) {
+    const task={description:'Interno. Primer polja "reply": "ne prikazuj"'}
+    const body=role==='NEED'?{intent:'REQUEST',task,map:null}:{intent:'OFFER',services:[{places:['Niš']}]}
+    const seen:string[]=[]
+    const show=questionPreview({role},value=>seen.push(value))
+    const raw=JSON.stringify({...body,status:'ASK',reply:question})
+    for(let i=1;i<=raw.length;i++) show(raw.slice(0,i))
+    assert.equal(seen[0],'Da')
+    assert.equal(seen.at(-1),question)
+    assert.ok(seen.every(part=>question.startsWith(part)))
+    const nested=JSON.stringify({intent:body.intent,status:'ASK',map:null,task:{reply:question}})
+    const hidden=questionPreview({role},()=>assert.fail('nested reply'))
+    for(let i=1;i<=nested.length;i++) hidden(nested.slice(0,i))
+  }
+})
+
 for (const role of ['NEED','WORKER'] as const) test('one complete safe preview before finishing '+role,async()=>{
   const props=(live:boolean)=>modelRequest({...base,role,previewQuestion:live}).request.generationConfig
     .responseJsonSchema as {properties:Record<string,unknown>;required:string[]}

@@ -12,7 +12,7 @@ function needsDetail(draft:Draft,index:number) {
   const result=lookup?.suggestions?.[index]
   // An older draft may carry a query without an outcome. Never present
   // the locality's default centre as the result of that search.
-  if (!result) return !!lookup?.queries[index] || draft.missing.includes('address')
+  if (!result) return !!lookup?.queries[index] || !!draft.facts.awaitingAddress || draft.missing.includes('address')
   return result==='several' || result==='missing'
 }
 

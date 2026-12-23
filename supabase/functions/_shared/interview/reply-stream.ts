@@ -3,23 +3,30 @@ import { rememberQueries, repeatsStop } from './map-search.ts'
 import { clean } from './text.ts'
 import type { InterviewFacts, Role } from './types.ts'
 
-// Read only the model's public-facing reply in the expected envelope.
-// Strings elsewhere (including alternative map outcomes) never stream.
-// Unexpected orders remain on the receipt-only path.
-const question=/^\s*\{\s*"intent"\s*:\s*"(TALK|FIND|REQUEST|OFFER|UNCLEAR)"\s*,\s*"status"\s*:\s*"ASK"\s*,\s*("map"\s*:\s*null\s*,\s*)?"reply"\s*:\s*"/
+// The provider may put the changes before its question. Close just this
+// string and the root object. A nested field, quoted example or unfinished
+// value cannot form a complete envelope and must never become a preview.
+function questionStart(raw:string,role:Role) {
+  const match=/"reply"\s*:\s*"/.exec(raw)
+  if (!match) return
+  const start=match.index+match[0].length
+  let head:Record<string,unknown>
+  try { head=JSON.parse(raw.slice(0,start)+'"}') } catch { return }
+  if (head?.reply!=='' || head.status!=='ASK' || typeof head.intent!=='string' ||
+      !['TALK','FIND','REQUEST','OFFER','UNCLEAR'].includes(head.intent)) return
+  if (role==='NEED' ? head.map!==null && ('map' in head || head.intent==='REQUEST') : 'map' in head) return
+  return start
+}
 type Context={role:Role;facts?:InterviewFacts}
 
 export function questionPreview({role,facts}:Context, show:(text:string)=>void) {
   const names=new Set<string>()
   rememberQueries(facts,names,true)
-  let closed=false, shown='', delivered='', count=0
+  let closed=false, shown='', delivered='', count=0, start:number|undefined
   const accept=(raw:string)=>{
     if (closed || facts?.pendingStreet || raw.length>32768) return
-    const match=question.exec(raw)
-    if (!match) return
-    const [,intent,noMap]=match
-    if (role==='NEED' ? intent==='REQUEST' && !noMap : !!noMap) return
-    const start=match[0].length
+    start??=questionStart(raw,role)
+    if (!start) return
     let end=start
     while (end<raw.length && raw[end]!=='"') {
       if (raw[end]==='\\') end++

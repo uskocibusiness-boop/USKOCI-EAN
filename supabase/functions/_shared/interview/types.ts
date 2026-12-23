@@ -68,6 +68,8 @@ export interface InterviewFacts {
   partialRoute?: (string | null)[]
   /** Anchor for the owner-only confirmed point card. Never carries a label. */
   showPointsAt?: string
+  /** Gemini asked for a more precise place. A city is not a search result. */
+  awaitingAddress?: true
   /** Short-lived reference only. The street is never part of this marker. */
   pendingStreet?: { stop:number; start:number; size:number; length:number; expiresAt:number }
   /** Ordinal stops explicitly changed in this turn, including a move within a city. */
