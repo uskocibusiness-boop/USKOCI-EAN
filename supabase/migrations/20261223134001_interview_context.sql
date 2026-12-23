@@ -105,7 +105,9 @@ begin
     select coalesce(jsonb_agg(jsonb_build_array(
       jsonb_build_object('role','user','text',case when q.map_lookup and not q.can_share then '' else q.question end)
         || case when q.can_share then '{"sharedLocation":true}'::jsonb else '{}'::jsonb end,
-      jsonb_build_object('role','assistant','text',case when q.map_lookup and not q.can_share then q.answer
+      -- The owner's private answer may repeat their street. Withhold both
+      -- sides together whenever that location is no longer authorized.
+      jsonb_build_object('role','assistant','text',case when q.map_lookup and not q.can_share then ''
         else concat_ws(E'\n',q.answer,q.after_map_reply) end)
         || case when q.map_lookup and not q.can_share then '{"privateMap":true}'::jsonb else '{}'::jsonb end
     ) order by q.started_at,q.version),'[]') into history
@@ -271,8 +273,8 @@ end $$;
 
 revoke all on function gateway.interview_step(uuid,uuid,text,jsonb) from public,anon,authenticated,service_role;
 
--- Compare the whole stored response with its history projection. A prefix
--- check would break an authorized city continuation after a long answer.
+-- The private answer is not a key. Bind the short-lived exception to the
+-- preceding successful version and its position in this same draft.
 create or replace function gateway.focused_interview_step(actor uuid, session_key uuid, step text, args jsonb)
 returns jsonb language plpgsql security definer set search_path = '' as $$
 declare
@@ -315,14 +317,17 @@ begin
         and marker->'stop'='1'::jsonb and marker->>'expiresAt' ~ '^[0-9]{13}$'
         and marker->>'start' ~ '^[0-9]{1,3}$' and marker->>'size' ~ '^[0-9]{1,3}$'
         and marker->>'length' ~ '^[0-9]{1,3}$'
-        and receipt#>>'{history,-1,0,text}'='' then
+        and receipt#>>'{history,-1,0,text}'='' and receipt#>>'{history,-1,1,privateMap}'='true' then
       select prev.question into prior_question
       from private.turns cur join private.turns prev
         on prev.draft_id=cur.draft_id and prev.owner_id=cur.owner_id and prev.version=cur.version-1
       where cur.owner_id=actor and cur.request_id=(args->>'requestId')::uuid and cur.state='STARTED'
         and prev.state='DONE' and prev.provider_reply and prev.map_lookup
         and char_length(prev.question)<=900 and prev.started_at>clock_timestamp()-interval '15 minutes'
-        and concat_ws(E'\n',prev.answer,prev.after_map_reply)=receipt#>>'{history,-1,1,text}'
+        and not exists (select from private.turns recent
+          where recent.draft_id=prev.draft_id and recent.owner_id=prev.owner_id
+            and recent.state='DONE' and recent.provider_reply
+            and (recent.started_at,recent.version)>(prev.started_at,prev.version))
         and (marker->>'expiresAt')::bigint>floor(extract(epoch from clock_timestamp())*1000)
         and (marker->>'size')::int between 3 and 120
         and (marker->>'length')::int between (marker->>'start')::int+(marker->>'size')::int and 900

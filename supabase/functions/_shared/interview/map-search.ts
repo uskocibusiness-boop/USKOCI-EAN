@@ -1,6 +1,6 @@
-import { privacyReason } from '../moderation/privacy.ts'
+import { mapReplyReason } from '../moderation/privacy.ts'
 import { conflictingCities } from '../places/geo.ts'
-import { copiesLookupName, mentionsPhrase, pendingStreet, protectRouteHints } from './map-request.ts'
+import { copiesLookupName, mentionsPhrase, protectRouteHints, withoutStops } from './map-request.ts'
 import { InvalidModelResponse } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
@@ -39,6 +39,11 @@ export function repeatsStop(sentence:string, names:ReadonlySet<string>) {
   return false
 }
 
+export function unsafeReply(sentence:string, protectedStops:ReadonlySet<string>, accepted:ReadonlySet<string>) {
+  const rest=withoutStops(sentence,accepted)
+  return mapReplyReason(sentence,rest) || repeatsStop(rest,protectedStops)
+}
+
 // DETAIL asks for a finer location. A rejected new SEARCH likewise cannot
 // be answered with an earlier proof. Only the sole, unconfirmed stop is
 // unambiguous without changedStops. Never interpret the user's wording here.
@@ -61,7 +66,7 @@ function clarifySingleStop(input:InterviewInput,result:InterviewResult,map:unkno
  * Never invent text on the server or pass provider labels back to the model.
  * Only this turn's validated private phrases can cause a search. */
 export async function resolveMap(input: InterviewInput, result: InterviewResult, raw: unknown,
-  search?: SearchMap, map?:unknown, protectedStops=new Set<string>()) {
+  search:SearchMap|undefined, map:unknown, protectedStops:Set<string>, accepted:Set<string>) {
   if (input.role!=='NEED') return
   // Keep an already-approved private label out of later text, including
   // a turn where search was disabled or the draft switched to remote.
@@ -75,9 +80,17 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   // Private fragments already authorized against the user's own text
   // remain private even if Gemini omits or changes the lookup on correction.
   // The set exists only for this one turn. Never use it to perform a search.
-  if (Array.isArray(raw) && facts.pendingStreet && raw.length===1 && isPlain(raw[0]) && typeof raw[0].phrase==='string')
+  if (Array.isArray(raw) && facts.pendingStreet && raw.length===1 && isPlain(raw[0]) && typeof raw[0].phrase==='string') {
     protectedStops.add(raw[0].phrase)
-  if (input.requestId && request?.turnId===input.requestId) rememberQueries(facts,protectedStops)
+    accepted.add(raw[0].phrase)
+  }
+  // Only a new, authorized phrase can appear in this owner's private reply.
+  // No permission is inherited from a rejected attempt, a previous stop,
+  // the provider's address label or another draft.
+  if (input.locationAllowed && input.requestId && request?.turnId===input.requestId) {
+    rememberQueries(facts,accepted)
+    for (const name of accepted) protectedStops.add(name)
+  }
   if (facts.partialRoute) protectRouteHints(input,raw,facts.partialRoute.length,protectedStops)
   for (const name of protectedStops) checkPublicCopy(input,facts,name)
   // As with other private follow-ups, omit only the unsafe optional question.
@@ -85,35 +98,28 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   if (facts.afterMap && !facts.afterMap.answered && repeatsStop(facts.afterMap.reply,protectedStops))
     delete facts.afterMap
   if (!input.locationAllowed || !input.requestId || !Array.isArray(raw)) return
-  const pending = pendingStreet(input)
-  const exposesPhrase = (sentence:string) => repeatsStop(sentence,protectedStops) || raw.some(h => {
-    if (!isPlain(h) || typeof h.phrase!=='string') return false
-    if (pending && h.stop===pending.stop && h.extend===true && h.phrase==='')
-      return mentionsPhrase(sentence,pending.phrase,true)
-    return mentionsPhrase(sentence,h.phrase,!!result.facts.pendingStreet)
-  })
-  const safe=(sentence:unknown):sentence is string=>clean(sentence,600) &&
-    !privacyReason(sentence,'assistant') && !exposesPhrase(sentence)
+  const safe=(sentence:unknown):sentence is string=>clean(sentence,600) && !unsafeReply(sentence,protectedStops,accepted)
   // For this exact no-town branch the schema gives ifMissing a distinct
   // meaning. A provider's missing result or an incomplete route cannot use it.
   if (result.facts.pendingStreet && !result.facts.locations?.length && result.status==='ASK') {
-    if (!privacyReason(result.reply,'assistant') && !exposesPhrase(result.reply)) return
     const hint=raw.find(h=>isPlain(h) && h.stop===result.facts.pendingStreet?.stop)
     const noTown=isPlain(map) && map.action==='SEARCH' && Array.isArray(map.stops) && map.stops.length===1 &&
       isPlain(map.stops[0]) && map.stops[0].city===null
     // Only the original flat decision format used ifSeveral to ask for
     // a city. A new stop with city=null has a dedicated Gemini alternative.
-    const question=isPlain(hint) && (noTown ? hint.ifMissing : hint.ifSeveral)
-    if (!safe(question)) throw Error('PRIVATE_REPLY')
-    result.reply=question
+    if (noTown && isPlain(hint) && safe(hint.ifMissing)) result.reply=hint.ifMissing
+    else if (!safe(result.reply)) {
+      if (!isPlain(hint) || noTown || !safe(hint.ifSeveral)) throw Error('PRIVATE_REPLY')
+      result.reply=hint.ifSeveral
+    }
     return
   }
   if (!search || !request || request.turnId!==input.requestId || request.suggestions) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   // A round trip can visit the exact same address twice. Only reuse a
-  // verified hit obtained in this call, indexed by the whole authorized
-  // query including the town. Each position still needs its own user tap.
-  const verified=new Map<string,Exclude<MapSuggestion,string>>()
+  // result from this turn for the identical authorized query including
+  // the town. Each position still needs its own confirmation.
+  const resolved=new Map<string,MapSuggestion>()
   let unresolved = false
   let onMap: string | undefined
   let offline = false
@@ -130,7 +136,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
       }
       continue
     }
-    const same=verified.get(query)
+    const same=resolved.get(query)
     if (offline && !same) {
       suggestions[index]='unavailable'
       continue
@@ -138,14 +144,12 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     const hint = raw.find(row=>isPlain(row) && row.stop===index+1)
     if (!isPlain(hint)) continue
     let found: MapSuggestion
-    if (same) found={...same}
+    if (same) found=typeof same==='string' ? same : {...same}
     else {
       try { found = await search(query) }
       catch { found = 'unavailable' }
-      if (typeof found==='object') {
-        if (input.market==='RS' && conflictingCities(facts.locations?.[index],found)) found='missing'
-        else verified.set(query,found)
-      }
+      if (typeof found==='object' && input.market==='RS' && conflictingCities(facts.locations?.[index],found)) found='missing'
+      resolved.set(query,found)
     }
     suggestions[index] = found
     if (found === 'unavailable') {
@@ -156,7 +160,6 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     // shown after every lookup returned a point, including retained stops.
     if (typeof found === 'string') {
       unresolved = true
-      if (found!=='unavailable' && result.status==='ASK' && !result.missing.includes('address')) result.missing = [...result.missing,'address']
     }
     const question = found === 'unavailable' ? hint.ifUnavailable :
       found === 'missing' ? hint.ifMissing : found === 'several' ? hint.ifSeveral : hint.ifOnMap
@@ -164,21 +167,12 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     if (unresolved) result.reply = question
     else onMap ??= question
   }
+  // A retained ambiguous stop is still a missing address, even when
+  // the newly edited stop has been resolved in this turn.
+  if (result.status==='ASK' && !result.missing.includes('address') &&
+      suggestions.some(item=>item==='several' || item==='missing')) result.missing=[...result.missing,'address']
   // Do not ask the next question early if the model supplied a separate safe map prompt.
   if (onMap && !suggestions.some(s=>typeof s==='string') &&
       (onMap.trim()!==facts.afterMap?.reply || !safe(result.reply))) result.reply = onMap
-  // Gemini can supply a single confirmation for the whole replacement before
-  // writing any private station names. It belongs only to a resolved change.
-  // Do not repeat a search or repurpose a question about a failed result.
-  if (!onMap && !unresolved && !safe(result.reply) && isPlain(map) && map.action==='SEARCH' &&
-      facts.locationChange?.turnId===input.requestId && (input.confirmedPlaces??0)>0) {
-    const confirmation=map.confirmMove
-    const changed=facts.locationChange.stops
-    if (changed.length && changed.every(n=>isPlain(suggestions[n-1])) &&
-        safe(confirmation) && confirmation.length<=120 && !/\p{N}/u.test(confirmation) &&
-        confirmation.trim()!==facts.afterMap?.reply && !raw.some(h=>isPlain(h) &&
-          [h.ifMissing,h.ifSeveral,h.ifUnavailable].some(q=>typeof q==='string' && q.trim()===confirmation.trim())))
-      result.reply=confirmation
-  }
   request.suggestions = suggestions
 }

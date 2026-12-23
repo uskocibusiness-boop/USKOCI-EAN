@@ -45,7 +45,7 @@ begin
   receipt:=public.uskoci_interview_step(member_id,sid,'begin',message);
   perform pg_temp.expect(receipt->>'state'='ACQUIRED' and jsonb_array_length(receipt->'history')=13
     and receipt#>>'{history,0,0,text}'='Ulaz 1' and receipt#>>'{history,12,0,text}'='Ulaz 13'
-    and receipt#>'{history,11}'='[{"role":"user","text":""},{"role":"assistant","text":"Odgovor 12","privateMap":true}]'::jsonb
+    and receipt#>'{history,11}'='[{"role":"user","text":""},{"role":"assistant","text":"","privateMap":true}]'::jsonb
     and receipt#>'{history,12,1}'='{"role":"assistant","text":"Odgovor 13"}'::jsonb,
     'chronological history, all 13, with a hidden map input and flag only on its reply');
   begin

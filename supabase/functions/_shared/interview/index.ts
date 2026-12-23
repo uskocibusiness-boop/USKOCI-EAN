@@ -1,11 +1,10 @@
-import { privacyReason } from '../moderation/privacy.ts'
 import { count, responsePayload, usageOf } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
 import { mentionsPhrase, pendingStreet } from './map-request.ts'
-import { repeatsStop, resolveMap, type SearchMap } from './map-search.ts'
+import { unsafeReply, resolveMap, type SearchMap } from './map-search.ts'
 import { mapQuestionRequest, modelRequest } from './gemini.ts'
 import { decodeTurn, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
@@ -56,9 +55,7 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
       {stop:1,phrase:'',extend:true,ifOnMap,ifSeveral,ifMissing,ifUnavailable},
     ]}
   }
-  const replacing = !input.facts?.partialRoute && input.locationAllowed && input.confirmedPlaces &&
-    input.confirmedPlaces===input.facts?.locations?.length
-  fields(map,['action','stops','afterMap',...(replacing ? ['confirmMove'] : [])])
+  fields(map,['action','stops','afterMap'])
   check(action===undefined || action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
   check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
@@ -186,15 +183,16 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       row.proposedAt=prior ? prior.proposedAt ?? 0 : index.version
     }
     if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
-    await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops)
+    const authorizedStops=new Set<string>()
+    await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops,authorizedStops)
     // Compare only with the selected sentence. A lookup can replace the
     // default reply, so checking against it earlier loses a real question.
     const next=result.facts.afterMap
     if (next && !next.answered && next.turnId===input.requestId && next.reply===result.reply.trim())
       delete result.facts.afterMap
-    // Only the selected Gemini sentence leaves this function. A discarded
-    // alternative may contain a private address. Never return or store it.
-    const privateReply=(text:string)=>privacyReason(text,'assistant') || repeatsStop(text,protectedStops)
+    // The owner may see their own just-approved address. Only the selected
+    // question is saved. This exception never applies to public fields.
+    const privateReply=(text:string)=>unsafeReply(text,protectedStops,authorizedStops)
     if (privateReply(result.reply)) {
       // The result, search grant and route are already complete. Never replay
       // them because the wording of a map question disclosed a private name.

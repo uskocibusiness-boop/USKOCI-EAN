@@ -4,13 +4,13 @@ Za zadatak u Srbiji autor potvrđuje svaku stanicu zasebno. Mala mapa u razgovor
 
 ## Šta se šalje i kada
 
-[Izbor u razgovoru](../src/interview/map-choice.tsx) važi za jedan nalog na jednom uređaju. Menja se u meniju **Mesto na mapi**. Tok je zajednički za Android i iOS. Dozvola telefona za pristup trenutnoj lokaciji odvojena je od pretrage. Traži se pri izboru sopstvenog položaja. Za ručno biranje mesta nije potrebna.
+[Izbor u razgovoru](../src/interview/map-choice.tsx) važi za jedan nalog na jednom uređaju. Menja se u meniju **Mesto na mapi**. Tok je zajednički za Android i iOS. Dozvola telefona za pristup trenutnoj lokaciji odvojena je od pretrage. Traži se pri izboru sopstvenog položaja. Za traženje adrese iz poruke i ručno biranje mesta GPS nije potreban.
 
 | Izbor | Obrada |
 | --- | --- |
-| Još nema odluke | Ako pri slanju poruke aplikacija prepozna adresu, nudi uključivanje pretrage ili slanje bez nje. Samo kucanje i otvaranje izbora ne pokreću pretragu. |
+| Još nema odluke | Aplikacija nudi izbor pri slanju prepoznate adrese ili odgovora na pitanje o mestu. Pozdrav i uključivanje mikrofona ne upisuju odluku. Samo kucanje i otvaranje izbora ne pokreću pretragu. |
 | Ručno označavanje | Grad ili naselje mogu se naći u [lokalnom imeniku](./places.md). Korisnik pomera pin i potvrđuje ga bez automatskog slanja servisu LocationIQ. U uvećanom prikazu može odvojeno odobriti pretragu teksta ili proveru pina. |
-| Uključena pretraga | U [razgovoru za zadatak](./interview.md) Google Gemini može dobiti adresu iz tekuće poruke. LocationIQ dobija izdvojen naziv ulice ili objekta sa mestom. Kada korisnik promeni pin na maloj mapi, aplikacija po smirivanju mape može poslati nove koordinate na proveru. |
+| Uključena pretraga | U [razgovoru za zadatak](./interview.md) Google Gemini može dobiti adresu iz tekuće poruke i dozvoljene istorije istog nacrta. Adresu može ponoviti autoru. Opoziv štiti i privatni odgovor koji sadrži mesto. LocationIQ dobija izdvojen naziv ulice ili objekta sa mestom. Kada korisnik promeni pin na maloj mapi, aplikacija po smirivanju mape može poslati nove koordinate na proveru. |
 | Radni profil | Korisnik bira imenovana područja ili centre i radijus. Pretraga adrese u razgovoru i mala mapa zadatka nisu deo ovog toka. |
 
 Prikaz [mape](./maps.md) je odvojen od pretrage. MapLibre učitava delove karte iz OpenFreeMap prema vidljivom području. Ručni izbor stoga ne podrazumeva rad čitave mape bez mreže. U sloj sa markerima za prikaz zadatka ne ulaze ulica ni uputstva za dolazak.
@@ -39,7 +39,7 @@ Prikaz [mape](./maps.md) je odvojen od pretrage. MapLibre učitava delove karte 
 
 - Privatni nacrt autora može sadržati [upite i predloge](../supabase/migrations/20261220144800_private_map_search.sql) u `facts.mapRequest`, uključujući još nepotvrđene koordinate i kratku adresu. Potvrda svih tačaka, objava ili brisanje nacrta uklanja ovo polje. Izvorna poruka ostaje u ličnoj istoriji do njenog brisanja.
 - [Privremena potvrda](../supabase/migrations/20261220110735_verified_location.sql) važi 60 minuta. Istek potvrde sam po sebi ne briše kopiju predloga u nacrtu. Zakasnela potvrda može zahtevati novu proveru ili ručni izbor. Već sačuvana tačka može se ponovo koristiti uz isti dokaz, mesto i koordinate.
-- Javna kartica, pretraga i detalj za druge korisnike prikazuju mesto, deo naselja kada je poznat i [približnu tačku](../supabase/migrations/20261220112609_public_pin_precision.sql). Odstupanje je do 50 m. Tačka može biti vrlo blizu stvarnoj lokaciji. Radni profil prikazuje nazive područja i eventualni radijus. Tačan centar radijusa vidi vlasnik profila.
+- Javna kartica, pretraga i detalj za druge korisnike prikazuju mesto, deo naselja kada je poznat i [približnu tačku](../supabase/migrations/20261220112609_public_pin_precision.sql). Odstupanje je do 50 m. Tačka može biti vrlo blizu stvarnoj lokaciji. Vlasnik radnog profila vidi spisak usluga, područja i eventualne centre sa radijusom. Za druge korisnike ti podaci izostaju iz odgovora baze.
 - Autor vidi tačne tačke u svom zadatku. Izabrani izvršilac ih dobija u [detalju dogovora](../supabase/migrations/20261220102733_agreement_closure_view.sql) dok dogovor traje i pristup je dozvoljen. Sama prijava ne daje to pravo. Posle završetka, prekida ili blokiranja, novo čitanje izvršiocu ne vraća tačnu adresu, pin ni napomenu. Već viđene podatke nije moguće povući sa tuđeg uređaja.
 - Lični izvoz obuhvata sopstvene nacrte i sopstvene objavljene tačke. Brisanje istorije ne uklanja potvrđeno mesto objavljenog zadatka. Za [brisanje naloga](./privacy.md) važe i pravila čuvanja dokaza o otvorenom sporu.
 

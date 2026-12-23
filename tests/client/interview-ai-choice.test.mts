@@ -110,6 +110,13 @@ test('interview consent gates an actual send or replay, never status, history or
     await click('about-ai')
     assert.deepEqual(routes,['/nacrti'])
     assert.ok(!nodes.has('ai-allow'))
+    session.text='Ćao!'
+    await render()
+    await click('interview-send')
+    assert.ok(nodes.has('ai-allow'))
+    assert.ok(!nodes.has('ai-optional'),'a greeting is not a decision about addresses')
+    await click('ai-cancel')
+    assert.deepEqual(maps,[])
     session.text='Proba'
     await render('WORKER')
     await click('interview-send')

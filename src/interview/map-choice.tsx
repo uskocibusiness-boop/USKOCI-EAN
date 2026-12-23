@@ -94,7 +94,7 @@ export function useMapChoice(role: Role) {
 export function MapNotice() {
   const {t} = useLocale()
   return <View style={s.copy} testID="map-privacy">
-    <T tone="detail" style={s.center}>{t('Google Gemini dobija adresu ili orijentir iz poruke. LocationIQ dobija naziv mesta, adresu ili orijentir za pretragu i koordinate za proveru pina.')}</T>
+    <T tone="detail" style={s.center}>{t('Google Gemini čita adresu ili orijentir iz poruke. LocationIQ traži mesto i proverava koordinate oznake. GPS nije potreban.')}</T>
   </View>
 }
 

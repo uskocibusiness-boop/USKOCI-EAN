@@ -334,14 +334,14 @@ export const interview = {
     sq: 'Shenja në hartë është larg vendit të zgjedhur. Kërkoni një qytet ose bashki më afër.',
     en: 'The pin is far from the selected place. Choose a closer town or municipality.',
   },
-  'Drugi vide samo područje rada. Centar ostaje privatan.': {
-    'sr-Cyrl': 'Други виде само подручје рада. Центар остаје приватан.',
-    bs: 'Drugi vide samo područje rada. Centar ostaje privatan.',
-    hr: 'Drugi vide samo područje rada. Središte ostaje privatno.',
-    sl: 'Drugi vidijo le območje dela. Središče ostane zasebno.',
-    mk: 'Другите го гледаат само подрачјето на работа. Центарот останува приватен.',
-    sq: 'Të tjerët shohin vetëm zonën e punës. Qendra e saj mbetet private.',
-    en: 'Others only see your work area. Its centre stays private.',
+  'Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.': {
+    'sr-Cyrl': 'Подручје рада служи за проналажење задатака. Други га не виде на профилу.',
+    bs: 'Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.',
+    hr: 'Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.',
+    sl: 'Območje dela se uporablja za iskanje nalog. Drugi ga v profilu ne vidijo.',
+    mk: 'Подрачјето на работа служи за наоѓање задачи. Другите не го гледаат на профилот.',
+    sq: 'Zona e punës përdoret për të gjetur detyra. Të tjerët nuk e shohin në profil.',
+    en: 'Your work area helps you find tasks. Others cannot see it on your profile.',
   },
   'Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.': {
     'sr-Cyrl': 'Тачну локацију виде само изабрани извршиоци док договор траје.',

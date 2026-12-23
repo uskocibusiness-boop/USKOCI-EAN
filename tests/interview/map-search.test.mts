@@ -137,12 +137,12 @@ test('ordered stop objects preserve an unknown town and never shift a private se
 
 test('a confirmation never takes the place of a missing, ambiguous or unavailable stop',async()=>{
   for (const outcome of ['missing','several','unavailable'] as const) {
-    const second={...stop,stop:2,phrase:'Drugi trg',ifSeveral:'Da li je to Drugi trg?'}
+    const second={...stop,stop:2,phrase:'Drugi trg',ifSeveral:'U kojem delu je Drugi trg?'}
     let calls=0
     const res=await runInterview({...input,text:street+' i Drugi trg'},async()=>envelope({...decision,
       places:['Novi Sad','Beograd'],lookup:[stop,second]}),undefined,async()=>++calls===1?unique:outcome)
     assert.deepEqual(res.facts.mapRequest?.suggestions,[unique,outcome])
-    assert.equal(res.reply,normal)
+    assert.equal(res.reply,outcome==='several'?second.ifSeveral:normal)
     assert.equal(calls,2)
   }
 })
@@ -299,19 +299,21 @@ test('an empty place placeholder does not discard the question asking for its to
   }
 })
 
-test('a city clarification uses Gemini’s question without quoting the private street or calling the geocoder',async()=>{
+test('a city clarification uses Gemini’s private question without calling the geocoder',async()=>{
   const place='Bulevar Primera 12'
   const city='U kojem gradu se obavlja posao?'
   let calls=0
   const provider=async()=>{calls++;return unique}
-  const answer={...decision,places:[],missing:['places'],reply:'Mislite na '+place+'?',
+  const answer={...decision,places:[],missing:['places'],reply:'U kom gradu je '+place+'?',
     lookup:[{...stop,phrase:place,ifSeveral:city}]}
   const first=await runInterview({...input,text:place},async()=>envelope(answer),undefined,provider)
   assert.equal(calls,0)
-  assert.equal(first.reply,city)
-  assert.ok(first.facts.pendingStreet && !JSON.stringify(first).includes(place))
-  await assert.rejects(runInterview({...input,text:place},async()=>envelope({...answer,
-    lookup:[{...stop,phrase:place,ifSeveral:answer.reply}]}),undefined,provider),/PRIVATE_REPLY/)
+  assert.equal(first.reply,answer.reply)
+  assert.ok(first.facts.pendingStreet && !JSON.stringify(first.facts).includes(place))
+  const direct=await runInterview({...input,text:place},async()=>envelope({...answer,
+    reply:'Koja je šifra ulaza?'}),undefined,provider)
+  assert.equal(direct.reply,city)
+  assert.ok(!JSON.stringify(direct.facts).includes(place))
   assert.equal(calls,0)
 })
 
@@ -583,17 +585,17 @@ test('a fuller landmark name can include the same word without sending it twice'
   assert.deepEqual(sent,[full+', Novi Sad'])
 })
 
-test('private suggestions cannot be copied by the default reply, a later question or a correction',async()=>{
+test('a private suggestion may be used in this turn but not a later unrelated question or a public field',async()=>{
   for (const place of ['Ogled 24','Ispitni most','Ada 24']) {
     const current={...input,text:place}
     const copied='Da li je to '+place+'?'
     const privateResult={...decision,reply:copied,lookup:[{...stop,phrase:place,ifMissing:copied}]}
     let calls=0
     const missing=async()=>{calls++;return 'missing' as const}
-    await assert.rejects(runInterview(current,async()=>envelope(privateResult),undefined,missing),/PRIVATE_REPLY/)
+    assert.equal((await runInterview(current,async()=>envelope(privateResult),undefined,missing)).reply,copied)
     const safe=await runInterview(current,async()=>envelope({...privateResult,reply:normal,
       missing:['pin','details'],afterMap:{step:'ASK',question:copied}}),undefined,missing)
-    assert.equal(safe.reply,normal)
+    assert.equal(safe.reply,copied)
     assert.equal(safe.facts.afterMap,undefined)
     for(const locationAllowed of [true,false]) {
       const next={...current,facts:safe.facts,text:'Još jedan detalj.',requestId:'b',locationAllowed}

@@ -131,6 +131,6 @@ test('a city already in context produces a single RS search via the actual adapt
       })
     assert.deepEqual(calls,['BEGIN','rs '+phrase+', '+city])
     assert.deepEqual(answer.facts.mapRequest?.suggestions,['several'])
-    if (phrase.includes('759')) assert.equal(answer.reply,reply)
+    assert.equal(answer.reply,phrase.includes('759')?lookup[0]!.ifSeveral:reply)
   }
 })

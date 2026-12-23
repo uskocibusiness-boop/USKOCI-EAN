@@ -64,14 +64,14 @@ export const geo = {
     sq: 'Çaktivizoni kërkimin',
     en: 'Turn off search',
   },
-  'Google Gemini dobija adresu ili orijentir iz poruke. LocationIQ dobija naziv mesta, adresu ili orijentir za pretragu i koordinate za proveru pina.': {
-    'sr-Cyrl': 'Google Gemini добија адресу или оријентир из поруке. LocationIQ добија назив места, адресу или оријентир за претрагу и координате за проверу пина.',
-    bs: 'Google Gemini dobija adresu ili orijentir iz poruke. LocationIQ dobija naziv mjesta, adresu ili orijentir za pretragu i koordinate za provjeru oznake na karti.',
-    hr: 'Google Gemini prima adresu ili orijentir iz poruke. LocationIQ prima naziv mjesta, adresu ili orijentir za pretraživanje i koordinate za provjeru oznake na karti.',
-    sl: 'Google Gemini prejme naslov ali orientacijsko točko iz sporočila. LocationIQ prejme ime kraja, naslov ali orientacijsko točko za iskanje in koordinate za preverjanje oznake na zemljevidu.',
-    mk: 'Google Gemini ја добива адресата или ориентирот од пораката. LocationIQ добива име на место, адреса или ориентир за пребарување и координати за проверка на ознаката на мапата.',
-    sq: 'Google Gemini merr adresën ose pikën e orientimit nga mesazhi. LocationIQ merr emrin e vendit, adresën ose pikën e orientimit për kërkim dhe koordinatat për të kontrolluar shenjën në hartë.',
-    en: 'Google Gemini receives the address or landmark in your message. LocationIQ receives a place name, address or landmark for searches and coordinates to check the pin.',
+  'Google Gemini čita adresu ili orijentir iz poruke. LocationIQ traži mesto i proverava koordinate oznake. GPS nije potreban.': {
+    'sr-Cyrl': 'Google Gemini чита адресу или оријентир из поруке. LocationIQ тражи место и проверава координате ознаке. GPS није потребан.',
+    bs: 'Google Gemini čita adresu ili orijentir iz poruke. LocationIQ traži mjesto i provjerava koordinate oznake. GPS nije potreban.',
+    hr: 'Google Gemini čita adresu ili orijentir iz poruke. LocationIQ traži mjesto i provjerava koordinate oznake. GPS nije potreban.',
+    sl: 'Google Gemini prebere naslov ali orientacijsko točko iz sporočila. LocationIQ poišče kraj in preveri koordinate oznake. GPS ni potreben.',
+    mk: 'Google Gemini ја чита адресата или ориентирот од пораката. LocationIQ го наоѓа местото и ги проверува координатите на ознаката. GPS не е потребен.',
+    sq: 'Google Gemini lexon adresën ose pikën e orientimit në mesazh. LocationIQ kërkon vendin dhe kontrollon koordinatat e shenjës. Nuk nevojitet GPS.',
+    en: 'Google Gemini reads the address or landmark in your message. LocationIQ looks up the place and checks the pin coordinates. No GPS access is needed.',
   },
   'Bez pretrage sami birate mesto. Promena važi za ovaj nalog na ovom uređaju i ne menja potvrđene pinove.': {
     'sr-Cyrl': 'Без претраге сами бирате место. Промена важи за овај налог на овом уређају и не мења потврђене пинове.',

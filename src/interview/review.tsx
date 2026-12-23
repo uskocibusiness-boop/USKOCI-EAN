@@ -216,7 +216,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
           markers={markers} command={markers.length>1 ? {key:d.version,fit:markers,maxZoom:15} : null} />
         <Touch disabled={disabled} accessibilityLabel={t('Pomerite pin')} style={[StyleSheet.absoluteFill,{bottom:44}]} onPress={() => edit(0)}><View /></Touch>
       </View>}
-      <T tone="detail" muted>{work ? t('Drugi vide samo područje rada. Centar ostaje privatan.') :
+      <T tone="detail" muted>{work ? t('Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.') :
         t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
     </>}
     {ai.dialog}

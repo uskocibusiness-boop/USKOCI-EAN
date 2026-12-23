@@ -9,7 +9,7 @@ declare
   receipt jsonb;
   reserve jsonb:='{"model":"gemini-fixture","reserve":1100}';
   answer jsonb:='{"source":"GEMINI","status":"ASK","missing":["places","locations"],
-    "reply":"Koja je srednja stanica?","usage":{"totalTokenCount":72},
+    "reply":"Posle polaska sa Probnog trga 14, koja je srednja stanica?","usage":{"totalTokenCount":72},
     "facts":{"services":[],"partialRoute":["Novi Sad",null,"Novi Sad"],"people":1}}';
 begin
   insert into auth.users(id,email_confirmed_at,is_anonymous) values(actor,now(),false);
@@ -61,11 +61,13 @@ begin
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='Probni trg 14, zatim neodređeno mesto, pa nazad.'
     and receipt#>>'{history,0,0,sharedLocation}'='true' and receipt#>'{history,0,1,privateMap}' is null
+    and receipt#>>'{history,0,1,text}'=answer->>'reply'
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}','consented route stays available');
   perform public.uskoci_interview_step(actor,sid,'fail',msg);
   msg:=msg||jsonb_build_object('locationAllowed',false,'requestId',gen_random_uuid());
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='' and receipt#>>'{history,0,1,privateMap}'='true'
+    and receipt#>>'{history,0,1,text}'='' and position('Probnog trga' in receipt::text)=0
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}' and receipt#>>'{facts,people}'='1',
     'coarse order without reuse of a private address');
   perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);

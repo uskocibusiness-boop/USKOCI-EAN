@@ -64,7 +64,7 @@ test('a disputed destination retains the round trip, terms and order without sea
 
 test('the origin may be missing without dropping the new destination or activating the old confirmed pin',async()=>{
   const facts:InterviewFacts={services:[],locations:[town],afterMap:{turnId:'old',reply:'Kada Vam odgovara?'}}
-  const first=turn({...freight,facts,confirmedPlaces:1}, {...plan(stop(null),stop('Subotica')),confirmMove:null},
+  const first=turn({...freight,facts,confirmedPlaces:1}, plan(stop(null),stop('Subotica')),
     {reply:'Koji je grad polaska?',services:[transport]})
   const a=await first.result
   assert.deepEqual(a.facts.partialRoute,[null,'Subotica'])
@@ -122,7 +122,7 @@ test('an incomplete route cannot collapse silently to one stop or become ready u
 test('resolving a gap invalidates only its old same-city pin even after an unrelated aside',async()=>{
   const earlier:InterviewFacts={services:[],locations:[town,town,town]}
   const input={...freight,facts:earlier,confirmedPlaces:3,text:'Prevoz samo kutija. Druga stanica još nije poznata.'}
-  const partial=await turn(input,{...plan(stop(town),stop(null),stop(town)),confirmMove:null},
+  const partial=await turn(input,plan(stop(town),stop(null),stop(town)),
     {services:[transport],changedStops:[2]}).result
   const aside=turn({...input,facts:partial.facts,requestId:'aside',text:'Kako šaljem poruku?'},null,
     {intent:'TALK',missing:[],reply:'Možete pisati osobi čim se prijavi.'})

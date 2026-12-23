@@ -438,7 +438,7 @@ test('a contact question without a number is preserved in both roles without inf
       candidate:'tek odgovara autoru',
     })
     assert.equal(input.known.messagesBeforeSelection,undefined)
-    assert.match(schema.properties.reply.description,role==='NEED'?/samo autor.*pre izbora/:/pre izbora kandidat može odgovoriti.*Samo autor/)
+    assert.match(schema.properties.reply.description,/messagesBeforeSelection/)
     assert.match(schema.properties.reply.description,/privatnost i Poruke/)
     const redacted=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
     assert.deepEqual(contextOf(redacted).messagesBeforeSelection,input.messagesBeforeSelection)

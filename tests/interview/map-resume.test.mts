@@ -129,21 +129,19 @@ test('a resumed search uses exactly the corresponding Gemini outcome and does no
   }
 })
 
-test('only the strict one-stop SEARCH with a null town may use the Gemini town alternative',async()=>{
+test('the town question can include the authorized street, but not unrelated addresses or entrance details',async()=>{
   const [text,phrase]=samples[0]
   const input=begin(text)
   const ask=first(phrase)
   const lookup=ask.map.stops[0]!.lookup
   const run=(answer:unknown)=>runInterview(input,()=>Promise.resolve(envelope(answer)))
-  const safe='Koje mesto imate u vidu?'
-  assert.equal((await run({...ask,reply:safe})).reply,safe)
-  assert.equal((await run({...ask,map:{...ask.map,stops:[{city:null,lookup:{
-    ...lookup,ifSeveral:'Да ли је то на Булевару ослобођења?'}}]}})).reply,cityQuestion)
-  for(const stops of [[{city:'',lookup}],[{city:null,lookup},{city:null,lookup}],
-    [{city:null,lookup:{...lookup,ifMissing:ask.reply}}],[{city:null,lookup:{...lookup,ifMissing:'Bulevar oslobođenja?'}}]]) {
-    await assert.rejects(run({...ask,map:{...ask.map,stops}}),/PRIVATE_REPLY/)
-  }
-  await assert.rejects(run({...decision,reply:ask.reply,places:[],lookup:[{...lookup,stop:1}]}),/PRIVATE_REPLY/)
+  const town=(ifMissing:string)=>({...ask,map:{...ask.map,stops:[{city:null,lookup:{...lookup,ifMissing}}]}})
+  assert.equal((await run(town(ask.reply))).reply,ask.reply)
+  assert.equal((await run({...ask,reply:'Koje mesto imate u vidu?'})).reply,cityQuestion)
+  const unsafe='Na adresi Bulevar oslobođenja 91, stan 3?'
+  await assert.rejects(run({...town(unsafe),reply:unsafe}),/PRIVATE_REPLY/)
+  await assert.rejects(run({...ask,reply:unsafe,map:{...ask.map,stops:[{city:null,lookup},{city:null,lookup}]}}),/PRIVATE_REPLY/)
+  assert.equal((await run({...decision,reply:ask.reply,places:[],lookup:[{...lookup,stop:1}]})).reply,ask.reply)
 })
 
 test('the pending route is bound to one authorized stop, its history, expiry and explicit map decision',async()=>{

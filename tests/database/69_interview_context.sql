@@ -63,7 +63,7 @@ begin
       'bytes',2097152) order by n) from unnest(batch) with ordinality f(file_id,n))
     and not receipt?'photoSubjects' and receipt->>'selectedPhotoCount'='0' and receipt->>'photoCount'='0'
     and strpos(receipt::text,public_file::text)=0
-    and strpos(receipt::text,'Ulica iz poruke')=0 and receipt#>>'{history,0,1,text}'='Odgovor.',
+    and strpos(receipt::text,'Ulica iz poruke')=0 and receipt#>>'{history,0,1,text}'='',
     'six files at the 12 MiB limit, in request order, private chat only, no invented text or previous address');
   receipt:=public.uskoci_interview_step(member_id,sid,'begin',packet);
   perform pg_temp.expect(receipt->>'state'='STARTED' and not receipt?'chatFiles'

@@ -62,7 +62,7 @@ async function run({live=false,correct=false,phases=false,failures=[],elapsed=0,
           return Response.json(envelope({reply:lookup.ifOnMap},'STOP',
             {promptTokenCount:125,candidatesTokenCount:25,totalTokenCount:150}))
         }
-        const sensitive='Je li to Ulica Izmišljena?'
+        const sensitive='Je li to Ulica Izmišljena, stan 27?'
         return Response.json(envelope({...decision,reply:sensitive,lookup:[{...lookup,ifOnMap:sensitive}]}))
       }
       if(correct && !steps.includes('correct')) return Response.json(envelope({...decision,reply:''}))

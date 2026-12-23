@@ -260,7 +260,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   latest.current=turn
   // Voice consent and the map setting have independent lifetimes.
   const searchOption=!work && (mapChoice.state==='choose' || mapChoice.failed)
-    ? {label:t('Automatska pretraga mesta'),detail:t('Google Gemini dobija adresu ili orijentir iz poruke. LocationIQ dobija naziv mesta, adresu ili orijentir za pretragu i koordinate za proveru pina.')} : undefined
+    ? {label:t('Automatska pretraga mesta'),detail:t('Google Gemini čita adresu ili orijentir iz poruke. LocationIQ traži mesto i proverava koordinate oznake. GPS nije potreban.')} : undefined
   const rememberMap=async(enabled:boolean,proceed?:()=>void)=>{
     if (latest.current!==turn || mapChoice.saving) return
     const stored=await mapChoice.select(enabled)
@@ -309,9 +309,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       saveInput(true)
       photos.reportChatError(undefined)
       void result.finally(()=>saveInput(false))
-    // Offer the independent, initially unchecked choice in the existing
-    // first consent sheet. Never open another sheet for a greeting.
-    },askSearch || (!!content && !d && !ai.isAllowed('assistant') && decision===undefined))
+    // A greeting or remote task must not register a silent manual choice.
+    // Ask once at the first relevant turn, alongside AI consent if needed.
+    },askSearch)
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)

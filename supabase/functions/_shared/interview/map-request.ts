@@ -1,6 +1,7 @@
 import { privacyReason, scrubInterviewText, hasContact } from '../moderation/privacy.ts'
 import { cyrillic } from '../moderation/normalize.ts'
 import { anchorFor } from '../places/anchor.ts'
+import { names } from '../places/names.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
 
@@ -8,7 +9,7 @@ const wordHyphens = (s:string) => s.replace(/(?<=\p{L})[‐‑](?=\p{L})/gu,'-')
 const normalize = (s:string, source=false) => wordHyphens(s.normalize('NFC'))
   .replace(/\s+/gu,part=>source && /[\r\n\u2028\u2029]/u.test(part) ? '\n' : ' ').trim().toLowerCase()
 const authorized = (value:string) => normalize(scrubInterviewText(value, {role:'NEED',locationAllowed:true}).text,true)
-const houseNumber=/^\d{1,5}\p{L}?(?:[/-]\d{1,4})?$/u
+const houseNumber=/^\d{1,5}\p{L}?(?:[/-]\d{1,4}\p{L}?)?$/u
 const joined=/[\p{L}\p{M}\p{N}_/‐‑-]/u
 const numericTail=/^ ?(?:[.,:/⁄∕／·+‐‑‒–—−-] ?)?\p{N}/u
 
@@ -93,6 +94,21 @@ function nameSpan(source:string, name:string, redact=false) {
   }
 }
 
+/** Compare only the address part of an owner's private answer. This copy
+ * is never displayed, stored, sent to a provider or used for a lookup. */
+export function withoutStops(sentence:string, accepted:ReadonlySet<string>) {
+  if (!accepted.size) return sentence
+  let text=cyrillic(normalize(sentence))
+  for (const value of [...accepted].sort((a,b)=>b.length-a.length)) {
+    const name=cyrillic(normalize(value))
+    if (name.length<3) continue
+    const span=literalSpan(text,name) ?? nameSpan(text,name,true)
+    if (span && !cutNumber(text,span.start,span.start+span.size))
+      text=text.slice(0,span.start)+'…'+text.slice(span.start+span.size)
+  }
+  return text
+}
+
 export function mentionsPhrase(sentence:string, value:string, bareStreet=false) {
   const name=cyrillic(normalize(value)), text=cyrillic(normalize(sentence))
   if (name.length<3) return false
@@ -162,6 +178,28 @@ function checkedSpan(source:string, phrase:string, inflected:boolean) {
 
 const normalizedHint=(phrase:string)=>wordHyphens(phrase.normalize('NFC').trim().replace(/ +/g,' '))
 
+function sameLocality(a:string,b:string,serbian:boolean) {
+  if (!serbian) return normalize(a)===normalize(b)
+  if (cyrillic(normalize(a))===cyrillic(normalize(b))) return true
+  const first=anchorFor(a,'RS'), second=anchorFor(b,'RS')
+  return !!first && first.placeId===second?.placeId && first.kind===second.kind && first.label===second.label
+}
+
+function numberedStreet(value:string) {
+  const space=value.lastIndexOf(' ')
+  return space>0 && houseNumber.test(value.slice(space+1)) ? value.slice(0,space) : undefined
+}
+
+// For irregular town cases, require a complete registered variant in the
+// current text. Never use accent-folded search results as authority.
+function townVariant(source:string,city:string) {
+  const town=anchorFor(city,'RS')
+  if (town?.kind!=='city' || cyrillic(normalize(town.label))!==cyrillic(normalize(city))) return false
+  const text=cyrillic(source)
+  return names[Number(town.placeId.slice(3))]?.aliases?.some(alias=>
+    alias.length>=3 && literalSpan(text,cyrillic(normalize(alias))))
+}
+
 /** A route with a gap must not issue even a partial lookup. Still protect
  * the same authorized private fragments from publication on this turn. */
 export function protectRouteHints(input:InterviewInput, hints:unknown, size:number, names:Set<string>) {
@@ -191,16 +229,17 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
     const resume = !!pending && pending.stop===hint.stop && hint.extend===true && hint.phrase===''
     const source = resume ? pending.phrase : current
     const phrase = resume ? source : normalizedHint(hint.phrase)
-    const span=checkedSpan(source,phrase,input.market==='RS' && !hint.extend)
-    if (!span) continue
+    const townOnly=!!city && hint.extend===true && !resume && sameLocality(city,phrase,input.market==='RS')
+    const span=checkedSpan(source,phrase,input.market==='RS' && (!hint.extend || townOnly || !!numberedStreet(phrase)))
     if (!city) {
-      if (!resume && hint.stop===1 && !input.facts?.locations?.length && current.length<=900 &&
+      if (span && !resume && hint.stop===1 && !input.facts?.locations?.length && current.length<=900 &&
         span.size>=3 && span.size<=120 && /\p{L}/u.test(phrase) && Number.isFinite(Date.parse(input.now))) {
         facts.pendingStreet={stop:1,...span,
           length:current.length,expiresAt:Date.parse(input.now)+15*60_000}
       }
       continue
     }
+    if (!span && !(townOnly && input.market==='RS' && townVariant(current,phrase))) continue
     let street = phrase
     if (!resume && hint.extend===true) {
       const old = input.facts?.mapRequest
@@ -208,21 +247,27 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       const prior = old?.queries[i]
       const locality = input.facts?.locations?.[i]
       if ((stop !== 'missing' && stop !== 'several') || !locality || !prior?.endsWith(', '+locality)) continue
+      if (old?.expiresAt!==undefined && !(old.expiresAt>Date.parse(input.now))) continue
+      // A corrected number is not evidence for moving a previous private
+      // street to another town. Require that town in the same user turn.
+      if (!townOnly && !sameLocality(city,locality,input.market==='RS') &&
+          !checkedSpan(current,city,input.market==='RS')) continue
       const original = prior.slice(0,-locality.length-2)
       if (!houseNumber.test(phrase) && (phrase.length < 3 || !/\p{L}/u.test(phrase))) continue
       const full=localityKey(phrase), oldName=localityKey(original)
-      // A longer supplied name can already include the first description.
-      // Never send the repeated fragment or invent a word to expand it.
-      if (localityKey(city)===full) street=original
-      else if (!literalSpan(full,oldName) && !nameSpan(full,oldName,true)) street=original+' '+phrase
+      const priorStreet=numberedStreet(original)
+      // Gemini chose an explicit supplement. Keep the street for a town
+      // or number correction, never concatenate two house numbers. A full
+      // newly supplied numbered address stands on its own.
+      if (townOnly) street=original
+      else if (priorStreet && houseNumber.test(phrase)) street=priorStreet+' '+phrase
+      else if (!(priorStreet && numberedStreet(phrase)) && !literalSpan(full,oldName) && !nameSpan(full,oldName,true))
+        street=original+' '+phrase
     }
-    if (street.length < 3 || !/\p{L}/u.test(street) || localityKey(city)===localityKey(street)) continue
+    if (street.length < 3 || !/\p{L}/u.test(street)) continue
     // A registered inflection of the same town is not an address. Do not
     // search for the town twice and turn its centre into a proposed pin.
-    if (input.market==='RS') {
-      const town=anchorFor(city,'RS'), lookup=anchorFor(street,'RS')
-      if (town && town.placeId===lookup?.placeId && town.kind===lookup.kind && town.label===lookup.label) continue
-    }
+    if (sameLocality(city,street,input.market==='RS')) continue
     const query = street + ', ' + city
     if (query.length <= 200 && !queries[i]) queries[i] = query
   }

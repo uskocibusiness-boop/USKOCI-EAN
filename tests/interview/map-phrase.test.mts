@@ -95,7 +95,7 @@ test('the pending marker references only the authorized original wording, even w
   assert.deepEqual(newMapRequest(after,facts(),continuation)?.queries,['spens, '+city])
 })
 
-test('a model question cannot repeat the private landmark under a different ending',async()=>{
+test('the private Gemini question can use the authorized landmark in the natural case',async()=>{
   const reply='Postoji li drugi orijentir?'
   const lookup=[{stop:1,phrase:'Gradski park',ifSeveral:'У ком делу Градског парка?'}]
   const queries:string[]=[]
@@ -103,7 +103,7 @@ test('a model question cannot repeat the private landmark under a different endi
     async()=>envelope({status:'ASK',reply,lookup,places:[city],services:task.services}),
     undefined,async query=>{queries.push(query);return 'several'})
   assert.deepEqual(queries,['Gradski park, '+city])
-  assert.equal(answer.reply,reply)
+  assert.equal(answer.reply,lookup[0]!.ifSeveral)
   assert.deepEqual(answer.facts.mapRequest?.suggestions,['several'])
 })
 

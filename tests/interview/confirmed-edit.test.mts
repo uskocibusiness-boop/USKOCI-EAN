@@ -82,54 +82,36 @@ test('choosing remote work drops the visit, handoff city stays with its service 
   assert.equal(handoff.facts.services[0]?.handoff?.localExchange?.city,point.city)
 })
 
-test('a replacement has a private-name-free confirmation from the same generation, only after a resolved search',async()=>{
+test('a task owner may privately confirm the amended place in a single Gemini turn',async()=>{
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m4',facts,locationAllowed:true,confirmedPlaces:1,
     text:'Ipak kod Gradske pijace. Želim ponude.'}
   const phrase='Gradska pijaca'
-  const sensitive='Je li to kod Gradske pijace?'
-  const question='Da li odgovara novo mesto na mapi?'
-  async function attempt(confirmMove:unknown, found:typeof point|'missing'|'several'|'unavailable',onMap=sensitive,
-    expectedCorrections=0) {
+  const ifOnMap='Je li to kod Gradske pijace?'
+  for(const [found,expected] of [[point,ifOnMap],['missing',outcomes.ifMissing],
+    ['several',outcomes.ifSeveral],['unavailable',outcomes.ifUnavailable]] as const) {
     const calls:string[]=[]
-    let corrections=0
-    try {
-      return await runInterview(next,async request=>{
-        calls.push('model')
-        const schema=request.generationConfig.responseJsonSchema as any
-        assert.ok(schema.properties.map.anyOf[1].required.includes('confirmMove'))
-        return envelope({...done,reply:sensitive,changedStops:[1],payment:{mode:'OFFERS'},
-          map:{action:'SEARCH',afterMap,confirmMove,stops:[{city:point.city,
-            lookup:{...outcomes,phrase,ifOnMap:onMap}}]}})
-      },undefined,async q=>{calls.push(q);return found},feedback=>{
-        corrections++
-        assert.deepEqual(feedback,{issue:'PRIVATE_REPLY',section:'mapQuestion'})
-        return undefined
-      })
-    } finally {
-      assert.deepEqual(calls,['model',phrase+', Novi Sad'])
-      assert.equal(corrections,expectedCorrections)
-    }
+    const result=await runInterview(next,async request=>{
+      calls.push('model')
+      const schema=request.generationConfig.responseJsonSchema as any
+      assert.ok(!('confirmMove' in schema.properties.map.anyOf[1].properties))
+      return envelope({...done,reply:'Možete li precizirati mesto?',changedStops:[1],payment:{mode:'OFFERS'},
+        map:{action:'SEARCH',afterMap,stops:[{city:point.city,lookup:{...outcomes,phrase,ifOnMap}}]}})
+    },undefined,async q=>{calls.push(q);return found},()=>assert.fail('an approved name must not cause a correction'))
+    assert.deepEqual(calls,['model',phrase+', Novi Sad'])
+    assert.equal(result.reply,expected)
+    assert.deepEqual(result.facts.mapRequest?.suggestions,[found])
+    assert.equal(result.facts.priceMode,'OFFERS')
+    assert.equal(result.facts.price,undefined)
+    assert.equal('confirmMove' in result.facts,false)
   }
-  const ok=await attempt(question,point)
-  assert.equal(ok.reply,question)
-  assert.deepEqual(ok.facts.mapRequest?.suggestions,[point])
-  assert.equal(ok.facts.priceMode,'OFFERS')
-  assert.equal(ok.facts.price,undefined)
-  assert.equal('confirmMove' in ok.facts,false)
-  assert.equal((await attempt(question,point,outcomes.ifOnMap)).reply,outcomes.ifOnMap)
-  for(const [result,expected] of [['missing',outcomes.ifMissing],['several',outcomes.ifSeveral],
-    ['unavailable',outcomes.ifUnavailable]] as const)
-    assert.equal((await attempt(question,result)).reply,expected)
-  for(const bad of [null,'',sensitive,'Pozovite me na 061 111 2233.',outcomes.ifSeveral,outcomes.ifUnavailable])
-    await assert.rejects(attempt(bad,point,sensitive,1),{message:'PRIVATE_REPLY'})
 })
 
 test('only Gemini rephrases a rejected map question without a second search or a second draft',async()=>{
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m5',facts,locationAllowed:true,confirmedPlaces:1,
     text:'Ipak kod Gradske pijace. Želim ponude.'}
-  const sensitive='Je li to kod Gradske pijace?'
+  const sensitive='Je li to kod Gradske pijace, šifra ulaza 452?'
   const clean='Da li je oznaka na odgovarajućem mestu?'
   const phrase='Gradska pijaca'
   for (const reply of [clean,sensitive]) {
@@ -137,7 +119,7 @@ test('only Gemini rephrases a rejected map question without a second search or a
     const result=runInterview(next,async()=>{
       calls.push('model')
       return envelope({...done,reply:sensitive,changedStops:[1],payment:{mode:'OFFERS'},
-        map:{action:'SEARCH',afterMap,confirmMove:sensitive,stops:[{city:point.city,
+        map:{action:'SEARCH',afterMap,stops:[{city:point.city,
           lookup:{...outcomes,phrase,ifOnMap:sensitive}}]}})
     },charge=>calls.push('charge:'+charge.totalTokenCount),async q=>{calls.push(q);return point},
     (feedback,first)=>{
