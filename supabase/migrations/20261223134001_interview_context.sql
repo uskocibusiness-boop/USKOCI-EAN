@@ -293,8 +293,13 @@ begin
      and (not (payload?'partialRoute') or (d.stage='ASK' and d.missing?'locations'))
      and (d.facts->>'intent'=case d.kind when 'NEED' then 'REQUEST' else 'OFFER' end
        or (not (d.facts?'intent') and jsonb_array_length(d.facts->'services')>0))
+     -- A street awaiting its city is valid for one turn. Ignore its removal
+     -- only on the old side; never copy offsets onto the new question.
      and payload-array['intent','showPointsAt'] =
-       private.active_interview_facts(d.facts)-array['intent','showPointsAt']
+       private.active_interview_facts(d.facts)-
+         (case when d.kind='NEED' and d.stage='ASK' and not (payload?'pendingStreet')
+           then array['intent','showPointsAt','pendingStreet']
+           else array['intent','showPointsAt'] end)
   then
     payload:=(payload-'intent') || case when d.facts?'intent'
       then jsonb_build_object('intent',d.facts->'intent') else '{}'::jsonb end;

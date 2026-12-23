@@ -56,3 +56,57 @@ begin
     end if;
   end loop;
 end $test$;
+
+-- A street without a city may be used only by the immediate continuation.
+-- Losing that permission is not a change of task, even after a fresh opt-in.
+do $street$
+declare
+  actor uuid;
+  sid uuid;
+  draft uuid;
+  allowed boolean;
+  street text:='Probni prolaz 17';
+  prev jsonb:='{"intent":"REQUEST","services":[],"people":1}';
+  topics jsonb:='["places","time","payment"]';
+  marker jsonb;
+  msg jsonb;
+  receipt jsonb;
+  reserve jsonb:='{"model":"gemini-fixture","reserve":1100}';
+  answer jsonb:='{"source":"GEMINI","status":"ASK","usage":{"totalTokenCount":72}}';
+begin
+  foreach allowed in array array[true,false] loop
+    actor:=pg_temp.person('Sanja');
+    sid:=gen_random_uuid();
+    draft:=gen_random_uuid();
+    insert into auth.users(id,email_confirmed_at,is_anonymous) values(actor,now(),false);
+    insert into auth.sessions(id,user_id,created_at) values(sid,actor,now());
+    marker:=jsonb_build_object('stop',1,'start',0,'size',length(street),'length',length(street),
+      'expiresAt',floor(extract(epoch from clock_timestamp())*1000)::bigint+900000);
+    msg:=jsonb_build_object('draftId',draft,'requestId',gen_random_uuid(),'version',0,
+      'role','NEED','text',street,'locationAllowed',true);
+    perform public.uskoci_interview_step(actor,sid,'begin',msg);
+    perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
+    perform public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',
+      answer||jsonb_build_object('reply','U kom gradu?','missing',topics,
+        'facts',prev||jsonb_build_object('pendingStreet',marker))));
+    msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'version',1,
+      'text','Kako ide prijava','locationAllowed',allowed);
+    receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
+    perform pg_temp.expect((receipt#>'{facts,pendingStreet}' is not null)=allowed
+      and (receipt#>>'{history,-1,0,text}'=street)=allowed,'immediate street permission only');
+    perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
+    receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',
+      answer||jsonb_build_object('reply','Možete dobiti ponude.','missing','[]'::jsonb,
+        'facts',prev||'{"intent":"TALK"}'::jsonb)));
+    perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,stage}'='ASK'
+      and receipt#>'{draft,missing}'=topics and (select facts=prev from private.drafts where id=draft)
+      and private.read_domain(actor,'home.feed','{}')#>>'{resume,id}'=draft::text,
+      'street aside retains task and open questions without the marker');
+    msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'version',2,
+      'text','Novi Sad','locationAllowed',true);
+    receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
+    perform pg_temp.expect(receipt->'facts'=prev and receipt#>>'{history,0,0,text}'=''
+      and receipt#>>'{history,0,1,privateMap}'='true' and receipt#>>'{history,1,0,text}'='Kako ide prijava'
+      and position(street in receipt::text)=0,'no stale street after an intervening question');
+  end loop;
+end $street$;

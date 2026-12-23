@@ -68,6 +68,17 @@ function clearPrice(facts: InterviewFacts) {
   delete facts.priceBasis
 }
 
+// Only this turn's answer can close the question. An old service in the
+// draft or the currency alone does not supply the requested detail.
+function answersMapTopic(topic:string, changes:Record<string,unknown>) {
+  if (topic==='service') return Array.isArray(changes.services) && changes.services.length>0
+  if (topic==='payment') {
+    const quote=changes.payment
+    return isPlain(quote) && (quote.mode==='OFFERS' || 'minor' in quote || 'basis' in quote)
+  }
+  return Object.hasOwn(changes,topic==='details'?'description':topic)
+}
+
 // Gemini can explicitly move from an unresolved search to a pin without
 // changing the city. Only retire failed searches, never a usable suggestion.
 function manualStops(input: InterviewInput, facts: InterviewFacts, patch: Record<string,unknown>) {
@@ -454,9 +465,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     }
     if (facts.afterMap && !facts.afterMap.answered) {
       const topic=facts.afterMap.topic
-      const field=topic==='details'?'description':topic==='service'?'services':topic
-      const resolved=status==='READY' || (topic && field && Object.hasOwn(changes,field) && !missing.includes(topic)
-        && (field!=='services' || !!facts.services.length))
+      const resolved=status==='READY' || (topic && !missing.includes(topic) && answersMapTopic(topic,changes))
       if (input.confirmedPlaces===initial.locations?.length) {
         if (resolved || !topic) facts.afterMap.answered=true
       } else if (resolved) {
