@@ -6,7 +6,7 @@ export type Mutation = 'drafts.points' | 'drafts.photos' | 'work.accept' | 'task
 // the editor, or a bearer token here. The account and draft are the vault key.
 export type MapTicket = { requestId:string; version:number; turnId:string; sessionId:string; until:number }
 export type Journal =
-  | { kind:'interview'; packet:PendingTurn; watchOnly?:boolean }
+  | { kind:'interview'; packet:PendingTurn; watchOnly?:boolean; restoredRequestId?:string }
   | { kind:'change'; draftId:string; requestId:string; op:Mutation; body:Record<string,unknown>; question?:MapTicket }
 
 // With no acknowledged revision there may be no link to this conversation

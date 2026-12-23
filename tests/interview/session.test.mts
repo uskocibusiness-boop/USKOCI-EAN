@@ -1336,6 +1336,24 @@ for (const [role,text] of [['NEED','Može i popodne.'],['NEED',''],['WORKER','Mo
     edited.close()
   })
 }
+test('the task retry link survives in the pending journal but never leaves the device',async()=>{
+  const app=fixture()
+  const earlier={...previous,role:'NEED' as const}
+  const d=app.record(earlier,'FAILED')
+  const page=await app.open(earlier.role,d.id)
+  assert.equal(page.write(earlier.text,earlier.requestId),true)
+  let onWire:PendingTurn|undefined
+  app.io.send=async packet=>{
+    onWire=packet
+    throw fail('NETWORK',true)
+  }
+  await page.send(earlier.text)
+  const entry=await page.book.load()
+  assert.ok(entry?.operation?.kind==='interview')
+  assert.equal(entry.operation.restoredRequestId,earlier.requestId)
+  assert.ok(onWire && !('restoredRequestId' in onWire))
+  page.close()
+})
 test('recovering text from history remembers the exact source but cannot replace a newer edit',async()=>{
   const app=fixture()
   const focus={field:'capacity' as const,serviceIndex:0}

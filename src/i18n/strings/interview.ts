@@ -744,15 +744,6 @@ export const interview = {
     sq: 'Vazhdoni bisedën',
     en: 'Continue chat',
   },
-  'Zadržite prethodni predlog': {
-    'sr-Cyrl': 'Задржите претходни предлог',
-    bs: 'Zadržite prethodni prijedlog',
-    hr: 'Zadržite prethodni prijedlog',
-    sl: 'Obdržite prejšnji predlog',
-    mk: 'Задржете го претходниот предлог',
-    sq: 'Mbani propozimin e mëparshëm',
-    en: 'Keep previous proposal',
-  },
   'Vratite tekst': {
     'sr-Cyrl': 'Вратите текст',
     bs: 'Vratite tekst',

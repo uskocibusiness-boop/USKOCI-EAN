@@ -21,7 +21,7 @@ import { offerSearch } from './map-disclosure'
 import { InlinePoint } from './inline-point'
 import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
-import { mapAnswer, outdatedProfile, unansweredReview, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
+import { mapAnswer, outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
 import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
 import { interruptedEdit, visibleTurns } from './recovery'
@@ -109,10 +109,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
   const [panning,pan] = useState(false)
   const [locationEditing,editLocation] = useState(false)
-  const [retained,retain]=useState<string>()
-  const failed=unansweredReview(d)
-  const keepAfter=failed && retained===failed ? failed : undefined
-  const proposal=useMemo(()=>reviewStep(d,keepAfter),[d,keepAfter])
+  const proposal=useMemo(()=>reviewStep(d),[d])
   // A refetch can replace a proposal with a new question or an unconfirmed
   // route. Leave the old preview and require another explicit open.
   const viewing=view && pending?.kind!=='interview' && proposal==='ready' &&
@@ -330,7 +327,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (progress === 'loading' && !d && draftId)
     return <Screen header={<Header title="" back={back}/>}><ListLoading variant="chat" count={1}/></Screen>
   if (viewing && d)
-    return <DraftReview keepAfter={keepAfter} assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
+    return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
   const interrupted = !previousProfile && !focus && !hasInput && !text && !pending && !locationEditing
     ? interruptedEdit(d) : undefined
@@ -446,7 +443,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           const streamed=previewed.current===turn.requestId
           const question=mapQuestionAt(d,turn,afterMap)
           const current=afterMap?.turnId===turn.requestId && !afterMap.answered
-          if (turn===restoredTurn) return null
+          if (turn===restoredTurn || (turn.state==='FAILED' && pending?.kind==='interview' &&
+              pending.restoredRequestId===turn.requestId)) return null
           return <View key={turn.requestId} style={{gap:16}}>
             <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
@@ -505,16 +503,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           <T selectable testID="previous-profile-input">{text}</T>
         </View>}
         {d?.stage==='REVIEW' && <LinkButton label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
-        {!!failed && !keepAfter && !pending && !session.heldPhotos && !session.loadFailed &&
-          !session.removed && !session.published && !locationEditing && !photos.pendingChatIds.length &&
-          ((!hasInput && !focus) || !!restoredTurn) && !!reviewStep(d,failed) &&
-          <LinkButton testID="keep-previous-review" disabled={locked} label={t('Zadržite prethodni predlog')}
-            onPress={()=>{
-              if (restoredTurn && !write('')) return
-              if (focus) correct(undefined)
-              session.dismiss()
-              retain(failed)
-            }}/>}
         {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
           draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}
         {d && step==='ready' && <DraftCard key={d.id} draft={d} enter={arriving} disabled={locked}

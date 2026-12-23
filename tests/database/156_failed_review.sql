@@ -49,11 +49,15 @@ begin
             raise exception 'A photo revision is not a reply';
           exception when others then if sqlerrm<>'STALE' then raise; end if; end;
         end if;
-        body:=body||jsonb_build_object('keepAfter',failed);
+        begin
+          perform private.write_domain(a,op,body||jsonb_build_object('keepAfter',failed));
+          raise exception 'A failed message cannot be treated as an answer';
+        exception when others then if sqlerrm<>'STALE' then raise; end if; end;
+        continue;
       end if;
       perform private.write_domain(a,op,body);
       perform pg_temp.expect((select stage='PUBLISHED' from private.drafts where id=d)
-        and (select count(*)=(case when scenario='later' then 3 else 2 end) from private.turns where draft_id=d),'one acceptance preserves the transcript');
+        and (select count(*)=3 from private.turns where draft_id=d),'one acceptance preserves the transcript');
     end loop;
   end loop;
 end $$;

@@ -235,7 +235,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         // subsequent read goes offline. Never infer approval from that
         // stale view if the user clears the returned text.
         if (!result.draft && current?.stage==='READY' && packet.version===current.version)
-          set({draft:{...current,failedReceipt:packet.requestId}})
+          set({draft:{...current,failedReceipt:true}})
         if (!current && packet.version>0 && !op.watchOnly) {
           // The receipt is final, but this screen has no revision to edit.
           // Retry only the history read. load() checks the revision before
@@ -374,8 +374,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       // A receipt check wins over any local assumption. The database cannot
       // accept this version again once it belongs to an older profile.
       if (op.op==='work.accept' && outdatedProfile(current)) rejected=io.failure('PROFILE_CHANGED')
-      const failed=unansweredReview(current)
-      if (failed && failed!==op.body.keepAfter) rejected=io.failure('STALE')
+      if (unansweredReview(current)) rejected=io.failure('STALE')
       if (!rejected && current.stage==='READY' && current.version===version) {
         set({unreceived:true})
         return
@@ -474,7 +473,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
           set({pending:undefined})
           if (editor) dirty=true
           if (op.kind==='interview') {
-            restore(op.packet)
+            restore({...op.packet,restoredRequestId:op.restoredRequestId})
             dirty = true
           }
         }
@@ -642,13 +641,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
       ...(role==='NEED' && locationAllowed ? {locationAllowed:true,inlineLookup:true,mapAck:true as const} : {}),
       ...(role==='NEED' && offerAddress && !locationAllowed ? {offerAddress:true} : {}),
     }}
+    // Carry only the identity of the unchanged editor while resending.
+    // It belongs to this device's journal and never to the wire packet.
+    if (role==='NEED' && state.restoredRequestId && state.text===op.packet.text && state.focus===focus)
+      op.restoredRequestId=state.restoredRequestId
     return run(()=>execute(op,'new'))
   }
   function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval,shown?:Draft) {
     // A late tap belongs to the displayed revision. Never stamp it with a newer version.
     if (shown && state.draft!==shown) return
-    const failed=unansweredReview(state.draft)
-    if (publishes(op) && failed && failed!==params.keepAfter) return
+    if (publishes(op) && unansweredReview(state.draft)) return
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
         (publishes(op) && state.published) || ((state.heldPhotos || outdatedProfile(state.draft)) && op!=='drafts.remove')) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}

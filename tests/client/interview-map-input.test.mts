@@ -783,6 +783,27 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(occurrences(answered.reply),1)
       assert.deepEqual(writes,[])
     })
+    await t.test('a task retry is one bubble during delivery, including a reopened SENT',async()=>{
+      const text='Prilažem dimenzije ormara'
+      const failed={requestId:'previous',text,state:'FAILED' as const,reply:null,at:''}
+      const draft:Draft={id:'retry',market:'RS',role:'NEED',stage:'ASK',version:1,
+        points:[],pointHints:[],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,
+        missing:[],facts:{services:[]},turns:[failed]}
+      const packet={draftId:draft.id,requestId:'retrying',role:draft.role,version:1,text,chatMediaIds:['photo']}
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:'task-retry'})))
+      Object.assign(session,{draft,issue:undefined,text:'',chatMediaIds:[],sentId:undefined,
+        pending:{kind:'interview',packet,restoredRequestId:failed.requestId}})
+      await show()
+      assert.equal(occurrences(text),1)
+      assert.equal(occurrences('Bez odgovora'),0)
+      Object.assign(session,{draft:{...draft,turns:[failed,{...failed,requestId:packet.requestId,state:'SENT'}]}})
+      await show()
+      assert.equal(occurrences(text),1)
+      Object.assign(session,{pending:{kind:'interview',packet}})
+      await show()
+      assert.equal(occurrences(text),2,'a different photo with the same caption is a separate turn')
+      Object.assign(session,{pending:undefined})
+    })
     await t.test('a reopened failed request is shown once in its own editor, with the failure status',async()=>{
       for(const role of ['NEED','WORKER'] as const) {
         const text='Može i popodne.'
