@@ -151,20 +151,38 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       const visible=(text:string)=>[...nodes].some(p=>p.children===text)
       await render(()=>{session.preview='Koliko Vam'})
       get('interview-preview')
-      assert.ok(visible('Koliko'))
-      await advance(16)
-      await render(()=>{session.preview='Koliko Vam je'})
-      await advance(16)
       assert.ok(visible('Koliko Vam'))
+      await render(()=>{session.preview='Koliko Vam je'})
+      assert.ok(visible('Koliko Vam je'))
       await render(()=>{session.preview='Koliko Vam je potrebno?'})
-      await advance(32)
-      await advance(32)
       assert.ok(visible('Koliko Vam je potrebno?'))
-      await render(()=>{session.preview='Druga rečenica.'})
-      assert.ok(visible('Druga rečenica.'))
+      // Each packet is already a complete, checked prefix, even if the
+      // server only had one packet to deliver before the receipt.
+      const next='Желите ли да промените и време за час?'
+      await render(()=>{session.preview=next})
+      assert.ok(visible(next))
+      assert.ok(!visible('Koliko Vam je potrebno?'))
       ask('normal')
+      // Never replay a queued prefix after a transport interruption.
+      await render(()=>{Object.assign(session,{recovery:'network'})})
+      get('interview-receipt')
+      await advance(250)
+      assert.ok(!visible(next))
+      await render(()=>{Object.assign(session,{recovery:undefined})})
+      const final='Da li Vam odgovara isti termin?'
+      const turn={...session.pending!.packet,state:'DONE',reply:final}
+      await render(()=>{session.draft={...draft,turns:[turn]}})
+      const count=(text:string)=>[...nodes].filter(p=>p.children===text).length
+      assert.equal(count(final),1)
+      assert.equal(count(next),0)
+      assert.equal(count(turn.text),1)
+      assert.ok(![...nodes].some(p=>p.testID==='interview-preview'))
       session.preview=''
       session.pending=undefined;session.busy=false;session.text='';session.sentId=undefined
+      await render();await advance(1200)
+      assert.equal(count(final),1)
+      assert.equal(count(next),0)
+      session.draft=undefined
     }
     role='NEED'
     const photo={requestId:'lost-photo',state:'FAILED',text:'',reply:null}

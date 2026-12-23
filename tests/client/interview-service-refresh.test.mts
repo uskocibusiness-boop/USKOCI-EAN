@@ -46,7 +46,7 @@ const reply=(status:number,value:unknown)=>new Response(JSON.stringify(value),{s
 const rejected=(message='SERVICE_REFRESH',status=400,code='P0001')=>reply(status,{code,message})
 const ok=()=>reply(200,{id:'result'})
 const noop=()=>{}
-async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
+async function open(role:Role='NEED',services:Draft['facts']['services']=[],pendingMap=false) {
   const storage=new Map<string,string>()
   const entries=createEntries({
     async getItem(key){return storage.get(key)??null},
@@ -56,6 +56,13 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   const book=entries.scope('actor',role)
   const draft:Draft={id:'draft',version:7,market:'RS',stage:'READY',role,baseProfileVersion:3,
     updatedAt:'',resultId:null,mediaIds:[],missing:[],facts:{services},points:[],pointHints:[],turns:[]}
+  if (pendingMap) {
+    draft.stage='ASK'
+    draft.missing=['time']
+    draft.facts.mapNext={turnId:'before',topic:'time'}
+    draft.facts.locations=['Novi Sad']
+    draft.turns=[{requestId:'before',state:'DONE',text:'Grad',at:'',reply:'Proverite mesto.'}]
+  }
   const calls:string[]=[], writes:unknown[]=[], edge:unknown[]=[], pinned:boolean[]=[]
   const op:'tasks.publish'|'work.accept'=role==='NEED'?'tasks.publish':'work.accept'
   const fields=role==='WORKER'?{profileVersion:3,confirmCapacity:true}:{}
@@ -127,8 +134,10 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
 }
 
 test('a confirmed map uses the same receipt on the authenticated interview endpoint without sending editor data',async()=>{
-  for(const result of ['current','lost','skip','declined']) {
-    const app=await open()
+  for(const result of ['current','lost','skip','declined','late']) {
+    // A follow-up first appearing after the tap is not part of its receipt.
+    const send=result!=='declined' && result!=='late'
+    const app=await open('NEED',[],result!=='late')
     const {page,draft,config}=app
     const points=[{confirmed:true as const,placeId:'gn:3194360',latitude:45.26,longitude:19.82}]
     const turnId='before'
@@ -148,10 +157,10 @@ test('a confirmed map uses the same receipt on the authenticated interview endpo
     page.write('Ne slati')
     await page.mutate('drafts.points',{points})
     assert.deepEqual(app.writes,[{op:'drafts.points',request_id:'local-1',body:{id:draft.id,version:7,points}}])
-    assert.deepEqual(app.edge,result==='declined'?[]:[{operation:'confirmedMap',draftId:draft.id,version:8,requestId:'local-1'}])
-    assert.deepEqual(app.pinned,result==='declined'?[false]:[false,true])
+    assert.deepEqual(app.edge,!send?[]:[{operation:'confirmedMap',draftId:draft.id,version:8,requestId:'local-1'}])
+    assert.deepEqual(app.pinned,!send?[false]:[false,true])
     const received=result==='current'||result==='lost'
-    assert.deepEqual(app.calls,['drafts.get','drafts.points','drafts.get',...(result==='declined'?[]:['interview']),
+    assert.deepEqual(app.calls,['drafts.get','drafts.points','drafts.get',...(send?['interview']:[]),
       ...(received?['drafts.get']:[])])
     const state=page.snapshot()
     assert.equal(state.draft?.facts.afterMap?.reply,received?'Kada?':undefined)

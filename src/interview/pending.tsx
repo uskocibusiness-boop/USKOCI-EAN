@@ -5,7 +5,6 @@ import Animated, { cancelAnimation, Easing, useAnimatedStyle, useReducedMotion, 
 import { useT } from '@/i18n'
 import { AssistantFace } from '@/ui/assistant'
 import { T } from '@/ui/controls'
-import { useRevealedText } from '@/ui/revealed-text'
 import { color } from '@/ui/theme'
 
 function Dot({ phase, start }: {phase: SharedValue<number>; start:number}) {
@@ -34,7 +33,6 @@ export function PendingAnswer({work,fresh,preview,onGrow}:{
   const t=useT()
   const phase=useSharedValue(0)
   const reduced=useReducedMotion()
-  const text=useRevealedText(preview ?? '',reduced)
   const [pose,show]=useState<'smile'|'wink'|'normal'>('smile')
   useEffect(()=>{
     if (!fresh || reduced) return
@@ -47,9 +45,11 @@ export function PendingAnswer({work,fresh,preview,onGrow}:{
     phase.set(withRepeat(withTiming(1,{duration:1050,easing:Easing.linear}),-1,false))
     return ()=>cancelAnimation(phase)
   },[reduced,phase,preview])
-  if (text) return <View testID="interview-preview" style={s.question} onLayout={()=>onGrow?.(false)}>
+  // The stream already sends checked, cumulative text. A reveal timer
+  // would hide received words until the receipt replaces this row.
+  if (preview) return <View testID="interview-preview" style={s.question} onLayout={()=>onGrow?.(false)}>
     <AssistantFace work={work} pose={fresh && !reduced?pose:'normal'}/>
-    <T style={{flex:1,lineHeight:24}} accessibilityLiveRegion="none">{text}</T>
+    <T style={{flex:1,lineHeight:24}} accessibilityLiveRegion="none">{preview}</T>
   </View>
   return <View style={s.row} accessible accessibilityLabel={t('Čekanje odgovora…')}
     accessibilityLiveRegion="polite" accessibilityState={{busy:true}}>
