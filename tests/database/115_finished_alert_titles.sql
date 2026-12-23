@@ -72,6 +72,10 @@ begin
   insert into pg_temp.uzorak101 values(a,b,c,d,j,g,h,x,y);
   perform set_config('request.jwt.claims','{}',true);
 end $$;
+-- Seconds can contain the exact fixture coordinates. Exercise both collisions.
+update private.alert_events e set created_at=date_trunc('minute',now())-interval '1 minute'
+  +case when e.recipient_id=u.radnik then interval '45.25483 seconds' else interval '19.8319 seconds' end
+from pg_temp.uzorak101 u where e.data->>'agreementId'=u.zavrsen::text and e.cue in ('CONFIRMED','REVIEW');
 create temporary table pre101 as select e.id,e.recipient_id,e.cue,
   private.alert_summary(e,'SUMMARY') as kratko,private.alert_summary(e,'TASK') as naslov,
   private.alert_summary(e,'PLACE') as mesto,private.alert_row(e) as red
@@ -83,6 +87,7 @@ do $$
 declare
   u pg_temp.uzorak101;
   ko uuid; l jsonb; n int; vrsta text; red jsonb; x uuid;
+  privatno constant text:='(Privatno|Ulaz|45\.25|19\.83|Poruka grupi)';
 begin
   select * into strict u from pg_temp.uzorak101;
   foreach ko in array array[u.autor,u.radnik,u.drugi,u.stranac] loop
@@ -91,8 +96,12 @@ begin
       from jsonb_array_elements(l->'items') as x(stavka);
     perform pg_temp.expect(not exists(select from jsonb_array_elements(l->'items') as x(stavka)
       join private.alert_events e on e.id=(x.stavka->>'id')::uuid where e.recipient_id<>ko),'izolacija naloga');
-    perform pg_temp.expect(l::text !~ '(Privatno|Ulaz|45\.25|19\.83|Poruka grupi)','bez adrese, pina i razgovora');
+    perform pg_temp.expect((l-'items')::text !~ privatno,'bez privatnih podataka u zaglavlju liste');
   end loop;
+  -- Check the timestamp against its source, then scan every other field, including nested data.
+  perform pg_temp.expect(not exists(select from pg_temp.prikaz101 p left join private.alert_events e using(id)
+    where p.red->'createdAt' is distinct from to_jsonb(e.created_at)
+      or (p.red-'createdAt')::text ~ privatno),'bez adrese, pina i razgovora');
   perform pg_temp.expect(pg_temp.lista101(u.stranac)->'items'='[]','treće lice');
   perform pg_temp.expect(pg_temp.red101(u.drugi,u.zavrsen,'REVIEW') is null,
     'drugi učesnik istog zadatka nema uvid u tuđe ocene');
