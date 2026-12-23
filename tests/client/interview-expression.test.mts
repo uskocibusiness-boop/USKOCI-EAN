@@ -8,6 +8,61 @@ import React, {act,createElement as h} from 'react'
 import ts from 'typescript'
 import * as models from '../../src/interview/models.ts'
 import * as recovery from '../../src/interview/recovery.ts'
+import { readGeminiStream } from '../../supabase/functions/_shared/interview/gemini-stream.ts'
+import { streamTurn } from '../../supabase/functions/_shared/interview/reply-stream.ts'
+import { requestInterview } from '../../src/data/interview-stream.ts'
+import { fixture } from '../interview/session-fixture.mts'
+
+// Only the provider bytes and draft store are synthetic. Drive both wire
+// formats and the controller in order, without timers or a native network.
+async function streamCase(role:models.Role,mode:'ordinary'|'lost'|'map') {
+  const app=fixture(),page=await app.open(role)
+  const states:ReturnType<typeof page.snapshot>[]=[]
+  const question='Који месец Вам одговара?'
+  const tool=mode==='map'
+  const final=tool?'Da li je označeno mesto ispravno?':question
+  const value={intent:role==='NEED'?'REQUEST':'OFFER',status:'ASK',
+    reply:tool?{action:'SEARCH',stops:[{city:'Niš',lookup:{phrase:'Tvrđava'}}],next:'time'}:question,
+    [role==='NEED'?'task':'profile']:null}
+  const json=JSON.stringify(value), cut=tool?json.indexOf('Tvrđava'):json.indexOf('Вам')
+  const frame=(text:string,stop=false)=>'data: '+JSON.stringify({candidates:[{
+    content:{role:'model',parts:[{text}]},...(stop && {finishReason:'STOP'})}]})+'\n\n'
+  app.io.send=async(packet,token,show)=>{
+    const delivery=await requestInterview(async(_,init)=>{
+      const outgoing=streamTurn({role},async emit=>{
+        const sse=new Response(frame(json.slice(0,cut))+frame(json.slice(cut),true),
+          {headers:{'Content-Type':'text/event-stream'}})
+        await readGeminiStream(sse,init.signal,emit)
+        const saved=app.success(packet)
+        saved.draft!.turns[0]!.reply=final
+        return Response.json(saved)
+      },()=>Response.json({},{status:503}))
+      if(mode!=='lost')return outgoing
+      // Drop the receipt only. Recovery must find the same committed row.
+      const body=outgoing.body!.pipeThrough(new TransformStream<Uint8Array,Uint8Array>({
+        transform(bytes,sink){if(JSON.parse(new TextDecoder().decode(bytes)).type==='preview')sink.enqueue(bytes)},
+      }))
+      return new Response(body,{headers:outgoing.headers})
+    },{url:'https://fixture.invalid',publishableKey:'fake'},packet,token,text=>{
+      show(text)
+      states.push(page.snapshot())
+    })
+    assert.equal(delivery.type,'result')
+    return delivery.value as models.Outcome
+  }
+  try{
+    await page.send('Моја допуна')
+    const saved=page.snapshot()
+    assert.deepEqual(states.map(s=>s.preview),tool?[]:['Који месец',question])
+    assert.equal(app.sent.length,1)
+    assert.deepEqual(app.statuses,mode==='lost'?[app.sent[0].requestId]:[])
+    assert.equal(saved.preview,null)
+    assert.equal(saved.draft?.turns.length,1)
+    assert.equal(saved.draft?.turns[0].reply,final)
+    return {states:[...states,saved],final}
+  }finally{page.close()}
+}
+
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
@@ -169,9 +224,12 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await advance(250)
       assert.ok(!visible(next))
       await render(()=>{Object.assign(session,{recovery:undefined})})
+      await advance(900);ask('normal')
       const final='Da li Vam odgovara isti termin?'
       const turn={...session.pending!.packet,state:'DONE',reply:final}
       await render(()=>{session.draft={...draft,turns:[turn]}})
+      // A receipt cannot replay the smile of a preview that has settled.
+      ask('normal')
       const count=(text:string)=>[...nodes].filter(p=>p.children===text).length
       assert.equal(count(final),1)
       assert.equal(count(next),0)
@@ -214,6 +272,20 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     await advance(400);ask('normal')
     await render(()=>{session.preview='Odmah ceo odgovor.'})
     assert.ok([...nodes].some(p=>p.children==='Odmah ceo odgovor.'))
+    reduced=false
+    for(role of ['NEED','WORKER'] as const) for(const mode of ['ordinary','lost','map'] as const) {
+      if(role==='WORKER' && mode==='map')continue
+      const {states,final}=await streamCase(role,mode)
+      for(const state of states) {
+        await render(()=>Object.assign(session,{draft:undefined,pending:undefined},state,
+          {chatMediaIds:[],busy:state.progress!=='idle'}))
+        const count=(text:string)=>[...nodes].filter(p=>p.children===text).length
+        assert.equal(count('Моја допуна'),1)
+        assert.equal(count(state.preview??final),1)
+        assert.equal([...nodes].some(p=>p.testID==='interview-preview'),state.preview!==null)
+      }
+    }
+
   }finally{
     await act(async()=>root.unmount())
     assert.equal(timers.size,0)

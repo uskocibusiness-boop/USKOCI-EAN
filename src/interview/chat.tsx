@@ -440,6 +440,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       </Reveal> : null}
       {!failedLoad && <>
         {d && messages?.map(turn => {
+          const streamed=previewed.current===turn.requestId
           const question=mapQuestionAt(d,turn,afterMap)
           const current=afterMap?.turnId===turn.requestId && !afterMap.answered
           if (turn===restoredTurn) return null
@@ -447,9 +448,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
               (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>
-            {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply && previewed.current!==turn.requestId ? answerEntry : undefined}>
+            {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply && !streamed ? answerEntry : undefined}>
               <AnswerFace work={work} typing={reply===turn && looking && !question}
-                fresh={reply===turn && session.sentId===turn.requestId && !error}/>
+                fresh={!streamed && reply===turn && session.sentId===turn.requestId && !error}/>
               <T selectable style={{ flex:1,lineHeight:24 }} accessibilityLiveRegion={turn===reply?'polite':'none'}>{turn.reply}</T>
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}

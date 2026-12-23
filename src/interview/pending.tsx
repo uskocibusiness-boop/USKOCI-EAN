@@ -58,7 +58,8 @@ export function PendingAnswer({work,fresh,preview,onGrow}:{
   </View>
 }
 const s=StyleSheet.create({
-  question:{flexDirection:'row',alignItems:'flex-start',gap:10,paddingRight:43,marginTop:-4},
+  // Match the saved reply's 46 dp menu, 10 dp gap and -11 dp margin.
+  question:{flexDirection:'row',alignItems:'flex-start',gap:10,paddingRight:45,marginTop:-4},
   row:{flexDirection:'row',alignItems:'center',gap:12,minHeight:40},
   dots:{flexDirection:'row',gap:5,alignItems:'center',paddingVertical:12},
   dot:{width:7,height:7,borderRadius:4,backgroundColor:color.green},
