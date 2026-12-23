@@ -72,6 +72,29 @@ test('a combined correction, a new condition and a detour preserve the untouched
   assert.equal(removed.facts.title,before.title)
 })
 
+test('changing an amount while discussing another mode keeps the selected lesson and billing unit',async()=>{
+  const lesson=ref('Časovi engleskog jezika')
+  const {facts}=await send({...base,text:'Želim onlajn čas engleskog. Ukupno 6000 dinara.'},{
+    ...edit,services:[{ref:lesson,path:[],modes:['REMOTE']}],
+    payment:{mode:'MY_PRICE',currency:'RSD',minor:600000,basis:'TOTAL'},missing:['time'],
+  })
+  const input={...base,text:'Sad mogu 7500 ukupno. Možda bih i uživo, još razmišljam.',facts}
+  const out={...edit,missing:['modes'],reply:'Da ostavimo na daljinu ili biste ipak uživo?',
+    payment:{mode:'MY_PRICE',currency:'RSD',minor:750000}}
+  for(const row of [{path:[],modes:[]},{ref:lesson,path:[],modes:[]}]) {
+    const changed=await send(input,{...out,services:[row]})
+    assert.deepEqual(changed.facts.services,facts.services)
+    assert.equal(changed.facts.price?.minor,750000)
+    assert.equal(changed.facts.priceBasis,'TOTAL')
+    assert.ok(changed.missing.includes('modes'))
+  }
+  const other=await send({...input,text:'Zapravo francuski. Još ne znam da li uživo.'},{
+    ...edit,missing:['modes'],services:[{ref:ref('Časovi francuskog jezika'),path:[],modes:[]}]})
+  assert.notEqual(other.facts.services[0]?.id,facts.services[0]?.id)
+  assert.deepEqual(other.facts.services[0]?.modes,[])
+  assert.equal(other.facts.price?.minor,600000)
+})
+
 test('one work turn can amend a service, add a new one and leave the third untouched',async()=>{
   const worker={...base,role:'WORKER' as const,businessEnabled:true}
   const first=await send({...worker,text:'Privatno krečim u Kikindi i držim matematiku uživo u Beogradu. Za opis upišite da imam višegodišnje iskustvo.'},{

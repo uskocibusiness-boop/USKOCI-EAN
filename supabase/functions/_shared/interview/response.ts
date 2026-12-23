@@ -415,7 +415,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       // unpublished path. Validate against this catalog exactly as for a new one.
       const current=facts.services[0]
       if (current && facts.services.length===1 && isPlain(raw) && Array.isArray(raw.modes) &&
-          raw.modes.length===1 && !('ref' in raw || 'path' in raw)) {
+          (raw.modes.length===1 || (status==='ASK' && !raw.modes.length && Object.keys(raw).length===1)) &&
+          !('ref' in raw || 'path' in raw)) {
         raw=savedServiceEdit(index,current,raw)
       }
       // The catalog may permit either mode. Neither is chosen until the
@@ -425,14 +426,17 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
         const proposal=serviceFromModel(index,input,{...raw,modes:[]})
         if (!facts.services.length) facts.services=[proposal]
       } else {
-        const selected=serviceFromModel(index,input,raw)
+        let selected=serviceFromModel(index,input,raw)
         // A repeated ref and a mode-only edit preserve the same agreement.
         // A different service or explicit transfer choice always stands alone.
-        if (current?.handoff?.required && facts.services.length===1 && isPlain(raw) &&
-            current.modes.includes('REMOTE') && selected.modes.includes('REMOTE') &&
-            !('ship' in raw || 'exchangeCity' in raw) &&
+        if (current && facts.services.length===1 && isPlain(raw) && !('ship' in raw || 'exchangeCity' in raw) &&
             serviceIdentity(priorSelection(index,current,raw))===serviceIdentity(selected)) {
-          selected.handoff=current.handoff
+          // Asking about a different mode leaves a saved choice intact.
+          // An empty list on a new selection still means "not decided".
+          if (status==='ASK' && !selected.modes.length && current.modes.length)
+            selected=serviceFromModel(index,input,{...raw,modes:current.modes})
+          if (current.handoff?.required && current.modes.includes('REMOTE') && selected.modes.includes('REMOTE'))
+            selected.handoff=current.handoff
         }
         facts.services=[selected]
       }
