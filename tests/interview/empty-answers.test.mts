@@ -39,7 +39,8 @@ for (const confirmed of [0,1]) for (const topic of ['service','payment'] as cons
     const next={...input,requestId:'third',facts:result.facts,
       text:topic==='service'?'Treba okrečiti zidove.':'Neka majstori pošalju ponude.'}
     const context=contextOf(modelRequest(next).request)
-    assert.equal(confirmed?context.lastQuestionAfterMap:context.plannedQuestion,pending.reply)
+    assert.equal(context.lastQuestionAfterMap,confirmed?pending.reply:undefined)
+    assert.equal(context.plannedQuestion,undefined)
     const answer=topic==='service'?{services:[service('Krečenje zidova')]}:{payment:{mode:'OFFERS'}}
     const done=await turn(next,answer)
     assert.deepEqual(done.facts.afterMap,confirmed?{...pending,answered:true}:undefined)

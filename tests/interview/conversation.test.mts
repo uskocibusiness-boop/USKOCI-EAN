@@ -220,7 +220,8 @@ test('a proposed profile correction stays in the conversation until accepted', a
   for(const previewQuestion of [true,false]) {
     const schema=modelRequest({...current,previewQuestion}).request.generationConfig.responseJsonSchema as any
     const delta=schema.properties.profile
-    assert.ok(!delta.required.includes('bio'))
+    assert.ok(!delta.required?.includes('bio'))
+    assert.ok(!delta.required?.includes('services'))
     const last=prior.services.length-1
     for(const row of delta.properties.services.items.anyOf)
       assert.equal(row.properties.replaceIndex.maximum,last)
@@ -231,8 +232,7 @@ test('a proposed profile correction stays in the conversation until accepted', a
     assert.ok(!('text' in unchanged.properties))
     assert.deepEqual(edit.properties.action.enum,['WRITE','ACCEPT'])
     assert.deepEqual(edit.required,['action','text'])
-    assert.deepEqual(Object.keys(schema.properties).slice(0,2),['intent','profile'])
-    assert.deepEqual(Object.keys(schema.properties).slice(-2),['status','reply'])
+    assert.deepEqual(Object.keys(schema.properties),['intent','status','reply','profile','missing'])
   }
   const state=contextOf(request)
   assert.equal(state.known.bio,original)

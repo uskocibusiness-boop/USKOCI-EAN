@@ -6,7 +6,7 @@ import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
 type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
   |'title'|'description'|'bio'|'privateTitle'|'privateDescription'|'privateBio'
-  |'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
+  |'offerIndex'|'offerConflict'|'exclusions'|'capacity'|'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -25,8 +25,8 @@ export function requireValue(value: unknown, section: ModelField='shape'): asser
   if (!value) throw new InvalidModelResponse(section)
 }
 
-export function fields(value: unknown, allowed: string[]): asserts value is Record<string,unknown> {
-  requireValue(isPlain(value) && Object.keys(value).every(k=>allowed.includes(k)))
+export function fields(value: unknown, allowed: string[], section:ModelField='shape'): asserts value is Record<string,unknown> {
+  requireValue(isPlain(value) && Object.keys(value).every(k=>allowed.includes(k)),section)
 }
 
 export function checkedReference(index: Index, ref: unknown) {
@@ -98,10 +98,10 @@ export function savedServiceEdit(index: Index, old: ServicePlan, edit: Record<st
 
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {
   const work = input.role === 'WORKER'
-  fields(raw,['ref','path','modes','ship','exchangeCity',...(work?['capacity']:[])])
+  fields(raw,['ref','path','modes','ship','exchangeCity',...(work?['capacity']:[])],'service')
   const modes = raw.modes
   requireValue(Array.isArray(modes) && modes.length <= (work?2:1) && new Set(modes).size === modes.length
-    && modes.every(mode=>mode==='ON_SITE'||mode==='REMOTE'))
+    && modes.every(mode=>mode==='ON_SITE'||mode==='REMOTE'),'serviceMode')
   let value: ServicePlan
   const node = checkedReference(index,raw.ref)
   if (!('path' in raw)) {
@@ -113,7 +113,7 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     // identities and validate against the exact snapshot used for this turn.
     requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'servicePath')
     const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
-      fields(item,['kind','label'])
+      fields(item,['kind','label'],'servicePath')
       requireValue(item.kind===undefined || item.kind==='SERVICE','serviceKind')
       requireValue(pathLabel(index,item.label),'serviceLabel')
       return {kind:'SERVICE',label:item.label}
@@ -123,7 +123,7 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     value = bound
   }
   if ('capacity' in raw) {
-    requireValue(work && (raw.capacity==='PRIVATE' || raw.capacity==='BUSINESS'))
+    requireValue(work && (raw.capacity==='PRIVATE' || raw.capacity==='BUSINESS'),'capacity')
     value.capacity = raw.capacity
   }
   if ('ship' in raw) requireValue(typeof raw.ship==='boolean')

@@ -7,6 +7,13 @@ export function checkedDecision(schema:unknown, value:object) {
   const properties=(schema as {properties:{task?:{required?:string[]};profile?:object}}).properties
   const spec=properties.task
   const wire:Record<string,unknown>={...value}
+  // Place an edit on the selected tool, not on a prose answer. Fixtures
+  // already in provider format are checked exactly as supplied.
+  if (spec && wire.changedStops && wire.reply && typeof wire.reply==='object' &&
+      'action' in wire.reply && wire.reply.action!=='RESUME' && !('changedStops' in wire.reply)) {
+    wire.reply={...wire.reply,changedStops:wire.changedStops}
+    delete wire.changedStops
+  }
   if (spec && !('task' in wire)) {
     const changes:Record<string,unknown>={}
     for (const key of ['people','time','payment','duration','title','description','services']) {

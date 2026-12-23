@@ -150,10 +150,10 @@ test('ordered stop objects preserve an unknown town and never shift a private se
   assert.ok(!mixed.facts.mapRequest)
   assert.ok(!mixed.facts.locations?.length)
   assert.deepEqual(calls,[])
-  const district=await run([{city:town,neighborhood:'Grbavica',lookup:null}],answer('missing',normal))
+  const district=await run([{city:town,neighborhood:'Grbavica',lookup:null}],answer('clarify',normal))
   assert.deepEqual(district.facts.locations,['Grbavica, Novi Sad'])
   assert.deepEqual(calls,[])
-  const route=await run([{city:town,neighborhood:'Detelinara',lookup:null},{city:town,lookup}],answer('missing',normal,1,2))
+  const route=await run([{city:town,neighborhood:'Detelinara',lookup:null},{city:town,lookup}],answer('clarify',normal,1,2))
   assert.deepEqual(route.facts.locations,['Detelinara, Novi Sad','Novi Sad'])
   assert.deepEqual(route.facts.mapRequest?.queries,[null,street+', Novi Sad'])
 })
@@ -258,7 +258,7 @@ test('no lookup on opting out, a provider refusal or injected phrase', async () 
   }
   const rejected=await runInterview(input,async()=>envelope({...decision,reply:{
     action:'SEARCH',next:'time',stops:[{city:town,lookup:{phrase:'Druga ulica 98'}}]}}),
-    undefined,search,undefined,undefined,answer('missing',normal))
+    undefined,search,undefined,undefined,answer('clarify',normal))
   assert.equal(rejected.reply,normal)
   assert.equal(calls,0)
 })
@@ -400,7 +400,7 @@ test('replacing a stop inside one town cannot reuse an earlier suggestion or los
     const result=await runInterview({...input,facts:first.facts,requestId:'b',confirmedPlaces},async()=>envelope({
       ...decision,task:null,changedStops:confirmedPlaces?[1]:[2,2,3,0],reply:search([stop,{city:town,lookup:null}]),
     }),undefined,async()=>unique,undefined,undefined,
-      confirmedPlaces?answer('found',pin,1,2):answer('missing',normal,2,2))
+      confirmedPlaces?answer('found',pin,1,2):answer('clarify',normal,2,2))
     assert.deepEqual(result.facts.locationChange,{turnId:'b',stops:[confirmedPlaces?1:2]})
     assert.deepEqual(result.facts.mapRequest?.queries,[street+', Novi Sad',null])
     assert.deepEqual(result.facts.mapRequest?.suggestions,[unique,null])
@@ -451,7 +451,7 @@ test('a manual replacement in the same city discards the whole stale lookup when
   // With consent but no newly supplied address the old phrase still cannot trigger a lookup.
   const stale=await runInterview({...input,facts:first.facts,text:'Označiću drugo mesto u istom gradu.',requestId:'move'},
     async()=>envelope({...decision,task:null,changedStops:[1]}),undefined,async()=>{calls++;return unique},
-    undefined,undefined,answer('missing',normal))
+    undefined,undefined,answer('clarify',normal))
   assert.equal(stale.facts.mapRequest,undefined)
   assert.equal(calls,0)
   assert.deepEqual(first.facts.mapRequest?.suggestions?.[0],unique)
@@ -554,7 +554,7 @@ test('two stops in one city keep the original proof envelope only for an unchang
   assert.deepEqual(second.facts.mapRequest,original)
   assert.equal((await change(both.facts,[1,2])).facts.mapRequest,undefined)
   const one=await runInterview({...input,text},async()=>envelope({...decision,reply:search([{city:town,lookup:null},destination])}),
-    undefined,async()=> 'several',undefined,undefined,answer('missing',normal,1,2))
+    undefined,async()=> 'several',undefined,undefined,answer('clarify',normal,1,2))
   assert.deepEqual(one.facts.mapRequest?.queries,[null,'Bulevar Tih 12, Novi Sad'])
   assert.equal((await change(one.facts,[2])).facts.mapRequest,undefined)
   assert.equal(searches,0)

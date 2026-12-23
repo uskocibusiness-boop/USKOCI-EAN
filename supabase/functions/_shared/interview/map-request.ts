@@ -267,13 +267,15 @@ export function editableProposals(input:InterviewInput) {
 function priorStop(input:InterviewInput,facts:InterviewFacts,i:number) {
   const old=input.facts?.mapRequest, city=input.facts?.locations?.[i]
   const query=old?.queries[i], hit=old?.suggestions?.[i], change=facts.locationChange
+  const next=facts.locations?.[i]
   if (input.role!=='NEED' || !input.locationAllowed || input.confirmedPlaces || !input.requestId ||
-      !change?.stops.length || change.turnId!==input.requestId ||
+      (change && (!change.stops.length || change.turnId!==input.requestId)) ||
       !old?.turnId || old.turnId===input.requestId || typeof old.expiresAt!=='number' ||
       !Number.isSafeInteger(old.expiresAt) || !(old.expiresAt>Date.parse(input.now)) ||
-      !city || city!==facts.locations?.[i] || old.queries.length!==facts.locations.length ||
+      !city || !next || (city!==next && (input.market!=='RS' || cyrillic(normalize(city))!==cyrillic(normalize(next)))) ||
+      old.queries.length!==facts.locations?.length ||
       old.queries.length!==input.facts?.locations?.length || !query?.endsWith(', '+city) || !hit || hit==='unavailable') return
-  return {name:query.slice(0,-city.length-2),hit,changed:change.stops.includes(i+1)}
+  return {name:query.slice(0,-city.length-2),hit,changed:change?.stops.includes(i+1)}
 }
 
 // Echoing a neighbour while editing another stop must not discard its
@@ -281,19 +283,27 @@ function priorStop(input:InterviewInput,facts:InterviewFacts,i:number) {
 export function repeatedStop(input:InterviewInput,facts:InterviewFacts,i:number,lookup:unknown) {
   if (!isPlain(lookup) || lookup.extend || typeof lookup.phrase!=='string') return
   const prior=priorStop(input,facts,i)
-  if (prior && !prior.changed && normalize(lookup.phrase)===normalize(prior.name)) return prior.hit
+  if (prior?.changed===false && normalize(lookup.phrase)===normalize(prior.name)) return prior.hit
 }
 
-function correctedNumber(input:InterviewInput,facts:InterviewFacts,i:number,source:string,phrase:string) {
+function correctedNumber(input:InterviewInput,facts:InterviewFacts,i:number,source:string,phrase:string,extend:boolean) {
   if (input.market!=='RS' || (input.focus?.placeIndex!==undefined && input.focus.placeIndex!==i)) return
   const prior=priorStop(input,facts,i)
-  if (!prior?.changed) return
+  if (!prior || prior.changed===false) return
+  if (isPlain(prior.hit) && (!clean(prior.hit.resolutionId,100) || !clean(prior.hit.placeId,100))) return
+  // SEARCH already selects the only stop in a verified one-point proposal.
+  // Never infer this permission for an unresolved or multi-stop itinerary.
+  const single=facts.locations?.length===1 && !facts.partialRoute && !input.facts?.partialRoute &&
+    input.facts?.mapRequest?.suggestions?.length===1 && isPlain(prior.hit)
+  const marked=prior.changed && (extend || !houseNumber.test(phrase))
+  if (!single && !marked) return
   const street=numberedStreet(prior.name)
   if (!street) return
   const repeated=numberedStreet(phrase)
   if (repeated && cyrillic(normalize(repeated))!==cyrillic(normalize(street))) return
   const number=repeated ? phrase.slice(repeated.length+1) : phrase
-  if (!houseNumber.test(number) || !checkedSpan(source,number,false)) return
+  if (!houseNumber.test(number) || !checkedSpan(source,number,false) ||
+      normalize(prior.name)===normalize(street+' '+number)) return
   return street+' '+number
 }
 
@@ -346,8 +356,8 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       }
       continue
     }
-    const correction=!resume && (hint.extend===true || (!span && numberedStreet(phrase)))
-      ? correctedNumber(input,facts,i,current,phrase) : undefined
+    const correction=!resume && (hint.extend===true || houseNumber.test(phrase) || (!span && numberedStreet(phrase)))
+      ? correctedNumber(input,facts,i,current,phrase,hint.extend===true) : undefined
     if (!correction && !span && !(townOnly && input.market==='RS' && townVariant(current,phrase))) continue
     let street = correction ?? phrase
     if (!correction && !resume && hint.extend===true) {
@@ -373,7 +383,7 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       else if (!(priorStreet && numberedStreet(phrase)) && !literalSpan(full,oldName) && !nameSpan(full,oldName,'compare'))
         street=original+' '+phrase
     }
-    if (street.length < 3 || !/\p{L}/u.test(street)) continue
+    if (street.length < 3 || houseNumber.test(street) || !/\p{L}/u.test(street)) continue
     // A registered inflection of the same town is not an address. Do not
     // search for the town twice and turn its centre into a proposed pin.
     if (sameLocality(city,street,input.market==='RS')) continue

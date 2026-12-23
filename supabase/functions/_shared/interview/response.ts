@@ -212,17 +212,17 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     const edit = patch.bio
     check(isPlain(edit),'bio')
     if (edit.action === 'WRITE' || edit.action === 'ACCEPT') {
-      fields(edit,['action','text'])
+      fields(edit,['action','text'],'bio')
       check(!clear.includes('bio'),'bio')
       facts.bio = publicField(edit.text,1500,'bio')
     } else {
       check(edit.action === 'KEEP' || edit.action === 'SUGGEST','bio')
-      fields(edit,['action'])
+      fields(edit,['action'],'bio')
     }
   }
   mergeWorkerExclusions(index,facts,patch.excludedRefs,clear.includes('exclusions'))
   if ('places' in patch) {
-    check(Array.isArray(patch.places))
+    check(Array.isArray(patch.places),'places')
     // Omitted and empty optional fields are common in partial model replies.
     // Only an explicit clear or a completed switch to remote removes an area.
     if (patch.places.length) labels = patch.places.map(cleanPlace)
@@ -287,7 +287,9 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   const work = input.role === 'WORKER'
   complete('service',facts.services.length && (work || facts.services.length === 1))
   try { validateServicePlans(index,facts.services) } catch (error) {
-    if (error instanceof Error && error.message==='HANDOFF_REQUIRED') throw new IncompleteDraft('handoff')
+    if (error instanceof Error && error.message==='INVALID_SERVICE_MODES') throw new IncompleteDraft('modes')
+    if (error instanceof Error && (error.message==='HANDOFF_REQUIRED' || error.message==='INVALID_HANDOFF'))
+      throw new IncompleteDraft('handoff')
     throw new IncompleteDraft('service')
   }
   const selected = new Set<string>()
@@ -438,7 +440,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   check(Array.isArray(clear) && clear.every(s=>typeof s === 'string'))
   if ('services' in patch || 'removeIndices' in patch) {
     const services = 'services' in patch ? patch.services : []
-    check(Array.isArray(services) && services.length <= (need ? 1 : 100))
+    check(Array.isArray(services) && services.length <= (need ? 1 : 100),'service')
     if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices,status==='ASK' && missing.includes('places'))
     else if (services.length) {
       let raw=services[0]
@@ -494,19 +496,25 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       if (!initial[key] && input.focus?.field!==key && !clear.includes(key) && fieldReference(changes[key]))
         delete changes[key]
     }
+    // The topic of a question is not an instruction to discard supplied
+    // edits. A first unresolved duration or whole quote could still be a
+    // guessed default. A partial quote or a revision keeps the known part.
     if (missing.includes('time') || missing.includes('schedule')) {
       const time=changes.time
-      const start = !prior && isPlain(time) && time.kind==='FIXED_WINDOW'
-      const repair = broken && isPlain(time) && (time.from || time.until)
-      if (!start && !repair) delete changes.time
+      if (isPlain(time) && time.kind==='FLEXIBLE' && !time.from && !time.until) delete changes.time
     }
-    if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
+    if ((missing.includes('durationMinutes') || missing.includes('duration')) &&
+        (!initial.durationMinutes || (isPlain(changes.duration) && changes.duration.minutes===0))) delete changes.duration
     if (missing.includes('payment') || missing.includes('price')) {
-      // A partial quote can carry one known part while Gemini asks for the
-      // other. A complete default or OFFERS conflicts with an open question.
       const offer=changes.payment
-      if (!isPlain(offer) || offer.mode!=='MY_PRICE' || ('minor' in offer)===('basis' in offer))
-        delete changes.payment
+      if (isPlain(offer)) {
+        const amount='minor' in offer, unit='basis' in offer
+        // The initial, complete guess is still unconfirmed. Once there is a
+        // price, keep a concrete edit even when another detail is pending.
+        const guess=!initial.priceMode && amount && unit
+        if (offer.mode==='OFFERS' || (offer.mode==='MY_PRICE' && (guess || (!amount && !unit))))
+          delete changes.payment
+      }
     }
     needFields(input,facts,changes,clear)
     if (status==='ASK' && ('time' in changes || 'duration' in changes)) checkTime(facts,input.now)

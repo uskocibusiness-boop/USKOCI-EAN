@@ -156,7 +156,7 @@ test('a rejected or city-only query cannot fall back to confirming an earlier hi
       const next=await runInterview({...input,text:'U Novom Sadu je, to nije to.',requestId:'b',facts},async req=>{
         const body={...decision,reply:lookup(stop(phrase))}
         return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
-      },undefined,p.search,undefined,undefined,answer('missing',clarify))
+      },undefined,p.search,undefined,undefined,answer('clarify',clarify))
       assert.equal(next.status,'ASK')
       assert.equal(next.reply,clarify)
       assert.deepEqual(next.facts.locations,[city])

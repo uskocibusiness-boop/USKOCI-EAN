@@ -33,12 +33,13 @@ test('a withheld lookup never reappears through an old or planned question, but 
     const ctx=contextOf(withheld)
     assert.equal(ctx.plannedQuestion,undefined)
     assert.equal(ctx.lastQuestionAfterMap,undefined)
-    assert.equal(ctx.afterMapTopic,'time')
+    assert.equal(ctx.afterMapTopic,confirmedPlaces?'time':undefined)
     assert.doesNotMatch(JSON.stringify(withheld.contents),/SPENS/i)
     const old={...facts,afterMap:{...afterMap,topic:'SPENS'}}
     assert.doesNotMatch(JSON.stringify(modelRequest({...input,facts:old,canRepeatMapQuestion:false}).request.contents),/SPENS/i)
     const allowed=contextOf(modelRequest({...input,canRepeatMapQuestion:true}).request)
-    assert.equal(confirmedPlaces ? allowed.lastQuestionAfterMap : allowed.plannedQuestion,afterMap.reply)
+    assert.equal(allowed.lastQuestionAfterMap,confirmedPlaces ? afterMap.reply : undefined)
+    assert.equal(allowed.plannedQuestion,undefined)
     assert.deepEqual(facts.afterMap,afterMap)
   }
 })

@@ -195,12 +195,14 @@ export function mapOutcome(input:InterviewInput,facts:InterviewFacts,map:unknown
     const stop=i+1
     const again=repeatedStop(input,facts,i,stops[i]?.lookup)
     const point=proposed?.[i] ?? again
-    if (rejected.includes(stop) || typeof point==='string')
-      return {result:typeof point==='string'?point:'missing',stop,count,townKnown:true}
+    // Distinguish an incomplete request from a real provider miss. Never
+    // report that a search failed if the new label did not authorize one.
+    if (rejected.includes(stop) && !again) return {result:'clarify',stop,count,townKnown:true}
+    if (typeof point==='string') return {result:point,stop,count,townKnown:true}
     if (isPlain(point)) continue
     const kept=input.confirmedPlaces===count && input.facts?.locations?.[i]===cities[i] &&
       !facts.locationChange?.stops.includes(stop) && !facts.mapRequest?.queries[i]
-    if (!kept) return {result:current?'manual':'missing',stop,count,townKnown:true}
+    if (!kept) return {result:current?'manual':'clarify',stop,count,townKnown:true}
   }
   return {result:'found',stop:1,count,townKnown:true}
 }

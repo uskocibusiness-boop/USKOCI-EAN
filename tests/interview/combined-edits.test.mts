@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {runInterview} from '../../supabase/functions/_shared/interview/index.ts'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {assertSchema} from './schema.mts'
+import {base,contextOf,envelope,ref,respond,task} from './dialogue.mts'
+
+const day='2026-12-24T'
+const initial=()=>respond({...task,duration:{minutes:20},time:{kind:'FLEXIBLE',from:day+'09:00',until:day+'13:00'}})
+const quote={mode:'MY_PRICE',currency:'RSD',minor:150000,basis:'TOTAL'}
+const period={kind:'FLEXIBLE',from:day+'10:00',until:day+'13:00'}
+const edit={services:[],payment:quote,time:period,duration:{minutes:30}}
+const asker={intent:'REQUEST',status:'ASK',reply:'Možemo li da proverimo još jedan uslov?',task:edit}
+
+test('a clarification topic does not silently undo simultaneous edits to time, cost or duration',async()=>{
+  for (const key of ['time','payment','duration']) {
+    const {facts}=await initial()
+    const input={...base,facts,text:'Od deset umesto od devet, kraj isti. Pola sata posla, 1.500 dinara ukupno.'}
+    const updated=await runInterview(input,async request=>{
+      const proposal={...asker,missing:[key]}
+      assertSchema(request.generationConfig.responseJsonSchema,proposal)
+      return envelope(proposal)
+    })
+    assert.equal(updated.facts.price?.minor,150000)
+    assert.equal(updated.facts.durationMinutes,30)
+    assert.deepEqual(contextOf(modelRequest({...input,facts:updated.facts}).request).known.time,period)
+    assert.equal(updated.status,'ASK')
+    assert.deepEqual(updated.missing,[key])
+  }
+})
+
+test('a changed interval accounts for both bounds, an unrelated change need not send time',async()=>{
+  const {facts}=await initial()
+  const input={...base,facts}
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  const one=(time:unknown)=>({...asker,task:{time}})
+  const start={kind:'FIXED_WINDOW',from:period.from}
+  assert.throws(()=>assertSchema(schema,one(start)))
+  assertSchema(schema,one({...start,until:null}))
+  assertSchema(schema,{...asker,task:{payment:quote}})
+  const withoutEnd=await runInterview(input,async()=>envelope(one({...start,until:null})))
+  assert.equal(withoutEnd.facts.schedule?.endsAt,undefined)
+  assert.equal(withoutEnd.facts.schedule?.startsAt,'2026-12-24T09:00:00.000Z')
+  const next=await runInterview(input,async()=>envelope({...asker,task:{payment:quote}}))
+  assert.deepEqual(next.facts.schedule,facts.schedule)
+})
+
+test('changing a location and price together is one actionable search, never a ready prose-only move',async()=>{
+  const {facts}=await initial()
+  const input={...base,text:'Sada je kod SPENS-a. Neka mi se jave sa ponudama.',facts,
+    requestId:'move',locationAllowed:true,confirmedPlaces:1}
+  const wire={intent:'REQUEST',status:'READY',task:{payment:{mode:'OFFERS'}}}
+  const bad={...wire,reply:'Nova lokacija je spremna.',changedStops:[1]}
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  assert.throws(()=>assertSchema(schema,bad))
+  await assert.rejects(runInterview(input,async()=>envelope(bad)),{section:'mapStops'})
+  let searches=0
+  const output=await runInterview(input,async()=>{
+    const next={...wire,reply:{action:'SEARCH',stops:[{city:'Novi Sad',lookup:{phrase:'SPENS'}}],
+      next:'READY',changedStops:[1]}}
+    assertSchema(schema,next)
+    return envelope(next)
+  },undefined,async query=>{
+    searches++
+    assert.equal(query,'SPENS, Novi Sad')
+    return {resolutionId:'proof',placeId:'place',city:'Novi Sad',area:null,latitude:45,longitude:20}
+  },undefined,undefined,async event=>{
+    assert.equal(event.result,'found')
+    return 'Da li je to mesto?'
+  })
+  assert.equal(searches,1)
+  assert.equal(output.facts.priceMode,'OFFERS')
+  assert.equal(output.facts.price,undefined)
+  assert.deepEqual(output.facts.locationChange?.stops,[1])
+  assert.equal(output.facts.mapRequest?.turnId,'move')
+})
+
+test('narrowing an existing service and accepting a bio report a conflicting index precisely',async()=>{
+  const work={...base,role:'WORKER' as const,businessEnabled:true}
+  const offer={ref:ref('Časovi plesa'),modes:['ON_SITE'],capacity:'BUSINESS'}
+  const prior=await respond({services:[offer],places:['Subotica']},work)
+  const selection={...offer,replaceIndex:0,path:[{label:'Časovi salse'}]}
+  const bio={action:'ACCEPT',text:'Držim časove salse za početnike.'}
+  const turn={...work,facts:prior.facts,text:'Odgovara opis. Samo salsu želim.'}
+  const wire=(profile:object)=>({intent:'OFFER',status:'READY',profile,reply:'Možete pregledati predlog.'})
+  const contradictory=wire({services:[selection],removeIndices:[0],bio})
+  const result=await runInterview(turn,async()=>envelope(contradictory),undefined,undefined,
+    feedback=>async request=>{
+      assert.equal(feedback.section,'offerIndex')
+      assert.deepEqual(contextOf(request).correction,{section:'offerIndex',issue:'INVALID_MODEL_RESPONSE'})
+      const fixed=wire({services:[selection],bio})
+      assertSchema(request.generationConfig.responseJsonSchema,fixed)
+      return envelope(fixed)
+    })
+  assert.equal(result.facts.services.length,1)
+  assert.equal(result.facts.services[0]?.label,'Časovi salse')
+  assert.equal(result.facts.services[0]?.capacity,'BUSINESS')
+  assert.deepEqual(result.facts.areas,['Subotica'])
+  assert.equal(result.facts.bio,bio.text)
+  const accepted=await runInterview(turn,async request=>{
+    const answer=wire({bio})
+    assertSchema(request.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  assert.deepEqual(accepted.facts.services,prior.facts.services)
+  assert.equal(accepted.facts.bio,bio.text)
+})

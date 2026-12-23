@@ -74,7 +74,7 @@ function distinctOffers(rows: ServicePlan[]): ServicePlan[] {
         handoff?.localExchange?.countryCode,handoff?.localExchange?.city,mode==='ON_SITE'?row.territoryIds:undefined])
       const prior = declared.get(offer)
       if (prior !== undefined) {
-        check(prior === declaration)
+        check(prior === declaration,'offerConflict')
         return false
       }
       declared.set(offer,declaration)
@@ -102,18 +102,18 @@ function refines(index: Index, trade: ServicePlan, related: ServicePlan) {
  * changes selected by Gemini. An omitted row is never a deletion. */
 export function mergeWorkerServices(index: Index, input: InterviewInput, raw: unknown[], removed: unknown,
   clarifying=false): ServicePlan[] {
-  check(input.role==='WORKER' && Array.isArray(raw) && raw.length<=maximum)
+  check(input.role==='WORKER' && Array.isArray(raw) && raw.length<=maximum,'service')
   const original = input.facts?.services ?? []
   const rows = original.map(row=>storedService(index,row))
   const edits = new Set<number>()
   const take = (i:unknown) => {
-    check(typeof i==='number' && Number.isInteger(i) && i>=0 && i<original.length && !edits.has(i))
+    check(typeof i==='number' && Number.isInteger(i) && i>=0 && i<original.length && !edits.has(i),'offerIndex')
     edits.add(i)
     return i
   }
   const deleted = new Set<number>()
   if (removed!==undefined) {
-    check(Array.isArray(removed) && removed.length<=original.length)
+    check(Array.isArray(removed) && removed.length<=original.length,'offerIndex')
     for (const i of removed) deleted.add(take(i))
   }
   const additions: ServicePlan[] = []
@@ -122,7 +122,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
   const sites = new Map<string,ServicePlan>()
   const updates=new Map<number,{values:Record<string,unknown>;places:unknown}>()
   for (const item of raw) {
-    check(isPlain(item))
+    check(isPlain(item),'service')
     const {replaceIndex,places,...values} = item
     if (!('replaceIndex' in item)) {
       const addition=serviceFromModel(index,input,values)
@@ -214,14 +214,14 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
   }
   for (const addition of additions) append(merged,addition)
   const result = distinctOffers(merged)
-  check(result.length<=maximum)
+  check(result.length<=maximum,'service')
   return result
 }
 
 function exclusionLabels(index: Index, ids: Set<string>) {
   return [...ids].map(id=>{
     const node = index.byId.get(id)
-    check(node?.kind==='SERVICE')
+    check(node?.kind==='SERVICE','exclusions')
     return {id,label:node.label}
   })
 }
@@ -232,10 +232,10 @@ function exclusionLabels(index: Index, ids: Set<string>) {
 export function mergeWorkerExclusions(index: Index, facts: InterviewFacts, refs: unknown, reset: boolean): void {
   const ids = new Set(reset ? [] : facts.excludedServiceIds)
   if (refs !== undefined) {
-    check(Array.isArray(refs))
+    check(Array.isArray(refs),'exclusions')
     for (const ref of refs) {
       const node = checkedReference(index,ref)
-      check(node.kind==='SERVICE')
+      check(node.kind==='SERVICE','exclusions')
       ids.add(node.id)
     }
   }
@@ -259,7 +259,7 @@ export function checkWorkerExclusions(index: Index, facts: InterviewFacts) {
   }
   for (const service of facts.services) {
     const node = index.byId.get(service.id ?? service.parentId ?? '')
-    check(node && !lineage(index,node).some(n=>excluded.has(n.id)))
+    check(node && !lineage(index,node).some(n=>excluded.has(n.id)),'exclusions')
   }
   facts.excludedServices = exclusionLabels(index,excluded)
 }

@@ -43,13 +43,23 @@ export function truncationStats(raw:unknown) {
 function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Record<string,unknown> {
   const action=decision.reply
   if ('map' in decision || 'afterMap' in decision || 'lookup' in decision) throw new InvalidModelResponse('mapAction')
-  if (!isPlain(action)) return decision
+  if (!isPlain(action)) {
+    if (input.role==='NEED' && decision.intent==='REQUEST' && decision.status==='READY' &&
+        Array.isArray(decision.changedStops) && decision.changedStops.length) throw new InvalidModelResponse('mapStops')
+    return decision
+  }
   const manual=action.action==='PICK'||action.action==='DETAIL'
   const resume=action.action==='RESUME'
   check(input.role==='NEED' && decision.intent==='REQUEST' && (decision.status==='ASK'||decision.status==='READY') &&
     (manual || ((resume || action.action==='SEARCH') && input.locationAllowed && !!input.requestId)),'mapAction')
-  fields(action,['action','next',resume?'city':'stops',...(manual?['question']:[])])
-  const {next,question,...map}=action
+  fields(action,['action','next',...(resume?['city']:['stops','changedStops']),...(manual?['question']:[])])
+  const {next,question,changedStops,...map}=action
+  if (changedStops!==undefined) {
+    const stops=action.stops
+    check(!('changedStops' in decision) && Array.isArray(changedStops) && Array.isArray(stops) &&
+      changedStops.every(i=>Number.isInteger(i) && i>=1 && i<=stops.length),'mapStops')
+    decision={...decision,changedStops}
+  }
   check(next==='READY'||afterMapTopics.some(t=>t===next),'mapAction')
   if(manual) check(clean(question,600),'mapAction')
   else if(!resume) check(Array.isArray(action.stops) && action.stops.length>0,'mapStops')
@@ -69,7 +79,7 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   check(!keys.some(k=>k in envelope),'shape')
   if (delta===null) return envelope
   fields(delta,keys)
-  if (!need) check(Array.isArray(delta.services),'shape')
+  if (!need && ('services' in delta || !input.facts?.services.length)) check(Array.isArray(delta.services),'service')
   return {...envelope,...delta}
 }
 
