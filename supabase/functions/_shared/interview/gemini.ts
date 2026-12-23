@@ -35,7 +35,7 @@ const instructions: Record<Role,string> = {
     'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
     'Šta bi stručnjak morao znati za procenu? Pitajte za konkretan obim, stanje ili cilj (ASK details, i uz afterMap).',
     'Pratite dopune. Preskočite poznato, sporedno i ono što osoba ne zna. Ne ponavljajte pitanje. Prihvatite i usputni odgovor.',
-    'Opis u prvom licu iz ugla osobe koja traži uslugu. Bez promene posla ili uslova izostavite ga.',
+    'Naslov i opis sastavite iz razgovora čim je posao jasan. Opis u prvom licu osobe koja traži uslugu. Izostavite samo već upisan, nepromenjen tekst.',
     'Pri izmeni sastavite ceo važeći opis iz razgovora. Počnite poslom. Sačuvajte mere, trajanje, izuzetke, ko dolazi, šta donosi i preuzima, čak i iz iste poruke sa adresom.',
     'Za pretragu i čuvanje mesta, orijentira i rute koristite map. Cena i ponude samo payment. Termin samo time. Naslov i opis bez tih podataka, skraćenica mesta i broja izvršilaca. Kod ponavljanja navedite obim pojedinačnog dolaska, bez iznosa.',
     'Pitanje, savet ili neizvesnost ne menjaju budžet. OFFERS samo kad zatraže ponude drugih, FLEXIBLE samo uz izraženu fleksibilnost. Ne pitajte za način plaćanja.',
@@ -111,11 +111,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     description:'Bez ref za izmenu predaje. true ukida ličnu predaju. ship=false ukida slanje. Ostalo ostaje.'}})}
   // Only remote work can involve handing the item to a workshop.
   // A visit uses map.stops; undecided users keep an empty modes list.
-  // Only existing rows have an index. On the first turn there is nothing to replace or remove.
+  // The service list itself is optional. A mode alone can only refer to
+  // a saved selection. Otherwise every proposed service needs an identity.
   const rowIndex=offerCount ? {...num,maximum:offerCount-1} : undefined
+  const selection=offerCount ? ['path','modes'] : ['ref','path','modes']
   const service=need ? {anyOf:[
-    object({...branch,modes:{...list(choice('ON_SITE')),maxItems:1}},['path','modes']),
-    object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...editTransfer},['path','modes']),
+    object({...branch,modes:{...list(choice('ON_SITE')),maxItems:1}},selection),
+    object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...editTransfer},selection),
   ]} : object({
     ...branch,
     modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'Svaki način najviše jednom, oba samo na zahtev. Za nejasan način [] i pitajte. Uz samo ON_SITE izostavite ship i exchangeCity.'},
@@ -179,7 +181,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
           },['phrase',...Object.keys(outcomes)])]}}),
         },locationAllowed?['city','lookup']:['city']))},
       },['action','stops','afterMap'])],description:pending?'Dopuna grada je RESUME.':'Samo za promenu mesta. Uz REQUEST bez mape null.'},
-      title:{type:['string','null'],description:continuing ? 'Samo za promenu posla ceo novi naslov.' : 'Jasna radnja i predmet bez mesta.'},
+      title:{type:['string','null'],description:'Kad nema naslova ili se posao menja, sažmite radnju i predmet bez mesta. Dok nije jasno, izostavite.'},
       description:{type:['string','null'],description:continuing
         ? 'Ceo izmenjeni opis s preuzimanjem i opremom, bez mesta, budžeta i termina.'
         : 'Šta Vam treba, obim i uslovi u prvom licu. Nikad ruta, mesto, adresa, cena i termin.'},

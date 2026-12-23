@@ -1,0 +1,107 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
+import { runInterview, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
+import { base, contextOf, envelope, ref } from './dialogue.mts'
+import { assertSchema } from './schema.mts'
+
+const text='Trebaju mi časovi plesa na daljinu za nas dvoje. Jedan instruktor, 3.000 dinara ukupno.'
+const description='Želimo da nas dvoje zajedno učimo ples putem video-poziva.'
+const title='Čas plesa za dvoje'
+const proposal={
+  intent:'REQUEST',status:'ASK',map:null,reply:'Kada vam odgovara čas?',
+  services:[{ref:ref('Časovi plesa'),path:[],modes:['REMOTE']}],
+  payment:{mode:'MY_PRICE',minor:300000,currency:'RSD',basis:'TOTAL'},people:1,
+  description,missing:['time'],
+}
+
+test('a reference is not draft content, nor a reason to repeat an open question or lose the price',async()=>{
+  for (const previewQuestion of [false,true]) for(const field of ['title','description'] as const) {
+    const input={...base,text,previewQuestion}
+    const other=field==='title'?'description':'title'
+    const first={...proposal,title,[field]:':draft.unknown'}
+    let calls=0
+    const turn=await runInterview(input, async req=>{
+      assertSchema(req.generationConfig.responseJsonSchema,first)
+      calls++
+      return envelope(first)
+    }, undefined,undefined,()=>assert.fail('a new, optional generated field can wait'))
+    assert.equal(turn.facts[field],undefined)
+    assert.equal(turn.facts[other],other==='description'?description:title)
+    assert.equal(turn.facts.price?.minor,300000)
+    assert.equal(turn.facts.services.length,1)
+    assert.equal(turn.status,'ASK')
+    assert.equal(turn.reply,first.reply)
+    assert.deepEqual(turn.missing,['time'])
+    const follow={...input,text:'Vreme nam je fleksibilno.',facts:turn.facts,
+      history:[{role:'user' as const,text},{role:'assistant' as const,text:first.reply}]}
+    const saved=await runInterview(follow,async req=>{
+      calls++
+      const ctx=contextOf(req)
+      assert.equal(ctx.known[field],undefined)
+      assert.equal(ctx.known[other],turn.facts[other])
+      assert.equal(ctx.known.payment.minor,300000)
+      assert.deepEqual(ctx.history,follow.history)
+      assert.ok(!JSON.stringify(req).includes(':draft.unknown'))
+      const next={intent:'REQUEST',status:'READY',map:null,reply:'Pogledajte pripremljen zadatak.',
+        time:{kind:'FLEXIBLE'},[field]:field==='title'?title:description}
+      assertSchema(req.generationConfig.responseJsonSchema,next)
+      return envelope(next)
+    })
+    assert.equal(saved.status,'READY')
+    assert.equal(saved.facts.description,description)
+    assert.equal(saved.facts.title,title)
+    assert.equal(saved.facts.people,1)
+    assert.equal(saved.facts.price?.minor,300000)
+    assert.equal(calls,2)
+  }
+})
+
+test('a saved description by itself cannot suppress the request for a missing title',()=>{
+  function instructions(facts:InterviewInput['facts']){
+    const schema=modelRequest({...base,facts}).request.generationConfig.responseJsonSchema
+    return (schema.properties as Record<string,{description:string}>).title!.description
+  }
+  assert.equal(instructions({services:[],description}),instructions({services:[]}))
+  assert.match(instructions({services:[],description}),/radnj/i)
+})
+
+test('an explicit revision, private content, or preview cannot silently discard a proposed value',async()=>{
+  for (const field of ['title','description'] as const) {
+    for(const [value,context,change,reason] of [
+      [':draft.x',{focus:{field}}, {},field],
+      [':draft.x',{facts:{services:[],[field]:'Prethodna verzija'}},{},field],
+      [':draft.x',{}, {clear:[field]},field],
+      [':draft.x',{}, {status:'READY',time:{kind:'FLEXIBLE'},missing:[]},field],
+      ['Pozovite 064 111 2222',{}, {},field==='title'?'privateTitle':'privateDescription'],
+      ['C'.repeat(4001),{}, {},field],
+    ] as const){
+      const bad={...proposal,title,...change,[field]:value}
+      await assert.rejects(runInterview({...base,text,...context} as InterviewInput,async req=>{
+        assertSchema(req.generationConfig.responseJsonSchema,bad)
+        return envelope(bad)
+      }),{message:'INVALID_MODEL_RESPONSE',section:reason})
+    }
+  }
+})
+
+test('only a saved service can take a mode-only patch, and uncertainty can omit the service',async()=>{
+  const question={intent:'REQUEST',status:'ASK',map:null,reply:'Koju vrstu časa tražite?'}
+  const modeOnly={...question,services:[{modes:['REMOTE'],path:[]}]}
+  const initial=modelRequest(base).request.generationConfig.responseJsonSchema
+  assertSchema(initial,question)
+  assertSchema(initial,{...question,services:[]})
+  assert.throws(()=>assertSchema(initial,modeOnly),/missing ref/)
+  const before=await runInterview({...base,text},async req=>{
+    const unknownMode={...question,services:[{ref:ref('Časovi plesa'),modes:[],path:[]}],missing:['modes']}
+    assertSchema(req.generationConfig.responseJsonSchema,unknownMode)
+    return envelope(unknownMode)
+  })
+  const after=await runInterview({...base,text:'Na daljinu',facts:before.facts},async req=>{
+    const next={...modeOnly,reply:'Koliko časova želite?'}
+    assertSchema(req.generationConfig.responseJsonSchema,next)
+    return envelope(next)
+  })
+  assert.equal(after.facts.services[0]?.id,before.facts.services[0]?.id)
+  assert.deepEqual(after.facts.services[0]?.modes,['REMOTE'])
+})

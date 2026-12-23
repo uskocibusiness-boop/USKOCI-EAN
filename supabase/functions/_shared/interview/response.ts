@@ -50,11 +50,13 @@ function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration'
   return n
 }
 
+const fieldReference = (value: unknown) => typeof value === 'string' && /^:[\w.-]+$/u.test(value.trim())
+
 function publicField(value: unknown, max: number, name:'title'|'description'|'bio') {
   check(typeof value === 'string' && clean(value.replace(/\r?\n/g,' '),max)
     // A field reference is not public copy. Let the model supply a real
     // replacement or omit the change, without guessing the intended value.
-    && value.trim().length >= 2 && !/^:[\w.-]+$/u.test(value.trim()),name)
+    && value.trim().length >= 2 && !fieldReference(value),name)
   const reason = privacyReason(value)
   if (reason) throw new InvalidModelResponse(
     name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio',reason,
@@ -440,6 +442,12 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // A missing time is not consent to a default. An explicit clock can
     // still supply a known start or repair an invalid earlier suggestion.
     const changes = {...patch}
+    // An empty slot for copy Gemini is still composing carries no value.
+    // Never defer a revision, user-directed edit, removal or publication.
+    if (status==='ASK') for (const key of ['title','description'] as const) {
+      if (!initial[key] && input.focus?.field!==key && !clear.includes(key) && fieldReference(changes[key]))
+        delete changes[key]
+    }
     if (missing.includes('time') || missing.includes('schedule')) {
       const time=changes.time
       const start = !prior && isPlain(time) && time.kind==='FIXED_WINDOW'

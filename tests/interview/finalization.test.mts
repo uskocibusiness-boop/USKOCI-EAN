@@ -27,9 +27,9 @@ const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {live?:boolean;supplement?:string;correct?:boolean|'mapQuestion';phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {live?:boolean;supplement?:string;newTitle?:boolean;correct?:boolean|'mapQuestion';phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
 
-async function run({live=false,supplement,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+async function run({live=false,supplement,newTitle=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
   let now=0,stopped=false
   const clock=new AbortController(), retry=new AbortController()
@@ -50,7 +50,7 @@ async function run({live=false,supplement,correct=false,phases=false,failures=[]
       assert.deepEqual(Object.keys(schema.properties).slice(0,4),['intent','status','map','reply'])
       steps.push('model')
       const result=envelope({intent:'REQUEST',status:'ASK',map:null,reply:decision.reply,
-        ...(correct && {title:':field_token'}),missing:['details']},fail?'SAFETY':'STOP')
+        ...((correct || newTitle) && {title:':field_token'}),missing:['details']},fail?'SAFETY':'STOP')
       return new Response('data: '+JSON.stringify(result)+'\n\n',{headers:{'Content-Type':'text/event-stream'}})
     }
     if (String(url).endsWith(':generateContent')) {
@@ -86,7 +86,8 @@ async function run({live=false,supplement,correct=false,phases=false,failures=[]
     const {step}=JSON.parse(wire)
     steps.push(step)
     switch (step) {
-      case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[]})
+      case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[],
+        ...(live && correct===true && {facts:{services:[],title:'Raniji naslov'}})})
       case 'reserve':if(phases) now=250;return Response.json({allowed:true})
       case 'correct':if(phases) now=correct==='mapQuestion'?5420:2280;return Response.json({allowed:true})
       case 'BEGIN':return map==='BEGIN'?stall(clock,init):Response.json({market:'RS',language:'sr-Latn'})
@@ -235,7 +236,18 @@ test('streamed and classic callers use the same reservation, receipt and persist
   assert.deepEqual(uncertain.body.at(-1),{type:'error',status:503,value:{error:'INTERVIEW_INTERRUPTED'}})
 })
 
-test('a repair of a structured field keeps the streamed question and commits the corrected data once',async()=>{
+test('an empty new public field waits for the next turn without a second generation',async()=>{
+  const out=await run({live:true,newTitle:true})
+  assert.deepEqual(out.steps,['begin','reserve','model','finish'])
+  assert.equal(out.commits.length,1)
+  const saved=JSON.parse(out.commits[0]!).args.result
+  assert.equal(saved.facts.title,undefined)
+  assert.equal(saved.reply,decision.reply)
+  assert.deepEqual(out.body,[{type:'preview',text:saved.reply},{type:'result',value:receipt}])
+  assert.doesNotMatch(out.commits[0]!,/:field_token/)
+})
+
+test('a revision of a saved field keeps the streamed question and commits the corrected data once',async()=>{
   const out=await run({live:true,correct:true})
   assert.deepEqual(out.steps,['begin','reserve','model','correct','model','finish'])
   assert.equal(out.commits.length,1)
