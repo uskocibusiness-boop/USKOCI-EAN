@@ -135,8 +135,8 @@ export function serviceMatches(
 
 type Branch = Pick<CatalogNode,'kind'|'modes'|'exchange'|'discovered'>
 
-// Expanding an existing service is different from placing a new service
-// beneath it. Only the former may acquire a mode from its own parent.
+// A discovered node can use a mode already allowed by its immediate
+// parent. The same rule applies when it anchors a new, narrower skill.
 function mayExpand(node: Branch, parent: Branch | undefined, modes: Mode[], carrying: boolean) {
   return (node.exchange && carrying && node.modes.includes('ON_SITE'))
     || (node.discovered && parent && (parent.kind === 'ROOT' || modes.every(m=>parent.modes.includes(m))))
@@ -225,8 +225,11 @@ export function validateServicePlans(index: Index, plans: readonly ServicePlan[]
           continue
         }
         if (!validLabel(step.label)) throw Error('INVALID_SERVICE_BRANCH')
-        if (node.kind === 'SERVICE' && !modes.every(m=>node.modes.includes(m))
-          && !(node.exchange && carrying)) throw Error('INVALID_BRANCH_MODES')
+        if (node.kind === 'SERVICE' && !modes.every(m=>node.modes.includes(m)) && !(node.exchange && carrying)) {
+          if (!mayExpand(node,node.parent,modes,carrying)) throw Error('INVALID_BRANCH_MODES')
+          // Only the local catalogue copy changes, never the parent's offer.
+          node.modes = ['ON_SITE','REMOTE']
+        }
         node = {parent:node,kind:'SERVICE',discovered:true,modes,exchange:!!node.exchange || carrying}
         proposed.set(name,node)
       }

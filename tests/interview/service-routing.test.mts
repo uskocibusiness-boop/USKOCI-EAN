@@ -111,7 +111,7 @@ test('WORKER cannot reach READY with two individually valid but mutually incompa
   await assert.rejects(respond({...job,services:[first,second]},worker),/INCOMPLETE_FIELDS/)
 })
 
-test('a discovered service can expand to a parent mode, but a new child needs an already permitted mode',()=>{
+test('a new specialization can use the same mode as its discovered anchor, in either order',()=>{
   const discovered = (id:string,label:string,parent:string): CatalogNode =>
     ({id,kind:'SERVICE',parentId:node(parent).id,label,modes:['REMOTE'],discovered:true})
   const lesson = discovered('lesson','Priprema za ispit iz engleskog','Časovi engleskog jezika')
@@ -122,11 +122,33 @@ test('a discovered service can expand to a parent mode, but a new child needs an
     path:path('Obuka za sastavljanje robota'),modes:site})
   assert.deepEqual(availableModes(current,lesson),['ON_SITE','REMOTE'])
   validateServicePlans(current,[expand(lesson)])
-  assert.throws(()=>validateServicePlans(current,[child]),/INVALID_BRANCH_MODES/)
-  assert.throws(()=>validateServicePlans(current,[child,expand(robotics)]),/INVALID_BRANCH_MODES/)
+  validateServicePlans(current,[child])
+  validateServicePlans(current,[child,expand(robotics)])
   validateServicePlans(current,[expand(robotics),child])
   assert.deepEqual(robotics.modes,['REMOTE'])
   assert.deepEqual(lesson.modes,['REMOTE'])
+})
+
+test('a new remote child needs a real mode grant and retains any handoff restrictions',()=>{
+  const anchor=(id:string,label:string,parent:string,exchange=false): CatalogNode =>
+    ({id,kind:'SERVICE',parentId:node(parent).id,label,exchange,modes:['ON_SITE'],discovered:true})
+  const open=anchor('open','Obuka iz digitalnog crtanja','Digitalne veštine')
+  const fixed=anchor('fixed','Farbanje spoljnih ograda','Molerski radovi')
+  const workshop=anchor('item','Obnova starih komada','Nameštaj i montaža',true)
+  const current=indexCatalog({version:2,nodes:[...seedCatalog.nodes,open,fixed,workshop]})
+  const child=(n:CatalogNode):ServicePlan=>({id:null,label:'Posebna obuka',
+    parentId:n.id,modes:['REMOTE'],path:path('Posebna obuka')})
+  for(const role of ['NEED','WORKER'] as const) {
+    const plan=serviceFromModel(current,{...base,role},{ref:catalogRef(open),path:path('Crtanje na tabletu'),modes:['REMOTE']})
+    validateServicePlans(current,[plan])
+    assert.equal(plan.parentId,open.id)
+    assert.deepEqual(plan.modes,['REMOTE'])
+  }
+  assert.deepEqual(open.modes,['ON_SITE'])
+  assert.throws(()=>validateServicePlans(current,[child(fixed)]),/INVALID_BRANCH_MODES/)
+  assert.throws(()=>validateServicePlans(current,[child(node('Molerski radovi'))]),/INVALID_BRANCH_MODES/)
+  assert.throws(()=>validateServicePlans(current,[child(workshop)]),/INVALID_BRANCH_MODES|HANDOFF_REQUIRED/)
+  validateServicePlans(current,[{...child(workshop),handoff:{required:true,shippingCountries:['RS']}}])
 })
 
 test('a proposed workshop descendant keeps the handoff restriction of its parent',()=>{
