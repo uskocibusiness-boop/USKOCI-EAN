@@ -111,7 +111,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.equal(detail.facts.priceMode,'OFFERS')
   }
   const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
-  assert.ok(schema.required.includes('time') && schema.required.includes('duration'))
+  assert.deepEqual(schema.required,['intent','status','reply'])
   assert.deepEqual(schema.properties.duration.type,['object','null'])
   const [noTime,deadline,fixed]=schema.properties.time.anyOf
   assert.equal(noTime.type,'null')
@@ -135,7 +135,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(remote.properties.modes.minItems,1)
   assert.ok(remote.properties.ship && remote.properties.exchangeCity)
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))
-  assert.ok(schema.required.includes('payment'))
+  assert.ok(!schema.required.includes('payment'))
   const [unchanged,offers,price]=schema.properties.payment.anyOf
   assert.equal(unchanged.type,'null')
   assert.deepEqual(offers.properties.mode.enum,['OFFERS'])
@@ -146,7 +146,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(price.properties.minor.minimum,1)
   assert.ok(!('quote' in price.properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
-  assert.ok(work.required.includes('places'))
+  assert.deepEqual(work.required,['intent','status','reply'])
   assert.deepEqual(work.properties.places.items,{type:'string'})
   assert.equal(work.properties.services.items.properties.modes.maxItems,2)
   assert.equal(work.properties.services.maxItems,undefined)
@@ -214,9 +214,10 @@ test('a proposed profile correction stays in the conversation until accepted', a
   const {request}=modelRequest(current)
   for(const previewQuestion of [true,false]) {
     const schema=modelRequest({...current,previewQuestion}).request.generationConfig.responseJsonSchema as any
-    assert.ok(schema.required.includes('bio'))
+    assert.ok(!schema.required.includes('bio'))
     const last=prior.services.length-1
-    assert.equal(schema.properties.services.items.properties.replaceIndex.maximum,last)
+    for(const row of schema.properties.services.items.anyOf)
+      assert.equal(row.properties.replaceIndex.maximum,last)
     assert.equal(schema.properties.removeIndices.items.maximum,last)
     assert.equal(schema.properties.removeIndices.maxItems,prior.services.length)
     const [unchanged,edit]=schema.properties.bio.anyOf

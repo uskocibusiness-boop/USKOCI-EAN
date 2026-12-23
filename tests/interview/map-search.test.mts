@@ -92,7 +92,7 @@ test('a search plan includes a separate continuation selected by Gemini in the s
   const question='Koliko veliki je prostor za rad?'
   const answer=await runInterview(input,async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
-    assert.ok(schema.required.includes('map'))
+    assert.ok(!schema.required.includes('map'))
     assert.deepEqual(schema.properties.map.anyOf[1].required,['action','stops','afterMap'])
     assert.ok(schema.properties.map.anyOf[1].properties.stops.items.required.includes('lookup'))
     const steps=schema.properties.map.anyOf[1].properties.afterMap.anyOf
@@ -340,7 +340,7 @@ test('Gemini supplies the next question when a confirmed pin is moved manually i
   const second=await runInterview({...input,locationAllowed:false,text:'Promenio bih adresu u istom gradu.',
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
-    assert.ok(schema.required.includes('map') && schema.required.includes('missing'))
+    assert.deepEqual(schema.required,['intent','status','reply'])
     assert.deepEqual(schema.properties.map.anyOf[1].required,['action','stops','afterMap'])
     assert.ok(!schema.properties.map.anyOf[1].properties.stops.items.properties.lookup)
     return envelope({status:'ASK',changedStops:[1],missing:['pin','details'],reply:'Označite novo mesto.',map:{stops:[],afterMap:{step:'ASK',question:ask}}})

@@ -1,5 +1,5 @@
 import { lineage, type Index } from './catalog.ts'
-import { checkedReference, cleanPlace, priorSelection, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { checkedReference, cleanPlace, priorSelection, savedServiceEdit, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
 import { AreaGap, bindCoverage } from './coverage.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPlain } from './text.ts'
@@ -91,6 +91,13 @@ function distinctOffers(rows: ServicePlan[]): ServicePlan[] {
   return result
 }
 
+// A personal territory follows a refinement of the same trade. Sharing a
+// parent or a word in the label does not connect two different occupations.
+function refines(index: Index, trade: ServicePlan, related: ServicePlan) {
+  const node=index.byId.get(related.id ?? related.parentId ?? '')
+  return !!(trade.id && node && lineage(index,node).some(n=>n.id===trade.id))
+}
+
 /** All indices refer to the pre-turn order. Decode only the structured
  * changes selected by Gemini. An omitted row is never a deletion. */
 export function mergeWorkerServices(index: Index, input: InterviewInput, raw: unknown[], removed: unknown,
@@ -113,17 +120,30 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
   const newModes: ServicePlan[] = []
   const previousModes: ServicePlan[] = []
   const sites = new Map<string,ServicePlan>()
+  const updates=new Map<number,{values:Record<string,unknown>;places:unknown}>()
   for (const item of raw) {
     check(isPlain(item))
-    const {replaceIndex,places,...fields} = item
+    const {replaceIndex,places,...values} = item
     if (!('replaceIndex' in item)) {
-      const addition=serviceFromModel(index,input,fields)
+      const addition=serviceFromModel(index,input,values)
       setArea(input,addition,places,clarifying)
       additions.push(addition)
       continue
     }
     const i = take(replaceIndex)
-    const old = priorSelection(index,rows[i]!,fields)
+    rows[i]=priorSelection(index,rows[i]!,values)
+    updates.set(i,{values,places})
+  }
+  // Bind before applying edits. Two rows of the same occupation can swap
+  // modes in either order. A withdrawn offer contributes no old handoff.
+  const deliveries=new Map<string,ServicePlan['handoff']>()
+  for (const [i,row] of rows.entries()) if (!deleted.has(i) && row.modes.includes('REMOTE') && row.handoff)
+    deliveries.set(identity(row),row.handoff)
+  for (const [i,{values,places}] of updates) {
+    const old=rows[i]!
+    const handoff=deliveries.get(identity(old))
+    const sameService=!('ref' in values)
+    const fields=sameService ? savedServiceEdit(index,old,values,handoff) : values
     // An empty modes array is not a request to withdraw a confirmed mode.
     // Verify identity first, then validate any handoff against the retained
     // modes. A different service still needs its own declaration.
@@ -134,13 +154,18 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
       if (identity(serviceFromModel(index,input,selector))===identity(old)) fields.modes = old.modes
     }
     const next = serviceFromModel(index,input,fields)
+    const same=identity(old)===identity(next)
+    if (sameService) check(same,'serviceRef')
     setArea(input,next,places,clarifying)
-    if (next.modes.includes('ON_SITE') && !next.territoryIds && old.territoryIds) {
+    if (next.modes.includes('ON_SITE') && !next.territoryIds && old.territoryIds &&
+        (same || refines(index,old,next) || refines(index,next,old))) {
       next.areas=old.areas
       next.territoryIds=old.territoryIds
     }
-    if (identity(old)===identity(next)) {
+    if (same) {
       if (old.territoryIds && !next.modes.includes('ON_SITE')) sites.set(identity(old),old)
+      if (handoff && next.modes.includes('REMOTE') && !('ship' in fields || 'exchangeCity' in fields))
+        next.handoff=handoff
       // SQL compares the first offer's mode array when invalidating pins.
       // Keep its exact order for a set-preserving edit, never for a switch.
       if (old.modes.length===next.modes.length && old.modes.every(m=>next.modes.includes(m)))
@@ -164,8 +189,6 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
         }
       }
       if (old.capacity && !next.capacity) next.capacity = old.capacity
-      if (old.handoff && next.modes.includes('REMOTE') && !('ship' in fields) && !('exchangeCity' in fields))
-        next.handoff = old.handoff
     }
     rows[i] = next
   }
@@ -177,7 +200,6 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const sameMode = (s:ServicePlan)=>s!==fresh && identity(s)===identity(fresh) && s.modes.includes(fresh.modes[0]!)
     const sibling = merged.find(sameMode) ?? previousModes.find(sameMode)
     if (sibling?.capacity) fresh.capacity = sibling.capacity
-    if (sibling?.handoff && !fresh.handoff && fresh.modes.includes('REMOTE')) fresh.handoff = sibling.handoff
   }
   // Two rows can exchange modes even when both specify capacity. Carry
   // the matching on-site selection only, never one withdrawn by index.

@@ -285,6 +285,21 @@ begin
     provider_reply=true,map_lookup=payload?'partialRoute' or coalesce(payload#>>'{mapRequest,turnId}'=rid::text,false),
     places_changed=coalesce(d.facts->'locations','[]'::jsonb) is distinct from coalesce(payload->'locations','[]'::jsonb)
     where owner_id=actor and request_id=rid;
+  -- The answer to an aside belongs in the conversation. The draft keeps
+  -- its last decision and its home-screen destination only if no business
+  -- field changed. A request to show the author's own pin is display-only.
+  if payload->>'intent'='TALK' and result->>'status'='ASK' and result->'missing' <@ d.missing
+     and d.stage in ('ASK','READY') and (d.stage='ASK' or d.missing='[]'::jsonb)
+     and (not (payload?'partialRoute') or (d.stage='ASK' and d.missing?'locations'))
+     and (d.facts->>'intent'=case d.kind when 'NEED' then 'REQUEST' else 'OFFER' end
+       or (not (d.facts?'intent') and jsonb_array_length(d.facts->'services')>0))
+     and payload-array['intent','showPointsAt'] =
+       private.active_interview_facts(d.facts)-array['intent','showPointsAt']
+  then
+    payload:=(payload-'intent') || case when d.facts?'intent'
+      then jsonb_build_object('intent',d.facts->'intent') else '{}'::jsonb end;
+    result:=result||jsonb_build_object('status',d.stage,'missing',d.missing);
+  end if;
   update private.drafts set stage=result->>'status',missing=result->'missing',facts=payload,version=version+1,
     points=case when facts->'locations' is distinct from payload->'locations'
         or facts->'areas' is distinct from payload->'areas'

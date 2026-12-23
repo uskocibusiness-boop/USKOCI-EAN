@@ -2,6 +2,16 @@
 
 U oba toka [Edge funkcija](../supabase/functions/interview/index.ts) traži od Google Gemini da protumači novu poruku, izabere usluge i napiše odgovor. Aplikacija prikazuje tekst modela i nudi pregled. **Nacrt je privatan. Objavu zadatka ili aktiviranje profila uvek potvrđuje korisnik.** Uvod, oznake dugmadi, prekid veze, prijava neprimerenog odgovora i provera fotografija pripadaju interfejsu.
 
+## Šta ostaje između dve poruke
+
+Svakom glavnom pozivu prethodi čitanje važeće verzije nacrta. Gemini dobija poznate podatke u `known`, dozvoljene razmene iz tog razgovora i novu poruku. Raniji predlog iz razgovora može ostati nepotvrđen. Za sledeću izmenu merodavni su sačuvani podaci i poslednja jasna želja korisnika.
+
+U [odgovoru modela](../supabase/functions/_shared/interview/gemini.ts) obavezni su samo `intent`, `status` i `reply`. Pozdrav može tu da se završi. Uz isti odgovor može stići više izmena, čak i kada je sledeći korak pitanje. Izostavljeno polje ostaje sačuvano. Brisanje zahteva izričitu odluku. Tekst koji se menja i novi termin stižu u celosti. Iznos i način obračuna mogu stići zasebno. Za pitanje o zadatku koje se prikazuje pre završetka obrade, `map: null` isključuje izbor druge rečenice po rezultatu pretrage.
+
+U ponudi usluge `replaceIndex` upućuje na red iz te verzije nacrta. Za izmenu svojstva, područja ili načina iste usluge dovoljno je poslati promenjena polja. Uz izmenu područja stiže ceo važeći spisak mesta tog reda. Uz izmenu predaje bez novog izbora usluge, `ship: false` isključuje slanje poštom, a `clearExchangeCity: true` uklanja ličnu predaju. Redovi mogu promeniti redosled. Pojedinačna područja i načini predaje ostaju vezani za odgovarajuću uslugu. Za novu delatnost model šalje nov izbor iz kataloga.
+
+Edge spaja promene sa proverenom verzijom i bazi prosleđuje ceo rezultat za jedan upis. Odgovor na usputno pitanje ostaje u razgovoru. Ako su činjenice iste, ranije odobren pregled ostaje dostupan i otvorena pitanja ostaju otvorena. Verzija, ovlašćenja, spremnost, već obrađen zahtev, odobrenje tačaka i zaštita javnog sadržaja i dalje se proveravaju. [Probe delimičnih izmena](../tests/interview/partial-turn.test.mts) i [provera čuvanja pregleda](../tests/database/139_interview_asides.sql) obuhvataju oba razgovora.
+
 ## Dve uloge
 
 ### Zadatak (`NEED`)

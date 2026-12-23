@@ -6,7 +6,7 @@ import type { InterviewFacts, Role } from './types.ts'
 // An ordinary question precedes the draft fields on the wire. Never forward
 // JSON fragments, unfinished strings, alternative map outcomes or a decision
 // to publish. Unrecognized orders simply take the normal receipt-only path.
-const question=/^\s*\{\s*"intent"\s*:\s*"(?:TALK|FIND|REQUEST|OFFER|UNCLEAR)"\s*,\s*"status"\s*:\s*"ASK"\s*,\s*("map"\s*:\s*null\s*,\s*)?"reply"\s*:\s*("(?:[^"\\]|\\.)*")\s*[,}]/
+const question=/^\s*\{\s*"intent"\s*:\s*"(TALK|FIND|REQUEST|OFFER|UNCLEAR)"\s*,\s*"status"\s*:\s*"ASK"\s*,\s*("map"\s*:\s*null\s*,\s*)?"reply"\s*:\s*("(?:[^"\\]|\\.)*")\s*[,}]/
 type Context={role:Role;facts?:InterviewFacts}
 export function questionPreview({role,facts}:Context, show:(text:string)=>void) {
   let closed=false
@@ -15,9 +15,12 @@ export function questionPreview({role,facts}:Context, show:(text:string)=>void) 
     const match=question.exec(raw)
     if (!match) return
     closed=true
-    if ((role==='NEED')!==!!match[1] || facts?.pendingStreet) return
+    // A greeting or detour cannot launch a job search. For a task request,
+    // wait for an explicit no-map decision or the validated final receipt.
+    const [,intent,noMap,quoted]=match
+    if (facts?.pendingStreet || (role==='NEED' ? intent==='REQUEST' && !noMap : !!noMap)) return
     let reply:string
-    try { reply=JSON.parse(match[2]!) } catch { return }
+    try { reply=JSON.parse(quoted!) } catch { return }
     if (!clean(reply.replace(/\r?\n/g,' '),4000) || privacyReason(reply,'assistant')) return
     const names=new Set<string>()
     rememberQueries(facts,names,true)

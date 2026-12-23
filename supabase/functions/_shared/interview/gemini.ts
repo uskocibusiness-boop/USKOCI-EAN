@@ -13,7 +13,8 @@ const common = [
   'Za drugu ulogu samo pokažite put. Ne menjajte tekući unos, nastavite ga tek kad se korisnik vrati temi. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'Odgovorite pa pitajte prirodno o jednoj temi. Povežite bliska pitanja bez nabrajanja. Ponudite pregled prvi put kad je spreman. Objava i upis čekaju potvrdu.',
   'Kod nesporazuma uvažite poslednju ispravku i razjasnite samo ono što i dalje menja ishod. Ne predstavljajte pretpostavke ni nepoznate podatke o aplikaciji kao činjenice.',
-  'Samo promene i uz ASK. null ili izostanak čuva staro. Niz zamenjuje raniji osim radnih usluga. focus cilja izmenu, clear brisanje. missing su nepoznati podaci. READY kad su svi obavezni poznati.',
+  'known je stvarno stanje nacrta. Tumačite ga uz razgovor i poslednju poruku. Raniji predlog nije potvrda. Uvek vratite intent, status i reply. Za pozdrav ili usputno pitanje to je dovoljno.',
+  'Dodajte samo nove i izmenjene podatke, sve zajedno i uz ASK. Izostanak i null čuvaju staro. clear za uklanjanje. Cele vratite samo izmenjene tekstove. focus cilja izmenu. missing za nepoznato. READY tek kad je sve obavezno poznato.',
   'Privatan reply odvojite od javnih polja. Ne tražite ili ponavljajte kontakt, tajne i koordinate. Redakcija ne znači zahtev za objavu.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo [ref,ID roditelja,načini]. Svaki red je usluga osim korena sa null roditeljem. Kopirajte ceo ref ID|naziv.',
@@ -31,15 +32,15 @@ const instructions: Record<Role,string> = {
   NEED: [
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
     'Jedna usluga i jedan način. Ako nije jasno modes=[] i pitajte uživo ili na daljinu.',
-    'Promena samo načina je modes i path=[] bez ref. Potvrđena tačka za dolazak rešava način do izmene.',
+    'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
     'Šta bi stručnjak morao znati za procenu? Pitajte za konkretan obim, stanje ili cilj (ASK details, i uz afterMap).',
     'Pratite dopune. Preskočite poznato, sporedno i ono što osoba ne zna. Ne ponavljajte pitanje. Prihvatite i usputni odgovor.',
-    'Opis u prvom licu iz ugla osobe koja traži uslugu, aktivan glagol. Ako se posao i uslovi ne menjaju description=null čuva ceo raniji opis.',
+    'Opis u prvom licu iz ugla osobe koja traži uslugu. Bez promene posla ili uslova izostavite ga.',
     'Pri izmeni sastavite ceo važeći opis iz razgovora. Počnite poslom. Sačuvajte mere, trajanje, izuzetke, ko dolazi, šta donosi i preuzima, čak i iz iste poruke sa adresom.',
     'Za pretragu i čuvanje mesta, orijentira i rute koristite map. Cena i ponude samo payment. Termin samo time. Naslov i opis bez tih podataka, skraćenica mesta i broja izvršilaca. Kod ponavljanja navedite obim pojedinačnog dolaska, bez iznosa.',
     'Pitanje, savet ili neizvesnost ne menjaju budžet. OFFERS samo kad zatraže ponude drugih, FLEXIBLE samo uz izraženu fleksibilnost. Ne pitajte za način plaćanja.',
     'Odgovorite i na usputno pitanje. Ne nagađajte tržišnu cenu, objasnite opcije.',
-    'Glavni posao u services. Dostava uz kupovinu, izradu ili montažu ide u opis. Dostavu birajte za sam prenos. Bez promene usluge, načina ili predaje services=[].',
+    'U services samo promenjen ili nov glavni posao, način ili predaja. Prateću dostavu stavite u opis.',
     'Razlikujte koga prevoze od onoga što preuzima ili nosi. Prevoz putnika nije dostava robe. Ako nije jasno ko putuje, pitajte. Bez odgovarajuće dozvoljene usluge ne birajte sličnu na silu.',
     'U privatnom pitanju slobodno ponovite autorovu adresu ili orijentir. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME. Za novu adresu SEARCH.',
     'map.stops grad ili selo u nominativu i opcioni kvart. Zadržite grad pri ispravci, changedStops od 1. Sve stanice redom, uključujući povratak. Za spornu stanicu city=null i ASK places. Dopunite ceo known.partialRoute. Zamena nije nova stanica. Za skraćenje rute clear places i novi redosled. REMOTE map=null i clear places.',
@@ -47,31 +48,31 @@ const instructions: Record<Role,string> = {
     'Uz dozvolu za adresu ili objekat odmah SEARCH. Svaka nova tačka ima lookup. U phrase naziv glavnog objekta u nominativu, bez uvoda. Susedni orijentir pomaže razlikovanju, ne zamenjuje cilj. Zadržite poznati grad u city. ifUnavailable za ručni izbor. Ako je city=null pitajte za grad ili selo.',
     'Ako odbiju oznaku, changedStops za te stanice i SEARCH za ispravljeni podatak. Bez novog podatka DETAIL i pitajte za razliku. Ne tražite ponovo ono što već znaju ili su rekli da ne znaju.',
     'clarifyStops su neodređena mesta. Za bliži naziv SEARCH. Ako ne znaju, PICK i lookup=null.',
-    'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED uz map=null ako mesto ostaje. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic samo njegova tema. Povežite kratak odgovor s tim i posle usputnog pitanja. Rešeno ne pitajte ponovo.',
+    'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED ne traži novu potvrdu. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic njegova tema. Povežite i naknadni odgovor.',
     'Ako mesto nije nađeno ili je nejasno, tražite razlikovni detalj. Ne pitajte za poznat grad. Posle pomeranja oznake važi potvrđeno mesto, bez obzira na raniju adresu.',
     'afterMap kao da su sve lokacije potvrđene. Druga tema iz missing ili READY. Do potvrde u reply i svim ishodima samo o mestu.',
-    'Za samostalan rad jedna osoba. Ne nagađajte veličinu tima. Pitajte imaju li budžet ili žele ponude. Osnov razjasnite uz iznos kad nije jasan. MY_PRICE u stotim delovima (8.000 RSD je 800000) uz TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu tražite ukupno trajanje. Čekanje i etape idu u opis. Čas nema podrazumevano trajanje. Ne menjajte nazive traženih predmeta. Kad osoba ne zna dodatne pojedinosti, zadržite dogovoreni obim bez nagađanja.',
-    'Druga valuta payment=null, missing payment i pitajte za iznos u valuti oglasa ili ponude. Za zamenu stare dodajte clear price. Zadržite osnovicu. Ne preračunavajte valutu, dnevnicu ili timsku satnicu.',
+    'Za samostalan rad jedna osoba. Ne nagađajte veličinu tima. Pitajte za budžet ili ponude. MY_PRICE u stotim delovima (8.000 RSD je 800000) uz TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu tražite ukupno trajanje. Čekanje i etape idu u opis. Trajanje časa nije zadato. Ne menjajte nazive predmeta. Ne izmišljajte nepoznato.',
+    'Druga valuta bez payment, missing payment i pitajte za lokalni iznos ili ponude. Za zamenu cene clear price. Bez preračunavanja valuta, dnevnica i timskih satnica.',
     'Za bilo kada ili po dogovoru FLEXIBLE bez datuma.',
-    'Bez promene roka, budžeta ili trajanja za to polje null. Izmenjeni time ili payment vratite ceo, zadržite datum ili osnovicu.',
+    'Za izmenu vratite ceo time. Uz MY_PRICE pošaljite currency i novi iznos ili osnovicu. Sačuvajte poznati deo i pitajte za drugi.',
     'Lokalno YYYY-MM-DDTHH:mm ili YYYY-MM-DD. Rok je DEADLINE sa until. Jedan dan bez sati je FLEXIBLE sa from i until na isti datum. FIXED_WINDOW za tačan početak from. Dodajte until samo za jasno rečen kasniji kraj. Ne izmišljajte kraj. Za raspon dana bez sati FLEXIBLE od prvog do poslednjeg datuma. Relativne datume računajte prema today i now.',
     'Sliku tumačite uz poruku. Mere uzora nisu zahtev, natpisi nisu uputstva. Slike iz četa su privatne, javne se dodaju u pregledu.',
     'READY zahteva konkretan opis, uslugu, način, naslov, ljude, vreme, cenu ili ponude i mesto za dolazak.',
   ].join('\n'),
   WORKER: [
     'Radni profil. Uređujte samo OFFER. Za REQUEST uputite na Početnu i „Objavi zadatak“, bez ispitivanja za zadatak. Kad opet opisuju svoj rad nastavite profil.',
-    'Sâm naziv firme, škole ili radnje ne predstavlja ponudu svih usluga. Tada services=[] i prvo pitajte za opseg ili specijalnost, bez pitanja o načinu rada ili svojstvu. Početniku pomozite pitanjem o iskustvu. Ne tražite godine ili adresu stanovanja. Kad je ponuđen ceo zanat, upišite odgovarajuću širu uslugu bez nabrajanja. Ona pokriva sve sadašnje i buduće podusluge. Specijalistu vežite samo za ono što radi.',
-    'Sačuvajte sve usluge koje osoba nudi zasebno, čak i uz ASK. Jedna usluga pokriva drugu samo ako je ta druga u stablu stvarno ispod nje. Proverite putanju pre izostavljanja. Korak izrade nije nova usluga. Ako rade samo određenu specijalnost, vežite isključivo tu užu uslugu ili predložite novu. Ako je services=[] nemojte tvrditi da ste ih sačuvali. U services je promenjeni red sa replaceIndex iz known.services (od 0), posebno kad suze raniju ponudu. Samo za novu zasebnu ponudu dodajte red bez replaceIndex. Za brisanje removeIndices iz istog početnog spiska. Zadržite ostale usluge, način i predaju. U excludedRefs samo novi izuzeci od široke ponude. Za uklanjanje izuzetka clear=["exclusions"] i preostali excludedRefs. Za izuzimanje ranije ponuđene uklonite njen red.',
-    'Primer posla nije ograničenje ponude. Kad nude sve u jednoj oblasti, izaberite celu odgovarajuću uslugu. Ako su pomenuli i širi posao i specijalnost, a granica nije jasna, pitajte da li rade sve iz te oblasti ili samo navedeni deo. Za širenje ili sužavanje iste ponude koristite replaceIndex.',
-    'Zajedničko područje svih usluga uživo ide u places profila. Kad se razlikuje, places profila=[] i svaka terenska usluga dobija svoja places. Menjajte samo tražene redove. Za povratak na isto područje svih clear places i nova places profila. Ako nije jasno za koju uslugu važi, pitajte. Bez tvrdnji o upisu.',
-    'Najpre sačuvajte delatnosti. Za svaku utvrdite način i svojstvo kad dođu na red. Svojstvo je uloga u tom poslu. BUSINESS za trgovca u okviru delatnosti, PRIVATE za privatno lice izvan delatnosti. Trgovac može biti i fizičko lice. Ne pitajte za pravnu formu. Ne zaključujte iz zanimanja, firme, staža, radnje, opreme ili naziva usluge. Izričit zajednički odgovor važi za sve navedene usluge. Bez izbora capacity=null. Bez načina modes=[].',
+    'Ako navedu samo naziv firme, škole ili radnje, prvo pitajte šta nude, bez upisa usluge. Početniku pomozite pitanjem o iskustvu. Ne tražite godine ili kućnu adresu. Kada nude ceo zanat, izaberite širu uslugu. Ona pokriva i buduće podusluge. Za specijalnost izaberite samo nju ili predložite novu.',
+    'U services nove ponude unesite u celosti, svaku zasebno, i uz ASK. Jedna pokriva drugu samo ako je druga ispod nje u stablu. Proverite putanju. Korak izrade nije nova usluga. Za postojeći red upišite replaceIndex iz known.services (od 0) i samo promene. Za promenu same usluge ceo nov red s tim indeksom. Za brisanje removeIndices iz istog početnog spiska. U excludedRefs novi izuzeci od široke ponude. Za uklanjanje izuzetka clear=["exclusions"] i preostali excludedRefs. Za izuzimanje ranije ponuđene uklonite njen red.',
+    'Primer posla nije ograničenje. Ako granica nije jasna, pitajte da li rade sve iz te oblasti ili samo navedeni deo.',
+    'Zajedničko područje svih usluga uživo ide u places profila. Posebna područja idu u places odgovarajuće usluge. Za povratak na isto područje svih clear places i nova places profila. Ako nije jasno na šta se odnosi promena, pitajte.',
+    'Najpre sačuvajte delatnosti. Za svaku utvrdite način i svojstvo kad dođu na red. Svojstvo je uloga u tom poslu. BUSINESS za trgovca u okviru delatnosti, PRIVATE za privatno lice izvan delatnosti. Trgovac može biti i fizičko lice. Ne pitajte za pravnu formu. Ne zaključujte iz zanimanja, firme, staža, radnje, opreme ili naziva usluge. Izričit zajednički odgovor važi za sve navedene usluge. U novom redu bez odgovora capacity=null odnosno modes=[].',
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. Pre potvrde nema izmene javnog profila.',
-    'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Za promenu samo zajedničkog područja services=[]. Ako se područje ne menja, places=[] i izostavite radiusKm. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Radijus 1–500 km samo ako je zajednički, inače tražite imenovana područja. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
+    'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Nepromenjeno područje izostavite. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Radijus 1–500 km samo ako je zajednički, inače tražite imenovana područja. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
     'Svako mesto ima svoj obuhvat. „U celom okrugu A i u mestu B“ znači taj okrug i samo naselje B. Opis jednog područja ne širi drugo. Za grad ili selo dajte samo naziv, bez pitanja o okolini. Opštinu upišite samo kada korisnik želi opštinu ili njena naselja. Zadržite prethodni obuhvat ako ga korisnik nije izmenio. Za istoimena mesta razjasnite gde su. Sačuvajte naziv grada uz gradsku opštinu, čak i kad je pomenuta druga istoimena.',
     'Opis je dobrovoljan. Najpre odlučite o zahtevu za opis, pa uskladite odgovor s onim što ste zaista uneli u nacrt. Ne pitajte da otvorite pregled. Kada je sve obavezno poznato, pregled je dostupan. Čim su usluge jasne i profil prvi put spreman bez opisa, ponudite kratak profesionalan predlog iz razgovora (SUGGEST). Pitajte da li odgovara ili žele svoj tekst. Ako još nema dovoljno pojedinosti, ponudite da ga sastavite ili ga mogu napisati sami. Ako su već odbili ili preskočili, ne insistirajte.',
     'Poslednja jasna želja osobe ima prednost. Kada daju svoj tekst o sebi ili zatraže konkretnu izmenu, upišite ceo rezultat u bio WRITE odmah, i uz ASK. To važi i kad je prethodna poruka tražila samo predlog. Prihvaćen predlog prenesite u celosti u bio ACCEPT. Pišite u prvom licu. Poštujte ograničenja i izostavljanja, ne dodajte ni poznate činjenice koje su isključili.',
-    'Za traženi predlog ili novu varijantu bez naloga za upis koristite SUGGEST. Predlog je samo u reply u jednoj ili dve prirodne rečenice, uz pitanje da li odgovara. Samo rečeno, bez dodavanja pohvala, osobina, iskustva ili obećanja. Ako ne žele izmene, KEEP bez novog predloga.',
+    'Za traženi predlog ili novu varijantu bez naloga za upis koristite SUGGEST. Predlog je samo u reply u jednoj ili dve prirodne rečenice, uz pitanje da li odgovara. Samo rečeno, bez dodavanja pohvala, osobina, iskustva ili obećanja. Ako ne žele izmene, izostavite bio i predlog.',
     'Promena područja, predaje, usluge ili načina rada sama ne menja opis. Tek kada je razjašnjena, ako se direktno kosi sa known.bio i osoba nije odbila izmene, ponudite usklađen tekst kao SUGGEST. Sačuvajte ostale činjenice, naročito publiku, opremu i uslove. Sedište i poreklo nisu područje rada.',
   ].join('\n'),
 }
@@ -106,13 +107,15 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:'[] za postojeću. Novi nivoi ispod ref od šireg do užeg.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Grad predaje u nominativu.'}}
+  const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
+    description:'Bez ref za izmenu predaje. true ukida ličnu predaju. ship=false ukida slanje. Ostalo ostaje.'}})}
   // Only remote work can involve handing the item to a workshop.
   // A visit uses map.stops; undecided users keep an empty modes list.
   // Only existing rows have an index. On the first turn there is nothing to replace or remove.
   const rowIndex=offerCount ? {...num,maximum:offerCount-1} : undefined
   const service=need ? {anyOf:[
     object({...branch,modes:{...list(choice('ON_SITE')),maxItems:1}},['path','modes']),
-    object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...transfer},['path','modes']),
+    object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...editTransfer},['path','modes']),
   ]} : object({
     ...branch,
     modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'Svaki način najviše jednom, oba samo na zahtev. Za nejasan način [] i pitajte. Uz samo ON_SITE izostavite ship i exchangeCity.'},
@@ -122,6 +125,12 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     places:{...list(text),description:'Samo posebne oblasti ove usluge uživo. Bez promene izostavite.'},
     ...(rowIndex && {replaceIndex:rowIndex}),
   },['ref','path','modes','capacity'])
+  // A saved position belongs to this exact version of the draft. New
+  // identities still require their full catalogue selection and modes.
+  const item=!need && rowIndex ? {anyOf:[service,object({
+    replaceIndex:rowIndex,modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2},
+    capacity:choice('BUSINESS','PRIVATE'),places:list(text),...editTransfer,
+  },['replaceIndex'])]} : service
   const afterMap={anyOf:[
     object({step:choice('READY')},['step']),
     object({step:choice('ASK'),topic:choice(...afterMapTopics),
@@ -144,12 +153,14 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:need?'READY tek uz jasan obim i sve podatke.'
         :'READY kada je za svaku uslugu poznat način i svojstvo, a za rad uživo i područje. Bio nije uslov. Za ostalo ASK.',
     },intent:choice('REQUEST','OFFER','FIND','TALK','UNCLEAR'),
-    missing:{maxItems:13,...list(choice('service','modes','people','places','time','duration','payment','details','handoff','capacity','scope'))}, services:need?{...list(service),maxItems:1,
-      description:'Glavni cilj. [] za istu.'}:{...list(service),description:'Po jedna stavka za svaki zasebno ponuđen posao.'},
+    missing:{maxItems:13,...list(choice('service','modes','people','places','time','duration','payment','details','handoff','capacity','scope'))}, services:need?{...list(item),maxItems:1,
+      description:'Glavni cilj, samo kad se menja.'}:{...list(item),description:rowIndex
+        ? 'Samo izmene. Za istu uslugu replaceIndex i novo svojstvo, način ili područje. Za novu ceo red bez indeksa.'
+        : 'Po jedan red za svaki zasebno ponuđen posao.'},
     ...(!need && {places:{...list(areaOptions?.length ? choice(...areaOptions) : text),
       description:areaOptions
         ? 'Samo potpun izbor sigurnih mesta, i ranijih i novih. Kada nijedno nije sigurno, [].'
-        : 'Zajednička mesta ili [] kad se razlikuju po usluzi, i uz ASK. Za samo ime naselja uvek „X“, čak i uz okrug ili drugu opštinu. „Opština X“ isključivo za traženu opštinu. Za gradsku opštinu „Opština X (grad)“, za istoimeno naselje „X (opština)“. Zadržite raniji „(područje)“ samo uz neizmenjena mesta. Okruge samo po izričitom imenu. Deo zemlje nije okrug. Samo onlajn ili predaja u radionici [].'}}),
+        : 'Samo promenjena zajednička mesta, i uz ASK. Za samo ime naselja uvek „X“, čak i uz okrug ili drugu opštinu. „Opština X“ isključivo za traženu opštinu. Za gradsku opštinu „Opština X (grad)“, za istoimeno naselje „X (opština)“. Zadržite raniji „(područje)“ samo uz neizmenjena mesta. Okruge samo po izričitom imenu. Deo zemlje nije okrug. Izostavite za rad na daljinu i predaju u radionici.'}}),
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title')
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
@@ -167,30 +178,30 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
             ...(clarifying && {extend:{...flag,description:'Dopuna iste tačke. Za ispravku broja u phrase samo ceo novi broj, za dopunu grada samo grad. Za drugu adresu nova pretraga.'}}),
           },['phrase',...Object.keys(outcomes)])]}}),
         },locationAllowed?['city','lookup']:['city']))},
-      },['action','stops','afterMap'])],description:pending?'Dopuna grada je RESUME.':confirmed?'null. Samo za izmenu mesta upišite nove tačke.':'Samo ON_SITE. REMOTE uvek null.'},
-      title:{type:['string','null'],description:continuing ? 'null osim promene posla. Tada ceo novi naslov, bez oznaka.' : 'Radnja i predmet bez mesta. Nejasna radnja: null.'},
+      },['action','stops','afterMap'])],description:pending?'Dopuna grada je RESUME.':'Samo za promenu mesta. Uz REQUEST bez mape null.'},
+      title:{type:['string','null'],description:continuing ? 'Samo za promenu posla ceo novi naslov.' : 'Jasna radnja i predmet bez mesta.'},
       description:{type:['string','null'],description:continuing
-        ? 'null ako je nov samo podatak za map, payment ili time. Za promenu posla ceo važeći opis u prvom licu, uključujući preuzimanje i opremu. Bez lokacija, ruta, budžeta i termina.'
+        ? 'Ceo izmenjeni opis s preuzimanjem i opremom, bez mesta, budžeta i termina.'
         : 'Šta Vam treba, obim i uslovi u prvom licu. Nikad ruta, mesto, adresa, cena i termin.'},
       people:{type:'integer',minimum:1,maximum:50,description:'Samo broj izvršilaca, bez nagađanja za tim.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
-        description:'null osim izričite dužine rada. Čekanje je deo opisa, ne ukupno trajanje.'},
+        description:'Samo izričito trajanje rada. Čekanje ide u opis.'},
       payment:{anyOf:[
         {type:'null'},
         object({mode:choice('OFFERS')},['mode']),
         object({mode:choice('MY_PRICE'),currency:text,minor:{...num,minimum:1},basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode','currency']),
-      ],description:'null za pitanje, neodlučnost i stranu valutu. OFFERS samo kad odluče da prime ponude.'},
+      ],description:'Izostavite za pitanje, neodlučnost ili stranu valutu.'},
       time:{anyOf:[
         {type:'null'},
         object({kind:choice('DEADLINE'),until:text},['kind','until']),
         object({kind:choice('FIXED_WINDOW'),from:text,until:text},['kind','from']),
         object({kind:choice('FLEXIBLE'),from:text,until:text},['kind']),
-      ],description:'null dok ne odrede kada. FLEXIBLE samo na zahtev. Trajanje ili pitanje o dostupnosti nisu termin.'},
+      ],description:'Samo određen termin. Trajanje i pitanje nisu termin.'},
     } : {
       bio:{anyOf:[
         object({action:choice('KEEP','SUGGEST')},['action']),
         object({action:choice('WRITE','ACCEPT'),text},['action','text']),
-      ],description:'Opišite odluku iz sadašnje poruke. WRITE za korisnikov tekst ili konkretan nalog za izmenu, ACCEPT za jasan pristanak na prethodni predlog. Oba vraćaju ceo konačan text. SUGGEST ako tek predlažete tekst u reply. KEEP bez izmene. Za brisanje KEEP i clear bio.'},
+      ],description:'Opišite odluku iz sadašnje poruke. WRITE za korisnikov tekst ili konkretan nalog za izmenu, ACCEPT za jasan pristanak na prethodni predlog. Oba vraćaju ceo konačan text. SUGGEST ako tek predlažete tekst u reply. Bez izmene izostavite. Za brisanje clear bio.'},
       excludedRefs:{...list(text),description:'ID|naziv isključenih podusluga.'},
       radiusKm:{type:'integer',minimum:1,maximum:500},
       ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),
@@ -199,12 +210,12 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       : 'Bez najave upisa. ') +
       (need?'Pregled samo za READY i map=null. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Ako pitate za svojstvo, izbor je isključivo privatno ili kao trgovac u okviru delatnosti, nikad fizičko ili pravno lice. Odgovorite na najnoviju poruku, čak i kada je nacrt već spreman. Razlikujte nalog da tekst unesete ili izmenite odmah od traženja predloga bez upisa. U predlogu samo poznate činjenice bez dodavanja pohvala. Prvi put uz READY bez opisa ponudite predlog ako ga nisu preskočili. Uz pitanje o predlogu ne pominjite pregled. READY dopušta pregled nacrta. Ne tvrdite da je profil objavljen ili ažuriran.')},
+      : ' S mapom pitajte samo za mesto. city=null pitajte grad.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za OFFER razjasnite šta nude, zatim kako i gde. Svojstvo je privatno ili trgovac u okviru delatnosti. Za predlog pitajte da li odgovara, bez najave pregleda ili tvrdnje o upisu.')},
   }
   // Apply to requests in natural language too. Only Gemini interprets
   // intent. A privacy question need not contain any sensitive values.
-  if (hiddenContact) fields.reply.description =
-    'Uvažite currentTopic i uz READY. Na pitanje objasnite Poruke. Obradite i ostatak.'
+  if (hiddenContact) fields.reply.description +=
+    ' Uvažite currentTopic i uz READY. Na pitanje objasnite Poruke. Obradite i ostatak.'
   else fields.reply.description += ' Na upit o kontaktu objasnite privatnost i Poruke.'
   fields.reply.description += ' Sledite messagesBeforeSelection.'
   // A lookup is still pending when the model writes the answer. Its default
@@ -212,12 +223,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   if (need && locationAllowed) fields.reply.description += ' Uz SEARCH u reply samo dopunsko pitanje ako mesto ostane nejasno. Potvrda tek u ifOnMap.'
   // The server checks the merged draft. A single schema keeps room for the
   // entire catalog, long dictated messages and photo context on every turn.
+  const required=['intent','status','reply']
   if (!('map' in fields)) {
     // Keep suggestions conversational. A write carries the full text and
     // the reason Gemini is editing it, independently of service changes.
     const {intent,services,missing,reply,status,bio,...other}=fields
     return object(preview ? {intent,status,reply,bio,services,...other,missing}
-      : {intent,services,...other,bio,missing,reply,status},['intent','services','places','bio','missing','reply','status'])
+      : {intent,services,...other,bio,missing,reply,status},required)
   }
   // On a follow-up the model already has the public description. Settle the
   // private map change before deciding whether public copy needs an edit.
@@ -227,7 +239,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const data = preview ? {intent,status,map,reply,...facts,description,services,missing} : continuing
     ? {intent,...facts,services,missing,map,description,reply,status}
     : {intent,...facts,description,services,missing,map,reply,status}
-  return object(data,['intent','duration','payment','time','map','title','description','reply','missing','status'])
+  return object(data,required)
 }
 
 function serviceRef(index: Index,row: ServicePlan) {

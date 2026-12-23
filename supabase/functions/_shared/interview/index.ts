@@ -38,6 +38,9 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   const {map,...turn}=payload
   if (map===null) return turn
   check(isPlain(map),'mapAction')
+  // The explicit map action supplies the location step even when no other
+  // topics are open. Keep prior clients' missing/pin protocol unchanged.
+  if (turn.missing===undefined) turn.missing=[]
   const action=map.action
   if (action==='RESUME') {
     // The model sees only the pending stop number. It neither repeats the

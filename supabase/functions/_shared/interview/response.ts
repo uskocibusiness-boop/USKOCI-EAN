@@ -6,8 +6,8 @@ import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues, syncOfferCoverage } from './coverage.ts'
-import { availableModes, refFor, validateServicePlans, type Index } from './catalog.ts'
-import { cleanPlace, fields, InvalidModelResponse, priorSelection, requireValue as check, serviceFromModel, serviceIdentity } from './services.ts'
+import { availableModes, validateServicePlans, type Index } from './catalog.ts'
+import { cleanPlace, fields, InvalidModelResponse, priorSelection, requireValue as check, savedServiceEdit, serviceFromModel, serviceIdentity } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -159,7 +159,8 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     const {mode,currency} = patch.payment
     // A price correction can change just the amount or just the unit.
     // Only the same monetary mode in the same saved draft can supply the rest.
-    const prior = mode === 'MY_PRICE' && facts.priceMode === mode && facts.price?.currency === input.currency
+    const prior = mode === 'MY_PRICE' && facts.priceMode === mode &&
+      (!facts.price || facts.price.currency === input.currency)
     const minor = patch.payment.minor ?? (prior ? facts.price?.minor : undefined)
     const basis = patch.payment.basis ?? (prior ? facts.priceBasis : undefined)
     check(mode === 'OFFERS' || mode === 'MY_PRICE')
@@ -337,7 +338,8 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
   if (Array.isArray(patch.services)) patch.services=patch.services.map(s=>{
     if (!isPlain(s)) return s
     const item={...s}
-    for (const k of ['ref','path','ship','exchangeCity','capacity','replaceIndex']) if (item[k]===null) delete item[k]
+    // An invalid edit position must never turn a replacement into an addition.
+    for (const k of ['ref','path','ship','exchangeCity','capacity']) if (item[k]===null) delete item[k]
     if (typeof item.exchangeCity==='string' && !item.exchangeCity.trim()) delete item.exchangeCity
     if (Array.isArray(item.path) && !item.path.length) delete item.path
     return item
@@ -401,9 +403,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       const current=facts.services[0]
       if (current && facts.services.length===1 && isPlain(raw) && Array.isArray(raw.modes) &&
           raw.modes.length===1 && !('ref' in raw || 'path' in raw)) {
-        const choice=current.id ? {ref:refFor(index,current.id)}
-          : {ref:refFor(index,current.parentId??''),path:current.path}
-        raw={...raw,...choice}
+        raw=savedServiceEdit(index,current,raw)
       }
       // The catalog may permit either mode. Neither is chosen until the
       // user answers Gemini's clarification. Do not replace a saved mode.
@@ -436,7 +436,13 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       if (!start && !repair) delete changes.time
     }
     if (missing.includes('durationMinutes') || missing.includes('duration')) delete changes.duration
-    if (missing.includes('payment') || missing.includes('price')) delete changes.payment
+    if (missing.includes('payment') || missing.includes('price')) {
+      // A partial quote can carry one known part while Gemini asks for the
+      // other. A complete default or OFFERS conflicts with an open question.
+      const offer=changes.payment
+      if (!isPlain(offer) || offer.mode!=='MY_PRICE' || ('minor' in offer)===('basis' in offer))
+        delete changes.payment
+    }
     needFields(input,facts,changes,clear)
     if (status==='ASK' && ('time' in changes || 'duration' in changes)) checkTime(facts,input.now)
     if (facts.partialRoute) {

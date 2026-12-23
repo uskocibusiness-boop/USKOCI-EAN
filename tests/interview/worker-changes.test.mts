@@ -230,3 +230,24 @@ test('a premature hand-off exposes a fixed stage with no profile values',async()
       e.message==='INCOMPLETE_FIELDS' && e.section===section && JSON.stringify(e)===JSON.stringify({section}))
   }
 })
+
+test('switching indexed offers keeps each surviving handoff, including explicit edits and removals',()=>{
+  const rows=change([],[{ref:repair.ref,modes:['ON_SITE'],capacity:'PRIVATE'},repair])
+  const initial=structuredClone(rows)
+  const update=(op:object,repeat:boolean,reverse:boolean)=>{
+    const swap=[
+      {replaceIndex:0,modes:['REMOTE'],...(repeat && {capacity:'BUSINESS'}),...op},
+      {replaceIndex:1,modes:['ON_SITE'],...(repeat && {capacity:'PRIVATE'})},
+    ]
+    return change(rows,reverse?swap.reverse():swap)
+  }
+  for (const repeat of [false,true]) for (const reverse of [false,true]) {
+    assert.deepEqual(update({},repeat,reverse),[rows[1],rows[0]])
+    assert.deepEqual(update({exchangeCity:'Kikinda'},repeat,reverse)[0]?.handoff,{
+      required:true,shippingCountries:['RS'],localExchange:{city:'Kikinda',countryCode:'RS'},
+    })
+    assert.equal(update({clearExchangeCity:true,ship:false},repeat,reverse)[0]?.handoff,undefined)
+  }
+  assert.equal(change(rows,[{replaceIndex:0,modes:['REMOTE'],capacity:'PRIVATE'}],[1])[0]?.handoff,undefined)
+  assert.deepEqual(rows,initial)
+})

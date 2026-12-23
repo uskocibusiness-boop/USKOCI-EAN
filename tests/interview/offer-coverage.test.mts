@@ -160,3 +160,17 @@ test('only clarification may keep the known part of a single offer, never the wh
   await assert.rejects(turn('Berem voće samo u svom kraju.',{
     ...ask,services:[site('Berba voća',['Nepoznat kraj'])]},shared.facts),/INVALID_COVERAGE/)
 })
+
+test('a different occupation cannot silently inherit the replaced service’s personal territory',async()=>{
+  const before=await split()
+  const service=site('Krečenje zidova',undefined,0)
+  const text='Neću više nuditi fizičke poslove. Umesto toga privatno krečim.'
+  const asking=await turn(text,{status:'ASK',missing:['places'],services:[service],
+    reply:'U kojim mestima krečite?'},before.facts)
+  assert.equal(asking.facts.services[0]?.areas,undefined)
+  assert.equal(asking.facts.territoryIds,undefined)
+  assert.deepEqual(asking.facts.services[1],before.facts.services[1])
+  await assert.rejects(turn(text,{services:[service]},before.facts),/INCOMPLETE_FIELDS/)
+  const next=await turn('U Kikindi.',{services:[{replaceIndex:0,places:['Kikinda']}]},asking.facts)
+  assert.deepEqual(next.facts.services.map(s=>s.areas),[['Kikinda'],['Srbija']])
+})

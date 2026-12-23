@@ -1,6 +1,6 @@
 import { type contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { fold } from '../moderation/normalize.ts'
-import { availableModes, catalogRef, lineage, resolvePath, type Index } from './catalog.ts'
+import { availableModes, catalogRef, lineage, refFor, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
@@ -69,6 +69,27 @@ export function priorSelection(index: Index, old: ServicePlan, fields: Record<st
   if (node.label!==old.label || !lineage(index,node).some(p=>p.kind==='SERVICE' && p.id===old.parentId)) return old
   return {id:node.id,label:node.label,modes:old.modes,capacity:old.capacity,handoff:old.handoff,
     ...(old.territoryIds && {territoryIds:old.territoryIds,areas:old.areas})}
+}
+
+// An edit without a new catalogue selection amends the selected row. Shipping
+// and local handoff are independent. Never copy a handoff across occupations
+// or into an on-site job. A full new selection keeps the original contract.
+export function savedServiceEdit(index: Index, old: ServicePlan, edit: Record<string,unknown>, handoff=old.handoff) {
+  requireValue(!('ref' in edit || 'path' in edit),'serviceRef')
+  const {clearExchangeCity,...fields}=edit
+  requireValue(clearExchangeCity===undefined || typeof clearExchangeCity==='boolean')
+  requireValue(!clearExchangeCity || !('exchangeCity' in fields),'places')
+  fields.ref=refFor(index,old.id ?? old.parentId ?? '')
+  if (!old.id) fields.path=old.path
+  if (!('modes' in fields) || (Array.isArray(fields.modes) && !fields.modes.length)) fields.modes=old.modes
+  if (handoff && Array.isArray(fields.modes) && fields.modes.includes('REMOTE')) {
+    if (!('ship' in fields) && handoff.shippingCountries?.length) fields.ship=true
+    if (!('exchangeCity' in fields) && !clearExchangeCity && handoff.localExchange)
+      fields.exchangeCity=handoff.localExchange.city
+    // Signal an explicit withdrawal even when it was the only option.
+    if (clearExchangeCity && !('ship' in fields)) fields.ship=false
+  }
+  return fields
 }
 
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {

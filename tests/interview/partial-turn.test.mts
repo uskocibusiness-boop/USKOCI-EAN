@@ -1,0 +1,177 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {questionPreview} from '../../supabase/functions/_shared/interview/reply-stream.ts'
+import {assertSchema} from './schema.mts'
+import {base,contextOf,envelope,ref} from './dialogue.mts'
+
+const message={intent:'TALK',status:'ASK',reply:'Zdravo! Kako mogu da pomognem?'}
+const edit={intent:'REQUEST',status:'ASK',reply:'Da li treba još nešto da dopunimo?'}
+const profile={intent:'OFFER',status:'ASK',reply:'Šta biste još želeli da dodate?'}
+async function send(input:InterviewInput,payload:Record<string,unknown>){
+  let calls=0
+  const out=await runInterview(input,async req=>{
+    assertSchema(req.generationConfig.responseJsonSchema,payload)
+    calls++
+    return envelope(payload)
+  },undefined,async()=>assert.fail('unexpected map search'),()=>assert.fail('unnecessary correction'))
+  assert.equal(calls,1)
+  assert.equal(out.reply,payload.reply)
+  return out
+}
+
+for(const role of ['NEED','WORKER'] as const) for(const previewQuestion of [false,true]){
+  test('a greeting only needs intent, status and the actual reply '+role+' preview='+previewQuestion,async()=>{
+    const input={...base,requestId:'a',role,previewQuestion,text:'Ćao ćao'}
+    const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+    for (const name of Object.keys(message)) {
+      const invalid={...message}
+      Reflect.deleteProperty(invalid,name)
+      assert.throws(()=>assertSchema(schema,invalid))
+    }
+    assert.throws(()=>assertSchema(schema,{...message,confirmed:true}))
+    const out=await send(input,message)
+    assert.deepEqual(out.facts,{services:[],intent:'TALK'})
+    assert.deepEqual(out.missing,[])
+    const seen:string[]=[]
+    const show=questionPreview({role},reply=>seen.push(reply))
+    const raw=JSON.stringify(message)
+    for(let i=1;i<=raw.length;i++) show(raw.slice(0,i))
+    assert.deepEqual(seen,[message.reply])
+  })
+}
+
+test('a combined correction, a new condition and a detour preserve the untouched parts of this draft',async()=>{
+  const first=await send({...base,text:'Treba mi jedna osoba da postavi dva prozora u petak u podne. Nudim 4500 ukupno.'},{
+    ...edit,title:'Postavljanje prozora',description:'Potrebno je postaviti dva prozora.',people:1,
+    payment:{mode:'MY_PRICE',minor:450000,basis:'TOTAL',currency:'RSD'},time:{kind:'FIXED_WINDOW',from:'2026-12-25T12:00'},
+    missing:['places'],reply:'Gde treba postaviti prozore?',
+  })
+  const before=structuredClone(first.facts)
+  const updated=await send({...base,facts:first.facts,text:'Ipak 5000. Treba ih i doneti na treći, termin ostaje.'},{
+    ...edit,payment:{mode:'MY_PRICE',currency:'RSD',minor:500000},
+    description:'Potrebno je doneti dva prozora na treći sprat i postaviti ih.',missing:['places'],
+    reply:'Koja je adresa ili obližnji orijentir?',
+  })
+  assert.deepEqual(first.facts,before)
+  assert.deepEqual(updated.facts,{...before,price:{minor:500000,currency:'RSD'},
+    description:'Potrebno je doneti dva prozora na treći sprat i postaviti ih.'})
+  const aside=await send({...base,facts:updated.facts,text:'A ko će videti moj broj?'},{
+    ...message,reply:'Broj se ne prikazuje na zadatku.',
+  })
+  assert.deepEqual(aside.facts,{...updated.facts,intent:'TALK'})
+  const removed=await send({...base,facts:aside.facts,text:'Izbaci cenu, još razmišljam.'},{
+    ...edit,clear:['price'],missing:['payment'],reply:'Da li želite da Vam se jave s ponudama?',
+  })
+  assert.equal(removed.facts.price,undefined)
+  assert.equal(removed.facts.priceBasis,undefined)
+  assert.deepEqual(removed.facts.schedule,before.schedule)
+  assert.equal(removed.facts.title,before.title)
+})
+
+test('one work turn can amend a service, add a new one and leave the third untouched',async()=>{
+  const worker={...base,role:'WORKER' as const,businessEnabled:true}
+  const first=await send({...worker,text:'Privatno krečim u Kikindi i držim matematiku uživo u Beogradu. Za opis upišite da imam višegodišnje iskustvo.'},{
+    ...profile,services:[
+      {ref:ref('Krečenje zidova'),modes:['ON_SITE'],capacity:'PRIVATE',path:[],places:['Kikinda']},
+      {ref:ref('Časovi matematike'),modes:['ON_SITE'],capacity:'PRIVATE',path:[],places:['Beograd']},
+    ],bio:{action:'WRITE',text:'Imam višegodišnje iskustvo.'},
+  })
+  const before=structuredClone(first.facts)
+  const input={...worker,facts:first.facts,text:'Za krečenje dodaj Novi Sad. Privatno radim i sajtove na daljinu.'}
+  const result=await send(input,{...profile,status:'READY',services:[
+    {replaceIndex:0,places:['Kikinda','Novi Sad']},
+    {ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE',path:[]},
+  ],reply:'Proverite dopune u pregledu.'})
+  assert.deepEqual(first.facts,before)
+  assert.equal(result.facts.services.length,3)
+  assert.deepEqual(result.facts.services[0]?.areas?.slice().sort(),['Kikinda','Novi Sad'])
+  assert.equal(result.facts.services[0]?.capacity,'PRIVATE')
+  assert.equal(result.facts.services[0]?.id,before.services[0]?.id)
+  assert.deepEqual(result.facts.services[1],before.services[1])
+  assert.equal(result.facts.services[2]?.label,'Izrada veb-sajtova')
+  assert.equal(result.facts.services[2]?.territoryIds,undefined)
+  assert.equal(result.facts.bio,before.bio)
+  const next=await send({...worker,facts:result.facts,text:'Sajtove ipak kao trgovac.'},{
+    ...profile,status:'READY',services:[{replaceIndex:2,capacity:'BUSINESS'}],
+  })
+  assert.equal(next.facts.services[2]?.capacity,'BUSINESS')
+  assert.deepEqual(next.facts.services.slice(0,2),result.facts.services.slice(0,2))
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  for(const row of [{places:['Niš']},{replaceIndex:2,places:['Niš']},{replaceIndex:0,path:[{label:'Drugo'}]}])
+    assert.throws(()=>assertSchema(schema,{...profile,services:[row]}))
+})
+
+test('a short reply cannot mark an incomplete task or profile ready',async()=>{
+  for (const role of ['NEED','WORKER'] as const){
+    const payload={...(role==='NEED'?edit:profile),status:'READY'}
+    await assert.rejects(runInterview({...base,role},async req=>{
+      assertSchema(req.generationConfig.responseJsonSchema,payload)
+      return envelope(payload)
+    }),/INCOMPLETE_FIELDS/)
+  }
+})
+
+test('an amount and its billing basis may arrive separately in either order, even across a detour',async()=>{
+  const amount={text:'Mogu da ponudim 5000 dinara.',part:{minor:500000},reply:'Da li je to ukupan iznos ili se obračunava po osobi ili satu?'}
+  const basis={text:'Za svakog posebno.',part:{basis:'PER_PERSON'},reply:'Koliko dinara nudite po osobi?'}
+  for (const [first,second] of [[amount,basis],[basis,amount]] as const) {
+    for (const missing of [undefined,['payment']]) {
+      const quote=await send({...base,text:first.text},{
+        ...edit,reply:first.reply,...(missing && {missing}),
+        payment:{mode:'MY_PRICE',currency:'RSD',...first.part},
+      })
+      const aside=await send({...base,facts:quote.facts,text:'Gde će stići prijave?'},{
+        ...message,reply:'Videćete ih kada otvorite zadatak.',
+      })
+      const next={...base,facts:aside.facts,text:second.text}
+      const known=contextOf(modelRequest(next).request).known
+      assert.deepEqual(known.payment,{mode:'MY_PRICE',...first.part})
+      const combined=await send(next,{...edit,payment:{mode:'MY_PRICE',currency:'RSD',...second.part}})
+      assert.deepEqual(combined.facts.price,{currency:'RSD',minor:500000})
+      assert.equal(combined.facts.priceBasis,'PER_PERSON')
+      const switched=await send({...base,facts:combined.facts,text:'Ipak neka mi daju ponude.'},
+        {...edit,payment:{mode:'OFFERS'}})
+      assert.equal(switched.facts.priceBasis,undefined)
+      assert.equal(switched.facts.price,undefined)
+    }
+  }
+})
+
+test('editing a workshop handoff does not drop the other delivery option for either role',async()=>{
+  for(const role of ['WORKER','NEED'] as const) {
+    const worker=role==='WORKER'
+    const input={...base,role,businessEnabled:true,text:'Popravka odeće u radionici u Nišu, i poštom i lično.'}
+    const step=worker?profile:edit
+    const saved=await send(input,{...step,services:[{
+      ref:ref('Popravka odeće'),modes:['REMOTE'],path:[],ship:true,exchangeCity:'Niš',...(worker && {capacity:'BUSINESS'}),
+    }]})
+    const revise=async(text:string,patch:Record<string,unknown>)=>{
+      const target=worker?{replaceIndex:0}:{path:[],modes:['REMOTE']}
+      const next=await send({...input,text,facts:saved.facts},{...step,services:[{...target,...patch}]})
+      return next.facts.services[0]?.handoff
+    }
+    const local=(city:string)=>({countryCode:'RS',city})
+    assert.deepEqual(await revise('Lična predaja je ipak u Somboru.',{exchangeCity:'Sombor'}),
+      {required:true,localExchange:local('Sombor'),shippingCountries:['RS']})
+    assert.deepEqual(await revise('Potvrđujem, može i poštom.',{ship:true}),saved.facts.services[0]?.handoff)
+    assert.deepEqual(await revise('Samo bez pošte.',{ship:false}),{required:true,localExchange:local('Niš')})
+    assert.deepEqual(await revise('Ipak ne može lična predaja.',{clearExchangeCity:true}),
+      {required:true,shippingCountries:['RS']})
+    assert.equal(saved.facts.services[0]?.handoff?.localExchange?.city,'Niš')
+  }
+})
+
+test('a malformed position cannot turn an edit into an extra offer',async()=>{
+  const input={...base,role:'WORKER' as const,businessEnabled:true,text:'Držim matematiku na daljinu.'}
+  const row={ref:ref('Časovi matematike'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}
+  const start=await send(input,{...profile,services:[row]})
+  const update={...input,text:'Ispravka, engleski umesto matematike.',facts:start.facts}
+  const actual=await runInterview(update,async()=>envelope({...profile,services:[
+    {...row,replaceIndex:null,ref:ref('Časovi engleskog jezika')},
+  ]}),undefined,undefined,()=>async()=>envelope({...profile,services:[
+    {...row,replaceIndex:0,ref:ref('Časovi engleskog jezika')},
+  ]}))
+  assert.deepEqual(actual.facts.services.map(s=>s.label),['Časovi engleskog jezika'])
+})
