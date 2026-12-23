@@ -97,3 +97,21 @@ test('an unknown stop never inherits a withdrawn pin while resolving the neighbo
     pointHints:[],baseProfileVersion:null,resultId:null,turns:[],updatedAt:'',mediaIds:[],
     missing:done.missing,facts:done.facts}),'points')
 })
+
+test('returning to the previous town must not silently accept the moved pin, even without a stop number',async()=>{
+  const input=await move()
+  for (const action of ['PICK','DETAIL','SEARCH']) {
+    const result=await runInterview({...input,text:'Prvu tačku vraćamo u Novi Sad kod Sajma.'},async r=>
+      envelope(checkedDecision(r.generationConfig.responseJsonSchema,{
+        status:'READY',intent:'REQUEST',reply:{action,next:'READY',
+          ...(action==='SEARCH'?{}:{question:'Potvrdite tačku na mapi.'}),
+          stops:[{city:'Novi Sad',...(action==='SEARCH'?{lookup:{phrase:'Sajma'}}:{})},
+            {city:'Beograd',...(action==='SEARCH'?{lookup:null}:{})}]},
+      })),undefined,async()=>({city:'Novi Sad',area:null,placeId:'gn:3194360',
+        latitude:45.26,longitude:19.83,resolutionId:'found',privateLabel:'Primer'}),
+        undefined,undefined,async()=> 'Da li je ovo tačno mesto?')
+    assert.deepEqual(result.facts.locations,input.facts?.locations)
+    assert.deepEqual(result.facts.locationChange?.stops,[1],action)
+    assert.equal(result.facts.locationChange?.turnId,input.requestId)
+  }
+})

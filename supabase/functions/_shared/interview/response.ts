@@ -517,7 +517,14 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       }
     }
     needFields(input,facts,changes,clear)
-    if (status==='ASK' && ('time' in changes || 'duration' in changes)) checkTime(facts,input.now)
+    // A new duration can outgrow the old slot, and vice versa. If Gemini
+    // is already asking for the other value, do not reject this edit on
+    // the strength of that old value. READY always checks the whole pair.
+    if (status==='ASK' && ('time' in changes || 'duration' in changes)) {
+      const openTime=missing.includes('time') && !('time' in changes)
+      const openDuration=missing.includes('duration') && !('duration' in changes)
+      if (!openTime) checkTime(openDuration ? {...facts,durationMinutes:undefined} : facts,input.now)
+    }
     if (facts.partialRoute) {
       complete('places',status!=='READY')
       // "locations" hides the former route on clients that still have its

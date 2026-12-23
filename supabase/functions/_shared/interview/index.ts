@@ -110,6 +110,7 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
   const places:({city:string;area?:unknown}|null)[]=[]
+  const changed=new Set(Array.isArray(turn.changedStops)?turn.changedStops:[])
   for (const [index,stop] of map.stops.entries()) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
@@ -130,11 +131,14 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     // another stop must not detach the original point or its proof.
     const saved=input.facts?.locations?.[index]
     const confirmed=input.confirmedLocalities?.[index]
-    const keep=saved && confirmed && sameLocality(confirmed,stop.city,true) && !stop.neighborhood &&
-      stop.lookup==null && !(Array.isArray(turn.changedStops) && turn.changedStops.includes(index+1)) &&
+    // A different city cannot inherit this pin, even if it happens to
+    // equal the earlier suggestion and Gemini omitted the stop number.
+    if (confirmed && !sameLocality(confirmed,stop.city,true)) changed.add(index+1)
+    const keep=saved && confirmed && !changed.has(index+1) && !stop.neighborhood && stop.lookup==null &&
       !(Array.isArray(turn.clear) && turn.clear.includes('places'))
     places.push(keep ? {city:saved} : {city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
   }
+  if (changed.size) turn.changedStops=[...changed]
   // Do not shift numbered stops when one town on a route is still unknown.
   const complete=!places.includes(null)
   const previous=input.facts?.locations
@@ -143,7 +147,7 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   // must not turn an existing confirmation into a new pin request.
   if (action==='PICK' && !input.facts?.partialRoute && complete && previous?.length && input.confirmedPlaces===previous.length &&
       turn.status==='READY' && Array.isArray(turn.missing) && !turn.missing.length &&
-      (turn.changedStops===undefined || (Array.isArray(turn.changedStops) && !turn.changedStops.length)) &&
+      !changed.size &&
       !(Array.isArray(turn.clear) && turn.clear.includes('places')) &&
       (!places.length || (places.length===previous.length &&
         places.every((p,i)=>!!p && !p.area && p.city===previous[i])))) return turn
@@ -284,11 +288,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const repaired=await decide(retry,feedback,asked)
     const next=repaired.decision
     if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {
-      // Both paragraphs, if present, are verbatim model output. The ordinary
-      // decoder still checks the entire text and the full proposed change.
+      // The second model decision can retain this exact, validated ASK
+      // by omitting reply. A new reply is complete and wholly Gemini's.
       if (next.reply===undefined) next.reply=asked
-      else if (typeof next.reply==='string' && next.reply.trim() && !next.reply.startsWith(asked))
-        next.reply=asked+'\n\n'+next.reply
     }
     return accept(repaired)
   }

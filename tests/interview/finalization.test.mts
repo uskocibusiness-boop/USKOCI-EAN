@@ -336,12 +336,12 @@ test('a revision of a saved field keeps the streamed question and commits the co
   assert.deepEqual(out.body,[{type:'preview',text:saved.reply},{type:'result',value:receipt}])
   assert.doesNotMatch(JSON.stringify(out.logs),/zidova|sobe|:field_token/)
 })
-test('a new Gemini sentence after a streamed question is a continuation with one receipt',async()=>{
-  for (const supplement of ['I da li imate boju?',decision.reply,decision.reply+' Imate li boju?']) {
+test('a complete new Gemini question replaces the previous preview with one receipt',async()=>{
+  for (const supplement of ['Da li imate boju?',decision.reply,decision.reply+' Imate li boju?']) {
     const out=await run({live:true,correct:true,supplement,phases:true,elapsed:5410})
     assert.equal(out.commits.length,1)
     const saved=JSON.parse(out.commits[0]!).args.result
-    assert.equal(saved.reply,supplement.startsWith(decision.reply)?supplement:decision.reply+'\n\n'+supplement)
+    assert.equal(saved.reply,supplement)
     assert.equal(out.body[0].text,decision.reply)
     assert.equal(JSON.parse(out.logs.at(-1)!).firstWordMs,1540)
     assert.doesNotMatch(JSON.stringify(out.logs),/zidova|sobe|boju|:field_token/)
