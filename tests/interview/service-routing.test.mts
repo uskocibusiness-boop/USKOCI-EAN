@@ -72,6 +72,20 @@ test('model-selected field work preserves scope, delivery stops and the limits o
   }
 })
 
+test('a supplied ancestor trail agrees with the exact selected ID, never with a sibling',()=>{
+  const family='Završni građevinski radovi', parent='Molerski radovi', leaf='Dekorativno krečenje'
+  const skill='Oslikavanje tehnikom sgrafito'
+  const expected=proposal(leaf,skill)
+  for (const prefix of [[leaf],[parent,leaf],[family,parent,leaf]]) {
+    assert.deepEqual(proposal(leaf,...prefix,skill),expected)
+    assert.equal(proposal(leaf,...prefix).id,node(leaf).id)
+    assert.equal(proposal(leaf,...prefix).path,undefined)
+  }
+  for (const prefix of [[leaf,leaf],['Izrada nameštaja',leaf],[family,leaf],[skill,leaf]]) {
+    assert.throws(()=>proposal(leaf,...prefix,skill),{section:'servicePath',reason:'INVALID_BRANCH'})
+  }
+})
+
 test('a registered prefix binds at the deepest confirmed service and only the new tail is proposed',()=>{
   const plan = proposal('Završni građevinski radovi','moleraj','dekorativno farbanje','Oslikavanje tehnikom sgrafito')
   assert.deepEqual(plan,{id:null,parentId:node('Dekorativno krečenje').id,modes:site,

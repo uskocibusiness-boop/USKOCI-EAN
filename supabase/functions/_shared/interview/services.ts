@@ -9,6 +9,7 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'
 
 type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
   | 'DATE_FORMAT' | 'DATE_VALUE' | 'CLOCK_REQUIRED' | 'CLOCK_AMBIGUOUS' | 'CLOCK_MISSING'
+  | 'INVALID_BRANCH' | 'STALE_BRANCH'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -111,23 +112,33 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     && modes.every(mode=>mode==='ON_SITE'||mode==='REMOTE'),'serviceMode')
   let value: ServicePlan
   const node = checkedReference(index,raw.ref)
-  if (!('path' in raw)) {
-    requireValue(node.kind === 'SERVICE','serviceKind')
-    requireValue(modes.every(mode=>availableModes(index,node).includes(mode)),'serviceMode')
-    value = {id:node.id,label:node.label,modes:[...modes] as Mode[]}
-  } else {
-    // The branch, parent and leaf are chosen by Gemini. Only resolve
-    // identities and validate against the exact snapshot used for this turn.
-    requireValue(Array.isArray(raw.path) && raw.path.length>0 && raw.path.length<=8,'servicePath')
-    const path: NonNullable<ServicePlan['path']> = raw.path.map(item=>{
+  let path: NonNullable<ServicePlan['path']> = []
+  if ('path' in raw) {
+    requireValue(Array.isArray(raw.path) && raw.path.length<=8,'servicePath')
+    path = raw.path.map(item=>{
       fields(item,['kind','label'],'servicePath')
       requireValue(item.kind===undefined || item.kind==='SERVICE','serviceKind')
       requireValue(pathLabel(index,item.label),'serviceLabel')
       return {kind:'SERVICE',label:item.label}
     })
-    const bound = resolvePath(index,node.id,path,modes as Mode[])
-    requireValue(bound,'servicePath')
-    value = bound
+    // An explicit breadcrumb may end its registered part at the same
+    // node as ref. Only consume a contiguous chain of exact catalog IDs.
+    const anchor = path.findIndex(item=>index.names.get(key(item.label))?.id===node.id)
+    if (anchor>=0) {
+      const chain=lineage(index,node)
+      const prefix=path.splice(0,anchor+1)
+      if (prefix.length>chain.length || !prefix.every((item,i)=>chain[anchor-i]!.id===index.names.get(key(item.label))?.id))
+        throw new InvalidModelResponse('servicePath','INVALID_BRANCH')
+    }
+  }
+  if (path.length) {
+    const bound=resolvePath(index,node.id,path,modes as Mode[])
+    if (!bound) throw new InvalidModelResponse('servicePath','INVALID_BRANCH')
+    value=bound
+  } else {
+    requireValue(node.kind === 'SERVICE','serviceKind')
+    requireValue(modes.every(mode=>availableModes(index,node).includes(mode)),'serviceMode')
+    value = {id:node.id,label:node.label,modes:[...modes] as Mode[]}
   }
   if ('capacity' in raw) {
     requireValue(work && (raw.capacity==='PRIVATE' || raw.capacity==='BUSINESS'),'capacity')
@@ -169,7 +180,7 @@ export function storedService(index: Index, service:ServicePlan): ServicePlan {
       key(service.path.at(-1)!.label)===key(service.label) &&
       resolvePath({...index,names:new Map()},service.parentId,service.path,service.modes))
     return {...service,proposedAt:0}
-  requireValue(resolved,'servicePath')
+  if (!resolved) throw new InvalidModelResponse('servicePath','STALE_BRANCH')
   return {...resolved,...(service.territoryIds && {areas:service.areas,territoryIds:service.territoryIds}),...(!resolved.id && {proposedAt:service.proposedAt ?? 0}),
     ...(service.capacity?{capacity:service.capacity}:{}),...(service.handoff?{handoff:service.handoff}:{})}
 }

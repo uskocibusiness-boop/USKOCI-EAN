@@ -88,7 +88,11 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
     feedback=>{
       assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'details',absent:['description','people','payment']})
       return async req=>{
-        assert.deepEqual(contextOf(req).correction,feedback)
+        const retry=contextOf(req)
+        assert.deepEqual(retry.correction,feedback)
+        assert.deepEqual(retry.previousChanges,{title:first.title,time:first.time,services:first.services})
+        assert.equal(retry.known.title,undefined)
+        assert.equal(JSON.stringify(retry).includes(first.reply),false)
         const answer={...first,people:1,description:'Želimo čas engleskog na daljinu.',payment:{mode:'OFFERS'},duration:null}
         assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,{...edit,task:null}))
         return envelope(checkedDecision(req.generationConfig.responseJsonSchema,answer))
@@ -98,6 +102,35 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
   assert.equal(result.facts.people,1)
   assert.equal(result.facts.priceMode,'OFFERS')
 })
+
+test('a premature profile proposal is available only for reconsideration, never committed or logged',async()=>{
+  const worker={...base,role:'WORKER' as const,businessEnabled:true,text:'Držim engleski preko interneta.'}
+  const service={ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:null}
+  const first={...profile,profile:{services:[service]},status:'READY',reply:'Profil je spreman.'}
+  let calls=0
+  const result=await runInterview(worker,async req=>{
+    calls++
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,first))
+  },undefined,undefined,feedback=>{
+    assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'capacity'})
+    return async req=>{
+      calls++
+      const retry=contextOf(req)
+      assert.deepEqual(retry.known.services,[])
+      assert.deepEqual(retry.previousChanges,first.profile)
+      assert.deepEqual(retry.correction,feedback)
+      assert.equal(JSON.stringify(retry).includes(first.reply),false)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+        ...profile,reply:'Da li radite privatno ili u okviru poslovanja?',missing:['capacity'],profile:first.profile,
+      }))
+    }
+  })
+  assert.equal(calls,2)
+  assert.equal(result.status,'ASK')
+  assert.equal(result.facts.services.length,1)
+  assert.equal(result.facts.services[0]?.capacity,undefined)
+})
+
 async function send(input:InterviewInput,payload:Record<string,unknown>){
   let calls=0
   const out=await runInterview(input,async req=>{

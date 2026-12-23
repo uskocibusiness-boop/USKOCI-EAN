@@ -226,7 +226,7 @@ Deno.serve(async req => {
       const done=performance.now()
       if (corrected && receipt.state==='DONE')
         console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section,reason:corrected.reason,
-          initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-firstEnd),
+          absent:corrected.absent,initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-firstEnd),
           correctionMs:Math.round(modelEnd-correctionStart)}))
       if (done-received>=5000 && receipt.state==='DONE') {
         const mapEnd=afterSearch??commit

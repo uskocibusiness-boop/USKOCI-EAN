@@ -6,7 +6,7 @@ import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
 import { afterMapTopics, pendingStreet, sameLocality } from './map-request.ts'
 import { mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
-import { modelRequest } from './gemini.ts'
+import { modelRequest, type Recheck } from './gemini.ts'
 import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
 import type { MapAnswer } from './map-dialogue.ts'
@@ -236,7 +236,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const context={...input,facts}
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
-  const decide = async (send:GeminiTransport,feedback?:Correction,deliveredQuestion?:string) => {
+  const decide = async (send:GeminiTransport,feedback?:Recheck,deliveredQuestion?:string) => {
     const {request}=modelRequest(context,feedback,deliveredQuestion)
     const raw=await send(request)
     const usage=metering(raw)
@@ -324,13 +324,20 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const retry=correct(feedback,first.usage)
     if (!retry) throw error
     // Reuse only an entire, already visible question from this very response.
-    // No untrusted proposal, partial text or client-supplied reply is replayed.
+    // Never replay partial text or a client-supplied reply.
     const sent=delivered?.()
     const previous=first.decision
     const asked=input.previewQuestion && sent && feedback.issue!=='INVALID_REPLY' &&
       previous?.status==='ASK' && previous.reply===sent &&
       previous.map==null && !previous.lookup ? sent : undefined
-    const repaired=await decide(retry,feedback,asked)
+    // A structurally valid draft can still lack required fields. Let Gemini
+    // reconsider just its proposed changes, without committing them, echoing
+    // a premature reply, resending tool calls or putting values in telemetry.
+    const changes=previous?.[input.role==='NEED'?'task':'profile']
+    const incomplete=error instanceof IncompleteDraft && previous?.status==='READY' &&
+      previous.intent===(input.role==='NEED'?'REQUEST':'OFFER') && !isPlain(previous.reply)
+    const repairContext=incomplete && isPlain(changes) ? {...feedback,previousChanges:changes} : feedback
+    const repaired=await decide(retry,repairContext,asked)
     const next=repaired.decision
     if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {
       // The second model decision can retain this exact, validated ASK
