@@ -1,7 +1,7 @@
 import type { createEntries, Fields, Input, Journal, MapTicket, Mutation } from './entries.ts'
 import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
-import { activeTurn, outdatedProfile, readyPoints, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
+import { activeTurn, outdatedProfile, readyPoints, unansweredReview, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute, samePin } from './point-flow.ts'
 import { editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, type Transport } from './submit.ts'
@@ -231,6 +231,11 @@ export function createDraftController(userId:string, role:Role, existing:string|
       const current = result.draft ? saved(result.draft) : state.draft
       io.invalidate(false)
       if (result.state==='FAILED') {
+        // A terminal receipt can arrive without its transcript when the
+        // subsequent read goes offline. Never infer approval from that
+        // stale view if the user clears the returned text.
+        if (!result.draft && current?.stage==='READY' && packet.version===current.version)
+          set({draft:{...current,failedReceipt:packet.requestId}})
         if (!current && packet.version>0 && !op.watchOnly) {
           // The receipt is final, but this screen has no revision to edit.
           // Retry only the history read. load() checks the revision before
@@ -369,6 +374,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
       // A receipt check wins over any local assumption. The database cannot
       // accept this version again once it belongs to an older profile.
       if (op.op==='work.accept' && outdatedProfile(current)) rejected=io.failure('PROFILE_CHANGED')
+      const failed=unansweredReview(current)
+      if (failed && failed!==op.body.keepAfter) rejected=io.failure('STALE')
       if (!rejected && current.stage==='READY' && current.version===version) {
         set({unreceived:true})
         return
@@ -640,6 +647,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval,shown?:Draft) {
     // A late tap belongs to the displayed revision. Never stamp it with a newer version.
     if (shown && state.draft!==shown) return
+    const failed=unansweredReview(state.draft)
+    if (publishes(op) && failed && failed!==params.keepAfter) return
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
         (publishes(op) && state.published) || ((state.heldPhotos || outdatedProfile(state.draft)) && op!=='drafts.remove')) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}

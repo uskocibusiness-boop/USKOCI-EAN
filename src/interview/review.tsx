@@ -59,8 +59,8 @@ function Detail({label,children,art}: {label:string;children:ReactNode;art?:Subj
   </View>
 }
 
-export function DraftReview({ assist, draft:d, session, photos, onBack, change }: {
-  assist:boolean; draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: (focus?:InterviewFocus) => void
+export function DraftReview({ keepAfter, assist, draft:d, session, photos, onBack, change }: {
+  keepAfter?:string; assist:boolean; draft: Draft; session: SessionState; photos: DraftPhotos; onBack: () => void; change: (focus?:InterviewFocus) => void
 }) {
   const { language,t } = useLocale()
   const ai = useAiChoice()
@@ -127,13 +127,14 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const serverExpired = fault(session.issue) && session.issue.code==='TIME_EXPIRED'
   const changeTime = !work && missing < 0 && !confirmPoints && !session.pending && (serverExpired || pastDeadline(cutoff))
   const blocked = disabled || (held && !changeTime) || (activating && (reviewNeeded || !capacityConfirmed(a.services)))
+  const retained=keepAfter ? {keepAfter} : {}
   const done = () => {
     if (blocked) return
     if (missing >= 0) edit(missing)
     else if (confirmPoints) void session.mutate('drafts.points',{points},undefined,d)
-    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true},ai.serviceApproval(),d)
+    else if (work) void session.mutate('work.accept',{...retained,profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true},ai.serviceApproval(),d)
     else if (changeTime || pastDeadline(cutoff)) change({field:'time'})
-    else void session.mutate('tasks.publish',{},ai.serviceApproval(),d)
+    else void session.mutate('tasks.publish',retained,ai.serviceApproval(),d)
   }
   const row = (field:InterviewFocus['field'],value:ReactNode,art?:Subject) =>
     <Detail label={fieldName(field,t)} art={art}>{value}</Detail>

@@ -29,6 +29,8 @@ export type DraftSummary = {
   title?: string | null
 }
 export type Draft = DraftSummary & {
+  /** Local receipt only, replaced with the next full read. */
+  failedReceipt?:string
   facts: InterviewFacts
   baseProfileVersion: number | null
   profileChanged?: boolean
@@ -82,6 +84,14 @@ export function selectedPoints(d: Draft): (Confirmed | null)[] {
 export function readyPoints(points: (Confirmed | null)[]): points is Confirmed[] {
   return points.length > 0 && points.every(p => !!p && p.confirmed && !!p.placeId &&
     Number.isFinite(p.latitude) && Number.isFinite(p.longitude))
+}
+
+// A failed change did not replace the prior proposal. Its approval must be
+// deliberate, tied to the exact failed turn, not just to a draft version.
+export function unansweredReview(d?:Draft) {
+  const last=d?.turns.at(-1)
+  // A pin or photo can advance the version without answering the message.
+  if (d?.stage==='READY') return d.failedReceipt ?? (last?.state==='FAILED' ? last.requestId : undefined)
 }
 
 export function activeTurn(d?: Draft): PendingTurn | undefined {
