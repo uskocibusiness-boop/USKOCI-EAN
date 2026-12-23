@@ -104,6 +104,25 @@ export function savedServiceEdit(index: Index, old: ServicePlan, edit: Record<st
   return fields
 }
 
+// Preserve an already agreed transfer only on a narrower remote workshop
+// selection. An independent new offer or another branch gets no defaults.
+export function keepNarrowedHandoff(index:Index, old:ServicePlan, next:ServicePlan, edit:Record<string,unknown>) {
+  if (!old.handoff?.required || !old.modes.includes('REMOTE') || !next.modes.includes('REMOTE') ||
+      'ship' in edit || 'exchangeCity' in edit || 'clearExchangeCity' in edit) return
+  const anchor=index.byId.get(next.id ?? next.parentId ?? '')
+  if (!anchor?.exchange) return
+  if (old.id) {
+    if (!lineage(index,anchor).some(node=>node.id===old.id)) return
+  } else {
+    // Both paths are still proposals. Require the exact same parent and
+    // a strict prefix, never a conflicting path or merely a similar label.
+    const path=next.path
+    if (old.proposedAt===0 || !old.path?.length || old.parentId!==next.parentId || !path ||
+        path.length<=old.path.length || !old.path.every((p,i)=>key(p.label)===key(path[i]!.label))) return
+  }
+  next.handoff=old.handoff
+}
+
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {
   const work = input.role === 'WORKER'
   fields(raw,['ref','path','modes','ship','exchangeCity',...(work?['capacity']:[])],'service')

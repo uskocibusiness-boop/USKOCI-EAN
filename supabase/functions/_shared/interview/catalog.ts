@@ -225,6 +225,8 @@ export function validateServicePlans(index: Index, plans: readonly ServicePlan[]
           continue
         }
         if (!validLabel(step.label)) throw Error('INVALID_SERVICE_BRANCH')
+        // A workshop can use REMOTE with a handoff. The service itself is valid.
+        if (node.exchange && modes.includes('REMOTE') && !carrying) throw Error('HANDOFF_REQUIRED')
         if (node.kind === 'SERVICE' && !modes.every(m=>node.modes.includes(m)) && !(node.exchange && carrying)) {
           if (!mayExpand(node,node.parent,modes,carrying)) throw Error('INVALID_BRANCH_MODES')
           // Only the local catalogue copy changes, never the parent's offer.

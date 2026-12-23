@@ -164,7 +164,7 @@ test('a new remote child needs a real mode grant and retains any handoff restric
   assert.deepEqual(open.modes,['ON_SITE'])
   assert.throws(()=>validateServicePlans(current,[child(fixed)]),/INVALID_BRANCH_MODES/)
   assert.throws(()=>validateServicePlans(current,[child(node('Molerski radovi'))]),/INVALID_BRANCH_MODES/)
-  assert.throws(()=>validateServicePlans(current,[child(workshop)]),/INVALID_BRANCH_MODES|HANDOFF_REQUIRED/)
+  assert.throws(()=>validateServicePlans(current,[child(workshop)]),/HANDOFF_REQUIRED/)
   validateServicePlans(current,[{...child(workshop),handoff:{required:true,shippingCountries:['RS']}}])
 })
 
@@ -172,7 +172,7 @@ test('a proposed workshop descendant keeps the handoff restriction of its parent
   const workshop = index.rows.find(n=>n.exchange && n.modes.includes('ON_SITE'))!
   const remote: ServicePlan = {id:null,parentId:workshop.id,label:'Obnova ukrasnih detalja',
     path:[{kind:'SERVICE',label:'Obnova ukrasnih detalja'}],modes:['REMOTE']}
-  assert.throws(()=>validateServicePlans(index,[remote]),/INVALID_BRANCH_MODES|HANDOFF_REQUIRED/)
+  assert.throws(()=>validateServicePlans(index,[remote]),/HANDOFF_REQUIRED/)
   assert.throws(()=>validateServicePlans(index,[{...remote,handoff:{required:true}}]),/INVALID_HANDOFF/)
   validateServicePlans(index,[{...remote,handoff:{required:true,shippingCountries:['RS']}}])
   const proposal = {ref:catalogRef(workshop),path:remote.path,modes:['REMOTE']}

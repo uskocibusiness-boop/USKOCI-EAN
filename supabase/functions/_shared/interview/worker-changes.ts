@@ -1,5 +1,5 @@
 import { lineage, type Index } from './catalog.ts'
-import { checkedReference, cleanPlace, priorSelection, savedServiceEdit, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { checkedReference, cleanPlace, keepNarrowedHandoff, priorSelection, savedServiceEdit, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
 import { AreaGap, bindCoverage } from './coverage.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPlain } from './text.ts'
@@ -101,7 +101,7 @@ function refines(index: Index, trade: ServicePlan, related: ServicePlan) {
 /** All indices refer to the pre-turn order. Decode only the structured
  * changes selected by Gemini. An omitted row is never a deletion. */
 export function mergeWorkerServices(index: Index, input: InterviewInput, raw: unknown[], removed: unknown,
-  clarifying=false): ServicePlan[] {
+  clarifying=false, handoffPending=false): ServicePlan[] {
   check(input.role==='WORKER' && Array.isArray(raw) && raw.length<=maximum,'service')
   const original = input.facts?.services ?? []
   const rows = original.map(row=>storedService(index,row))
@@ -156,6 +156,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const next = serviceFromModel(index,input,fields)
     const same=identity(old)===identity(next)
     if (sameService) check(same,'serviceRef')
+    if (!same && !handoffPending) keepNarrowedHandoff(index,old,next,fields)
     setArea(input,next,places,clarifying,i)
     if (next.modes.includes('ON_SITE') && !next.territoryIds && old.territoryIds &&
         (same || refines(index,old,next) || refines(index,next,old))) {

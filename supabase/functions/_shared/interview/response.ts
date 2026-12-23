@@ -7,7 +7,7 @@ import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
 import { bindCoverage, coverageIssues, syncOfferCoverage, territory } from './coverage.ts'
 import { availableModes, validateServicePlans, type Index } from './catalog.ts'
-import { cleanPlace, fields, InvalidModelResponse, priorSelection, requireValue as check, savedServiceEdit, serviceFromModel, serviceIdentity } from './services.ts'
+import { cleanPlace, fields, InvalidModelResponse, keepNarrowedHandoff, priorSelection, requireValue as check, savedServiceEdit, serviceFromModel, serviceIdentity } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -496,7 +496,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   if ('services' in patch || 'removeIndices' in patch) {
     const services = 'services' in patch ? patch.services : []
     check(Array.isArray(services) && services.length <= (need ? 1 : 100),'service')
-    if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices,status==='ASK' && missing.includes('places'))
+    const handoffPending=status==='ASK' && missing.includes('handoff')
+    if (!need) facts.services = mergeWorkerServices(index,input,services,patch.removeIndices,
+      status==='ASK' && missing.includes('places'),handoffPending)
     else if (services.length) {
       let raw=services[0]
       // A mode-only edit refers to the one saved selection, including an
@@ -516,7 +518,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       } else {
         let selected=serviceFromModel(index,input,raw)
         // A repeated ref and a mode-only edit preserve the same agreement.
-        // A different service or explicit transfer choice always stands alone.
+        // Only a narrower workshop can retain it when the ref changes.
         if (current && facts.services.length===1 && isPlain(raw) && !('ship' in raw || 'exchangeCity' in raw) &&
             serviceIdentity(priorSelection(index,current,raw))===serviceIdentity(selected)) {
           // Asking about a different mode leaves a saved choice intact.
@@ -525,6 +527,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
             selected=serviceFromModel(index,input,{...raw,modes:current.modes})
           if (current.handoff?.required && current.modes.includes('REMOTE') && selected.modes.includes('REMOTE'))
             selected.handoff=current.handoff
+        } else if (!handoffPending && current && facts.services.length===1 && isPlain(raw)) {
+          keepNarrowedHandoff(index,current,selected,raw)
         }
         facts.services=[selected]
       }
