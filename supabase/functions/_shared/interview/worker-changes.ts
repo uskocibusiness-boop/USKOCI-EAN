@@ -7,16 +7,16 @@ import type { InterviewFacts, InterviewInput, ServicePlan } from './types.ts'
 
 const maximum = 100
 
-function setArea(input: InterviewInput, row:ServicePlan, places:unknown, clarifying:boolean) {
+function setArea(input: InterviewInput, row:ServicePlan, places:unknown, clarifying:boolean, offerIndex:number|null) {
   if (places==null) return
   check(Array.isArray(places),'places')
   if (!places.length) return
   check(row.modes.includes('ON_SITE') && isMarketCode(input.market),'places')
   const labels=places.map(cleanPlace)
-  const scope=bindCoverage(input.market,labels,undefined,clarifying)
+  const scope=bindCoverage(input.market,labels,undefined,clarifying,offerIndex)
   // An entirely unresolved selection cannot be treated as an omitted
   // scope: a new offer would silently inherit the whole profile area.
-  if (!scope.territoryIds) throw new AreaGap(input.market,labels[0]!,[])
+  if (!scope.territoryIds) throw new AreaGap(input.market,labels[0]!,[],offerIndex)
   Object.assign(row,scope)
 }
 
@@ -126,7 +126,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const {replaceIndex,places,...values} = item
     if (!('replaceIndex' in item)) {
       const addition=serviceFromModel(index,input,values)
-      setArea(input,addition,places,clarifying)
+      setArea(input,addition,places,clarifying,null)
       additions.push(addition)
       continue
     }
@@ -156,7 +156,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const next = serviceFromModel(index,input,fields)
     const same=identity(old)===identity(next)
     if (sameService) check(same,'serviceRef')
-    setArea(input,next,places,clarifying)
+    setArea(input,next,places,clarifying,i)
     if (next.modes.includes('ON_SITE') && !next.territoryIds && old.territoryIds &&
         (same || refines(index,old,next) || refines(index,next,old))) {
       next.areas=old.areas

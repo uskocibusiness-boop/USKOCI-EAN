@@ -137,6 +137,8 @@ export type Correction = {
   areaChoices?: string[][]
   /** Registry labels already resolved in an otherwise ambiguous selection. */
   areaOptions?: string[]
+  /** A row-specific correction must never inherit the profile's union. */
+  offerArea?: {replaceIndex:number|null;places:string[]}
 }
 
 export interface Usage {

@@ -14,9 +14,11 @@ type Coverage = Pick<InterviewFacts,'areas'|'territoryIds'|'radiusKm'>
 export class AreaGap extends Error {
   readonly choices?: string[][]
   readonly resolved: string[]
-  constructor(market:MarketCode,label:string,resolved:string[]) {
+  readonly offerIndex?: number|null
+  constructor(market:MarketCode,label:string,resolved:string[],offerIndex?:number|null) {
     super('INVALID_COVERAGE')
     this.resolved=resolved
+    this.offerIndex=offerIndex
     if (typeof label!=='string' || label.length>160) return
     const municipalities=market==='RS' && municipalRS(nameKey(label))
     const options=municipalities || territoryChoices(label,market)
@@ -161,7 +163,7 @@ function validRadius(km: unknown): km is number {
 
 /** Gemini supplies a complete selection of names. Only the registry assigns IDs.
  * A radius leaves every point for explicit confirmation, even in the same town. */
-export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: number, clarifying=false): Coverage {
+export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: number, clarifying=false, offerIndex?:number|null): Coverage {
   if (!isMarketCode(market) || !Array.isArray(labels)) invalid()
   if (!labels.length) return {}
   if (radiusKm !== undefined && (!validRadius(radiusKm) || labels.length > 12)) invalid()
@@ -182,7 +184,7 @@ export function bindCoverage(market: MarketCode, labels: string[], radiusKm?: nu
   const areas=radiusKm===undefined ? selected.map(t=>t.name) : centers
   // Only Gemini's explicit question about coverage may carry a partial
   // selection. A ready profile must resolve every area, as before.
-  if (gap!==-1 && !clarifying) throw new AreaGap(market,labels[gap]!,areas)
+  if (gap!==-1 && !clarifying) throw new AreaGap(market,labels[gap]!,areas,offerIndex)
   if (!areas.length) return {}
   return radiusKm===undefined ? {areas,territoryIds:selected.map(t=>t.id)} : {areas,radiusKm}
 }

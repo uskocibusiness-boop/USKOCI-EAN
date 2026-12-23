@@ -187,7 +187,9 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
 // Only a completed, metered model decision can be corrected. A network
 // failure, refusal, safety stop or unknown error must never issue a retry.
 function correctionFor(error:unknown):Correction|undefined {
-  if (error instanceof AreaGap) return {issue:'INVALID_COVERAGE',areaChoices:error.choices,areaOptions:error.resolved}
+  if (error instanceof AreaGap) return {issue:'INVALID_COVERAGE',areaChoices:error.choices,
+    ...(error.offerIndex===undefined ? {areaOptions:error.resolved}
+      : {offerArea:{replaceIndex:error.offerIndex,places:error.resolved}})}
   if (error instanceof InvalidModelResponse)
     return {issue:'INVALID_MODEL_RESPONSE',section:error.section,reason:error.reason}
   if (error instanceof IncompleteDraft) return {issue:'INCOMPLETE_FIELDS',section:error.section,

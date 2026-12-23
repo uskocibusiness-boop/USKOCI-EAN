@@ -38,16 +38,14 @@ export function indexCatalog(catalog: Catalog): Index {
   const rows = [...catalog.nodes].sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0)
   const byId = new Map<string,CatalogNode>()
   const names = new Map<string,CatalogNode>()
-  const refs = new Map<string,number>()
   let roots = 0
-  for (const [n,node] of rows.entries()) {
+  for (const node of rows) {
     if (!node.id || byId.has(node.id) || !node.label || !['ROOT','SERVICE'].includes(node.kind)
       || !Array.isArray(node.modes) || node.modes.some(m=>m!=='ON_SITE' && m!=='REMOTE')
       || (node.kind === 'SERVICE') !== !!node.modes.length) throw Error('INVALID_CATALOG_NODE')
     if (node.kind === 'ROOT') roots++
     if ((node.parentId === null) !== (node.kind === 'ROOT')) throw Error('INVALID_CATALOG_ROOT')
     byId.set(node.id,node)
-    refs.set(node.id,n)
     for (const label of [node.label,...node.aliases ?? []]) {
       const k = key(label)
       if (!k || (names.has(k) && names.get(k)?.id !== node.id)) throw Error('AMBIGUOUS_CATALOG_NAME')
@@ -65,33 +63,36 @@ export function indexCatalog(catalog: Catalog): Index {
     codes.set(node.id,typeof id==='number' ? id : next++)
   }
   const index: Index = { version:catalog.version, byId,names,rows,codes,tree:'' }
-  const data = rows.map(node=>{
-    const parent = node.parentId == null ? null : refs.get(node.parentId)
-    if (parent === undefined || !lineage(index,node).length) throw Error('INCOMPLETE_CATALOG')
+  // The model sees the actual branches, including any newly accepted
+  // descendants. No second glossary, candidate filter or positional IDs.
+  type Branch = [ref:string, modes:string, children?:Branch[]]
+  const branches = new Map<string,Branch>()
+  for (const node of rows) {
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
-    return [refFor(index,node.id),node.parentId==null ? null : codes.get(node.parentId),flags]
-  })
-  // A newly approved service has a random UUID. Show the model each parent
-  // alongside its descendants, even when a new UUID sorts before the root.
-  // Row positions never identify a service on the wire.
-  const children=new Map<number|null,number[]>()
-  for (const [n,node] of rows.entries()) {
-    const parent=node.parentId===null ? null : refs.get(node.parentId)!
-    const branch=children.get(parent)
-    if (branch) branch.push(n)
-    else children.set(parent,[n])
+    branches.set(node.id,[refFor(index,node.id)!,flags])
   }
-  const ordered:typeof data=[]
-  const stack=[...children.get(null)!]
+  let root:Branch|undefined
+  for (const node of rows) {
+    const branch=branches.get(node.id)!
+    if (node.parentId===null) {root=branch;continue}
+    const parent=branches.get(node.parentId)
+    if (!parent) throw Error('INCOMPLETE_CATALOG')
+    const children=parent[2]??=[]
+    children.push(branch)
+  }
+  // One root, exactly one link per non-root. Disconnected components
+  // can only be cycles. Check before encoding the full, ordered tree.
+  if (!root) throw Error('INCOMPLETE_CATALOG')
+  const stack=[root]
+  let visited=0
   while (stack.length) {
-    const n=stack.pop()!
-    ordered.push(data[n]!)
-    const branch=children.get(n)
-    if (branch) for (let i=branch.length-1;i>=0;i--) stack.push(branch[i]!)
+    const node=stack.pop()!
+    visited++
+    if (node[2]) for (const child of node[2]) stack.push(child)
   }
-  if (ordered.length!==rows.length) throw Error('INCOMPLETE_CATALOG')
-  index.tree = JSON.stringify({version:catalog.version,count:rows.length,rows:ordered})
+  if (visited!==rows.length) throw Error('CATALOG_CYCLE')
+  index.tree = JSON.stringify({version:catalog.version,count:rows.length,root})
   compiled.set(catalog,index)
   return index
 }

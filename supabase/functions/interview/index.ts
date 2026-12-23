@@ -214,7 +214,7 @@ Deno.serve(async req => {
       // identifiers, model output, search phrases, or per-user traces.
       const done=performance.now()
       if (corrected && receipt.state==='DONE')
-        console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section,
+        console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section,reason:corrected.reason,
           initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-firstEnd),
           correctionMs:Math.round(modelEnd-correctionStart)}))
       if (done-received>=5000 && receipt.state==='DONE') {

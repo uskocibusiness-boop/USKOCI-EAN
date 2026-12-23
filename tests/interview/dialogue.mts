@@ -17,11 +17,20 @@ export function envelope(data: unknown, finishReason = 'STOP', metadata: unknown
 
 export function treeOf(body: GeminiRequest) {
   const prefix = body.systemInstruction.parts[0]!.text
-  const rows = prefix.split('\n').filter(line=>line.startsWith('{') && line.includes('"rows":'))
-  assert.equal(rows.length,1,'expected one complete catalog')
-  return JSON.parse(rows[0]!) as {
-    version:number,count:number,rows:[string,number|string|null,string][]
+  const tree = prefix.split('\n').filter(line=>line.startsWith('{') && line.includes('"root":'))
+  assert.equal(tree.length,1,'expected one complete catalog')
+  type Branch=[string,string,Branch[]?]
+  const {version,count,root}=JSON.parse(tree[0]!) as {version:number,count:number,root:Branch}
+  const rows:[string,number|null,string][]=[]
+  function collect([ref,modes,children]:Branch,parent:number|null) {
+    const code=Number(ref.split('|')[0])
+    assert.ok(Number.isSafeInteger(code))
+    rows.push([ref,parent,modes])
+    children?.forEach(child=>collect(child,code))
   }
+  collect(root,null)
+  assert.equal(rows.length,count)
+  return {version,count,rows}
 }
 
 export function contextOf(body: GeminiRequest) {
