@@ -1,5 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
+import {scrubInterviewText} from '../../supabase/functions/_shared/moderation/privacy.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {fitHistory,turnCeiling} from '../../supabase/functions/_shared/interview/transport.ts'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
@@ -48,9 +49,11 @@ test('address replay is scoped to original permission and current consent, conta
 })
 
 test('ask for the saved address again without generating a copy, searching or trusting a proposed point',async()=>{
-  const input:InterviewInput={...base,requestId:'second',text:'Koja je adresa mog zadatka?',confirmedPlaces:1,
+  const input:InterviewInput={...base,locationAllowed:false,requestId:'second',text:'Koja je adresa mog zadatka?',confirmedPlaces:1,
     facts:{services:[{id:'a1300000-0000-4000-8000-000000000102',label:'Fizička pomoć',modes:['ON_SITE']}],locations:['Novi Sad']}}
   const result=await runInterview(input,async req=>{
+    assert.equal(contextOf(req).text,input.text)
+    assert.equal(contextOf(req).known.address,'CONFIRMED_PRIVATE')
     const body={intent:'TALK',status:'ASK',time:null,duration:null,title:null,description:null,showPoints:true,
       map:null,payment:null,missing:[],reply:'Evo mesta koje ste potvrdili.'}
     assertSchema(req.generationConfig.responseJsonSchema,body)
@@ -66,4 +69,21 @@ test('ask for the saved address again without generating a copy, searching or tr
   assert.equal(inlinePointTurn({...draft,points:[]}),'first')
   assert.equal(inlinePointTurn({...draft,stage:'PUBLISHED'}),undefined)
   assert.doesNotMatch(JSON.stringify(result),/Probna ulica/)
+})
+
+test('a private question about a point is not the address itself, even with location sharing off',()=>{
+  const opts={role:'NEED' as const,locationAllowed:false}
+  for (const text of [
+    'Koja je adresa mog zadatka?', 'Покажите ми адресу.', 'Koju sam adresu potvrdio?',
+    'Koja je tačna adresa?', 'Је ли сачувана моја адреса?', 'Možete li da ponovite adresu?',
+  ]) assert.deepEqual(scrubInterviewText(text,opts),{text,removed:[]},text)
+  for (const text of [
+    'Koja je adresa mog zadatka, Primerova 45?', 'Адреса ми је Примерова', 'Adresa mog zadatka je Tajna',
+    'Покажите ми адресу. Шифра 12345.', 'Koja je adresa? Probna 7.', 'Adresa: 45.25, 19.84',
+    'Moja adresa je na uzorak@example.com', 'Adresa mog zadatka je na Trgu Slobode',
+  ]) {
+    const redacted=scrubInterviewText(text,opts)
+    assert.ok(redacted.removed.length,text)
+    assert.doesNotMatch(redacted.text,/primerov|примеров|tajna|šifra|шифра|probn|@|trgu|[0-9]/iu)
+  }
 })

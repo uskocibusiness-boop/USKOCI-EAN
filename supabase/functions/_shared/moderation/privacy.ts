@@ -415,13 +415,29 @@ function afterStreet(part:string):string[] {
   return normalized(withheld)===prefix ? [withheld,rest] : [part]
 }
 
-/** This exception is private to a location-enabled task turn. Neither
+// A reference to an address is not its value. Without a location grant
+// allow only grammatical words about that field, never an unknown name,
+// number, contact, access detail or appended clause. No search is authorized.
+const topicWords=new Set([
+  'adresa adrese adresi adresu zadatka tačna tačne tačnu tačnoj',
+  'koja koje koju kojoj moja moju mojoj mog mojeg mi da je li sam ste se na za iz',
+  'možete možeš molim vas ponovo ponovite ponovi prikažite prikaži pokažite pokaži',
+  'sačuvao sačuvala sačuvali sačuvana sačuvanu potvrdio potvrdila potvrdili potvrđena potvrđenu',
+  'uneo unela uneli uneta unetu izabrao izabrala izabrali izabrana izabranu',
+].flatMap(words=>normalized(words).split(' ')))
+function addressTopic(value:string,raw:string) {
+  return value.length<=160 && /^[\p{L} ,]+[?!.]*$/u.test(value.trim()) && /\badres[aeiu]\b/.test(raw) &&
+    raw.split(/[\s,.!?]+/).every(word=>!word || topicWords.has(word)) && !privacyReason(value,'assistant')
+}
+
+/** Exact locations are private to a location-enabled task turn. Neither
  * profile interviews nor public text can opt in by mentioning an address. */
 export function scrubInterviewText(value: string, context?: InterviewPrivacy): ReturnType<typeof scrubPublicText> {
   value=separateContact(value)
   if (context?.role === 'NEED' && context.locationAllowed === true) return permittedTaskTurn(value)
   const base = scrubPublicText(value)
   const raw = normalized(value)
+  if (context?.role==='NEED' && addressTopic(value,raw)) return {text:value,removed:[]}
   const street = base.removed.includes('PRIVATE_ADDRESS') || containsStreet(raw) || bareStreet.test(raw)
   const detail=entryDetail.test(raw)
   const contactOnly=!street && !detail && base.removed.includes('CONTACT')
