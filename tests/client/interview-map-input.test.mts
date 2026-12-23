@@ -57,6 +57,15 @@ test('inline maps preserve pending input and only offer a saved route for review
     return null
   }
   function Screen(p:Widget) {return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)}
+  type Position={nativeEvent:{contentSize:{height:number};layoutMeasurement:{height:number};contentOffset:{y:number}}}
+  type Thread=Widget & {ref?:React.Ref<{scrollToEnd:()=>void}>;onContentSizeChange?(w:number,h:number):void
+    onScrollBeginDrag?():void;onScrollEndDrag?(e:Position):void;onMomentumScrollEnd?(e:Position):void}
+  let thread:Thread|undefined,scrolls=0
+  function ScrollView(props:Thread) {
+    React.useImperativeHandle(props.ref,()=>({scrollToEnd:()=>{scrolls++}}),[])
+    if (props.onScrollBeginDrag) thread=props
+    return h(Screen,props)
+  }
   const find=(key:string)=>{const control=widgets.get(key);assert.ok(control,key);return control}
   const press=(key:string)=>actOn(()=>{const c=find(key);assert.ok(!c.disabled,key);c.onPress!()})
   const vault=new Map<string,string>()
@@ -87,7 +96,7 @@ test('inline maps preserve pending input and only offer a saved route for review
   const anim={duration:()=>anim,easing:()=>anim}
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View:Screen,ScrollView:Screen,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
+    'react-native':{View:Screen,ScrollView,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
       BackHandler:{addEventListener:(event:string,fn:()=>boolean)=>{
         assert.equal(event,'hardwareBackPress')
         backListeners.add(fn)
@@ -169,7 +178,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     assert.equal(find('stale-map-input').selectable,true)
     assert.ok(!widgets.has('interview-send') && !widgets.has('interview-input'))
 
-    await t.test('a rejected move keeps the map, cancel restores the saved stop, and a newer revision wins',async()=>{
+    await t.test('a rejected move keeps the map, cancel restores the saved stop, and a newer revision wins',async t=>{
       const prior:Confirmed={placeId:'gn:3194360',latitude:45.26,longitude:19.83,confirmed:true,privateLabel:'Prvo mesto'}
       const draft:Draft={id:'moved',market:'RS',role:'NEED',stage:'READY',version:3,points:[prior],pointHints:[],
         updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,missing:[],
@@ -181,6 +190,36 @@ test('inline maps preserve pending input and only offer a saved route for review
       writes.length=0
       await show()
       assert.ok(widgets.has('review-draft'))
+      await t.test('a late card layout stays above the composer unless the reader scrolled away',()=>{
+        const current=thread
+        assert.ok(current)
+        const measure=(y:number)=>({nativeEvent:{contentSize:{height:1050},layoutMeasurement:{height:640},contentOffset:{y}}})
+        const frames=new Map<number,FrameRequestCallback>()
+        let next=0
+        const raf=globalThis.requestAnimationFrame, cancel=globalThis.cancelAnimationFrame
+        globalThis.requestAnimationFrame=cb=>{frames.set(++next,cb);return next}
+        globalThis.cancelAnimationFrame=id=>{frames.delete(id)}
+        const flush=()=>{for(const cb of frames.values())cb(16);frames.clear()}
+        try {
+          scrolls=0
+          current.onMomentumScrollEnd!(measure(290)) // previous automatic scroll finished at the old height
+          current.onContentSizeChange?.(360,1050)
+          flush()
+          assert.equal(scrolls,1)
+          current.onContentSizeChange?.(360,1055)
+          current.onScrollBeginDrag!()
+          current.onScrollEndDrag!(measure(40))
+          current.onMomentumScrollEnd!(measure(0))
+          current.onContentSizeChange?.(360,1080)
+          flush()
+          assert.equal(scrolls,1)
+          current.onScrollBeginDrag!()
+          current.onScrollEndDrag!(measure(410))
+          current.onContentSizeChange?.(360,1120)
+          flush()
+          assert.equal(scrolls,2)
+        } finally {globalThis.requestAnimationFrame=raf;globalThis.cancelAnimationFrame=cancel}
+      })
       for(const code of ['INVALID_LOCATION','INTERVIEW_STORAGE']){
         await press('inline-point-0')
         await actOn(()=>find('map-inline').onPick!({latitude:45.26,longitude:19.85}))

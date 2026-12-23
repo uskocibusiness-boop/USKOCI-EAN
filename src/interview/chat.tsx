@@ -178,6 +178,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const shown=useRef<string|undefined>(undefined)
   const pins=useRef<PointSubmission|undefined>(undefined)
   const follow=useRef(true)
+  const manualScroll=useRef(false)
   const step=!view && !locationEditing && !focus && !hasInput && !saving && !pending && !session.loadFailed &&
     !session.removed && !session.published &&
     (progress==='idle' || (progress==='loading' && shown.current===d?.id)) ? proposal : undefined
@@ -206,10 +207,16 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     cancelScroll()
     frame.current=requestAnimationFrame(() => {
       frame.current=undefined
-      if (follow.current) list.current?.scrollToEnd({animated:animated && !reduced})
+      if (follow.current) {
+        manualScroll.current=false
+        list.current?.scrollToEnd({animated:animated && !reduced})
+      }
     })
   }, [cancelScroll,reduced])
   const trackEnd=useCallback(({nativeEvent:e}:NativeSyntheticEvent<NativeScrollEvent>)=>{
+    // A programmatic scroll may end at the old height while the recovered
+    // card is mounting. Only a reader's gesture can opt out of following.
+    if (!manualScroll.current) return
     follow.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<60
   }, [])
   useFocusEffect(useCallback(() => {
@@ -413,8 +420,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={s.conversation}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing && !speech) toBottom()}}
-      onScrollBeginDrag={()=>{awaitingHistory.current=false;follow.current=false;cancelScroll()}}
-      onScrollEndDrag={trackEnd} onMomentumScrollEnd={trackEnd}>
+      onContentSizeChange={step==='ready' ? ()=>{if (follow.current) toBottom(arriving || fresh)} : undefined}
+      onScrollBeginDrag={()=>{awaitingHistory.current=false;manualScroll.current=true;follow.current=false;cancelScroll()}}
+      onScrollEndDrag={trackEnd} onMomentumScrollEnd={e=>{trackEnd(e);manualScroll.current=false}}>
       {staleInput && <T selectable testID="stale-map-input">{text}</T>}
       {initial && !failedLoad ? <Reveal style={s.greeting}>
         {speech && level ? <Assistant work={work} height={114} level={level}/> :
