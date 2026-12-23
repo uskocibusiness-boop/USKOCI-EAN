@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { alertCopy } from '../../supabase/functions/_shared/alert-copy.ts'
 import { envelope } from '../../supabase/functions/push/transport.ts'
+import { inboxCopy } from '../../src/alerts/entry.ts'
 
 const fields = {
   title:'Krečenje stana', amount:750000, currency:'RSD', basis:'TOTAL', byAgreement:false,
@@ -25,6 +26,21 @@ test('only the public listing can show its advertised amount with a permitted ta
     for (const title of [undefined,'',' -- ', 'Kontakt na Viber', 'Позовите Марка', 'Zovite me', 'Krečenje 30 m²']) {
       assert.equal(alertCopy({ ...summary,title },'sr-Latn','PLACE').detail,'')
     }
+  }
+})
+
+test('question push and inbox copy ignore author metadata and the conversation',()=>{
+  const eventId='a2123456-4242-4444-9999-123456789012'
+  const item={id:eventId,kind:'QUESTION' as const,createdAt:'2026-12-18T13:00:00Z',read:false,count:1,unreadCount:1}
+  const job={eventId,language:'sr-Latn',preview:'PLACE' as const,lease:'unused',priority:1,token:'fixture',ttl:30}
+  for(const cue of ['QUESTION','ANSWER']) {
+    const plain={cue,title:fields.title,place:fields.place}
+    const summary={...plain,author:{name:'Hidden',avatarId:'Secret'},authorId:'Secret',
+      actorName:'Private',question:'Sensitive',answer:'Sensitive',body:'Hidden'}
+    const payload=envelope({...job,summary})
+    assert.deepEqual(payload,envelope({...job,summary:plain}))
+    assert.deepEqual(payload.data,{eventId})
+    assert.deepEqual(inboxCopy({...item,summary},'sr-Latn'),inboxCopy({...item,summary:plain},'sr-Latn'))
   }
 })
 

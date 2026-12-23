@@ -2,8 +2,6 @@ import { Fragment, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { FlagIcon } from '@/ui/icons'
-import { Portrait } from '@/account/shared'
-import type { Person } from '@/account/models'
 import { usePages } from '@/data/pages'
 import { Failure } from '@/data/rpc'
 import { useLocale } from '@/i18n'
@@ -17,17 +15,16 @@ import { color } from '@/ui/theme'
 import { QuestionEditor } from './editor'
 import { questionCursor, questionRows, writable, type Question } from './model'
 
-function Post({ person,zone,at,text,answer,report }: {
-  person:Person; zone:string; at:string; text:string; answer?:boolean; report?:() => void
+function Post({ mine,zone,at,text,answer,report }: {
+  mine?:boolean; zone:string; at:string; text:string; answer?:boolean; report?:() => void
 }) {
   const { t,language } = useLocale()
-  const name = person.name || t('Bivši korisnik')
   return <View style={answer && s.response}>
     <View style={s.line}>
-      <Portrait name={name} avatarId={person.avatarId} size={answer ? 28 : 34} />
-      <View style={{ flex:1,gap:2 }}>
-        <T tone="action">{name}</T>
-        {answer && <T tone="label" ink={color.green}>{t('Autor zadatka')}</T>}
+      <View style={s.meta}>
+        <T tone="label" ink={answer ? color.green : color.ink}>
+          {answer ? t('Autor zadatka') : mine ? t('Vaše pitanje') : t('Javno pitanje')}
+        </T>
         <T muted tone="small">{formatDateTime(at,zone,language)}</T>
       </View>
       {report && <IconButton plain icon={FlagIcon} ink={color.secondary} size={19} onPress={report}
@@ -68,9 +65,9 @@ function Questions({ job }: { job:Job }) {
     {items.slice(0,limit).map((q,i) => <Fragment key={q.id}>
       {i>0 && <Rule/>}
       <View style={{ gap:9 }}>
-        <Post person={q.author} at={q.at} zone={job.zone} text={q.text}
+        <Post mine={q.mine} at={q.at} zone={job.zone} text={q.text}
           report={q.mine ? undefined : () => router.push('/podrska?questionId='+q.id)}/>
-        {q.answer && q.answeredAt ? <Post person={job.owner} text={q.answer} at={q.answeredAt} zone={job.zone} answer
+        {q.answer && q.answeredAt ? <Post text={q.answer} at={q.answeredAt} zone={job.zone} answer
           report={job.mine ? undefined : () => router.push('/podrska?answerId='+q.id)}/> :
           writable(job,q) && <LinkButton label={t('Odgovorite')} onPress={() => open(q.id)} testID={'answer-question-'+i} />}
       </View>
@@ -97,5 +94,6 @@ const s = StyleSheet.create({
   headingText:{ maxWidth:'100%',flexShrink:1 },
   heading:{ flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:12 },
   line:{ flexDirection:'row',alignItems:'center',gap:10 },
+  meta:{ flex:1,flexDirection:'row',flexWrap:'wrap',alignItems:'center',columnGap:9,rowGap:2 },
   response:{ marginLeft:16,paddingLeft:14,borderLeftWidth:2,borderLeftColor:color.line,marginTop:6 },
 })

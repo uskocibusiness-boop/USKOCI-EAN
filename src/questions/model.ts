@@ -1,11 +1,9 @@
-import type { Person } from '../account/models.ts'
 import type { Job } from '../jobs/models.ts'
 import { checkParticipantText } from '../../supabase/functions/_shared/moderation/policy.ts'
 
 export type Question = {
   id: string
   taskId: string
-  author: Person
   mine: boolean
   text: string
   at: string
@@ -33,11 +31,16 @@ export function questionCursor(first: Question[] | undefined, limit: number) {
 
 export function questionRows(taskId:string, first:Question[] | undefined, tail:Question[]) {
   const seen = new Set<string>()
-  return [...first ?? [],...tail].filter(row => {
-    if (row.taskId !== taskId || seen.has(row.id)) return false
-    seen.add(row.id)
-    return true
-  })
+  const rows:Question[]=[]
+  // Older task pages may still carry a person. Neither the list nor the
+  // reply editor needs that identity. Reports refer only to the question.
+  for (const row of [...first ?? [],...tail]) {
+    if (row.taskId !== taskId || seen.has(row.id)) continue
+    const { id,mine,text,at,answer,answeredAt,canAnswer }=row
+    seen.add(id)
+    rows.push({ id,taskId,mine,text,at,answer,answeredAt,canAnswer })
+  }
+  return rows
 }
 
 export function refreshTail(first:Question[] | undefined, questionId?:string) {

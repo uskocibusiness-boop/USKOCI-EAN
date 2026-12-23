@@ -9,7 +9,7 @@ const open = { id:id(1),version:4,mine:false,free:1,state:'OPEN' as const,closes
 const owner = { ...open,mine:true }
 const entry: Question = {
   id:id(3),taskId:open.id,text:'Ima li lifta?',at:'2026-12-20T11:56:03.123456+00:00',
-  author:{id:id(4),name:'Test',avatarId:null,rating:null,reviews:0},mine:false,answer:null,answeredAt:null,canAnswer:true,
+  mine:false,answer:null,answeredAt:null,canAnswer:true,
 }
 
 test('an embedded first page needs no second read until the list expands past the page boundary', () => {
@@ -27,6 +27,14 @@ test('an embedded first page needs no second read until the list expands past th
   assert.equal(refreshTail(first,first[24]!.id),false)
   assert.equal(refreshTail(first,entry.id),true)
   assert.equal(refreshTail(undefined),true)
+})
+
+test('embedded and paged questions project only public fields, even for older responses',()=>{
+  const legacy={...entry,authorId:id(4),author:{id:id(4),name:'Private',avatarId:id(5),rating:5,reviews:18}}
+  const neutral={...entry,id:id(6),author:{name:'Pitanje',avatarId:null}}
+  for(const items of [questionRows(open.id,[legacy],[neutral]),questionRows(open.id,undefined,[legacy,neutral])]) {
+    assert.deepEqual(items,[entry,{...entry,id:id(6)}])
+  }
 })
 
 test('public form only offers the right action on a current visible job', () => {
