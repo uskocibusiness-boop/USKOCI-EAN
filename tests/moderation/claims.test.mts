@@ -53,6 +53,30 @@ test('a material change cannot be hidden behind a short yes, an omitted unit or 
   assert.equal((await answer('U Zemunu.')).decision,'REVIEW')
 })
 
+test('independent numbers do not change terms or hide a changed price, time or headcount', async () => {
+  let calls = 0
+  const check = async (text: string, question: string, expected: 'ALLOW' | 'BLOCK') => {
+    const result = await moderatePublic({ ...base, text, question }, async () => {
+      calls++
+      throw Error('no provider expected')
+    })
+    assert.equal(result.decision,expected,text)
+    assert.equal(result.reason,expected==='ALLOW'?'OK':'TERMS_CHANGE',text)
+  }
+  for (const number of ['0640000000','064 000 00 00','064-000-0000','+381640000000','+381 64 000 0000']) {
+    await check(number,'Koji je broj telefona?','ALLOW')
+    await check('Ipak me pozovite na '+number+'.','Na koji broj?','ALLOW')
+    await check('Promenio sam broj. Telefon '+number+', cena je 2.000 RSD.','Koja je cena?','ALLOW')
+    await check('Cena je ista. Broj je '+number+'.','Koja je cena?','ALLOW')
+    await check('Telefon '+number+'. Cena je 3000 dinara.','Koja je cena?','BLOCK')
+    await check('3.000, telefon '+number+'.','Koja je cena?','BLOCK')
+    await check('2.000. Telefon '+number+'.','Koja je cena?','ALLOW')
+    await check('3. Broj '+number+'.','Koliko ljudi treba?','BLOCK')
+    await check('11, telefon '+number+'.','Kada počinjemo?','BLOCK')
+  }
+  assert.equal(calls,0)
+})
+
 test('semantic uncertainty sends only the needed projection, once, without hidden locations or identities', async () => {
   let calls = 0
   const privateTerms = { ...terms, title: 'Primer', description: 'Ulica Primera 55', userId: 'PRIVATE_ID',

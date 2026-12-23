@@ -46,6 +46,8 @@ const unclearQuantity = new RegExp('\\b(?:\\w+(?:naest|najst|naeset|deset|teen|d
   + unitNames + '|osob\\w*|radnik\\w*|ljudi|people|workers?)\\b')
 const blocked: PublicCheck = { decision: 'BLOCK', reason: 'TERMS_CHANGE' }
 const unclear: PublicCheck = { decision: 'REVIEW', reason: 'TERMS_UNCLEAR' }
+// Separate claims without splitting a decimal or a thousands separator.
+const boundary = /([!?;]|[.,](?!\d))/
 
 function scope(text: string, currency: string): Map<string, Set<number>> {
   const values = new Map<string,Set<number>>()
@@ -132,21 +134,24 @@ export function evaluateTerms(input: PublicInput): PublicCheck | undefined {
   // consent to any other proposed change in the preceding question.
   const adopts = affirmative.test(reply) && (input.language === 'sq' || !/^po\b/.test(reply))
   if (adopts && !input.question && /^(?:da|moze|moze i tako|vazi|dogovoreno|tako je|naravno|yes|sure|correct|ok|po|lahko)$/.test(reply)) return unclear
-  let raw = (adopts && input.question ? input.question + ' ' : '') + input.text
-  const bare = /^\s*(\d+(?:[.,]\d+)*)\s*[.!]?\s*$/.exec(numeric(input.text))
-  if (bare) {
-    const asked = key(input.question ?? '')
-    const unit = askedUnit.exec(asked)?.[1]
-    if (unit) raw = bare[1] + ' ' + unit
-    else if (commercial.test(asked)) raw = 'cena ' + bare[1] + ' ' + input.currency
-    else if (/\b(?:ljudi|osoba|radnika|people|workers)\b/.test(asked)) raw += ' osobe'
-    else if (/\b(?:koliko sati|hours|trajanje|traje)\b/.test(asked)) raw += ' sati'
-    else if (/\b(?:pocetak|pocinjemo|kada|start)\b/.test(asked)) raw = 'u ' + bare[1]
-    else return unclear
-  }
+  // Only a standalone quantity in context can borrow the question's unit.
+  // Keep all other statements for their own checks, including after a comma.
+  const asked = key(input.question ?? '')
+  const unit = askedUnit.exec(asked)?.[1]
+  const answer = !asked ? input.text : input.text.split(boundary).map(part => {
+    const value = numeric(part).trim()
+    if (!/^(?:0|[1-9]\d*)(?:[.,]\d+)*$/.test(value)) return part
+    if (unit) return value + ' ' + unit
+    if (commercial.test(asked)) return 'cena ' + value + ' ' + input.currency
+    if (/\b(?:ljudi|osoba|radnika|people|workers)\b/.test(asked)) return value + ' osobe'
+    if (/\b(?:koliko sati|hours|trajanje|traje)\b/.test(asked)) return value + ' sati'
+    if (/\b(?:pocetak|pocinjemo|kada|start)\b/.test(asked)) return 'u ' + value
+    return part
+  }).join('')
+  const raw = (adopts && input.question ? input.question + '; ' : '') + answer
   const t = key(raw)
   if (/^(?:ne )?(?:nema dodatnih uslova|nema dodatnih uvjeta|nema dodatnih troskova|bez dodatnih troskova|nema promene cene|nema promjene cijene|cena se ne menja|cijena se ne mijenja|uslovi se ne menjaju|uvjeti se ne mijenjaju|no extra costs|no change in price|no new requirements)$/.test(t)) return
-  if (expansion.test(t) || (change.test(t) && (material.test(t) || /\d|\b(?:lift\w*|elevator|dvigalo)\b/.test(t)))) return blocked
+  if (expansion.test(t)) return blocked
   const terms = input.terms ?? {}
   if (!isMarketCode(input.market)) return unclear
   const context: InterviewInput = {
@@ -158,10 +163,12 @@ export function evaluateTerms(input: PublicInput): PublicCheck | undefined {
   if (people != null) checks.push(terms.people == null ? unclear : people !== terms.people ? blocked : undefined)
   const modes = readModes(raw)
   if (modes.length) checks.push(terms.mode == null ? unclear : modes.some(mode => mode !== terms.mode) ? blocked : undefined)
-  if (adopts && input.question) {
-    checks.push(changesPrice(input.question,input,terms,context))
-    checks.push(changesPrice(input.text,input,terms,context))
-  } else checks.push(changesPrice(raw, input, terms, context))
+  for (const part of raw.split(boundary)) {
+    if (!part || boundary.test(part)) continue
+    const clause = key(part)
+    if (change.test(clause) && (material.test(clause) || /\b(?:lift\w*|elevator|dvigalo)\b/.test(clause))) return blocked
+    checks.push(changesPrice(part, input, terms, context))
+  }
   checks.push(changesTime(raw, input, terms, context))
   const published = [terms.title ?? '', terms.description ?? ''].join(' ')
   // We never request a precise private location for moderation. When the

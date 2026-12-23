@@ -50,6 +50,11 @@ begin
     exception when raise_exception then if sqlerrm<>'PUBLIC_'||row_check.reason then raise; end if; end;
   end loop;
   perform private.assert_public('Nema dodatnih uslova','ANSWER');
+  perform private.assert_public('Ipak me pozovite na '||phone||'.','ANSWER');
+  perform private.assert_public('Promenio sam broj. Telefon +381-60-000-0000, cena je 5000 RSD.','ANSWER');
+  perform private.assert_public('Broj je 0640000000. Cena ostaje 5000 RSD.','ANSWER');
+  perform pg_temp.expect(private.public_text_rule('Broj je '||phone||'. Nova cena je 6000 RSD.','ANSWER',false)='TERMS_CHANGE',
+    'an independent number cannot mask a material change');
   perform pg_temp.expect(private.public_text_reason(email,'TASK')='CONTACT'
     and private.public_text_reason(phone,'TASK')='CONTACT' and private.public_text_reason(rev,'TASK')='CONTACT',
     'notification titles still use strict checks');

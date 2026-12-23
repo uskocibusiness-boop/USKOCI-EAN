@@ -188,8 +188,12 @@ begin
       '^(?:ne )?(?:nema dodatnih uslova|nema dodatnih uvjeta|nema dodatnih troskova|bez dodatnih troskova|nema promene cene|nema promjene cijene|cena se ne menja|cijena se ne mijenja|uslovi se ne menjaju|uvjeti se ne mijenjaju|no extra costs|no change in price|no new requirements)$' then return null; end if;
   if kind = 'ANSWER' and (
     words ~ $re$\y(?:uz to|pored toga|jos i|jos treba|jos morate|dodaj\w*|dodatni posao|osim toga|i jos|i obavezno|i da se|takodje morate|takoder morate|treba i|trebace i|trebat ce i|bice potrebno i|also need|also have to|and also|plus another|in addition|extra work|treba i da|dopolnitelno)\y$re$
-    or (words ~ $re$\y(?:ipak|umesto|umjesto|zapravo|sada je|sad je|smanj\w*|povec\w*|umanj\w*|promen\w*|promijen\w*|menjam\w*|menja se|novi termin|nova cena|nova cijena|doplat\w*|dodatn\w*|produz\w*|pomer\w*|pomjer\w*|premest\w*|namesto|po novom|naknadno|from now|instead|now it is|change\w*|new price|new time|extra|reduc\w*|increase\w*|tjeter|ne vend|shto\w*|prestaven\w*)\y$re$
-      and (words ~ $re$\y(?:cen\w*|cijen\w*|iznos\w*|naknad\w*|satnic\w*|isplat\w*|placam\w*|placen\w*|budzet\w*|racunajte|vrem\w*|termin\w*|datum\w*|dan\w*|rok\w*|pocet\w*|pocinj\w*|zavrset\w*|lokacij\w*|adres\w*|mest\w*|mjest\w*|uslov\w*|uvjet\w*|sat\w*|minut\w*|radni\w*|ljudi|osob\w*|alat\w*|materijal\w*|licenc\w*|kombi\w*|vozil\w*|prevoz\w*|prijevoz\w*|jos i|posl\w*|obim\w*|kolicin\w*|radov\w*|amount|price\w*|cost\w*|pay\w*|rate\w*|hours?|date|time|deadline|tools?|materials?|van|location|work\w*|job|scope|people|workers?|person|cmim\w*|orari\w*|rabot\w*)\y$re$ or words ~ '[0-9]'))
+    or exists (
+      -- Changes and terms must be linked in the same statement.
+      select 1 from regexp_split_to_table(raw, '[!?;]|[.,](?!\d)') as clauses(part)
+      where part ~ $re$\y(?:ipak|umesto|umjesto|zapravo|sada je|sad je|smanj\w*|povec\w*|umanj\w*|promen\w*|promijen\w*|menjam\w*|menja se|novi termin|nova cena|nova cijena|doplat\w*|dodatn\w*|produz\w*|pomer\w*|pomjer\w*|premest\w*|namesto|po novom|naknadno|from now|instead|now it is|change\w*|new price|new time|extra|reduc\w*|increase\w*|tjeter|ne vend|shto\w*|prestaven\w*)\y$re$
+        and part ~ $re$\y(?:cen\w*|cijen\w*|iznos\w*|naknad\w*|satnic\w*|isplat\w*|placam\w*|placen\w*|budzet\w*|racunajte|vrem\w*|termin\w*|datum\w*|dan\w*|rok\w*|pocet\w*|pocinj\w*|zavrset\w*|lokacij\w*|adres\w*|mest\w*|mjest\w*|uslov\w*|uvjet\w*|sat\w*|minut\w*|radni\w*|ljudi|osob\w*|alat\w*|materijal\w*|licenc\w*|kombi\w*|vozil\w*|prevoz\w*|prijevoz\w*|jos i|posl\w*|obim\w*|kolicin\w*|radov\w*|amount|price\w*|cost\w*|pay\w*|rate\w*|hours?|date|time|deadline|tools?|materials?|van|location|work\w*|job|scope|people|workers?|person|cmim\w*|orari\w*|rabot\w*)\y$re$
+    )
   ) then return 'TERMS_CHANGE'; end if;
   return null;
 end
