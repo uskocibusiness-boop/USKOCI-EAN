@@ -11,7 +11,7 @@ const edit={intent:'REQUEST',status:'ASK',reply:'Da li treba još nešto da dopu
 const profile={intent:'OFFER',status:'ASK',reply:'Šta biste još želeli da dodate?'}
 
 test('the real provider envelope has no blank form on a detour and no repeated fields on an edit',async()=>{
-  const hello={...message,map:null,task:null}
+  const hello={...message,task:null}
   const input={...base,text:'Ćao',previewQuestion:true}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   assertSchema(schema,hello)
@@ -20,7 +20,7 @@ test('the real provider envelope has no blank form on a detour and no repeated f
   const data={services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
     title:'Čas engleskog',description:'Želimo da naučimo prve reči.',people:1,duration:{minutes:60},
     time:{kind:'FLEXIBLE'},payment:{mode:'MY_PRICE',minor:350000,basis:'TOTAL',currency:'RSD'}}
-  const step={...edit,map:null,status:'READY',reply:'Pregledajte zadatak.'}
+  const step={...edit,status:'READY',reply:'Pregledajte zadatak.'}
   const saved=await runInterview({...input,text:'Želim uvodni čas engleskog onlajn od sat vremena. Kada god. Nudim 3500 dinara.'},async req=>{
     const answer={...step,task:data}
     assertSchema(req.generationConfig.responseJsonSchema,answer)
@@ -61,7 +61,7 @@ test('profile changes are explicit, sparse and distinct from an aside or an unsa
 })
 
 test('an incomplete ready decision identifies the omitted fields instead of asking Gemini to guess the error',async()=>{
-  const first={...edit,status:'READY',reply:'Pogledajte zadatak.',map:null,
+  const first={...edit,status:'READY',reply:'Pogledajte zadatak.',
     services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
     title:'Čas engleskog',time:{kind:'FLEXIBLE'}}
   const result=await runInterview({...base,text:'Treba nam jedan predavač engleskog na daljinu, bilo kada. Tražimo ponude.'},
@@ -71,7 +71,7 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
       return async req=>{
         assert.deepEqual(contextOf(req).correction,feedback)
         const answer={...first,people:1,description:'Želimo čas engleskog na daljinu.',payment:{mode:'OFFERS'},duration:null}
-        assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,{...edit,map:null,task:null}))
+        assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,{...edit,task:null}))
         return envelope(checkedDecision(req.generationConfig.responseJsonSchema,answer))
       }
     })
@@ -101,7 +101,7 @@ for(const role of ['NEED','WORKER'] as const) for(const previewQuestion of [fals
       assert.throws(()=>checkedDecision(schema,invalid))
     }
     assert.throws(()=>checkedDecision(schema,{...message,confirmed:true}))
-    const greeting=role==='NEED' && previewQuestion ? {...message,map:null} : message
+    const greeting=message
     const out=await send(input,greeting)
     assert.deepEqual(out.facts,{services:[],intent:'TALK'})
     assert.deepEqual(out.missing,[])
@@ -274,11 +274,12 @@ test('a malformed position cannot turn an edit into an extra offer',async()=>{
 test('the open topic cannot enumerate and mask independent changes or mix roles',async()=>{
   const input={...base,previewQuestion:true,text:'Treba nam lektor za 4 stranice sutra u 11, do 900 dinara ukupno. Šta još treba?'}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
-  const ask={intent:'REQUEST',status:'ASK',map:null,reply:'Na kojem jeziku je tekst?',missing:['details']}
+  const ask={intent:'REQUEST',status:'ASK',reply:'Na kojem jeziku je tekst?',missing:['details']}
   const invalid=['details','places','time','payment','handoff','capacity','scope','people','duration','modes','service','time','payment']
   for (const missing of [invalid,['people','time'],['capacity'],['scope']])
     assert.throws(()=>checkedDecision(schema,{...ask,missing}))
-  assert.throws(()=>checkedDecision(schema,edit))
+  checkedDecision(schema,edit)
+  assert.throws(()=>checkedDecision(schema,{...edit,map:null}))
   const work=modelRequest({...input,role:'WORKER'}).request.generationConfig.responseJsonSchema
   for(const missing of [['people'],['time'],['duration'],['payment']])
     assert.throws(()=>checkedDecision(work,{...profile,missing}))

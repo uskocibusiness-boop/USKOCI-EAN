@@ -105,7 +105,7 @@ function qualifiedRS(key: string): Territory | undefined {
 
 // A canonical name takes precedence over a lookup hint for a similarly
 // named village. Otherwise only a unique, registered RS alias is eligible.
-function territory(label: string, market: MarketCode): Territory | undefined {
+export function territory(label: string, market: MarketCode): Territory | undefined {
   if (typeof label !== 'string' || label.length > 160) return
   const key = nameKey(label)
   if (market==='RS') {

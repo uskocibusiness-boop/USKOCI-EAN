@@ -178,8 +178,14 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     await render()
     assert.ok([...nodes].some(p=>p.children==='Fotografija · Bez odgovora'))
     assert.ok(![...nodes].some(p=>p.testID==='interview-restored' || p.testID==='interview-send'))
-    session.draft=draft;question=true
+    session.draft=draft
+    Object.assign(session,{askingMap:'before',progress:'saving',busy:true})
+    await render();ask('normal','normal')
+    assert.ok(![...nodes].some(p=>p.testID==='after-map' || p.children==='Kada?'))
+    Object.assign(session,{askingMap:undefined,progress:'idle',busy:false})
+    question=true
     await render();get('after-map');ask('normal','normal')
+    assert.equal([...nodes].filter(p=>p.children==='Kada?').length,1)
     await edit('Odgovor');ask('attention','normal')
     question=false
     await edit('Dopuna');ask('attention')

@@ -15,10 +15,15 @@ const turn=(input:InterviewInput,patch:object)=>runInterview(input,async req=>{
 async function waiting(topic:'service'|'payment',confirmedPlaces:number):Promise<InterviewInput> {
   const question=topic==='service'?'Koji molerski posao Vam je potreban?':'Koji iznos nudite ili želite ponude?'
   const pin=await turn({...base,text:'Treba mi moler, sam ću označiti mesto.',requestId:'first'},{
-    services:[service('Molerski radovi')],missing:[topic],reply:'Označite mesto.',
-    map:{action:'PICK',stops:[{city:'Novi Sad'}],afterMap:{step:'ASK',topic,question}},
+    services:[service('Molerski radovi')],missing:[topic],
+    reply:{action:'PICK',stops:[{city:'Novi Sad'}],next:topic,question:'Označite mesto.'},
   })
-  assert.equal(pin.facts.afterMap?.reply,question)
+  assert.deepEqual(pin.facts.mapNext,{turnId:'first',topic})
+  assert.equal(pin.facts.afterMap,undefined)
+  // The current client reads the saved reply after the pin. Older saved
+  // drafts may also already have one, pending their first confirmation.
+  delete pin.facts.mapNext
+  pin.facts.afterMap={turnId:'first',topic,reply:question}
   return {...base,confirmedPlaces,facts:pin.facts,text:'Trebaju mi dve osobe.',requestId:'second'}
 }
 

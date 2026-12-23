@@ -11,26 +11,31 @@ const town='Novi Sad'
 const answer='Da li je odredište Beograd ili Subotica, ili želite da stanete u oba grada?'
 const outcomes={ifOnMap:'Da li odgovara prikazana oznaka?',ifMissing:'Postoji li obližnji objekat?',
   ifSeveral:'Koji ulaz Vam odgovara?',ifUnavailable:'Možete li sami da označite mesto na mapi?'}
-const stop=(city:string|null,phrase?:string)=>({city,lookup:phrase ? {...outcomes,phrase} : null})
+const stop=(city:string|null,phrase?:string)=>({city,lookup:phrase ? {phrase} : null})
 const plan=(...stops:(ReturnType<typeof stop>&{neighborhood?:string})[])=>({
-  action:stops.some(s=>s.lookup)?'SEARCH':'DETAIL',stops,afterMap:{step:'ASK',topic:'people',question:'Koliko ljudi je potrebno?'},
+  action:stops.some(s=>s.lookup)?'SEARCH':'DETAIL',stops,next:'people',
 })
 const ask={intent:'REQUEST',status:'ASK',reply:answer,missing:['places'],title:null,description:null,services:[],
-  time:null,duration:null,payment:null,map:null}
+  time:null,duration:null,payment:null}
 const start:InterviewInput={...base,requestId:'first',locationAllowed:true,
   text:'Vozite me iz Novog Sada za Beograd, do Subotice. Sačekajte da preuzmem dve kutije pa me vratite. Za sve 6.000 dinara.'}
 const freight={...start,text:'Potreban je prevoz samo dve kutije u Suboticu, bez putnika.'}
 const transport={ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}
 const point={city:town,latitude:45,longitude:20,placeId:'town',resolutionId:'proof',area:null}
 
-function turn(input:InterviewInput,map:unknown,patch:Record<string,unknown>={},found:MapSuggestion[]=[]) {
+function turn(input:InterviewInput,map:{action:string;next:string;stops:{city:string|null;neighborhood?:string}[]}|null,patch:Record<string,unknown>={},found:MapSuggestion[]=[]) {
   const calls:string[]=[]
   const decisions:ReturnType<typeof contextOf>[]=[]
   const result=runInterview(input,async req=>{
     decisions.push(contextOf(req))
-    const decision={...ask,map,...patch}
+    const action=map?.action==='SEARCH'?map:map && {...map,
+      stops:map.stops.map(({city,neighborhood})=>({city,...(neighborhood && {neighborhood})})),
+      question:patch.reply??answer}
+    const decision={...ask,...patch,...(action && {reply:action})}
     return envelope(checkedDecision(req.generationConfig.responseJsonSchema,decision))
-  },undefined,async query=>{calls.push(query);return found[calls.length-1]??'missing'})
+  },undefined,async query=>{calls.push(query);return found[calls.length-1]??'missing'},undefined,undefined,
+    async ({result})=>result==='found'?outcomes.ifOnMap:result==='unavailable'?outcomes.ifUnavailable:
+      result==='several'?outcomes.ifSeveral:result==='town'?String(patch.reply??answer):outcomes.ifMissing)
   return {calls,decisions,result}
 }
 
@@ -137,7 +142,7 @@ test('resolving a gap invalidates only its old same-city pin even after an unrel
   assert.equal(c.facts.partialRoute,undefined)
   assert.equal(c.facts.mapRequest,undefined)
   const reviewed=await turn({...input,facts:b.facts,requestId:'manual',text:'I druga stanica je Novi Sad, sam ću je označiti.'},
-    {...plan(stop(town),stop(town),stop(town)),action:'PICK',afterMap:{step:'READY'}},
+    {...plan(stop(town),stop(town),stop(town)),action:'PICK',next:'READY'},
     {status:'READY',missing:[],reply:'Potvrdite položaj druge stanice.',people:1,
       title:'Prevoz kutija',description:'Treba preneti dve kutije.',time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'}}).result
   assert.equal(reviewed.facts.partialRoute,undefined)

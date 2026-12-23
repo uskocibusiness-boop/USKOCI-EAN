@@ -117,13 +117,20 @@ function nameSpan(source:string, name:string, mode:'source'|'compare'|'public'='
  * is never displayed, stored, sent to a provider or used for a lookup. */
 export function withoutStops(sentence:string, accepted:ReadonlySet<string>) {
   if (!accepted.size) return sentence
-  let text=cyrillic(normalize(sentence))
+  let text=cyrillic(normalize(sentence)).replace(/ (?:бр\.?|број) (?=\d)/gu,' ')
   for (const value of [...accepted].sort((a,b)=>b.length-a.length)) {
     const name=cyrillic(normalize(value))
     if (name.length<3) continue
-    const span=literalSpan(text,name) ?? nameSpan(text,name,'compare')
-    if (span && !cutNumber(text,span.start,span.start+span.size))
-      text=text.slice(0,span.start)+'…'+text.slice(span.start+span.size)
+    let offset=0
+    while (offset<text.length) {
+      const rest=text.slice(offset)
+      const span=literalSpan(rest,name) ?? nameSpan(rest,name,'compare')
+      if (!span || !span.size) break
+      const pos=offset+span.start
+      if (cutNumber(text,pos,pos+span.size)) { offset=pos+span.size; continue }
+      text=text.slice(0,pos)+'…'+text.slice(pos+span.size)
+      offset=pos+1
+    }
   }
   return text
 }
@@ -241,6 +248,55 @@ function numberedStreet(value:string) {
   return space>0 && houseNumber.test(value.slice(space+1)) ? value.slice(0,space) : undefined
 }
 
+/** Expose only ordinal positions. The original label and the provider's
+ * result cannot be used to search a different city or another draft. */
+export function editableProposals(input:InterviewInput) {
+  const old=input.facts?.mapRequest
+  if (!old?.expiresAt || !(old.expiresAt>Date.parse(input.now)) || input.confirmedPlaces ||
+      !input.locationAllowed || !input.requestId || input.role!=='NEED') return
+  const editable=old.queries.flatMap((query,i)=>{
+    const city=input.facts?.locations?.[i]
+    return city && query?.endsWith(', '+city) && isPlain(old.suggestions?.[i]) &&
+      numberedStreet(query.slice(0,-city.length-2)) ? [i+1] : []
+  })
+  return editable.length?editable:undefined
+}
+
+// Only the live request of this draft can supply the unchanged part of an
+// explicit edit. Never recover a street from chat history or a provider label.
+function priorStop(input:InterviewInput,facts:InterviewFacts,i:number) {
+  const old=input.facts?.mapRequest, city=input.facts?.locations?.[i]
+  const query=old?.queries[i], hit=old?.suggestions?.[i], change=facts.locationChange
+  if (input.role!=='NEED' || !input.locationAllowed || input.confirmedPlaces || !input.requestId ||
+      !change?.stops.length || change.turnId!==input.requestId ||
+      !old?.turnId || old.turnId===input.requestId || typeof old.expiresAt!=='number' ||
+      !Number.isSafeInteger(old.expiresAt) || !(old.expiresAt>Date.parse(input.now)) ||
+      !city || city!==facts.locations?.[i] || old.queries.length!==facts.locations.length ||
+      old.queries.length!==input.facts?.locations?.length || !query?.endsWith(', '+city) || !hit || hit==='unavailable') return
+  return {name:query.slice(0,-city.length-2),hit,changed:change.stops.includes(i+1)}
+}
+
+// Echoing a neighbour while editing another stop must not discard its
+// existing result. This match cannot authorize a new provider request.
+export function repeatedStop(input:InterviewInput,facts:InterviewFacts,i:number,lookup:unknown) {
+  if (!isPlain(lookup) || lookup.extend || typeof lookup.phrase!=='string') return
+  const prior=priorStop(input,facts,i)
+  if (prior && !prior.changed && normalize(lookup.phrase)===normalize(prior.name)) return prior.hit
+}
+
+function correctedNumber(input:InterviewInput,facts:InterviewFacts,i:number,source:string,phrase:string) {
+  if (input.market!=='RS' || (input.focus?.placeIndex!==undefined && input.focus.placeIndex!==i)) return
+  const prior=priorStop(input,facts,i)
+  if (!prior?.changed) return
+  const street=numberedStreet(prior.name)
+  if (!street) return
+  const repeated=numberedStreet(phrase)
+  if (repeated && cyrillic(normalize(repeated))!==cyrillic(normalize(street))) return
+  const number=repeated ? phrase.slice(repeated.length+1) : phrase
+  if (!houseNumber.test(number) || !checkedSpan(source,number,false)) return
+  return street+' '+number
+}
+
 // For irregular town cases, require a complete registered variant in the
 // current text. Never use accent-folded search results as authority.
 function townVariant(source:string,city:string) {
@@ -290,9 +346,11 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       }
       continue
     }
-    if (!span && !(townOnly && input.market==='RS' && townVariant(current,phrase))) continue
-    let street = phrase
-    if (!resume && hint.extend===true) {
+    const correction=!resume && (hint.extend===true || (!span && numberedStreet(phrase)))
+      ? correctedNumber(input,facts,i,current,phrase) : undefined
+    if (!correction && !span && !(townOnly && input.market==='RS' && townVariant(current,phrase))) continue
+    let street = correction ?? phrase
+    if (!correction && !resume && hint.extend===true) {
       const old = input.facts?.mapRequest
       const stop = old?.suggestions?.[i]
       const prior = old?.queries[i]

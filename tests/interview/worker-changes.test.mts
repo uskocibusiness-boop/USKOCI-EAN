@@ -3,7 +3,8 @@ import test from 'node:test'
 import { catalogRef, indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
 import type { InterviewFacts, InterviewInput, ServicePlan } from '../../supabase/functions/_shared/interview/types.ts'
 import { checkWorkerExclusions, mergeWorkerServices } from '../../supabase/functions/_shared/interview/worker-changes.ts'
-import { base, job, ref, respond } from './dialogue.mts'
+import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
+import { base, contextOf, envelope, job, ref, respond, usage } from './dialogue.mts'
 import { seedCatalog } from './seed.mts'
 
 const index = indexCatalog(seedCatalog)
@@ -81,6 +82,46 @@ test('an indexed extra mode stays undeclared until explicitly confirmed, just li
   }]},{...worker,facts:partial.facts})
   assert.deepEqual(complete.facts.services.map(r=>r.capacity),['BUSINESS','PRIVATE'])
   assert.deepEqual(complete.facts.areas,initial.facts.areas)
+})
+
+test('a new mode without a declaration can be clarified while keeping an accepted bio and narrowed scope',async()=>{
+  const worker={role:'WORKER' as const,businessEnabled:true}
+  const broad={ref:ref('Časovi plesa'),path:[],modes:['ON_SITE'],capacity:'BUSINESS'}
+  const specific={...broad,path:[{kind:'SERVICE',label:'Časovi latino plesa'}]}
+  const bio='Držim časove latino plesa i za potpune početnike.'
+  const before=await respond({services:[broad,specific],places:['Beograd'],bio:{action:'SUGGEST'},reply:bio},worker)
+  const input={...base,...worker,facts:before.facts,history:[
+    {role:'user' as const,text:'Samo latino ples, uživo kao trgovac. Predloži opis.'},
+    {role:'assistant' as const,text:bio},
+  ],text:'Može opis. Dodaj i rad na daljinu.'}
+  const accepted={action:'ACCEPT',text:bio}
+  const profile={services:[{...specific,modes:['REMOTE'],capacity:null}],bio:accepted,removeIndices:[0]}
+  const reply='U kom svojstvu držite časove na daljinu?'
+  const question={intent:'OFFER',status:'ASK',missing:['capacity'],profile,reply}
+  const direct=await respond(question,input)
+  const charges:number[]=[]
+  const waiting=await runInterview(input,async()=>envelope({intent:'OFFER',status:'READY',profile,reply:'Pregledajte profil.'}),
+    cost=>charges.push(cost.totalTokenCount),undefined,feedback=>async request=>{
+      assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'capacity'})
+      const context=contextOf(request)
+      assert.deepEqual(context.correction,feedback)
+      assert.equal(context.known.services[1].capacity,'BUSINESS')
+      assert.deepEqual(context.history,input.history)
+      return envelope(question)
+    })
+  assert.deepEqual(charges,[usage.totalTokenCount,usage.totalTokenCount])
+  assert.deepEqual(waiting.facts,direct.facts)
+  assert.equal(waiting.reply,reply)
+  assert.equal(waiting.status,'ASK')
+  assert.equal(waiting.facts.bio,bio)
+  assert.deepEqual(waiting.facts.services.map(s=>[s.label,s.modes,s.capacity]),[
+    ['Časovi latino plesa',['ON_SITE'],'BUSINESS'],['Časovi latino plesa',['REMOTE'],undefined],
+  ])
+  const done=await respond({status:'READY',services:[{replaceIndex:1,capacity:'PRIVATE'}]},
+    {...worker,facts:waiting.facts,text:'Na daljinu privatno.'})
+  assert.deepEqual(done.facts.services.map(s=>s.capacity),['BUSINESS','PRIVATE'])
+  assert.deepEqual(done.facts.areas,before.facts.areas)
+  assert.equal(done.facts.bio,bio)
 })
 
 test('switching modes keeps row order and no old declaration, narrowing or resolving the first keeps it',()=>{

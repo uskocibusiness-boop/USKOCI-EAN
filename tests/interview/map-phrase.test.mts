@@ -96,14 +96,16 @@ test('the pending marker references only the authorized original wording, even w
 })
 
 test('the private Gemini question can use the authorized landmark in the natural case',async()=>{
-  const reply='Postoji li drugi orijentir?'
-  const lookup=[{stop:1,phrase:'Gradski park',ifSeveral:'У ком делу Градског парка?'}]
+  const question='У ком делу Градског парка?'
   const queries:string[]=[]
   const answer=await runInterview({...input,text:'U Gradskom parku kod česme.'},
-    async()=>envelope({status:'ASK',reply,lookup,places:[city],services:task.services}),
-    undefined,async query=>{queries.push(query);return 'several'})
+    async()=>envelope({status:'ASK',intent:'REQUEST',reply:{action:'SEARCH',next:'time',stops:[{city,lookup:{phrase:'Gradski park'}}]},services:task.services}),
+    undefined,async query=>{queries.push(query);return 'several'},undefined,undefined,async outcome=>{
+      assert.equal(outcome.result,'several')
+      return question
+    })
   assert.deepEqual(queries,['Gradski park, '+city])
-  assert.equal(answer.reply,lookup[0]!.ifSeveral)
+  assert.equal(answer.reply,question)
   assert.deepEqual(answer.facts.mapRequest?.suggestions,['several'])
 })
 

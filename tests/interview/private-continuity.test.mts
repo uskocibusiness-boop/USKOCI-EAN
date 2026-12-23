@@ -55,7 +55,7 @@ test('ask for the saved address again without generating a copy, searching or tr
     assert.equal(contextOf(req).text,input.text)
     assert.equal(contextOf(req).known.address,'CONFIRMED_PRIVATE')
     const body={intent:'TALK',status:'ASK',time:null,duration:null,title:null,description:null,showPoints:true,
-      map:null,payment:null,missing:[],reply:'Evo mesta koje ste potvrdili.'}
+      payment:null,missing:[],reply:'Evo mesta koje ste potvrdili.'}
     return envelope(checkedDecision(req.generationConfig.responseJsonSchema,body))
   },undefined,async()=>assert.fail('no new search'))
   assert.equal(result.facts.showPointsAt,'second')

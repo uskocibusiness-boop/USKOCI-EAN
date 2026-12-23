@@ -31,10 +31,10 @@ export function inlinePointTurn(d?: Draft): string | undefined {
   const anchor=answered.findLast(turn => turn.requestId===d.facts.mapRequest?.turnId ||
     (turn.requestId===d.facts.showPointsAt && d.points.length===labels.length && readyPoints(d.points)) ||
     turn.requestId===d.facts.locationChange?.turnId ||
-    turn.requestId===d.facts.afterMap?.turnId || turn.placesChanged)
+    turn.requestId===d.facts.mapNext?.turnId || turn.requestId===d.facts.afterMap?.turnId || turn.placesChanged)
   if (anchor) return anchor.requestId
   const pending=!d.points.length && (d.missing.includes('pin') || d.facts.mapRequest || d.facts.locationChange ||
-    d.facts.afterMap || d.stage==='READY')
+    d.facts.mapNext || d.facts.afterMap || d.stage==='READY')
   return (pending ? answered.at(-1) : answered[0])?.requestId
 }
 

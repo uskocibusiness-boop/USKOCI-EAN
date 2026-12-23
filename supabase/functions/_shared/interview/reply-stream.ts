@@ -14,7 +14,9 @@ function questionStart(raw:string,role:Role) {
   try { head=JSON.parse(raw.slice(0,start)+'"}') } catch { return }
   if (head?.reply!=='' || head.status!=='ASK' || typeof head.intent!=='string' ||
       !['TALK','FIND','REQUEST','OFFER','UNCLEAR'].includes(head.intent)) return
-  if (role==='NEED' ? head.map!==null && ('map' in head || head.intent==='REQUEST') : 'map' in head) return
+  // SEARCH/RESUME are objects in the reply slot and cannot match. Never
+  // stream the question nested in a tool or any legacy non-null map.
+  if ('map' in head && (role!=='NEED'||head.map!==null)) return
   return start
 }
 type Context={role:Role;facts?:InterviewFacts}

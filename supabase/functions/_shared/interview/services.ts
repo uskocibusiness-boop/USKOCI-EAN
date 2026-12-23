@@ -4,7 +4,7 @@ import { availableModes, catalogRef, lineage, refFor, resolvePath, type Index } 
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
-type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
+type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
   |'title'|'description'|'bio'|'privateTitle'|'privateDescription'|'privateBio'
   |'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
 
@@ -39,7 +39,11 @@ export function checkedReference(index: Index, ref: unknown) {
 }
 
 export function cleanPlace(input: unknown) {
-  requireValue(clean(input,120) && !/\bredacted\b/i.test(input) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input),'places')
+  return placeLabel(input,'places')
+}
+
+function placeLabel(input:unknown, section:'places'|'handoff') {
+  requireValue(clean(input,120) && !/\bredacted\b/i.test(input) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input),section)
   return input.trim()
 }
 
@@ -127,10 +131,10 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
   if (raw.ship || raw.exchangeCity) {
     requireValue(modes.includes('REMOTE'),'serviceMode')
     // Match private.valid_service_exchange before a draft can become ready.
-    const city = raw.exchangeCity ? cleanPlace(raw.exchangeCity) : undefined
+    const city = raw.exchangeCity ? placeLabel(raw.exchangeCity,'handoff') : undefined
     if (city) {
       const length = [...city].length
-      requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city),'places')
+      requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city),'handoff')
     }
     value.handoff = { required:true,
       ...(raw.ship ? {shippingCountries:[input.market]} : {}),

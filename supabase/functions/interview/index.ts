@@ -1,5 +1,5 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
-import { runInterview, validFocus, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { runInterview, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
 import { InvalidModelResponse } from '../_shared/interview/services.ts'
 import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
@@ -27,13 +27,24 @@ Deno.serve(async req => {
     const retryUntil = received + 48_000
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
-    if (data.operation==='refreshService') {
+    const smallRequest:MapTransport=reserve=>{
+      const remaining=()=>Math.max(1,Math.floor(Math.min(12_000, retryUntil-performance.now()-1_500)))
+      if(!hostedProject(Deno.env.get('SUPABASE_URL')) || remaining()<500) return
+      return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,fetch,[],remaining)
+    }
+    if (data.operation==='refreshService' || data.operation==='confirmedMap') {
       if (Object.keys(data).some(k=>!['operation','requestId','draftId','version'].includes(k)) ||
           typeof requestId!=='string' || !uuidPattern.test(requestId) ||
           typeof draftId!=='string' || !uuidPattern.test(draftId) ||
           typeof version!=='number' || !Number.isSafeInteger(version) || version<1 || version>2_000_000)
         throw new PublicFault('INVALID_INPUT')
       const session=await verifiedSession(req)
+      if (data.operation==='confirmedMap') {
+        const state=await confirmedMap((phase,extra)=>privilegedRpc('uskoci_interview_step',{
+          ...session,step:phase,args:{draftId,requestId,version,...extra},
+        }),smallRequest)
+        return json({state})
+      }
       let section:string|undefined
       const refresh=await refreshServices(cache,(phase,extra)=>privilegedRpc('uskoci_interview_step',{
         ...session,step:phase,args:{draftId,requestId,version,...extra},
@@ -46,6 +57,7 @@ Deno.serve(async req => {
       // Only a bounded stage name. Never disclose a model value or a draft.
       return json({error:'SERVICE_REFRESH',section},409)
     }
+    if(data.operation!==undefined) throw new PublicFault('INVALID_INPUT')
     const chatMediaIds = data.chatMediaIds === undefined ? [] : data.chatMediaIds
     if (!Array.isArray(chatMediaIds) || chatMediaIds.length > 6 ||
         !chatMediaIds.every(photoId) || (role !== 'NEED' && data.chatMediaIds !== undefined) ||
@@ -99,8 +111,6 @@ Deno.serve(async req => {
         const windowMs=()=>generationWindow(performance.now()-received,inline)
         const generate=(feedback?:Correction,initial?:Usage)=>{
           if (!hosted || (feedback && (windowMs()<10_000 || req.signal.aborted))) return
-          // Only a question correction starts after the lookup has completed.
-          if (feedback?.section==='mapQuestion') afterSearch=performance.now()
           return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),
             async (model,reserve)=>{
               if (!feedback) {
@@ -121,7 +131,7 @@ Deno.serve(async req => {
               correctionStart=performance.now()
               corrected=feedback
               return true
-            },fetch,feedback?.section==='mapQuestion'?[]:images,
+            },fetch,images,
             ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify)
         }
         let searchSignal: AbortSignal | undefined
@@ -153,7 +163,12 @@ Deno.serve(async req => {
             return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
               ? 'missing' : 'unavailable'
           }
-        } : undefined,generate,preview?.delivered)
+        } : undefined,generate,preview?.delivered,async outcome=>{
+          afterSearch=performance.now()
+          return await afterSearchAnswer(started.language,outcome,(phase,extra)=>privilegedRpc('uskoci_map_answer',{
+            ...session,step:phase,args:{requestId,draftId,...extra},
+          }),smallRequest)
+        })
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.
         const code = error instanceof ModelTimeout ? 'MODEL_TIMEOUT' :
@@ -195,12 +210,12 @@ Deno.serve(async req => {
       const done=performance.now()
       if (corrected && receipt.state==='DONE')
         console.info(JSON.stringify({event:'interview_corrected',issue:corrected.issue,section:corrected.section,
-          initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-(afterSearch??firstEnd)),
+          initialMs:Math.round(firstEnd-modelStart),prepareMs:Math.round(correctionStart-firstEnd),
           correctionMs:Math.round(modelEnd-correctionStart)}))
       if (done-received>=5000 && receipt.state==='DONE') {
         const mapEnd=afterSearch??commit
         const mapMs=mapEnd-(firstSearch??mapEnd)
-        const generateMs=afterSearch===undefined ? modelEnd-modelStart : (firstEnd-modelStart)+(modelEnd-afterSearch)
+        const generateMs=modelEnd-modelStart+(afterSearch===undefined ? 0 : commit-afterSearch)
         const decodeMs=commit-modelStart-generateMs-mapMs
         console.info(JSON.stringify({event:'interview_slow',firstWordMs,
           setupMs:Math.round(modelStart-received),generateMs:Math.round(generateMs),

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { createEntries } from '../../src/interview/entries.ts'
 import { createDraftController } from '../../src/interview/controller.ts'
 import {receiptRead} from '../../src/interview/receipt.ts'
-import { visibleAfterMap } from '../../src/interview/point-flow.ts'
+import { inlinePointTurn, mapQuestionAt, visibleAfterMap } from '../../src/interview/point-flow.ts'
 import type { Draft, Outcome, PendingTurn, Role } from '../../src/interview/models.ts'
 
 type IO = Parameters<typeof createDraftController>[4]
@@ -800,6 +800,118 @@ function pendingMap() {
   const updated={...draft,version:draft.version+1,points}
   return {app,draft,points,updated}
 }
+
+function mapContinuation() {
+  const {app,draft,points,updated}=pendingMap()
+  const turnId=draft.turns[0]!.requestId
+  const reply='Kada bi vam odgovaralo da počne prevoz?'
+  const sessionId='d1db34ad-fd40-453f-bb51-5f9d75fe1a29'
+  const token='a.'+btoa(JSON.stringify({sub:'user',session_id:sessionId,exp:Math.ceil(Date.now()/1000)+600}))+'.z'
+  app.io.session=async()=>({user:{id:'user'},access_token:token})
+  draft.facts.mapNext={turnId,topic:'time'}
+  const answered:Draft={...updated,facts:{...updated.facts,mapNext:undefined,afterMap:{turnId,topic:'time',reply}}}
+  let persisted=updated
+  let reads=0
+  const calls:unknown[]=[]
+  const api:NonNullable<IO['confirmedMap']>={sessionId,canSend:()=>true,
+    ask:async(body,token)=>{calls.push({body,token});persisted=answered;return {state:'CURRENT'}}}
+  app.io.confirmedMap=api
+  const commit=async(op:Parameters<IO['commit']>[0])=>{
+    app.commits.push(op)
+    app.io.get=async()=>{reads++;return persisted}
+    return {id:draft.id}
+  }
+  app.io.commit=commit
+  return {app,draft,points,updated,reply,answered,api,token,turnId,commit,calls,reads:()=>reads}
+}
+
+test('only a confirmed route can request the next question and the same receipt survives either lost response',async()=>{
+  for(const lost of ['none','points','question']) {
+    const {app,draft,points,answered,api,reply,token,commit,calls,reads}=mapContinuation()
+    let page=await app.open('NEED',draft.id)
+    page.write('Ovo još ne šaljem')
+    page.addChatPhotos(['private-photo'])
+    const ask=api.ask
+    let phase:unknown
+    api.ask=async(...args)=>{
+      const entry=await page.book.load(draft.id)
+      phase=[entry?.operation,entry?.input?.version]
+      const result=await ask(...args)
+      if(lost==='question') throw fail('NETWORK',true)
+      return result
+    }
+    if(lost==='points')app.io.commit=async op=>{await commit(op);throw fail('NETWORK',true)}
+    await page.mutate('drafts.points',{points})
+    if(lost==='points') {
+      assert.deepEqual(calls,[])
+      page.close()
+      page=await app.open('NEED',draft.id)
+    }
+    const state=page.snapshot()
+    assert.deepEqual(phase,[undefined,2])
+    assert.deepEqual(calls,[{body:{operation:'confirmedMap',requestId:app.commits[0]!.requestId,draftId:draft.id,version:2},token}])
+    assert.deepEqual([reads(),app.commits.length,app.sent.length,app.statuses.length],[2,1,0,0])
+    assert.deepEqual([state.askingMap,state.pending,state.issue,state.loadFailed],[undefined,undefined,undefined,false])
+    assert.deepEqual([state.text,state.chatMediaIds],['Ovo još ne šaljem',['private-photo']])
+    assert.equal(state.draft,answered)
+    assert.equal(state.draft!.turns.length,1)
+    assert.equal(mapQuestionAt(answered,answered.turns[0]!,visibleAfterMap(answered,false)),reply)
+    const history={...answered,facts:{...answered.facts,afterMap:undefined},
+      turns:[{...answered.turns[0]!,afterMapReply:reply}]}
+    assert.equal(mapQuestionAt(history,history.turns[0]!,visibleAfterMap(history,false)),reply)
+    assert.equal((await page.book.load(draft.id))?.operation,undefined)
+    page.close()
+    const again=await app.open('NEED',draft.id)
+    assert.equal(again.snapshot().draft?.facts.afterMap?.reply,reply)
+    assert.equal(calls.length,1)
+    again.close()
+  }
+})
+
+test('a saved pin remains usable if a confirmed-map question is skipped, absent or interrupted',async()=>{
+  for(const mode of ['skip','disconnect','read','stale','blocked','revoked','login','ready','old','partial','other','active']) {
+    const {app,draft,updated,points,api,turnId,reads}=mapContinuation()
+    let calls=0,allowed=true
+    api.canSend=()=>allowed
+    if(mode==='blocked')allowed=false
+    if(mode==='revoked') {
+      const session=app.io.session
+      app.io.session=async()=>{allowed=false;return session()}
+    }
+    if(mode==='login')api.sessionId='6da09397-c916-4a81-8b8f-b642d0c5eef1'
+    if(mode==='ready')updated.stage='READY'
+    if(mode==='old')updated.facts.afterMap={turnId,topic:'time',reply:'Kada?'}
+    if(mode==='partial')updated.points=points.slice(0,1)
+    if(mode==='other')updated.points=[points[1]!,points[0]!]
+    if(mode==='active')updated.turns=[...draft.turns,{requestId:'later',state:'SENT',at:'',text:'Drugo',reply:null}]
+    api.ask=async()=>{
+      calls++
+      if(mode==='disconnect')throw fail('NETWORK',true)
+      if(mode==='read')app.io.get=async()=>{throw fail('NETWORK',true)}
+      if(mode==='stale')app.io.get=async()=>({...updated,version:3})
+      return {state:mode==='skip'?'SKIP':'CURRENT'}
+    }
+    const page=await app.open('NEED',draft.id)
+    await page.mutate('drafts.points',{points})
+    const state=page.snapshot()
+    assert.equal(state.draft,updated,mode)
+    assert.deepEqual([state.progress,state.pending,state.issue,state.loadFailed,state.askingMap],['idle',undefined,undefined,false,undefined],mode)
+    assert.equal(calls,Number(['skip','disconnect','read','stale'].includes(mode)),mode)
+    assert.equal(reads(),mode==='disconnect'?2:1,mode)
+    assert.deepEqual([app.sent.length,app.commits.length],[0,1])
+    assert.equal((await page.book.load(draft.id))?.operation,undefined)
+    page.close()
+  }
+})
+
+test('a pending topic anchors the map but cannot itself render an assistant sentence',()=>{
+  const {draft,turnId}=mapContinuation()
+  draft.facts.services=[{id:'transport',modes:['ON_SITE']} as Draft['facts']['services'][number]]
+  draft.turns.push({...draft.turns[0]!,requestId:'later'})
+  assert.equal(inlinePointTurn(draft),turnId)
+  assert.equal(visibleAfterMap(draft,false),undefined)
+  assert.equal(mapQuestionAt(draft,draft.turns[0]!,undefined),undefined)
+})
 
 test('confirming a map never submits an unsent message, even when only its photo or a lost map receipt exists',async()=>{
   for(const lost of [false,true]) for(const fields of [

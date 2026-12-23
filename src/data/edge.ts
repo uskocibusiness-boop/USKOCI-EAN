@@ -24,8 +24,9 @@ export async function interview<T>(payload:Params,token:string,preview:(text:str
   return reply.value as T
 }
 
-export async function invoke<T>(name:Endpoint, payload: Params, accessToken?:string) {
+export async function invoke<T>(name:Endpoint, payload: Params, accessToken?:string, signal?:AbortSignal) {
   const { data,error } = await backend().functions.invoke(name,{ body: payload,
+    ...(signal && {signal}),
     ...(accessToken ? {headers:{Authorization:'Bearer '+accessToken}} : {}) })
   if (error) return reject(name,error.context)
   if (data == null) throw new Failure('NETWORK', true)

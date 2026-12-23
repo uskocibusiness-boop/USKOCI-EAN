@@ -393,11 +393,12 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke.*messagesBeforeSelection/)
     assert.doesNotMatch(hidden.currentTopic,/adresa/)
     const replyHint = (request:typeof current) => (request.generationConfig.responseJsonSchema as {
-      properties:{ reply:{ description:string } }
-    }).properties.reply.description
+      properties:{ reply:{ description:string;anyOf?:{description:string}[] } }
+    }).properties.reply
+    const wording=(request:typeof current)=>replyHint(request).anyOf?.[0]?.description??replyHint(request).description
     assert.deepEqual(contextOf(normal).messagesBeforeSelection,hidden.messagesBeforeSelection)
-    assert.match(replyHint(current), /currentTopic.*READY.*Poruk/)
-    assert.doesNotMatch(replyHint(normal), /currentTopic/)
+    assert.match(wording(current), /currentTopic.*READY.*Poruk/)
+    assert.doesNotMatch(wording(normal), /currentTopic/)
     const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
       {role:'user',text:email}, {role:'assistant',text:'Za dogovor možete koristiti Poruke.'},
     ]}).request
@@ -405,7 +406,7 @@ test('a withheld contact reaches the model as an instruction on this turn only, 
     assert.deepEqual(historical,{text:'',redacted:['CONTACT']})
     assert.ok(!JSON.stringify(follow).includes(email))
     assert.deepEqual(follow.systemInstruction,normal.systemInstruction)
-    assert.equal(replyHint(follow),replyHint(normal))
+    assert.equal(wording(follow),wording(normal))
     assert.ok(!('currentTopic' in contextOf(follow)))
   }
 })
@@ -430,7 +431,7 @@ test('a contact question without a number is preserved in both roles without inf
     assert.equal(input.text,text)
     assert.deepEqual(input.redacted,[])
     assert.ok(!('currentTopic' in input))
-    const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string}}}
+    const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string;anyOf?:{description:string}[]}}}
     assert.deepEqual(input.messagesBeforeSelection,{
       user:role==='NEED'?'autor zadatka':'kandidat',
       when:'odmah po prijavi, bez čekanja na izbor',
@@ -438,8 +439,8 @@ test('a contact question without a number is preserved in both roles without inf
       candidate:'tek odgovara autoru',
     })
     assert.equal(input.known.messagesBeforeSelection,undefined)
-    assert.match(schema.properties.reply.description,/messagesBeforeSelection/)
-    assert.match(schema.properties.reply.description,/privatnost i Poruke/)
+    assert.match(schema.properties.reply.anyOf?.[0]?.description??schema.properties.reply.description,/messagesBeforeSelection/)
+    assert.match(schema.properties.reply.anyOf?.[0]?.description??schema.properties.reply.description,/privatnost i Poruke/)
     const redacted=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
     assert.deepEqual(contextOf(redacted).messagesBeforeSelection,input.messagesBeforeSelection)
     assert.equal(contextOf(redacted).redacted[0],'CONTACT')

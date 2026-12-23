@@ -1,11 +1,13 @@
-import { count, responsePayload, usageOf } from '../moderation/provider.ts'
+import { responsePayload } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
-import { mentionsPhrase, pendingStreet } from './map-request.ts'
-import { markLookup, unsafeReply, resolveMap, type SearchMap } from './map-search.ts'
-import { mapQuestionRequest, modelRequest } from './gemini.ts'
+import { afterMapTopics, pendingStreet, protectRouteHints } from './map-request.ts'
+import { markLookup, unsafeReply, mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
+import { modelRequest } from './gemini.ts'
+import { metering } from './metering.ts'
+import type { MapAnswer } from './map-dialogue.ts'
 import { decodeTurn, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
@@ -15,14 +17,8 @@ export type * from './types.ts'
 export { serviceMatches, InterviewCatalog } from './catalog.ts'
 export { validFocus } from './focus.ts'
 
-export function metering(raw: unknown): Usage {
-  const usage = usageOf(raw)
-  if (!usage || !isPlain(raw) || !isPlain(raw.usageMetadata)) throw Error('MISSING_USAGE')
-  const cached = raw.usageMetadata.cachedContentTokenCount
-  if (cached === undefined) return usage
-  if (!count(cached) || cached > usage.promptTokenCount) throw Error('INVALID_USAGE')
-  return {...usage,cachedContentTokenCount:cached}
-}
+export { metering }
+export { afterSearch, confirmedMap, type MapTransport } from './map-dialogue.ts'
 
 // A truncated provider response cannot be JSON-decoded. Measure the shape
 // only. Even on a synthetic account, never log text, keys, or thought parts.
@@ -42,7 +38,24 @@ export function truncationStats(raw:unknown) {
   return {units:text.length,whitespace:text.length-text.replace(/\s/g,'').length,longest,reply,field}
 }
 
-const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
+// Separate tool calls from text at the provider boundary. The server
+// receives no sentences about lookup results that do not yet exist.
+function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Record<string,unknown> {
+  const action=decision.reply
+  if ('map' in decision || 'afterMap' in decision || 'lookup' in decision) throw new InvalidModelResponse('mapAction')
+  if (!isPlain(action)) return decision
+  const manual=action.action==='PICK'||action.action==='DETAIL'
+  const resume=action.action==='RESUME'
+  check(input.role==='NEED' && decision.intent==='REQUEST' && (decision.status==='ASK'||decision.status==='READY') &&
+    (manual || ((resume || action.action==='SEARCH') && input.locationAllowed && !!input.requestId)),'mapAction')
+  fields(action,['action','next',resume?'city':'stops',...(manual?['question']:[])])
+  const {next,question,...map}=action
+  check(next==='READY'||afterMapTopics.some(t=>t===next),'mapAction')
+  if(manual) check(clean(question,600),'mapAction')
+  else if(!resume) check(Array.isArray(action.stops) && action.stops.length>0,'mapStops')
+  const afterMap=next==='READY'?{step:'READY'}:{step:'ASK',topic:next}
+  return {...decision,reply:manual?question:'',map:{...map,afterMap}}
+}
 
 // Profile and task deltas have disjoint allowlists. In particular a
 // nested change can never override the reply, status or map authorization.
@@ -64,10 +77,6 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
 // Unpack it here so the draft and the client keep the same wire format.
 function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   if (input.role!=='NEED') return payload
-  // An empty extension is internal to RESUME. Never accept it directly
-  // from the model in place of an explicit, authorized continuation.
-  if (input.facts?.pendingStreet && Array.isArray(payload.lookup))
-    check(!payload.lookup.some(h=>isPlain(h) && h.extend===true && h.phrase===''),'resumeLookup')
   if (!('map' in payload)) return payload
   const {map,...turn}=payload
   if (map===null) return turn
@@ -82,18 +91,12 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     check(pendingStreet(input)?.stop===1 && turn.intent==='REQUEST' &&
       (turn.changedStops===undefined || (Array.isArray(turn.changedStops) && turn.changedStops.every(n=>n===1))) &&
       !(Array.isArray(turn.clear) && turn.clear.includes('places')),'resumeContext')
-    check(Object.keys(map).every(k=>['action','city','afterMap',...outcomes].includes(k)) &&
-      !('places' in turn || 'lookup' in turn || 'afterMap' in turn),'resumeLookup')
+    check(!('places' in turn || 'lookup' in turn || 'afterMap' in turn),'resumeLookup')
     check(clean(map.city,120),'resumeCity')
-    check(outcomes.every(k=>clean(map[k],600)) && isPlain(map.afterMap) &&
-      (map.afterMap.step==='READY' || (map.afterMap.step==='ASK' && clean(map.afterMap.question,600))),'resumeLookup')
-    const {city,afterMap,ifOnMap,ifSeveral,ifMissing,ifUnavailable}=map
-    return {...turn,places:[{city}],afterMap,lookup:[
-      {stop:1,phrase:'',extend:true,ifOnMap,ifSeveral,ifMissing,ifUnavailable},
-    ]}
+    return {...turn,places:[{city:map.city}],afterMap:map.afterMap,lookup:[{stop:1,phrase:'',extend:true}]}
   }
   fields(map,['action','stops','afterMap'])
-  check(action===undefined || action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
+  check(action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
   check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
   const places:({city:string;area?:unknown}|null)[]=[]
@@ -101,11 +104,12 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
     // never change that address or be appended to its search twice.
-    const search=action==null || action==='SEARCH'
+    const search=action==='SEARCH'
     if (search && stop.lookup!=null) {
       const hint=stop.lookup
-      fields(hint,['phrase','extend',...outcomes])
-      if (hint.phrase!=='' || hint.extend!==true) lookup.push({...hint,stop:index+1})
+      fields(hint,['phrase','extend'])
+      check(clean(hint.phrase,240) && (hint.extend===undefined || typeof hint.extend==='boolean'),'resumeLookup')
+      lookup.push({...hint,stop:index+1})
     }
     if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) {
       places.push(null)
@@ -160,7 +164,7 @@ function correctionFor(error:unknown):Correction|undefined {
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
   account?: (usage: Usage)=>void, search?: SearchMap,
   correct?: (feedback: Correction, usage: Usage) => GeminiTransport|undefined,
-  delivered?: () => string,
+  delivered?: () => string, answerMap?:MapAnswer,
 ): Promise<InterviewResult> {
   if (!transport) throw Error('MODEL_UNAVAILABLE')
   const count = input.chatImageCount ?? 0
@@ -201,8 +205,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       throw error
     }
   }
-  const accept = async ({decision,usage}:Awaited<ReturnType<typeof decide>>,firstPass=false) => {
-    if (!decision) throw Error('INCOMPLETE_RESPONSE')
+  const accept = async ({decision:proposal,usage}:Awaited<ReturnType<typeof decide>>) => {
+    if (!proposal) throw Error('INCOMPLETE_RESPONSE')
+    const decision=unpackAction(input,proposal)
     const payload = unpackMap(input,unpackChanges(input,decision))
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
@@ -212,7 +217,13 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       (input.confirmedPlaces??0)>0 && isPlain(decision.map) && decision.map.action==='SEARCH' &&
       payload.intent==='REQUEST' && (payload.status==='ASK' || payload.status==='READY') &&
       Array.isArray(payload.changedStops) && payload.changedStops.length>0
+    // A rejected mode or duration can fail before geocoding. Preserve the
+    // user's private span for the public-copy check of this one correction.
+    if (isPlain(decision.map) && Array.isArray(decision.map.stops))
+      protectRouteHints(input,payload.lookup,decision.map.stops.length,protectedStops)
     const result = decodeTurn(index,input,facts,payload,usage,decision.map)
+    if (isPlain(decision.map) && result.facts.services.some(s=>s.modes.includes('REMOTE')))
+      throw new InvalidModelResponse('remoteMap')
     // A later edit to price, timing, location or modes must never certify
     // an old proposal against a catalogue it was not selected from.
     for (const row of result.facts.services) {
@@ -224,40 +235,21 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
     const authorizedStops=new Set<string>()
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops,authorizedStops)
-    // Compare only with the selected sentence. A lookup can replace the
-    // default reply, so checking against it earlier loses a real question.
-    const next=result.facts.afterMap
-    if (next && !next.answered && next.turnId===input.requestId && next.reply===result.reply.trim())
-      delete result.facts.afterMap
-    // The owner may see their own just-approved address. Only the selected
-    // question is saved. This exception never applies to public fields.
-    const privateReply=(text:string)=>unsafeReply(text,protectedStops,authorizedStops)
-    if (privateReply(result.reply)) {
-      // The result, search grant and route are already complete. Never replay
-      // them because the wording of a map question disclosed a private name.
-      const request=result.facts.mapRequest
-      const steps=request?.suggestions
-      if (!firstPass || !correct || !searched || !steps?.length || request?.turnId!==input.requestId)
-        throw Error('PRIVATE_REPLY')
-      const next=correct({issue:'PRIVATE_REPLY',section:'mapQuestion'},usage)
-      if (!next) throw Error('PRIVATE_REPLY')
-      const raw=await next(mapQuestionRequest(input.language,steps))
-      const charge=metering(raw)
-      account?.(charge)
-      const revised=responsePayload(raw)
-      const question=revised.reply
-      if (Object.keys(revised).length!==1 || !clean(question,240) || privateReply(question) ||
-          /\p{N}/u.test(question) || [...protectedStops].some(name=>mentionsPhrase(question,name,true)))
-        throw Error('PRIVATE_REPLY')
-      result.reply=question
-      result.usage=charge
+    if (isPlain(decision.map) && (decision.map.action==='SEARCH' || decision.map.action==='RESUME')) {
+      // Even a missing town or unavailable service is a real outcome.
+      // Once the tool step began, never regenerate the whole proposal.
+      searched=true
+      if(!answerMap) throw Error('MODEL_UNAVAILABLE')
+      result.reply=await answerMap(mapOutcome(input,result.facts,decision.map))
     }
+    if (!clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
+    if (unsafeReply(result.reply,protectedStops,authorizedStops)) throw Error('PRIVATE_REPLY')
     markLookup(input,result,payload.lookup)
     return result
   }
 
   const first=await decide(transport)
-  try { return await accept(first,true) }
+  try { return await accept(first) }
   catch (error) {
     if (searched || !correct || (first.decision && first.decision.status!=='ASK' && first.decision.status!=='READY')) throw error
     const feedback:Correction|undefined = first.decision ? correctionFor(error)

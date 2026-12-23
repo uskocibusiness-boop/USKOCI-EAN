@@ -11,7 +11,8 @@ import * as stream from '../../supabase/functions/_shared/interview/reply-stream
 import * as transport from '../../supabase/functions/_shared/interview/transport.ts'
 import * as geo from '../../supabase/functions/_shared/places/geo.ts'
 import * as provider from '../../supabase/functions/_shared/places/geo-provider.ts'
-import {base,envelope,task} from './dialogue.mts'
+import {base,envelope,task,usage} from './dialogue.mts'
+import {checkedDecision} from './schema.mts'
 
 // Execute the real RPC transport and Edge handler against a closed synthetic wire.
 function compile(file:string) {
@@ -21,16 +22,25 @@ function compile(file:string) {
 }
 const edge=compile('_shared/edge.ts'), entry=compile('interview/index.ts')
 const street='Ulica Izmišljena'
-const decision={status:'ASK',reply:'Koliko zidova treba okrečiti?',services:task.services,places:['Novi Sad']}
-const lookup={stop:1,phrase:street,ifSeveral:'U kom delu grada se radi?',ifOnMap:'Možete li da potvrdite tačno mesto na mapi?'}
+const decision={intent:'REQUEST',status:'ASK',reply:'Koliko zidova treba okrečiti?',
+  services:task.services.map(s=>({...s,path:[]}))}
+const search={action:'SEARCH',next:'details',stops:[{city:'Novi Sad',lookup:{phrase:street}}]}
+const mapText={found:'Možete li da potvrdite mesto na mapi?',unavailable:'Želite li da sami označite mesto?',
+  missing:'Koji je obližnji orijentir?',several:'U kom je to delu grada?'}
+const briefUsage={promptTokenCount:125,candidatesTokenCount:25,thoughtsTokenCount:0,totalTokenCount:150}
+const secondUsage={...usage,candidatesTokenCount:152,totalTokenCount:7666}
+const answerSteps=['answer.reserve','answer.model','answer.finish']
 const hit={lat:'45.26',lon:'19.82',display_name:'Ulica Izmišljena, Novi Sad',
   address:{country_code:'rs',city:'Novi Sad',road:street}}
 const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
-type Scenario = {live?:boolean;supplement?:string;newTitle?:boolean;correct?:boolean|'mapQuestion';phases?:boolean;failures?:Fault[]; elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'; fail?:boolean}
+type Scenario = {live?:boolean;supplement?:string;newTitle?:boolean;correct?:boolean;phases?:boolean;failures?:Fault[]
+  elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'|'missing'|'several'; fail?:boolean
+  answerFault?:'decline'|'lostGrant'|'lostReceipt'|'private'|'outage'}
 
-async function run({live=false,supplement,newTitle=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false}:Scenario={}) {
+async function run({live=false,supplement,newTitle=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false,answerFault}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
+  const bills:string[]=[],answers:string[]=[],failed:string[]=[],revisions:string[]=[]
   let now=0,stopped=false
   const clock=new AbortController(), retry=new AbortController()
   const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',SUPABASE_SERVICE_ROLE_KEY:'fixture',
@@ -48,14 +58,25 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
       if(phases) now=1540
       const schema=JSON.parse(String(init.body)).generationConfig.responseJsonSchema
       const order=Object.keys(schema.properties)
-      assert.deepEqual(order.slice(-2),['status','reply'])
-      for(const field of ['intent','task','map']) assert.ok(order.includes(field))
+      assert.deepEqual(order.slice(0,4),['intent','status','reply','task'])
+      assert.ok(!order.includes('map'))
       steps.push('model')
-      const result=envelope({intent:'REQUEST',status:'ASK',map:null,reply:decision.reply,
-        ...((correct || newTitle) && {title:':field_token'}),missing:['details']},fail?'SAFETY':'STOP')
+      const result=envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',reply:map?search:decision.reply,
+        ...((correct || newTitle) && {title:':field_token'}),...(map?{services:decision.services}:{missing:['details']})}),
+        fail?'SAFETY':'STOP')
       return new Response('data: '+JSON.stringify(result)+'\n\n',{headers:{'Content-Type':'text/event-stream'}})
     }
     if (String(url).endsWith(':generateContent')) {
+      const request=JSON.parse(String(init.body))
+      const schema=request.generationConfig.responseJsonSchema
+      if (steps.at(-1)==='answer.reserve') {
+        steps.push('answer.model')
+        if(phases) now=6500
+        answers.push(String(init.body))
+        const reply=answerFault==='private'?'Je li to Ulica Izmišljena, stan 27?':
+          mapText[map==='ok'?'found':map==='missing'||map==='several'?map:'unavailable']
+        return Response.json(envelope(checkedDecision(schema,{reply}),'STOP',briefUsage))
+      }
       if(phases) now=correct===true && !steps.includes('model') ? 2050 : 4400
       steps.push('model')
       if (live && correct===true) {
@@ -63,39 +84,44 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
         assert.equal(JSON.parse(wire.contents.at(-1).parts[0].text).deliveredQuestion,decision.reply)
         assert.doesNotMatch(init.body as string,/:field_token/)
         assert.ok(!wire.generationConfig.responseJsonSchema.required.includes('reply'))
-        return Response.json(envelope({intent:'REQUEST',status:'ASK',title:'Krečenje sobe',...(supplement && {reply:supplement}),missing:['details']}))
+        return Response.json(envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',title:'Krečenje sobe',
+          ...(supplement && {reply:supplement}),missing:['details']})))
       }
-      if(correct==='mapQuestion') {
-        if(steps.includes('correct')) {
-          if(phases) now=6500
-          assert.doesNotMatch(String(init.body),/Izmišljena|Novi Sad|inlineData/)
-          return Response.json(envelope({reply:lookup.ifOnMap},'STOP',
-            {promptTokenCount:125,candidatesTokenCount:25,totalTokenCount:150}))
-        }
-        const sensitive='Je li to Ulica Izmišljena, stan 27?'
-        return Response.json(envelope({...decision,reply:sensitive,lookup:[{...lookup,ifOnMap:sensitive}]}))
-      }
-      if(correct && !steps.includes('correct')) return Response.json(envelope({...decision,reply:''}))
+      if(correct && !steps.includes('correct')) return Response.json(envelope(checkedDecision(schema,{...decision,reply:''})))
       if (fail) return Response.json(envelope({},'MAX_TOKENS'))
-      return Response.json(envelope({...decision,...(map && {lookup:[lookup]})}))
+      return Response.json(envelope(checkedDecision(schema,{...decision,...(map && {reply:search})}),
+        'STOP',correct?secondUsage:usage))
     }
     if (init.method==='GET') {
       if(phases) now=5200
       steps.push('location')
-      return Response.json([hit])
+      return Response.json(map==='missing'?[]:map==='several'?[hit,{...hit,lat:'45.29',lon:'19.85'}]:[hit])
     }
     const wire=String(init.body)
     const {step}=JSON.parse(wire)
+    if(String(url).endsWith('/rpc/uskoci_map_answer')) {
+      steps.push('answer.'+step)
+      bills.push(wire)
+      if (step==='reserve') {
+        if(phases) now=5420
+        if(answerFault==='lostGrant') throw Error('connection reset')
+        return Response.json(answerFault==='decline'?{state:'DENIED'}:{state:'RESERVED',claim:'claim'})
+      }
+      if(step==='fail') return Response.json({state:'FAILED'})
+      if(step==='finish' && (answerFault==='outage' || (answerFault==='lostReceipt' && bills.length===2))) throw Error('connection reset')
+      if(step==='finish') return Response.json({state:'DONE'})
+      throw Error('unexpected map operation')
+    }
     steps.push(step)
     switch (step) {
       case 'begin':return Response.json({...base,text:street,state:'ACQUIRED',history:[],
         ...(live && correct===true && {facts:{services:[],title:'Raniji naslov'}})})
       case 'reserve':if(phases) now=250;return Response.json({allowed:true})
-      case 'correct':if(phases) now=correct==='mapQuestion'?5420:2280;return Response.json({allowed:true})
+      case 'correct':revisions.push(wire);if(phases) now=2280;return Response.json({allowed:true})
       case 'BEGIN':return map==='BEGIN'?stall(clock,init):Response.json({market:'RS',language:'sr-Latn'})
       case 'RESOLVE':return map==='RESOLVE'?Object.assign(new Response(),{json:()=>stall(clock,init)}):
         Response.json({resolutionId:'11111111-2222-4333-8444-555555555555',placeId:'gn:3194360'})
-      case 'fail':return Response.json({state:'FAILED',draft:{id:'draft',version:0},extra:'hidden'})
+      case 'fail':failed.push(wire);return Response.json({state:'FAILED',draft:{id:'draft',version:0},extra:'hidden'})
       case 'finish':{
         const failure=failures[commits.length]
         commits.push(wire)
@@ -136,14 +162,14 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
   assert.equal(steps.filter(s=>s==='model').length,correct?2:1)
   assert.equal(steps.filter(s=>s==='reserve').length,1)
   assert.doesNotMatch(JSON.stringify({body,logs}),/hidden|fixture|session|Izmišljena|connection reset/)
-  return {body,status:result.status,steps,timers,commits,stopped,logs}
+  return {body,status:result.status,steps,timers,commits,stopped,logs,bills,answers,failed,revisions}
 }
 
 test('only a slow completed turn records phase durations without any data from the turn',async()=>{
-  const slow=await run({elapsed:5410,map:'ok',phases:true})
+  const slow=await run({elapsed:5410,phases:true})
   assert.deepEqual(slow.body,receipt)
   assert.deepEqual(slow.logs.map(row=>JSON.parse(row)),[
-    {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:800,writeMs:210},
+    {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:0,writeMs:1010},
   ])
   assert.deepEqual((await run({elapsed:4999})).logs,[])
   assert.deepEqual((await run({failures:[400],elapsed:6000})).logs,[])
@@ -182,14 +208,20 @@ test('a second failure remains uncertain, spends only time left and never fails 
 test('the same 4 s map deadline covers RPC headers and bodies, without abandoning the paid turn',async()=>{
   for (const map of ['BEGIN','RESOLVE','ok'] as const) {
     const out=await run({map})
-    assert.deepEqual(out.steps,['begin','reserve','model','BEGIN',...(map==='BEGIN'?[]:['location','RESOLVE']),'finish'])
+    assert.deepEqual(out.steps,['begin','reserve','model','BEGIN',...(map==='BEGIN'?[]:['location','RESOLVE']),...answerSteps,'finish'])
     assert.deepEqual(out.timers,[4000])
     assert.equal(out.stopped,map!=='ok')
     assert.deepEqual(out.body,receipt)
     const {args}=JSON.parse(out.commits[0]!)
     const [suggestion]=args.result.facts.mapRequest.suggestions
     assert.equal(map==='ok'?suggestion.city:suggestion,map==='ok'?'Novi Sad':'unavailable')
-    assert.equal(args.result.reply,map==='ok'?lookup.ifOnMap:decision.reply)
+    const outcome=map==='ok'?'found':'unavailable'
+    assert.equal(args.result.reply,mapText[outcome])
+    assert.deepEqual(JSON.parse(JSON.parse(out.answers[0]!).contents[0].parts[0].text),
+      {language:'sr-Latn',result:outcome,stop:1,count:1,townKnown:true})
+    assert.deepEqual(args.result.usage,usage)
+    assert.deepEqual(args.result.facts.mapNext,{topic:'details',turnId:'request'})
+    assert.equal(args.result.facts.afterMap,undefined)
   }
 })
 
@@ -200,33 +232,78 @@ test('the optional failure draft is forwarded with the safe reason, no extra SQL
 })
 
 test('a metered correction separates the initial generation, preparation and new generation from location and commit',async()=>{
-  const out=await run({correct:true,phases:true,elapsed:5410,map:'ok'})
-  assert.deepEqual(out.steps,['begin','reserve','model','correct','model','BEGIN','location','RESOLVE','finish'])
+  const out=await run({correct:true,phases:true,elapsed:6710,map:'ok'})
+  assert.deepEqual(out.steps,['begin','reserve','model','correct','model','BEGIN','location','RESOLVE',...answerSteps,'finish'])
   assert.deepEqual(out.body,receipt)
+  assert.deepEqual(JSON.parse(out.revisions[0]!).args.usage,usage)
+  assert.deepEqual(JSON.parse(out.bills[1]!).args.usage,briefUsage)
+  assert.deepEqual(JSON.parse(out.commits[0]!).args.result.usage,secondUsage)
   assert.deepEqual(out.logs.map(row=>JSON.parse(row)),[
     {event:'interview_corrected',issue:'INVALID_REPLY',initialMs:1800,prepareMs:230,correctionMs:2120},
-    {event:'interview_slow',setupMs:250,generateMs:4150,decodeMs:0,mapMs:800,writeMs:210},
+    {event:'interview_slow',setupMs:250,generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
   ])
 })
 
-test('a map question corrected after a search counts the map once and keeps all phase durations nonnegative',async()=>{
-  const out=await run({correct:'mapQuestion',phases:true,elapsed:6710,map:'ok'})
-  assert.deepEqual(out.steps,['begin','reserve','model','BEGIN','location','RESOLVE','correct','model','finish'])
+test('only the real search outcome goes to the short question, billed independently of the proposal',async()=>{
+  const out=await run({phases:true,elapsed:6710,map:'ok'})
+  assert.deepEqual(out.steps,['begin','reserve','model','BEGIN','location','RESOLVE',...answerSteps,'finish'])
   assert.deepEqual(out.body,receipt)
+  assert.doesNotMatch(out.answers[0]!,/Izmišljena|Novi Sad|inlineData|45\.26|19\.82|latitude|turnId|resolutionId|catalog/)
+  const grant=JSON.parse(out.bills[0]!).args
+  assert.ok(grant.reserve>0 && grant.reserve<=4096)
+  assert.deepEqual(grant,{requestId:'request',draftId:'draft',model:'gemini-fixture',reserve:grant.reserve})
+  assert.deepEqual(JSON.parse(out.bills[1]!).args,{requestId:'request',draftId:'draft',claim:'claim',usage:briefUsage})
   const {args}=JSON.parse(out.commits[0]!)
-  assert.equal(args.result.reply,lookup.ifOnMap)
-  assert.equal(args.result.usage.totalTokenCount,150)
+  assert.equal(args.result.reply,mapText.found)
+  assert.deepEqual(args.result.usage,usage)
   assert.equal(args.result.facts.mapRequest.suggestions[0].city,'Novi Sad')
   const logs=out.logs.map(row=>JSON.parse(row))
   assert.deepEqual(logs,[
-    {event:'interview_corrected',issue:'PRIVATE_REPLY',section:'mapQuestion',initialMs:4150,prepareMs:220,correctionMs:1080},
     {event:'interview_slow',setupMs:250,generateMs:5450,decodeMs:0,mapMs:800,writeMs:210},
   ])
-  const slow=logs[1]
+  const slow=logs[0]
   assert.ok(slow && slow.setupMs!==undefined && slow.generateMs!==undefined && slow.decodeMs!==undefined &&
     slow.mapMs!==undefined && slow.writeMs!==undefined)
   const {setupMs,generateMs,decodeMs,mapMs,writeMs}=slow
   assert.equal(setupMs+generateMs+decodeMs+mapMs+writeMs,6710)
+})
+
+test('a streamed map search never previews the action, the query or a hypothetical question',async()=>{
+  for (const map of ['missing','several','ok'] as const) {
+    const out=await run({live:true,map})
+    assert.deepEqual(out.body,[{type:'result',value:receipt}])
+    assert.equal(out.answers.length,1)
+    const result=map==='ok'?'found':map
+    assert.deepEqual(JSON.parse(JSON.parse(out.answers[0]!).contents[0].parts[0].text),
+      {language:'sr-Latn',result,stop:1,count:1,townKnown:true})
+    assert.equal(JSON.parse(out.commits[0]!).args.result.reply,mapText[result])
+  }
+})
+
+test('only a lost short-answer receipt may repeat, never the lookup or generation',async()=>{
+  for (const answerFault of ['lostReceipt','outage'] as const) {
+    const out=await run({map:'ok',answerFault})
+    assert.deepEqual(out.steps,['begin','reserve','model','BEGIN','location','RESOLVE',
+      ...answerSteps,'answer.finish',answerFault==='outage'?'fail':'finish'])
+    assert.equal(out.bills.length,3)
+    assert.equal(out.bills[1],out.bills[2])
+    assert.deepEqual(JSON.parse(out.bills[1]!).args.usage,briefUsage)
+    if (answerFault==='outage') assert.deepEqual(JSON.parse(out.failed[0]!).args.usage,usage)
+    else assert.deepEqual(out.body,receipt)
+  }
+})
+
+test('denied or uncertain map grants spend nothing further and a private answer settles its own claim',async()=>{
+  for (const answerFault of ['decline','lostGrant','private'] as const) {
+    const out=await run({map:'ok',answerFault})
+    assert.deepEqual(out.steps,['begin','reserve','model','BEGIN','location','RESOLVE','answer.reserve',
+      ...(answerFault==='private'?['answer.model','answer.fail']:[]),'fail'])
+    assert.equal(out.body.state,'FAILED')
+    assert.deepEqual(JSON.parse(out.failed[0]!).args.usage,usage)
+    assert.equal(out.commits.length,0)
+    if (answerFault==='private')
+      assert.deepEqual(JSON.parse(out.bills[1]!).args,{requestId:'request',draftId:'draft',claim:'claim',usage:briefUsage})
+  }
 })
 
 test('streamed and classic callers use the same reservation, receipt and persistence retry',async()=>{

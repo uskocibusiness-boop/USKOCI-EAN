@@ -43,6 +43,10 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     status:requestId=>receiptRead(signal=>read<Outcome>('drafts.turn',{requestId},signal),expired),
     get:id=>receiptRead(signal=>read<Draft>('drafts.get',{id},signal),expired),
     commit:(op,token)=>commit(op.op,op.body,op.requestId,token),
+    confirmedMap:role==='NEED' && sessionId ? {
+      sessionId,canSend,
+      ask:(body,token,signal)=>invoke<{state:'CURRENT'|'SKIP'}>('interview',body,token,signal),
+    } : undefined,
     service:sessionId ? {sessionId,refresh:(request,token)=>invoke<{state:'CURRENT'}>('interview',request,token)} : undefined,
     dispatch:(taskId,token,signal)=>backend().functions.invoke('match-dispatch',{
       body:{taskId},headers:{Authorization:'Bearer '+token},signal,

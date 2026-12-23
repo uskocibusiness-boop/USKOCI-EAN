@@ -8,7 +8,8 @@ import * as services from '../../supabase/functions/_shared/interview/services.t
 import * as response from '../../supabase/functions/_shared/interview/response.ts'
 import * as transport from '../../supabase/functions/_shared/interview/transport.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
-import {base,envelope,usage} from './dialogue.mts'
+import {base,envelope,task,usage} from './dialogue.mts'
+import {checkedDecision} from './schema.mts'
 
 // Exercise the actual handler and model pipeline without a Deno server, database or network.
 const source=ts.transpileModule(readFileSync(new URL('../../supabase/functions/interview/index.ts',import.meta.url),'utf8'),{
@@ -16,24 +17,39 @@ const source=ts.transpileModule(readFileSync(new URL('../../supabase/functions/i
 }).outputText
 class Fault extends Error {}
 
+function proposal(init:RequestInit|undefined,fields:object,cost=usage) {
+  const schema=JSON.parse(String(init?.body)).generationConfig.responseJsonSchema
+  return Response.json(envelope(checkedDecision(schema,fields),'STOP',cost))
+}
+
 async function execute(send:typeof fetch,lostReceipt=false,options:{
   correct?:'allow'|'decline'|'lost'
   finish?:boolean
   elapsed?:number
+  lookup?:boolean
 }={}) {
   const steps:string[]=[],logs:unknown[]=[]
+  const text=options.lookup?'Treba mi krečenje u Novom Sadu, kod Plavog parka.':base.text
+  const mapSteps:{step:string;args:Record<string,unknown>}[]=[]
   let failArgs:Record<string,unknown>|undefined
   let handle!:(request:Request)=>Promise<unknown>
   let corrected:Record<string,unknown>|undefined,finished:Record<string,unknown>|undefined
   let now=0
   const modules:Record<string,unknown>={
     '../_shared/edge.ts':{
-      inputObject:async()=>({role:'NEED',version:0,text:'synthetic input',requestId:'request',draftId:'draft'}),
+      inputObject:async()=>({role:'NEED',version:0,text,requestId:'request',draftId:'draft',
+        ...(options.lookup && {locationAllowed:true,inlineLookup:true})}),
       uuidPattern:/^(request|draft)$/,verifiedSession:async()=>({}),
       json:(value:unknown)=>value,PublicFault:Fault,failure:(error:Fault)=>({error:error.message}),
-      privilegedRpc:async (_name:string,{step,args}:{step:string;args:Record<string,unknown>})=>{
+      privilegedRpc:async (name:string,{step,args}:{step:string;args:Record<string,unknown>})=>{
+        if(name==='uskoci_map_answer') {
+          mapSteps.push({step,args})
+          if(step==='reserve') return {state:'RESERVED',claim:'answer'}
+          if(step==='fail') return {state:'FAILED'}
+          throw Error('unexpected map operation')
+        }
         steps.push(step)
-        if (step==='begin') return {...base,state:'ACQUIRED',history:[]}
+        if (step==='begin') return {...base,state:'ACQUIRED',history:[],text}
         if (step==='reserve') {assert.ok(Number(args.reserve)>0);return {allowed:true}}
         if (step==='correct') {
           corrected=args
@@ -51,7 +67,10 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
     },
     '../_shared/interview/index.ts':interview,'../_shared/interview/services.ts':services,
     '../_shared/interview/response.ts':response,'../_shared/interview/transport.ts':transport,
-    '../_shared/places/geo.ts':{},'../_shared/places/geo-provider.ts':{},
+    '../_shared/places/geo.ts':{processGeo:async()=>{
+      steps.push('search')
+      return {candidates:[]}
+    }},'../_shared/places/geo-provider.ts':{},
     '../_shared/media/private-jpeg.ts':{photoId:()=>false},
   }
   const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',GEMINI_API_KEY:'fixture',
@@ -60,14 +79,15 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
     now=options.elapsed??0
     return send(url,init)
   }
-  runInNewContext(source,{exports:{},require:(id:string)=>modules[id],Error,fetch:invoke,performance:{now:()=>now},
+  runInNewContext(source,{exports:{},require:(id:string)=>modules[id],Error,AbortSignal,fetch:invoke,performance:{now:()=>now},
     console:{info:(line:string)=>logs.push(JSON.parse(line)),warn:(value:string)=>logs.push(JSON.parse(value))},
     Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
   })
   const result=await handle(new Request('https://fixture.invalid'))
-  assert.deepEqual(steps,['begin','reserve',...(options.correct?['correct']:[]),options.finish?'finish':'fail'])
+  assert.deepEqual(steps,['begin','reserve',...(options.correct?['correct']:[]),...(options.lookup?['search']:[]),
+    options.finish?'finish':'fail'])
   const copy=(arg:unknown)=>arg&&JSON.parse(JSON.stringify(arg))
-  return {result:copy(result),logs,failArgs:copy(failArgs),corrected:copy(corrected),finished:copy(finished)}
+  return {result:copy(result),logs,failArgs:copy(failArgs),corrected:copy(corrected),finished:copy(finished),mapSteps:copy(mapSteps)}
 }
 
 for (const phase of ['headers','body'] as const) {
@@ -88,6 +108,67 @@ for (const phase of ['headers','body'] as const) {
     assert.deepEqual(failArgs,{requestId:'request',draftId:'draft',includeDraft:true})
   })
 }
+
+for(const phase of ['headers','body'] as const) {
+  test('a timeout during map answer '+phase+' never reruns the proposal or reassigns its usage',async t=>{
+    const deadlines:number[]=[]
+    const brief=new AbortController()
+    t.mock.method(AbortSignal,'timeout',(ms:number)=>{
+      deadlines.push(ms)
+      return ms===12_000?brief.signal:new AbortController().signal
+    })
+    let calls=0
+    const out=await execute(async (_url,init)=>{
+      const request=JSON.parse(String(init?.body))
+      if (++calls===1) return proposal(init,{
+        intent:'REQUEST',status:'ASK',services:task.services.map(s=>({...s,path:[]})),
+        reply:{action:'SEARCH',next:'payment',stops:[{city:'Novi Sad',lookup:{phrase:'Plavog parka'}}]},
+      })
+      assert.deepEqual(JSON.parse(request.contents[0].parts[0].text),{
+        language:'sr-Latn',result:'missing',townKnown:true,count:1,stop:1,
+      })
+      assert.equal(init?.signal,brief.signal)
+      const stall=()=>{brief.abort();return new Promise<never>(()=>{})}
+      if (phase==='headers') return stall()
+      return Object.assign(new Response(),{json:stall})
+    },false,{lookup:true})
+    assert.deepEqual(deadlines,[34_000,4_000,12_000])
+    assert.equal(calls,2)
+    assert.equal(out.finished,undefined)
+    assert.deepEqual(out.mapSteps.map((s:{step:string})=>s.step),['reserve','fail'])
+    assert.deepEqual(out.mapSteps[1].args,{requestId:'request',draftId:'draft',claim:'answer'})
+    assert.deepEqual(out.failArgs,{requestId:'request',draftId:'draft',includeDraft:true,usage})
+    assert.deepEqual(out.result,{id:'draft',state:'FAILED',code:'MODEL_TIMEOUT',section:phase})
+    assert.deepEqual(out.logs,[{event:'interview_failed',code:'MODEL_TIMEOUT',section:phase,metered:true,searched:true}])
+  })
+}
+
+test('after a saved pin a model deadline skips only the follow-up and does not spend a second grant',async t=>{
+  const deadline=new AbortController(),logs:string[]=[],requests:string[]=[]
+  const operations:{phase:string;args:Record<string,unknown>}[]=[]
+  t.mock.method(AbortSignal,'timeout',()=>deadline.signal)
+  t.mock.method(console,'warn',(value:string)=>logs.push(value))
+  const state=await interview.confirmedMap(async (phase,args)=>{
+    operations.push({phase,args})
+    if(phase==='map.begin') return {state:'ACQUIRED',turnId:'origin',language:'sr-Latn',
+      topic:'time',currency:'RSD',known:{title:'Krečenje zidova'}}
+    if(phase==='map.reserve') return {state:'RESERVED',claim:'grant'}
+    if(phase==='map.fail') return {state:'FAILED'}
+    throw Error('unexpected operation')
+  },reserve=>transport.modelTransport('fixture','gemini-fixture',reserve,async (_url,init)=>{
+    requests.push(String(init?.body))
+    deadline.abort()
+    return new Promise<never>(()=>{})
+  }))
+  assert.equal(state,'SKIP')
+  assert.deepEqual(operations.map(s=>s.phase),['map.begin','map.reserve','map.fail'])
+  assert.deepEqual(operations[2]!.args,{turnId:'origin',claim:'grant'})
+  assert.deepEqual(logs,[JSON.stringify({event:'map_followup_failed'})])
+  assert.equal(requests.length,1)
+  assert.deepEqual(JSON.parse(JSON.parse(requests[0]!).contents[0].parts[0].text),{
+    language:'sr-Latn',topic:'time',currency:'RSD',known:{title:'Krečenje zidova'},
+  })
+})
 
 test('a late response is released and a timeout cannot spend the reservation twice',async t=>{
   const deadline=new AbortController()
@@ -149,10 +230,10 @@ test('diagnosing a truncated output retains only lengths and excludes hidden par
 
 test('a failed retry reports both failure stages without logging the input or either response',async()=>{
   let calls=0
-  const r=await execute(async()=>{
-    if (++calls===1) return Response.json(envelope({
+  const r=await execute(async(_url,init)=>{
+    if (++calls===1) return proposal(init,{
       status:'READY',intent:'REQUEST',reply:'Ne beleži ovo pitanje.',description:'kontakt@example.org',
-    }))
+    })
     return Response.json(envelope({},'MAX_TOKENS'))
   },false,{correct:'allow'})
   assert.equal(calls,2)
@@ -168,9 +249,9 @@ test('a refused public field counts the rule without exposing model text in logs
     ['PRIVATE_ADDRESS','Bulevar Izmišljeni 71'],
     ['PRIVATE_DATA','Matični broj'],
   ]) {
-    const result=await execute(async()=>Response.json(envelope({
+    const result=await execute(async(_url,init)=>proposal(init,{
       status:'ASK',intent:'REQUEST',reply:'Pitanje za razgovor.',description,
-    })),false,{elapsed:32_000})
+    }),false,{elapsed:32_000})
     assert.deepEqual(result.logs,[{
       event:'interview_failed',code:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason,...(contact && {contact}),metered:true,
     }])
@@ -189,7 +270,7 @@ test('only Gemini may revise a rejected decision, against the original state and
   const sent:string[]=[]
   const received=await execute(async (_url,init)=>{
     sent.push(String(init?.body))
-    return Response.json(sent.length===1?envelope(rejected):envelope(revised,'STOP',correctedUsage))
+    return sent.length===1?proposal(init,rejected):proposal(init,revised,correctedUsage)
   },false,{correct:'allow',finish:true})
   assert.equal(sent.length,2)
   assert.ok(!sent[0]!.includes('privateDescription'))
@@ -208,7 +289,7 @@ test('only Gemini may revise a rejected decision, against the original state and
 
 test('a second unusable answer is final and settles only its own counters',async()=>{
   let calls=0
-  const out=await execute(async()=>Response.json(envelope(rejected,'STOP',++calls===1?usage:correctedUsage)),
+  const out=await execute(async(_url,init)=>proposal(init,rejected,++calls===1?usage:correctedUsage),
     false,{correct:'allow'})
   assert.equal(calls,2)
   assert.deepEqual(out.corrected.usage,usage)
@@ -220,7 +301,7 @@ test('a second unusable answer is final and settles only its own counters',async
 test('reservation refusal or uncertain grant never causes another provider call',async()=>{
   for (const correct of ['decline','lost'] as const) {
     let calls=0
-    const out=await execute(async()=>{calls++;return Response.json(envelope(rejected))},false,{correct})
+    const out=await execute(async(_url,init)=>{calls++;return proposal(init,rejected)},false,{correct})
     assert.equal(calls,1)
     assert.deepEqual(out.corrected.usage,usage)
     assert.deepEqual(out.failArgs.usage,correct==='decline'?usage:undefined)
@@ -233,7 +314,7 @@ test('a content stop never triggers a correction, nor does a successful normal t
     assert.equal(stopped.result.code,'CONTENT_REVIEW')
   }
   for (const status of ['BLOCK','REVIEW','ASK']) {
-    const out=await execute(async()=>Response.json(envelope({...revised,status})),false,{finish:true})
+    const out=await execute(async(_url,init)=>proposal(init,{...revised,status}),false,{finish:true})
     assert.equal(out.finished.result.status,status)
     assert.equal(out.finished.result.reply,revised.reply)
   }
@@ -251,7 +332,7 @@ test('only a metered provider output limit may use the second grant, never the t
   const requests:string[]=[]
   const ok=await execute(async(_url,init)=>{
     requests.push(String(init?.body))
-    return Response.json(requests.length===1 ? envelope(rejected,'MAX_TOKENS',exhausted) : envelope(revised,'STOP',correctedUsage))
+    return requests.length===1?Response.json(envelope(rejected,'MAX_TOKENS',exhausted)):proposal(init,revised,correctedUsage)
   },false,{correct:'allow',finish:true})
   assert.equal(requests.length,2)
   assert.match(requests[1]!,/outputLimit/)

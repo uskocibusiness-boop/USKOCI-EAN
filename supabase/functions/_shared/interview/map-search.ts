@@ -1,8 +1,9 @@
 import { mapReplyReason } from '../moderation/privacy.ts'
 import { conflictingCities } from '../places/geo.ts'
-import { copiesLookupName, lookupSpans, mentionsPhrase, previousLookupNames, protectRouteHints, withoutStops } from './map-request.ts'
+import { copiesLookupName, lookupSpans, mentionsPhrase, previousLookupNames, protectRouteHints, repeatedStop, withoutStops } from './map-request.ts'
 import { InvalidModelResponse } from './services.ts'
-import { clean, isPlain } from './text.ts'
+import { isPlain } from './text.ts'
+import type { MapOutcome } from './map-dialogue.ts'
 import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
 
 export type SearchMap = (query: string) => Promise<MapSuggestion>
@@ -66,6 +67,7 @@ export function unresolvedSearch(input:InterviewInput,facts:InterviewFacts,map:u
   const confirmed=input.confirmedPlaces===input.facts?.locations?.length && !!input.confirmedPlaces
   return facts.locations.flatMap((city,i)=>{
     if (current?.queries[i]) return []
+    if (isPlain(repeatedStop(input,facts,i,stops[i]?.lookup))) return []
     if (stops.length>1 && stops[i]?.lookup==null && !facts.locationChange?.stops.includes(i+1) &&
         input.facts?.locations?.[i]===city && (confirmed || isPlain(input.facts.mapRequest?.suggestions?.[i]))) return []
     return [i+1]
@@ -82,6 +84,7 @@ function clarifyStops(input:InterviewInput,result:InterviewResult,map:unknown,re
   if (result.status==='ASK' && !result.missing.includes('address'))
     result.missing=[...result.missing.filter(k=>k!=='pin'),'address']
   const stale=(detail?[1]:rejected).filter(n=>{
+    if (!detail && Array.isArray(map.stops) && repeatedStop(input,facts,n-1,map.stops[n-1]?.lookup)) return false
     const old=input.facts?.mapRequest?.suggestions?.[n-1]
     const replacement=Array.isArray(map.stops) && map.stops[n-1]?.lookup!=null
     return input.confirmedPlaces || isPlain(old) || old==='unavailable' || (old && replacement)
@@ -124,44 +127,17 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     rememberQueries(facts,accepted)
     for (const name of accepted) protectedStops.add(name)
   }
-  if (facts.partialRoute) protectRouteHints(input,raw,facts.partialRoute.length,protectedStops)
   for (const name of protectedStops) checkPublicCopy(input,facts,name)
   if (facts.title!==input.facts?.title || facts.description!==input.facts?.description) {
     for (const name of previousLookupNames(input)) checkPublicCopy(input,facts,name)
   }
-  // As with other private follow-ups, omit only the unsafe optional question.
-  // Do not lose a valid map or request a second search for the same point.
-  if (facts.afterMap && !facts.afterMap.answered && repeatsStop(facts.afterMap.reply,protectedStops))
-    delete facts.afterMap
   if (!input.locationAllowed || !input.requestId || !Array.isArray(raw)) return
-  const safe=(sentence:unknown):sentence is string=>clean(sentence,600) && !unsafeReply(sentence,protectedStops,accepted)
-  if (rejected.length) {
-    const hint=raw.find(h=>isPlain(h) && h.stop===rejected[0])
-    if (isPlain(hint) && safe(hint.ifMissing)) result.reply=hint.ifMissing
-  }
-  // For this exact no-town branch the schema gives ifMissing a distinct
-  // meaning. A provider's missing result or an incomplete route cannot use it.
-  if (result.facts.pendingStreet && !result.facts.locations?.length && result.status==='ASK') {
-    const hint=raw.find(h=>isPlain(h) && h.stop===result.facts.pendingStreet?.stop)
-    const noTown=isPlain(map) && map.action==='SEARCH' && Array.isArray(map.stops) && map.stops.length===1 &&
-      isPlain(map.stops[0]) && map.stops[0].city===null
-    // Only the original flat decision format used ifSeveral to ask for
-    // a city. A new stop with city=null has a dedicated Gemini alternative.
-    if (noTown && isPlain(hint) && safe(hint.ifMissing)) result.reply=hint.ifMissing
-    else if (!safe(result.reply)) {
-      if (!isPlain(hint) || noTown || !safe(hint.ifSeveral)) throw Error('PRIVATE_REPLY')
-      result.reply=hint.ifSeveral
-    }
-    return
-  }
-  if (!search || !request || request.turnId!==input.requestId || request.suggestions) return
+  if (!search || !request || request.turnId!==input.requestId || request.suggestions || facts.partialRoute) return
   const suggestions: (MapSuggestion | null)[] = request.queries.map(()=>null)
   // A round trip can visit the exact same address twice. Only reuse a
   // result from this turn for the identical authorized query including
   // the town. Each position still needs its own confirmation.
   const resolved=new Map<string,MapSuggestion>()
-  let unresolved = rejected.length>0
-  let onMap: string | undefined
   let offline = false
   for (const [index,query] of request.queries.entries()) {
     if (!query) {
@@ -195,24 +171,36 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     if (found === 'unavailable') {
       offline = true
     }
-    if (unresolved) continue
-    // The default reply asks for clarification. A confirmation may only be
-    // shown after every lookup returned a point, including retained stops.
-    if (typeof found === 'string') {
-      unresolved = true
-    }
-    const question = found === 'unavailable' ? hint.ifUnavailable :
-      found === 'missing' ? hint.ifMissing : found === 'several' ? hint.ifSeveral : hint.ifOnMap
-    if (!safe(question)) continue
-    if (unresolved) result.reply = question
-    else onMap ??= question
   }
   // A retained ambiguous stop is still a missing address, even when
   // the newly edited stop has been resolved in this turn.
   if (result.status==='ASK' && !result.missing.includes('address') &&
       suggestions.some(item=>item==='several' || item==='missing')) result.missing=[...result.missing,'address']
-  // Do not ask the next question early if the model supplied a separate safe map prompt.
-  if (onMap && !suggestions.some(s=>typeof s==='string') &&
-      (onMap.trim()!==facts.afterMap?.reply || !safe(result.reply))) result.reply = onMap
   request.suggestions = suggestions
+}
+
+// Report just the first unresolved stop or the actual success. Each ordinal
+// is stable across route edits. A missing hint is not proof of a match.
+export function mapOutcome(input:InterviewInput,facts:InterviewFacts,map:unknown):MapOutcome {
+  const cities=facts.partialRoute ?? facts.locations ?? []
+  const count=cities.length || 1
+  const absent=cities.findIndex(city=>!city)
+  if (!cities.length || absent>=0 || facts.pendingStreet)
+    return {result:'town',stop:absent>=0 ? absent+1 : 1,count,townKnown:false}
+  const rejected=unresolvedSearch(input,facts,map)
+  const current=facts.mapRequest?.turnId===input.requestId
+  const proposed=facts.mapRequest?.suggestions
+  const stops=isPlain(map) && Array.isArray(map.stops)?map.stops:[]
+  for (let i=0;i<count;++i) {
+    const stop=i+1
+    const again=repeatedStop(input,facts,i,stops[i]?.lookup)
+    const point=proposed?.[i] ?? again
+    if (rejected.includes(stop) || typeof point==='string')
+      return {result:typeof point==='string'?point:'missing',stop,count,townKnown:true}
+    if (isPlain(point)) continue
+    const kept=input.confirmedPlaces===count && input.facts?.locations?.[i]===cities[i] &&
+      !facts.locationChange?.stops.includes(stop) && !facts.mapRequest?.queries[i]
+    if (!kept) return {result:current?'manual':'missing',stop,count,townKnown:true}
+  }
+  return {result:'found',stop:1,count,townKnown:true}
 }

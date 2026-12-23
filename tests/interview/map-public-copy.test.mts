@@ -5,19 +5,17 @@ import { InvalidModelResponse } from '../../supabase/functions/_shared/interview
 import { base, envelope, task } from './dialogue.mts'
 
 const city='Novi Sad'
-const outcomes={ifOnMap:'Potvrdite mesto.',ifMissing:'Imate li drugi orijentir?',
-  ifSeveral:'U kom je to delu grada?',ifUnavailable:'Možete li označiti mesto na mapi?'}
-const afterMap={step:'ASK',question:'Kada želite preuzimanje?'}
-const stop=(phrase:string,town:string|null=city,extend=false)=>({city:town,lookup:{phrase,extend,...outcomes}})
-const search=(...stops:ReturnType<typeof stop>[])=>({action:'SEARCH',stops,afterMap})
+const missing='Imate li drugi orijentir?'
+const stop=(phrase:string,town:string|null=city,extend=false)=>({city:town,lookup:{phrase,extend}})
+const search=(...stops:ReturnType<typeof stop>[])=>({action:'SEARCH',stops,next:'time'})
 const decision={intent:'REQUEST',status:'ASK',missing:['time'],reply:'Gde je mesto preuzimanja?',
   services:task.services,title:'Preuzimanje stolica',description:'Donosim nekoliko stolica na preuzimanje.'}
 function trial(text:string,map:unknown,copy:Partial<typeof decision>={},input:Partial<InterviewInput>={}) {
   const queries:string[]=[]
   let calls=0
   const turn=runInterview({...base,text,requestId:'test',locationAllowed:true,...input},
-    async()=>{calls++;return envelope({...decision,...copy,map})},
-    undefined,async query=>{queries.push(query);return 'missing'})
+    async()=>{calls++;return envelope({...decision,...copy,reply:map})},
+    undefined,async query=>{queries.push(query);return 'missing'},undefined,undefined,async()=>copy.reply??missing)
   return {turn,queries,calls:()=>calls}
 }
 async function rejected(probe:ReturnType<typeof trial>,section='privateDescription') {
@@ -53,7 +51,7 @@ test('the same check covers a pending phrase and the authorized RESUME without a
   assert.ok(first.facts.pendingStreet)
   const input:Partial<InterviewInput>={facts:first.facts,requestId:'next',
     history:[{role:'user',text},{role:'assistant',text:first.reply}]}
-  const resume={action:'RESUME',city,...outcomes,afterMap}
+  const resume={action:'RESUME',city,next:'time'}
   await rejected(trial(city,resume,copy,input))
   const allowed=trial(city,resume,{},input)
   assert.equal((await allowed.turn).facts.description,decision.description)
@@ -103,7 +101,7 @@ test('a rejected replacement is not permission to reuse an old query or to censo
   assert.equal((await stale.turn).facts.description,description)
   assert.deepEqual(stale.queries,[])
   const reply='Gde je preuzimanje kod SPENS-a?'
-  const privateOnly=trial('Kod SPENS-a.',search({city,lookup:{...outcomes,phrase:'SPENS',extend:false,ifMissing:reply}}),{reply})
+  const privateOnly=trial('Kod SPENS-a.',search(stop('SPENS')),{reply})
   assert.equal((await privateOnly.turn).reply,reply)
   assert.deepEqual(privateOnly.queries,['SPENS, '+city])
 })
@@ -127,24 +125,24 @@ test('a word inside another word, a job noun or an unchanged field is not new lo
 
 test('a correction cannot expose either verified private name by dropping the lookup',async()=>{
   const route=search(stop('Dunavski park'),stop('SPENS'))
-  const first=envelope({...decision,description:'Preuzimanje u Dunavskom parku.',map:route})
+  const first=envelope({...decision,description:'Preuzimanje u Dunavskom parku.',reply:route})
   const input={...base,locationAllowed:true,requestId:'synthetic',text:'Od Dunavskog parka do SPENS-a u Novom Sadu.'}
   for (const copy of ['Od Dunavskog parka prevoz stolica.', 'Prevoz do SPENS-a.']) {
     let searches=0
     const turn=runInterview(input, async()=>first,undefined,async()=>{searches++;return 'missing'},()=>async()=>
-      envelope({...decision,description:copy,map:null}))
+      envelope({...decision,description:copy}))
     await assert.rejects(turn,(err:unknown)=>err instanceof InvalidModelResponse && err.section==='privateDescription')
     assert.equal(searches,0)
   }
   const queries:string[]=[]
   const result=await runInterview(input,async()=>first,undefined,async q=>{queries.push(q);return 'missing'},
-    ()=>async()=>envelope({...decision,map:route}))
+    ()=>async()=>envelope({...decision,reply:route}),undefined,async()=>missing)
   assert.deepEqual(queries,['Dunavski park, Novi Sad','SPENS, Novi Sad'])
   assert.equal(result.facts.description,decision.description)
 })
 
-test('separate private lookup from public job edits without another generation',async()=>{
-  const first=await trial('Preuzimanje stolica u Novom Sadu.',{action:'DETAIL',stops:[{city,lookup:null}],afterMap}).turn
+test('separate private lookup from public job edits without repeating the full interview',async()=>{
+  const first=await trial('Preuzimanje stolica u Novom Sadu.',{action:'DETAIL',stops:[{city}],next:'time',question:'Koja je tačna adresa?'}).turn
   const context={...base,requestId:'amend',locationAllowed:true,facts:first.facts}
   for (const mixed of [false,true]) {
     const text=mixed?'Kod glavne pošte. Ipak imam četiri stolice, prevoz je potreban.':'Kod glavne pošte.'
@@ -155,15 +153,15 @@ test('separate private lookup from public job edits without another generation',
       generations++
       const schema=request.generationConfig.responseJsonSchema as {properties:Record<string,unknown>}
       const keys=Object.keys(schema.properties)
-      assert.ok(keys.indexOf('map')>=0 && keys.indexOf('map')<keys.indexOf('task'))
+      assert.ok(!keys.includes('map') && keys.indexOf('reply')<keys.indexOf('task'))
       assert.ok((schema.properties.task as {properties:{description:unknown}}).properties.description)
       return envelope({intent:'REQUEST',status:'ASK',missing:['time'],services:[],
-        description:updated,map:search(stop('glavna pošta')),reply:'Koji deo grada?'})
-    },undefined,async query=>{queries.push(query);return 'missing'})
+        description:updated,reply:search(stop('glavna pošta'))})
+    },undefined,async query=>{queries.push(query);return 'missing'},undefined,undefined,async()=>missing)
     assert.equal(generations,1)
     assert.equal(queries.length,1)
     assert.equal(result.facts.description,updated??decision.description)
     assert.equal(result.facts.title,decision.title)
-    assert.equal(result.reply,outcomes.ifMissing)
+    assert.equal(result.reply,missing)
   }
 })

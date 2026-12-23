@@ -126,6 +126,40 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[]) {
   return {page,book,entries,close,post,issue,config,calls,writes,edge,pinned,draft,op,fields}
 }
 
+test('a confirmed map uses the same receipt on the authenticated interview endpoint without sending editor data',async()=>{
+  for(const result of ['current','lost','skip','declined']) {
+    const app=await open()
+    const {page,draft,config}=app
+    const points=[{confirmed:true as const,placeId:'gn:3194360',latitude:45.26,longitude:19.82}]
+    const turnId='before'
+    const confirmed:Draft={...draft,points,version:8,stage:'ASK',missing:['time'],
+      facts:{...draft.facts,mapNext:{turnId,topic:'time'},locations:['Novi Sad']},
+      turns:[{requestId:turnId,state:'DONE',text:'Grad',at:'',reply:'Proverite mesto.'}]}
+    config.current=login(first,'actor','renewed')
+    config.allowed=()=>result!=='declined'
+    config.write=()=>{config.remote=()=>reply(200,confirmed);return ok()}
+    config.refresh=async()=>{
+      if(result==='skip')return {data:{state:'SKIP'},error:null}
+      config.remote=()=>reply(200,{...confirmed,facts:{...confirmed.facts,mapNext:undefined,
+        afterMap:{turnId,topic:'time',reply:'Kada?'}}})
+      if(result==='lost') throw new TypeError('simulated disconnect')
+      return {data:{state:'CURRENT'},error:null}
+    }
+    page.write('Ne slati')
+    await page.mutate('drafts.points',{points})
+    assert.deepEqual(app.writes,[{op:'drafts.points',request_id:'local-1',body:{id:draft.id,version:7,points}}])
+    assert.deepEqual(app.edge,result==='declined'?[]:[{operation:'confirmedMap',draftId:draft.id,version:8,requestId:'local-1'}])
+    assert.deepEqual(app.pinned,result==='declined'?[false]:[false,true])
+    const received=result==='current'||result==='lost'
+    assert.deepEqual(app.calls,['drafts.get','drafts.points','drafts.get',...(result==='declined'?[]:['interview']),
+      ...(received?['drafts.get']:[])])
+    const state=page.snapshot()
+    assert.equal(state.draft?.facts.afterMap?.reply,received?'Kada?':undefined)
+    assert.deepEqual([state.text,state.draft?.version,state.issue,state.pending],['Ne slati',8,undefined,undefined])
+    app.close()
+  }
+})
+
 for (const role of ['NEED','WORKER'] as const) {
   test(role+' respects withdrawal after the tap and preserves the text for the next explicit send',async()=>{
     const app=await open(role)

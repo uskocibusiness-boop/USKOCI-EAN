@@ -4,15 +4,16 @@ import { questionPreview, streamTurn } from '../../supabase/functions/_shared/in
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, envelope } from './dialogue.mts'
+import { checkedDecision } from './schema.mts'
 
 const question='Da li želite da zadržite „isti raspored“?\nMoguće je i drugačije.'
-const start={intent:'REQUEST',status:'ASK',map:null,reply:question}
+const start={intent:'REQUEST',status:'ASK',reply:question}
 const noError=()=>Response.json({error:'INTERRUPTED'},{status:503})
 
-test('changes precede the decision and only a root question can stream',()=>{
+test('only a root question can stream, even when the changes precede the decision',()=>{
   for(const role of ['NEED','WORKER'] as const) {
     const task={description:'Interno. Primer polja "reply": "ne prikazuj"'}
-    const body=role==='NEED'?{intent:'REQUEST',task,map:null}:{intent:'OFFER',services:[{places:['Niš']}]}
+    const body=role==='NEED'?{intent:'REQUEST',task}:{intent:'OFFER',profile:{services:[{places:['Niš']}]}}
     const seen:string[]=[]
     const show=questionPreview({role},value=>seen.push(value))
     const raw=JSON.stringify({...body,status:'ASK',reply:question})
@@ -20,7 +21,7 @@ test('changes precede the decision and only a root question can stream',()=>{
     assert.equal(seen[0],'Da')
     assert.equal(seen.at(-1),question)
     assert.ok(seen.every(part=>question.startsWith(part)))
-    const nested=JSON.stringify({intent:body.intent,status:'ASK',map:null,task:{reply:question}})
+    const nested=JSON.stringify({intent:body.intent,status:'ASK',task:{reply:question}})
     const hidden=questionPreview({role},()=>assert.fail('nested reply'))
     for(let i=1;i<=nested.length;i++) hidden(nested.slice(0,i))
   }
@@ -30,10 +31,12 @@ for (const role of ['NEED','WORKER'] as const) test('one complete safe preview b
   const props=(live:boolean)=>modelRequest({...base,role,previewQuestion:live}).request.generationConfig
     .responseJsonSchema as {properties:Record<string,unknown>;required:string[]}
   assert.deepEqual(props(true).properties,props(false).properties)
-  assert.deepEqual(props(true).required,role==='NEED'
-    ? ['intent','status','map','reply','task'] : props(false).required)
+  assert.deepEqual(props(true).required,props(false).required)
+  assert.deepEqual(props(true).required,['intent','status','reply',role==='NEED'?'task':'profile'])
+  if(role==='NEED') assert.deepEqual(Object.keys(props(true).properties).slice(0,4),['intent','status','reply','task'])
+  assert.ok(!('map' in props(true).properties))
   const prefix=role==='NEED'?start:{intent:'OFFER',status:'ASK',reply:question}
-  const raw=JSON.stringify({...prefix,description:'Not for display'})
+  const raw=JSON.stringify({...prefix,...(role==='NEED'?{task:{description:'Not for display'}}:{profile:null})})
   const seen:string[]=[]
   const show=questionPreview({role},value=>seen.push(value))
   for(let i=1;i<=raw.length;i++) {
@@ -64,8 +67,11 @@ for (const role of ['NEED','WORKER'] as const) test('one complete safe preview b
 test('no technical fields, partial contact, map alternatives or premature card in a preview',()=>{
   const raw=[
     {...start,status:'READY'}, {...start,status:'BLOCK'}, {...start,status:'REVIEW'},
-    {...start,map:{action:'SEARCH',ifSeveral:question}}, {missing:[start]}, {data:JSON.stringify(start)},
-    {intent:'REQUEST',status:'ASK',reply:question},
+    {map:{action:'SEARCH'},...start}, {missing:[start]}, {data:JSON.stringify(start)},
+    {...start,reply:{action:'SEARCH',stops:[{city:'Niš',lookup:{phrase:'Trg slobode'}}],next:'time'}},
+    {...start,reply:{action:'RESUME',city:'Niš',next:'payment'}},
+    {...start,reply:{action:'PICK',stops:[{city:'Niš'}],question,next:'people'}},
+    {...start,reply:{action:'DETAIL',stops:[{city:'Niš'}],question,next:'duration'}},
     {...start,reply:'064 111 2222.'}, {...start,reply:'test@example.com'},
     {...start,reply:'   '}, {...start,reply:'a'.repeat(4001)},
   ]
@@ -103,11 +109,12 @@ test('a reference to a field cannot replace a real title on a budget change',asy
   const data={...base,previewQuestion:true,facts:{services:[],title:before,description:'Želimo privatne časove.'}}
   const patch={...start,missing:['time'],payment:{mode:'MY_PRICE',minor:240000,currency:'RSD',basis:'TOTAL'}}
   let retries=0
-  const result=await runInterview(data,async()=>envelope({...patch,title:':field_token'}),
+  const result=await runInterview(data,async request=>envelope(checkedDecision(
+    request.generationConfig.responseJsonSchema,{...patch,title:':field_token'})),
     undefined,undefined,feedback=>{
       assert.equal(feedback.section,'title')
       retries++
-      return async()=>envelope({...patch,title:null})
+      return async request=>envelope(checkedDecision(request.generationConfig.responseJsonSchema,{...patch,title:null}))
     })
   assert.equal(retries,1)
   assert.equal(result.facts.title,before)
@@ -116,7 +123,7 @@ test('a reference to a field cannot replace a real title on a budget change',asy
 })
 
 test('word boundaries are real input, not a typewriter over a completed JSON answer',()=>{
-  const api='{"intent":"REQUEST","status":"ASK","map":null,"reply":"'
+  const api='{"intent":"REQUEST","status":"ASK","reply":"'
   const seen:string[]=[]
   const show=questionPreview({role:'NEED'},s=>seen.push(s))
   show(api+'Који')
@@ -125,22 +132,22 @@ test('word boundaries are real input, not a typewriter over a completed JSON ans
   assert.deepEqual(seen,['Који'])
   show(api+'Који дан Вам ')
   assert.deepEqual(seen,['Који','Који дан Вам'])
-  show(api+'Који дан Вам одговара?", "title":')
+  show(api+'Који дан Вам одговара?", "task":')
   assert.equal(seen.at(-1),'Који дан Вам одговара?')
-  show(api+'Који дан Вам одговара?", "title":"privatno"}')
+  show(api+'Који дан Вам одговара?", "task":{"title":"privatno"}}')
   assert.equal(seen.length,3)
   assert.equal(show.delivered(),'Који дан Вам одговара?')
 })
 
 test('an unfinished or withdrawn preview is never a question for a later correction',()=>{
   for (const suffix of ['test@example.com?', '064 111 2222?', 'a'.repeat(4001)]) {
-    const api='{"intent":"REQUEST","status":"ASK","map":null,"reply":"Da li je ovo '
+    const api='{"intent":"REQUEST","status":"ASK","reply":"Da li je ovo '
     const seen:string[]=[]
     const show=questionPreview({role:'NEED'},s=>seen.push(s))
     show(api)
     assert.deepEqual(seen,['Da li je ovo'])
     assert.equal(show.delivered(),'')
-    show(api+suffix+'","title":')
+    show(api+suffix+'","task":')
     assert.deepEqual(seen,['Da li je ovo'])
     assert.equal(show.delivered(),'')
   }

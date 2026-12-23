@@ -115,10 +115,9 @@ test('a city already in context produces a single RS search via the actual adapt
     ['Српско народно позориште.','Srpsko narodno pozorište'],
   ] as const) {
     const calls:string[]=[]
-    const reply='Postoji li drugi orijentir?'
-    const lookup=[{stop:1,phrase,ifSeveral:'Да ли сте код Трга Капљица 759?'}]
+    const reply=phrase.includes('759')?'Да ли сте код Трга Капљица 759?':'Postoji li drugi orijentir?'
     const answer=await runInterview({...input,text,facts:facts()},
-      async()=>envelope({status:'ASK',reply,lookup,services:task.services}),undefined,async query=>{
+      async()=>envelope({status:'ASK',intent:'REQUEST',reply:{action:'SEARCH',next:'time',stops:[{city,lookup:{phrase}}]},services:task.services}),undefined,async query=>{
         const result=await processGeo({mode:'SEARCH',inline:true,confirm:true,text:query},async step=>{
           calls.push(step)
           return {market:'RS',language:'sr-Latn'}
@@ -128,9 +127,9 @@ test('a city already in context produces a single RS search via the actual adapt
             address:{country_code:'rs',city,leisure:'Primer'}})))
         }})
         return 'candidates' in result && result.candidates.length>1 ? 'several' : 'missing'
-      })
+      },undefined,undefined,async outcome=>{assert.equal(outcome.result,'several');return reply})
     assert.deepEqual(calls,['BEGIN','rs '+phrase+', '+city])
     assert.deepEqual(answer.facts.mapRequest?.suggestions,['several'])
-    assert.equal(answer.reply,phrase.includes('759')?lookup[0]!.ifSeveral:reply)
+    assert.equal(answer.reply,reply)
   }
 })

@@ -12,7 +12,7 @@ const task={
 }
 const input={...base,facts:{services:[],locations:['Novi Sad']}}
 const defaults={intent:'REQUEST',status:'ASK',reply:'Šta biste želeli da izmenite?',missing:[],
-  map:null,title:null,description:null,duration:null,payment:null,time:null}
+  title:null,description:null,duration:null,payment:null,time:null}
 
 // These fixtures exercise the generated wire contract and its interpretation,
 // not the quality of a live model. Invalid shapes are tested separately.
@@ -118,7 +118,7 @@ test('a deadline survives a new address and an offer in the same local clock, in
     const ctx=contextOf(modelRequest({...base,facts:first.facts}).request)
     assert.deepEqual(ctx.known.time,{kind:'DEADLINE',until})
     assert.deepEqual(first.facts.schedule,{kind:'FLEXIBLE',endsAt:utc})
-    const change=await respond({time:null,map:{action:'PICK',stops:[{city:'Beograd'}],afterMap:{step:'READY'}},
+    const change=await respond({time:null,reply:{action:'PICK',stops:[{city:'Beograd'}],next:'READY',question:'Označite mesto.'},
       payment:{mode:'OFFERS'}},{facts:first.facts})
     assert.deepEqual(change.facts.schedule,first.facts.schedule)
     assert.equal(change.facts.price,undefined)
@@ -141,8 +141,8 @@ test('a ride with a fixed departure and a wait has neither an invented end nor a
     title:'Prevoz sa povratkom',description,status:'ASK',missing:['places'],time:fixed,
     reply:'Odakle krećete i kuda idete?'},{facts:{services:[]},text:'Sutra u 9 želim prevoz. Sačekajte me 15 minuta i vratite me. Ukupno 6.000 dinara.'})
   assert.deepEqual(first.facts.schedule,atNine)
-  const route=await respond({map:{action:'PICK',stops:[{city:'Novi Sad'},{city:'Futog'},{city:'Novi Sad'}],
-    afterMap:{step:'READY'}},reply:'Označite mesta na mapi.'},
+  const route=await respond({reply:{action:'PICK',stops:[{city:'Novi Sad'},{city:'Futog'},{city:'Novi Sad'}],
+    next:'READY',question:'Označite mesta na mapi.'}},
     {text:'Iz Novog Sada do Futoga, pa nazad u Novi Sad.',facts:first.facts,requestId:'ride-map'})
   assert.equal(route.status,'READY')
   assert.deepEqual(route.facts.locations,['Novi Sad','Futog','Novi Sad'])
@@ -225,5 +225,35 @@ test('a calendar range stays inclusive for either spelling, wall-clock slots use
     assert.equal(Date.parse(facts.schedule!.endsAt!)-Date.parse(facts.schedule!.startsAt!),minutes*60_000)
     await assert.rejects(respond({...task,time,duration:{minutes:minutes+1}}),incomplete('durationWindow'))
     await assert.rejects(respond({...task,time:{...time,from:day+'T02:30'}}),{message:'INVALID_MODEL_RESPONSE',section:'schedule'})
+  }
+})
+
+test('the model resolves its own arithmetic error or asks about an explicit conflict, keeping the other details',async()=>{
+  const time={kind:'FIXED_WINDOW',from:'2026-12-21T15:00',until:'2026-12-21T17:00'}
+  for(const conflict of [false,true]){
+    const text='Sutra od 15 do 17 trebaju mi dvojica za selidbu, za obojicu 5500 dinara.'+(conflict?' Biće tri sata rada.':'')
+    const data={...defaults,people:2,time,duration:{minutes:180},payment:{mode:'MY_PRICE',currency:'RSD',minor:550000,basis:'TOTAL'},
+      services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],missing:['places']}
+    let calls=0
+    const proposal=(answer:object)=>(async (req:Parameters<typeof contextOf>[0])=>{
+      calls++
+      const ctx=contextOf(req)
+      assert.equal(ctx.text,text)
+      if(calls===2) assert.equal(ctx.correction.section,'durationWindow')
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,answer))
+    })
+    const clarification='Šta Vam više odgovara, da završimo do 17 ili da predvidimo tri sata za selidbu?'
+    const fixed=await runInterview({...base,text},proposal(data),undefined,undefined,feedback=>{
+      assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'durationWindow'})
+      return proposal({...data,duration:conflict?null:{minutes:120},missing:conflict?['duration']:['places'],
+        reply:conflict?clarification:'Na kojoj je adresi preuzimanje?'})
+    })
+    assert.equal(calls,2)
+    assert.equal(fixed.facts.people,2)
+    assert.equal(fixed.facts.price?.minor,550000)
+    assert.equal(fixed.facts.durationMinutes,conflict?undefined:120)
+    assert.equal(fixed.facts.schedule?.startsAt,'2026-12-21T14:00:00.000Z')
+    assert.equal(fixed.facts.schedule?.endsAt,'2026-12-21T16:00:00.000Z')
+    if(conflict) assert.equal(fixed.reply,clarification)
   }
 })

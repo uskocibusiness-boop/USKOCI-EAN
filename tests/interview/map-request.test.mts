@@ -5,7 +5,8 @@ import { base, contextOf, envelope, respond, task } from './dialogue.mts'
 
 const text = 'Ulica Izmišljena 123'
 const requestId = 'b6930c28-a3ba-42ca-b3dc-1010af000001'
-const lookup = [{stop:1,phrase:text}]
+const lookup=(phrase:string)=>({action:'SEARCH',next:'payment',stops:[{city:'Novi Sad',lookup:{phrase}}]})
+const answer=async()=>'Možete li sami da označite mesto?'
 const location = {locationAllowed:true,text,requestId}
 
 test('a street in the current task is private and an earlier street is not retroactively shared', async () => {
@@ -19,10 +20,10 @@ test('a street in the current task is private and an earlier street is not retro
     assert.equal(ctx.text,text)
     assert.deepEqual(ctx.known.places,['Novi Sad'])
     assert.ok(!JSON.stringify(body).includes(prior))
-    return envelope({reply:'Da li želite ponude?',status:'ASK',lookup})
-  })
+    return envelope({intent:'REQUEST',reply:lookup(text),status:'ASK'})
+  },undefined,undefined,undefined,undefined,answer)
   assert.equal(calls,1)
-  assert.equal(response.reply,'Da li želite ponude?')
+  assert.equal(response.reply,await answer())
   assert.deepEqual(response.facts.mapRequest,{turnId:requestId,queries:[text+', Novi Sad']})
   assert.deepEqual(response.facts.locations,['Novi Sad'])
   const next = await runInterview({...base,text:'Ponude.',facts:response.facts,locationAllowed:true,requestId},async body=>{
@@ -35,25 +36,33 @@ test('a street in the current task is private and an earlier street is not retro
 })
 
 test('no unverified search text can trigger a lookup on its own',async()=>{
-  for(const entry of [[],[{stop:0,phrase:text}],[{stop:2,phrase:text}], [{stop:1,phrase:'Ulica Druga 1'}],
-    [{stop:1,phrase:'060 0000 000'}],[{stop:1,phrase:'mail@example.org'}],[{stop:1,phrase:'Novi Sad'}]]) {
-    const result=await respond({...task,lookup:entry},location)
+  const {places:_,...data}=task
+  for(const phrase of ['Ulica Druga 1','060 0000 000','mail@example.org','Novi Sad']) {
+    const result=await runInterview({...base,...location},async()=>envelope({...data,status:'ASK',reply:lookup(phrase)}),
+      undefined,async()=>assert.fail('unapproved lookup'),undefined,undefined,answer)
     assert.equal(result.facts.mapRequest,undefined)
   }
-  const off = await runInterview({...base,...location,locationAllowed:false},async body=>{
+  const off = runInterview({...base,...location,locationAllowed:false},async body=>{
     assert.equal(contextOf(body).locationAllowed,false)
     assert.ok(!JSON.stringify(body).includes(text))
-    return envelope({...task,lookup})
+    return envelope({...data,reply:lookup(text)})
   })
-  assert.equal(off.facts.mapRequest,undefined)
-  await assert.rejects(respond({...task,description:text,lookup},location))
-  const poi=await respond({...task,lookup:[{stop:1,phrase:'SPENS'}]},{...location,text:'Kod SPENS-a.'})
+  await assert.rejects(off,/INVALID_MODEL_RESPONSE/)
+  await assert.rejects(respond({...data,description:text,reply:lookup(text)},location),/INVALID_MODEL_RESPONSE/)
+  const poi=await runInterview({...base,...location,text:'Kod SPENS-a.'},
+    async()=>envelope({...data,status:'ASK',reply:lookup('SPENS')}),undefined,undefined,undefined,undefined,answer)
   assert.deepEqual(poi.facts.mapRequest?.queries,['SPENS, Novi Sad'])
 })
 
-test('an itinerary changes only the stop Gemini selected',async()=>{
-  const route=await respond({...task,places:['Kikinda','Novi Sad'],lookup:[{stop:2,phrase:text}]},location)
+test('an itinerary changes only the stop Gemini selected, malformed indices never trigger a search',async()=>{
+  const reply={action:'SEARCH',next:'people',stops:[{city:'Kikinda',lookup:null},{city:'Novi Sad',lookup:{phrase:text}}]}
+  const route=await runInterview({...base,...location},
+    async()=>envelope({intent:'REQUEST',status:'ASK',services:task.services,reply}),
+    undefined,undefined,undefined,undefined,answer)
   assert.deepEqual(route.facts.mapRequest?.queries,[null,text+', Novi Sad'])
-  const blocked=await respond({reply:'To ne može.',status:'BLOCK',lookup},location)
-  assert.equal(blocked.facts.mapRequest,undefined)
+  for (const stop of [0,2]) {
+    await assert.rejects(respond({reply:{...reply,stops:[{city:'Novi Sad',lookup:{phrase:text,stop}}]}},location),
+      /INVALID_MODEL_RESPONSE/)
+  }
+  await assert.rejects(respond({reply,status:'BLOCK'},location),/INVALID_MODEL_RESPONSE/)
 })

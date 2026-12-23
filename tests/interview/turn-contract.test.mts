@@ -6,7 +6,7 @@ import {base,contextOf,envelope} from './dialogue.mts'
 import {checkedDecision} from './schema.mts'
 
 const ask={intent:'REQUEST',status:'ASK',time:null,duration:null,title:null,description:null,
-  map:null,payment:null,missing:[],reply:'Koji je sledeći korak?'}
+  payment:null,missing:[],reply:'Koji je sledeći korak?'}
 const turn=(input:InterviewInput,output:object)=>runInterview(input,async request=>{
   return envelope(checkedDecision(request.generationConfig.responseJsonSchema,output))
 })
@@ -46,9 +46,12 @@ test('a withheld lookup never reappears through an old or planned question, but 
 test('an aside does not answer the actual question the user saw after the map',async()=>{
   const next='Koliko ljudi treba da pomogne?'
   const input={...base,requestId:'first',text:'Označiću sam.'}
-  const pin=await turn(input,{...ask,missing:['people'],reply:'Potvrdite mesto.',
-    map:{action:'PICK',stops:[{city:'Novi Sad'}],afterMap:{step:'ASK',topic:'people',question:next}}})
-  assert.equal(pin.facts.afterMap?.reply,next)
+  const pin=await turn(input,{...ask,missing:['people'],reply:{
+    action:'PICK',stops:[{city:'Novi Sad'}],next:'people',question:'Potvrdite mesto.'}})
+  assert.deepEqual(pin.facts.mapNext,{turnId:'first',topic:'people'})
+  assert.equal(pin.facts.afterMap,undefined)
+  delete pin.facts.mapNext
+  pin.facts.afterMap={turnId:'first',topic:'people',reply:next}
   const confirmed={...base,confirmedPlaces:1,facts:pin.facts,requestId:'second',text:'Ko može da mi piše?'}
   const aside=await turn(confirmed,{...ask,intent:'TALK',reply:'Vi možete prvi da pišete iz prijave.'})
   const resume={...confirmed,facts:aside.facts,requestId:'third',text:'Dvoje.'}
@@ -87,11 +90,14 @@ test('redaction is evidence of omitted contact, not evidence of intent to publis
 
 test('a question resolved before the pin is never displayed as conversation history',async()=>{
   const input={...base,text:'Označiću sam.',requestId:'a'}
-  const pin=await turn(input,{...ask,missing:['people'],reply:'Označite mesto.',
-    map:{action:'PICK',stops:[{city:'Novi Sad'}],afterMap:{step:'ASK',topic:'people',question:'Koliko ljudi treba?'}}})
+  const pin=await turn(input,{...ask,missing:['people'],reply:{
+    action:'PICK',stops:[{city:'Novi Sad'}],next:'people',question:'Označite mesto.'}})
+  assert.equal(pin.facts.afterMap,undefined)
+  assert.deepEqual(pin.facts.mapNext,{turnId:'a',topic:'people'})
   const price=await turn({...input,facts:pin.facts,requestId:'b',text:'Ukupno tri hiljade.'},
     {...ask,missing:['people'],payment:{mode:'MY_PRICE',currency:'RSD',minor:300000,basis:'TOTAL'}})
-  assert.ok(price.facts.afterMap && !price.facts.afterMap.answered)
+  assert.equal(price.facts.afterMap,undefined)
+  assert.equal(price.facts.mapNext,undefined,'a later turn supersedes an unconfirmed follow-up')
   const two=await turn({...input,facts:price.facts,requestId:'c',text:'Potrebno je dvoje.'},
     {...ask,missing:['places'],people:2})
   assert.equal(two.facts.afterMap,undefined)

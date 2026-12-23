@@ -13,17 +13,18 @@ const text='Mesto je kod Promenade blizu pošte u Novom Sadu.'
 const outcomes={ifOnMap:'Je li oznaka na dobrom mestu?',ifMissing:'Koji je najbliži ulaz?',
   ifSeveral:'Koji od tih objekata?',ifUnavailable:'Možete li da označite mesto?'}
 const reply='Možete li da precizirate mesto?'
-const stop=(phrase:string|null,ifMissing=outcomes.ifMissing)=>({city,lookup:phrase?{phrase,...outcomes,ifMissing}:null})
-const search=(...stops:ReturnType<typeof stop>[])=>({action:'SEARCH',stops,afterMap:{step:'READY'}})
+const stop=(phrase:string|null)=>({city,lookup:phrase?{phrase}:null})
+const search=(...stops:ReturnType<typeof stop>[])=>({action:'SEARCH',stops,next:'READY'})
 const task={intent:'REQUEST',status:'ASK',missing:[],reply,services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],
   title:'Prevoz kutija',description:'Treba mi prevoz tri kutije.',people:1,time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'}}
 
-async function trial(map:unknown,answer:object={},context:Partial<InterviewInput>={}) {
+async function trial(map:unknown,answer:object={},context:Partial<InterviewInput>={},clarification=outcomes.ifMissing) {
   const calls:string[]=[]
   const input={...base,text,locationAllowed:true,requestId:'new',previewQuestion:true,...context}
   const result=await runInterview(input,async req=>
-    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...task,map,...answer})),
-  undefined,async q=>{calls.push(q);return point},()=>assert.fail('no second model call'))
+    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...task,...(map?{reply:map}:{}),...answer})),
+  undefined,async q=>{calls.push(q);return point},()=>assert.fail('no correction'),undefined,
+    async state=>state.result==='found'?outcomes.ifOnMap:clarification)
   const draft:Draft={id:'example',version:1,updatedAt:base.now,resultId:null,baseProfileVersion:null,
     stage:result.status,market:'RS',role:'NEED',facts:result.facts,missing:result.missing,
     turns:[],points:[],pointHints:[],mediaIds:[]}
@@ -31,7 +32,7 @@ async function trial(map:unknown,answer:object={},context:Partial<InterviewInput
 }
 
 test('when address is the last question, keep manual placement available without opening the city centre',async()=>{
-  const detail={action:'DETAIL',stops:[stop(null)],afterMap:{step:'READY'}}
+  const detail={action:'DETAIL',stops:[{city}],next:'READY',question:reply}
   const offer=await trial(detail,{missing:['places']},{text:'U Novom Sadu.'})
   assert.equal(offer.auto,undefined)
   assert.equal(offer.result.facts.awaitingAddress,true)
@@ -66,7 +67,7 @@ test('an unverified name never opens the city centre, even when all other facts 
       assert.deepEqual(calls,[])
       assert.equal(result.status,'ASK')
       assert.ok(result.missing.includes('address'))
-      assert.equal(result.reply,phrase?outcomes.ifMissing:reply)
+      assert.equal(result.reply,outcomes.ifMissing)
       assert.deepEqual(result.facts.locations,[city])
       assert.equal(result.facts.title,task.title)
       assert.equal(result.facts.mapRequest,undefined)
@@ -76,10 +77,8 @@ test('an unverified name never opens the city centre, even when all other facts 
   }
 })
 
-test('an unsafe clarification never displaces the original safe model question',async()=>{
-  const {result,calls}=await trial(search(stop('TC Promenada','Može li kontakt na 060 123 4567?')))
-  assert.deepEqual(calls,[])
-  assert.equal(result.reply,reply)
+test('an unsafe clarification is rejected without revealing a phone',async()=>{
+  await assert.rejects(trial(search(stop('TC Promenada')),{},{},'Može li kontakt na 060 123 4567?'),/PRIVATE_REPLY/)
 })
 
 test('a rejected replacement retires the previous proposal and a new exact answer can recover',async()=>{
@@ -101,10 +100,10 @@ test('a rejected replacement retires the previous proposal and a new exact answe
 test('no successful stop can answer for a rejected neighbour, even in the same town',async()=>{
   for (const rejected of [0,1]) {
     const stops=[stop('Gradski park'),stop('Gradski park')]
-    stops[rejected]=stop('Drugi most','Koji je naziv mosta?')
+    stops[rejected]=stop('Drugi most')
     const {result,calls,review,auto}=await trial(search(...stops),{},
       {text:'Gradski park i most su u istom gradu.',facts:{services:[],locations:[city,city],
-        mapRequest:{turnId:'old',queries:['Prva tačka, '+city,'Druga tačka, '+city],suggestions:[point,point]}}})
+        mapRequest:{turnId:'old',queries:['Prva tačka, '+city,'Druga tačka, '+city],suggestions:[point,point]}}},'Koji je naziv mosta?')
     assert.deepEqual(calls,['Gradski park, '+city])
     assert.equal(result.reply,'Koji je naziv mosta?')
     assert.equal(result.status,'ASK')

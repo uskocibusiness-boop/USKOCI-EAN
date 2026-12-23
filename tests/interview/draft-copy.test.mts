@@ -9,7 +9,7 @@ const text='Trebaju mi časovi plesa na daljinu za nas dvoje. Jedan instruktor, 
 const description='Želimo da nas dvoje zajedno učimo ples putem video-poziva.'
 const title='Čas plesa za dvoje'
 const proposal={
-  intent:'REQUEST',status:'ASK',map:null,reply:'Kada vam odgovara čas?',
+  intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',
   services:[{ref:ref('Časovi plesa'),path:[],modes:['REMOTE']}],
   payment:{mode:'MY_PRICE',minor:300000,currency:'RSD',basis:'TOTAL'},people:1,
   description,missing:['time'],
@@ -43,7 +43,7 @@ test('a reference is not draft content, nor a reason to repeat an open question 
       assert.equal(ctx.known.payment.minor,300000)
       assert.deepEqual(ctx.history,follow.history)
       assert.ok(!JSON.stringify(req).includes(':draft.unknown'))
-      const next={intent:'REQUEST',status:'READY',map:null,reply:'Pogledajte pripremljen zadatak.',
+      const next={intent:'REQUEST',status:'READY',reply:'Pogledajte pripremljen zadatak.',
         time:{kind:'FLEXIBLE'},[field]:field==='title'?title:description}
       return envelope(checkedDecision(req.generationConfig.responseJsonSchema,next))
     })
@@ -84,7 +84,7 @@ test('an explicit revision, private content, or preview cannot silently discard 
 })
 
 test('only a saved service can take a mode-only patch, and uncertainty can omit the service',async()=>{
-  const question={intent:'REQUEST',status:'ASK',map:null,reply:'Koju vrstu časa tražite?'}
+  const question={intent:'REQUEST',status:'ASK',reply:'Koju vrstu časa tražite?'}
   const modeOnly={...question,services:[{modes:['REMOTE'],path:[]}]}
   const initial=modelRequest(base).request.generationConfig.responseJsonSchema
   checkedDecision(initial,question)

@@ -16,6 +16,12 @@ type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
 type IO = Transport & {
   uuid:()=>string
   commit:(op:Change,token?:string)=>Promise<Receipt>
+  confirmedMap?:{
+    sessionId:string
+    canSend:()=>boolean
+    ask:(body:{operation:'confirmedMap';requestId:string;draftId:string;version:number},token:string,
+      signal:AbortSignal)=>Promise<{state:'CURRENT'|'SKIP'}>
+  }
   service?:{
     sessionId:string
     refresh:(request:{operation:'refreshService';draftId:string;version:number;requestId:string},token:string)=>Promise<{state:'CURRENT'}>
@@ -30,6 +36,7 @@ type State = Fields & {
   unreceived:boolean; published?:string; removed:boolean; loadFailed:boolean
   delayMs:number
   recovery?:'network'|'reconnect'
+  askingMap?:string
 }
 const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
@@ -268,6 +275,42 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return io.commit(op,await token())
     }
   }
+  // A map confirmation is already durable. This optional question cannot
+  // put its change back in the journal or submit the user's unsent editor.
+  async function askAfterMap(op:Change) {
+    const api=io.confirmedMap
+    const draft=state.draft
+    const next=draft?.facts.mapNext
+    if (!api || !active() || !next?.turnId || !next.topic || draft?.stage!=='ASK' ||
+        draft.facts.afterMap || !Number.isSafeInteger(draft.version) || draft.version<1 ||
+        !acknowledgedRoute(draft,op) || activeTurn(draft) ||
+        !draft.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && !t.afterMapReply) ||
+        !api.canSend()) return
+    const current=await io.session()
+    if (!active() || !current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==api.sessionId ||
+        !api.canSend()) return
+    const cancel=new AbortController()
+    let timer:ReturnType<typeof setTimeout>|undefined
+    try {
+      set({askingMap:next.turnId})
+      const sent=api.ask({operation:'confirmedMap',requestId:op.requestId,draftId:id,version:draft.version},
+        current.access_token,cancel.signal)
+      // Bound the response body as well as the connection. A lost reply
+      // permits a single read of the draft, never another generation.
+      try {
+        const receipt=await Promise.race([sent,new Promise<undefined>(resolve=>{
+          timer=setTimeout(()=>{resolve(undefined);cancel.abort()},8_000)
+        })])
+        if (receipt?.state==='SKIP') return
+      } catch { /* The server may already have saved the question. */ }
+      finally { clearTimeout(timer) }
+      if (!active()) return
+      const value=await io.get(id)
+      if (active() && value.version===draft.version && acknowledgedRoute(value,op) &&
+          (value.facts.afterMap?.turnId===next.turnId ||
+           value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && t.afterMapReply))) saved(value)
+    } finally { set({askingMap:undefined}) }
+  }
   async function change(op:Change, check:boolean,approval?:ServiceApproval) {
     let dispatchId:string|null|undefined
     // A competing confirmation may return STALE or NOT_READY before we
@@ -347,6 +390,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
     // Only one screen can consume this exact journal entry. A concurrent
     // recovery must not send a second hint even if both saw the result.
     const owned=await settle(op,input())
+    if (owned && role==='NEED' && op.op==='drafts.points') {
+      // Even loss of the session or of the final read leaves the saved pins.
+      await askAfterMap(op).catch(()=>{})
+    }
     if (owned && dispatchId && io.dispatch && role==='NEED' && op.op==='tasks.publish' &&
         op.draftId===id && op.body.draftId===id) {
       void signalMatches(userId,dispatchId,io.session,()=>book.valid(op.draftId),io.dispatch)

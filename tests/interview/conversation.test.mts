@@ -10,8 +10,7 @@ test('greetings and wrong-role turns carry the model reply without assignment, l
   for (const intent of ['TALK','FIND','UNCLEAR','OFFER']) {
     let searches=0
     const result=await runInterview({...base,facts:prior,requestId:'t2',locationAllowed:true},
-      async()=>envelope({...task,intent,reply,missing:[''],services:[{ref:99999}],clear:['title'],
-        lookup:[{stop:1,phrase:'Novi Sad'}]}),undefined,async()=>{searches++;return 'missing'})
+      async()=>envelope({...task,intent,reply,missing:[''],services:[{ref:99999}],clear:['title'],changedStops:[1]}),undefined,async()=>{searches++;return 'missing'})
     assert.equal(result.source,'GEMINI')
     assert.equal(result.reply,reply)
     assert.equal(result.status,'ASK')
@@ -65,12 +64,15 @@ test('optional blanks cannot erase published facts or waive validation of non-em
 
 test('the assistant can wait for an address, then ask its next question only after pin confirmation',async()=>{
   const next='Da li odgovara da majstor donese boju?'
-  const city=await respond({reply:'Gde tačno u Novom Sadu?',places:['Novi Sad'],missing:['address'],
-    services:task.services,afterMap:{step:'ASK',question:next}},{requestId:'city'})
+  const city=await respond({reply:{action:'DETAIL',stops:[{city:'Novi Sad'}],next:'details',question:'Gde tačno u Novom Sadu?'},
+    services:task.services},{requestId:'city'})
   assert.equal(city.facts.afterMap,undefined)
-  const pin=await respond({reply:'Pogledajte lokaciju na mapi.',missing:['pin','price'],afterMap:{step:'ASK',question:next}},
+  const pin=await respond({reply:{action:'PICK',stops:[{city:'Novi Sad'}],next:'details',question:'Pogledajte lokaciju na mapi.'},missing:['pin','price']},
     {facts:city.facts,text:'Ne znam tačno, Detelinara.',requestId:'pin'})
-  assert.equal(pin.facts.afterMap?.reply,next)
+  assert.deepEqual(pin.facts.mapNext,{turnId:'pin',topic:'details'})
+  assert.equal(pin.facts.afterMap,undefined)
+  delete pin.facts.mapNext
+  pin.facts.afterMap={turnId:'pin',reply:next}
   const context=(count:number)=>contextOf(modelRequest({...base,facts:pin.facts,confirmedPlaces:count}).request)
   assert.equal(context(0).lastQuestionAfterMap,undefined)
   assert.equal(context(1).lastQuestionAfterMap,next)

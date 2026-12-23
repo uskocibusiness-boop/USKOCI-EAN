@@ -6,7 +6,7 @@ import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
 import { localDayRange, resolveLocalTime } from '../region/time.ts'
 import { mergeWorkerServices, checkWorkerExclusions, mergeWorkerExclusions } from './worker-changes.ts'
-import { bindCoverage, coverageIssues, syncOfferCoverage } from './coverage.ts'
+import { bindCoverage, coverageIssues, syncOfferCoverage, territory } from './coverage.ts'
 import { availableModes, validateServicePlans, type Index } from './catalog.ts'
 import { cleanPlace, fields, InvalidModelResponse, priorSelection, requireValue as check, savedServiceEdit, serviceFromModel, serviceIdentity } from './services.ts'
 import { clean, key, isPlain } from './text.ts'
@@ -286,7 +286,10 @@ function checkTime(facts: InterviewFacts, now: string) {
 function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   const work = input.role === 'WORKER'
   complete('service',facts.services.length && (work || facts.services.length === 1))
-  try { validateServicePlans(index,facts.services) } catch { throw new IncompleteDraft('service') }
+  try { validateServicePlans(index,facts.services) } catch (error) {
+    if (error instanceof Error && error.message==='HANDOFF_REQUIRED') throw new IncompleteDraft('handoff')
+    throw new IncompleteDraft('service')
+  }
   const selected = new Set<string>()
   for (const row of facts.services) {
     const node = index.byId.get(row.id ?? row.parentId ?? '')
@@ -377,7 +380,11 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     ? ['title','description','people','duration','payment','time','lookup','changedStops','afterMap','showPoints']
     : ['bio','radiusKm','excludedRefs','removeIndices'])])
   const {reply,status} = patch
-  if (typeof reply !== 'string' || !clean(reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
+  // A tool action has no text until the search finishes. Only the internal
+  // action decoder can produce a deferred reply. It must be resolved before commit.
+  const deferred=reply==='' && need && input.locationAllowed && input.requestId &&
+    isPlain(map) && (map.action==='SEARCH'||map.action==='RESUME') && patch.intent==='REQUEST'
+  if (typeof reply !== 'string' || (!deferred && !clean(reply.replace(/\r?\n/g,' '),4000))) throw Error('INVALID_REPLY')
   check(status === 'ASK' || status === 'READY' || status === 'REVIEW' || status === 'BLOCK')
   const facts = structuredClone(initial)
   // A legacy contradictory range must not break even a detour or a BLOCK.
@@ -392,6 +399,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   // A message on a different subject is not an answer to it.
   if (!need || !initial.locations?.length) delete facts.afterMap
   delete facts.intent
+  delete facts.mapNext
   delete facts.pendingStreet
   delete facts.locationChange
   if (patch.showPoints===true && need && input.requestId && initial.locations?.length &&
@@ -450,6 +458,17 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       }
     }
   }
+  // An exchange city is public. Validate the merged selection (an ignored
+  // worker echo cannot change an existing handoff), never a chat message.
+  if (input.market==='RS' && (status==='READY' || (Array.isArray(patch.services) && patch.services.length))) {
+    for (const row of facts.services) {
+      if (!row.handoff?.localExchange) continue
+      const local=row.handoff.localExchange
+      const place=territory(local.city,input.market)
+      check(place && (place.kind==='PLACE'||place.kind==='MUNICIPALITY'),'handoff')
+      row.handoff={...row.handoff,localExchange:{...local,city:place.name}}
+    }
+  }
   if (need) {
     // A missing time is not consent to a default. An explicit clock can
     // still supply a known start or repair an invalid earlier suggestion.
@@ -506,7 +525,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (facts.locations?.length && (offerManual || unresolved)) facts.awaitingAddress=true
     else if (newLookup || isPlain(map) || !facts.locations?.length || input.confirmedPlaces) delete facts.awaitingAddress
     // The model can ask about a finer landmark while offering manual
-    // placement. Keep its follow-up for either path until every point
+    // placement. Keep the topic for either path until every point
     // has been confirmed. The client never displays it earlier.
     const mapAvailable=offerManual || newLookup ||
       (!facts.locationChange && !!input.locationAllowed && proposedMap(facts,input.now))
@@ -520,12 +539,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
         && missing.every(k=>k==='pin' || (mapAvailable && (k==='address' || k==='places')))) {
       ready(index,input,facts)
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
-    } else if (waitingForMap && input.requestId && status==='ASK' && (mapAvailable || !missing.includes('address'))
-        && isPlain(next) && next.step==='ASK' && typeof next.question==='string'
-        && clean(next.question,600) && !privacyReason(next.question,'assistant')) {
-      const topic=next.topic
-      facts.afterMap={turnId:input.requestId,reply:next.question.trim(),
-        ...(typeof topic==='string' && afterMapTopics.some(t=>t===topic) && {topic})}
+    } else if (waitingForMap && input.requestId && status==='ASK' && isPlain(next) && next.step==='ASK'
+        && intent==='REQUEST' && typeof next.topic==='string' && afterMapTopics.some(t=>t===next.topic)) {
+      // Retain a topic, never a second, hypothetical assistant message.
+      facts.mapNext={turnId:input.requestId,topic:next.topic}
     }
     if (unresolved) return {source:'GEMINI',reply,usage,status:'ASK',missing,facts}
   } else {

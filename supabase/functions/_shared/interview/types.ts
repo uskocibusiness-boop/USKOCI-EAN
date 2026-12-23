@@ -52,6 +52,7 @@ export interface InterviewFacts {
   /** The last explicit model decision. A routing choice never changes the draft's role. */
   intent?: Intent
   /** An optional Gemini follow-up, shown only once all stops in this draft are confirmed. */
+  mapNext?: { turnId: string; topic: string }
   afterMap?: { turnId: string; reply: string; topic?: string; answered?: true }
   services: ServicePlan[]
   title?: string
@@ -113,7 +114,7 @@ export interface InterviewInput {
   confirmedPlaces?: number
   /** Only the database can authorize quoting a follow-up from its source exchange. */
   canRepeatMapQuestion?: boolean
-  /** Same decision, put a displayable question before the draft fields. */
+  /** Only Gemini's conversational question may stream, never a tool request. */
   previewQuestion?: boolean
   locationAllowed?: boolean
   offerAddress?: boolean

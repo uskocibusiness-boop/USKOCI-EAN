@@ -9,14 +9,14 @@ const point = {latitude:45,longitude:20,city:'Novi Sad',area:'Centar',
   privateLabel:'Primer',resolutionId:'r',placeId:'p'}
 const outcomes = {ifOnMap:'Pogledajte novu tačku.',ifMissing:'Ima li bližeg mesta?',
   ifSeveral:'U kom delu grada?',ifUnavailable:'Možete li sami označiti mesto?'}
-const afterMap={step:'READY'}
+const nextTopic='READY'
 const done = {intent:'REQUEST',status:'READY',missing:[],reply:'Pregledajte sve izmene.'}
-const pick = {action:'PICK',stops:[{city:point.city,lookup:null}],afterMap}
+const pick = {action:'PICK',stops:[{city:point.city}],next:nextTopic,question:done.reply}
 
 test('a price-only change with an echoed ready map keeps confirmation, an explicit move does not', async()=>{
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m2',facts,locationAllowed:true,confirmedPlaces:1,text:'Neka svi pošalju ponude.'}
-  const answer={...done,payment:{mode:'OFFERS'},map:pick}
+  const answer={...done,payment:{mode:'OFFERS'},reply:pick}
   const edited=await runInterview(next,async()=>envelope(answer))
   assert.equal(edited.status,'READY')
   assert.deepEqual(edited.missing,[])
@@ -25,9 +25,9 @@ test('a price-only change with an echoed ready map keeps confirmation, an explic
   assert.equal(edited.facts.locationChange,undefined)
   assert.deepEqual(edited.facts.locations,facts.locations)
   const manual=await runInterview({...next,text:'Želim sam da premestim tačku.'},async()=>
-    envelope({...answer,reply:'Označite željeno mesto.',changedStops:[1]}))
+    envelope({...answer,reply:{...pick,question:'Označite željeno mesto.'},changedStops:[1]}))
   assert.deepEqual(manual.facts.locationChange?.stops,[1])
-  // The model has the remaining facts (afterMap READY). No usable point
+  // The model has the remaining facts (next READY). No usable point
   // exists for this version, so only the inline map can be offered.
   const draft:Draft={id:'trial',version:2,updatedAt:base.now,resultId:null,baseProfileVersion:null,
     stage:manual.status,role:'NEED',market:'RS',facts:manual.facts,pointHints:[],mediaIds:[],
@@ -39,8 +39,8 @@ test('one confirmed stop changes to the new landmark in the same town, without r
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m3',facts,locationAllowed:true,confirmedPlaces:1,
     text:'Ipak mi treba kod SPENS-a u istom gradu.'}
-  const answer={...done,changedStops:[1],map:{...pick,action:'SEARCH'}}
-  const fixed={...answer,map:{...answer.map,stops:[{city:point.city,lookup:{...outcomes,phrase:'SPENS'}}]}}
+  const answer={...done,changedStops:[1],reply:{action:'SEARCH',stops:[{city:point.city,lookup:null}],next:nextTopic}}
+  const fixed={...answer,reply:{...answer.reply,stops:[{city:point.city,lookup:{phrase:'SPENS'}}]}}
   for (const correct of [false,true]) {
     const queries:string[]=[]
     let repairs=0
@@ -51,7 +51,7 @@ test('one confirmed stop changes to the new landmark in the same town, without r
       repairs++
       assert.equal(issue.section,'mapStops')
       return async()=>envelope(fixed)
-    })
+    },undefined,async outcome=>{assert.equal(outcome.result,'found');return outcomes.ifOnMap})
     assert.equal(repairs,Number(correct))
     assert.deepEqual(queries,['SPENS, Novi Sad'])
     assert.equal(edited.reply,outcomes.ifOnMap)
@@ -64,17 +64,17 @@ test('one confirmed stop changes to the new landmark in the same town, without r
 test('choosing remote work drops the visit, handoff city stays with its service only',async()=>{
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m4',facts,locationAllowed:true,confirmedPlaces:1,text:'Treba mi samo izrada na daljinu.'}
-  const digital={...done,services:[{ref:ref('Grafički dizajn'),modes:['REMOTE']}],map:null}
+  const digital={...done,services:[{ref:ref('Grafički dizajn'),modes:['REMOTE']}]}
   const edited=await runInterview(next,async()=>envelope(digital))
   assert.equal(edited.status,'READY')
   assert.equal(edited.facts.locations,undefined)
   assert.equal(edited.facts.locationChange,undefined)
   const tailor={...done,services:[{ref:ref('Krojačke usluge'),path:[],modes:['REMOTE'],exchangeCity:point.city}]}
   const visits:string[]=[]
-  const handoff=await runInterview(next,async()=>envelope({...tailor,map:pick}),undefined,
+  const handoff=await runInterview(next,async()=>envelope({...tailor,reply:pick}),undefined,
     async q=>{visits.push(q);return point},issue=>{
       assert.equal(issue.section,'remoteMap')
-      return async()=>envelope({...tailor,map:null})
+      return async()=>envelope({...tailor})
     })
   assert.deepEqual(visits,[])
   assert.equal(handoff.status,'READY')
@@ -82,7 +82,7 @@ test('choosing remote work drops the visit, handoff city stays with its service 
   assert.equal(handoff.facts.services[0]?.handoff?.localExchange?.city,point.city)
 })
 
-test('a task owner may privately confirm the amended place in a single Gemini turn',async()=>{
+test('a task owner may privately confirm the amended place only once the lookup is complete',async()=>{
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m4',facts,locationAllowed:true,confirmedPlaces:1,
     text:'Ipak kod Gradske pijace. Želim ponude.'}
@@ -94,11 +94,16 @@ test('a task owner may privately confirm the amended place in a single Gemini tu
     const result=await runInterview(next,async request=>{
       calls.push('model')
       const schema=request.generationConfig.responseJsonSchema as any
-      assert.ok(!('confirmMove' in schema.properties.map.anyOf[1].properties))
-      return envelope({...done,reply:'Možete li precizirati mesto?',changedStops:[1],payment:{mode:'OFFERS'},
-        map:{action:'SEARCH',afterMap,stops:[{city:point.city,lookup:{...outcomes,phrase,ifOnMap}}]}})
-    },undefined,async q=>{calls.push(q);return found},()=>assert.fail('an approved name must not cause a correction'))
-    assert.deepEqual(calls,['model',phrase+', Novi Sad'])
+      assert.ok(!('confirmMove' in schema.properties.reply.anyOf[2].properties))
+      return envelope({...done,changedStops:[1],payment:{mode:'OFFERS'},
+        reply:{action:'SEARCH',next:nextTopic,stops:[{city:point.city,lookup:{phrase}}]}})
+    },undefined,async q=>{calls.push(q);return found},()=>assert.fail('an approved name must not cause a correction'),
+    undefined,async outcome=>{
+      calls.push('answer')
+      assert.equal(outcome.result,typeof found==='string'?found:'found')
+      return expected
+    })
+    assert.deepEqual(calls,['model',phrase+', Novi Sad','answer'])
     assert.equal(result.reply,expected)
     assert.deepEqual(result.facts.mapRequest?.suggestions,[found])
     assert.equal(result.facts.priceMode,'OFFERS')
@@ -107,7 +112,7 @@ test('a task owner may privately confirm the amended place in a single Gemini tu
   }
 })
 
-test('only Gemini rephrases a rejected map question without a second search or a second draft',async()=>{
+test('separate lookup response never replaces the main bill and never repeats the search',async()=>{
   const facts=(await respond(task)).facts
   const next={...base,requestId:'m5',facts,locationAllowed:true,confirmedPlaces:1,
     text:'Ipak kod Gradske pijace. Želim ponude.'}
@@ -118,28 +123,23 @@ test('only Gemini rephrases a rejected map question without a second search or a
     const calls:string[]=[]
     const result=runInterview(next,async()=>{
       calls.push('model')
-      return envelope({...done,reply:sensitive,changedStops:[1],payment:{mode:'OFFERS'},
-        map:{action:'SEARCH',afterMap,stops:[{city:point.city,
-          lookup:{...outcomes,phrase,ifOnMap:sensitive}}]}})
+      return envelope({...done,changedStops:[1],payment:{mode:'OFFERS'},
+        reply:{action:'SEARCH',next:nextTopic,stops:[{city:point.city,lookup:{phrase}}]}})
     },charge=>calls.push('charge:'+charge.totalTokenCount),async q=>{calls.push(q);return point},
-    (feedback,first)=>{
-      assert.equal(first.totalTokenCount,7636)
-      assert.deepEqual(feedback,{issue:'PRIVATE_REPLY',section:'mapQuestion'})
-      return async request=>{
-        calls.push('question')
-        assert.doesNotMatch(JSON.stringify(request),/pijac|Novi Sad|ponude|history|inlineData/i)
-        assert.equal(request.contents.length,1)
-        return envelope({reply},'STOP',{promptTokenCount:125,candidatesTokenCount:25,totalTokenCount:150})
-      }
+    ()=>assert.fail('no second full interview'),undefined,async outcome=>{
+      calls.push('question')
+      assert.equal(outcome.result,'found')
+      assert.doesNotMatch(JSON.stringify(outcome),/pijac|Novi Sad|ponude|history|inlineData/i)
+      return reply
     })
     if (reply===sensitive) await assert.rejects(result,/PRIVATE_REPLY/)
     else {
       const value=await result
       assert.equal(value.reply,clean)
-      assert.equal(value.usage.totalTokenCount,150)
+      assert.equal(value.usage.totalTokenCount,7636)
       assert.equal(value.facts.priceMode,'OFFERS')
       assert.deepEqual(value.facts.mapRequest?.suggestions,[point])
     }
-    assert.deepEqual(calls,['model','charge:7636','Gradska pijaca, Novi Sad','question','charge:150'])
+    assert.deepEqual(calls,['model','charge:7636','Gradska pijaca, Novi Sad','question'])
   }
 })
