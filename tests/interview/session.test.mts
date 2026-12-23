@@ -1052,6 +1052,65 @@ test('the same failed state preserves safe specific explanations and never expos
     assert.equal(page.snapshot().pending,undefined)
   }
 })
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' links a restored editor to one failed receipt across visits, not to the caption',async()=>{
+    const app=fixture()
+    const page=await app.open(role)
+    const text='Može i popodne.'
+    const photos=role==='NEED' ? ['prva','druga'] : undefined
+    if (photos) page.addChatPhotos(photos)
+    app.io.send=async p=>{
+      app.sent.push(p)
+      return {id:p.draftId,state:'FAILED',draft:app.record(p,'FAILED'),code:'MODEL_TIMEOUT'}
+    }
+    await page.send(text)
+    const {requestId,draftId}=app.sent[0]!
+    assert.equal(page.snapshot().restoredRequestId,requestId)
+    page.close()
+    const resumed=await app.open(role,draftId)
+    assert.equal(resumed.snapshot().restoredRequestId,requestId)
+    assert.equal(resumed.snapshot().sentId,undefined,'restoration is not a fresh send')
+    assert.equal(resumed.snapshot().text,text)
+    assert.deepEqual(resumed.snapshot().chatMediaIds,photos)
+    assert.equal(resumed.snapshot().draft?.turns.length,1)
+    assert.equal(app.sent.length,1)
+    assert.deepEqual(app.statuses,[])
+    if (photos) resumed.removeChatPhoto(photos[0]!)
+    else { resumed.write(''); resumed.write(text) }
+    assert.equal(resumed.snapshot().restoredRequestId,undefined)
+    resumed.close()
+    const edited=await app.open(role,draftId)
+    assert.equal(edited.snapshot().text,text)
+    assert.equal(edited.snapshot().restoredRequestId,undefined)
+    assert.deepEqual(edited.snapshot().chatMediaIds,photos?.slice(1))
+    app.io.send=async p=>app.success(p)
+    await edited.send(text)
+    assert.equal(app.sent.length,2)
+    assert.notEqual(app.sent[1]?.requestId,requestId)
+    assert.ok(!('restoredRequestId' in app.sent[1]!))
+    assert.deepEqual(edited.snapshot().draft?.turns.map(t=>t.state),['FAILED','DONE'])
+    edited.close()
+  })
+}
+test('recovering text from history remembers the exact source but cannot replace a newer edit',async()=>{
+  const app=fixture()
+  const focus={field:'capacity' as const,serviceIndex:0}
+  const draft=app.record({...previous,focus},'FAILED')
+  const page=await app.open(previous.role,draft.id)
+  assert.equal(page.write(previous.text,'different'),false)
+  assert.equal(page.write(previous.text,previous.requestId),true)
+  assert.deepEqual(page.snapshot().focus,focus)
+  page.close()
+  const resumed=await app.open(previous.role,draft.id)
+  assert.equal(resumed.snapshot().restoredRequestId,previous.requestId)
+  assert.deepEqual(resumed.snapshot().focus,focus)
+  assert.equal(resumed.write('Novi unos'),true)
+  assert.equal(resumed.write(previous.text,previous.requestId),false)
+  assert.equal(resumed.snapshot().text,'Novi unos')
+  assert.equal(resumed.snapshot().restoredRequestId,undefined)
+  assert.deepEqual(app.sent,[])
+  resumed.close()
+})
 test('a confirmed model timeout leaves input editable and never triggers a second send',async()=>{
   const app=fixture()
   const page=await app.open()
@@ -1128,7 +1187,7 @@ for (const role of ['NEED','WORKER'] as const) {
     await page.retry()
     const entry=await page.book.load()
     assert.equal(entry?.operation,undefined)
-    assert.deepEqual(entry?.input,{version:1,fromServer:true,text:packet.text,
+    assert.deepEqual(entry?.input,{version:1,fromServer:true,text:packet.text,restoredRequestId:packet.requestId,
       ...(role==='NEED'?{chatMediaIds:packet.chatMediaIds}:{focus:packet.focus})})
     online()
     if (role==='WORKER') page.close()
@@ -1136,6 +1195,7 @@ for (const role of ['NEED','WORKER'] as const) {
     const resumed=role==='WORKER' ? await app.open(role) : page
     const input=resumed.snapshot()
     assert.equal(input.loadFailed,false)
+    assert.equal(input.restoredRequestId,packet.requestId)
     assert.equal(input.text,packet.text)
     assert.deepEqual(input.focus,packet.focus)
     assert.deepEqual(input.chatMediaIds,packet.chatMediaIds)
@@ -1161,6 +1221,7 @@ test('a newer revision after an offline FAILED never gets a stale correction or 
     await page.retry()
     assert.equal(page.snapshot().draft?.version,2)
     assert.equal(page.snapshot().text,packet.text)
+    assert.equal(page.snapshot().restoredRequestId,undefined)
     assert.equal(page.snapshot().focus,undefined)
     assert.equal(page.snapshot().chatMediaIds,undefined)
     assert.equal(app.sent.length,0)

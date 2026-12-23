@@ -425,8 +425,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d && messages?.map(turn => {
           const question=mapQuestionAt(d,turn,afterMap)
           const current=afterMap?.turnId===turn.requestId && !afterMap.answered
-          const restored=turn===reply && turn.state==='FAILED' && turn.requestId===session.sentId &&
-            !!text && text===turn.text && !turn.chatMediaIds?.length && !pending && !previousProfile
+          const restored=turn===reply && turn.state==='FAILED' && turn.requestId===session.restoredRequestId &&
+            writing && !!text && text===turn.text && !turn.chatMediaIds?.length && !pending && !previousProfile
           return <View key={turn.requestId} style={{gap:16}}>
             {!restored && <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
@@ -438,13 +438,14 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
-            </Animated.View> : turn.state==='FAILED' && (!restored || timedOut) && <View style={s.noReply}>
+            </Animated.View> : turn.state==='FAILED' && (!restored || timedOut || !error) && <View style={s.noReply}>
               <T tone="detail" muted style={s.explanation}>{turn===reply && timedOut ? error : t('Bez odgovora')}</T>
               {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
                 disabled={locked} label={interrupted.focus ? t('Nastavite izmenu') : t('Vratite tekst')}
                 onPress={() => {
-                  edit(interrupted.focus)
-                  write(current=>current || interrupted.text)
+                  if (!write(interrupted.text,interrupted.requestId)) return
+                  session.dismiss()
+                  openKeyboard()
                 }}/>}
             </View>}
             {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}

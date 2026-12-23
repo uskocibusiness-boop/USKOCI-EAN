@@ -76,8 +76,9 @@ test('inline maps preserve pending input and only offer a saved route for review
       facts:{services:[{id:'test',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad']},
       turns:[{requestId:'turn',state:'DONE',text:'Novi Sad',reply:'Odredite mesta.'}]},
     send:()=>{throw Error('unexpected send')},mutate:(...args:unknown[])=>writes.push(args),
-    write:(next:string|((previous:string)=>string))=>{
+    write:(next:string|((previous:string)=>string),restoredRequestId?:string)=>{
       session.text=typeof next==='function'?next(session.text):next
+      Object.assign(session,{restoredRequestId})
       return true
     },
     correct:noop,
@@ -113,7 +114,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     }},
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     '@/places/territories':require('../../src/places/territories.ts'),
-    './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,
+    './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,PrivateChatPhoto:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
     '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop},
@@ -461,7 +462,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(occurrences('Bez odgovora'),1)
       assert.equal(find('interview-input').value,text)
       assert.ok(!widgets.has('recover-edit'))
-      Object.assign(session,{sentId:'again',issue:{code:'MODEL_TIMEOUT'}})
+      Object.assign(session,{sentId:'again',restoredRequestId:'again',issue:{code:'MODEL_TIMEOUT'}})
       await show()
       assert.equal(occurrences(text),1,'the matching restored input does not duplicate its failed turn')
       assert.equal(occurrences('Bez odgovora'),0)
@@ -471,7 +472,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show()
       assert.equal(occurrences(text),2,'editing restores the original message in history')
       assert.equal(find('interview-input').value,session.text)
-      Object.assign(session,{sentId:undefined,issue:{code:'INVALID_COVERAGE'}})
+      Object.assign(session,{sentId:undefined,restoredRequestId:undefined,issue:{code:'INVALID_COVERAGE'}})
       session.text=''
       await show()
       await press('recover-edit')
@@ -507,6 +508,35 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(occurrences(answered.reply),1)
       assert.deepEqual(writes,[])
     })
+    await t.test('a reopened failed request is shown once in its own editor, with the failure status',async()=>{
+      for(const role of ['NEED','WORKER'] as const) {
+        const text='Može i popodne.'
+        const failed={requestId:'original',text,state:'FAILED' as const,reply:null,at:''}
+        const answered={...failed,requestId:'answered',state:'DONE' as const,reply:'Koji dan?'}
+        const draft:Draft={id:'reopened',market:'RS',role,stage:'ASK',version:1,
+          points:[],pointHints:[],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,
+          missing:[],facts:{services:[]},turns:[answered,failed]}
+        const show=()=>actOn(()=>root.render(h(Interview,{role,key:'restored-'+role})))
+        Object.assign(session,{draft,text,chatMediaIds:role==='NEED'?['photo']:[],sentId:undefined,
+          issue:undefined,restoredRequestId:failed.requestId,focus:undefined})
+        await show()
+        assert.equal(occurrences(text),1,'only the previous answered bubble')
+        assert.equal(occurrences(answered.reply),1)
+        assert.equal(occurrences('Bez odgovora'),1)
+        assert.equal(find('interview-input').value,text)
+        if (role==='NEED') {
+          Object.assign(session,{draft:{...draft,turns:[answered,{...failed,chatMediaIds:['different']}]}})
+          await show()
+          assert.equal(occurrences(text),2,'never hide a separate photo from the history')
+          Object.assign(session,{draft})
+        }
+        for(const restoredRequestId of [answered.requestId,undefined]) {
+          Object.assign(session,{restoredRequestId})
+          await show()
+          assert.equal(occurrences(text),2,'independent input must not hide the failed bubble')
+        }
+      }
+    })
     await t.test('recovering a failed text only fills an empty composer and never resends',async()=>{
       for (const role of ['NEED','WORKER'] as const) {
         const failed={requestId:'unanswered',state:'FAILED' as const,text:'Samo posle podne',reply:null,at:''}
@@ -521,6 +551,7 @@ test('inline maps preserve pending input and only offer a saved route for review
         await press('recover-edit')
         await show()
         assert.equal(find('interview-input').value,failed.text)
+        assert.equal(occurrences(failed.text),0,'the explicit recovery also identifies this exact request')
         assert.ok(!widgets.has('recover-edit'))
         session.text='Drugi tekst'
         await show()

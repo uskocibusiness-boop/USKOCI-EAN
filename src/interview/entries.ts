@@ -12,7 +12,9 @@ export function unconfirmedFirstTurn(op:Journal) {
   return op.kind==='interview' && !op.watchOnly && op.packet.version===0 ? op.packet : undefined
 }
 
-export type Fields = { text:string; focus?:InterviewFocus; chatMediaIds?:string[] }
+// Local provenance only. A restored editor is neither a new send nor a
+// permission to repeat the failed request.
+export type Fields = { text:string; focus?:InterviewFocus; chatMediaIds?:string[]; restoredRequestId?:string }
 export type Input = Fields & { version:number; fromServer:boolean }
 type Entry = { operation?:Journal; input?:Input; route?:PendingRoute; at:number }
 type Store = {

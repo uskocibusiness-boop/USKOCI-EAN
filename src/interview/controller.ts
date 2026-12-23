@@ -3,7 +3,7 @@ import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, outdatedProfile, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute } from './point-flow.ts'
-import { editableFields, restoredOutcome, retryFields } from './recovery.ts'
+import { editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, withoutSearch, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 import { waitForReceipt, type Connectivity } from './receipt.ts'
@@ -85,7 +85,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
   function input():Input|undefined {
     if (!state.text && !state.chatMediaIds?.length) return
     return {text:state.text,focus:state.focus,chatMediaIds:state.chatMediaIds,version:state.draft?.version ?? 0,
-      fromServer:!!state.draft}
+      fromServer:!!state.draft,restoredRequestId:state.restoredRequestId}
   }
   async function flush(revalidated=false) {
     if (!dirty || !id || state.pending || state.published || state.removed || state.loadFailed ||
@@ -104,7 +104,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   function edit(fields:Partial<Fields>) {
     if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed || outdatedProfile(state.draft)) return false
-    set(fields)
+    // Even an identical caption can now refer to a different set of photos.
+    set({restoredRequestId:undefined,...fields})
     dirty = true
     clearTimeout(timer)
     timer = setTimeout(()=>void flush(),320)
@@ -114,7 +115,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     // Replace the entire input on return. Merging with another open screen's
     // old thumbnails could bring a removed photo back into the next message.
     const ids=role==='NEED' && fields?.chatMediaIds ? pendingPhotos([],fields.chatMediaIds) : []
-    set({text:fields?.text ?? '',focus:fields?.focus,chatMediaIds:ids.length ? ids : undefined})
+    set({text:fields?.text ?? '',focus:fields?.focus,chatMediaIds:ids.length ? ids : undefined,
+      restoredRequestId:fields?.restoredRequestId})
   }
   function discardEditor() {
     clearTimer()
@@ -126,7 +128,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     // A missed realtime event must not offer this draft again on the profile or home page.
     if (outdatedProfile(value) && !outdatedProfile(state.draft)) io.invalidate(true)
     stream++
-    set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined})
+    set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined,
+      restoredRequestId:state.draft?.version===value.version ? state.restoredRequestId : undefined})
     return value
   }
   async function refresh() {
@@ -206,7 +209,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
           // The receipt is final, but this screen has no revision to edit.
           // Retry only the history read. load() checks the revision before
           // exposing private photos or the target of a correction.
-          if (await settle(op,{...editableFields(packet),version:packet.version,fromServer:true})) {
+          if (await settle(op,{...editableFields(packet),version:packet.version,fromServer:true,
+            restoredRequestId:packet.requestId})) {
             restore()
             set({loadFailed:true,issue:io.failure('INTERVIEW_DRAFT')})
           }
@@ -215,6 +219,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         issue = io.failure(outdatedProfile(current) ? 'PROFILE_CHANGED' : failedCode(result.code))
         fields = !current && packet.version===0 && !op.watchOnly ?
           {text:packet.text,chatMediaIds:packet.chatMediaIds} : retryFields(packet,current)
+        if (!op.watchOnly && packet.version===(current?.version ?? 0)) fields.restoredRequestId=packet.requestId
       }
     }
     let next = fields && !state.published && (fields.text || fields.chatMediaIds?.length) ?
@@ -581,8 +586,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
     flush,hidePreview,
     refocus:()=>run(load),
     uncertain,checkAgain,watchReceipt,retry,startNew,send,mutate,
-    write:(next:string|((previous:string)=>string)) =>
-      edit({text:typeof next==='function' ? next(state.text) : next}),
+    write:(next:string|((previous:string)=>string),restoredRequestId?:string) => {
+      const text=typeof next==='function' ? next(state.text) : next
+      if (restoredRequestId) {
+        const failed=interruptedEdit(state.draft)
+        if (state.text || state.focus || state.chatMediaIds?.length ||
+            failed?.requestId!==restoredRequestId || failed.text!==text) return false
+        return edit({text,focus:failed.focus,restoredRequestId})
+      }
+      return edit({text})
+    },
     correct:(next?:InterviewFocus|((previous:InterviewFocus|undefined)=>InterviewFocus|undefined)) =>
       edit({focus:typeof next==='function' ? next(state.focus) : next}),
     addChatPhotos:(batch:readonly string[]) => {
