@@ -453,7 +453,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
         known:Object.entries({...privateContext.known,services:prior.services.length,duration:prior.durationMinutes})
           .filter(([,value])=>!!value).map(([name])=>name),
       }),
-      thinkingConfig:{thinkingLevel: 'medium'},maxOutputTokens:2304,candidateCount:1,
+      thinkingConfig:{thinkingLevel: 'minimal'},maxOutputTokens:2304,candidateCount:1,
     },
   }
   // The transport knows the model, actual attachments and measured token

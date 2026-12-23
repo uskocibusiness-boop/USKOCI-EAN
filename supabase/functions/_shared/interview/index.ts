@@ -32,14 +32,14 @@ export function truncationStats(raw:unknown) {
   if (!isPlain(candidate) || candidate.finishReason!=='MAX_TOKENS') return
   const parts=isPlain(candidate.content) && Array.isArray(candidate.content.parts) ? candidate.content.parts : []
   const text=parts.flatMap(p=>isPlain(p) && !p.thought && typeof p.text==='string' ? [p.text] : []).join('')
-  let longest=0,reply=0
+  let longest=0,reply=0,field='other'
   // Match each quoted value at most once, including a final unfinished one.
   // Count encoded units. Never salvage a fragment as a proposal.
-  for (const m of text.matchAll(/(?:"reply"\s*:\s*)?"(?:[^"\\]|\\[\s\S])*"?/g)) {
-    if (m[0].startsWith('"reply"') && m[0].length>7) reply=m[0].length
-    longest=Math.max(longest,m[0].length)
+  for (const m of text.matchAll(/(?:"(reply|title|description|text|ref|label|phrase|city|from|until|question)"\s*:\s*)?"(?:[^"\\]|\\[\s\S])*"?/g)) {
+    if (m[1]==='reply') reply=m[0].length
+    if (m[0].length>longest) {longest=m[0].length;field=m[1]??'other'}
   }
-  return {units:text.length,whitespace:text.length-text.replace(/\s/g,'').length,longest,reply}
+  return {units:text.length,whitespace:text.length-text.replace(/\s/g,'').length,longest,reply,field}
 }
 
 const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
