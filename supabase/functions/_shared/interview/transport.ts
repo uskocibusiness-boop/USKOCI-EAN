@@ -175,6 +175,24 @@ function countPrefix(key:string,model:string,prefix:string,send:typeof fetch) {
   return result
 }
 
+// A truncated provider response cannot be JSON-decoded. Measure the shape
+// only. Even on a synthetic account, never log text, keys, or thought parts.
+export function truncationStats(raw:unknown) {
+  if (!isPlain(raw) || !Array.isArray(raw.candidates) || raw.candidates.length!==1) return
+  const candidate=raw.candidates[0]
+  if (!isPlain(candidate) || candidate.finishReason!=='MAX_TOKENS') return
+  const parts=isPlain(candidate.content) && Array.isArray(candidate.content.parts) ? candidate.content.parts : []
+  const text=parts.flatMap(p=>isPlain(p) && !p.thought && typeof p.text==='string' ? [p.text] : []).join('')
+  let longest=0,reply=0
+  // Match each quoted value at most once, including a final unfinished one.
+  // Count encoded units. Never salvage a fragment as a proposal.
+  for (const m of text.matchAll(/(?:"reply"\s*:\s*)?"(?:[^"\\]|\\[\s\S])*"?/g)) {
+    if (m[0].startsWith('"reply"') && m[0].length>7) reply=m[0].length
+    longest=Math.max(longest,m[0].length)
+  }
+  return {units:text.length,whitespace:text.length-text.replace(/\s/g,'').length,longest,reply}
+}
+
 export function modelTransport(
   key: string | undefined, model: string | undefined,
   reserve: (model: string, tokens: number) => Promise<boolean>,
@@ -212,6 +230,8 @@ export function modelTransport(
     if (body.length > 19_500_000) throw new Error('MEDIA_SIZE')
     if (!await reserve(model, fitted.ceiling)) throw new Error('MODEL_BUDGET')
     const response=await sendToModel(key, model, body, send,undefined,remainingMs?.(),onText)
+    const truncated=truncationStats(response)
+    if (truncated) console.info(JSON.stringify({event:'interview_truncated',...truncated}))
     observePrompt(model,id,prefixBytes,fitted.ceiling,response)
     return response
   }
