@@ -139,10 +139,10 @@ test('diagnosing a truncated output retains only lengths and excludes hidden par
   const response={candidates:[{finishReason:'MAX_TOKENS',content:{parts:[
     {thought:true,text:'hidden'},{text:text.slice(0,4)},{text:text.slice(4)},
   ]}}]}
-  assert.deepEqual(transport.truncationStats(response),{units:text.length,whitespace:1,longest:text.length-1,reply:text.length-1})
-  assert.equal(transport.truncationStats(envelope({reply:'Tekst'})),undefined)
+  assert.deepEqual(interview.truncationStats(response),{units:text.length,whitespace:1,longest:text.length-1,reply:text.length-1})
+  assert.equal(interview.truncationStats(envelope({reply:'Tekst'})),undefined)
   const broken={candidates:[{finishReason:'MAX_TOKENS',content:{parts:[{text:'{"foo":"'+(' '.repeat(1500))}]}}]}
-  assert.deepEqual(transport.truncationStats(broken),{units:1508,whitespace:1500,longest:1501,reply:0})
+  assert.deepEqual(interview.truncationStats(broken),{units:1508,whitespace:1500,longest:1501,reply:0})
 })
 
 test('a failed retry reports both failure stages without logging the input or either response',async()=>{

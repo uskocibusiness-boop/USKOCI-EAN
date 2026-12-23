@@ -24,6 +24,24 @@ export function metering(raw: unknown): Usage {
   return {...usage,cachedContentTokenCount:cached}
 }
 
+// A truncated provider response cannot be JSON-decoded. Measure the shape
+// only. Even on a synthetic account, never log text, keys, or thought parts.
+export function truncationStats(raw:unknown) {
+  if (!isPlain(raw) || !Array.isArray(raw.candidates) || raw.candidates.length!==1) return
+  const candidate=raw.candidates[0]
+  if (!isPlain(candidate) || candidate.finishReason!=='MAX_TOKENS') return
+  const parts=isPlain(candidate.content) && Array.isArray(candidate.content.parts) ? candidate.content.parts : []
+  const text=parts.flatMap(p=>isPlain(p) && !p.thought && typeof p.text==='string' ? [p.text] : []).join('')
+  let longest=0,reply=0
+  // Match each quoted value at most once, including a final unfinished one.
+  // Count encoded units. Never salvage a fragment as a proposal.
+  for (const m of text.matchAll(/(?:"reply"\s*:\s*)?"(?:[^"\\]|\\[\s\S])*"?/g)) {
+    if (m[0].startsWith('"reply"') && m[0].length>7) reply=m[0].length
+    longest=Math.max(longest,m[0].length)
+  }
+  return {units:text.length,whitespace:text.length-text.replace(/\s/g,'').length,longest,reply}
+}
+
 const outcomes=['ifOnMap','ifMissing','ifSeveral','ifUnavailable']
 
 // Profile and task deltas have disjoint allowlists. In particular a
@@ -171,6 +189,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     try {
       return {decision:responsePayload(raw),usage}
     } catch (error) {
+      const truncated=truncationStats(raw)
+      if (truncated) console.info(JSON.stringify({event:'interview_truncated',retry:!!feedback,...truncated}))
       // A provider-confirmed output limit is a metered, unusable generation.
       // Discard it completely. Missing responses and safety stops never retry.
       if (!feedback && correct && error instanceof Error && error.message==='INCOMPLETE_RESPONSE'
