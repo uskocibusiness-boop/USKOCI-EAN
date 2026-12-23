@@ -110,7 +110,8 @@ function correctionFor(error:unknown):Correction|undefined {
   if (error instanceof AreaGap) return {issue:'INVALID_COVERAGE',areaChoices:error.choices,areaOptions:error.resolved}
   if (error instanceof InvalidModelResponse)
     return {issue:'INVALID_MODEL_RESPONSE',section:error.section,reason:error.reason}
-  if (error instanceof IncompleteDraft) return {issue:'INCOMPLETE_FIELDS',section:error.section}
+  if (error instanceof IncompleteDraft) return {issue:'INCOMPLETE_FIELDS',section:error.section,
+    ...(error.absent && {absent:error.absent})}
   if (!(error instanceof Error)) return
   switch(error.message) {
     case 'INCOMPLETE_FIELDS':

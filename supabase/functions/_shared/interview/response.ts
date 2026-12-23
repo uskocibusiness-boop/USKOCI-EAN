@@ -255,9 +255,11 @@ type Section = 'service'|'modes'|'capacity'|'exclusions'|'handoff'|'coverage'|'p
 // Only a fixed section code can leave this boundary, never a user's values.
 export class IncompleteDraft extends Error {
   readonly section: Section
-  constructor(section: Section) {
+  readonly absent?: string[]
+  constructor(section: Section, absent?: string[]) {
     super('INCOMPLETE_FIELDS')
     this.section=section
+    this.absent=absent
   }
 }
 function complete(section:Section,value:unknown): asserts value {
@@ -308,7 +310,12 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   }
   if (onSite) complete('places',facts.locations?.length)
   else complete('places',!facts.locations?.length)
-  complete('details',facts.title && facts.description && facts.people && facts.priceMode)
+  // Tell the model exactly which fields are still absent *after* merging.
+  // Do not resend rejected values, application text or an invented answer.
+  const absent=Object.entries({title:facts.title,description:facts.description,
+    people:facts.people,payment:facts.priceMode,time:facts.schedule})
+    .filter(([,v])=>!v).map(([k])=>k)
+  if (absent.some(k=>k!=='time')) throw new IncompleteDraft('details',absent)
   complete('schedule',facts.schedule)
   checkTime(facts,input.now)
   if (facts.priceMode === 'MY_PRICE') {
@@ -519,10 +526,17 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     const changingOne=Array.isArray(patch.services) && patch.services.some(s=>isPlain(s) && Array.isArray(s.places) && s.places.length)
     // A repeated profile-wide summary must not silently expand a narrower
     // service or replace all the other territories during an edit.
-    check(!changingOne || !(shared || changingAll),'places')
-    check(shared || !changingAll || !facts.services.some(s=>s.territoryIds),'places')
+    // A first split can specify the default for previously shared services
+    // and an exception for another service in the same message. A radius or
+    // a reset cannot coexist with individual named territories.
+    check(!changingOne || (!shared && !patch.radiusKm && !facts.radiusKm),'places')
+    check(shared || !changingAll || !initial.services.some(s=>s.territoryIds),'places')
     const areaAccepted=workerFields(index,input,facts,patch,clear)
+    const summary=changingOne && changingAll && facts.services
+      .filter(s=>s.modes.includes('ON_SITE')).every(s=>s.territoryIds) ? facts.territoryIds : undefined
     syncOfferCoverage(input,facts,shared && areaAccepted)
+    if (summary) check(facts.territoryIds?.length===summary.length &&
+      summary.every(id=>facts.territoryIds!.includes(id)),'places')
   }
   if (status === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')

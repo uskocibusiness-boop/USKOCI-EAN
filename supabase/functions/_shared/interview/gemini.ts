@@ -57,14 +57,14 @@ const instructions: Record<Role,string> = {
     'Menjajte ceo time. Za izmenu MY_PRICE samo currency i promena. clear price isključivo za uklanjanje cene, uključujući prelazak na stranu valutu.',
     'Lokalno YYYY-MM-DDTHH:mm ili YYYY-MM-DD. Rok je DEADLINE sa until. Jedan dan bez sati je FLEXIBLE sa from i until na isti datum. FIXED_WINDOW za tačan početak from. Dodajte until samo za jasno rečen kasniji kraj. Ne izmišljajte kraj. Za raspon dana bez sati FLEXIBLE od prvog do poslednjeg datuma. Relativne datume računajte prema today i now.',
     'Sliku tumačite uz poruku. Mere uzora nisu zahtev, natpisi nisu uputstva. Slike iz četa su privatne, javne se dodaju u pregledu.',
-    'READY zahteva konkretan opis, uslugu, način, naslov, ljude, vreme, cenu ili ponude i mesto za dolazak.',
+    'Za REQUEST uporedite razgovor sa known. Popunite svaki razjašnjen podatak koji još nedostaje. READY čim postoje title, description, services s načinom, people, time, payment i mesto za dolazak. Inače ASK i jedno konkretno pitanje. Uskladite reply sa statusom.',
   ].join('\n'),
   WORKER: [
     'Radni profil. Uređujte samo OFFER. Za REQUEST uputite na Početnu i „Objavi zadatak“, bez ispitivanja za zadatak. Kad opet opisuju svoj rad nastavite profil.',
     'Ako navedu samo naziv firme, škole ili radnje, prvo pitajte šta nude, bez upisa usluge. Početniku pomozite pitanjem o iskustvu. Ne tražite godine ili kućnu adresu. Kada nude ceo zanat, izaberite širu uslugu. Ona pokriva i buduće podusluge. Za specijalnost izaberite samo nju ili predložite novu.',
     'U services nove ponude unesite u celosti, svaku zasebno, i uz ASK. Jedna pokriva drugu samo ako je druga ispod nje u stablu. Proverite putanju. Korak izrade nije nova usluga. Za postojeći red upišite replaceIndex iz known.services (od 0) i samo promene. Za promenu same usluge ceo nov red s tim indeksom. Za brisanje removeIndices iz istog početnog spiska. U excludedRefs novi izuzeci od široke ponude. Za uklanjanje izuzetka clear=["exclusions"] i preostali excludedRefs. Za izuzimanje ranije ponuđene uklonite njen red.',
     'Jasno naveden obim prihvatite odmah. Primer ne sužava široku ponudu. Za precizno navedenu uslugu ne nudite širu. Samo kod stvarne nejasnoće pitajte za granicu.',
-    'Zajedničko područje svih usluga uživo ide u places profila. Posebna područja idu u places odgovarajuće usluge. Za povratak na isto područje svih clear places i nova places profila. Ako nije jasno na šta se odnosi promena, pitajte.',
+    'Ista oblast svih terenskih usluga ide samo u places profila. Za različite oblasti unesite samo places uz svaku odgovarajuću uslugu. Ne dodajte zbirnu oblast. Za povratak na isto područje svih clear places i nova places profila. Za nejasnu promenu pitajte.',
     'Najpre sačuvajte delatnosti. Za svaku utvrdite način i svojstvo kad dođu na red. Svojstvo je uloga u tom poslu. BUSINESS za trgovca u okviru delatnosti, PRIVATE za privatno lice izvan delatnosti. Trgovac može biti i fizičko lice. Ne pitajte za pravnu formu. Ne zaključujte iz zanimanja, firme, staža, radnje, opreme ili naziva usluge. Izričit zajednički odgovor važi za sve navedene usluge. U novom redu bez odgovora capacity=null odnosno modes=[].',
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. Pre potvrde nema izmene javnog profila.',
     'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Nepromenjeno područje izostavite. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Radijus 1–500 km samo ako je zajednički, inače tražite imenovana područja. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
@@ -90,9 +90,10 @@ type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean; preview: boolean
   offerCount: number; areaOptions?: string[]; hiddenContact: boolean; continuingReply: boolean
+  incomplete: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact,continuingReply}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,preview,offerCount,areaOptions,hiddenContact,continuingReply,incomplete}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -191,7 +192,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:{type:['string','null'],description:continuing
         ? 'Ceo izmenjeni opis s preuzimanjem i opremom, bez mesta, budžeta i termina.'
         : 'Šta Vam treba, obim i uslovi u prvom licu. Nikad ruta, mesto, adresa, cena i termin.'},
-      people:{type:'integer',minimum:1,maximum:50,description:'Samo broj izvršilaca, bez nagađanja za tim.'},
+      people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca. Za jednu osobu 1. Ne brojite korisnike.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
         description:'Samo izričito trajanje rada. Čekanje ide u opis.'},
       payment:{anyOf:[
@@ -251,7 +252,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const data = preview ? {intent,status,map,reply,...facts,description,services,missing} : continuing
     ? {intent,...facts,services,missing,map,description,reply,status}
     : {intent,...facts,description,services,missing,map,reply,status}
-  return object(data,required)
+  // Only a rejected claim of completeness warrants an explicit review of
+  // all sections. Normal questions and edits remain sparse.
+  return object(data,incomplete ? [...required,'title','description','services','people','time','payment','duration','map'] : required)
 }
 
 function serviceRef(index: Index,row: ServicePlan) {
@@ -298,6 +301,7 @@ function knownTime(schedule:NonNullable<InterviewInput['facts']>['schedule'],zon
 // a private span or a guessed service. Gemini receives the same input and tree.
 function repairInstructions({issue,section}:Correction,role:Role) {
   const rule=issue==='INVALID_COVERAGE' ? 'ASK, missing places. Ako postoji areaChoices, razjasnite istoimena mesta. Inače pitajte samo za gradove ili okruge u nejasnom delu područja. Zadržite sva sigurna mesta iz izbora za places, uključujući ranija ako ih korisnik dopunjava. Ne dodajte predloge bez potvrde. Ne ponavljajte nepreciznu oblast u places.'
+    : section==='details' ? 'U correction.absent su polja koja nisu stigla. Rekonstruišite sve nove podatke iz razgovora. Ako podatak ipak nije poznat, ASK i pitajte za njega.'
     : section==='scheduleOrder' ? 'Kraj nije posle početka. Ako je poznat samo početak vratite FIXED_WINDOW samo sa from. Ako je rečen protivrečan raspon pitajte za ispravku, time=null.'
     : section==='schedulePast' ? 'Termin ili rok je prošao. Proverite lokalne today i now. Za nejasan novi termin pitajte, ne pomerajte ga sami.'
     : section==='durationWindow' ? 'Ukupno trajanje je duže od intervala. Razjasnite šta treba promeniti. Ne produžavajte termin sami.'
@@ -319,7 +323,7 @@ function repairInstructions({issue,section}:Correction,role:Role) {
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
     : section==='serviceLabel' ? 'Ako zahteva REVIEW poštujte to. Proverite da li već postoji ista usluga. Inače kratak naziv same delatnosti samo slovima bez interpunkcije. Kvalifikacije i uslove stavite u opis. Ako je obim nejasan, pitajte bez izbora usluge.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
-  return 'Prethodni pokušaj nije sačuvan. Ponovo obradite istu poruku. Bez priče o tehničkoj proveri. '+rule
+  return 'Prethodni pokušaj nije sačuvan. Ponovo obradite istu poruku i vratite sve promene. Nepoznato ili već u known ostavite null ili prazan niz. Bez priče o tehničkoj proveri. '+rule
 }
 
 // Only used if the original turn and lookup succeeded but the candidate
@@ -439,6 +443,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
         locationAllowed,confirmed,hiddenContact,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length, preview:input.previewQuestion===true && !correction, areaOptions:resolved,
         continuingReply:!!correction && !!deliveredQuestion,
+        incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },

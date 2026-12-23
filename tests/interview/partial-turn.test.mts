@@ -9,6 +9,26 @@ import {base,contextOf,envelope,ref} from './dialogue.mts'
 const message={intent:'TALK',status:'ASK',reply:'Zdravo! Kako mogu da pomognem?'}
 const edit={intent:'REQUEST',status:'ASK',reply:'Da li treba još nešto da dopunimo?'}
 const profile={intent:'OFFER',status:'ASK',reply:'Šta biste još želeli da dodate?'}
+test('an incomplete ready decision identifies the omitted fields instead of asking Gemini to guess the error',async()=>{
+  const first={...edit,status:'READY',reply:'Pogledajte zadatak.',map:null,
+    services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
+    title:'Čas engleskog',time:{kind:'FLEXIBLE'}}
+  const result=await runInterview({...base,text:'Treba nam jedan predavač engleskog na daljinu, bilo kada. Tražimo ponude.'},
+    async req=>{assertSchema(req.generationConfig.responseJsonSchema,first);return envelope(first)},undefined,undefined,
+    feedback=>{
+      assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'details',absent:['description','people','payment']})
+      return async req=>{
+        assert.deepEqual(contextOf(req).correction,feedback)
+        const answer={...first,people:1,description:'Želimo čas engleskog na daljinu.',payment:{mode:'OFFERS'},duration:null}
+        assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,first))
+        assertSchema(req.generationConfig.responseJsonSchema,answer)
+        return envelope(answer)
+      }
+    })
+  assert.equal(result.status,'READY')
+  assert.equal(result.facts.people,1)
+  assert.equal(result.facts.priceMode,'OFFERS')
+})
 async function send(input:InterviewInput,payload:Record<string,unknown>){
   let calls=0
   const out=await runInterview(input,async req=>{

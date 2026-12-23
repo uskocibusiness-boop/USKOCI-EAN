@@ -22,6 +22,20 @@ async function turn(text:string,patch:Record<string,unknown>,facts?:InterviewFac
   return {facts:result.facts,known,rows,status:result.status}
 }
 const split=()=>turn(scope,{services:[site(broad,['Novi Sad']),mixed]})
+test('a first area split may include a default for remaining trades and a specific exception',async()=>{
+  const old=await turn('Privatno nudim fizičku pomoć u Novom Sadu.',
+    {services:[site(broad)],places:['Novi Sad']})
+  const next=await turn('Fizička pomoć i u Kikindi. Uz to privatno držim časove samo u Nišu.',
+    {places:['Novi Sad','Kikinda'],services:[site(lesson,['Niš'])]},old.facts)
+  assert.deepEqual(next.facts.services.map(s=>s.areas),[['Novi Sad','Kikinda'],['Niš']])
+  assert.deepEqual(next.facts.areas,['Novi Sad','Kikinda','Niš'])
+  const both=[site(broad,['Novi Sad']),site(lesson,['Niš'])]
+  const same=await turn('Fizička pomoć u Novom Sadu, a časovi u Nišu.',{services:both,places:['Niš','Novi Sad']})
+  assert.deepEqual(same.facts.services.map(s=>s.areas),[['Novi Sad'],['Niš']])
+  await assert.rejects(turn('Različita mesta.',{services:both,places:['Novi Sad','Kikinda']}),/INVALID_MODEL_RESPONSE/)
+  await assert.rejects(turn('Neka ostane kako jeste.',{services:[site(lesson,['Niš'],1)],places:['Kikinda']},next.facts),
+    /INVALID_MODEL_RESPONSE/)
+})
 test('the full catalogue allows a broad offer, a different trade and narrower coverage independently',async()=>{
   const a=await split()
   assert.ok(a.rows.some((r:string[])=>r[0]===ref(broad)))
