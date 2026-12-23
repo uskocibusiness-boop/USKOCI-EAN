@@ -243,7 +243,7 @@ test('a failed retry reports both failure stages without logging the input or ei
   },false,{correct:'allow'})
   assert.equal(calls,2)
   assert.deepEqual(r.logs,[{event:'interview_failed',code:'INCOMPLETE_RESPONSE',metered:true,
-    corrected:true,firstIssue:'INVALID_MODEL_RESPONSE',firstSection:'privateDescription'}])
+    corrected:true,firstIssue:'INVALID_MODEL_RESPONSE',firstSection:'privateDescription',firstReason:'CONTACT'}])
 })
 
 test('a refused public field counts the rule without exposing model text in logs or receipts',async()=>{

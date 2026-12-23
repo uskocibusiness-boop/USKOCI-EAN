@@ -32,7 +32,7 @@ const instructions: Record<Role,string> = {
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
     'Jedna usluga i jedan način. Za nepoznat način pitajte uživo ili na daljinu. Nova usluga modes=[], ranija bez promene. ASK missing modes.',
     'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
-    'Izmena zadatka uz usputno pitanje je REQUEST. U task samo novo ili izmenjeno. Bez izmene task=null.',
+    'Pitanje o ranijem dogovoru bez zahteva za izmenu: TALK, ASK, task=null, samo odgovor iz known. Ako ujedno nešto menja, REQUEST i samo izmene.',
     'Pitajte šta je izvođaču bitno za procenu posla. Bez sporednih zahteva.',
     'Ne ponavljajte pitanje. Prihvatite usputni odgovor i „ne znam“.',
     'Dok razgovarate (ASK), u scope sažeto čuvajte dogovoreni obim i uslove bez posebnog polja, i iz poruke uz sliku ili adresu. Pri promeni cela važeća beleška. Ako su ukinuti svi njeni uslovi, clear scope.',
@@ -41,7 +41,7 @@ const instructions: Record<Role,string> = {
     'Pitanje, savet ili neizvesnost ne menjaju budžet. OFFERS samo kad zatraže ponude drugih, FLEXIBLE samo uz izraženu fleksibilnost. Ne pitajte za način plaćanja.',
     'Prateća dostava ne menja glavnu uslugu. Sačuvajte je uz posao. Ako nije jasno ko dolazi, pitajte pre izbora načina.',
     'Razlikujte koga prevoze od onoga što preuzima ili nosi. Prevoz putnika nije dostava robe. Ako nije jasno ko putuje, pitajte. Bez odgovarajuće dozvoljene usluge ne birajte sličnu na silu.',
-    'Privatno proverite adresu kroz SEARCH, potvrđenu prikažite preko showPoints. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME.',
+    'mapAck u istoriji je već prikazana mapa. Ne ponavljajte stare radnje. SEARCH samo za novu lokaciju u tekućoj poruci. Potvrđenu prikažite preko showPoints. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME.',
     'reply je ili Vaša poruka ili jedna radnja na mapi. Za REMOTE samo poruka i clear places kad napuštate teren. Nikad ne najavljujte rezultat pretrage.',
     'Za ON_SITE uz locationAllowed i adresu ili objekat izaberite SEARCH. Grad ide u city, a u phrase samo ime glavnog objekta ili ulica s brojem iz poruke. Dozvoljen nominativ. Ne dodajte oznaku vrste objekta i izostavite opis prilaza. Bez poznatog grada city=null.',
     'Za ON_SITE i sam grad ili kraj DETAIL i pitajte za adresu ili orijentir. PICK ako ne znaju tačnije, žele ručno ili manualMap. Do potvrde samo o lokaciji. next je ono što posle potvrde nedostaje ili READY.',
@@ -50,7 +50,7 @@ const instructions: Record<Role,string> = {
     'clarifyStops su nerazrešene tačke. Za dopunu SEARCH. Ne pitajte za poznat grad. PROPOSED već čeka potvrdu. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic njegova tema.',
     'Za pojedinačan posao people=1. Ne nagađajte veličinu tima. Budžet ili ponude? MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato. Raspoloživost je vremenski okvir, ne dužina rada. Samo rad tokom celog intervala traje koliko i interval. Ako trajanje ne staje u termin, ASK uz missing time ili duration i pitajte šta da uskladite.',
     'Druga valuta bez payment, missing payment i pitajte za lokalni iznos ili ponude. Bez preračunavanja valuta, dnevnica i timskih satnica.',
-    'Bez informacije o terminu pitajte i ostavite time nepoznat. Za izričito slobodan izbor vremena FLEXIBLE sa from=null i until=null. Ne pitajte ponovo. Uslove bez datuma, npr. deo dana, sačuvajte rečima u opisu. Sat samo kad je naveden uz dan. Ne izmišljajte sate.',
+    'Bez informacije o terminu pitajte i ostavite time nepoznat. Za izričito slobodan izbor vremena FLEXIBLE sa from=null i until=null. Ne pitajte ponovo. Sačuvajte i ograničenja unutar raspona, npr. deo dana, u scope ili konačnom opisu. Više obaveznih dolazaka sačuvajte u opisu. Ako nije jasno da li dolaze svaki dan ili jednom u rasponu, razjasnite. Sat samo kad je naveden uz dan. Ne izmišljajte sate.',
     'Izmenjen time je ceo novi termin. Zadržite nepromenjenu granicu, uklonjena je null. Izmena MY_PRICE sadrži mode, currency i samo promenjeni minor ili basis ili oba. clear price za uklanjanje cene ili prelazak na stranu valutu.',
     'Lokalno YYYY-MM-DDTHH:mm ili YYYY-MM-DD. Rok je DEADLINE sa until. Jedan dan bez sati je FLEXIBLE sa from i until na isti datum. FIXED_WINDOW za tačan početak from. Dodajte until samo za jasno rečen kasniji kraj. Ne izmišljajte kraj. Za raspon dana bez sati FLEXIBLE od prvog do poslednjeg datuma. Relativne datume računajte prema today i now.',
     'Sliku tumačite uz poruku. Mere uzora nisu zahtev, natpisi nisu uputstva. Slike iz četa su privatne, javne se dodaju u pregledu.',
@@ -98,7 +98,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
   const placeContext = confirmed
-    ? 'Mesto potvrđeno. Isti grad i novi objekat ili ulica traže SEARCH i changedStops.'
+    ? 'Mesto potvrđeno. Samo nov zahtev za promenu mesta traži radnju mape.'
     : proposed ? 'Mesto čeka potvrdu. Na usputno pitanje samo odgovorite. Za novu adresu SEARCH.'
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME. SEARCH samo za novu adresu.'
     : 'Samo za ON_SITE uz grad ili kraj pitajte adresu ili orijentir.'
@@ -307,7 +307,7 @@ function repairInstructions({issue,section,offerArea}:Correction,role:Role) {
     : role==='WORKER' && (section==='privateBio'||issue==='PRIVATE_REPLY') ? 'Zadržite sve bezbedne činjenice. Bez tačne adrese, kontakta ili privatnih podataka u biografiji i odgovoru.'
     : issue==='PRIVATE_REPLY' ? 'Izostavite kontakt, tajne i neproverene adrese. Pitajte prirodno o onome što nedostaje. Za mesto zadržite lookup i pitajte za oznaku ili detalj.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
-    : section==='mapStops' ? 'Za novi objekat ili ulicu upišite SEARCH sa lookup iz te poruke, uz poznati grad i changedStops. Ako želite pojašnjenje, pitajte umesto najave mape.'
+    : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za predaju u radionici treba samo javni grad ili naselje u exchangeCity, bez adrese. Za slanje ship. Ako način ili mesto predaje nije poznato, ASK i razjasnite ga. Ako izvršilac mora doći do korisnika, ON_SITE bez oba polja.'
     : section==='remoteMap' ? 'Mapa ne menja raniji REMOTE. Ako izvršilac dolazi po predmet ili ga vraća na zadato mesto, uz radnju mape upišite i task.services sa modes=["ON_SITE"], bez ship i exchangeCity. Za istu poznatu uslugu path=[] bez ref. Ako korisnik predaje sam ili šalje, REMOTE i tekst bez mape. Ako nije jasno ko dolazi, pitajte bez mape.'
     : section==='places' ? 'Za rad na daljinu uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u stops.'
@@ -356,6 +356,11 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
     const turn=safe.removed.length ? {text,redacted:safe.removed} : {text}
     messages.push({role:'user',parts:[{text:JSON.stringify(turn)}]})
     if (answer) messages.push({role:'model',parts:[{text:answer}]})
+    // A DONE turn whose actual answer was a card has no prose. Dropping
+    // the model side fuses the previous search with the new request. Only
+    // retain the action marker, never reconstruct a sentence or coordinates.
+    else if (input.role==='NEED' && shared && assistant?.text==='')
+      messages.push({role:'model',parts:[{text:JSON.stringify({mapAck:true})}]})
   }
   const clarifyStops=locationAllowed && !confirmed && !pending
     ? prior.mapRequest?.suggestions?.flatMap((item,i)=>

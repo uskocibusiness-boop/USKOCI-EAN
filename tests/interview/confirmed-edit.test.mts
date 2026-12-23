@@ -50,6 +50,7 @@ test('one confirmed stop changes to the new landmark in the same town, without r
     },issue=>{
       repairs++
       assert.equal(issue.section,'mapStops')
+      assert.equal(issue.reason,'MISSING_LOOKUP')
       return async()=>envelope(fixed)
     },undefined,async outcome=>{assert.equal(outcome.result,'found');return outcomes.ifOnMap})
     assert.equal(repairs,Number(correct))
@@ -58,6 +59,31 @@ test('one confirmed stop changes to the new landmark in the same town, without r
     assert.equal(edited.facts.price?.minor,task.payment.minor)
     assert.deepEqual(edited.facts.locationChange?.stops,[1])
     assert.deepEqual(edited.facts.mapRequest?.suggestions,[point])
+  }
+})
+
+test('a completed card separates the earlier private search from a new question without fabricated speech',async()=>{
+  const facts=(await respond(task)).facts
+  const search='Menjamo mesto, sala kod stare pijace.'
+  const question='Da li smo ostavili ostale uslove?'
+  const reply='Da, cena i termin su ostali isti.'
+  const context={...base,facts,requestId:'next',text:question,confirmedPlaces:1,locationAllowed:true}
+  for (const allowed of [true,false]) {
+    const got=await runInterview({...context,locationAllowed:allowed,history:[
+      {role:'user',text:search,sharedLocation:true},
+      {role:'assistant',text:'',...(!allowed && {privateMap:true as const})},
+    ]},async req=>{
+      const turns=req.contents
+      assert.deepEqual(turns.map(t=>t.role),allowed?['user','model','user']:['user'])
+      if (allowed) assert.deepEqual(JSON.parse(turns[1].parts[0].text!),{mapAck:true})
+      else assert.ok(!JSON.stringify(turns).includes('pijace'))
+      assert.equal(JSON.parse(turns.at(-1)!.parts[0].text!).text,question)
+      return envelope({intent:'TALK',status:'ASK',task:null,reply})
+    },undefined,async()=>assert.fail('no new search'),()=>assert.fail('no correction'))
+    assert.equal(got.reply,reply)
+    assert.equal(got.facts.locationChange,undefined)
+    assert.deepEqual(got.facts.locations,facts.locations)
+    assert.deepEqual(got.facts.price,facts.price)
   }
 })
 

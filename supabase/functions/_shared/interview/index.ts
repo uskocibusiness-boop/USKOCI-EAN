@@ -45,7 +45,7 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   if ('map' in decision || 'afterMap' in decision || 'lookup' in decision) throw new InvalidModelResponse('mapAction')
   if (!isPlain(action)) {
     if (input.role==='NEED' && decision.intent==='REQUEST' && decision.status==='READY' &&
-        Array.isArray(decision.changedStops) && decision.changedStops.length) throw new InvalidModelResponse('mapStops')
+        Array.isArray(decision.changedStops) && decision.changedStops.length) throw new InvalidModelResponse('mapStops','MISSING_ACTION')
     return decision
   }
   const manual=action.action==='PICK'||action.action==='DETAIL'
@@ -56,8 +56,9 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   const {next,question,changedStops,...map}=action
   if (changedStops!==undefined) {
     const stops=action.stops
-    check(!('changedStops' in decision) && Array.isArray(changedStops) && Array.isArray(stops) &&
-      changedStops.every(i=>Number.isInteger(i) && i>=1 && i<=stops.length),'mapStops')
+    if ('changedStops' in decision || !Array.isArray(changedStops) || !Array.isArray(stops) ||
+        !changedStops.every(i=>Number.isInteger(i) && i>=1 && i<=stops.length))
+      throw new InvalidModelResponse('mapStops','STOP_INDEX')
     decision={...decision,changedStops}
   }
   check(next==='READY'||afterMapTopics.some(t=>t===next),'mapAction')
@@ -271,7 +272,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
         JSON.stringify(s.path)===JSON.stringify(row.path))
       row.proposedAt=prior ? prior.proposedAt ?? 0 : index.version
     }
-    if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId) throw new InvalidModelResponse('mapStops')
+    if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId)
+      throw new InvalidModelResponse('mapStops',Array.isArray(payload.lookup) && payload.lookup.length ? 'UNBOUND_LOOKUP' : 'MISSING_LOOKUP')
     const authorizedStops=new Set<string>()
     await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops,authorizedStops)
     if (isPlain(decision.map) && (decision.map.action==='SEARCH' || decision.map.action==='RESUME')) {

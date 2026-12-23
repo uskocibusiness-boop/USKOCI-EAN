@@ -8,12 +8,14 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'
   |'title'|'description'|'bio'|'privateTitle'|'privateDescription'|'privateBio'
   |'offerIndex'|'offerConflict'|'exclusions'|'capacity'|'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
 
+type ModelReason = ReturnType<typeof privacyReason> | 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
+
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
   readonly section: ModelField
-  readonly reason?: ReturnType<typeof privacyReason>
+  readonly reason?: ModelReason
   readonly contact?: ReturnType<typeof contactSignal>
-  constructor(section: ModelField, reason?: ReturnType<typeof privacyReason>, contact?:ReturnType<typeof contactSignal>) {
+  constructor(section: ModelField, reason?: ModelReason, contact?:ReturnType<typeof contactSignal>) {
     super('INVALID_MODEL_RESPONSE')
     this.section = section
     this.reason = reason

@@ -189,7 +189,7 @@ Deno.serve(async req => {
         const {reason,contact} = error instanceof InvalidModelResponse ? error : {}
         console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,...(error instanceof IncompleteDraft && {absent:error.absent}),metered:!!replyUsage,...(corrected && {
           corrected:true,firstIssue:corrected.issue,firstSection:corrected.section,
-          firstAbsent:corrected.absent,
+          firstAbsent:corrected.absent,firstReason:corrected.reason,
         }),
           ...(firstSearch!==undefined && {searched:true})}))
         // Acknowledged failure is final. The client can restore the input now.
