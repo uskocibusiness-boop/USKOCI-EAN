@@ -71,10 +71,16 @@ test('a number supplement must also be a complete literal token',()=>{
   prior.mapRequest={turnId:'old',queries:['Primer ulica, '+city],suggestions:['missing']}
   const extend=(text:string)=>newMapRequest({...input,text,facts:prior},facts(),
     [{stop:1,phrase:'17',extend:true}])?.queries[0]
-  for (const text of ['170','17A','17а','17/3','17-19','17:30','17.5','117','šifra 17']) {
+  for (const text of ['170','17A','17а','17/3','17-19','17:30','17.5','117','šifra 17','Šifra je 17','Ulazni kod je 17','Broj stana 17']) {
     assert.equal(extend(text),undefined,text)
   }
   assert.equal(extend('Broj je 17.'),'Primer ulica 17, '+city)
+  assert.equal(extend('Adresa 17'),'Primer ulica 17, '+city)
+  assert.equal(extend('Šifra je 44, broj je 17.'),'Primer ulica 17, '+city)
+  for (const phrase of ['Ogledna 17 kod za ulaz 1234','Ogledna 17 ulazni kod je 3124']) {
+    assert.equal(find(phrase,phrase),undefined)
+    assert.equal(find(phrase,'Ogledna 17'),'Ogledna 17, '+city)
+  }
 })
 
 test('the pending marker references only the authorized original wording, even when its length changed',()=>{

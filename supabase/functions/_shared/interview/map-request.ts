@@ -1,4 +1,4 @@
-import { privacyReason, hasContact } from '../moderation/privacy.ts'
+import { accessNumberPrefix, mapReplyReason } from '../moderation/privacy.ts'
 import { cyrillic } from '../moderation/normalize.ts'
 import { anchorFor } from '../places/anchor.ts'
 import { names } from '../places/names.ts'
@@ -67,8 +67,8 @@ function cutNumber(source:string,start:number,end:number) {
   // message stays intact in the conversation.
   if (source[start-1]==='@' || source[end]==='@') return true
   if (houseNumber.test(text)) {
-    const part=source.slice(Math.max(0,start-24),start).match(/(?:^|\s)([\p{L}]+)\s*[:#=]?\s*$/u)?.[1]
-    if (part && privacyReason(part+' '+text,'assistant')==='PRIVATE_ADDRESS') return true
+    const prefix=source.slice(Math.max(0,start-48),start).split(/[,.!?;\n]/u).at(-1)!
+    if (accessNumberPrefix(prefix)) return true
   }
   if (/^\p{N}/u.test(text) && /\p{N} ?(?:[.,:/⁄∕／·+‐‑‒–—−-] ?)?$/u.test(source.slice(0,start))) return true
   const rest=source.slice(end)
@@ -135,8 +135,10 @@ export function pendingStreet(input:InterviewInput) {
 }
 
 function checkedSpan(source:string, phrase:string, inflected:boolean) {
-  if (!clean(phrase,120) || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase)
-    || hasContact(phrase) || privacyReason(phrase) === 'PRIVATE_DATA') return
+  if (!clean(phrase,120) || !/^[\p{L}\p{M}\p{N} .’'\-()/]+$/u.test(phrase) || mapReplyReason(phrase,'')) return
+  for (const number of phrase.matchAll(/\p{N}+/gu)) {
+    if (accessNumberPrefix(phrase.slice(0,number.index))) return
+  }
   const name=normalize(phrase)
   return literalSpan(source,name) ?? (inflected ? nameSpan(source,name) : undefined)
 }

@@ -80,6 +80,8 @@ export interface InterviewFacts {
   /** Owner's unconfirmed search phrases. Never projected onto jobs. */
   mapRequest?: {turnId:string; queries:(string | null)[]; expiresAt?:number; suggestions?:(MapSuggestion | null)[]}
   bio?: string
+  /** Private, unaccepted proposal. Only bio is included in a published work profile. */
+  bioSuggestion?: string
   areas?: string[]
   /** Named, same-market coverage, with no radius pins. Ordered like areas. */
   territoryIds?: string[]

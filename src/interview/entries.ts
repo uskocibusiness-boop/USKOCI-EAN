@@ -175,10 +175,12 @@ export function createEntries(store:Store, now = Date.now) {
           entry?.operation || entry?.input ? entry.at : now())
         return valid(id)
       }),
-      compose: (id:string, input?:Input) => queue(async () => {
+      compose: (id:string, input?:Input, expected?:Input) => queue(async () => {
         if (!valid(id)) return false
         const current = await read(id)
         if (current?.operation || (input && current?.input && input.version < current.input.version)) return false
+        // A second screen may have removed or replaced these private photos.
+        if (expected && (!current || expired(current.at) || JSON.stringify(current.input)!==JSON.stringify(expected))) return false
         if (input || current) await put(id,{input,route:current?.route,question:current?.question})
         return true
       }),

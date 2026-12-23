@@ -11,6 +11,12 @@ const turnLimit = 12 * 1024 * 1024
 const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-[1-8][a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i
 const invalid = () => new Error('INVALID_PHOTO_RESPONSE')
 
+// Only a missing object or verified, unusable bytes require a new selection.
+// An arbitrary storage exception (even one named INVALID_MEDIA) cannot opt in.
+export class InvalidTurnPhoto extends Error {
+  constructor() { super('INVALID_MEDIA') }
+}
+
 export function photoId(value: unknown): value is string {
   return typeof value === 'string' && uuid.test(value)
 }
@@ -32,13 +38,21 @@ export function jpegFile(value: unknown): value is JpegFile {
 
 // Upper bounds apply even to chunked responses lacking Content-Length.
 export async function readPhotoBytes(response: Response, limit: number, signal: AbortSignal, exact = false) {
+  if (!response.ok || response.redirected) {
+    void response.body?.cancel().catch(() => {})
+    throw invalid()
+  }
+  return readBytes(response,limit,signal,exact)
+}
+
+async function readBytes(response: Response, limit: number, signal: AbortSignal, exact = false) {
   const header = response.headers.get('content-length')
   const reader = response.body?.getReader()
   if (!reader) throw invalid()
   const stop = () => { void reader.cancel().catch(() => {}) }
   signal.addEventListener('abort',stop,{ once: true })
   try {
-    if (signal.aborted || !response.ok || response.redirected ||
+    if (signal.aborted ||
       (header !== null && (!/^\d+$/.test(header) || Number(header) > limit ||
         (exact && Number(header) !== limit)))) throw invalid()
     let offset = 0
@@ -69,6 +83,14 @@ export async function loadPrivateJpeg(config: Storage, file: JpegFile, signal: A
     headers: { apikey: key,Authorization: 'Bearer ' + key },
     method: 'GET',redirect: 'error',cache: 'no-store',signal,
   })
+  // A 404 alone may be a missing bucket or a gateway response. Consume only
+  // a bounded Storage error from this GET, never a second request or raw text.
+  if (!response.redirected && (response.status === 400 || response.status === 404) &&
+      response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() === 'application/json') {
+    const failure: unknown = JSON.parse(new TextDecoder().decode(await readBytes(response,2048,signal)))
+    if (isPlain(failure) && failure.code === 'NoSuchKey') throw new InvalidTurnPhoto()
+    throw invalid()
+  }
   const data = await readPhotoBytes(response,bytes,signal,true)
   if (response.headers.get('content-type')?.split(';')[0].trim().toLowerCase() !== 'image/jpeg') throw invalid()
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256',data))
@@ -104,20 +126,27 @@ export async function loadTurnPhotos(
         while (!active.aborted && next < batch.length) {
           const index = next++
           const jpeg = await loadPrivateJpeg(config,batch[index]!,active)
-          photos[index] = { mimeType: 'image/jpeg',data: base64(cleanPhoto(jpeg,false,true)) }
+          let clean: Uint8Array
+          try { clean = cleanPhoto(jpeg,false,true) }
+          catch (error) {
+            if (error instanceof Error && error.message === 'INVALID_MEDIA') throw new InvalidTurnPhoto()
+            throw error
+          }
+          photos[index] = { mimeType: 'image/jpeg',data: base64(clean) }
         }
       }
       try {
         await Promise.all([worker(),worker()])
         if (active.aborted) throw invalid()
         return photos
-      } catch {
+      } catch (error) {
         cancel.abort()
-        throw invalid()
+        throw error
       }
     })
-  } catch {
+  } catch (error) {
     // Never forward a transport exception, object identifier or partial result.
-    throw new Error('INVALID_MEDIA')
+    if (!signal.aborted && error instanceof InvalidTurnPhoto) throw error
+    throw new Error('INTERRUPTED')
   }
 }

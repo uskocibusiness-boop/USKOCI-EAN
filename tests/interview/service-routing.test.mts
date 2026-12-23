@@ -16,7 +16,7 @@ const path = (...labels:string[]) => labels.map(label=>({kind:'SERVICE' as const
 const proposal = (parent:string,...labels:string[]) =>
   serviceFromModel(index,base,{ref:ref(parent),path:path(...labels),modes:site})
 
-test('registered service names and aliases work only at their own parent, even when reserved in new labels',()=>{
+test('registered service names and aliases work only at their own parent, longer names stay proposals',()=>{
   for (const row of index.rows) {
     if (row.kind !== 'SERVICE') continue
     const parent = catalogRef(index.byId.get(row.parentId!)!)
@@ -29,9 +29,12 @@ test('registered service names and aliases work only at their own parent, even w
     assert.throws(()=>proposal('Molerski radovi',label))
     const row = index.rows.find(n=>n.label===label || n.aliases?.includes(label))!
     const parent = catalogRef(index.byId.get(row.parentId!)!)
-    for (const invalid of [label+'!',label+' po meri']) {
+    for (const invalid of [label+'!',label+'//primer']) {
       assert.throws(()=>serviceFromModel(index,base,{ref:parent,path:path(invalid),modes:[row.modes[0]]}))
     }
+    const longer=serviceFromModel(index,base,{ref:parent,path:path(label+' po meri'),modes:[row.modes[0]]})
+    assert.equal(longer.id,null)
+    assert.equal(longer.parentId,row.parentId)
   }
   const business = node('Poslovno savetovanje')
   assert.equal(serviceFromModel(index,base,{ref:catalogRef(index.byId.get(business.parentId!)!),

@@ -173,7 +173,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
           <ScrollView testID="pin-details" style={s.details} contentContainerStyle={{gap:8,paddingBottom:8}}>
             <Notice text={problem ?? lookup.problem} />
             <T muted tone="small">{work ? t('Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.') :
-              t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
+              t('Tačnu oznaku na mapi vide samo izabrani izvršioci dok dogovor traje.')}</T>
             <T tone="detail" muted>{work ? t('Pomerite mapu do centra područja na kojem radite.') :
               t('Dodirnite mapu ili je pomerite do tačnog mesta.')}</T>
             <View style={s.actions}>

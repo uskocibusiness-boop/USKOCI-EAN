@@ -380,6 +380,16 @@ for (const role of ['NEED','WORKER'] as const) {
       assert.equal(state.text,'Moja dopuna')
       assert.equal(state.chatMediaIds,undefined)
       assert.equal(app.issue(),stage==='READY'?'STALE':'NOT_READY')
+      if (role==='NEED') {
+        // A stale publish cannot silently attach, discard or overwrite the
+        // private photos in the unsent message. Resolve that choice first.
+        assert.deepEqual(state.heldPhotos?.ids,['private-media'])
+        assert.equal(app.page.write('Nova dopuna'),false)
+        await app.page.resolvePhotos(state,false)
+        assert.equal(app.page.snapshot().heldPhotos,undefined)
+        assert.equal(app.page.snapshot().chatMediaIds,undefined)
+        assert.equal(app.page.snapshot().text,'Moja dopuna')
+      }
       assert.equal(app.page.write('Nova dopuna'),true)
       assert.equal((await app.book.load('draft'))?.operation,undefined)
       assert.deepEqual(app.calls,['drafts.get',app.op,'drafts.get','drafts.get'])

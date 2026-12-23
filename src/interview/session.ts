@@ -85,6 +85,7 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
   const uncertain = controller.uncertain()
   return {...state,online,preview:active && foreground ? state.preview : null,
     write,correct,addChatPhotos,removeChatPhoto,dismiss,send,mutate,
+    resolvePhotos:(keep:boolean)=>controller.resolvePhotos(state,keep),
     retry:(allowMap=false,approval?:ServiceApproval)=>controller.retry(state,allowMap,approval),
     checkAgain:uncertain && unreceived ? ()=>controller.checkAgain(state) : undefined,
     startNew:uncertain ? ()=>controller.startNew(state) : undefined,

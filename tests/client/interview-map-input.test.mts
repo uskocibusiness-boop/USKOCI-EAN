@@ -83,6 +83,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     latitude:45.24,longitude:19.71,label:'Probni objekat'}
   let reverse:(()=>Promise<typeof reading>)|undefined
   const session={
+    heldPhotos:undefined as {ids:string[]}|undefined,
     text:'',chatMediaIds:[] as string[],busy:false,progress:'idle',loadFailed:false,issue:undefined as {code:string}|undefined,
     draft:{id:'demo',market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],missing:['pin'],
       facts:{services:[{id:'test',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad']},
@@ -134,7 +135,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     }},
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     '@/places/territories':require('../../src/places/territories.ts'),
-    './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,PrivateChatPhoto:noop,
+    './photos':{AddPhotos:noop,ChatPhotosComposer:()=>session.heldPhotos?h(Control,{testID:'held'}):null,ReviewPhotos:noop,PrivateChatPhoto:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
     '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop,CaretDownIcon:noop,CaretUpIcon:noop},
@@ -152,6 +153,21 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
   try {
+    await t.test('a newer revision first shows held private photos, before typing, sending or choosing another pin',async()=>{
+      session.heldPhotos={ids:['private']}
+      session.text='Tekst uz ranije izabranu fotografiju'
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:'held'})))
+      await show()
+      assert.ok(widgets.has('held'))
+      assert.ok(!widgets.has('interview-send') && !widgets.has('interview-input'))
+      assert.equal(find('inline-point-0').disabled,true)
+      session.heldPhotos=undefined
+      await show()
+      assert.ok(!widgets.has('held') && widgets.has('interview-send'))
+      assert.equal(find('interview-input').value,session.text)
+      assert.equal(find('inline-point-0').disabled,false)
+      assert.equal(writes.length,0)
+    })
     for(const kind of ['caption','photo','both']) {
       session.draft.id=kind
       session.text=kind==='photo'?'':'Prevoz danas'

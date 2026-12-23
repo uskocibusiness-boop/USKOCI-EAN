@@ -7,6 +7,7 @@ import * as interview from '../../supabase/functions/_shared/interview/index.ts'
 import * as services from '../../supabase/functions/_shared/interview/services.ts'
 import * as response from '../../supabase/functions/_shared/interview/response.ts'
 import * as transport from '../../supabase/functions/_shared/interview/transport.ts'
+import * as media from '../../supabase/functions/_shared/media/private-jpeg.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {base,envelope,task,usage} from './dialogue.mts'
 import {checkedDecision} from './schema.mts'
@@ -27,6 +28,8 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
   finish?:boolean
   elapsed?:number
   lookup?:boolean
+  failedPhoto?:{mediaId:string;bytes:number;sha256:string}
+  mismatch?:boolean
 }={}) {
   const steps:string[]=[],logs:unknown[]=[]
   const text=options.lookup?'Treba mi krečenje u Novom Sadu, kod Plavog parka.':base.text
@@ -38,6 +41,7 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
   const modules:Record<string,unknown>={
     '../_shared/edge.ts':{
       inputObject:async()=>({role:'NEED',version:0,text,requestId:'request',draftId:'draft',
+        ...(options.failedPhoto && {chatMediaIds:[options.failedPhoto.mediaId]}),
         ...(options.lookup && {locationAllowed:true,inlineLookup:true})}),
       uuidPattern:/^(request|draft)$/,verifiedSession:async()=>({}),
       json:(value:unknown)=>value,PublicFault:Fault,failure:(error:Fault)=>({error:error.message}),
@@ -49,7 +53,8 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
           throw Error('unexpected map operation')
         }
         steps.push(step)
-        if (step==='begin') return {...base,state:'ACQUIRED',history:[],text}
+        if (step==='begin') return {...base,state:'ACQUIRED',history:[],text,
+          ...(options.failedPhoto && !options.mismatch && {chatFiles:[options.failedPhoto]})}
         if (step==='reserve') {assert.ok(Number(args.reserve)>0);return {allowed:true}}
         if (step==='correct') {
           corrected=args
@@ -71,10 +76,10 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
       steps.push('search')
       return {candidates:[]}
     }},'../_shared/places/geo-provider.ts':{},
-    '../_shared/media/private-jpeg.ts':{photoId:()=>false},
+    '../_shared/media/private-jpeg.ts':media,
   }
   const config:Record<string,string>={SUPABASE_URL:'https://fixture.supabase.co',GEMINI_API_KEY:'fixture',
-    USKOCI_INTERVIEW_MODEL:'gemini-fixture'}
+    SUPABASE_SERVICE_ROLE_KEY:'synthetic',USKOCI_INTERVIEW_MODEL:'gemini-fixture'}
   const invoke:typeof fetch=(url,init)=>{
     now=options.elapsed??0
     return send(url,init)
@@ -84,11 +89,29 @@ async function execute(send:typeof fetch,lostReceipt=false,options:{
     Deno:{env:{get:(key:string)=>config[key]},serve:(fn:typeof handle)=>{handle=fn}},
   })
   const result=await handle(new Request('https://fixture.invalid'))
-  assert.deepEqual(steps,['begin','reserve',...(options.correct?['correct']:[]),...(options.lookup?['search']:[]),
+  assert.deepEqual(steps,options.failedPhoto ? ['begin','fail'] : ['begin','reserve',...(options.correct?['correct']:[]),...(options.lookup?['search']:[]),
     options.finish?'finish':'fail'])
   const copy=(arg:unknown)=>arg&&JSON.parse(JSON.stringify(arg))
   return {result:copy(result),logs,failArgs:copy(failArgs),corrected:copy(corrected),finished:copy(finished),mapSteps:copy(mapSteps)}
 }
+
+test('a private photo read failure reports a safe receipt before any model reservation',async()=>{
+  const failedPhoto={mediaId:crypto.randomUUID(),bytes:100,sha256:'0'.repeat(64)}
+  for(const mode of ['missing','bucket','unavailable','network','mismatch']) {
+    let calls=0
+    const {result,logs,failArgs}=await execute(async()=>{
+      calls++
+      if(mode==='network') throw Error('INVALID_MEDIA')
+      if(mode==='unavailable') return new Response(null,{status:503})
+      return Response.json({code:mode==='missing'?'NoSuchKey':'NoSuchBucket',detail:'sensitive'},{status:404})
+    },false,{failedPhoto,mismatch:mode==='mismatch'})
+    const code=mode==='missing'?'INVALID_MEDIA':'INTERRUPTED'
+    assert.equal(calls,mode==='mismatch'?0:1)
+    assert.deepEqual(result,{id:'draft',state:'FAILED',code})
+    assert.deepEqual(logs,[{event:'interview_failed',code,metered:false}])
+    assert.deepEqual(failArgs,{requestId:'request',draftId:'draft',includeDraft:true})
+  }
+})
 
 for (const phase of ['headers','body'] as const) {
   test('only the generation deadline while waiting for '+phase+' reports MODEL_TIMEOUT',async t=>{

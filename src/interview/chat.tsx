@@ -113,7 +113,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   // A refetch can replace a proposal with a new question or an unconfirmed
   // route. Leave the old preview and require another explicit open.
   const viewing=view && pending?.kind!=='interview' && proposal==='ready' &&
-    !session.loadFailed && !session.removed && !session.published
+    !session.loadFailed && !session.removed && !session.published && !session.heldPhotos
   useEffect(()=>{ if (view && !viewing) review(false) },[view,viewing])
   const photos = useDraftPhotos(session,viewing)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
@@ -134,7 +134,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const messages=useMemo(()=>d && visibleTurns(d,pending?.kind==='interview' ? pending.packet : undefined),[d,pending])
   const {width,height} = useWindowDimensions()
   const heroSize = Math.max(126,Math.min(240,width*.62,height*.29))
-  const hasInput = !!text.trim() || (!work && photos.pendingChatIds.length > 0)
+  const hasInput = !!text.trim() || (!work && (!!session.heldPhotos || photos.pendingChatIds.length > 0))
   const writing=!speech && (keyboard || !!text || !!focus)
   const composed=speech || hasInput || writing
   const completed = d?.stage === 'PUBLISHED'
@@ -270,7 +270,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   latest.current=turn
   // Voice consent and the map setting have independent lifetimes.
   const searchOption=!work && (mapChoice.state==='choose' || mapChoice.failed)
-    ? {label:t('Automatska pretraga mesta'),detail:t('Google Gemini čita adresu ili orijentir iz poruke. LocationIQ traži mesto i proverava koordinate oznake. GPS nije potreban.')} : undefined
+    ? {label:t('Automatska pretraga mesta'),detail:t('Gemini čita poruke. Ako uključite pretragu, LocationIQ dobija naziv mesta ili adresu i proverava položaj oznake. GPS nije potreban.')} : undefined
   const rememberMap=async(enabled:boolean,proceed?:()=>void)=>{
     if (latest.current!==turn || mapChoice.saving) return
     const stored=await mapChoice.select(enabled)
@@ -301,7 +301,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     // The final speech callback and onBusy(false) share a render. Avoid waiting
     // for React to commit the visible text or sending a stale previous message.
     const content = (transcript ?? text).trim()
-    if (photos.busy || saving || session.busy || mapChoice.saving || (speech && !transcript)
+    if (photos.busy || saving || session.busy || session.heldPhotos || mapChoice.saving || (speech && !transcript)
       || (!content && !hasInput) || mapChoice.state==='loading') return
     stopTyping()
     const askSearch=decision===undefined && !!searchOption && offerSearch(content,d,focus)
@@ -389,7 +389,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
           </View>}
           {!work && !speech && <ChatPhotosComposer photos={photos} disabled={locked}/>}
-          {writing ? <View style={s.composer}>
+          {session.heldPhotos ? null : writing ? <View style={s.composer}>
             {attach}
             <TextInput ref={input} style={s.input} testID="interview-input" value={text} onChangeText={changeText}
               onBlur={stopTyping} maxLength={8192} multiline textAlignVertical="center"
@@ -468,7 +468,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                   openKeyboard()
                 }}/>}
             </View>}
-            {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked}
+            {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked || !!session.heldPhotos}
               suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
                 d.facts.mapNext?.turnId===turn.requestId || d.facts.afterMap?.turnId===turn.requestId ||
                 d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
@@ -537,8 +537,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       </> : <>
         <T>{work ? t('Pomoćnik može da pogreši. Pre aktivacije profila proverite šta nudite, gde i u kom svojstvu.') :
           t('Pomoćnik sastavlja predlog iz vaših poruka. Može da pogreši. Pregledajte podatke i sami potvrdite objavu.')}</T>
-        <T>{!work && mapChoice.enabled ? t('U poruci izostavite broj telefona i podatke drugih osoba.') :
-          t('Izostavite broj telefona, tačne adrese i tuđe privatne podatke.')}</T>
+        <T>{t('Pre objave proverite da u tekstu nema kontakta, tačne adrese ili podataka za ulazak.')}</T>
         <T>{t('Dodirnite mikrofon za početak i još jednom za slanje. Možete i da ga držite dok govorite pa pustite za slanje.')}</T>
       </>}
     </Sheet>

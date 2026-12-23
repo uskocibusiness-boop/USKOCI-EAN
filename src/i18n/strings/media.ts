@@ -76,6 +76,21 @@ export const media = {
     'sr-Cyrl': 'Изаберите све', bs: 'Izaberite sve', hr: 'Odaberite sve', sl: 'Izberite vse',
     mk: 'Изберете ги сите', sq: 'Zgjidhini të gjitha', en: 'Select all',
   },
+  'Nacrt je izmenjen. Zadržati fotografije u poruci?': {
+    'sr-Cyrl': 'Нацрт је измењен. Задржати фотографије у поруци?',
+    bs: 'Nacrt je izmijenjen. Zadržati fotografije u poruci?',
+    hr: 'Skica je izmijenjena. Zadržati fotografije u poruci?',
+    sl: 'Osnutek se je spremenil. Želite obdržati fotografije v sporočilu?',
+    mk: 'Нацртот е изменет. Да ги задржиме фотографиите во пораката?',
+    sq: 'Drafti ka ndryshuar. Të mbahen fotografitë në mesazh?',
+    en: 'The draft changed. Keep the photos in your message?',
+  },
+  'Zadržite': {
+    'sr-Cyrl': 'Задржите', bs: 'Zadržite', hr: 'Zadržite', sl: 'Obdrži', mk: 'Задржете', sq: 'Mbaji', en: 'Keep',
+  },
+  'Uklonite': {
+    'sr-Cyrl': 'Уклоните', bs: 'Uklonite', hr: 'Uklonite', sl: 'Odstrani', mk: 'Отстранете', sq: 'Hiqi', en: 'Remove',
+  },
   'Nastavite bez fotografija': {
     'sr-Cyrl': 'Наставите без фотографија', bs: 'Nastavite bez fotografija', hr: 'Nastavite bez fotografija',
     sl: 'Nadaljujte brez fotografij', mk: 'Продолжете без фотографии', sq: 'Vazhdoni pa fotografi',

@@ -80,8 +80,9 @@ test('narrowing an existing service and accepting a bio report a conflicting ind
   const offer={ref:ref('Časovi plesa'),modes:['ON_SITE'],capacity:'BUSINESS'}
   const prior=await respond({services:[offer],places:['Subotica']},work)
   const selection={...offer,replaceIndex:0,path:[{label:'Časovi salse'}]}
-  const bio={action:'ACCEPT',text:'Držim časove salse za početnike.'}
-  const turn={...work,facts:prior.facts,text:'Odgovara opis. Samo salsu želim.'}
+  const bio={action:'WRITE',text:'Držim časove salse za početnike.'}
+  const turn={...work,facts:prior.facts,text:'Odgovara opis. Samo salsu želim.',history:[
+    {role:'user' as const,text:'Predložite opis.'},{role:'assistant' as const,text:bio.text}]}
   const wire=(profile:object)=>({intent:'OFFER',status:'READY',profile,reply:'Možete pregledati predlog.'})
   const contradictory=wire({services:[selection],removeIndices:[0],bio})
   const result=await runInterview(turn,async()=>envelope(contradictory),undefined,undefined,

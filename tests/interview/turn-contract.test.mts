@@ -78,7 +78,7 @@ test('recent profile variants are not cut off at character 420; accepted text su
     const input:InterviewInput={...base,role:'WORKER',history,text:'Prihvatam prvu.'}
     assert.equal(contextOf(modelRequest(input).request).history[1].text,bio)
     const result=await turn(input,{intent:'OFFER',status:'ASK',places:[],services:[],missing:['service'],
-      reply:'Koje usluge nudite?',bio:{action:'ACCEPT',text:bio}})
+      reply:'Koje usluge nudite?',bio:{action:'WRITE',text:bio}})
     assert.equal(result.facts.bio,bio)
   }
 })

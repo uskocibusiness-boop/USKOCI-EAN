@@ -1,7 +1,6 @@
-import { privacyReason } from '../moderation/privacy.ts'
 import { fold } from '../moderation/normalize.ts'
 import { availableModes, catalogRef, lineage, refFor, resolvePath, type Index } from './catalog.ts'
-import { clean, isPlain, key, risk, validLabel } from './text.ts'
+import { clean, isPlain, key, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
 type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
@@ -9,6 +8,7 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'
   |'offerIndex'|'offerConflict'|'exclusions'|'capacity'|'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
 
 type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
+  | 'DATE_FORMAT' | 'DATE_VALUE' | 'CLOCK_REQUIRED' | 'CLOCK_AMBIGUOUS' | 'CLOCK_MISSING'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -46,12 +46,16 @@ export function cleanPlace(input: unknown) {
 }
 
 function placeLabel(input:unknown, section:'places'|'handoff') {
-  requireValue(clean(input,120) && !/\bredacted\b/i.test(input) && /\p{L}/u.test(input) && !privacyReason(input) && !risk(input),section)
+  // Only a coarse locality goes into this typed slot. A numbered street,
+  // block or landmark belongs to the separate private lookup. "redacted"
+  // is a legacy placeholder, not a registry name.
+  requireValue(clean(input,120) && /\p{L}/u.test(input) && !/[\p{N}@:/<>\[\]]/u.test(input)
+    && input.trim().toLowerCase()!=='redacted',section)
   return input.trim()
 }
 
-// Some official names contain words (e.g. "poslovno") that must not be
-// accepted in a new label. Permit only a registered spelling in that case.
+// Some registered names or aliases use punctuation or legacy lengths.
+// In that case admit only a registered spelling.
 // resolvePath still enforces its exact parent and kind, and validates every
 // genuinely new step independently.
 function pathLabel(index: Index, value: unknown): value is string {

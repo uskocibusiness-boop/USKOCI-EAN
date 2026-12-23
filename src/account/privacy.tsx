@@ -100,7 +100,7 @@ export function PrivacyScreen() {
   return <Screen title={t('Privatnost i bezbednost')} wash onBack={back} testID="privacy">
     <Section title={t('Ko vidi vaše podatke')}>
       <View style={s.record}>
-        <T tone="detail">{t('Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu lokaciju dobijaju samo izabrani izvršioci dok traje dogovor.')}</T>
+        <T tone="detail">{t('Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu oznaku na mapi vide samo izabrani izvršioci dok traje dogovor.')}</T>
         <LinkButton label={t('Pogledajte javni profil')} onPress={() => router.push('/osoba/' + account.userId)} />
       </View>
     </Section>

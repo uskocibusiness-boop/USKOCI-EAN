@@ -39,6 +39,7 @@ type State = Fields & {
   recovery?:'network'|'reconnect'
   askingMap?:string
   mapNoReply?:string
+  heldPhotos?:{source:Input;ids:string[]}
 }
 const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
@@ -56,7 +57,8 @@ function acknowledgedPhotos(draft:Draft|undefined,op:Change) {
     draft.publicMediaIds.every(id=>draft.mediaIds.includes(id))
 }
 
-const failedCode = (code?:string) =>
+const failedCode = (code?:string,photos?:readonly string[]) =>
+  code==='INVALID_MEDIA' && photos?.length ? code :
   code && ['MESSAGE_SIZE','MODEL_BUDGET','CONTENT_REVIEW','INVALID_MODEL_RESPONSE','INVALID_COVERAGE',
     'INVALID_REPLY','PRIVATE_REPLY','INCOMPLETE_FIELDS','CONFLICTING_STATUS','INCOMPLETE_RESPONSE',
     'MODEL_UNAVAILABLE','MODEL_TIMEOUT'].includes(code) ? code : 'INTERVIEW_INTERRUPTED'
@@ -92,6 +94,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     dirty = false
   }
   function input():Input|undefined {
+    if (state.heldPhotos) return state.heldPhotos.source
     if (!state.text && !state.chatMediaIds?.length) return
     return {text:state.text,focus:state.focus,chatMediaIds:state.chatMediaIds,version:state.draft?.version ?? 0,
       fromServer:!!state.draft,restoredRequestId:state.restoredRequestId}
@@ -112,7 +115,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
   }
   function edit(fields:Partial<Fields>) {
-    if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed || outdatedProfile(state.draft)) return false
+    if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed || state.heldPhotos || outdatedProfile(state.draft)) return false
     // Even an identical caption can now refer to a different set of photos.
     set({restoredRequestId:undefined,...fields})
     dirty = true
@@ -125,7 +128,19 @@ export function createDraftController(userId:string, role:Role, existing:string|
     // old thumbnails could bring a removed photo back into the next message.
     const ids=role==='NEED' && fields?.chatMediaIds ? pendingPhotos([],fields.chatMediaIds) : []
     set({text:fields?.text ?? '',focus:fields?.focus,chatMediaIds:ids.length ? ids : undefined,
-      restoredRequestId:fields?.restoredRequestId})
+      restoredRequestId:fields?.restoredRequestId,heldPhotos:undefined})
+  }
+  function restoreRevision(source?:Input) {
+    const d=state.draft
+    if (!source || source.version===(d?.version ?? 0)) return restore(source)
+    // Keep the original vault entry. A different revision cannot inherit a
+    // correction target or send even one private photo without a fresh choice.
+    restore({text:source.text})
+    if (!source.fromServer || !source.chatMediaIds?.length || role!=='NEED' || !d || d.id!==id ||
+        !(source.version<d.version) || !['EMPTY','ASK','READY'].includes(d.stage)) return
+    const used=new Set([...d.mediaIds,...(d.publicMediaIds ?? []),...d.turns.flatMap(t=>t.chatMediaIds ?? [])])
+    const ids=pendingPhotos([],source.chatMediaIds).filter(photo=>!used.has(photo))
+    if (ids.length) set({heldPhotos:{source,ids}})
   }
   function discardEditor() {
     clearTimer()
@@ -227,7 +242,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
           }
           return
         }
-        issue = io.failure(outdatedProfile(current) ? 'PROFILE_CHANGED' : failedCode(result.code))
+        issue = io.failure(outdatedProfile(current) ? 'PROFILE_CHANGED' : failedCode(result.code,packet.chatMediaIds))
         fields = !current && packet.version===0 && !op.watchOnly ?
           {text:packet.text,chatMediaIds:packet.chatMediaIds} : retryFields(packet,current)
         if (!op.watchOnly && packet.version===(current?.version ?? 0)) fields.restoredRequestId=packet.requestId
@@ -238,12 +253,11 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (op.watchOnly && !state.published && active()) {
       // A turn posted on a different device must not consume our local input.
       const local = await book.load(id)
-      if (local?.input) next = local.input.version===state.draft?.version ? local.input :
-        {text:local.input.text,version:state.draft?.version ?? 0,fromServer:true}
+      if (local?.input) next = local.input
       else if (next && !local?.operation) await book.compose(id,next)
     }
     if (await settle(op,next,result.state==='DONE' || result.state==='FAILED' ? result.draft : undefined)) {
-      restore(next)
+      restoreRevision(next)
       set({issue})
     }
   }
@@ -336,6 +350,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   async function change(op:Change, check:boolean,approval?:ServiceApproval) {
     let dispatchId:string|null|undefined
+    const editor=input()
+    // On recovery the journal can precede the first server read.
+    const prior=editor && !editor.fromServer && typeof op.body.version==='number'
+      ? {...editor,version:op.body.version,fromServer:true} : editor
     // A competing confirmation may return STALE or NOT_READY before we
     // learn that it published the draft. Keep the editor and journal locked
     // until we can distinguish that case from a newer editable revision.
@@ -357,7 +375,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       }
       // An approval cannot be replayed against a different preview. Keep
       // any text, but do not transfer a field or private photos to it.
-      if (current.version!==version) restore({text:state.text})
+      if (current.version!==version) restoreRevision(prior)
       if (await settle(op,input())) set({issue:rejected ?? io.failure(current.stage==='READY'?'STALE':'NOT_READY')})
     }
     async function reread(rejected=false) {
@@ -365,7 +383,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       // Keep the caption after an unrelated edit. Only the exact route can
       // carry private photos and a field index into the next revision.
       if (role==='NEED' && op.op==='drafts.points' && current.version!==op.body.version &&
-          (rejected || !acknowledgedRoute(current,op))) restore({text:state.text})
+          (rejected || !acknowledgedRoute(current,op))) restoreRevision(prior)
       return current
     }
     if (check) {
@@ -392,7 +410,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         } else {
           if (op.op==='work.accept' && error.code==='PROFILE_CHANGED' && state.draft)
             saved({...state.draft,profileChanged:true})
-          if (await settle(op,input())) set({issue:error})
+          if (await settle(op,prior)) set({issue:error})
           if (['STALE','ALREADY_PUBLISHED','TURN_IN_PROGRESS'].includes(error.code)) await reread(true).catch(()=>{})
           return
         }
@@ -584,13 +602,33 @@ export function createDraftController(userId:string, role:Role, existing:string|
       set({pending:{kind:'interview',packet:other,watchOnly:true}})
       return
     }
-    restore(fields && fields.version!==(current?.version ?? 0) ? {text:fields.text} : fields)
+    restoreRevision(fields)
+  }
+  function resolvePhotos(shown:Pick<State,'draft'|'heldPhotos'>,keep:boolean) {
+    const {draft,heldPhotos}=state
+    if (!active() || running || state.progress!=='idle' || state.pending || state.published || state.loadFailed ||
+        !draft || !heldPhotos || draft!==shown.draft || heldPhotos!==shown.heldPhotos) return
+    return run(async()=>{
+      set({progress:'saving'})
+      const next:Input|undefined=keep || state.text ? {text:state.text,fromServer:true,version:draft.version,
+        ...(keep && {chatMediaIds:heldPhotos.ids})} : undefined
+      try {
+        if (!await book.compose(id,next,heldPhotos.source)) return reconcile()
+      } catch {
+        set({issue:io.failure('INTERVIEW_STORAGE')})
+        return
+      }
+      if (active()) {
+        restore(next)
+        set({issue:undefined})
+      }
+    })
   }
   function send(text:string,focus?:InterviewFocus,locationAllowed=false,offerAddress=false) {
     const chatMediaIds=state.chatMediaIds ?? []
     const withPhotos = role==='NEED' && chatMediaIds.length>0
     if (!active() || running || state.pending || state.loadFailed || state.published || state.progress!=='idle' ||
-        outdatedProfile(state.draft) || (!text.trim() && !withPhotos)) return
+        state.heldPhotos || outdatedProfile(state.draft) || (!text.trim() && !withPhotos)) return
     const op:Journal = {kind:'interview',packet:{
       draftId:id,role,requestId:io.uuid(),text:text.trim(),version:state.draft?.version ?? 0,focus,
       ...(withPhotos ? {chatMediaIds:[...chatMediaIds]} : {}),
@@ -601,7 +639,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
   }
   function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval) {
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
-        (publishes(op) && state.published) || (outdatedProfile(state.draft) && op!=='drafts.remove')) return
+        (publishes(op) && state.published) || ((state.heldPhotos || outdatedProfile(state.draft)) && op!=='drafts.remove')) return
     const body = {...params,...(publishes(op) ? {draftId:id} : {id}),version:state.draft?.version ?? 0}
     return run(async ()=>{
       if (role!=='NEED' || op!=='drafts.points') await flush()
@@ -661,7 +699,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     },
     flush,hidePreview,
     refocus:()=>run(load),
-    uncertain,checkAgain,watchReceipt,retry,startNew,send,mutate,
+    uncertain,checkAgain,watchReceipt,retry,startNew,send,mutate,resolvePhotos,
     write:(next:string|((previous:string)=>string),restoredRequestId?:string) => {
       const text=typeof next==='function' ? next(state.text) : next
       if (restoredRequestId) {

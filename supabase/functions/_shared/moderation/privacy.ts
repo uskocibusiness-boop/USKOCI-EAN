@@ -244,6 +244,13 @@ const accessMarker = /\b(?:broj stana|ulaz(?! (?:u|za)\b)|sprat|interfon(?= )(?!
 const identityMarker = /\b(?:(?:na vratima |na zvonu |moje )?ime|na (?:vratima|zvonu) (?:je|pise)|prezime|zovem se|zove se|stanar\w*|komsij\w*|gospodin\w*|gospodj\w*)\b/
 const contactMarker = /\b(?:pozovi(?:te)?|nazovi(?:te)?|zovi(?:te)?|javite se na|moj broj|broj telefona|tel|(?:telefon|kontakt) (?=\d)|mob|e mail|mejl)\b/
 const incompleteSecret = /\b(?:sifra(?: za \w+)?|lozinka|password|passcode|broj stana|ulazni kod|interfon|pin kod|jmbg|otp|cvv|ime(?: na (?:vratima|interfonu|zvonu))?|prezime|zovem se)(?: je| glasi)?$/
+
+// This boundary is for an external geocoder, never for Gemini or
+// publication. Only test a selected number's immediately adjacent label.
+export function accessNumberPrefix(prefix:string) {
+  const part=key(prefix)
+  return incompleteSecret.test(part) || (privateAccess.test(part) && codeMarker.test(part))
+}
 const privateName = /^(?:\p{Lu}\p{Ll}+[ -]){1,2}\p{Lu}\p{Ll}+(?:ić|ић)(?=$|[.!?])/u
 const unsafeNumber = /\b\d{1,4}[a-z]?\s*\/\s*\d+\b|\b0\d{4,}\b/
 const fullDate = /\b(?:0?[1-9]|[12]\d|3[01])\/(?:0?[1-9]|1[0-2])\/(?:19|20|21)\d\d\b/g

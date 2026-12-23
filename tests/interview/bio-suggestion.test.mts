@@ -1,0 +1,92 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
+import {questionPreview} from '../../supabase/functions/_shared/interview/reply-stream.ts'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {base,contextOf,envelope,ref} from './dialogue.mts'
+import {checkedDecision} from './schema.mts'
+
+const actor:InterviewInput={...base,role:'WORKER',previewQuestion:true,
+  text:'Držim privatne časove engleskog na daljinu. Govorim i o prevođenju. Predloži mi opis.'}
+const service={ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}
+const suggestion='Držim časove engleskog jezika i govorim o prevođenju.'
+const different='Držim časove engleskog jezika i govorim o prevođenje.'
+const question='Da li Vam odgovara ovaj opis?'
+const accepted={intent:'OFFER',status:'READY',reply:'Možete da pregledate profil.'}
+const confirm={...accepted,profile:{bio:{action:'ACCEPT'}}}
+
+for (const status of ['ASK','READY']) test('the exact proposed text is displayed once and survives reopening before acceptance, '+status,async()=>{
+  const shown:string[]=[], charges:number[]=[]
+  const preview=questionPreview(actor,text=>shown.push(text))
+  const first=await runInterview(actor,async req=>{
+    const data=checkedDecision(req.generationConfig.responseJsonSchema,{
+      intent:'OFFER',status,profile:{services:[service],bio:{action:'SUGGEST',text:suggestion}},reply:question,
+      ...(status==='ASK' && {missing:['details']}),
+    })
+    const raw=JSON.stringify(data)
+    for(let i=1;i<=raw.length;i++) preview(raw.slice(0,i))
+    assert.deepEqual(shown,[])
+    return envelope(data)
+  },cost=>charges.push(cost.totalTokenCount),undefined,undefined,preview.delivered)
+  assert.equal(first.reply,suggestion+'\n\n'+question)
+  assert.equal(first.facts.bio,undefined)
+  assert.equal(first.facts.bioSuggestion,suggestion)
+  preview.validatedOffer(first)
+  preview.validatedOffer(first)
+  assert.deepEqual(shown,status==='ASK'?[first.reply]:[])
+  const current={...actor,text:'Da, prihvatam taj predlog.',facts:structuredClone(first.facts)}
+  const done=await runInterview(current,async req=>{
+    const schema=req.generationConfig.responseJsonSchema
+    assert.equal(contextOf(req).known.bioSuggestion,suggestion)
+    assert.throws(()=>checkedDecision(schema,{...accepted,bio:{action:'ACCEPT',text:different}}))
+    return envelope(checkedDecision(schema,confirm))
+  },cost=>charges.push(cost.totalTokenCount))
+  assert.equal(charges.length,2)
+  assert.equal(done.facts.bio,suggestion)
+  assert.equal(done.facts.bioSuggestion,undefined)
+  assert.deepEqual(done.facts.services,first.facts.services)
+  assert.equal(done.reply,accepted.reply)
+  // An older wire payload can never override an approved proposal.
+  const stale=await runInterview(current,async()=>envelope({
+    ...accepted,profile:{bio:{action:'ACCEPT',text:different}},
+  }))
+  assert.equal(stale.facts.bio,suggestion)
+})
+
+test('an aside retains a proposal, explicit decisions replace or dismiss it independently of a saved bio',async()=>{
+  const first=await runInterview(actor,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+    {...accepted,services:[service],bio:{action:'WRITE',text:'Držim časove engleskog.'}})))
+  const saved={...first.facts,bioSuggestion:suggestion}
+  const offer=async (text:string,patch:Record<string,unknown>)=>runInterview({...actor,text,facts:saved},
+    async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,...patch})))
+  const aside=await offer('Kako se stiže do profila?',{intent:'TALK',status:'ASK',profile:null,reply:'Otvorite avatar.'})
+  assert.equal(aside.facts.bioSuggestion,suggestion)
+  const replacement='Držim časove engleskog jezika na daljinu.'
+  const next=await offer('Predložite kraću verziju.',{bio:{action:'SUGGEST',text:replacement},reply:question})
+  assert.equal(next.facts.bio,saved.bio)
+  assert.equal(next.facts.bioSuggestion,replacement)
+  const kept=await offer('Ne menjajte moj raniji opis.',{bio:{action:'KEEP'}})
+  assert.equal(kept.facts.bio,saved.bio)
+  assert.equal(kept.facts.bioSuggestion,undefined)
+  const changed=await offer('Dodajte da radim na daljinu.',{bio:{action:'WRITE',text:replacement}})
+  assert.equal(changed.facts.bio,replacement)
+  assert.equal(changed.facts.bioSuggestion,undefined)
+  const removed=await offer('Uklonite opis.',{clear:['bio']})
+  assert.equal(removed.facts.bio,undefined)
+  assert.equal(removed.facts.bioSuggestion,undefined)
+  assert.equal(saved.bioSuggestion,suggestion)
+  const need=modelRequest({...base,facts:{...saved,services:[]}})
+  assert.equal(contextOf(need.request).known.bioSuggestion,undefined)
+})
+
+test('an older version without a stored suggestion uses the same edit contract as a chosen earlier variant',async()=>{
+  const history:InterviewInput['history']=[{role:'user',text:'Predložite mi opis.'},
+    {role:'assistant',text:'Predlog je „'+suggestion+'“ '+question}]
+  const old=await runInterview({...actor,history,text:'Da, takav opis.'},async req=>{
+    const data={...accepted,services:[service]}
+    const schema=req.generationConfig.responseJsonSchema
+    assert.throws(()=>checkedDecision(schema,{...data,bio:{action:'ACCEPT'}}))
+    return envelope(checkedDecision(schema,{...data,bio:{action:'WRITE',text:suggestion}}))
+  })
+  assert.equal(old.facts.bio,suggestion)
+})

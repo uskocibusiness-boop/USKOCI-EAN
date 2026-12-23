@@ -214,13 +214,15 @@ test('draft wording cannot initiate a location lookup or trigger a fresh model t
 test('a proposed profile correction stays in the conversation until accepted', async()=>{
   const original='Radim u celoj Vojvodini. Donosim svoj alat.'
   const suggestion='Donosim svoj alat.'
-  const reply='Da li Vam odgovara kraći opis? '+suggestion
+  const question='Da li Vam odgovara kraći opis?'
+  const reply=suggestion+'\n\n'+question
   const role='WORKER' as const
   const prior=(await respond({...job,bio:{action:'WRITE',text:original}},{role})).facts
-  const first=await respond({status:'READY',services:[],places:['Novi Sad'],bio:{action:'SUGGEST'},reply},
+  const first=await respond({status:'READY',services:[],places:['Novi Sad'],bio:{action:'SUGGEST',text:suggestion},reply:question},
     {role,facts:prior,text:'Sada radim samo u Novom Sadu.'})
   assert.equal(first.reply,reply)
   assert.equal(first.facts.bio,original)
+  assert.equal(first.facts.bioSuggestion,suggestion)
   assert.deepEqual(first.facts.areas,['Novi Sad'])
   assert.deepEqual(first.facts.services,prior.services)
   const current={...base,role,facts:first.facts,text:'Može, upišite taj opis.',
@@ -241,9 +243,9 @@ test('a proposed profile correction stays in the conversation until accepted', a
     assert.equal(delta.properties.removeIndices.items.maximum,last)
     assert.equal(delta.properties.removeIndices.maxItems,prior.services.length)
     const [unchanged,edit]=delta.properties.bio.anyOf
-    assert.deepEqual(unchanged.properties.action.enum,['KEEP','SUGGEST'])
+    assert.deepEqual(unchanged.properties.action.enum,['KEEP','ACCEPT'])
     assert.ok(!('text' in unchanged.properties))
-    assert.deepEqual(edit.properties.action.enum,['WRITE','ACCEPT'])
+    assert.deepEqual(edit.properties.action.enum,['WRITE','SUGGEST'])
     assert.deepEqual(edit.required,['action','text'])
     assert.deepEqual(Object.keys(schema.properties),['intent','status','profile','reply','missing'])
   }
@@ -252,15 +254,18 @@ test('a proposed profile correction stays in the conversation until accepted', a
   assert.deepEqual(state.known.places,['Novi Sad'])
   assert.equal(request.contents.at(-2)?.parts[0]?.text,reply)
   assert.equal(JSON.stringify(request.systemInstruction).includes(original),false)
-  const accepted=await respond({status:'READY',services:[],places:[],bio:{action:'ACCEPT',text:suggestion}},current)
+  const accepted=await respond({status:'READY',services:[],places:[],bio:{action:'ACCEPT'}},current)
   assert.equal(accepted.facts.bio,suggestion)
+  assert.equal(accepted.facts.bioSuggestion,undefined)
   assert.deepEqual(accepted.facts.territoryIds,first.facts.territoryIds)
-  const declined=await respond({status:'READY',services:[],places:[]},{...current,text:'Ne menjajte opis.'})
-  assert.deepEqual(declined.facts,first.facts)
+  const declined=await respond({status:'READY',services:[],places:[],bio:{action:'KEEP'}},{...current,text:'Ne menjajte opis.'})
+  assert.equal(declined.facts.bio,original)
+  assert.equal(declined.facts.bioSuggestion,undefined)
+  assert.deepEqual(declined.facts.services,first.facts.services)
   const ownCopy=await respond({status:'READY',services:[],places:[],bio:{action:'WRITE',text:'kontakt@example.org'}},current)
   assert.equal(ownCopy.facts.bio,'kontakt@example.org')
   assert.equal(first.facts.bio,original)
-  for (const bio of [suggestion,{action:'SUGGEST',text:suggestion},{action:'ACCEPT'}])
+  for (const bio of [suggestion,{action:'SUGGEST'},{action:'WRITE'}])
     await assert.rejects(respond({status:'READY',services:[],places:[],bio},current))
   const removed=await respond({bio:{action:'KEEP'},clear:['bio']},{...current,text:'Uklonite opis.'})
   assert.equal(removed.facts.bio,undefined)

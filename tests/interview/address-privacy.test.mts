@@ -444,17 +444,14 @@ test('a contact question without a number is preserved in both roles without inf
     assert.equal(input.text,text)
     assert.equal(input.redacted,undefined)
     assert.ok(!('currentTopic' in input))
-    const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string;anyOf?:{description:string}[]}}}
-    assert.deepEqual(input.messagesBeforeSelection,{
-      user:role==='NEED'?'autor zadatka':'kandidat',
-      when:'odmah po prijavi, bez čekanja na izbor',
-      starts:'isključivo autor zadatka iz prijave',
-      candidate:'tek odgovara autoru',
-    })
-    assert.equal(input.known.messagesBeforeSelection,undefined)
-    assert.match(schema.properties.reply.anyOf?.[0]?.description??schema.properties.reply.description,/messagesBeforeSelection/)
+    // Both assistants must see the same application rule, even in a draft
+    // with no saved data. Neither the user's text nor a fact can override it.
+    assert.equal(input.messagesBeforeSelection,undefined)
+    const rules=request.systemInstruction.parts[0]!.text
+    assert.match(rules,/odmah po prijavi.*PRE izbora/)
+    assert.match(rules,/Kandidat tada samo odgovara.*aktivnom Dogovoru oboje/)
     const alternate=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
-    assert.deepEqual(contextOf(alternate).messagesBeforeSelection,input.messagesBeforeSelection)
+    assert.equal(alternate.systemInstruction.parts[0]!.text,rules)
     assert.equal(contextOf(alternate).text,'Kontakt: korisnik@primer.invalid')
     assert.deepEqual(alternate.generationConfig,request.generationConfig)
   }

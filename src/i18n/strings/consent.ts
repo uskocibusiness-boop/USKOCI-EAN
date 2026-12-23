@@ -82,14 +82,14 @@ export const consent = {
     sl: 'Kdo vidi vaše podatke', mk: 'Кој ги гледа вашите податоци', sq: 'Kush i sheh të dhënat tuaja',
     en: 'Who can see your details',
   },
-  'Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu lokaciju dobijaju samo izabrani izvršioci dok traje dogovor.': {
-    'sr-Cyrl': 'Ваша адреса е-поште служи за приступ. Други корисници могу видети име, слику, објаве и објављене оцене. Тачну локацију добијају само изабрани извршиоци док траје договор.',
-    bs: 'Adresa e-pošte služi za prijavu. Drugi korisnici mogu vidjeti vaše ime, sliku, objave i objavljene ocjene. Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.',
-    hr: 'Adresa e-pošte služi za prijavu. Drugi korisnici mogu vidjeti vaše ime, sliku, objave i objavljene ocjene. Točnu lokaciju vide samo odabrani izvršitelji dok dogovor traje.',
+  'Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu oznaku na mapi vide samo izabrani izvršioci dok traje dogovor.': {
+    'sr-Cyrl': 'Ваша адреса е-поште служи за приступ. Други корисници могу видети име, слику, објаве и објављене оцене. Тачну ознаку на мапи добијају само изабрани извршиоци док траје договор.',
+    bs: 'Adresa e-pošte služi za prijavu. Drugi korisnici mogu vidjeti vaše ime, sliku, objave i objavljene ocjene. Tačnu oznaku na mapi vide samo izabrani izvršioci dok dogovor traje.',
+    hr: 'Adresa e-pošte služi za prijavu. Drugi korisnici mogu vidjeti vaše ime, sliku, objave i objavljene ocjene. Točnu oznaku na karti vide samo odabrani izvršitelji dok dogovor traje.',
     sl: 'E-poštni naslov uporabljate za prijavo. Drugi uporabniki lahko vidijo vaše ime, sliko, objave in objavljene ocene. Natančno lokacijo vidijo le izbrani izvajalci, dokler velja dogovor.',
     mk: 'Адресата на е-пошта служи за најава. Другите корисници може да ги видат вашето име, сликата, објавите и објавените оценки. Точната локација ја гледаат само избраните извршители додека трае договорот.',
     sq: 'Adresa e emailit shërben për të hyrë në llogari. Përdoruesit e tjerë mund të shohin emrin, fotografinë, njoftimet dhe vlerësimet e publikuara. Vendndodhjen e saktë e shohin vetëm personat e zgjedhur për punën dhe vetëm për sa kohë vlen marrëveshja.',
-    en: 'You use your email address to sign in. Other users can see your name, photo, posts and published ratings. Only the people chosen for a task can see its exact location, and only while the agreement is active.',
+    en: 'You use your email address to sign in. Other users can see your name, photo, posts and published ratings. Only the people chosen for a task can see its exact map pin, and only while the agreement is active.',
   },
   'Probni nalozi i sadržaj čuvaju se na lokalnom serveru do uklanjanja. Administrator probnog okruženja ima pristup podacima. Za prikaz mape uređaj preuzima delove karte sa interneta.': {
     'sr-Cyrl': 'Пробни налози и садржај чувају се на локалном серверу до уклањања. Администратор пробног окружења има приступ подацима. За приказ мапе уређај преузима делове карте са интернета.',

@@ -115,7 +115,7 @@ export function Document({ kind, market, onClose, history, loadingMarket, retryM
         <T>{t('Poštujte prihvaćene uslove i privatnost drugih. Zabranjeni su prevare, nezakonite usluge, pretnje i uznemiravanje. Problem možete prijaviti podršci.')}</T>
       </> : <>
         <T tone="action">{t('Ko vidi vaše podatke')}</T>
-        <T>{t('Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu lokaciju dobijaju samo izabrani izvršioci dok traje dogovor.')}</T>
+        <T>{t('Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu oznaku na mapi vide samo izabrani izvršioci dok traje dogovor.')}</T>
         <T>{t('Probni nalozi i sadržaj čuvaju se na lokalnom serveru do uklanjanja. Administrator probnog okruženja ima pristup podacima. Za prikaz mape uređaj preuzima delove karte sa interneta.')}</T>
       </>}
     </> : !ref && availableLanguages(market).length ? <>

@@ -89,12 +89,12 @@ test('a new mode without a declaration can be clarified while keeping an accepte
   const broad={ref:ref('Časovi plesa'),path:[],modes:['ON_SITE'],capacity:'BUSINESS'}
   const specific={...broad,path:[{kind:'SERVICE',label:'Časovi latino plesa'}]}
   const bio='Držim časove latino plesa i za potpune početnike.'
-  const before=await respond({services:[broad,specific],places:['Beograd'],bio:{action:'SUGGEST'},reply:bio},worker)
+  const before=await respond({services:[broad,specific],places:['Beograd'],bio:{action:'SUGGEST',text:bio},reply:bio},worker)
   const input={...base,...worker,facts:before.facts,history:[
     {role:'user' as const,text:'Samo latino ples, uživo kao trgovac. Predloži opis.'},
     {role:'assistant' as const,text:bio},
   ],text:'Može opis. Dodaj i rad na daljinu.'}
-  const accepted={action:'ACCEPT',text:bio}
+  const accepted={action:'ACCEPT'}
   const profile={services:[{...specific,replaceIndex:null,modes:['REMOTE'],capacity:null}],bio:accepted,removeIndices:[0]}
   const reply='U kom svojstvu držite časove na daljinu?'
   const question={intent:'OFFER',status:'ASK',missing:['capacity'],profile,reply}

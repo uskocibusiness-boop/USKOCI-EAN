@@ -252,7 +252,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         <Touch disabled={disabled} accessibilityLabel={t('Pomerite pin')} style={[StyleSheet.absoluteFill,{bottom:44}]} onPress={() => edit(0)}><View /></Touch>
       </View>}
       <T tone="detail" muted>{work ? t('Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.') :
-        t('Tačnu lokaciju vide samo izabrani izvršioci dok dogovor traje.')}</T>
+        t('Tačnu oznaku na mapi vide samo izabrani izvršioci dok dogovor traje.')}</T>
     </>}
     {ai.dialog}
     {index!=null && <PointEditor assist={assist} draft={d} index={index} previous={matched ? d.points[index] : points[index]}

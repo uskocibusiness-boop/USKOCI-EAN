@@ -6,7 +6,7 @@ import { validLabel } from '../../supabase/functions/_shared/interview/text.ts'
 import { base } from './dialogue.mts'
 import { seedCatalog } from './seed.mts'
 
-test('a device can be a service subject but contact information stays private',()=>{
+test('catalogue labels admit a device or protocol name but only in plain text',()=>{
   const index=indexCatalog(seedCatalog)
   const parent=index.rows.find(node=>node.label==='Servis mobilnih telefona')!
   for(const label of ['Prebacivanje podataka na telefon','Podešavanje aplikacije za telefon',
@@ -16,9 +16,14 @@ test('a device can be a service subject but contact information stays private',(
     validateServicePlans(index,[plan])
     assert.equal(plan.label,label)
   }
-  for(const label of ['Telefon 00 00 00 00','Телефон нула шест нула два три четири пет шест',
-    'Dajte mi telefon','Broj telefona','Moj broj telefona','Telefon 00000000',
-    'Kontakt putem telefona','Telefon demo@example.invalid','Servis putem WhatsApp']) {
+  for(const label of ['Obuka za HTTP protokol','Implementacija HTTPS protokola','Kurs izrade www stranica',
+    'Servis putem WhatsApp','Dostava iz drogerije','Обука за рад на телефону','Snimanje 360 stepeni',
+    'Kontrola po ISO 9001','3D štampa','Kontakt sa klijentima','Administracija poslovne pošte','A'.repeat(84)]) {
+    assert.equal(validLabel(label),true,label)
+  }
+  for(const label of ['Telefon 00 00 00 00','Telefon 00000000','Telefon demo@example.invalid','//demo',
+    'https://primer.invalid','Dve  reči','Zero\u200b\u200dwidth','Primer\tteksta','Primer\nteksta',
+    '12345','ŠĐ','A'.repeat(85),'Pranje 12-34/56',' Slovo','Naziv ','-Naziv','Naziv-']) {
     assert.equal(validLabel(label),false)
   }
 })

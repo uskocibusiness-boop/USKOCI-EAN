@@ -298,6 +298,38 @@ test('a locked vault on first entry blocks submission until explicit reload and 
   assert.ok(app.sent[0]?.draftId)
   assert.equal(app.sent.length,1)
 })
+test('a failed photo turn keeps all selections and only an unusable object calls for replacement',async()=>{
+  for (const text of ['', 'Uz fotografije']) for (const code of ['INVALID_MEDIA','INTERRUPTED','MODEL_TIMEOUT']) {
+    const app=fixture(),page=await app.open()
+    const ids=['p1','p2','p3','p4','p5','p6']
+    page.write(text)
+    assert.ok(page.addChatPhotos(ids))
+    let calls=0
+    app.io.send=async packet=>{
+      calls++
+      return {id:packet.draftId,state:'FAILED',draft:app.record(packet,'FAILED'),code}
+    }
+    await page.send(text)
+    const state=page.snapshot()
+    assert.equal(calls,1)
+    assert.deepEqual(app.statuses,[])
+    assert.deepEqual(state.issue,fail(code==='INTERRUPTED'?'INTERVIEW_INTERRUPTED':code))
+    assert.equal(state.text,text)
+    assert.deepEqual(state.chatMediaIds,ids)
+    if(code==='INVALID_MEDIA') {
+      assert.ok(page.removeChatPhoto('p2'))
+      assert.ok(page.addChatPhotos(['replacement']))
+    }
+    app.io.send=async packet=>app.success(packet)
+    await page.send(text)
+    assert.equal(app.sent.length,1)
+    assert.deepEqual(app.sent[0]?.chatMediaIds,code==='INVALID_MEDIA' ?
+      ['p1','p3','p4','p5','p6','replacement'] : ids)
+    assert.equal(page.snapshot().draft?.turns.at(-1)?.state,'DONE')
+    page.close()
+  }
+})
+
 test('a photo-only message survives immediate back, explicit removal and a second screen without restoring old IDs',async()=>{
   const app=fixture()
   const page=await app.open()
@@ -1134,6 +1166,7 @@ test('an unrelated server edit retains the caption but cannot rebind a private p
     const reopened=await app.open('NEED',draft.id)
     assert.equal(reopened.snapshot().text,'Nezavršena izmena')
     assert.equal(reopened.snapshot().chatMediaIds,undefined)
+    assert.deepEqual(reopened.snapshot().heldPhotos?.ids,['private'])
     assert.equal(reopened.snapshot().focus,undefined)
     assert.equal(app.sent.length,0)
     reopened.close()
@@ -1452,6 +1485,117 @@ test('a lagging history cannot unlock a FAILED turn at revision zero',async()=>{
   await page.retry()
   assert.deepEqual(page.snapshot().chatMediaIds,['slika'])
   page.close()
+})
+async function heldEditor(text='',ids=['first','second']) {
+  const app=fixture()
+  const initial={...previous,role:'NEED' as const}
+  const draft=app.record(initial)
+  const page=await app.open('NEED',draft.id)
+  if (text) page.write(text)
+  page.correct({field:'title'})
+  assert.ok(page.addChatPhotos(ids))
+  await page.flush()
+  const other={...initial,version:draft.version,requestId:'other'}
+  return {app,draft,page,other}
+}
+test('a newer revision holds unsent private photos through a restart until a local choice and a separate send',async()=>{
+  for(const text of ['','Opis']) for(const keep of [true,false]) {
+    const {app,page,other,draft}=await heldEditor(text)
+    const changed=app.record(other)
+    await page.refocus()
+    const first=page.snapshot()
+    assert.deepEqual(first.heldPhotos?.ids,['first','second'])
+    assert.equal(first.text,text)
+    assert.equal(first.focus,undefined)
+    assert.equal(first.chatMediaIds,undefined)
+    assert.equal(page.send('Novi tekst'),undefined)
+    assert.equal(page.addChatPhotos(['unrelated']),false)
+    assert.equal(page.write('Ne prepisati'),false)
+    assert.equal(page.mutate('tasks.publish'),undefined)
+    page.close()
+    const next=await app.open('NEED',draft.id)
+    const review=next.snapshot()
+    assert.deepEqual(review.heldPhotos?.ids,['first','second'])
+    const reads=app.reads.length
+    await next.resolvePhotos(review,keep)
+    await next.resolvePhotos(review,!keep)
+    assert.equal(next.snapshot().heldPhotos,undefined)
+    assert.equal(app.reads.length,reads)
+    next.close()
+    const ready=await app.open('NEED',draft.id)
+    const ids=keep?['first','second']:undefined
+    assert.equal(ready.snapshot().text,text)
+    assert.deepEqual(ready.snapshot().chatMediaIds,ids)
+    assert.equal(ready.snapshot().heldPhotos,undefined)
+    assert.equal(app.sent.length+app.commits.length,0)
+    app.io.send=async packet=>app.success(packet)
+    await ready.send(text)
+    assert.equal(app.sent.length,keep || text ? 1 : 0)
+    assert.deepEqual(app.sent[0]?.chatMediaIds,ids)
+    if(app.sent.length) {
+      assert.equal(app.sent[0].version,changed.version)
+      assert.equal(app.sent[0].draftId,draft.id)
+      assert.equal(app.sent[0].focus,undefined)
+    }
+    ready.close()
+  }
+})
+test('a stale tap cannot recover photos after removal, a revision change, a write failure or sign-out',async()=>{
+  const {app,page,other,draft}=await heldEditor('Izmena')
+  app.record(other)
+  await page.refocus()
+  const earlier=page.snapshot()
+  app.record({...other,version:other.version+1,requestId:'latest'})
+  await page.refocus()
+  await page.resolvePhotos(earlier,true)
+  assert.equal(page.snapshot().chatMediaIds,undefined)
+  const current=page.snapshot()
+  app.lockWrites(true)
+  await page.resolvePhotos(current,true)
+  assert.deepEqual(page.snapshot().issue,fail('INTERVIEW_STORAGE'))
+  assert.equal(page.snapshot().chatMediaIds,undefined)
+  assert.deepEqual(page.snapshot().heldPhotos?.ids,['first','second'])
+  app.lockWrites(false)
+  const second=await app.open('NEED',draft.id)
+  await second.resolvePhotos(second.snapshot(),false)
+  second.write('Noviji unos')
+  await second.flush()
+  await page.resolvePhotos(current,true)
+  assert.equal(page.snapshot().chatMediaIds,undefined)
+  assert.equal(page.snapshot().text,'Noviji unos')
+  assert.equal(page.snapshot().heldPhotos,undefined)
+  second.close()
+  page.close()
+  const signed=await heldEditor()
+  signed.app.record(signed.other)
+  await signed.page.refocus()
+  const old=signed.page.snapshot()
+  await signed.app.entries.forgetAccount('user')
+  await signed.page.resolvePhotos(old,true)
+  assert.equal(signed.page.snapshot().chatMediaIds,undefined)
+  assert.equal(signed.app.sent.length+app.sent.length,0)
+  signed.page.close()
+})
+test('a watched receipt only offers still-unsent photos from this exact local draft',async()=>{
+  const {app,page,draft,other}=await heldEditor('',['private','sent','public'])
+  page.close()
+  const live=app.record(other,'SENT')
+  const watching=await app.open('NEED',draft.id)
+  live.turns.pop()
+  const done=app.record({...other,chatMediaIds:['sent']})
+  done.mediaIds=['public']
+  await watching.checkAgain()
+  assert.equal(watching.snapshot().pending,undefined)
+  assert.deepEqual(watching.snapshot().heldPhotos?.ids,['private'])
+  assert.equal(watching.snapshot().chatMediaIds,undefined)
+  const otherDraft=app.record({...other,draftId:'different',requestId:'different',version:0})
+  const otherPage=await app.open('NEED',otherDraft.id)
+  await otherPage.resolvePhotos(watching.snapshot(),true)
+  assert.equal(otherPage.snapshot().chatMediaIds,undefined)
+  assert.equal(otherPage.snapshot().heldPhotos,undefined)
+  assert.equal(app.sent.length,0)
+  watching.close()
+  otherPage.close()
 })
 test('another device completing a turn never erases the local editor or retargets its field',async()=>{
   const app=fixture()

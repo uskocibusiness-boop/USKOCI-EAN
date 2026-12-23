@@ -25,7 +25,7 @@ const permissions=code('privacy/ai.tsx')
 
 // Real React, gallery, picker button and shared choice hooks. Native APIs,
 // storage and remote calls are replaced by controlled synthetic events.
-async function fixture(granted=true) {
+async function fixture(granted=true,held?:string[]) {
   const doc={nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -48,7 +48,7 @@ async function fixture(granted=true) {
   })
   let settings!:ReturnType<typeof import('../../src/privacy/ai.tsx').useAiChoice>
   const choice={
-    requests:0,picks:0,next:['picked'],chat:[] as string[],
+    requests:0,picks:0,next:['picked'],chat:[] as string[],decisions:[] as boolean[],
     answer:async(allow:boolean)=>{
       const press=buttons.get(allow?'ai-allow':'ai-cancel')
       assert.ok(press)
@@ -74,7 +74,7 @@ async function fixture(granted=true) {
   }
   function LinkButton(p:{onPress:()=>void;testID?:string}) {
     const current=React.useContext(page)
-    const id=p.testID?.startsWith('ai-') ? p.testID : current
+    const id=p.testID && /^(ai-|chat-photos-)/.test(p.testID) ? p.testID : current
     React.useLayoutEffect(()=>{buttons.set(id,p.onPress);return ()=>{buttons.delete(id)}})
     return null
   }
@@ -134,7 +134,7 @@ async function fixture(granted=true) {
   const ai=load(permissions) as typeof import('../../src/privacy/ai.tsx')
   mods['@/privacy/ai']=ai
   mods['@/media']={MediaPhoto:empty,PhotoButton:(load(controls) as typeof import('../../src/media/controls.tsx')).PhotoButton}
-  const {useDraftPhotos,ReviewPhotos,AddPhotos}=load(gallery) as typeof import('../../src/interview/photos.tsx')
+  const {useDraftPhotos,ReviewPhotos,AddPhotos,ChatPhotosComposer}=load(gallery) as typeof import('../../src/interview/photos.tsx')
   let photos!:DraftPhotos,visible=true,busy=false,revision=1,draftId='A',saved:Body={mediaIds:[],publicMediaIds:[]}
   const mutate=(op:string,body:Body)=>{
     assert.equal(op,'drafts.photos')
@@ -149,8 +149,10 @@ async function fixture(granted=true) {
     const draft={id:draftId,version:revision,stage:'READY',role:'NEED',turns:[{chatMediaIds:['private']}],...saved,
       photoStates:saved.mediaIds.map(id=>server.get(id)??row(id,'UNREVIEWED'))}
     const addChatPhotos=(ids:string[])=>{choice.chat.push(...ids);return true}
-    photos=useDraftPhotos({draft,busy,mutate,addChatPhotos,chatMediaIds:['editor']} as unknown as Parameters<typeof useDraftPhotos>[0],visible)
-    return visible?h(ReviewPhotos,{photos}):h(AddPhotos,{photos,chat:true})
+    photos=useDraftPhotos({draft,busy,mutate,addChatPhotos,chatMediaIds:held?undefined:['editor'],
+      heldPhotos:held?{ids:held}:undefined,resolvePhotos:(keep:boolean)=>choice.decisions.push(keep)
+    } as unknown as Parameters<typeof useDraftPhotos>[0],visible)
+    return visible?h(ReviewPhotos,{photos}):held?h(ChatPhotosComposer,{photos}):h(AddPhotos,{photos,chat:true})
   }
   function render(){root.render(h(Host))}
   await act(async()=>render())
@@ -174,6 +176,23 @@ async function fixture(granted=true) {
   }
 }
 
+test('held private photos use the existing composer without picking, reviewing, sending or publishing',async t=>{
+  const app=await fixture(false,['unsent'])
+  t.after(app.close)
+  await app.show(false)
+  assert.deepEqual(app.photos.held,['unsent'])
+  assert.deepEqual(app.photos.pendingChatIds,[])
+  const keep=app.buttons.get('chat-photos-keep')
+  const drop=app.buttons.get('chat-photos-drop')
+  assert.ok(keep && drop)
+  assert.deepEqual(app.choice.decisions,[])
+  await act(async()=>keep())
+  await act(async()=>drop())
+  await app.show(true)
+  await act(async()=>keep())
+  assert.deepEqual(app.choice.decisions,[true,false])
+  assert.equal(app.choice.picks+app.choice.requests+app.calls.length+app.writes.length,0)
+})
 test('public photos ask before the picker, cancellation stops there and approval covers later additions',async t=>{
   const app=await fixture(false)
   t.after(app.close)

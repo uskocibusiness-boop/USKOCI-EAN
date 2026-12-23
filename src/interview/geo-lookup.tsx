@@ -184,7 +184,7 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:12}}>
       {assign && <T tone="detail" muted>{t('Pin će ostati na izabranom mestu.')}</T>}
       {available && <View style={{gap:8,paddingVertical:8}}>
-        <T tone="small" muted>{t('Servisu LocationIQ šaljemo samo ovaj tekst.')}</T>
+        <T tone="small" muted>{t('LocationIQ dobija upit, zemlju i jezik pretrage.')}</T>
         <Button testID="search-address" variant="soft" label={t('Pretražite adrese')}
           loading={busy} disabled={busy} onPress={()=>void begin()} />
         <Notice text={error}/>

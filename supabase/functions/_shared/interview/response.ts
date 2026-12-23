@@ -19,14 +19,16 @@ function instant(value: unknown, zone: string, end: boolean, dayAllowed: boolean
   check(typeof value === 'string','schedule')
   if (dayAllowed && /^\d{4}-\d{2}-\d{2}$/.test(value)) {
     const day = localDayRange(value, zone)
-    check(day,'schedule')
+    if (!day) throw new InvalidModelResponse('schedule','DATE_VALUE')
     return end ? day.endsAt : day.startsAt
   }
   // A local full minute can be spelled with zero seconds. Never round
   // seconds or reinterpret a UTC/offset value as local time.
-  check(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::00(?:\.0{1,6})?)?$/.test(value),'schedule')
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::00(?:\.0{1,6})?)?$/.test(value))
+    throw new InvalidModelResponse('schedule',/^\d{4}-\d{2}-\d{2}$/.test(value)?'CLOCK_REQUIRED':'DATE_FORMAT')
   const point = resolveLocalTime(value.slice(0,10), value.slice(11,16), zone)
-  check(point.kind === 'unique','schedule')
+  if (point.kind!=='unique') throw new InvalidModelResponse('schedule',
+    point.kind==='ambiguous'?'CLOCK_AMBIGUOUS':point.kind==='gap'?'CLOCK_MISSING':'DATE_VALUE')
   return point.instant
 }
 
@@ -214,7 +216,7 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     if (field === 'places') { labels = []; radius = undefined }
     else if (field === 'radiusKm') radius = undefined
     else if (field === 'exclusions') continue
-    else if (field === 'bio') delete facts.bio
+    else if (field === 'bio') { delete facts.bio; delete facts.bioSuggestion }
     else check(false)
   }
   // The model alone distinguishes offering wording from accepting it.
@@ -222,13 +224,14 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
   if ('bio' in patch) {
     const edit = patch.bio
     check(isPlain(edit),'bio')
-    if (edit.action === 'WRITE' || edit.action === 'ACCEPT') {
-      fields(edit,['action','text'],'bio')
-      check(!clear.includes('bio'),'bio')
-      facts.bio = publicField(edit.text,1500,'bio')
-    } else {
-      check(edit.action === 'KEEP' || edit.action === 'SUGGEST','bio')
-      fields(edit,['action'],'bio')
+    fields(edit,edit.action==='KEEP'?['action']:['action','text'],'bio')
+    check(edit.action==='KEEP' || !clear.includes('bio'),'bio')
+    if (edit.action==='SUGGEST') facts.bioSuggestion=publicField(edit.text,1500,'bio')
+    else {
+      if (edit.action==='WRITE') facts.bio=publicField(edit.text,1500,'bio')
+      else if (edit.action==='ACCEPT') facts.bio=publicField(facts.bioSuggestion,1500,'bio')
+      else check(edit.action==='KEEP','bio')
+      delete facts.bioSuggestion
     }
   }
   mergeWorkerExclusions(index,facts,patch.excludedRefs,clear.includes('exclusions'))
@@ -645,10 +648,15 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       delete facts.areas
     }
     check(!changingOne || (!shared && !patch.radiusKm && !facts.radiusKm),'places')
-    check(shared || !changingAll || !initial.services.some(s=>s.territoryIds),'places')
-    const areaAccepted=workerFields(index,input,facts,patch,clear)
-    const summary=changingOne && changingAll && facts.services
-      .filter(s=>s.modes.includes('ON_SITE')).every(s=>s.territoryIds) ? facts.territoryIds : undefined
+    // Once each local row has a scope, a simultaneous summary can only
+    // repeat their union. Never let it assign a city, even during ASK.
+    let summary:string[]|undefined
+    if (changingOne && changingAll && facts.services.every(s=>!s.modes.includes('ON_SITE') || s.territoryIds)) {
+      check(isMarketCode(input.market) && Array.isArray(patch.places),'places')
+      summary=bindCoverage(input.market,patch.places.map(cleanPlace)).territoryIds
+    }
+    check(shared || !changingAll || summary || !initial.services.some(s=>s.territoryIds),'places')
+    const areaAccepted=workerFields(index,input,facts,summary ? {...patch,places:[]} : patch,clear)
     syncOfferCoverage(input,facts,shared && areaAccepted)
     if (summary) check(facts.territoryIds?.length===summary.length &&
       summary.every(id=>facts.territoryIds!.includes(id)),'places')
@@ -657,5 +665,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (missing.length) throw Error('CONFLICTING_STATUS')
     ready(index,input,facts)
   }
-  return {source:'GEMINI',reply,usage,status,missing,facts}
+  // Existing phones render a single reply. Both segments are Gemini's.
+  const proposal=!need && isPlain(patch.bio) && patch.bio.action==='SUGGEST' && facts.bioSuggestion
+  const message=proposal && !reply.includes(proposal) ? proposal+'\n\n'+reply : reply
+  if (proposal) check(message.length<=4000,'bio')
+  return {source:'GEMINI',reply:message,usage,status,missing,facts}
 }

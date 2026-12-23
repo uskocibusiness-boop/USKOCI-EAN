@@ -44,7 +44,8 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
     ? publicationBatch(ids,recent,d.id) : []
   const busy = checking || (reviewing && !!batch.length)
   const unresolved = ids.filter(id=>!attached.includes(id))
-  const inChat=(id:string)=>pendingChatIds.includes(id) || d?.turns.some(turn=>turn.chatMediaIds?.includes(id))
+  const inChat=(id:string)=>pendingChatIds.includes(id) || session.heldPhotos?.ids.includes(id) ||
+    d?.turns.some(turn=>turn.chatMediaIds?.includes(id))
   function save(next:string[],chosen:string[],known:Checks) {
     if (active.current!==visit || !reviewing || session.busy || d?.role!=='NEED' || d.stage!=='READY') return
     const body=photoPayload(next,chosen,known)
@@ -109,6 +110,11 @@ export function useDraftPhotos(session: SessionState, reviewing:boolean) {
       else if (plan.action==='review') requestReview(()=>void inspect([id],true))
     },
     pendingChatIds, chatError, reportChatError,
+    held:session.heldPhotos?.ids,
+    resolve(keep:boolean) {
+      if (active.current!==visit || reviewing || busy || session.busy || !session.heldPhotos) return
+      void session.resolvePhotos(keep)
+    },
     remainingBytes: messagePhotoBudget(pendingChatIds,sizes),
     addPending(batch:string[], bytes:Record<string,number>) {
       if (active.current!==visit || reviewing || !session.addChatPhotos(batch)) return
@@ -151,24 +157,33 @@ export function AddPhotos({ photos, disabled, compact, chat }: Props & { compact
 
 export function ChatPhotosComposer({ photos, disabled }: Props) {
   const t = useT()
-  if (!photos.pendingChatIds.length) return photos.chatError ? <Notice text={photos.chatError}/> : null
+  const ids=photos.held ?? photos.pendingChatIds
+  if (!ids.length) return photos.chatError ? <Notice text={photos.chatError}/> : null
   return <View style={s.note}>
     <Notice text={photos.chatError}/>
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
       style={s.pending} contentContainerStyle={s.strip}>
-      {photos.pendingChatIds.map((id,index) => {
+      {ids.map((id,index) => {
         const label = t('Fotografija {n}',{n:index+1})
         return <View key={id} style={s.pendingThumb}>
           <MediaPhoto mediaId={id} label={label} style={s.pendingThumb} />
-          <Touch quiet accessibilityLabel={t('Uklonite fotografiju')+', '+label}
+          {!photos.held && <Touch quiet accessibilityLabel={t('Uklonite fotografiju')+', '+label}
             disabled={disabled || photos.busy} style={s.remove} testID={'chat-remove-pending-'+index}
             onPress={() => photos.removePending(id)}>
             <View style={s.cross}><XIcon size={15} weight="bold" color={color.ink}/></View>
-          </Touch>
+          </Touch>}
         </View>
       })}
     </ScrollView>
-    <T muted tone="small">{t('Fotografije šaljete Geminiju. Ne ulaze u objavu.')}</T>
+    {photos.held ? <>
+      <T tone="detail" accessibilityLiveRegion="polite">{t('Nacrt je izmenjen. Zadržati fotografije u poruci?')}</T>
+      <View style={s.options}>
+        <LinkButton testID="chat-photos-keep" disabled={disabled || photos.busy}
+          label={t('Zadržite')} onPress={()=>photos.resolve(true)}/>
+        <LinkButton testID="chat-photos-drop" disabled={disabled || photos.busy}
+          label={t('Uklonite')} onPress={()=>photos.resolve(false)}/>
+      </View>
+    </> : <T muted tone="small">{t('Fotografije šaljete Geminiju. Ne ulaze u objavu.')}</T>}
   </View>
 }
 
@@ -272,6 +287,7 @@ const s = StyleSheet.create({
   start:{alignSelf:'flex-start'},
   gallery:{gap:8,marginVertical:6,alignSelf:'stretch'},
   note:{gap:5,flexShrink:1},
+  options:{flexDirection:'row',flexWrap:'wrap',columnGap:18},
   strip:{gap:10,alignItems:'center',paddingVertical:3},
   large:{width:'100%',aspectRatio:1,borderRadius:17,backgroundColor:color.wash},
   pager:{flexGrow:0,overflow:'hidden'},

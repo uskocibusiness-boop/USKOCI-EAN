@@ -5,7 +5,7 @@ import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
 import { GeoFault } from '../_shared/places/geo-provider.ts'
 import { generationWindow, hostedProject, ModelTimeout, modelTransport } from '../_shared/interview/transport.ts'
-import { loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
+import { InvalidTurnPhoto, loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
 import { streamTurn, type QuestionPreview } from '../_shared/interview/reply-stream.ts'
 import { refreshServices } from '../_shared/interview/refresh-services.ts'
@@ -107,7 +107,7 @@ Deno.serve(async req => {
         const hosted = hostedProject(base)
         const files = started.chatFiles ?? []
         if (!Array.isArray(files) || files.length !== chatMediaIds.length ||
-            files.some((file,i) => file.mediaId !== chatMediaIds[i]!.toLowerCase())) throw new Error('INVALID_MEDIA')
+            files.some((file,i) => file.mediaId !== chatMediaIds[i]!.toLowerCase())) throw new Error('INTERRUPTED')
         // Only load the files attested by this receipt. A missing byte or an
         // expired authorization fails the whole turn before any model charge.
         const images = files.length ? await loadTurnPhotos(files,{
@@ -181,6 +181,7 @@ Deno.serve(async req => {
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.
         const code = error instanceof ModelTimeout ? 'MODEL_TIMEOUT' :
+          chatMediaIds.length && error instanceof InvalidTurnPhoto ? 'INVALID_MEDIA' :
           error instanceof Error && ['INVALID_REPLY','CONFLICTING_STATUS','CONTENT_REVIEW',
           'INCOMPLETE_FIELDS','MESSAGE_SIZE','MODEL_BUDGET','MODEL_UNAVAILABLE','INVALID_COVERAGE','INVALID_MODEL_RESPONSE',
           'MISSING_USAGE','INVALID_USAGE','CATALOG_UNAVAILABLE','INCOMPLETE_RESPONSE'].includes(error.message)

@@ -1,5 +1,5 @@
--- A phone can be the object of work. It cannot be a contact channel
--- in the shared service catalogue. Exercise the actual insertion as well.
+-- A phone can be the object of work. Actual numbers and addresses do
+-- not fit a plain catalogue label. Exercise the actual insertion as well.
 do $$
 declare
   parent uuid:=(select id from private.services where label='Servis mobilnih telefona');
@@ -19,11 +19,10 @@ begin
   end loop;
   select version into revision from private.catalog_state where singleton;
   foreach service_name in array array[
-    'Telefon 00 00 00 00','Телефон нула шест нула два три четири пет шест',
-    'Dajte mi telefon','Broj telefona','Moj broj telefona','Telefon 00000000',
-    'Kontakt putem telefona','Telefon demo@example.invalid','Servis putem WhatsApp'
+    'Telefon 00 00 00 00','Telefon 00000000','Telefon demo@example.invalid',
+    'https://primer.invalid','Telefon 00-00/00'
   ] loop
-    perform pg_temp.expect(not private.valid_service_label(service_name),'block direct or disguised contact');
+    perform pg_temp.expect(not private.valid_service_label(service_name),'block numbers, email addresses and URLs');
     begin
       perform private.resolve_service(jsonb_build_object('parentId',parent,'label',service_name,'modes',jsonb_build_array('ON_SITE'),
         'path',jsonb_build_array(jsonb_build_object('kind','SERVICE','label',service_name))));

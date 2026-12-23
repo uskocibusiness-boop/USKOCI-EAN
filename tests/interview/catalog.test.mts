@@ -106,7 +106,7 @@ test('only the path specified by the provider can resolve by exact alias or intr
   assert.equal(resolvePath(index, id(3), [{ kind: 'SERVICE', label: 'wall painting' }], ['ON_SITE']), undefined)
   assert.equal(resolvePath(index, id(1), [{kind:'SERVICE',label:'Istraživanje podzemnih voda'}], ['ON_SITE'])?.parentId,id(1))
   assert.equal(resolvePath(index, id(5), [{ kind: 'GROUP', label: 'Nova grupa' }], ['ON_SITE']), undefined)
-  for (const label of ['Treba mi pomoć', 'Popravka oružja', 'Ponuda 500 RSD', 'https://example.org', 'Moj broj 0000000', 'Lična terapija']) {
+  for (const label of ['--', '3 / 4', '  Obrada', 'https://example.org', 'Moj broj 0000000', 'Lična\u200bterapija']) {
     assert.equal(validLabel(label), false, label)
   }
 })

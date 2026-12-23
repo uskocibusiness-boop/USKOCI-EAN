@@ -138,8 +138,8 @@ test('a new offer in a split profile does not inherit the union, and a contradic
 
 test('a profile draft can suggest an optional professional summary without claiming it was saved',async()=>{
   const suggestion='Pomažem pri različitim fizičkim poslovima i držim časove engleskog jezika.'
-  const a=await turn(scope,{services:[site(broad,['Novi Sad']),mixed],bio:{action:'SUGGEST'},
-    reply:suggestion+' Da li Vam odgovara ovaj opis ili želite da ga sami napišete?'})
+  const a=await turn(scope,{services:[site(broad,['Novi Sad']),mixed],bio:{action:'SUGGEST',text:suggestion},
+    reply:'Da li Vam odgovara ovaj opis ili želite da ga sami napišete?'})
   assert.equal(a.status,'READY')
   assert.equal(a.facts.bio,undefined)
   const b=await turn('Ostavi profil bez opisa.',{},a.facts)

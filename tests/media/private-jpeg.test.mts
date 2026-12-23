@@ -7,7 +7,8 @@ import { photoLimit } from '../../supabase/functions/media/format.ts'
 const base = 'https://test-project.supabase.co'
 const service = 'synthetic-service'
 const signal = new AbortController().signal
-const rejected = { message: 'INVALID_MEDIA' }
+const rejected = { message: 'INTERRUPTED' }
+const replacePhoto = { message: 'INVALID_MEDIA' }
 const prefix = base + '/storage/v1/object/uskoci-media/'
 
 // Different synthetic baseline images, including a scan spanning base64 chunks.
@@ -89,20 +90,37 @@ test('six verified images retain SQL order, without IDs, hashes, paths or header
   assert.deepEqual(calls,urls)
 })
 
-test('a storage or integrity failure rejects the whole turn, even if the JPEG hash matches invalid content',async () => {
-  const tagged = new Uint8Array([255,216,255,225,0,4,1,2,...image.subarray(2)])
-  const invalid = new Uint8Array(image.length)
+test('a failed or inconclusive read rejects the whole turn without blaming a valid selection',async () => {
   const redirected = reply(image)
   Object.defineProperty(redirected,'redirected',{ value: true })
   for (const [metadata,response] of [
     [first,new Response(null,{ status: 403 })],[first,redirected],[first,new Response(image)],
     [first,reply(jpeg(2))],[first,reply(image.slice(1))],[first,reply(new Uint8Array([...image,0]))],
     [first,new Response(image,{ headers: { 'Content-Type': 'image/jpeg','Content-Length': '15' } })],
-    [file(invalid),reply(invalid)],[file(tagged),reply(tagged)],
+    [first,Response.json({code:'NoSuchBucket'},{status:404})],
+    [first,Response.json({code:'NoSuchKey'},{status:503})],
+    [first,new Response(null,{status:404})],
+    [first,Response.json({code:'NoSuchKey',detail:'x'.repeat(2048)},{status:404})],
+    [first,new Response('{',{status:404,headers:{'Content-Type':'application/json'}})],
   ] as const) {
     let calls = 0
     const send: typeof fetch = async () => { calls++; return response }
     await assert.rejects(loadTurnPhotos([metadata],{ base,service,send },signal),rejected)
+    assert.equal(calls,1)
+  }
+})
+
+test('only an explicit missing key or verified invalid JPEG asks for a new selection',async () => {
+  const tagged = new Uint8Array([255,216,255,225,0,4,1,2,...image.subarray(2)])
+  const invalid = new Uint8Array(image.length)
+  for (const [metadata,response] of [
+    [first,Response.json({code:'NoSuchKey'},{status:400})],
+    [first,Response.json({code:'NoSuchKey'},{status:404})],
+    [file(invalid),reply(invalid)],[file(tagged),reply(tagged)],
+  ] as const) {
+    let calls = 0
+    const send: typeof fetch = async () => { calls++; return response }
+    await assert.rejects(loadTurnPhotos([metadata],{ base,service,send },signal),replacePhoto)
     assert.equal(calls,1)
   }
 })
