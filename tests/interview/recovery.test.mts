@@ -144,8 +144,11 @@ test('different edits or unverified attachments do not turn repeated captions in
     const turns=[{...one,chatMediaIds:a && [...a]},{...two,chatMediaIds:b && [...b]}]
     assert.deepEqual(visibleTurns({...draft,turns}),turns)
   }
-  const confirmed={...two,chatMediaIds:['a']}
-  assert.deepEqual(visibleTurns({...draft,turns:[{...one,chatMediaIds:['a']},confirmed]}),[confirmed])
+  // Even identical IDs cannot prove that location sharing stayed the same.
+  const sameFiles=[{...one,chatMediaIds:['a']},{...two,chatMediaIds:['a']}]
+  assert.deepEqual(visibleTurns({...draft,turns:sameFiles}),sameFiles)
+  const confirmed={...sameFiles[1]!,repeatOf:one.requestId}
+  assert.deepEqual(visibleTurns({...draft,turns:[sameFiles[0]!,confirmed]}),[confirmed])
   const focus={field:'capacity' as const,serviceIndex:0}
   const start={...one,focus,version:3}
   const end={...two,focus,version:3}
@@ -177,4 +180,25 @@ test('only the server can link failed task photos to a later attempt, leaving al
   const again={...first,requestId:'between',repeatOf:first.requestId}
   const last={...latest,repeatOf:again.requestId}
   assert.deepEqual(visibleTurns({...value,turns:[first,again,last]}),[last])
+})
+
+test('a photo without a caption requires an explicit verified link for each adjacent failed attempt',()=>{
+  const first:Turn={...earlier,state:'FAILED',text:'',reply:null}
+  const again={...first,requestId:'again',repeatOf:first.requestId}
+  const done={...completed,text:'',repeatOf:again.requestId,chatMediaIds:['a','b']}
+  const value={...draft,turns:[first,again,done]}
+  const snapshot=structuredClone(value)
+  assert.deepEqual(visibleTurns(value),[done])
+  assert.deepEqual(visibleTurns({...draft,turns:[first,again]}),[again])
+  assert.equal(interruptedEdit({...draft,turns:[first,again]}),undefined)
+  assert.deepEqual(value,snapshot)
+  for(const change of [{repeatOf:undefined},{repeatOf:first.requestId},{text:'Sad sa opisom'},
+      {version:4},{focus:packet.focus},{state:'SENT' as const},{reply:null}]) {
+    const turns=[again,{...done,...change}]
+    assert.deepEqual(visibleTurns({...draft,turns}),turns)
+  }
+  for(const stage of ['BLOCK','REVIEW'] as const) assert.deepEqual(visibleTurns({...value,stage}),value.turns)
+  assert.deepEqual(visibleTurns({...value,role:'WORKER'}),value.turns)
+  const changed=[{...again,chatMediaIds:['b','a']},done]
+  assert.deepEqual(visibleTurns({...draft,turns:changed}),changed)
 })

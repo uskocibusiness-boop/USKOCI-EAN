@@ -568,13 +568,14 @@ language sql stable set search_path = '' as $$
       from (
         select r.*,case when d.kind='NEED' and d.stage not in ('BLOCK','REVIEW')
             and r.state in ('DONE','FAILED') and lag(r.state) over w='FAILED'
-            and r.question<>'' and r.question=lag(r.question) over w
+            and r.question=lag(r.question) over w
             and r.version=lag(r.version) over w
             and r.edit_focus is not distinct from lag(r.edit_focus) over w
             and r.location_shared=lag(r.location_shared) over w
             and r.chat_media_digest is not distinct from lag(r.chat_media_digest) over w
+            -- Empty captions only identify a retry with the same ordered attachments.
             and (r.chat_media_digest is not null or
-                 (cardinality(r.chat_media_ids)=0 and lag(cardinality(r.chat_media_ids)) over w=0))
+                 (r.question<>'' and cardinality(r.chat_media_ids)=0 and lag(cardinality(r.chat_media_ids)) over w=0))
           then lag(r.request_id) over w end repeat_of
         from (select tr.* from private.turns tr where tr.draft_id=d.id and tr.owner_id=d.owner_id
           order by tr.started_at desc,tr.request_id desc limit 60) r

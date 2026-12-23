@@ -340,7 +340,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   // An unchanged restored message lives in the composer. Its status belongs
   // there too, otherwise it appears to describe the last successful reply.
   const restoredTurn=reply?.state==='FAILED' && reply.requestId===session.restoredRequestId &&
-    writing && !!text && text===reply.text && !reply.chatMediaIds?.length && !pending && !previousProfile
+    !speech && hasInput && text===reply.text && !reply.chatMediaIds?.length && !pending && !previousProfile
     ? reply : undefined
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
@@ -455,7 +455,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
             </Animated.View> : turn.state==='FAILED' && <View style={s.noReply}>
-              <T tone="detail" muted style={s.explanation}>{turn===reply && timedOut ? error : t('Bez odgovora')}</T>
+              <T tone="detail" muted style={s.explanation}>
+                {(!work && !turn.text && !turn.chatMediaIds?.length ? t('Fotografija')+' · ' : '') +
+                  (turn===reply && timedOut && error ? error : t('Bez odgovora'))}
+              </T>
               {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
                 disabled={locked} label={interrupted.focus ? t('Nastavite izmenu') : t('Vratite tekst')}
                 onPress={() => {

@@ -198,7 +198,7 @@ test('inline maps preserve pending input and only offer a saved route for review
         let next=0
         const raf=globalThis.requestAnimationFrame, cancel=globalThis.cancelAnimationFrame
         globalThis.requestAnimationFrame=cb=>{frames.set(++next,cb);return next}
-        globalThis.cancelAnimationFrame=id=>{frames.delete(id)}
+        globalThis.cancelAnimationFrame=id=>{if (id!=null) frames.delete(id)}
         const flush=()=>{for(const cb of frames.values())cb(16);frames.clear()}
         try {
           scrolls=0

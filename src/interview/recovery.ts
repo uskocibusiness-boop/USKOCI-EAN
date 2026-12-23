@@ -15,27 +15,29 @@ export function visibleTurns({turns,role,stage,id,version}: Draft, pending?: Pen
   const outgoing=turns.at(-1)?.requestId===active?.requestId ? undefined : active
   return turns.filter((turn,index)=>{
     const next=turns[index+1]
-    if (turn.state!=='FAILED' || !turn.text.trim() || turn.reply!=null || turn.afterMapReply || turn.placesChanged)
+    if (turn.state!=='FAILED' || turn.reply!=null || turn.afterMapReply || turn.placesChanged)
       return true
     const retry=next ?? outgoing
     if (!retry || turn.text!==retry.text ||
         (turn.focus ? turn.version==null || !sameFocus(turn.focus,retry.focus) : retry.focus)) return true
-    if (!next) return (turn.version!=null && turn.version!==version) || !!turn.chatMediaIds || !!retry.chatMediaIds
+    if (!next) return !turn.text.trim() || (turn.version!=null && turn.version!==version) ||
+      !!turn.chatMediaIds || !!retry.chatMediaIds
     if (turn.version!==next.version) return true
-    if (role==='NEED' && stage!=='BLOCK' && stage!=='REVIEW' && next.repeatOf===turn.requestId &&
-        ((next.state==='DONE' && !!next.reply) || (next.state==='FAILED' && next.reply==null))) return false
-    if (next.afterMapReply || next.placesChanged) return true
+    // Only the server can verify both location consent and the ordered
+    // attachments, including when there was no caption.
+    if (role==='NEED') {
+      if (stage==='BLOCK' || stage==='REVIEW' || next.repeatOf!==turn.requestId) return true
+      const ids=turn.chatMediaIds
+      if (ids && (ids.length!==next.chatMediaIds?.length || ids.some((id,i)=>id!==next.chatMediaIds?.[i]))) return true
+      return !((next.state==='DONE' && !!next.reply) || (next.state==='FAILED' && next.reply==null))
+    }
+    if (!turn.text.trim() || next.afterMapReply || next.placesChanged || turn.chatMediaIds || next.chatMediaIds) return true
     const answered=work && next.state==='DONE' && !!next.reply
     const restored=next===turns.at(-1) && (next.state==='SENT' || next.state==='STARTED')
       && active?.requestId===next.requestId && active.text===next.text
       && (next.version==null || next.version===active.version)
       && (next.focus ? sameFocus(next.focus,active.focus) : !active.focus)
-    if (!answered && ((next.state!=='FAILED' && !restored) || next.reply!=null)) return true
-    // Failed task attempts may omit their photo IDs. Identical captions
-    // alone cannot prove the same attachments. Work profiles have no photos.
-    const a=turn.chatMediaIds, b=next.chatMediaIds
-    if (!a || !b) return role!=='WORKER' || !!a || !!b
-    return a.length!==b.length || a.some((id,i)=>id!==b[i])
+    return !answered && ((next.state!=='FAILED' && !restored) || next.reply!=null)
   })
 }
 

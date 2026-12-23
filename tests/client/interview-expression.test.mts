@@ -166,7 +166,19 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       session.preview=''
       session.pending=undefined;session.busy=false;session.text='';session.sentId=undefined
     }
-    role='NEED';session.draft=draft;question=true
+    role='NEED'
+    const photo={requestId:'lost-photo',state:'FAILED',text:'',reply:null}
+    Object.assign(session,{draft:{...draft,role,turns:[...draft.turns,photo]},chatMediaIds:['photo'],
+      restoredRequestId:photo.requestId})
+    await render()
+    get('interview-restored');get('interview-send')
+    assert.ok(![...nodes].some(p=>String(p.children).includes('Bez odgovora')))
+    // After removal the original attempt still belongs to this history.
+    Object.assign(session,{chatMediaIds:[],restoredRequestId:undefined})
+    await render()
+    assert.ok([...nodes].some(p=>p.children==='Fotografija · Bez odgovora'))
+    assert.ok(![...nodes].some(p=>p.testID==='interview-restored' || p.testID==='interview-send'))
+    session.draft=draft;question=true
     await render();get('after-map');ask('normal','normal')
     await edit('Odgovor');ask('attention','normal')
     question=false

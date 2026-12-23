@@ -1052,11 +1052,10 @@ test('the same failed state preserves safe specific explanations and never expos
     assert.equal(page.snapshot().pending,undefined)
   }
 })
-for (const role of ['NEED','WORKER'] as const) {
-  test(role+' links a restored editor to one failed receipt across visits, not to the caption',async()=>{
+for (const [role,text] of [['NEED','Može i popodne.'],['NEED',''],['WORKER','Može i popodne.']] as const) {
+  test(role+(text?'':' photo only')+' links a restored editor to one failed receipt across visits, not to the caption',async()=>{
     const app=fixture()
     const page=await app.open(role)
-    const text='Može i popodne.'
     const photos=role==='NEED' ? ['prva','druga'] : undefined
     if (photos) page.addChatPhotos(photos)
     app.io.send=async p=>{
