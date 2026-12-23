@@ -32,8 +32,8 @@ for (const role of ['NEED','WORKER'] as const) test('one complete safe preview b
     .responseJsonSchema as {properties:Record<string,unknown>;required:string[]}
   assert.deepEqual(props(true).properties,props(false).properties)
   assert.deepEqual(props(true).required,props(false).required)
-  assert.deepEqual(props(true).required,['intent','status','reply',role==='NEED'?'task':'profile'])
-  if(role==='NEED') assert.deepEqual(Object.keys(props(true).properties).slice(0,4),['intent','status','reply','task'])
+  assert.deepEqual(props(true).required,['intent',role==='NEED'?'task':'profile','status','reply'])
+  if(role==='NEED') assert.deepEqual(Object.keys(props(true).properties).slice(0,4),['intent','task','status','reply'])
   assert.ok(!('map' in props(true).properties))
   const prefix=role==='NEED'?start:{intent:'OFFER',status:'ASK',profile:null,reply:question}
   const raw=JSON.stringify({...prefix,...(role==='NEED'?{task:{description:'Not for display'}}:{missing:['places']})})

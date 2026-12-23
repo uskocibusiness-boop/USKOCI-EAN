@@ -22,6 +22,7 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
   const job=item.task
   const submitted=!compact && submittedLabel(item,language,t)
   const agreed={currency:item.currency,basis:item.basis,amount:item.agreementId ? item.selectionAmount : item.amount}
+  const minimum=item.agreementId?undefined:item.minimum
   return <Touch testID={'my-application-'+item.id} style={[card,{padding:compact?15:18,gap:compact?10:14,flexGrow:1}]}
     onPress={() => router.push(myApplicationLink(item))}>
     <View style={{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:6}}>
@@ -34,8 +35,8 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
       </T>
       {!!submitted && <T muted tone="small">{submitted}</T>}
     </View>
-    {job ? <JobFacts job={job} agreed={agreed} compact={compact} minimum={item.agreementId?undefined:item.minimum}/> :
-      <PriceLine price={agreed} minimum={item.minimum}/>}
+    {job ? <JobFacts job={job} agreed={agreed} compact={compact} minimum={minimum}/> :
+      <PriceLine price={agreed} minimum={minimum}/>}
     {!!job && <View style={{marginTop:'auto',gap:11}}>
       <Rule/><PersonName person={job.owner} small={compact}
         detail={job.people>1?countText('person',item.covers,language):undefined}/>

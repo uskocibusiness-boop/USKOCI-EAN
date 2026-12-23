@@ -422,7 +422,7 @@ test('a manual change retains just the next topic until the owner confirms the n
   const second=await runInterview({...input,locationAllowed:false,text:'Promenio bih adresu u istom gradu.',
     requestId:'next',facts:first.facts,confirmedPlaces:1},async req=>{
     const schema=req.generationConfig.responseJsonSchema as any
-    assert.deepEqual(schema.required,['intent','status','reply','task'])
+    assert.deepEqual(schema.required,['intent','task','status','reply'])
     const actions=schema.properties.reply.anyOf
     assert.equal(actions.length,2)
     assert.deepEqual(actions[1].required,['action','stops','next','question'])

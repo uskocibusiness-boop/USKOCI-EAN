@@ -129,7 +129,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.equal(detail.facts.priceMode,'OFFERS')
   }
   const schema=modelRequest({...base,...input}).request.generationConfig.responseJsonSchema as any
-  assert.deepEqual(schema.required,['intent','status','reply','task'])
+  assert.deepEqual(schema.required,['intent','task','status','reply'])
   const changes=schema.properties.task
   assert.deepEqual(changes.type,['object','null'])
   assert.deepEqual(changes.properties.duration.type,['object','null'])
@@ -167,7 +167,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(price.properties.minor.minimum,1)
   assert.ok(!('quote' in price.properties))
   const work=modelRequest({...base,role:'WORKER'}).request.generationConfig.responseJsonSchema as any
-  assert.deepEqual(work.required,['intent','status','reply','profile'])
+  assert.deepEqual(work.required,['intent','profile','status','reply'])
   assert.ok(!work.properties.profile.required?.includes('services'))
   assert.deepEqual(work.properties.profile.properties.places.items,{type:'string'})
   assert.equal(work.properties.profile.properties.services.items.properties.modes.maxItems,2)
@@ -247,7 +247,7 @@ test('a proposed profile correction stays in the conversation until accepted', a
     assert.ok(!('text' in unchanged.properties))
     assert.deepEqual(edit.properties.action.enum,['WRITE','SUGGEST'])
     assert.deepEqual(edit.required,['action','text'])
-    assert.deepEqual(Object.keys(schema.properties),['intent','status','profile','reply','missing'])
+    assert.deepEqual(Object.keys(schema.properties),['intent','profile','status','reply','missing'])
   }
   const state=contextOf(request)
   assert.equal(state.known.bio,original)

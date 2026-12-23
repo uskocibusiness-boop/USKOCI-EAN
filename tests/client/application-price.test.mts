@@ -1,0 +1,31 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import ts from 'typescript'
+import { amountText } from '../../src/jobs/format.ts'
+import type { Price } from '../../src/jobs/models.ts'
+
+test('a hidden task keeps the selected amount, not the range offered before selection',()=>{
+  const source=readFileSync(new URL('../../src/jobs/application-card.tsx',import.meta.url),'utf8')
+  const js=ts.transpileModule(source,{fileName:'application-card.tsx',compilerOptions:{
+    module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,
+  }}).outputText
+  const amounts:string[]=[]
+  const jsx=(kind:unknown,props:{price:Price;minimum?:number})=>{
+    if (kind==='PriceLine') amounts.push(amountText(props.price,'sr-Latn',text=>text,props.minimum))
+  }
+  const modules:Record<string,unknown>={
+    'react/jsx-runtime':{jsx,jsxs:jsx},react:{memo:(render:unknown)=>render},
+    'react-native':{useWindowDimensions:()=>({fontScale:1})},
+    '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(text:string)=>text})},
+    '@/ui/home-layout':{cardTitleLayout:()=>({})},'./card':{PriceLine:'PriceLine'},
+    './format':{applicationBadge:()=>({}),submittedLabel:()=>''},
+  }
+  const output={} as {ApplicationCard:(props:unknown)=>void}
+  Function('exports','require',js)(output,(name:string)=>modules[name]??{})
+  // 1,000.00 RSD split over three places. Only the first gets the extra para.
+  const item={id:'a',mine:true,task:null,blocked:true,currency:'RSD',basis:'TOTAL',amount:33334,minimum:33333}
+  output.ApplicationCard({item:{...item,state:'SELECTED',agreementId:'g',selectionAmount:33334}})
+  output.ApplicationCard({item:{...item,state:'EXPIRED',agreementId:null,selectionAmount:null}})
+  assert.deepEqual(amounts,['333,34 RSD','333,33 RSD – 333,34 RSD'])
+})
