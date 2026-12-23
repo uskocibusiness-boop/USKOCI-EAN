@@ -364,6 +364,9 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
   const followup=input.role==='NEED' && !prior.afterMap?.answered ? prior.afterMap : undefined
   const canRepeat=input.canRepeatMapQuestion!==false &&
     (locationAllowed || !prior.mapRequest || prior.mapRequest.turnId!==followup?.turnId)
+  // A pin outranks the original city suggestion. Keep the database's route
+  // keys immutable, including when only a neighbouring stop is being edited.
+  const knownPlaces=prior.locations?.map((label,i)=>input.confirmedLocalities?.[i] ?? label)
   const privateContext = {
     role:input.role,market:input.market,language:input.language,currency:input.currency,
     timeZone:input.timeZone,today:local.date,now:local.time,
@@ -378,8 +381,9 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
       title:prior.title,description:prior.description,people:prior.people,
       payment:prior.priceMode?{mode:prior.priceMode,minor:prior.price?.minor,basis:prior.priceBasis}:undefined,
       durationMinutes:prior.durationMinutes,time:knownTime(prior.schedule,input.timeZone),
-      places:prior.partialRoute || prior.services.some(row=>row.territoryIds) ? undefined : prior.locations ?? prior.areas,
-      partialRoute:prior.partialRoute,radiusKm:prior.radiusKm,bio:prior.bio,
+      places:prior.partialRoute || prior.services.some(row=>row.territoryIds) ? undefined : knownPlaces ?? prior.areas,
+      partialRoute:prior.partialRoute?.map((label,i)=>label && label===prior.locations?.[i] ? knownPlaces?.[i] : label),
+      radiusKm:prior.radiusKm,bio:prior.bio,
     },
     ...(confirmed && followup && !canRepeat && {afterMapTopic:afterMapTopics.find(t=>t===followup.topic)}),
     ...(confirmed ? {

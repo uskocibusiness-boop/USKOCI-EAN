@@ -3,7 +3,7 @@ import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/mar
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
-import { afterMapTopics, pendingStreet, protectRouteHints } from './map-request.ts'
+import { afterMapTopics, pendingStreet, protectRouteHints, sameLocality } from './map-request.ts'
 import { markLookup, unsafeReply, mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
 import { metering } from './metering.ts'
@@ -126,7 +126,14 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
       continue
     }
     check(typeof stop.city==='string','mapStops')
-    places.push({city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
+    // Gemini sees the public city of a moved pin. Echoing it while editing
+    // another stop must not detach the original point or its proof.
+    const saved=input.facts?.locations?.[index]
+    const confirmed=input.confirmedLocalities?.[index]
+    const keep=saved && confirmed && sameLocality(confirmed,stop.city,true) && !stop.neighborhood &&
+      stop.lookup==null && !(Array.isArray(turn.changedStops) && turn.changedStops.includes(index+1)) &&
+      !(Array.isArray(turn.clear) && turn.clear.includes('places'))
+    places.push(keep ? {city:saved} : {city:stop.city,area:!search || stop.lookup==null ? stop.neighborhood : undefined})
   }
   // Do not shift numbered stops when one town on a route is still unknown.
   const complete=!places.includes(null)

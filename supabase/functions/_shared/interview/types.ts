@@ -112,6 +112,8 @@ export interface InterviewInput {
   /** Verified images attached to the current private message only. */
   chatImageCount?: number
   confirmedPlaces?: number
+  /** Ordered public registry names from the pinned draft revision, never supplied by the phone. */
+  confirmedLocalities?: (string|null)[]
   /** Only the database can authorize quoting a follow-up from its source exchange. */
   canRepeatMapQuestion?: boolean
   /** Only Gemini's conversational question may stream, never a tool request. */

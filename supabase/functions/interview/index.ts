@@ -142,6 +142,7 @@ Deno.serve(async req => {
           history: started.history.flat(), catalog, focus: started.focus,
           canRepeatMapQuestion:started.canRepeatMapQuestion===true,
           businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
+          confirmedLocalities:started.confirmedLocalities,
           chatImageCount:images.length, previewQuestion:!!preview,
         },generate(),usage => { modelEnd=performance.now(); replyUsage=usage }, inline ? async query => {
           // One shared deadline for all stops. A map outage never loses a paid turn.

@@ -56,6 +56,13 @@ export function unsafeReply(sentence:string, protectedStops:ReadonlySet<string>,
   return mapReplyReason(sentence,rest) || repeatsStop(rest,protectedStops)
 }
 
+// A different stop can already have cleared the complete route. Its
+// unchanged neighbours keep their verified pins as ordered SQL hints.
+function pinned(input:InterviewInput,i:number) {
+  return !!input.confirmedLocalities?.[i] ||
+    (!!input.confirmedPlaces && input.confirmedPlaces===input.facts?.locations?.length && i<input.confirmedPlaces)
+}
+
 // Compare Gemini's requested stops to this turn's authorized queries. A
 // missing phrase is not permission to guess a name or pin the town centre.
 // On a route, null can also mean an unchanged stop that already has a point.
@@ -64,12 +71,11 @@ export function unresolvedSearch(input:InterviewInput,facts:InterviewFacts,map:u
       facts.partialRoute || !isPlain(map) || (map.action!=='SEARCH' && map.action!=='RESUME')) return []
   const current=facts.mapRequest?.turnId===input.requestId ? facts.mapRequest : undefined
   const stops=Array.isArray(map.stops) ? map.stops : []
-  const confirmed=input.confirmedPlaces===input.facts?.locations?.length && !!input.confirmedPlaces
   return facts.locations.flatMap((city,i)=>{
     if (current?.queries[i]) return []
     if (isPlain(repeatedStop(input,facts,i,stops[i]?.lookup))) return []
     if (stops.length>1 && stops[i]?.lookup==null && !facts.locationChange?.stops.includes(i+1) &&
-        input.facts?.locations?.[i]===city && (confirmed || isPlain(input.facts.mapRequest?.suggestions?.[i]))) return []
+        input.facts?.locations?.[i]===city && (pinned(input,i) || isPlain(input.facts.mapRequest?.suggestions?.[i]))) return []
     return [i+1]
   })
 }
@@ -143,7 +149,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     if (!query) {
       // Keep unresolved or verified stops of the same route without sending
       // their earlier private addresses again. A changed stop starts fresh.
-      if ((input.confirmedPlaces??0)>0 || result.facts.locationChange?.stops.includes(index+1)) continue
+      if (pinned(input,index) || result.facts.locationChange?.stops.includes(index+1)) continue
       const previous = input.facts?.mapRequest
       const kept = previous?.suggestions?.[index]
       if (kept && previous?.queries[index] && input.facts?.locations?.[index] === result.facts.locations?.[index]) {
@@ -200,7 +206,7 @@ export function mapOutcome(input:InterviewInput,facts:InterviewFacts,map:unknown
     if (rejected.includes(stop) && !again) return {result:'clarify',stop,count,townKnown:true}
     if (typeof point==='string') return {result:point,stop,count,townKnown:true}
     if (isPlain(point)) continue
-    const kept=input.confirmedPlaces===count && input.facts?.locations?.[i]===cities[i] &&
+    const kept=pinned(input,i) && input.facts?.locations?.[i]===cities[i] &&
       !facts.locationChange?.stops.includes(stop) && !facts.mapRequest?.queries[i]
     if (!kept) return {result:current?'manual':'clarify',stop,count,townKnown:true}
   }

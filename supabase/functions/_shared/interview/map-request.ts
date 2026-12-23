@@ -236,7 +236,7 @@ export function* previousLookupNames(input:InterviewInput) {
   }
 }
 
-function sameLocality(a:string,b:string,serbian:boolean) {
+export function sameLocality(a:string,b:string,serbian:boolean) {
   if (!serbian) return normalize(a)===normalize(b)
   if (cyrillic(normalize(a))===cyrillic(normalize(b))) return true
   const first=anchorFor(a,'RS'), second=anchorFor(b,'RS')
