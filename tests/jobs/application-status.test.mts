@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applicationBadge, submittedLabel } from '../../src/jobs/format.ts'
+import { applicationBadge, candidateBadge, submittedLabel } from '../../src/jobs/format.ts'
 import { offerActions, offerSnapshot, sameOffer, selectionBody } from '../../src/jobs/offer.ts'
 import type { Application, JobCardData, SelectionStatus } from '../../src/jobs/models.ts'
 import { color } from '../../src/ui/theme.ts'
@@ -14,6 +14,20 @@ const open:Application={
   note:null,appliedAt:'2026-12-12T09:00:00Z',updatedAt:'2026-12-14T18:30:00Z',agreementId:null,agreementState:null,
 }
 const own:Application={...open,mine:true}
+
+test('the owner sees the outcome while the pending row or the candidate page is still catching up',()=>{
+  const row={...open,task:null}
+  assert.equal(candidateBadge(row,'OPEN',false,t),undefined)
+  assert.equal(candidateBadge(row,'OPEN',true,t)?.label,'Istekao rok')
+  assert.equal(candidateBadge(row,'CANCELLED',true,t)?.label,'Zadatak otkazan')
+  for (const selectionStatus of ['TASK_CANCELLED','FILLED','NOT_ENOUGH_PLACES','CLOSED','EXPIRED','ENDED','UNAVAILABLE'] as const) {
+    const changed={...row,selectionStatus,selectionAmount:null}
+    assert.deepEqual(candidateBadge(changed,'OPEN',false,t),applicationBadge(changed,t))
+    assert.ok(!offerActions(changed).includes('select'))
+  }
+  const retired={...row,state:'WITHDRAWN' as const}
+  assert.deepEqual(candidateBadge(retired,'CANCELLED',true,t),applicationBadge(retired,t))
+})
 
 test('both sides see who is deciding and the submission time stays distinct from later changes',()=>{
   assert.deepEqual(applicationBadge(open,t),{label:'Čeka vaš izbor',tone:'amber'})

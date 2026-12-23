@@ -133,6 +133,16 @@ type ApplicationStatus = Pick<Application,'state'|'mine'> &
   Partial<Pick<Application,'agreementState'|'selectionStatus'|'blocked'|'task'>>
 type Badge = { label:string; tone:'green'|'amber'|'gray'|'red'; tick?:boolean }
 
+// A page of candidates can predate the task refresh or its deadline. Only
+// fill in a missing outcome. Never replace a recorded application decision.
+export function candidateBadge(item:ApplicationStatus,state:JobState,expired:boolean,t:Translator) {
+  if (item.state!=='PENDING' || item.blocked || (item.selectionStatus && item.selectionStatus!=='ELIGIBLE'))
+    return applicationBadge(item,t)
+  const status=state==='CANCELLED'?'TASK_CANCELLED':state==='FILLED'?'FILLED':state==='FINISHED'?'ENDED':
+    expired||state==='EXPIRED'?'EXPIRED':state==='CLOSED'?'CLOSED':undefined
+  if (status) return applicationBadge({...item,selectionStatus:status},t)
+}
+
 // Selection describes the application, not the current state of the job.
 // A later reopening cannot restore an old offer or undo a withdrawal.
 export function applicationBadge(item:ApplicationStatus,t:Translator):Badge {

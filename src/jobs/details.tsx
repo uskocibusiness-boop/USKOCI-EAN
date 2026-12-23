@@ -4,6 +4,7 @@ import { router, useIsFocused } from 'expo-router'
 import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, XCircleIcon } from '@/ui/icons'
 import { back, Retry, useVisit } from '@/account/shared'
 import { AgreementList } from '@/agreements/list'
+import { useAccount } from '@/auth/account'
 import { useCommand, useRead } from '@/data/requests'
 import { useLocale } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
@@ -89,23 +90,28 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   const [section,view]=useState<SectionName>(initial)
   const focused=useIsFocused()
   const expired=useDeadline(job.state==='OPEN'||job.state==='CLOSED'?job.closesAt:null,focused)
-  const [panel,setPanel]=useState<{kind:'menu'|'apply';key:number;visible:boolean;version:number}>()
+  const [panel,setPanel]=useState<{kind:'menu'|'apply';key:number;state:'open'|'closed'|'paused';version:number}>()
   function open(kind:'menu'|'apply') {
     if (kind==='apply' && applyStatus(job)!=='available') return
-    setPanel(previous=>({kind,key:(previous?.key??0)+1,visible:true,version:job.version}))
+    setPanel(previous=>({kind,state:'open',version:job.version,
+      key:kind==='apply' && previous?.state==='paused' ? previous.key : (previous?.key??0)+1}))
   }
-  const close=()=>setPanel(current=>current && {...current,visible:false})
+  const close=()=>setPanel(current=>current && {...current,state:'closed'})
   const current=job.mine?section:'overview'
   useEffect(()=>view(initial),[initial,applicationId])
   const options=()=>open('menu')
   const availability=applyStatus(job)
-  // Keep an open note readable when time alone runs out. A new revision,
-  // loss of access or another application still dismisses the form.
+  // A revision returns the applicant to the current task. Only an explicit
+  // reopen in this visit may resume typing, never the prior consent to send.
   const timedOut=expired && availability==='closed' && job.state==='OPEN' && !job.restricted && job.free>0
-  const currentPanel=focused && panel?.version===job.version && (panel.kind!=='apply'||availability==='available'||timedOut)
+  const visible=focused && panel?.state==='open' && panel.version===job.version &&
+    (panel.kind!=='apply'||availability==='available'||timedOut)
+  const paused=!visible && focused && panel?.kind==='apply' && panel.state!=='closed' && availability==='available'
   useEffect(()=>{
-    if (panel?.visible && !currentPanel) close()
-  },[panel?.visible,currentPanel])
+    if (!panel || visible) return
+    const state=paused?'paused':'closed'
+    if (panel.state!==state) setPanel({...panel,state})
+  },[panel,visible,paused])
   let footer:ReactNode
   switch (availability) {
     case 'agreed': footer=<Button label={t('Pogledajte dogovor')} onPress={()=>router.push('/dogovor/'+job.agreementId)}/>; break
@@ -121,24 +127,25 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   return <Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
     {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <AgreementList taskId={job.id}/> :
-      current==='applications' ? <Applications job={job} focusId={applicationId}/> :
+      current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired}/> :
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
-    {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={currentPanel && panel.visible}
+    {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={visible}
       close={close} reload={reload}/>}
-    {panel?.kind==='apply' && <Apply key={panel.key} job={job} visible={currentPanel && panel.visible}
+    {panel?.kind==='apply' && <Apply key={panel.key} job={job} visible={visible} paused={paused}
       close={close} reload={reload}/>}
   </Screen>
 }
 
 export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicationId?:string}) {
   const {t}=useLocale()
+  const {account}=useAccount()
   const focused=useIsFocused()
   const result=useRead<Job>('tasks.get',{id},focused,20_000)
   const reload=()=>void result.refetch({cancelRefetch:false})
-  if (!result.data || result.isError) return <Screen title={t('Zadatak')} onBack={back}>
+  if (result.data?.id!==id || result.isError) return <Screen title={t('Zadatak')} onBack={back}>
     {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
-  return <Task key={id} job={result.data} tab={tab} applicationId={applicationId} reload={reload}/>
+  return <Task key={account.userId+'-'+id} job={result.data} tab={tab} applicationId={applicationId} reload={reload}/>
 }
 
 const s=StyleSheet.create({

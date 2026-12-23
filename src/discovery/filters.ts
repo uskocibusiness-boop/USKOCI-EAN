@@ -16,6 +16,8 @@ export type Area =
   | { kind: 'bounds'; bounds: MapBounds }
 export type Filters = {
   mode: Mode
+  // UI only. The query and saved searches carry the effective mode.
+  modeSource?: 'manual' | 'personal'
   query: string
   forMe: boolean
   withPrice: boolean
@@ -46,18 +48,28 @@ export function fromRoute(params: RouteInput) {
   const selectedId = accountId(params.selectedId)
   const forMe = params.forMe === '1'
   const filters: Filters = {
-    ...defaults, mode: !city && (forMe || selectedId) ? 'ALL' : 'ON_SITE', forMe,
+    ...defaults, mode: !city && selectedId ? 'ALL' : 'ON_SITE',
     ...(city ? { area: { kind: 'city', placeId: city.id } as const } : {}),
   }
-  return { filters, selectedId }
+  return { filters:chooseAudience(filters,forMe), selectedId }
 }
 
 // The first screen opens on the local map. It is not a decision to
 // exclude remote offers when switching to personal recommendations.
-export function personalMode(before: Filters, next: Filters, modeChosen: boolean): Filters {
-  if (modeChosen || before.forMe || !next.forMe || before.mode !== 'ON_SITE' ||
-    next.mode !== 'ON_SITE' || (next.area && next.area.kind !== 'bounds')) return next
-  return { ...next, mode: 'ALL' }
+function personalScope(next: Filters): Filters {
+  if (next.modeSource === 'manual') return next
+  const expand = next.forMe && (!next.area || next.area.kind === 'bounds')
+  if (expand && next.mode === 'ON_SITE') return { ...next, mode:'ALL', modeSource:'personal' }
+  if (!expand && next.modeSource === 'personal') {
+    const local: Filters = { ...next, mode:'ON_SITE' }
+    delete local.modeSource
+    return local
+  }
+  return next
+}
+
+export function chooseAudience(filters: Filters, forMe: boolean): Filters {
+  return filters.forMe === forMe ? filters : personalScope({ ...filters, forMe })
 }
 
 export function modeCounts(mode: Mode, result?: Pick<SearchPage,'total'|'onSite'>) {
@@ -84,7 +96,7 @@ export function toggleMode(mode: Mode, pressed: Exclude<Mode, 'ALL'>): Mode {
 }
 
 export function chooseMode(filters: Filters, mode: Mode): Filters {
-  const next = { ...filters, mode }
+  const next: Filters = { ...filters, mode, modeSource: 'manual' }
   const area = filters.area
   if (mode === 'REMOTE' && !area) return chooseArea(next)
   if (mode !== 'REMOTE' || !area || area.kind === 'bounds' ||
@@ -98,16 +110,17 @@ export function pickedCity(area?: Area) {
 }
 
 export function chooseCity(filters: Filters, place: Place): Filters {
-  return {
+  return chooseArea({
     ...filters,
     mode: filters.mode === 'REMOTE' ? 'ON_SITE' : filters.mode,
     market: filters.market ? place.market : undefined,
-    area: { kind: 'city', placeId: place.id },
-  }
+  }, { kind: 'city', placeId: place.id })
 }
 
 export function chooseArea(filters: Filters, area?: Area): Filters {
-  return { ...filters, area, order: filters.order === 'NEAR' && !area ? 'NEW' : filters.order }
+  const next: Filters = { ...filters, area, order: filters.order === 'NEAR' && !area ? 'NEW' : filters.order }
+  // A user can add or clear a place in either order. Panning alone never switches modes.
+  return area?.kind === 'bounds' ? next : personalScope(next)
 }
 
 export function chooseMarket(filters: Filters, market?: MarketCode): Filters {

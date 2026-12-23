@@ -13,10 +13,10 @@ import type { Job } from '../../src/jobs/models.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;disabled?:boolean
+type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;disabled?:boolean;visible?:boolean;onClose?():void
   selected?:boolean;value?:string;onPress?():void;onChangeText?(v:string):void}
 
-test('a capacity suggestion stays visible and editable, while only sending declares the actual choice',async()=>{
+test('a capacity suggestion stays visible and editable, while only sending declares the actual choice',async context=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -24,7 +24,8 @@ test('a capacity suggestion stays visible and editable, while only sending decla
   const mounted=new Set<Control>()
   function widget(p:Control) {
     React.useLayoutEffect(()=>{mounted.add(p);return ()=>{mounted.delete(p)}})
-    return typeof p.children==='string'?null:h(React.Fragment,null,p.children,p.footer)
+    if (p.visible===false) return null
+    return typeof p.children==='string'||typeof p.children==='number'?null:h(React.Fragment,null,p.children,p.footer)
   }
   const control=(id:string)=>[...mounted].find(w=>w.testID===id)
   const texts=()=>[...mounted].flatMap(w=>typeof w.children==='string'?[w.children]:[]).join('\n')
@@ -115,5 +116,68 @@ test('a capacity suggestion stays visible and editable, while only sending decla
     await show('invalid')
     assert.ok(control('apply-send')?.disabled,'an initially disallowed hint is not a valid choice after a refresh')
     assert.equal(calls.length,2)
+    await context.test('a revision requires a fresh look and resumes only my edits on this visit',async()=>{
+      let current:Job={...job,people:3,free:3,priceMode:'OFFERS'}
+      let actor='first',focused=true
+      Object.assign(mocks,{
+        './apply':{Apply},'./sections':{ownerTabs:['overview']},'./use-deadline':{useDeadline:()=>false},
+        './description':{Description:noop},'./stops':{ownerStops:noop},'@/questions':{PublicQuestions:noop},
+        '@/ui/loading':{Reveal:widget},'@/auth/account':{useAccount:()=>({account:{userId:actor}})},
+      })
+      Object.assign(mocks['@/data/requests'] as object,{useRead:()=>({data:current})})
+      Object.assign(mocks['@/ui/page'] as object,{Screen:widget,Rule:noop})
+      Object.assign(mocks['expo-router'] as object,{useIsFocused:()=>focused})
+      Object.assign(mocks['@/i18n/quantities'] as object,{timeAgo:noop})
+      Object.assign(mocks['./card'] as object,{JobFacts:noop,PersonName:noop,Slots:noop})
+      const {JobDetail}=load('jobs/details.tsx') as typeof import('../../src/jobs/details.tsx')
+      const refresh=async(changes:Partial<Job>={})=>{
+        current={...current,...changes}
+        await act(async()=>root.render(h(JobDetail,{id:current.id})))
+      }
+      const type=()=>act(async()=>{
+        control('apply-note')!.onChangeText!('Sintetička poruka')
+        control('apply-offer')!.onChangeText!('1200')
+      })
+      await refresh()
+      await press('apply')
+      await type()
+      await press('apply-change-capacity')
+      await press('apply-PRIVATE')
+      await press('apply-plus')
+      const stale=control('apply-send')!.onPress!
+      await refresh({version:2,free:1})
+      await refresh({version:3})
+      assert.ok(!control('apply-send'))
+      await act(async()=>{await stale()})
+      await press('apply')
+      assert.equal(control('apply-note')!.value,'Sintetička poruka')
+      assert.equal(control('apply-offer')!.value,'1200')
+      assert.ok(control('apply-send')!.disabled)
+      await press('apply-minus')
+      await act(async()=>{await stale()})
+      assert.equal(calls.length,2)
+      await press('apply-send')
+      assert.deepEqual(calls[2]?.[1],offer.applicationBody(current,'PRIVATE',1,'1200','Sintetička poruka','sr-Latn'))
+      await press('apply')
+      assert.equal(control('apply-note')!.value,'')
+      for (const leave of [
+        async()=>{actor='second';await refresh()},
+        async()=>refresh({id:'other'}),
+        async()=>{focused=false;await refresh();focused=true;await refresh()},
+        async()=>{await refresh({restricted:true});await refresh({restricted:false})},
+      ]) {
+        await type()
+        await refresh({version:current.version+1})
+        await leave()
+        await press('apply')
+        assert.equal(control('apply-note')!.value,'')
+        assert.equal(control('apply-offer')!.value,'')
+      }
+      await type()
+      await act(async()=>{control('apply-form')!.onClose!()})
+      await press('apply')
+      assert.equal(control('apply-note')!.value,'')
+      assert.equal(calls.length,3)
+    })
   } finally {await act(async()=>{root.unmount()})}
 })

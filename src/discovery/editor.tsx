@@ -14,7 +14,7 @@ import { color, font } from '@/ui/theme'
 import { AreaEditor, areaLabel } from './area.tsx'
 import { Dates, when } from './calendar.tsx'
 import { PriceEditor, priceLabel } from './price.tsx'
-import { appliedOrder, chooseMode, defaults, sameSaved, sameSearch, validMinimum, validRadius, type Filters } from './filters.ts'
+import { appliedOrder, chooseAudience, chooseMode, defaults, sameSaved, sameSearch, validMinimum, validRadius, type Filters } from './filters.ts'
 import { useSavedSearches } from './queries.ts'
 import { orderName, SortOptions } from './sorting.tsx'
 import { AudienceChoice, ModeChoice } from './toolbar.tsx'
@@ -88,7 +88,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   const badPrice = !validMinimum(draft)
   const missingArea = !remote && draft.order === 'NEAR' && !draft.area
   const invalid = badRadius || badPrice || missingArea || (open==='area' && typingPlace)
-  const unchanged = !invalid && !focus && !point && sameSearch(initial, draft)
+  const unchanged = !invalid && !focus && !point && initial.modeSource === draft.modeSource && sameSearch(initial, draft)
   const saved = !invalid && cache.saved?.some(item => sameSaved(item, draft))
   const update = (next: Filters, center?: boolean) => {
     if (!active.current) return
@@ -145,7 +145,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
       {section('mode', t('Način rada'), modeName(draft, t) + (draft.forMe ? ' · ' + t('Za mene') : ''))}
       {open === 'mode' && <Reveal style={s.choices}>
         <ModeChoice inEditor mode={draft.mode} onChange={mode => update(chooseMode(draft, mode))} />
-        <AudienceChoice inEditor forMe={draft.forMe} change={forMe => change({ ...draft, forMe })} />
+        <AudienceChoice inEditor forMe={draft.forMe} change={forMe => change(chooseAudience(draft,forMe))} />
       </Reveal>}
       <Rule />
       {section('day', t('Termin'), when(draft, language, t))}
@@ -173,7 +173,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
           <LinkButton label={t('Pokušajte ponovo')} onPress={() => void cache.load()} />
         </>}
         {cache.saved?.map(item => <View style={s.saved} key={JSON.stringify(item)}>
-          <Touch style={s.description} onPress={() => { update(item, !!item.area); show(null) }}
+          <Touch style={s.description} onPress={() => { update(chooseMode(item,item.mode), !!item.area); show(null) }}
             accessibilityLabel={[item.query,summary(item,language,t)].filter(Boolean).join(', ')}>
             {!!item.query && <T numberOfLines={2}>{item.query}</T>}
             <T tone="detail" muted numberOfLines={3}>{summary(item, language, t)}</T>

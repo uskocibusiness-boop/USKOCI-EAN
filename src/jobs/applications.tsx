@@ -19,7 +19,7 @@ import { card, color } from '@/ui/theme'
 import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './applicant-order'
 import { ownSubmission } from './application-history'
 import { Fact, JobFacts, PersonName, PriceLine, Tag } from './card'
-import { applicationBadge, submittedLabel } from './format'
+import { applicationBadge, candidateBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
 import { canCorrectCapacity, capacityCorrection } from './apply-capacity'
@@ -32,9 +32,10 @@ function OfferLabel({item}: {item:Application}) {
   return <Tag {...applicationBadge(item,t)}/>
 }
 
-const Candidate=memo(function Candidate({item,job,linked}: {item:Application;job:Job;linked:boolean}) {
+const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
+  const badge=candidateBadge(item,job.state,expired,t)
   return <View style={[card,linked && s.linked]}>
     <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
       router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
@@ -45,7 +46,7 @@ const Candidate=memo(function Candidate({item,job,linked}: {item:Application;job
           <T tone="small" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
         {!!item.note && <T tone="detail" numberOfLines={3}>{item.note}</T>}
       </>}
-      {(item.state!=='PENDING' || item.selectionStatus==='UNAVAILABLE') && <OfferLabel item={item}/>}
+      {badge && <Tag {...badge}/>}
     </Touch>
     {!item.blocked && <View style={s.declaration}><ProviderDisclosure capacity={item.capacity} compact/></View>}
   </View>
@@ -59,7 +60,7 @@ function orderLabel(order:ApplicantOrder,t:Translator) {
 
 const choices:ApplicantOrder[]=['SUBMITTED','PRICE','RATING']
 
-export function Applications({job,focusId}: {job:Job;focusId?:string}) {
+export function Applications({job,focusId,expired}: {job:Job;focusId?:string;expired:boolean}) {
   const {t,language}=useLocale()
   const focused=useIsFocused()
   const list=useRef<FlatList<Application>>(null)
@@ -118,7 +119,7 @@ export function Applications({job,focusId}: {job:Job;focusId?:string}) {
       ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
         <Retry error={result.error} reload={more}/>:result.hasNextPage?extra:undefined}
       ListEmptyComponent={complete?<Empty art="applications" title={t('Još nema prijava')}/>:undefined}
-      renderItem={({item})=><Candidate item={item} job={job} linked={item.id===linked}/>}/>
+      renderItem={({item})=><Candidate item={item} job={job} expired={expired} linked={item.id===linked}/>}/>
     <Sheet visible={sheet && focused && sorting} title={t('Redosled prijava')} onClose={()=>show(false)}>
       <T tone="detail" testID="ranking-info">
         {t('Prve su ranije prijave. Ako izaberete cenu ili ocenu, prednost ima niža cena ili viša prosečna ocena. Kada su jednake, ranija prijava ostaje ispred. Redosled se ne plaća.')}

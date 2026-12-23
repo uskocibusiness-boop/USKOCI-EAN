@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, defaults, filterCount, fromRoute, personalMode,
+  appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, defaults, filterCount, fromRoute, chooseAudience,
   restoreFilters, roundedCenter, sameSaved, sameSearch, savedFilters, searchBody, toggleMode, validBounds,
   validRadius, type Filters,
 } from '../../src/discovery/filters.ts'
@@ -116,15 +116,40 @@ test('the filter button refreshes an unchanged query and applies new sorting or 
   assert.equal(sameSearch(near, { ...near, area: { ...near.area, center: { ...point, latitude: 44.1 } } }), false)
 })
 
-test('the personal chip includes remote work by default and respects explicit modes and places', () => {
-  const mine = { ...defaults, forMe: true }
-  assert.deepEqual(personalMode(defaults, mine, false), fromRoute({ forMe: '1' }).filters)
-  assert.equal(personalMode(defaults, mine, true), mine)
-  const local = chooseCity(mine,city)
-  assert.equal(personalMode(defaults, local, false), local)
-  const remote = chooseMode(mine,'REMOTE')
-  assert.equal(personalMode(defaults, remote, false), remote)
-  const zoomed:Filters = { ...mine, area:{kind:'bounds',bounds} }
-  assert.deepEqual(personalMode(defaults, zoomed, false), { ...zoomed, mode:'ALL' })
-  assert.equal(personalMode(mine, defaults, false), defaults)
+test('personal searches have the same scope from home, quick filters and the editor', () => {
+  const home=fromRoute({forMe:'1'}).filters
+  const quick=chooseAudience(defaults,true)
+  assert.deepEqual(searchBody(quick),searchBody(home))
+  for (const start of [defaults, {...defaults,day:'TODAY' as const}, {...defaults,query:'časovi'},
+    chooseArea(defaults,{kind:'bounds',bounds})]) {
+    const mine=chooseAudience(start,true)
+    assert.equal(mine.mode,'ALL')
+    assert.deepEqual(searchBody(mine),{...searchBody(start),forMe:true,mode:'ALL'})
+    assert.deepEqual(chooseAudience(mine,false),start)
+    assert.equal('modeSource' in savedFilters(mine),false)
+  }
+})
+
+test('explicit mode, saved scope, city or distance beats an automatic personal expansion', () => {
+  const mine=chooseAudience(defaults,true)
+  for (const area of [{kind:'city' as const,placeId:city.id},{kind:'near' as const,center:point,radiusKm:10}]) {
+    const local=chooseArea(defaults,area)
+    const jump=chooseAudience(local,true)
+    assert.equal(jump.mode,'ON_SITE')
+    assert.deepEqual(searchBody(chooseArea(mine,area)),searchBody(jump))
+    assert.deepEqual(searchBody(chooseArea(jump)), searchBody(mine))
+    assert.equal(chooseArea(chooseMode(jump,'ON_SITE')).mode,'ON_SITE')
+  }
+  assert.equal(chooseCity(mine,city).mode,'ON_SITE')
+  for (const mode of ['REMOTE','ALL','ON_SITE'] as const) {
+    const picked=chooseMode(mine,mode)
+    const all=chooseAudience(picked,false)
+    assert.equal(all.mode,mode)
+    assert.equal(chooseAudience(all,true).mode,mode)
+    const [saved]=restoreFilters(JSON.stringify([savedFilters(all)]))
+    assert.equal(chooseAudience(chooseMode(saved,saved.mode),true).mode,mode)
+  }
+  const changedBack=chooseMode(chooseMode(defaults,'ALL'),'ON_SITE')
+  assert.equal(chooseAudience(changedBack,true).mode,'ON_SITE')
+  assert.equal(chooseAudience(defaults,true).mode,'ALL')
 })

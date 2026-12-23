@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { MinusIcon, PlusIcon } from '@/ui/icons'
@@ -17,7 +17,7 @@ import { deadlinePassed } from './deadline.ts'
 import { issue } from './problem'
 import type { Capacity, Job } from './models'
 
-export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close:()=>void;reload:()=>void}) {
+export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolean;paused?:boolean;close:()=>void;reload:()=>void}) {
   const {t,language}=useLocale()
   const {width,height,fontScale}=useWindowDimensions()
   const narrow=width/Math.max(fontScale,1)<384
@@ -32,15 +32,20 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
   const [offer,amount]=useState('')
   const [note,write]=useState('')
   const [checked,check]=useState(false)
+  const shown=useRef<Job|null>(null)
+  useLayoutEffect(()=>{
+    shown.current=visible?job:null
+    return ()=>{shown.current=null}
+  },[visible,job])
   useEffect(()=>{
-    if (!visible) { write('');amount('') }
-  },[visible])
+    if (!visible && !paused) { write('');amount('') }
+  },[visible,paused])
   const open=job.priceMode==='OFFERS'
   const expired=deadlinePassed(job.closesAt)
   const price=quotation(job,covers,offer,language)
   const body=applicationBody(job,capacity,covers,offer,note,language)
   async function submit() {
-    if (!visible || !body || pending || deadlinePassed(job.closesAt)) return
+    if (!visible || shown.current!==job || !body || pending || deadlinePassed(job.closesAt)) return
     Keyboard.dismiss()
     const current=visit()
     const sent=await run('applications.apply',body,taskReads)
@@ -61,7 +66,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
     <CapacityChoice compact available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
     {job.people>1 && <View style={[s.people,narrow && s.stack]}>
       <T style={!narrow && s.grow}>{t('Koliko vas radi na zadatku?')}</T>
-      {job.free>1 && !expired ? <View style={s.counter}>
+      {(job.free>1 || covers>job.free) && !expired ? <View style={s.counter}>
         <IconButton icon={MinusIcon} plain ink={color.green} label={t('Jedna osoba manje')} disabled={pending||covers<=1}
           testID="apply-minus" onPress={()=>{seat(n=>Math.max(1,n-1));clear()}}/>
         <T tone="price" style={s.total} accessibilityLiveRegion="polite"
@@ -70,6 +75,7 @@ export function Apply({job,visible,close,reload}: {job:Job;visible:boolean;close
           testID="apply-plus" onPress={()=>{seat(n=>Math.min(job.free,n+1));clear()}}/>
       </View> : <T>{countText('person',covers,language)}</T>}
     </View>}
+    {covers>job.free && <Notice kind="warning" text={t('Nedovoljno slobodnih mesta')}/>}
     {open && <Field testID="apply-offer" value={offer} editable={!pending&&!expired} maxLength={25} inputMode="decimal"
       label={t('Ukupan iznos ponude')} suffix={<T tone="detail" style={s.currency} muted>{job.currency}</T>}
       onChangeText={value=>{amount(value);clear()}} onBlur={()=>check(true)}

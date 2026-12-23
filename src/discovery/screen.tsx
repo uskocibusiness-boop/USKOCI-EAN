@@ -15,7 +15,7 @@ import { Screen } from '@/ui/page'
 import { card, color } from '@/ui/theme'
 import { areaCamera, firstPinTargets, initialCamera, revealPin } from './camera.ts'
 import { FilterEditor } from './editor.tsx'
-import { fromRoute, mapSurface, modeCounts, personalMode, type Filters, type RouteInput, type Scope } from './filters.ts'
+import { chooseAudience, fromRoute, mapSurface, modeCounts, type Filters, type RouteInput, type Scope } from './filters.ts'
 import { applyInFrame, areaQueue, inFrame, visibleArea, visiblePin } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
@@ -65,7 +65,6 @@ export function DiscoveryScreen() {
   const [savedCamera, saveCamera] = useState<MapCamera>()
   const sequence = useRef(0)
   const autoFrame = useRef(true)
-  const modeChosen = useRef(false)
   const fitRequest = useRef<Filters | null>(filters.area || selectedId ? null : filters)
   const centered = useRef<string | null>(null)
   const reading = focused && matchesRoute(filters, group, incoming?.filters)
@@ -157,8 +156,6 @@ export function DiscoveryScreen() {
   useLayoutEffect(() => () => { queue.take() }, [queue, focused, ready, selectedId, remote, incoming])
   function apply(next: Filters, center = false, device?: MapPoint) {
     next = applyInFrame(filters, next, queue.take(), center || !!device)
-    if (next.mode !== filters.mode || panel) modeChosen.current = true
-    next = personalMode(filters, next, modeChosen.current)
     if (panel) closeFilters()
     clearSelection()
     leaveGroup()
@@ -186,7 +183,6 @@ export function DiscoveryScreen() {
   useEffect(() => {
     if (!focused || !incoming) return
     setApplied(incoming)
-    modeChosen.current = false
     const city = incoming.filters.area
     autoFrame.current = true
     setGroup(undefined)
@@ -319,7 +315,7 @@ export function DiscoveryScreen() {
           rail={rail} layout={layout} offset={offset} summary={summary}
           safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={reading}
           edit={openFilters} exitGroup={group ? leaveGroup : undefined}
-          clearMatch={() => apply({ ...filters, forMe: false })} />
+          clearMatch={() => apply(chooseAudience(filters,false))} />
         <RemoteSelection job={focused && selectedId && job?.mode === 'REMOTE' ? job : undefined} dismiss={dismiss} />
         {selectedId && job?.mode !== 'REMOTE' && <SelectedCard job={job}
           waiting={results.pending || (missingCard && (lookup.isFetching || results.result.isFetching))}

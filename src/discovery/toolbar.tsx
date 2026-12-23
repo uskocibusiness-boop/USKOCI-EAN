@@ -12,7 +12,7 @@ import { card, color, font } from '@/ui/theme'
 import { when } from './calendar.tsx'
 import { audienceSize, audienceThumb, toolbarSize, type quickLayout } from './navigation.ts'
 import { priceLabel } from './price.tsx'
-import { chooseArea, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode, type modeCounts } from './filters.ts'
+import { chooseArea, chooseAudience, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode, type modeCounts } from './filters.ts'
 
 // Keep the press target and measured map insets still while its contents settle.
 function useSelection(active: boolean, idleScale: number) {
@@ -161,7 +161,7 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
       <Animated.View style={[full && s.full, motion]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.rail}
           accessibilityLabel={t('Brzi filteri')} contentContainerStyle={s.chips}>
-          <AudienceChoice forMe={filters.forMe} change={forMe => apply({...filters,forMe})} />
+          <AudienceChoice forMe={filters.forMe} change={forMe => apply(chooseAudience(filters,forMe))} />
           {area && <Capsule label={area.kind !== 'bounds' && area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
             active removable onPress={() => apply(chooseArea(filters))} />}
           {filters.query && <Capsule label={filters.query} active removable onPress={() => apply({ ...filters, query: '' })} />}

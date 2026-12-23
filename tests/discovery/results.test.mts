@@ -35,7 +35,7 @@ test('turning off the local capsule leaves a full remote list and no map or devi
   assert.deepEqual(searchBody(remote), { ...searchBody(defaults), mode: 'REMOTE', map: false })
   const restored = chooseMode(remote, toggleMode(remote.mode, 'ON_SITE'))
   assert.deepEqual(restored, both)
-  assert.deepEqual(chooseMode(restored, toggleMode(restored.mode, 'REMOTE')), start)
+  assert.deepEqual(chooseMode(restored, toggleMode(restored.mode, 'REMOTE')), {...start,modeSource:'manual'})
 })
 
 test('a selected task is fetched separately only for incomplete pages or a known individual pin', () => {
