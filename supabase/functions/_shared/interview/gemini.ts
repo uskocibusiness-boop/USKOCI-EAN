@@ -153,7 +153,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const manual=object({action:choice('DETAIL','PICK'),...routeEdit,stops:{...list(object(locality,['city'])),maxItems:12},
     next,question:{...text,description:'Pitanje za adresu (DETAIL) ili pin (PICK).'}},
     ['action','stops','next','question'])
-  // When editing an existing interval, account for both bounds. Null in
+  // When editing even a single boundary, account for both bounds. Null in
   // the replacement removes a bound. An omitted time keeps the whole slot.
   const edge={type:['string','null']}
   const bounds=boundedTime ? ['kind','from','until'] : undefined
@@ -448,7 +448,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
         locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,
         separateArea:!!correction?.offerArea && split,
-        boundedTime:!!(privateContext.known.time?.from && privateContext.known.time.until),
+        boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
         continuingReply:!!correction && !!deliveredQuestion,
         incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
         known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length,duration:prior.durationMinutes})

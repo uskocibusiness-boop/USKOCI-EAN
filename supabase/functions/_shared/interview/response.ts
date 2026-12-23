@@ -32,7 +32,7 @@ function instant(value: unknown, zone: string, end: boolean, dayAllowed: boolean
   return point.instant
 }
 
-function schedule(value: unknown, zone: string): Schedule {
+function schedule(value: unknown, zone: string, prior?: Schedule): Schedule {
   fields(value, ['kind','from','until'])
   const {kind,from,until} = value
   if (kind === 'DEADLINE') {
@@ -40,10 +40,14 @@ function schedule(value: unknown, zone: string): Schedule {
     return {kind:'FLEXIBLE',endsAt:instant(until,zone,true,true)}
   }
   check(kind === 'FLEXIBLE' || kind === 'FIXED_WINDOW','schedule')
-  check(kind !== 'FIXED_WINDOW' || from !== undefined,'schedule')
-  const result: Schedule = {kind}
-  if (from !== undefined) result.startsAt = instant(from,zone,false,kind === 'FLEXIBLE')
-  if (until !== undefined) result.endsAt = instant(until,zone,true,kind === 'FLEXIBLE')
+  // Older partial replies can omit a previously known boundary. Keep
+  // the stored instant only within the same kind. Null explicitly removes it.
+  const result: Schedule = prior?.kind === kind ? {...prior} : {kind}
+  if (from === null) delete result.startsAt
+  else if (from !== undefined) result.startsAt = instant(from,zone,false,kind === 'FLEXIBLE')
+  if (until === null) delete result.endsAt
+  else if (until !== undefined) result.endsAt = instant(until,zone,true,kind === 'FLEXIBLE')
+  check(kind !== 'FIXED_WINDOW' || result.startsAt !== undefined,'schedule')
   return result
 }
 
@@ -180,7 +184,7 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     fields(patch.duration,['minutes'])
     facts.durationMinutes = positive(patch.duration.minutes,undefined,'duration')
   }
-  if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone)
+  if ('time' in patch) facts.schedule = schedule(patch.time,input.timeZone,facts.schedule)
   if ('payment' in patch) {
     fields(patch.payment, ['mode','currency','minor','basis'])
     const {mode,currency} = patch.payment
@@ -398,7 +402,10 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
     if (part===null) { delete patch[k];continue }
     if (!isPlain(part)) continue
     const row={...part}
-    for (const name of keys) if (row[name]===null || (typeof row[name]==='string' && !row[name].trim())) delete row[name]
+    for (const name of keys) {
+      if (k==='time' && name!=='kind' && row[name]===null && (row.kind==='FLEXIBLE' || row.kind==='FIXED_WINDOW')) continue
+      if (row[name]===null || (typeof row[name]==='string' && !row[name].trim())) delete row[name]
+    }
     if (Object.keys(row).length) patch[k]=row
     else delete patch[k]
   }

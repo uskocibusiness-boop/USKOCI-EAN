@@ -206,7 +206,7 @@ test('a stored zero window can recover without resending the whole task or losin
   assert.equal(broken.schedule.endsAt,atNine.startsAt)
   const waiting=await respond({time:fixed,missing:['time']},{text:'Početak u devet, ostalo još ne znam.'})
   assert.deepEqual(waiting.facts.schedule,atNine)
-  const unresolved=await respond({time:{kind:'FLEXIBLE'},missing:['time']},{facts:broken})
+  const unresolved=await respond({time:{kind:'FLEXIBLE',from:null,until:null},missing:['time']},{facts:broken})
   assert.deepEqual(unresolved.facts.schedule,atNine)
   const cleared=await respond({clear:['schedule'],missing:['time']},{facts:broken})
   assert.equal(cleared.facts.schedule,undefined)

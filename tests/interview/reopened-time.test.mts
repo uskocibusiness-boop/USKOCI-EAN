@@ -25,6 +25,29 @@ test('a missing bound uses the same representation on introduction and revision,
   }
 })
 
+test('adding a second bound preserves the first one, including partial responses in the older format',async()=>{
+  const range={kind:'FLEXIBLE',from:'2026-12-24',until:'2026-12-28'}
+  const expected={kind:'FLEXIBLE',startsAt:'2026-12-23T23:00:00.000Z',endsAt:'2026-12-28T23:00:00.000Z'}
+  for (const [a,b] of [['from','until'],['until','from']] as const) {
+    const {facts}=await respond({...task,time:{kind:range.kind,[a]:range[a]}})
+    const add={kind:range.kind,[b]:range[b]}
+    const input={...base,facts}
+    await assert.rejects(step(input,{time:add}),/no matching branch/)
+    assert.deepEqual((await step(input,{time:range})).facts.schedule,expected)
+    assert.deepEqual((await respond({time:add},input)).facts.schedule,expected)
+    assert.deepEqual((await step(input,{time:null})).facts.schedule,facts.schedule)
+    assert.deepEqual((await step(input,{time:{...range,[a]:null}})).facts.schedule,
+      {kind:range.kind,...(b==='from'?{startsAt:expected.startsAt}:{endsAt:expected.endsAt})})
+  }
+  const {facts}=await first()
+  const input={...base,facts}
+  const edit=await respond({time:{kind:old.kind,from:day+'10:00'}},input)
+  assert.equal(edit.facts.schedule?.endsAt,facts.schedule?.endsAt)
+  assert.equal(edit.facts.schedule?.startsAt,'2026-12-24T09:00:00.000Z')
+  const deadline=await step(input,{time:{kind:'DEADLINE',until:range.until}})
+  assert.deepEqual(deadline.facts.schedule,{kind:'FLEXIBLE',endsAt:expected.endsAt})
+})
+
 test('the model can already ask for a new slot while saving new work duration, with no hidden clear or early publication',async()=>{
   const {facts}=await first()
   for(const [minutes,now,section] of [[90,'2026-12-25T07:00:00Z','schedulePast'],[360,base.now,'durationWindow']] as const){
