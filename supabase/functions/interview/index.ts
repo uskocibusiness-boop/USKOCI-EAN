@@ -125,6 +125,7 @@ Deno.serve(async req => {
           role: started.role, text: started.text, market: started.market, language: started.language,
           timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
           history: started.history.flat(), catalog, focus: started.focus,
+          canRepeatMapQuestion:started.canRepeatMapQuestion===true,
           businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
           chatImageCount:images.length, previewQuestion:!!preview,
         },generate(),usage => { modelEnd=performance.now(); replyUsage=usage }, inline ? async query => {

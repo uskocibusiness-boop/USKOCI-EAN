@@ -16,6 +16,7 @@ declare
   payload jsonb;
   limits private.model_limits;
   history jsonb;
+  repeat_map_question boolean;
   chat_ids uuid[]:='{}';
   chat_digest bytea;
   chat_files jsonb:='[]';
@@ -115,12 +116,17 @@ begin
       jsonb_build_object('role','assistant','text',case when q.map_lookup and not q.can_share then ''
         else concat_ws(E'\n',q.answer,q.after_map_reply) end)
         || case when q.map_lookup and not q.can_share then '{"privateMap":true}'::jsonb else '{}'::jsonb end
-    ) order by q.started_at,q.version),'[]') into history
+    ) order by q.started_at,q.version),'[]'),
+      -- A saved follow-up can repeat the same private landmark even when
+      -- neither half of the source exchange is present in the next request.
+      coalesce(bool_or((not q.map_lookup or q.can_share)
+        and q.request_id::text=d.facts#>>'{afterMap,turnId}'),false)
+      into history,repeat_map_question
     from (select h.*,
         sum(case when h.map_lookup and not h.can_share then 0
           else octet_length(h.answer)+octet_length(h.question)+coalesce(octet_length(h.after_map_reply),0) end)
           over(order by h.started_at desc,h.version desc rows unbounded preceding) as history_bytes
-      from (select t.started_at,t.version,t.question,t.answer,t.after_map_reply,t.map_lookup,t.map_spans,
+      from (select t.request_id,t.started_at,t.version,t.question,t.answer,t.after_map_reply,t.map_lookup,t.map_spans,
           (t.location_shared and d.kind='NEED' and coalesce(args->'locationAllowed'='true'::jsonb,false)) can_share
         from private.turns t where t.draft_id=draft_key and t.owner_id=actor and t.state='DONE' and t.provider_reply) h) q
     where q.history_bytes<=42000;
@@ -133,7 +139,7 @@ begin
       'timeZone',m.zone,'currency',m.currency,'now',now(),'role',d.kind,'facts',private.active_interview_facts(d.facts),
       'businessEnabled',m.business_enabled,'chatFiles',chat_files,'photoCount',0,'selectedPhotoCount',0,
       'confirmedPlaces',(select count(*) from jsonb_array_elements(d.points) p where p->'confirmed'='true'::jsonb),
-      'text',requested,'catalog',snapshot,'history',history);
+      'canRepeatMapQuestion',repeat_map_question,'text',requested,'catalog',snapshot,'history',history);
   end if;
 
   select * into d from private.drafts where id=draft_key and owner_id=actor and stage not in ('PUBLISHED','DELETED') for update;

@@ -60,10 +60,15 @@ begin
   receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',answer));
   perform pg_temp.expect(receipt->>'state'='DONE' and receipt#>>'{draft,version}'='1' and
     position('mapSpans' in receipt::text)=0,'private offsets never appear in the phone receipt');
+  -- Simulate a follow-up left by a previous client. Its source turn controls
+  -- whether its wording can be forwarded, independently of the stored topic.
+  update private.drafts set facts=jsonb_set(facts,'{afterMap}',jsonb_build_object(
+    'turnId',msg->>'requestId','reply','Kada odgovara preuzimanje?','topic','time')) where id=draft;
   msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'version',1,'text','Srednja stanica je Subotica.');
   receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='Probni trg 14, zatim neodređeno mesto, pa nazad.'
     and receipt#>>'{history,0,0,sharedLocation}'='true' and receipt#>'{history,0,1,privateMap}' is null
+    and receipt->'canRepeatMapQuestion'='true'::jsonb
     and receipt#>'{history,0,0,mapSpans}'='[[0,13]]'::jsonb and receipt#>'{facts,mapSpans}' is null
     and receipt#>>'{history,0,1,text}'=answer->>'reply'
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}','consented route stays available');
@@ -73,6 +78,7 @@ begin
   perform pg_temp.expect(receipt#>>'{history,0,0,text}'='' and receipt#>>'{history,0,1,privateMap}'='true'
     and receipt#>>'{history,0,1,text}'='' and position('Probnog trga' in receipt::text)=0
     and position('mapSpans' in receipt::text)=0
+    and receipt->'canRepeatMapQuestion'='false'::jsonb and receipt#>>'{facts,afterMap,topic}'='time'
     and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}' and receipt#>>'{facts,people}'='1',
     'coarse order without reuse of a private address');
   perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);

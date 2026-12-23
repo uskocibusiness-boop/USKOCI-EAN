@@ -1,5 +1,5 @@
 import { contactSignal, privacyReason } from '../moderation/privacy.ts'
-import { newMapRequest, proposedMap } from './map-request.ts'
+import { afterMapTopics, newMapRequest, proposedMap } from './map-request.ts'
 import { saveRoute } from './map-route.ts'
 import { isMarketCode } from '../region/markets.ts'
 import { isPriceMinor, MAX_PEOPLE } from '../region/money.ts'
@@ -484,7 +484,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
         && clean(next.question,600) && !privacyReason(next.question,'assistant')) {
       const topic=next.topic
       facts.afterMap={turnId:input.requestId,reply:next.question.trim(),
-        ...(typeof topic==='string' && ['details','service','people','duration','payment','time'].includes(topic) && {topic})}
+        ...(typeof topic==='string' && afterMapTopics.some(t=>t===topic) && {topic})}
     }
   } else {
     const shared=clear.includes('places')

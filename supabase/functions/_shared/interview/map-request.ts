@@ -5,6 +5,8 @@ import { names } from '../places/names.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput, MapSpan } from './types.ts'
 
+export const afterMapTopics=['details','time','payment','duration','people','service'] as const
+
 const wordHyphens = (s:string) => s.replace(/(?<=\p{L})[‐‑](?=\p{L})/gu,'-')
 const normalize = (s:string, source=false) => wordHyphens(s.normalize('NFC'))
   .replace(/\s+/gu,part=>source && /[\r\n\u2028\u2029]/u.test(part) ? '\n' : ' ').trim().toLowerCase()

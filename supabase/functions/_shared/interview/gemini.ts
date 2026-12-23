@@ -1,5 +1,5 @@
 import { scrubInterviewText } from '../moderation/privacy.ts'
-import { pendingStreet, proposedMap } from './map-request.ts'
+import { afterMapTopics, pendingStreet, proposedMap } from './map-request.ts'
 import { localDateTime, shiftLocalDate } from '../region/time.ts'
 import { indexCatalog, refFor, type Index } from './catalog.ts'
 import type { Correction, GeminiRequest, InterviewInput, Role, ServicePlan } from './types.ts'
@@ -47,7 +47,7 @@ const instructions: Record<Role,string> = {
     'Uz dozvolu za adresu ili objekat odmah SEARCH. Svaka nova tačka ima lookup. U phrase naziv glavnog objekta u nominativu, bez uvoda. Susedni orijentir pomaže razlikovanju, ne zamenjuje cilj. Zadržite poznati grad u city. ifUnavailable za ručni izbor. Ako je city=null pitajte za grad ili selo.',
     'Ako odbiju oznaku, changedStops za te stanice i SEARCH za ispravljeni podatak. Bez novog podatka DETAIL i pitajte za razliku. Ne tražite ponovo ono što već znaju ili su rekli da ne znaju.',
     'clarifyStops su neodređena mesta. Za bliži naziv SEARCH. Ako ne znaju, PICK i lookup=null.',
-    'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED uz map=null ako mesto ostaje. lastQuestionAfterMap je otvoreno pitanje. Povežite kratak odgovor s njim i posle usputne teme. Ne postavljajte ga ponovo ako je već rešeno.',
+    'PROPOSED prikazana mapa. Za dopunu bez promene mesta PICK uz nov afterMap. CONFIRMED uz map=null ako mesto ostaje. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic samo njegova tema. Povežite kratak odgovor s tim i posle usputnog pitanja. Rešeno ne pitajte ponovo.',
     'Ako mesto nije nađeno ili je nejasno, tražite razlikovni detalj. Ne pitajte za poznat grad. Posle pomeranja oznake važi potvrđeno mesto, bez obzira na raniju adresu.',
     'afterMap kao da su sve lokacije potvrđene. Druga tema iz missing ili READY. Do potvrde u reply i svim ishodima samo o mestu.',
     'Za samostalan rad jedna osoba. Ne nagađajte veličinu tima. Pitajte imaju li budžet ili žele ponude. Osnov razjasnite uz iznos kad nije jasan. MY_PRICE u stotim delovima (8.000 RSD je 800000) uz TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu tražite ukupno trajanje. Čekanje i etape idu u opis. Čas nema podrazumevano trajanje. Ne menjajte nazive traženih predmeta. Kad osoba ne zna dodatne pojedinosti, zadržite dogovoreni obim bez nagađanja.',
@@ -124,7 +124,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   },['ref','path','modes','capacity'])
   const afterMap={anyOf:[
     object({step:choice('READY')},['step']),
-    object({step:choice('ASK'),topic:choice('details','time','payment','duration','people','service'),
+    object({step:choice('ASK'),topic:choice(...afterMapTopics),
       question:{...text,description:'Posle potvrde mesta jedno pitanje. Za payment budžet ili ponude drugih.'}},['step','topic','question']),
   ]}
   const outcomes={
@@ -352,6 +352,9 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
     ? [...new Set([...areaOptions,...(prior.areas??[])])] : undefined
   const hiddenContact=current.removed.includes('CONTACT')
     || (input.role==='WORKER' && current.removed.includes('PRIVATE_ADDRESS'))
+  const followup=input.role==='NEED' && !prior.afterMap?.answered ? prior.afterMap : undefined
+  const canRepeat=input.canRepeatMapQuestion!==false &&
+    (locationAllowed || !prior.mapRequest || prior.mapRequest.turnId!==followup?.turnId)
   const privateContext = {
     role:input.role,market:input.market,language:input.language,currency:input.currency,
     timeZone:input.timeZone,today:local.date,now:local.time,
@@ -369,16 +372,17 @@ export function modelRequest(input: InterviewInput, correction?:Correction) {
       places:prior.partialRoute || prior.services.some(row=>row.territoryIds) ? undefined : prior.locations ?? prior.areas,
       partialRoute:prior.partialRoute,radiusKm:prior.radiusKm,bio:prior.bio,
     },
+    ...(followup && !canRepeat && {afterMapTopic:afterMapTopics.find(t=>t===followup.topic)}),
     ...(confirmed ? {
       mapState:'CONFIRMED',
-      ...(prior.afterMap && !prior.afterMap.answered && {
-        lastQuestionAfterMap:scrubInterviewText(prior.afterMap.reply).text.slice(0,600),
+      ...(followup && canRepeat && {
+        lastQuestionAfterMap:scrubInterviewText(followup.reply).text.slice(0,600),
       }),
     } : input.role==='NEED' && {manualMap:!locationAllowed && !input.offerAddress,pendingStreetStop:pending?.stop,
       ...(pending && {mapState:'AWAITING_CITY'}),
       ...(proposed && {mapState:'PROPOSED'}),
-      ...(prior.afterMap && !prior.afterMap.answered && {
-        plannedQuestion:scrubInterviewText(prior.afterMap.reply).text.slice(0,600),
+      ...(followup && canRepeat && {
+        plannedQuestion:scrubInterviewText(followup.reply).text.slice(0,600),
       }),
       clarifyStops}),
     // Capability facts, separate from the user's words and the draft.

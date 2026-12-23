@@ -25,6 +25,25 @@ test('provider schema represents a departure without inventing a return time',as
     assert.throws(()=>assertSchema(schema,bad))
 })
 
+test('a withheld lookup never reappears through an old or planned question, but its topic is available',()=>{
+  const afterMap={turnId:'prior',reply:'Kada Vam odgovara kod SPENS-a?',topic:'time'}
+  const facts={services:[],locations:['Novi Sad'],afterMap}
+  for (const confirmedPlaces of [0,1]) for (const locationAllowed of [true,false]){
+    const input={...base,text:'Sutra oko tri.',requestId:'second',confirmedPlaces,facts,locationAllowed}
+    const withheld=modelRequest({...input,canRepeatMapQuestion:false}).request
+    const ctx=contextOf(withheld)
+    assert.equal(ctx.plannedQuestion,undefined)
+    assert.equal(ctx.lastQuestionAfterMap,undefined)
+    assert.equal(ctx.afterMapTopic,'time')
+    assert.doesNotMatch(JSON.stringify(withheld.contents),/SPENS/i)
+    const old={...facts,afterMap:{...afterMap,topic:'SPENS'}}
+    assert.doesNotMatch(JSON.stringify(modelRequest({...input,facts:old,canRepeatMapQuestion:false}).request.contents),/SPENS/i)
+    const allowed=contextOf(modelRequest({...input,canRepeatMapQuestion:true}).request)
+    assert.equal(confirmedPlaces ? allowed.lastQuestionAfterMap : allowed.plannedQuestion,afterMap.reply)
+    assert.deepEqual(facts.afterMap,afterMap)
+  }
+})
+
 test('an aside does not answer the actual question the user saw after the map',async()=>{
   const next='Koliko ljudi treba da pomogne?'
   const input={...base,requestId:'first',text:'Označiću sam.'}

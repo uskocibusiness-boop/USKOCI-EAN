@@ -109,6 +109,8 @@ export interface InterviewInput {
   /** Verified images attached to the current private message only. */
   chatImageCount?: number
   confirmedPlaces?: number
+  /** Only the database can authorize quoting a follow-up from its source exchange. */
+  canRepeatMapQuestion?: boolean
   /** Same decision, put a displayable question before the draft fields. */
   previewQuestion?: boolean
   locationAllowed?: boolean
