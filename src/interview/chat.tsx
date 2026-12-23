@@ -330,6 +330,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     automatic ? t('Proveravamo da li je poruka stigla…') :
     checking && sending && (code==='INTERVIEW_UNKNOWN' || code==='NETWORK') ? error : undefined
   const timedOut=code==='MODEL_TIMEOUT' && reply?.state==='FAILED' && !pending && !session.loadFailed
+  // An unchanged restored message lives in the composer. Its status belongs
+  // there too, otherwise it appears to describe the last successful reply.
+  const restoredTurn=reply?.state==='FAILED' && reply.requestId===session.restoredRequestId &&
+    writing && !!text && text===reply.text && !reply.chatMediaIds?.length && !pending && !previousProfile
+    ? reply : undefined
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
   const afterMap=visibleAfterMap(d,locationEditing,pending)
@@ -355,6 +360,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     footer={<>
       <Notice text={receiptNote || timedOut ? undefined : error ?? (!work && mapChoice.failed && mapChoice.failed!=='read'
         ? t('Izbor nije sačuvan. Pokušajte ponovo.') : undefined)} />
+      {restoredTurn && !receiptNote && (!error || timedOut) &&
+        <T muted tone="detail" accessibilityLiveRegion="polite" testID="interview-restored">
+          {t('Odgovor nije stigao. Možete ponovo poslati poruku.')}
+        </T>}
       {checking && <Button variant="secondary" testID="interview-retry"
         label={session.unreceived ? sending ? t('Pošaljite ponovo') : t('Pokušajte ponovo') : t('Proverite ishod')}
         disabled={(sending && session.unreceived && !ai.ready) || (retryMap && (mapChoice.state==='loading' || !!mapChoice.saving))}
@@ -425,12 +434,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d && messages?.map(turn => {
           const question=mapQuestionAt(d,turn,afterMap)
           const current=afterMap?.turnId===turn.requestId && !afterMap.answered
-          const restored=turn===reply && turn.state==='FAILED' && turn.requestId===session.restoredRequestId &&
-            writing && !!text && text===turn.text && !turn.chatMediaIds?.length && !pending && !previousProfile
+          if (turn===restoredTurn) return null
           return <View key={turn.requestId} style={{gap:16}}>
-            {!restored && <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
+            <UserTurn text={turn.text} chatMediaIds={turn.chatMediaIds ?? (
               pending?.kind==='interview' && turn.requestId===pending.packet.requestId &&
-              (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>}
+              (turn.state==='SENT' || turn.state==='STARTED') ? pending.packet.chatMediaIds : undefined)}/>
             {turn.state === 'DONE' && turn.reply ? <Animated.View style={s.answer} entering={!reduced && fresh && turn === reply && previewed.current!==turn.requestId ? answerEntry : undefined}>
               <AnswerFace work={work} typing={reply===turn && looking && !question}
                 fresh={reply===turn && session.sentId===turn.requestId && !error}/>
@@ -438,7 +446,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
                 testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
                 style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>
-            </Animated.View> : turn.state==='FAILED' && (!restored || timedOut || !error) && <View style={s.noReply}>
+            </Animated.View> : turn.state==='FAILED' && <View style={s.noReply}>
               <T tone="detail" muted style={s.explanation}>{turn===reply && timedOut ? error : t('Bez odgovora')}</T>
               {interrupted?.requestId === turn.requestId && <LinkButton testID="recover-edit"
                 disabled={locked} label={interrupted.focus ? t('Nastavite izmenu') : t('Vratite tekst')}
