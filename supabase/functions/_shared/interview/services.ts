@@ -1,25 +1,23 @@
-import { type contactSignal, privacyReason } from '../moderation/privacy.ts'
+import { privacyReason } from '../moderation/privacy.ts'
 import { fold } from '../moderation/normalize.ts'
 import { availableModes, catalogRef, lineage, refFor, resolvePath, type Index } from './catalog.ts'
 import { clean, isPlain, key, risk, validLabel } from './text.ts'
 import type { InterviewInput, Mode, ServicePlan } from './types.ts'
 
 type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'servicePath'|'serviceLabel'|'places'|'details'|'price'|'schedule'|'duration'|'shape'
-  |'title'|'description'|'bio'|'privateTitle'|'privateDescription'|'privateBio'
+  |'title'|'description'|'bio'
   |'offerIndex'|'offerConflict'|'exclusions'|'capacity'|'mapAction'|'mapStops'|'remoteMap'|'resumeContext'|'resumeCity'|'resumeLookup'
 
-type ModelReason = ReturnType<typeof privacyReason> | 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
+type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
   readonly section: ModelField
   readonly reason?: ModelReason
-  readonly contact?: ReturnType<typeof contactSignal>
-  constructor(section: ModelField, reason?: ModelReason, contact?:ReturnType<typeof contactSignal>) {
+  constructor(section: ModelField, reason?: ModelReason) {
     super('INVALID_MODEL_RESPONSE')
     this.section = section
     this.reason = reason
-    this.contact = contact
   }
 }
 

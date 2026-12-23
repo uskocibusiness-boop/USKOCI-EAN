@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict'
+import {test} from 'node:test'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
+import {base,contextOf,envelope} from './dialogue.mts'
+
+const need:InterviewInput={...base,text:'Ipak sat i po.',locationAllowed:true,requestId:'new'}
+const bad={status:'ASK',intent:'REQUEST',reply:'Kada Vam odgovara?',task:{duration:{minutes:-1}}}
+const invalidOffer={status:'ASK',intent:'OFFER',reply:'Koje mesto?',
+  profile:{services:[{ref:'45|Nepostojeća stavka',modes:['ON_SITE'],capacity:'PRIVATE'}]}}
+const worker:InterviewInput={...base,role:'WORKER',text:'Obavljam oba posla u Kikindi.'}
+
+async function mayClarify(input:InterviewInput,first:unknown,second?:unknown) {
+  let rejected:Error|undefined, calls=0, usage=0
+  const invoke=async (proposal:unknown)=>{
+    calls++
+    if (proposal instanceof Error) throw proposal
+    return envelope(proposal)
+  }
+  try {
+    await runInterview({...input,onUnapplied:e=>{rejected=e}},()=>invoke(first),()=>usage++,
+      undefined,second===undefined?undefined:()=>()=>invoke(second))
+    return false
+  } catch(error) {
+    return !!rejected && error===rejected && usage===calls
+  }
+}
+
+test('only a completed, ordinary validation failure with a safe original edit can offer clarification',async()=>{
+  assert.equal(await mayClarify(need,bad),true)
+  assert.equal(await mayClarify(worker,invalidOffer),true)
+  assert.equal(await mayClarify(need,bad,bad),true)
+  assert.equal(await mayClarify(need,bad,new Error('MODEL_TIMEOUT')),false)
+  assert.equal(await mayClarify(need,bad,{...bad,status:'REVIEW'}),false)
+  assert.equal(await mayClarify(need,{...bad,status:'BLOCK'}),false)
+  assert.equal(await mayClarify(need,{...bad,reply:{action:'PICK',stops:[{city:'Novi Sad'}],next:'time',question:'Koji deo?'}},bad),false)
+  assert.equal(await mayClarify(need,{...bad,intent:'TALK'}),false)
+  assert.equal(await mayClarify(need,{...bad,task:{title:'Kontakt 0601234567'}},bad),false)
+  assert.equal(await mayClarify(need,{...bad,task:{title:'Kontakt 0601234567'}}),false)
+})
+
+test('a failed edit never grants location, photo or focus clearance',async()=>{
+  for(const variant of [
+    {locationAllowed:false},{chatImageCount:1},{focus:{field:'duration'}},
+    {requestId:undefined},
+  ] as Partial<InterviewInput>[]) {
+    const input={...need,...variant}
+    assert.equal(await mayClarify(input,bad),false,JSON.stringify(variant))
+    const next=modelRequest({...input,text:'Da li je to sačuvano?',unappliedText:input.text})
+    assert.equal(contextOf(next.request).unappliedText,undefined)
+  }
+})
+
+test('only the approved owner message, never the failed answer, is available for clarification',async()=>{
+  for(const text of ['Ulica Primera 45, Novi Sad.', 'Moj kontakt je 0601234567.', 'Ipak ne bih u petak, ne znam za subotu.']){
+    assert.ok(await mayClarify({...need,text},bad))
+    const followup={...need,text:'Jeste li zapamtili?',unappliedText:text}
+    const {request}=modelRequest(followup)
+    assert.equal(contextOf(request).unappliedText,text)
+    assert.ok(!JSON.stringify(request.contents).includes(bad.reply))
+    assert.equal(contextOf(modelRequest({...followup,text}).request).unappliedText,undefined)
+  }
+})
+
+test('the hint is outside confirmed facts and history and cannot change an accepted edit by itself',async()=>{
+  for(const input of [need,worker]) {
+    const draft:InterviewInput={...input,text:'Da li je to ušlo u opis?',unappliedText:input.text,
+      history:[{role:'user',text:'Zdravo.'},{role:'assistant',text:'Šta treba da dopunimo?'}],
+      facts:{services:[],...(input.role==='NEED'?{people:2}:{bio:'Radim od prošle godine.'})}}
+    const without=modelRequest({...draft,unappliedText:undefined}).request
+    const turn=modelRequest(draft).request
+    const {unappliedText,...state}=contextOf(turn)
+    assert.equal(unappliedText,input.text)
+    assert.deepEqual(state,contextOf(without))
+    assert.equal(turn.systemInstruction.parts[0]!.text,without.systemInstruction.parts[0]!.text)
+    assert.match(turn.systemInstruction.parts[1]!.text,/nesačuvana/)
+    let calls=0
+    const saved=await runInterview(draft,async request=>{
+      calls++
+      assert.equal(contextOf(request).unappliedText,input.text)
+      return envelope({status:'ASK',intent:'TALK',reply:'Šta želite da zadržimo?'})
+    })
+    assert.equal(calls,1)
+    assert.deepEqual(saved.facts,{...draft.facts,intent:'TALK'})
+    assert.equal(JSON.stringify(saved).includes(input.text),false)
+    assert.deepEqual(modelRequest({...input,unappliedText:input.text}).request,modelRequest(input).request)
+  }
+})

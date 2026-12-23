@@ -111,11 +111,13 @@ test('changing service allows new public copy or consciously retaining a still a
   assert.deepEqual(changed.facts.price,before.price)
 })
 
-test('notes cannot carry contact data, private landmarks or edits to the other role',async()=>{
-  const input={...base,text:'U Novom Sadu kod SPENS-a.',requestId:'one',locationAllowed:true}
-  const map={action:'SEARCH',stops:[{city:'Novi Sad',lookup:{phrase:'SPENS'}}],next:'details'}
-  await assert.rejects(send(input,{...answer,reply:map,task:{scope:'SPENS',services:[service]}}),{section:'privateDescription'})
-  await assert.rejects(send(base,{...answer,task:{scope:'Javite se na test@example.com'}}),{section:'privateDescription'})
+test('private notes are distinct from final public copy and cannot edit the other role',async()=>{
+  for(const scope of ['Kod SPENS-a','Javite se na test@example.com']){
+    const draft=await send(base,{...answer,task:{scope,services:[service]}})
+    assert.equal(draft.facts.scope,scope)
+    assert.equal(draft.facts.description,undefined)
+    assert.equal(draft.facts.mapRequest,undefined)
+  }
   await assert.rejects(runInterview({...base,role:'WORKER'},async()=>envelope({...answer,intent:'OFFER',profile:{services:[],scope}})))
 })
 test('a simple conversation has no mandatory field placeholders or service change in either role',async()=>{

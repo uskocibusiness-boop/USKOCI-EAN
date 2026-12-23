@@ -134,7 +134,7 @@ async function open(role:Role='NEED',services:Draft['facts']['services']=[],pend
 }
 
 test('a confirmed map uses the same receipt on the authenticated interview endpoint without sending editor data',async()=>{
-  for(const result of ['current','lost','skip','declined','late']) {
+  for(const result of ['current','lost','skip','failed','declined','late']) {
     // A follow-up first appearing after the tap is not part of its receipt.
     const send=result!=='declined' && result!=='late'
     const app=await open('NEED',[],result!=='late')
@@ -149,6 +149,7 @@ test('a confirmed map uses the same receipt on the authenticated interview endpo
     config.write=()=>{config.remote=()=>reply(200,confirmed);return ok()}
     config.refresh=async()=>{
       if(result==='skip')return {data:{state:'SKIP'},error:null}
+      if(result==='failed')return {data:{state:'SKIP',reason:'FAILED'},error:null}
       config.remote=()=>reply(200,{...confirmed,facts:{...confirmed.facts,mapNext:undefined,
         afterMap:{turnId,topic:'time',reply:'Kada?'}}})
       if(result==='lost') throw new TypeError('simulated disconnect')
@@ -164,6 +165,7 @@ test('a confirmed map uses the same receipt on the authenticated interview endpo
       ...(received?['drafts.get']:[])])
     const state=page.snapshot()
     assert.equal(state.draft?.facts.afterMap?.reply,received?'Kada?':undefined)
+    assert.equal(state.mapNoReply,result==='failed'?turnId:undefined)
     assert.deepEqual([state.text,state.draft?.version,state.issue,state.pending],['Ne slati',8,undefined,undefined])
     app.close()
   }
@@ -413,7 +415,7 @@ for (const role of ['NEED','WORKER'] as const) {
     const question='Šta želite da dodate?'
     app.config.stream=()=>streamTurn({role},async show=>{
       const reply=JSON.stringify({intent:role==='NEED'?'REQUEST':'OFFER',status:'ASK',
-        ...(role==='NEED'?{map:null}:{}),reply:question,missing:[]})
+        ...(role==='NEED'?{map:null}:{profile:null}),reply:question,missing:[]})
       show(reply.slice(0,reply.indexOf(question)+2))
       show(reply)
       await waiting

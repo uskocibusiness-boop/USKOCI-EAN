@@ -104,7 +104,7 @@ test('same-town stops keep separate positions but no private lookup text when a 
   assert.deepEqual(b.facts.mapRequest?.suggestions,[null,point,null])
   assert.doesNotMatch(JSON.stringify(next.decisions),/kapljic|759|probni/i)
   const copied=turn({...start,text},route,{description:'Preuzimanje kod Probnog parka.'})
-  await assert.rejects(copied.result,(e:unknown)=>e instanceof Error && 'section' in e && e.section==='privateDescription')
+  assert.equal((await copied.result).facts.description,'Preuzimanje kod Probnog parka.')
   assert.deepEqual(copied.calls,[])
 })
 

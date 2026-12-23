@@ -51,6 +51,33 @@ for(const result of ['missing','several','unavailable'] as const) {
 }
 
 const review={title:'Krečenje zidova hodnika',description:['Treba okrečiti samo zidove u hodniku.','Plafon je gotov.']}
+test('confirmed map distinguishes terminal failures from absent, pending and unknown receipts',async t=>{
+  t.mock.method(console,'warn',()=>{})
+  for(const state of ['FAILED','PENDING','DONE','SKIP']) {
+    const result=await confirmedMap(async phase=>{
+      assert.equal(phase,'map.begin')
+      return {state}
+    },()=>{throw Error('no new generation')},new InterviewCatalog())
+    assert.equal(result,state==='DONE'?'CURRENT':state==='FAILED'?'FAILED':'SKIP')
+  }
+  for(const final of ['FAILED','SKIP','lost','invalid']) {
+    const ops:string[]=[]
+    const result=await confirmedMap(async phase=>{
+      ops.push(phase)
+      if(phase==='map.begin') return {...base,state:'ACQUIRED',topic:'time',turnId:'t',
+        facts:{services:[],locations:['Futog']},history:[],confirmedPlaces:1,confirmedLocalities:['Futog']}
+      if(phase==='map.reserve')return {state:'RESERVED',claim:'one'}
+      if(final==='lost')throw Error('lost failure receipt')
+      return {state:final==='invalid'?'FAILED':final}
+    },reserve=>async()=>{
+      assert.ok(await reserve('gemini-fixture',14000))
+      if(final!=='invalid')throw Error('model deadline')
+      return envelope({reply:'Kada očekujete početak?'})
+    },new InterviewCatalog())
+    assert.deepEqual(ops,['map.begin','map.reserve',final==='invalid'?'map.finish':'map.fail'])
+    assert.equal(result,final==='FAILED'||final==='invalid'?'FAILED':'SKIP')
+  }
+})
 async function follow(input:InterviewInput,answer:object,expectReview:boolean) {
   const cache=new InterviewCatalog()
   let attempts=0,finished=0,failed=0
@@ -99,12 +126,12 @@ test('confirmed pin continues the same role and context, only final text may be 
   const reply='Pogledajte pripremljen zadatak.'
   assert.deepEqual(await follow(input,{reply,review},true),{result:'CURRENT',finished:1,failed:0})
   assert.deepEqual(facts,original)
-  for(const bad of [{...review,price:100},{...review,description:['Poziv na broj 064','1234567.']}]) {
-    assert.deepEqual(await follow(input,{reply,review:bad},false),{result:'SKIP',finished:0,failed:1})
+  for(const bad of [{...review,price:100},{...review,description:['Neispravan niz.',1234567]}]) {
+    assert.deepEqual(await follow(input,{reply,review:bad},false),{result:'FAILED',finished:0,failed:1})
   }
   const {schedule,...withoutTime}=facts
   assert.ok(schedule)
-  assert.deepEqual(await follow({...input,facts:withoutTime},{reply,review},false),{result:'SKIP',finished:0,failed:1})
+  assert.deepEqual(await follow({...input,facts:withoutTime},{reply,review},false),{result:'FAILED',finished:0,failed:1})
   assert.deepEqual(await follow({...input,facts:withoutTime},{reply:'Kad Vam odgovara?'},false),
     {result:'CURRENT',finished:1,failed:0})
 })

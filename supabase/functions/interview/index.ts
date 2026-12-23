@@ -43,7 +43,8 @@ Deno.serve(async req => {
         const state=await confirmedMap((phase,extra)=>privilegedRpc('uskoci_interview_step',{
           ...session,step:phase,args:{draftId,requestId,version,...extra},
         }),smallRequest,cache)
-        return json({state})
+        // Older clients must still skip the follow-up read on a known failure.
+        return json(state==='FAILED' ? {state:'SKIP',reason:state} : {state})
       }
       let section:string|undefined
       const refresh=await refreshServices(cache,(phase,extra)=>privilegedRpc('uskoci_interview_step',{
@@ -91,13 +92,14 @@ Deno.serve(async req => {
       let firstSearch: number | undefined, afterSearch: number | undefined
       let firstEnd=0, correctionStart=0
       let firstWordMs:number | undefined
-      const notify=preview && ((raw:string)=>{
-        preview(raw)
-        if (firstWordMs===undefined && preview.started()) firstWordMs=Math.round(performance.now()-received)
-      })
+      const markFirstWord=()=>{
+        if (firstWordMs===undefined && preview?.started()) firstWordMs=Math.round(performance.now()-received)
+      }
+      const notify=preview && ((raw:string)=>{ preview(raw); markFirstWord() })
       let result
       let replyUsage: Usage | undefined
       let corrected: Correction | undefined
+      let ordinaryRejection: Error | undefined
       try {
         const catalog = cache.bind(known, started.catalog)
         if (focus != null && !validFocus(started.focus, started.role, started.facts)) throw new Error('FOCUS_UNAVAILABLE')
@@ -145,6 +147,7 @@ Deno.serve(async req => {
           role: started.role, text: started.text, market: started.market, language: started.language,
           timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
           history: started.history.flat(), catalog, focus: started.focus,
+          unappliedText:started.unappliedText,onUnapplied:error=>{ordinaryRejection=error},
           canRepeatMapQuestion:started.canRepeatMapQuestion===true,
           businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
           confirmedLocalities:started.confirmedLocalities,
@@ -178,7 +181,7 @@ Deno.serve(async req => {
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.
         const code = error instanceof ModelTimeout ? 'MODEL_TIMEOUT' :
-          error instanceof Error && ['INVALID_REPLY','PRIVATE_REPLY','CONFLICTING_STATUS','CONTENT_REVIEW',
+          error instanceof Error && ['INVALID_REPLY','CONFLICTING_STATUS','CONTENT_REVIEW',
           'INCOMPLETE_FIELDS','MESSAGE_SIZE','MODEL_BUDGET','MODEL_UNAVAILABLE','INVALID_COVERAGE','INVALID_MODEL_RESPONSE',
           'MISSING_USAGE','INVALID_USAGE','CATALOG_UNAVAILABLE','INCOMPLETE_RESPONSE'].includes(error.message)
           ? error.message : 'INTERRUPTED'
@@ -186,19 +189,24 @@ Deno.serve(async req => {
         // model text, addresses, storage paths, or exception strings.
         const section = error instanceof IncompleteDraft || error instanceof InvalidModelResponse || error instanceof ModelTimeout
           ? error.section : undefined
-        const {reason,contact} = error instanceof InvalidModelResponse ? error : {}
-        console.warn(JSON.stringify({event:'interview_failed',code,section,reason,contact,...(error instanceof IncompleteDraft && {absent:error.absent}),metered:!!replyUsage,...(corrected && {
+        const reason = error instanceof InvalidModelResponse ? error.reason : undefined
+        console.warn(JSON.stringify({event:'interview_failed',code,section,reason,...(error instanceof IncompleteDraft && {absent:error.absent}),metered:!!replyUsage,...(corrected && {
           corrected:true,firstIssue:corrected.issue,firstSection:corrected.section,
           firstAbsent:corrected.absent,firstReason:corrected.reason,
         }),
           ...(firstSearch!==undefined && {searched:true})}))
         // Acknowledged failure is final. The client can restore the input now.
         // Unknown network outcomes are recovered from the same request ID.
-        const receipt = await step<Receipt>('fail', {includeDraft:true,...(replyUsage && {usage:replyUsage})}).catch(() => null)
+        const mayClarify=!!replyUsage && !!ordinaryRejection && ordinaryRejection===error &&
+          !req.signal.aborted && firstSearch===undefined && afterSearch===undefined
+        const receipt = await step<Receipt>('fail', {includeDraft:true,...(replyUsage && {usage:replyUsage}),
+          ...(mayClarify && {mayClarify:true})}).catch(() => null)
         if (receipt?.state === 'FAILED') return json({id:draftId,state:'FAILED',code,section,draft:receipt.draft})
         if (receipt?.state === 'DONE') return json(receipt)
         throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
       }
+      preview?.validatedOffer(result)
+      markFirstWord()
       // Only persistence may be replayed. The same session, turn and result
       // return the existing receipt when the first commit lost its response.
       const commit=performance.now()

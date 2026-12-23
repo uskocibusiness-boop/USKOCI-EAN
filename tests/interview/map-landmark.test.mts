@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type InterviewInput, type MapSuggestion } from '../../supabase/functions/_shared/interview/index.ts'
 import type { MapAnswer, MapOutcome } from '../../supabase/functions/_shared/interview/map-dialogue.ts'
-import { copiesLookupName, newMapRequest } from '../../supabase/functions/_shared/interview/map-request.ts'
+import { newMapRequest } from '../../supabase/functions/_shared/interview/map-request.ts'
 import { processGeo } from '../../supabase/functions/_shared/places/geo.ts'
 import { GeoFault } from '../../supabase/functions/_shared/places/geo-provider.ts'
 import { automaticStop } from '../../src/interview/point-flow.ts'
@@ -168,7 +168,7 @@ test('a rejected or city-only query cannot fall back to confirming an earlier hi
   assert.deepEqual(p.calls,['Promenada, '+city])
 })
 
-test('a rejected search never promotes the private landmark into public text on a corrected remote turn',async()=>{
+test('a rejected search in a remote job only corrects the map action, never the owner wording',async()=>{
   const item={ref:ref('Pranje tepiha'),path:[],modes:['REMOTE'],exchangeCity:city}
   const request={...input,text:'Preuzimanje tepiha kod Futoške pijace.'}
   const prior=await runInterview({...request,text:'Mogu sam da predam tepih u Novom Sadu.',requestId:'earlier'},
@@ -178,14 +178,15 @@ test('a rejected search never promotes the private landmark into public text on 
   const p=provider('one')
   let repairs=0
   const stale={intent:'REQUEST',status:'ASK',reply:lookup(stop('Futoška pijaca'))}
-  await assert.rejects(runInterview(turn,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+  const fixed=await runInterview(turn,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
     stale)),undefined,p.search,issue=>{
       assert.equal(issue.section,'remoteMap')
       repairs++
       return async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
         {intent:'REQUEST',status:'ASK',reply:'Da li biste odneli tepih?',description:'Preuzimanje kod Futoške pijace.'}))
-    },undefined,async()=>assert.fail('a rejected lookup has no geocoder outcome')),
-    {section:'privateDescription'})
+    },undefined,async()=>assert.fail('a rejected lookup has no geocoder outcome'))
+  assert.equal(fixed.facts.description,'Preuzimanje kod Futoške pijace.')
+  assert.equal(fixed.facts.mapRequest,undefined)
   assert.equal(repairs,1)
   for(const action of ['PICK','DETAIL']) {
     const manual={...stale,reply:{action,next:'time',stops:[],question:'Možete li označiti mesto?'}}
@@ -212,12 +213,12 @@ test('a failed answer after a landmark lookup never repeats the decision or inve
   assert.deepEqual(p.calls,['Promenada, '+city])
 })
 
-test('a named place is authorized only as a complete phrase, in both scripts and both copy directions',()=>{
-  const find=(text:string,phrase:string)=>newMapRequest({...input,text},{services:[],locations:[city]},
+test('authorize only a complete place for the external search in either script',()=>{
+  const find=(text:string,phrase:string,options:Partial<InterviewInput>={})=>newMapRequest({...input,text,...options},{services:[],locations:[city]},
     [{stop:1,phrase}])?.queries[0]
   for (const [text,phrase] of examples) {
     assert.equal(find(text,phrase),phrase+', '+city,text)
-    assert.ok(copiesLookupName(text,phrase,[city]),text)
+    assert.equal(find(text,phrase,{locationAllowed:false}),undefined)
   }
   for (const [text,phrase] of [
     ['Kod TC-a Promenada','TZ Promenada'],['Kod TC-ba Promenada','TC Promenada'],

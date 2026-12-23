@@ -726,6 +726,15 @@ export const interview = {
     sq: 'Ndryshoni vendin në bisedë',
     en: 'Change location in chat',
   },
+  'Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.': {
+    'sr-Cyrl': 'Избор на мапи је сачуван. Одговор није стигао. Наставите поруком.',
+    bs: 'Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.',
+    hr: 'Odabir na karti je spremljen. Odgovor nije stigao. Nastavite porukom.',
+    sl: 'Izbira na zemljevidu je shranjena. Odgovor ni prispel. Nadaljujte s sporočilom.',
+    mk: 'Изборот на мапата е зачуван. Одговорот не пристигна. Продолжете со порака.',
+    sq: 'Zgjedhja në hartë u ruajt. Përgjigjja nuk erdhi. Vazhdoni me një mesazh.',
+    en: 'Your map selection was saved. No reply arrived. Send a message to continue.',
+  },
   'Nastavite razgovor': {
     'sr-Cyrl': 'Наставите разговор',
     bs: 'Nastavite razgovor',

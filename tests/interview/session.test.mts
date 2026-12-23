@@ -869,12 +869,45 @@ test('a saved pin remains usable if a confirmed-map question is skipped, absent 
     const state=page.snapshot()
     assert.equal(state.draft,updated,mode)
     assert.deepEqual([state.progress,state.pending,state.issue,state.loadFailed,state.askingMap],['idle',undefined,undefined,false,undefined],mode)
+    assert.equal(state.mapNoReply,undefined,mode)
     assert.equal(calls,Number(['skip','disconnect','read','stale'].includes(mode)),mode)
     assert.equal(reads(),mode==='disconnect'?2:1,mode)
     assert.deepEqual([app.sent.length,app.commits.length],[0,1])
     assert.equal((await page.book.load(draft.id))?.operation,undefined)
     page.close()
   }
+})
+
+test('a failed map follow-up keeps the route and composition, without replay or a synthetic turn',async()=>{
+  const {app,draft,updated,api,points,turnId,reads}=mapContinuation()
+  let requests=0
+  api.ask=async()=>{requests++;return {state:'SKIP',reason:'FAILED'}}
+  const page=await app.open('NEED',draft.id)
+  page.write('Još jedan detalj')
+  const save=page.mutate('drafts.points',{points})
+  assert.equal(page.mutate('drafts.points',{points}),undefined)
+  await save
+  const state=page.snapshot()
+  assert.equal(state.mapNoReply,turnId)
+  assert.deepEqual([state.text,state.draft,state.issue,state.progress,state.pending],
+    ['Još jedan detalj',updated,undefined,'idle',undefined])
+  assert.equal(state.draft!.turns.length,1)
+  assert.equal((await page.book.load(draft.id))?.question,undefined)
+  assert.deepEqual([requests,reads(),app.commits.length,app.sent.length],[1,1,1,0])
+  app.io.send=async packet=>{
+    const result=app.success(packet)
+    result.draft!.facts={...updated.facts,mapNext:undefined}
+    result.draft!.points=points
+    return result
+  }
+  await page.send(state.text)
+  assert.deepEqual(app.sent.map(m=>[m.text,m.version,m.draftId]),[[state.text,updated.version,draft.id]])
+  assert.deepEqual(page.snapshot().draft?.points,points)
+  assert.equal(page.snapshot().mapNoReply,undefined)
+  page.close()
+  const back=await app.open('NEED',draft.id)
+  assert.deepEqual([requests,app.commits.length,app.sent.length],[1,1,1])
+  back.close()
 })
 
 test('closing just after pin settlement preserves only the confirmed question receipt',async()=>{

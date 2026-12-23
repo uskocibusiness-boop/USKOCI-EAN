@@ -22,8 +22,9 @@ async function streamCase(role:models.Role,mode:'ordinary'|'lost'|'map') {
   const tool=mode==='map'
   const final=tool?'Da li je označeno mesto ispravno?':question
   const value={intent:role==='NEED'?'REQUEST':'OFFER',status:'ASK',
+    ...(role==='WORKER'?{profile:null}:{}),
     reply:tool?{action:'SEARCH',stops:[{city:'Niš',lookup:{phrase:'Tvrđava'}}],next:'time'}:question,
-    [role==='NEED'?'task':'profile']:null}
+    ...(role==='NEED'?{task:null}:{})}
   const json=JSON.stringify(value), cut=tool?json.indexOf('Tvrđava'):json.indexOf('Вам')
   const frame=(text:string,stop=false)=>'data: '+JSON.stringify({candidates:[{
     content:{role:'model',parts:[{text}]},...(stop && {finishReason:'STOP'})}]})+'\n\n'
@@ -258,8 +259,16 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     Object.assign(session,{askingMap:'before',progress:'saving',busy:true})
     await render();ask('normal','normal')
     assert.ok(![...nodes].some(p=>p.testID==='after-map' || p.children==='Kada?'))
-    Object.assign(session,{askingMap:undefined,progress:'idle',busy:false})
+    Object.assign(session,{askingMap:undefined,progress:'idle',busy:false,mapNoReply:'before',
+      draft:{...draft,facts:{mapNext:{turnId:'before',topic:'time'}}}})
+    await render()
+    ask('normal')
+    assert.equal(get('map-no-reply').children,'Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.')
+    assert.ok(![...nodes].some(p=>p.testID==='after-map'))
     question=true
+    await render()
+    assert.ok(![...nodes].some(p=>p.testID==='map-no-reply'))
+    Object.assign(session,{mapNoReply:undefined,draft})
     await render();get('after-map');ask('normal','normal')
     assert.equal([...nodes].filter(p=>p.children==='Kada?').length,1)
     await edit('Odgovor');ask('attention','normal')

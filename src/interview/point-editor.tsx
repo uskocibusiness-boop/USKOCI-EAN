@@ -48,7 +48,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const title = work ? t('Područje rada') : anchors.length === 1 ? t('Mesto zadatka') :
     index === 0 ? t('Polazište') : index === anchors.length-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
   const hint = anchors[index] ?? ''
-  const {choice,setChoice,moving,setMoving,locating,locate,claim} = usePinPosition(() =>
+  const {choice,setChoice,onPinTouch,moving,setMoving,locating,locate,claim} = usePinPosition(() =>
     initial ?? startingPin(hint,draft.market,work,previous))
   const [editing,edit] = useState<PlaceSearchMode|undefined>(choice ? initialSearch : 'find')
   const lookup = usePinLabel(assist && !work && !editing,draft.market,setChoice)
@@ -163,7 +163,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
             <PencilSimpleIcon size={21} color={color.green} />
           </Touch>
           <View style={[s.map,tight && {minHeight:124}]}>
-            <TaskMap mode="pick" testID="map-pick" pinRole={index===anchors.length-1 && index>0 ? 'end' : 'start'}
+            <TaskMap mode="pick" testID="map-pick" onPinTouch={onPinTouch} pinRole={index===anchors.length-1 && index>0 ? 'end' : 'start'}
               initialCamera={{center:shown.pin,zoom:shown.zoom}} command={command} onCommandHandled={() => fly(undefined)}
               interactive={!locating} onMoving={moving=>{setMoving(moving);if (moving && !command) lookup.stop()}} onPick={p => reposition(p)}
               onStatus={next => {status(next); if (next === 'error') setMoving(false)}} />

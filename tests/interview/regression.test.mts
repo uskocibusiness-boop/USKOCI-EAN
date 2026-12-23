@@ -53,15 +53,21 @@ test('the model may ask an honest question while waiting for mode, amount, city 
   assert.equal(work.facts.areas,undefined)
 })
 
-test('no private address, contacts, unsupported property, role switch or injected identifier can reach a public field',async()=>{
+test('an edit to a private draft cannot change role, inject identifiers or create a public place',async()=>{
+  for(const patch of [{title:'Bulevar Evrope 48'},{description:'Javite se 0601234567'},{description:'Pišite na office@example.com'}]){
+    const draft=await respond({...task,...patch})
+    assert.equal(draft.facts.mapRequest,undefined)
+    assert.deepEqual(draft.facts.locations,task.places)
+  }
   for (const patch of [
-    {title:'A'},{title:'Bulevar Evrope 48'},{description:'Javite se 0601234567'},
-    {title:'t'.repeat(161)},{description:'x'.repeat(4001)},{description:'Pišite na office@example.com'},
+    {title:'A'},{title:'t'.repeat(161)},{description:'x'.repeat(4001)},
     {places:['Bulevar Evrope 48']},{places:Array(13).fill('Novi Sad')},{places:[]},{role:'WORKER'},
     {bio:'Novi opis'},{clear:['unknown']},{missing:['time']},{services:[]},{mediaIds:['123']},
     {pin:{latitude:45,longitude:20}},{userId:'bad'},{points:[]},{services:[...task.services,...task.services]},
   ]) await assert.rejects(respond({...task,...patch}),JSON.stringify(patch).slice(0,100))
-  await assert.rejects(respond({...job,bio:{action:'WRITE',text:'Pošaljite mi na test@example.org'}},{role:'WORKER'}))
+  const text='Pošaljite mi na test@example.org'
+  const privateDraft=await respond({...job,bio:{action:'WRITE',text}},{role:'WORKER'})
+  assert.equal(privateDraft.facts.bio,text)
   await assert.rejects(respond({...job,title:'Dodatak'},{role:'WORKER'}))
 })
 

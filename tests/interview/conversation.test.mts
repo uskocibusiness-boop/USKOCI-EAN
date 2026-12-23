@@ -202,16 +202,12 @@ test('a mode-only edit retains the original transfer for a remote workshop, but 
   assert.equal(local.facts.services[0]?.handoff,undefined)
 })
 
-test('an unsafe public field reports only its category and never the generated text',async()=>{
-  for (const field of ['title','description']) {
-    const privateText='Bulevar Izmišljeni 71'
-    await assert.rejects(respond({[field]:privateText}),err=>{
-      assert.ok(err instanceof Error && err.message==='INVALID_MODEL_RESPONSE')
-      assert.ok('section' in err)
-      assert.equal(err.section,field==='title'?'privateTitle':'privateDescription')
-      assert.ok(!JSON.stringify(err).includes(privateText))
-      return true
-    })
+test('draft wording cannot initiate a location lookup or trigger a fresh model turn',async()=>{
+  const privateText='Bulevar Izmišljeni 71'
+  for (const field of ['title','description'] as const) {
+    const draft=await respond({[field]:privateText})
+    assert.equal(draft.facts[field],privateText)
+    assert.equal(draft.facts.mapRequest,undefined)
   }
 })
 
@@ -249,7 +245,7 @@ test('a proposed profile correction stays in the conversation until accepted', a
     assert.ok(!('text' in unchanged.properties))
     assert.deepEqual(edit.properties.action.enum,['WRITE','ACCEPT'])
     assert.deepEqual(edit.required,['action','text'])
-    assert.deepEqual(Object.keys(schema.properties),['intent','status','reply','profile','missing'])
+    assert.deepEqual(Object.keys(schema.properties),['intent','status','profile','reply','missing'])
   }
   const state=contextOf(request)
   assert.equal(state.known.bio,original)
@@ -261,7 +257,10 @@ test('a proposed profile correction stays in the conversation until accepted', a
   assert.deepEqual(accepted.facts.territoryIds,first.facts.territoryIds)
   const declined=await respond({status:'READY',services:[],places:[]},{...current,text:'Ne menjajte opis.'})
   assert.deepEqual(declined.facts,first.facts)
-  for (const bio of [suggestion,{action:'SUGGEST',text:suggestion},{action:'ACCEPT'},{action:'WRITE',text:'kontakt@example.org'}])
+  const ownCopy=await respond({status:'READY',services:[],places:[],bio:{action:'WRITE',text:'kontakt@example.org'}},current)
+  assert.equal(ownCopy.facts.bio,'kontakt@example.org')
+  assert.equal(first.facts.bio,original)
+  for (const bio of [suggestion,{action:'SUGGEST',text:suggestion},{action:'ACCEPT'}])
     await assert.rejects(respond({status:'READY',services:[],places:[],bio},current))
   const removed=await respond({bio:{action:'KEEP'},clear:['bio']},{...current,text:'Uklonite opis.'})
   assert.equal(removed.facts.bio,undefined)

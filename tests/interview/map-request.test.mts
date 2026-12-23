@@ -9,7 +9,7 @@ const lookup=(phrase:string)=>({action:'SEARCH',next:'payment',stops:[{city:'Nov
 const answer=async()=>'Možete li sami da označite mesto?'
 const location = {locationAllowed:true,text,requestId}
 
-test('a street in the current task is private and an earlier street is not retroactively shared', async () => {
+test('a prior sentence gives no authorization to search for that address on a later turn', async () => {
   const first = await respond({services:task.services,places:['Novi Sad'],missing:['payment','time']})
   let calls = 0
   const prior = 'Ulica Prethodna 912'
@@ -19,7 +19,7 @@ test('a street in the current task is private and an earlier street is not retro
     assert.equal(ctx.locationAllowed,true)
     assert.equal(ctx.text,text)
     assert.deepEqual(ctx.known.places,['Novi Sad'])
-    assert.ok(!JSON.stringify(body).includes(prior))
+    assert.equal(ctx.history[0].text,prior)
     return envelope({intent:'REQUEST',reply:lookup(text),status:'ASK'})
   },undefined,undefined,undefined,undefined,answer)
   assert.equal(calls,1)
@@ -44,11 +44,14 @@ test('no unverified search text can trigger a lookup on its own',async()=>{
   }
   const off = runInterview({...base,...location,locationAllowed:false},async body=>{
     assert.equal(contextOf(body).locationAllowed,false)
-    assert.ok(!JSON.stringify(body).includes(text))
+    assert.equal(contextOf(body).text,text)
     return envelope({...data,reply:lookup(text)})
   })
   await assert.rejects(off,/INVALID_MODEL_RESPONSE/)
-  await assert.rejects(respond({...data,description:text,reply:lookup(text)},location),/INVALID_MODEL_RESPONSE/)
+  const explicit=await runInterview({...base,...location},async()=>envelope({...data,description:text,reply:lookup(text)}),
+    undefined,async()=> 'missing',()=>assert.fail('no lexical retry'),undefined,answer)
+  assert.equal(explicit.facts.description,text)
+  assert.equal(explicit.reply,await answer())
   const poi=await runInterview({...base,...location,text:'Kod SPENS-a.'},
     async()=>envelope({...data,status:'ASK',reply:lookup('SPENS')}),undefined,undefined,undefined,undefined,answer)
   assert.deepEqual(poi.facts.mapRequest?.queries,['SPENS, Novi Sad'])

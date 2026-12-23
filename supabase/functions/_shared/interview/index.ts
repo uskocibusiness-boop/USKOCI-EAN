@@ -4,9 +4,10 @@ import { qualifiedSettlement } from '../places/territories.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
-import { afterMapTopics, pendingStreet, protectRouteHints, sameLocality } from './map-request.ts'
-import { markLookup, unsafeReply, mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
+import { afterMapTopics, pendingStreet, sameLocality } from './map-request.ts'
+import { mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest } from './gemini.ts'
+import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
 import type { MapAnswer } from './map-dialogue.ts'
 import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
@@ -208,7 +209,6 @@ function correctionFor(error:unknown):Correction|undefined {
     case 'CONFLICTING_STATUS':
     case 'INVALID_COVERAGE':
     case 'INVALID_REPLY':
-    case 'PRIVATE_REPLY':
       return {issue:error.message}
   }
 }
@@ -234,7 +234,6 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   if (input.focus != null && !validFocus(input.focus,input.role,facts)) throw Error('INVALID_FOCUS')
 
   const context={...input,facts}
-  const protectedStops=new Set<string>()
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Correction,deliveredQuestion?:string) => {
@@ -269,10 +268,6 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       (input.confirmedPlaces??0)>0 && isPlain(decision.map) && decision.map.action==='SEARCH' &&
       payload.intent==='REQUEST' && (payload.status==='ASK' || payload.status==='READY') &&
       Array.isArray(payload.changedStops) && payload.changedStops.length>0
-    // A rejected mode or duration can fail before geocoding. Preserve the
-    // user's private span for the public-copy check of this one correction.
-    if (isPlain(decision.map) && Array.isArray(decision.map.stops))
-      protectRouteHints(input,payload.lookup,decision.map.stops.length,protectedStops)
     const result = decodeTurn(index,input,facts,payload,usage,decision.map)
     if (isPlain(decision.map) && result.facts.services.some(s=>s.modes.includes('REMOTE')))
       throw new InvalidModelResponse('remoteMap')
@@ -286,8 +281,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     }
     if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId)
       throw new InvalidModelResponse('mapStops',Array.isArray(payload.lookup) && payload.lookup.length ? 'UNBOUND_LOOKUP' : 'MISSING_LOOKUP')
-    const authorizedStops=new Set<string>()
-    await resolveMap(input,result,payload.lookup,lookup,decision.map,protectedStops,authorizedStops)
+    await resolveMap(input,result,payload.lookup,lookup,decision.map)
     if (isPlain(decision.map) && (decision.map.action==='SEARCH' || decision.map.action==='RESUME')) {
       // Even a missing town or unavailable service is a real outcome.
       // Once the tool step began, never regenerate the whole proposal.
@@ -311,8 +305,6 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       }
     }
     if (!result.mapAck && !clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
-    if (unsafeReply(result.reply,protectedStops,authorizedStops)) throw Error('PRIVATE_REPLY')
-    markLookup(input,result,payload.lookup)
     // A side question is read-only. A concurrently accepted service path
     // can now resolve to an ID for the model, but rewriting its stored form
     // here would make SQL treat TALK as an edit and hide the READY card.
@@ -324,6 +316,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const first=await decide(transport)
   try { return await accept(first) }
   catch (error) {
+    const canClarify=!searched && noteUnapplied(input,first.decision,error)
     if (searched || !correct || (first.decision && first.decision.status!=='ASK' && first.decision.status!=='READY')) throw error
     const feedback:Correction|undefined = first.decision ? correctionFor(error)
       : {issue:'INVALID_MODEL_RESPONSE',section:'outputLimit'}
@@ -334,9 +327,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     // No untrusted proposal, partial text or client-supplied reply is replayed.
     const sent=delivered?.()
     const previous=first.decision
-    const asked=input.previewQuestion && sent && feedback.issue!=='PRIVATE_REPLY' && feedback.issue!=='INVALID_REPLY' &&
+    const asked=input.previewQuestion && sent && feedback.issue!=='INVALID_REPLY' &&
       previous?.status==='ASK' && previous.reply===sent &&
-      previous.map==null && !previous.lookup && !unsafeReply(sent,protectedStops,new Set()) ? sent : undefined
+      previous.map==null && !previous.lookup ? sent : undefined
     const repaired=await decide(retry,feedback,asked)
     const next=repaired.decision
     if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {
@@ -344,6 +337,10 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       // by omitting reply. A new reply is complete and wholly Gemini's.
       if (next.reply===undefined) next.reply=asked
     }
-    return accept(repaired)
+    try { return await accept(repaired) }
+    catch (error) {
+      if (canClarify && !searched) noteUnapplied(input,repaired.decision,error)
+      throw error
+    }
   }
 }

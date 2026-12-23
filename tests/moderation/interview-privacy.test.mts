@@ -10,7 +10,7 @@ const manual = { role:'NEED', locationAllowed:false } as const
 const worker = { role:'WORKER', locationAllowed:true } as const
 const withheld = [undefined, manual, worker] as const
 
-test('the outgoing request carries safe work details but no private map history or withheld street', () => {
+test('owner dialogue is complete in manual mode, while prior withheld map actions cannot be replayed', () => {
   const text='Novi Sad, Bulevar primera 18. Čekanje je 15 minuta.'
   const prepared = modelRequest({...base, text, locationAllowed:false, requestId:'turn', history:[
     {role:'user',text:'Trg izmišljeni 53, cena 6.000 dinara'},
@@ -20,12 +20,14 @@ test('the outgoing request carries safe work details but no private map history 
   ]}).request
   const turn=contextOf(prepared)
   assert.match(turn.text,/Novi Sad.+Čekanje je 15 minuta/)
-  assert.equal(turn.history[0]?.text,'cena 6.000 dinara')
-  assert.doesNotMatch(JSON.stringify(prepared.contents),/Bulevar primera|izmišljeni|Privatna 41/iu)
+  assert.equal(turn.text,text)
+  assert.equal(turn.history[0]?.text,'Trg izmišljeni 53, cena 6.000 dinara')
+  assert.equal(turn.history.length,2)
+  assert.doesNotMatch(JSON.stringify(prepared.contents),/Privatna 41/iu)
   const withPermission = modelRequest({...base,text,requestId:'turn',locationAllowed:true}).request
   assert.equal(contextOf(withPermission).text,text)
   const workerTurn = modelRequest({...base,...worker,text,requestId:'turn'}).request
-  assert.doesNotMatch(JSON.stringify(workerTurn.contents),/Bulevar primera/iu)
+  assert.equal(contextOf(workerTurn).text,text)
   assert.equal(checkPublicText(text).decision,'BLOCK')
 })
 

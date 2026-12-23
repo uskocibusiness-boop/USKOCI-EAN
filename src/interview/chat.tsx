@@ -475,6 +475,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               active={!view && !menu && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
               onEditing={editLocation} onDiscardEdit={session.dismiss} onSave={savePoints}/>}
             {!question && session.askingMap===turn.requestId && <PendingAnswer work={false} fresh={false}/>}
+            {!question && !pending && !locationEditing && !session.askingMap && turn===reply &&
+              session.mapNoReply===turn.requestId && d.facts.mapNext?.turnId===turn.requestId &&
+              <T tone="detail" muted testID="map-no-reply" accessibilityLiveRegion="polite">
+                {t('Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.')}
+              </T>}
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34} pose={reply===turn && looking?'attention':'normal'}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>

@@ -54,6 +54,7 @@ for (const role of ['NEED','WORKER'] as const) {
       const answer=await runInterview({...base,role,text},async req=>{
         calls++
         assert.equal(contextOf(req).role,role)
+        assert.equal(contextOf(req).text,text)
         return envelope({reply,status:'ASK',missing:['service']})
       })
       assert.equal(calls,1)
@@ -71,7 +72,7 @@ for (const role of ['NEED','WORKER'] as const) {
   })
 }
 
-test('only current private context is variable, with focus and no account, gallery or map data', () => {
+test('user-supplied private context stays separate from account, gallery and map metadata', () => {
   const request = modelRequest({...base, text:'Imam dvorište. Javite se na kontakt@example.org.',
     focus:{field:'price'},confirmedPlaces:1,...{photoCount:3,selectedPhotoCount:2},
     history:Array.from({length:13},(_,i)=>[
@@ -85,12 +86,14 @@ test('only current private context is variable, with focus and no account, galle
   assert.equal(current.confirmedPlaces,1)
   assert.equal(current.photoCount,undefined)
   assert.equal(current.selectedPhotoCount,undefined)
-  assert.deepEqual(current.redacted,['CONTACT'])
-  assert.equal(current.text,'Imam dvorište.')
+  assert.equal(current.redacted,undefined)
+  assert.equal(current.text,'Imam dvorište. Javite se na kontakt@example.org.')
+  assert.equal(current.history.at(-2).text,'0601112233')
   assert.equal(current.history.length,26)
   assert.equal(current.history[0].text,'poruka 0')
   assert.equal(current.today,'2026-12-20')
-  assert.doesNotMatch(JSON.stringify(request),/kontakt@example|0601112233|private\/blob|user@invalid|45\.230012/)
+  assert.doesNotMatch(JSON.stringify(request),/private\/blob|user@invalid|45\.230012/)
+  assert.doesNotMatch(JSON.stringify(request.systemInstruction),/kontakt@example|0601112233/)
   assert.equal(modelRequest({...base,role:'NEED'}).request.systemInstruction.parts[0]!.text.includes('photoCount'),false)
 })
 
@@ -113,10 +116,10 @@ test('timeouts, refusals, invalid content and transport failures never yield a s
   for (const result of [
     undefined,{}, {promptFeedback:{blockReason:'SAFETY'},usageMetadata:usage},
     envelope(task,'SAFETY'),envelope(task,'MAX_TOKENS'),envelope(task,'STOP',{}),
-    envelope({...task,reply:''}),envelope({...task,reply:'Pišite na kontakt@example.org.'}),
+    envelope({...task,reply:''}),
     envelope({...task,reply:'<script>text</script>'}),envelope({...task,reply:123}),
     envelope({...task,status:'PUBLISHED'}),envelope({...task,publish:true}),
-    envelope({...task,source:'LOCAL'}),envelope({...task,reply:'Pozovite 0601234567.'}),
+    envelope({...task,source:'LOCAL'}),
     {candidates:[...envelope(task).candidates,...envelope(task).candidates],usageMetadata:usage},
   ]) {
     let calls=0
@@ -160,12 +163,22 @@ test('a transport requires one successful reservation and cannot be reused after
   }
 })
 
-test('confirming a pin can mention the address concept while actual data is blocked',async()=>{
-  const reply='Proverite tačnu adresu na mapi.'
-  const result=await runInterview(base,async()=>envelope({...task,reply}))
-  assert.equal(result.reply,reply)
-  for (const privateData of ['Bulevar Evrope 48','kontakt@example.org','0601234567','45.12345, 20.12345']) {
-    await assert.rejects(runInterview(base,async()=>envelope({...task,reply:reply+' '+privateData})))
+test('a private reply can discuss a supplied address or contact without a correction or public edit',async()=>{
+  for (const value of ['Ulica Izmišljena 18','kontakt@example.invalid','0601234567','45.12345, 20.12345']) {
+    const text='Možete li ponoviti ovaj podatak? '+value
+    const reply='Naveli ste '+value+'.'
+    let calls=0
+    const result=await runInterview({...base,locationAllowed:true,requestId:'current',text},async request=>{
+      calls++
+      assert.equal(contextOf(request).text,text)
+      return envelope({...task,reply})
+    },undefined,async()=>assert.fail('a private reply must not start a lookup'),
+      ()=>assert.fail('a private reply must not trigger a second call'))
+    assert.equal(calls,1)
+    assert.equal(result.reply,reply)
+    assert.equal(result.facts.title,task.title)
+    assert.equal(result.facts.description,task.description)
+    assert.equal(result.facts.mapRequest,undefined)
   }
 })
 
@@ -192,8 +205,8 @@ test('prior turns retain their speaker while only the current message carries th
   ]})
   const calls=request.contents
   assert.deepEqual(calls.map(c=>c.role),['user','model','user','model','user'])
-  assert.equal(JSON.parse(calls[0]!.parts[0]!.text).text,'')
-  assert.doesNotMatch(JSON.stringify(calls),/example[.]invalid/)
+  assert.deepEqual(JSON.parse(calls[0]!.parts[0]!.text),{text:'test@example.invalid'})
+  assert.doesNotMatch(JSON.stringify(request.systemInstruction),/example[.]invalid/)
   assert.deepEqual(JSON.parse(calls[2]!.parts[0]!.text),{text:original})
   assert.equal(calls[3]!.parts[0]!.text,reply)
   const active=JSON.parse(calls[4]!.parts[0]!.text)

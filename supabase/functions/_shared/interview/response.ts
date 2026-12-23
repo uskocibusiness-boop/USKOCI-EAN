@@ -1,4 +1,3 @@
-import { contactSignal, privacyReason } from '../moderation/privacy.ts'
 import { afterMapTopics, newMapRequest, proposedMap } from './map-request.ts'
 import { unresolvedSearch } from './map-search.ts'
 import { saveRoute } from './map-route.ts'
@@ -53,8 +52,7 @@ function positive(n: unknown, max = 2_147_483_647, section: 'details'|'duration'
 
 const fieldReference = (value: unknown) => typeof value === 'string' && /^:[\w.-]+$/u.test(value.trim())
 
-// Only join the model's own sentences. Validate once on the joined
-// paragraph so a split phone number or address cannot escape the check.
+// Join Gemini’s own sentences before applying the storage length limit.
 export function descriptionValue(parts:unknown) {
   if (!Array.isArray(parts)) return parts
   check(parts.length>=1 && parts.length<=6 && parts.every(s=>typeof s==='string' && s.trim()),'description')
@@ -66,10 +64,6 @@ function publicField(value: unknown, max: number, name:'title'|'description'|'bi
     // A field reference is not public copy. Let the model supply a real
     // replacement or omit the change, without guessing the intended value.
     && value.trim().length >= 2 && !fieldReference(value),name)
-  const reason = privacyReason(value)
-  if (reason) throw new InvalidModelResponse(
-    name==='title'?'privateTitle':name==='description'?'privateDescription':'privateBio',reason,
-    reason==='CONTACT' ? contactSignal(value) : undefined)
   return value.trim()
 }
 
@@ -547,9 +541,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       if (!initial[key] && input.focus?.field!==key && !clear.includes(key) && fieldReference(changes[key]))
         delete changes[key]
     }
-    // The topic of a question is not an instruction to discard supplied
-    // edits. A first unresolved duration or whole quote could still be a
-    // guessed default. A partial quote or a revision keeps the known part.
+    // An explicitly missing field is still open. Do not treat a proposed
+    // default as confirmed when Gemini asks the user to supply that field.
     if (missing.includes('time') || missing.includes('schedule')) {
       const time=changes.time
       if (isPlain(time) && time.kind==='FLEXIBLE' && !time.from && !time.until) delete changes.time
@@ -645,6 +638,12 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     // A first split can specify the default for previously shared services
     // and an exception for another service in the same message. A radius or
     // a reset cannot coexist with individual named territories.
+    if (changingOne && facts.radiusKm && clear.includes('radiusKm')) {
+      // A withdrawn radius has no default territory. Do not turn its pin
+      // centers into named coverage for an offer still awaiting a city.
+      delete facts.radiusKm
+      delete facts.areas
+    }
     check(!changingOne || (!shared && !patch.radiusKm && !facts.radiusKm),'places')
     check(shared || !changingAll || !initial.services.some(s=>s.territoryIds),'places')
     const areaAccepted=workerFields(index,input,facts,patch,clear)

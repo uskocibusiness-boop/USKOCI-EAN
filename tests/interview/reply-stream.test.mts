@@ -13,7 +13,7 @@ const noError=()=>Response.json({error:'INTERRUPTED'},{status:503})
 test('only a root question can stream, even when the changes precede the decision',()=>{
   for(const role of ['NEED','WORKER'] as const) {
     const task={description:'Interno. Primer polja "reply": "ne prikazuj"'}
-    const body=role==='NEED'?{intent:'REQUEST',task}:{intent:'OFFER',profile:{services:[{places:['Niš']}]}}
+    const body=role==='NEED'?{intent:'REQUEST',task}:{intent:'OFFER',profile:null}
     const seen:string[]=[]
     const show=questionPreview({role},value=>seen.push(value))
     const raw=JSON.stringify({...body,status:'ASK',reply:question})
@@ -35,8 +35,8 @@ for (const role of ['NEED','WORKER'] as const) test('one complete safe preview b
   assert.deepEqual(props(true).required,['intent','status','reply',role==='NEED'?'task':'profile'])
   if(role==='NEED') assert.deepEqual(Object.keys(props(true).properties).slice(0,4),['intent','status','reply','task'])
   assert.ok(!('map' in props(true).properties))
-  const prefix=role==='NEED'?start:{intent:'OFFER',status:'ASK',reply:question}
-  const raw=JSON.stringify({...prefix,...(role==='NEED'?{task:{description:'Not for display'}}:{profile:null})})
+  const prefix=role==='NEED'?start:{intent:'OFFER',status:'ASK',profile:null,reply:question}
+  const raw=JSON.stringify({...prefix,...(role==='NEED'?{task:{description:'Not for display'}}:{missing:['places']})})
   const seen:string[]=[]
   const show=questionPreview({role},value=>seen.push(value))
   for(let i=1;i<=raw.length;i++) {
@@ -64,7 +64,7 @@ for (const role of ['NEED','WORKER'] as const) test('one complete safe preview b
   assert.equal((await reader.read()).done,true)
 })
 
-test('no technical fields, partial contact, map alternatives or premature card in a preview',()=>{
+test('no technical fields, map alternatives or premature card in a preview',()=>{
   const raw=[
     {...start,status:'READY'}, {...start,status:'BLOCK'}, {...start,status:'REVIEW'},
     {map:{action:'SEARCH'},...start}, {missing:[start]}, {data:JSON.stringify(start)},
@@ -72,7 +72,7 @@ test('no technical fields, partial contact, map alternatives or premature card i
     {...start,reply:{action:'RESUME',city:'Niš',next:'payment'}},
     {...start,reply:{action:'PICK',stops:[{city:'Niš'}],question,next:'people'}},
     {...start,reply:{action:'DETAIL',stops:[{city:'Niš'}],question,next:'duration'}},
-    {...start,reply:'064 111 2222.'}, {...start,reply:'test@example.com'},
+
     {...start,reply:'   '}, {...start,reply:'a'.repeat(4001)},
   ]
   for(const value of raw){
@@ -83,9 +83,12 @@ test('no technical fields, partial contact, map alternatives or premature card i
   }
   const show=questionPreview({role:'NEED',facts:{services:[],locations:['Novi Sad'],
     mapRequest:{turnId:'before',queries:['Trg slobode 11, Novi Sad']}}},
-    ()=>assert.fail('private map'))
+    value=>seen.push(value))
+  const seen:string[]=[]
   const previous=JSON.stringify({...start,reply:'Da li je Trg slobode 11 blizu?' })
   for(let i=1;i<=previous.length;i++) show(previous.slice(0,i))
+  assert.equal(seen.at(-1),'Da li je Trg slobode 11 blizu?')
+  assert.equal(show.delivered(),seen.at(-1))
 })
 
 test('reader cancellation cannot prevent the single final receipt',async()=>{
@@ -140,7 +143,7 @@ test('word boundaries are real input, not a typewriter over a completed JSON ans
 })
 
 test('an unfinished or withdrawn preview is never a question for a later correction',()=>{
-  for (const suffix of ['test@example.com?', '064 111 2222?', 'a'.repeat(4001)]) {
+  for (const suffix of ['a'.repeat(4001),String.raw`neispravna\y`]) {
     const api='{"intent":"REQUEST","status":"ASK","reply":"Da li je ovo '
     const seen:string[]=[]
     const show=questionPreview({role:'NEED'},s=>seen.push(s))
@@ -153,7 +156,7 @@ test('an unfinished or withdrawn preview is never a question for a later correct
   }
 })
 
-test('escaped quotes, emoji and control boundaries never reveal fields, digits or split escapes',()=>{
+test('escaped quotes and numbers stream intact without leaking fields or split escapes',()=>{
   for(const sentence of ['Uz "isti termin" ide i prevoz? 🪑','Da li je i petak u redu?\nAko jeste, kada?']){
     const seen:string[]=[]
     const show=questionPreview({role:'NEED'},s=>seen.push(s))
@@ -162,9 +165,13 @@ test('escaped quotes, emoji and control boundaries never reveal fields, digits o
     assert.equal(seen.at(-1),sentence)
     assert.ok(seen.every(p=>sentence.startsWith(p) && !/[\ud800-\udfff]/u.test(p)))
   }
-  for(const contact of ['Kontakt je 064 111 2222.', 'Pišite na test@example.com.', 'Stan 42, šifra 7777.']) {
-    const raw=JSON.stringify({...start,reply:contact})
-    const show=questionPreview({role:'NEED'},s=>assert.doesNotMatch(s,/[0-9@]|example|7777/))
+  for(const contact of ['Od 15 do 17, ukupno 2.000 dinara?', 'Kontakt je 064 111 2222.', 'Pišite na test@example.com.', 'Stan 42, šifra 7777.']) {
+    const raw=JSON.stringify({...start,reply:contact,task:{title:'ne prikazuj'}})
+    const seen:string[]=[]
+    const show=questionPreview({role:'NEED'},s=>seen.push(s))
     for(let n=1;n<=raw.length;n++)show(raw.slice(0,n))
+    assert.ok(seen.every(p=>contact.startsWith(p)))
+    assert.equal(show.delivered(),contact)
+    assert.equal(seen.at(-1),contact)
   }
 })

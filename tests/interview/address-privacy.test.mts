@@ -88,7 +88,7 @@ test('an unrelated preposition never turns an explicit platform destination into
   }
 })
 
-test('a platform destination cannot authorize a contact elsewhere or disguise an ambiguous account',async()=>{
+test('a private draft may quote a contact while the public text check remains independent',async()=>{
   for(const text of [
     'Na Instagram','Na Instagram probni','On Instagram','At Facebook','Na IG ime.prezime',
     'Za Instagram. Pišite na moj nalog.','Za Instagram. Moj nalog je primer.',
@@ -111,7 +111,8 @@ test('a platform destination cannot authorize a contact elsewhere or disguise an
   ]) {
     assert.equal(privacyReason(text),'CONTACT',text)
     assert.equal(checkPublicText(text).reason,'CONTACT',text)
-    await assert.rejects(respond({...readyTask,description:text},{text}),{message:'INVALID_MODEL_RESPONSE',section:'privateDescription'})
+    const draft=await respond({...readyTask,description:text},{text})
+    assert.equal(draft.facts.description,text)
   }
 })
 
@@ -168,13 +169,13 @@ test('a generic task address question is private to the assistant context', () =
   }
 })
 
-test('a generic question cannot include an actual address or pin coordinates', () => {
+test('the strict location classifier still detects addresses and coordinates for restricted uses', () => {
   for (const value of [address,'Улица Измишљена 123', 'Bulevar Evrope 48','45.12345, 20.12345']) {
     assert.equal(privacyReason('Koja je tačna adresa? Da li je to '+value+'?','assistant'),'PRIVATE_ADDRESS')
   }
 })
 
-test('map wording cannot authorize door credentials, entrance details or off-platform contact', () => {
+test('the separate sensitive-data classifier remains strict about access details', () => {
   for (const text of ['Koja je šifra za ulaz na mapi?', 'Koji je ulaz?', 'Који је код за лифт?',
     'Koja je tačna adresa i broj stana?', 'Koja je tačna adresa? Pošaljite broj telefona.',
     'Na kojoj tačnoj adresi se radi? Koji je vaš kontakt?', 'Na mapi pogledajte primer@example.invalid.',
@@ -205,7 +206,7 @@ test('Gemini may explain contact privacy without asking for or disclosing contac
   ]) assert.equal(privacyReason(text,'assistant'),'CONTACT',text)
 })
 
-test('only a task turn with explicit location permission can include a private address', () => {
+test('only a location-enabled task can supply addresses to the lookup helper', () => {
   for (const text of [address, task+', '+address, address+', Novi Sad',
     'Треба ми молер у Новом Саду, Улица Измишљена 123, сутра.', 'Kralja Petra 15', 'Izmišljena 123']) {
     assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]})
@@ -233,10 +234,13 @@ test('consented natural requests reach Gemini verbatim in any order', () => {
     'Od Ulice Prve do Bulevara drugog, 2 kutije, u 15h, 1.000 RSD.',
     'Улица Прва 12, Улица Друга 3, после 18 сати, цена по договору.',
     'Ulica Izmišljena', 'Ulica Izmišljena bez broja', 'Bulevar oslobođenja', 'Kod SPENS-a.', '12', 'broj 12',
-  ]) assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
+  ]) {
+    assert.deepEqual(scrubInterviewText(text,enabled),{text,removed:[]},text)
+    assert.equal(contextOf(modelRequest({...base,...enabled,requestId:'turn',text}).request).text,text)
+  }
 })
 
-test('consent to locate one or several stops never authorizes a contact, credential or flat', () => {
+test('a location lookup never authorizes a contact, credential or flat for the geocoder', () => {
   const first = 'Od Ulice Prve 2 do Ulice Druge 4'
   const last = 'oko 12,5 m², do petka u 17:30, do 15.000 dinara.'
   for (const detail of [
@@ -268,7 +272,7 @@ test('a separated request, town and safe time survive a private address without 
   assert.equal(scrubInterviewText('Treba mi pomoć kod stanara, '+address).text,'')
 })
 
-test('a street never authorizes access details, identities, contacts or unrelated numbers', () => {
+test('the geocoder copy excludes access details, identities, contacts and unrelated numbers', () => {
   for (const detail of [
     'ulaz 4, stan 8, interfon Primer', 'šifra 4321, sprat 2', 'zvono Primer, ključ je ispod otirača',
     'код за улаз 0012, стан 9', 'Ime Prezime, pozovi 060 111 2233', 'kontakt@example.invalid',
@@ -328,13 +332,13 @@ test('a visit without a street keeps the actual worker statement and its excepti
     const request=modelRequest({...base,text,role:'WORKER',history:[{role:'user',text}]}).request
     const ctx=contextOf(request)
     assert.equal(ctx.text,text)
-    assert.deepEqual(ctx.redacted,[])
+    assert.equal(ctx.redacted,undefined)
     assert.equal(ctx.history[0]?.text,text)
     assert.equal(ctx.locationAllowed,false)
   }
 })
 
-test('a generic visit never opens a profile exception for an actual street, contact or access detail',()=>{
+test('a generic visit does not exempt a street, contact or access detail in restricted copies',()=>{
   for(const suffix of [
     ' Ulica Izmišljena 17.', ', Izmišljena 17.', ', Kralja Petra.', ', ulaz 3, stan 12.',
     '. Šifra ulaza je 3456.', ', radim privatno, Ulica Izmišljena.', ', radim privatno, tel. 0601234567',
@@ -354,7 +358,7 @@ test('a generic visit never opens a profile exception for an actual street, cont
   }
 })
 
-test('places in descriptions of visits never authorize an address or contact details',()=>{
+test('a private profile conversation keeps the words of both speakers without enabling a map lookup',()=>{
   for (const text of [
     'Radim na vašoj adresi u Novom Sadu i dolazim u Ulicu Primer.',
     'Radim na dogovorenoj adresi u Nišu i dolazim na Trg Primer.',
@@ -368,59 +372,68 @@ test('places in descriptions of visits never authorize an address or contact det
     'Dajte predlog bez telefona. Zovite me na 0601234567.',
     'Dajte predlog bez telefona. Pošaljite mi kontakt.',
   ]) {
-    const request=modelRequest({...base,text,role:'WORKER',history:[{role:'user',text}]}).request
+    const reply='Razumem. Da li želite da menjate i područje rada?'
+    const request=modelRequest({...base,text,role:'WORKER',history:[{role:'user',text},{role:'assistant',text:reply}]}).request
     const ctx=contextOf(request)
-    assert.ok(ctx.redacted.length,text)
-    for (const value of [ctx.text,ctx.history[0]?.text]) {
-      assert.doesNotMatch(value??'',/Ulic[au] Primer|Trg Primer|Kralja Petra|3141|0601234567|broj telefona|pošaljite mi kontakt/i)
-    }
+    assert.equal(ctx.text,text)
+    assert.equal(ctx.redacted,undefined)
+    assert.equal(ctx.locationAllowed,false)
+    assert.deepEqual(ctx.history,[{role:'user',text},{role:'assistant',text:reply}])
+    assert.ok(!JSON.stringify(request.systemInstruction).includes(text))
   }
 })
 
-test('a withheld contact reaches the model as an instruction on this turn only, even with no text left',()=>{
+test('a contact is input, never a server instruction, schema change or omission',()=>{
   for (const role of ['NEED','WORKER'] as const) {
     const email='pomoc@primer.invalid'
     const current=modelRequest({...base,role,text:email}).request
     const normal=modelRequest({...base,role,text:'Dobar dan'}).request
-    const hidden=contextOf(current)
-    assert.equal(hidden.text,'')
-    assert.ok(hidden.redacted.includes('CONTACT'))
-    assert.match(hidden.currentTopic,/Kontakt/)
-    assert.ok(!('currentTopic' in contextOf(normal)))
-    assert.ok(!JSON.stringify(current).includes(email))
-    assert.deepEqual(current.systemInstruction.parts[0],normal.systemInstruction.parts[0])
-    assert.equal(current.systemInstruction.parts.length,normal.systemInstruction.parts.length+1)
-    assert.match(current.systemInstruction.parts.at(-1)!.text,/ne objavljuju.*Poruke.*messagesBeforeSelection/)
-    assert.doesNotMatch(hidden.currentTopic,/adresa/)
-    const replyHint = (request:typeof current) => (request.generationConfig.responseJsonSchema as {
-      properties:{ reply:{ description:string;anyOf?:{description:string}[] } }
-    }).properties.reply
-    const wording=(request:typeof current)=>replyHint(request).anyOf?.[0]?.description??replyHint(request).description
-    assert.deepEqual(contextOf(normal).messagesBeforeSelection,hidden.messagesBeforeSelection)
-    assert.match(wording(current), /currentTopic.*READY.*Poruk/)
-    assert.doesNotMatch(wording(normal), /currentTopic/)
-    const follow=modelRequest({...base,role,text:'Može, nastavimo.',history:[
-      {role:'user',text:email}, {role:'assistant',text:'Za dogovor možete koristiti Poruke.'},
-    ]}).request
-    const historical=JSON.parse(follow.contents[0]!.parts[0]!.text!)
-    assert.deepEqual(historical,{text:'',redacted:['CONTACT']})
-    assert.ok(!JSON.stringify(follow).includes(email))
+    const input=contextOf(current)
+    assert.equal(input.text,email)
+    assert.equal(input.redacted,undefined)
+    assert.equal(input.currentTopic,undefined)
+    assert.deepEqual(current.systemInstruction,normal.systemInstruction)
+    assert.deepEqual(current.generationConfig,normal.generationConfig)
+    assert.ok(!JSON.stringify(current.systemInstruction).includes(email))
+    const history=[{role:'user' as const,text:email},
+      {role:'assistant' as const,text:'Broj telefona se ne objavljuje. Možete koristiti Poruke.'}]
+    const follow=modelRequest({...base,role,text:'Može, nastavimo.',history}).request
+    assert.deepEqual(contextOf(follow).history,history)
     assert.deepEqual(follow.systemInstruction,normal.systemInstruction)
-    assert.equal(wording(follow),wording(normal))
-    assert.ok(!('currentTopic' in contextOf(follow)))
+    assert.deepEqual(follow.generationConfig,normal.generationConfig)
   }
 })
 
-test('privacy context covers a profile address and mixed turns, never a private map search',()=>{
-  const profile=contextOf(modelRequest({...base,role:'WORKER',text:address}).request)
-  assert.equal(profile.text,'')
-  assert.match(profile.currentTopic,/adresa/)
-  const mixed=contextOf(modelRequest({...base,role:'WORKER',text:'Imam svoj alat. Kontakt: pomoc@primer.invalid.'}).request)
-  assert.match(mixed.text,/svoj alat/)
-  assert.match(mixed.currentTopic,/Kontakt/)
-  const map=contextOf(modelRequest({...base,role:'NEED',locationAllowed:true,requestId:crypto.randomUUID(),text:address}).request)
-  assert.ok(!('currentTopic' in map))
-  assert.equal(map.text,address)
+test('a private address or contact does not set the topic or grant a lookup',()=>{
+  for (const text of [address,'Imam svoj alat. Kontakt: pomoc@primer.invalid.']) {
+    const ctx=contextOf(modelRequest({...base,role:'WORKER',text}).request)
+    assert.equal(ctx.text,text)
+    assert.equal(ctx.currentTopic,undefined)
+    assert.equal(ctx.locationAllowed,false)
+  }
+  const taskInput={...base,text:address,requestId:'task'}
+  const approved=contextOf(modelRequest({...taskInput,locationAllowed:true}).request)
+  const manual=contextOf(modelRequest({...taskInput,locationAllowed:false}).request)
+  assert.equal(approved.text,address)
+  assert.equal(approved.redacted,undefined)
+  assert.equal(manual.text,address)
+  assert.equal(manual.locationAllowed,false)
+  assert.equal(manual.redacted,undefined)
+})
+
+test('words about the job cannot erase a whole turn even without automatic place search',()=>{
+  for(const text of ['Potreban mi je neko da montira zvono za vrata, imam alat.',
+    'Treba fotografisati ulaz zgrade za katalog.','Može li neko da postavi interfon?',
+    'Montaža televizora na drugi sprat, nema lifta, 3 osobe, imam bušilicu.',
+    'Pitanje je da li ćete objaviti adresu, cena je 1500 din po satu.']){
+    for(const role of ['NEED','WORKER'] as const){
+      const history=[{role:'user' as const,text},{role:'assistant' as const,text:'Da li ste mislili na ulaz u zgradu?'}]
+      const ctx=contextOf(modelRequest({...base,text,role,history,locationAllowed:false}).request)
+      assert.equal(ctx.text,text)
+      assert.deepEqual(ctx.history,history)
+      assert.equal(ctx.locationAllowed,false)
+    }
+  }
 })
 
 test('a contact question without a number is preserved in both roles without inferring a new topic',()=>{
@@ -429,7 +442,7 @@ test('a contact question without a number is preserved in both roles without inf
     const request=modelRequest({...base,role,text}).request
     const input=contextOf(request)
     assert.equal(input.text,text)
-    assert.deepEqual(input.redacted,[])
+    assert.equal(input.redacted,undefined)
     assert.ok(!('currentTopic' in input))
     const schema=request.generationConfig.responseJsonSchema as {properties:{reply:{description:string;anyOf?:{description:string}[]}}}
     assert.deepEqual(input.messagesBeforeSelection,{
@@ -440,10 +453,9 @@ test('a contact question without a number is preserved in both roles without inf
     })
     assert.equal(input.known.messagesBeforeSelection,undefined)
     assert.match(schema.properties.reply.anyOf?.[0]?.description??schema.properties.reply.description,/messagesBeforeSelection/)
-    assert.match(schema.properties.reply.anyOf?.[0]?.description??schema.properties.reply.description,/privatnost i Poruke/)
-    const redacted=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
-    assert.deepEqual(contextOf(redacted).messagesBeforeSelection,input.messagesBeforeSelection)
-    assert.equal(contextOf(redacted).redacted[0],'CONTACT')
-    assert.ok(!JSON.stringify(redacted).includes('korisnik@primer.invalid'))
+    const alternate=modelRequest({...base,role,text:'Kontakt: korisnik@primer.invalid'}).request
+    assert.deepEqual(contextOf(alternate).messagesBeforeSelection,input.messagesBeforeSelection)
+    assert.equal(contextOf(alternate).text,'Kontakt: korisnik@primer.invalid')
+    assert.deepEqual(alternate.generationConfig,request.generationConfig)
   }
 })

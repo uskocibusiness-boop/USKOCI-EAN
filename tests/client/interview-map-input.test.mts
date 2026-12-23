@@ -23,7 +23,7 @@ type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:bool
   label?:string;accessibilityLabel?:string;trailing?:React.ReactElement
   children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
   initialCamera?:{center:{latitude:number;longitude:number};zoom:number};onChangeText?(text:string):void
-  onMoving?(busy:boolean):void;onPick?(point:{latitude:number;longitude:number}):void}
+  onPinTouch?(pressed:boolean):void;onMoving?(busy:boolean):void;onPick?(point:{latitude:number;longitude:number}):void}
 const noop=()=>null
 const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
 
@@ -348,6 +348,18 @@ test('inline maps preserve pending input and only offer a saved route for review
           if (full) await press('inline-expand')
           assert.equal(find(submit).disabled,false)
         }
+        await mount('tap')
+        const stale=find(submit).onPress!
+        await actOn(()=>{find(map).onPinTouch!(true);stale()})
+        await actOn(()=>{find(map).onPinTouch!(false);t.mock.timers.tick(240);stale()})
+        assert.equal(saved.length,0,'native single tap has not been reported yet')
+        assert.equal(find(submit).disabled,true)
+        await actOn(()=>{find(map).onMoving!(true);t.mock.timers.tick(700)})
+        assert.equal(find(submit).disabled,true,'movement outlives touch')
+        await actOn(()=>find(map).onMoving!(false))
+        assert.equal(find(submit).disabled,false)
+        await actOn(()=>{find(map).onPinTouch!(true);find(map).onPinTouch!(false);t.mock.timers.tick(600)})
+        assert.equal(find(submit).disabled,false,'cancelled touch without a camera event')
         await mount('move')
         await actOn(()=>{find(map).onMoving!(true);find(submit).onPress!()})
         assert.equal(saved.length,0)

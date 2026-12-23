@@ -17,7 +17,7 @@ const answer={intent:'REQUEST',status:'ASK',missing:['time'],services:[{ref:ref(
   title:'Prevoz dve kutije',description:'Potreban mi je prevoz dve kutije.',duration:null,payment:null,time:null,
   reply:{action:'SEARCH',stops:[stop(street)],next:'time'}}
 
-test('after confirmation removes the search, only the owner can still see the lookup in the conversation',async()=>{
+test('previous map words do not force a new generation, leak coordinates or authorize a search',async()=>{
   for (const [text,phrase,copy] of [
     ['Kod SPENS-a u Novom Sadu.','SPENS','Преузимање код СПЕНС-а.'],
     ['📦 Dve  kutije u Dunavskom parku.','Dunavski park','Preuzimanje kod Dunavskog parka.'],
@@ -27,16 +27,16 @@ test('after confirmation removes the search, only the owner can still see the lo
     const first=await runInterview({...input,text},async()=>envelope(a),undefined,async()=>point,undefined,undefined,async()=>'Da li je oznaka tačna?')
     const {mapRequest,...confirmed}=first.facts
     assert.ok(mapRequest?.suggestions?.length)
-    const history=[{role:'user' as const,text,sharedLocation:true as const,mapSpans:first.mapSpans},
+    const history=[{role:'user' as const,text,sharedLocation:true as const},
       {role:'assistant' as const,text:first.reply}]
     const next={...input,requestId:'b',facts:confirmed,text:'Dodajte i nošenje na sprat.',confirmedPlaces:1,history}
     const ask={intent:'REQUEST',status:'ASK',reply:'Na koji sprat?',missing:['details']}
     for(const field of ['title','description']){
-      const rejected={...ask,[field]:copy}
-      await assert.rejects(runInterview(next,async()=>envelope(rejected)),/INVALID_MODEL_RESPONSE/,
-        [field,text,JSON.stringify(first.mapSpans)].join(' '))
+      const edited=await runInterview(next,async()=>envelope({...ask,[field]:copy}))
+      assert.equal(edited.facts[field as 'title'|'description'],copy)
+      assert.equal(edited.reply,ask.reply)
     }
-    assert.equal(first.mapSpans?.length,1)
+    assert.equal('mapSpans' in first,false)
     assert.equal('mapSpans' in first.facts,false)
     let calls=0
     const fixed=await runInterview(next,async req=>{
@@ -44,28 +44,24 @@ test('after confirmation removes the search, only the owner can still see the lo
       assert.doesNotMatch(JSON.stringify(req),/mapSpans|privateLabel|resolutionId/)
       assert.equal(contextOf(req).history[0].text.replace(/ +/g,' '),text.replace(/ +/g,' '))
       return envelope({...ask,description:copy})
-    },undefined,async()=>assert.fail('history cannot authorize a lookup'),feedback=>async()=>{
-      assert.equal(feedback.section,'privateDescription')
-      calls++
-      return envelope({...ask,description:'Treba prevesti dve kutije i poneti ih na sprat.'})
-    })
-    assert.equal(calls,2)
+    },undefined,async()=>assert.fail('history cannot authorize a lookup'),()=>assert.fail('no word-based correction'))
+    assert.equal(calls,1)
     assert.equal(fixed.reply,ask.reply)
-    assert.equal(fixed.facts.description,'Treba prevesti dve kutije i poneti ih na sprat.')
+    assert.equal(fixed.facts.description,copy)
     assert.equal(fixed.facts.mapRequest,undefined)
-    assert.equal(fixed.mapSpans,undefined)
+    assert.equal('mapSpans' in fixed,false)
   }
 })
 
-test('only authorized ordered owner fragments are markers, without pin coordinates or a repeat search',async()=>{
+test('a route keeps its ordered stops without replaying a search or sending private lookup offsets',async()=>{
   const text='Od SPENS-a preko Dunavskog parka nazad do SPENS-a.'
   const where='Pogledajte sva mesta.'
   const a={...answer,reply:{...answer.reply,stops:[stop('SPENS'),stop('Dunavski park'),stop('SPENS')]}}
   const first=await runInterview({...input,text},async()=>envelope(a),undefined,async()=>point,undefined,undefined,async()=>where)
-  assert.equal(first.mapSpans?.length,2)
-  for (const marker of first.mapSpans!) assert.ok(marker.length===2 && marker.every(Number.isSafeInteger))
+  assert.equal('mapSpans' in first,false)
+  assert.deepEqual(first.facts.mapRequest?.queries,['SPENS, Novi Sad','Dunavski park, Novi Sad','SPENS, Novi Sad'])
   const second=await runInterview({...input,text:'Treba mi i prikolica.',requestId:'c',
-    history:[{role:'user',text,sharedLocation:true,mapSpans:[[-1,100],[0,8000],[0,0]]},
+    history:[{role:'user',text,sharedLocation:true},
       {role:'assistant',text:'Ko još pomaže?'}]},
     async()=>envelope({...answer,reply,description:'Kutije staju u prikolicu.'}),undefined,
     async()=>assert.fail('no lookup from history'))
@@ -94,20 +90,23 @@ test('the author sees their own full address privately after the search, indepen
   assert.doesNotMatch(JSON.stringify(request.contents),/Naziv sa mape|resolutionId|latitude/)
   const withheld=modelRequest({...next,locationAllowed:false,history:[history[0]!,{...history[1]!,role:'assistant',privateMap:true}]}).request
   assert.doesNotMatch(JSON.stringify(withheld.contents),/Primera|Naziv sa mape|resolutionId|latitude/)
-  for (const k of ['title','description']) {
-    await assert.rejects(runInterview(input,async()=>envelope({...answer,[k]:'Prevoz sa adrese '+street}),
-      undefined,async()=>assert.fail('reject before geocoding')),/INVALID_MODEL_RESPONSE/)
-  }
+  assert.doesNotMatch(JSON.stringify(result.facts.services),/Primera|Naziv sa mape/)
+  assert.equal(result.facts.mapRequest?.suggestions?.[0],point)
 })
 
-test('a valid private stop cannot authorize a different number, an access code, contact or extra address',async()=>{
+test('private prose cannot change the selected address, add contacts to the job or confirm a point',async()=>{
   for(const question of [
     'Na Bulevaru Primera 18?', 'Bulevar Primera 17, šifra ulaza 377?', 'Bulevar Primera 17, stan 22?',
     'Da li je na adresi Bulevar Primera 17 ili Ulica Druga 28?', 'Bulevar Primera 17, kontakt 060 222 33 44?',
     'Bulevar Primera 17, korisnik@example.invalid?',
   ]){
-    await assert.rejects(runInterview(input,async()=>envelope(answer),undefined,async()=>point,
-      undefined,undefined,async()=>question),/PRIVATE_REPLY/,question)
+    const result=await runInterview(input,async()=>envelope(answer),undefined,async()=>point,
+      ()=>assert.fail('no word-based correction'),undefined,async()=>question)
+    assert.equal(result.reply,question)
+    assert.deepEqual(result.facts.mapRequest?.queries,[street+', '+city])
+    assert.deepEqual(result.facts.mapRequest?.suggestions,[point])
+    assert.equal(result.facts.description,answer.description)
+    assert.equal(JSON.stringify(result.facts).includes(question),false)
   }
 })
 

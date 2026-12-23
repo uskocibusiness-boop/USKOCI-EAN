@@ -140,7 +140,7 @@ test('a resumed search uses exactly the corresponding Gemini outcome and does no
   }
 })
 
-test('the town question can include the authorized street, but not unrelated addresses or entrance details',async()=>{
+test('the town question in private chat cannot itself set a town or an entrance',async()=>{
   const [text,phrase]=samples[0]
   const input=begin(text)
   const ask=first(phrase)
@@ -156,8 +156,12 @@ test('the town question can include the authorized street, but not unrelated add
   assert.equal((await run(own)).reply,own)
   assert.equal((await run(cityQuestion)).reply,cityQuestion)
   const unsafe='Na adresi Bulevar oslobođenja 91, stan 3?'
-  await assert.rejects(run(unsafe),/PRIVATE_REPLY/)
-  await assert.rejects(run(unsafe,[...ask.reply.stops,...ask.reply.stops]),/PRIVATE_REPLY/)
+  for (const stops of [ask.reply.stops,[...ask.reply.stops,...ask.reply.stops]]) {
+    const result=await run(unsafe,stops)
+    assert.equal(result.reply,unsafe)
+    assert.equal(result.facts.mapRequest,undefined)
+    assert.equal(JSON.stringify(result.facts).includes('oslobođenja'),false)
+  }
   await assert.rejects(runInterview(input,async()=>envelope({...decision,reply:own,lookup:[]})),invalid('mapAction'))
 })
 

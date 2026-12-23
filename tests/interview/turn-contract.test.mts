@@ -83,10 +83,22 @@ test('recent profile variants are not cut off at character 420; accepted text su
   }
 })
 
-test('redaction is evidence of omitted contact, not evidence of intent to publish it',()=>{
-  const request=modelRequest({...base,text:'Možete me dobiti na primer@example.invalid, treba mi šest kutija.'}).request
-  assert.doesNotMatch(JSON.stringify(request),/primer@example/)
-  assert.doesNotMatch(contextOf(request).currentTopic,/u javnom opisu/)
+test('a contact in private text gives the server no authority to infer publication intent',async()=>{
+  const text='Možete me dobiti na primer@example.invalid, treba mi šest kutija.'
+  const reply='Da li je važno da kutije budu iste veličine?'
+  let calls=0
+  const result=await runInterview({...base,text},async request=>{
+    calls++
+    const context=contextOf(request)
+    assert.equal(context.text,text)
+    assert.equal(context.redacted,undefined)
+    assert.equal(context.currentTopic,undefined)
+    assert.doesNotMatch(JSON.stringify(request.systemInstruction),/primer@example/)
+    return envelope(checkedDecision(request.generationConfig.responseJsonSchema,{...ask,reply}))
+  })
+  assert.equal(calls,1)
+  assert.equal(result.reply,reply)
+  assert.equal(result.facts.description,undefined)
 })
 
 test('a question resolved before the pin is never displayed as conversation history',async()=>{

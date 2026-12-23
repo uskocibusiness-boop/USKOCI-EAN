@@ -36,7 +36,7 @@ const receipt={id:'draft',state:'DONE',draft:{id:'draft',version:1}}
 type Fault = number|'disconnect'|'stale'|'timeout'|'stall'
 type Scenario = {live?:boolean;supplement?:string;newTitle?:boolean;correct?:boolean;phases?:boolean;failures?:Fault[]
   elapsed?:number; map?:'BEGIN'|'RESOLVE'|'ok'|'missing'|'several'; fail?:boolean
-  answerFault?:'decline'|'lostGrant'|'lostReceipt'|'private'|'outage'}
+  answerFault?:'decline'|'lostGrant'|'lostReceipt'|'invalid'|'outage'}
 
 async function run({live=false,supplement,newTitle=false,correct=false,phases=false,failures=[],elapsed=0,map,fail=false,answerFault}:Scenario={}) {
   const steps:string[]=[],timers:number[]=[],commits:string[]=[],logs:string[]=[]
@@ -73,7 +73,7 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
         steps.push('answer.model')
         if(phases) now=6500
         answers.push(String(init.body))
-        const reply=answerFault==='private'?'Je li to Ulica Izmišljena, stan 27?':
+        const reply=answerFault==='invalid'?'   ':
           mapText[map==='ok'?'found':map==='missing'||map==='several'?map:'unavailable']
         return Response.json(envelope(checkedDecision(schema,{reply}),'STOP',briefUsage))
       }
@@ -294,15 +294,15 @@ test('only a lost short-answer receipt may repeat, never the lookup or generatio
   }
 })
 
-test('denied or uncertain map grants spend nothing further and a private answer settles its own claim',async()=>{
-  for (const answerFault of ['decline','lostGrant','private'] as const) {
+test('denied or uncertain map grants spend nothing further and a malformed answer settles its own claim',async()=>{
+  for (const answerFault of ['decline','lostGrant','invalid'] as const) {
     const out=await run({map:'ok',answerFault})
     assert.deepEqual(out.steps,['begin','reserve','model','BEGIN','location','RESOLVE','answer.reserve',
-      ...(answerFault==='private'?['answer.model','answer.fail']:[]),'fail'])
+      ...(answerFault==='invalid'?['answer.model','answer.fail']:[]),'fail'])
     assert.equal(out.body.state,'FAILED')
     assert.deepEqual(JSON.parse(out.failed[0]!).args.usage,usage)
     assert.equal(out.commits.length,0)
-    if (answerFault==='private')
+    if (answerFault==='invalid')
       assert.deepEqual(JSON.parse(out.bills[1]!).args,{requestId:'request',draftId:'draft',claim:'claim',usage:briefUsage})
   }
 })

@@ -1,5 +1,4 @@
 import { responsePayload } from '../moderation/provider.ts'
-import { privacyReason } from '../moderation/privacy.ts'
 import { afterMapTopics } from './map-request.ts'
 import { metering } from './metering.ts'
 import { clean } from './text.ts'
@@ -67,8 +66,7 @@ async function generate(request:GeminiRequest,step:MapStep,transport:MapTranspor
     if (confirmed?.allowCopy && 'review' in proposal && proposal.review!=null)
       review=finalCopy(indexCatalog(confirmed.input.catalog!),confirmed.input,proposal.review)
     if(!claim || Object.keys(proposal).some(k=>k!=='reply' && !(confirmed?.allowCopy && k==='review')) ||
-      !clean(proposal.reply,600) ||
-      privacyReason(proposal.reply,'assistant')) throw Error('INVALID_REPLY')
+      !clean(proposal.reply,600)) throw Error('INVALID_REPLY')
     text=proposal.reply
   } catch(error) {
     if(claim) await step(prefix+'fail',{...args,claim,...(usage && {usage})}).catch(()=>undefined)
@@ -92,6 +90,14 @@ export async function confirmedMap(step:MapStep,transport:MapTransport,cache:Int
   const base=cache.latest
   const context=await step('map.begin',{catalogVersion:base?.version??null})
   if(context.state==='DONE') return 'CURRENT'
+  if(context.state==='FAILED') return 'FAILED'
+  // Only an acknowledged terminal receipt settles a follow-up. A timeout
+  // alone cannot tell us whether the answer was durably saved.
+  let last=context
+  const record:MapStep=async (phase,args)=>{
+    last=await step(phase,args)
+    return last
+  }
   const {state,turnId,language,topic,currency,market,timeZone,now,facts,history,
     confirmedAreas,confirmedLocalities,confirmedPlaces}=context
   if(state!=='ACQUIRED'||!turnId||!language||!currency||!market||!timeZone||!now||!facts||
@@ -109,10 +115,11 @@ export async function confirmedMap(step:MapStep,transport:MapTransport,cache:Int
       generation:{responseMimeType:'application/json',candidateCount:1,maxOutputTokens:allowCopy?960:384,
         thinkingConfig:{thinkingLevel:'low'},responseJsonSchema:allowCopy?reviewSchema:replySchema},
     })
-    await generate(request,step,transport,{turnId,input,allowCopy})
+    await generate(request,record,transport,{turnId,input,allowCopy})
     return 'CURRENT'
   } catch {
+    if(last.state==='DONE') return 'CURRENT'
     console.warn(JSON.stringify({event:'map_followup_failed'}))
-    return 'SKIP'
+    return last.state==='FAILED' ? 'FAILED' : 'SKIP'
   }
 }

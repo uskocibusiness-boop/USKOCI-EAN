@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
-import { InvalidModelResponse } from '../../supabase/functions/_shared/interview/services.ts'
+import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { base, envelope, task } from './dialogue.mts'
 
 const city='Novi Sad'
@@ -18,17 +18,14 @@ function trial(text:string,map:unknown,copy:Partial<typeof decision>={},input:Pa
     undefined,async query=>{queries.push(query);return 'missing'},undefined,undefined,async()=>copy.reply??missing)
   return {turn,queries,calls:()=>calls}
 }
-async function rejected(probe:ReturnType<typeof trial>,section='privateDescription') {
-  await assert.rejects(probe.turn,(error:unknown)=>{
-    assert.ok(error instanceof InvalidModelResponse)
-    assert.deepEqual(JSON.parse(JSON.stringify(error)),{section,reason:'PRIVATE_ADDRESS'})
-    return true
-  })
+async function draft(probe:ReturnType<typeof trial>,expectedSearches=1) {
+  const result=await probe.turn
   assert.equal(probe.calls(),1)
-  assert.deepEqual(probe.queries,[])
+  assert.equal(probe.queries.length,expectedSearches)
+  return result.facts
 }
 
-test('a validated private stop is excluded from new public copy before any lookup',async()=>{
+test('private draft and approved location lookup do not compete for words in the model decision',async()=>{
   for (const [text,phrase,description] of [
     ['U Novom Sadu kod SPENS-a.','SPENS','Preuzimanje stolica je u Novom Sadu kod SPENS-a.'],
     ['Kod SPENS-a.','SPENS','Преузимање код СПЕНС-а.'],
@@ -36,33 +33,36 @@ test('a validated private stop is excluded from new public copy before any looku
     ['U Dunavskom parku.','Dunavski park','Dolazim do Dunavskog parka.'],
     ['Kod Trga Kapljica.','Трг Капљица','Preuzimanje kod Trga Kapljica.'],
     ['Izmišljena 17.','Izmišljena 17','Preuzimanje u Izmišljenoj.'],
-  ] as const) await rejected(trial(text,search(stop(phrase)),{description}))
-  await rejected(trial('Kod SPENS-a.',search(stop('SPENS')),{title:'Preuzimanje kod SPENS-a'}),'privateTitle')
-  await rejected(trial('Kod SPENS-a pa do Dunavskog parka.',search(stop('SPENS'),stop('Dunavski park')),
-    {description:'Doći do Dunavskog parka.'}))
+  ] as const) assert.equal((await draft(trial(text,search(stop(phrase)),{description}))).description,description)
+  const title='Preuzimanje kod SPENS-a'
+  assert.equal((await draft(trial('Kod SPENS-a.',search(stop('SPENS')),{title}))).title,title)
+  const description='Doći do Dunavskog parka.'
+  assert.equal((await draft(trial('Kod SPENS-a pa do Dunavskog parka.',search(stop('SPENS'),stop('Dunavski park')),
+    {description}),2)).description,description)
 })
 
-test('the same check covers a pending phrase and the authorized RESUME without a new phrase',async()=>{
+test('a pending landmark can be resumed only after the user provides a city',async()=>{
   const text='Kod SPENS-a.'
   const initial=search(stop('SPENS',null))
   const copy={description:'Preuzimanje kod SPENS-a.'}
-  await rejected(trial(text,initial,copy))
+  assert.equal((await draft(trial(text,initial,copy),0)).description,copy.description)
   const first=await trial(text,initial).turn
   assert.ok(first.facts.pendingStreet)
   const input:Partial<InterviewInput>={facts:first.facts,requestId:'next',
     history:[{role:'user',text},{role:'assistant',text:first.reply}]}
   const resume={action:'RESUME',city,next:'time'}
-  await rejected(trial(city,resume,copy,input))
+  assert.equal((await draft(trial(city,resume,copy,input))).description,copy.description)
   const allowed=trial(city,resume,{},input)
   assert.equal((await allowed.turn).facts.description,decision.description)
   assert.deepEqual(allowed.queries,['spens, '+city])
 })
 
-test('a numeric supplement protects the assembled name without banning a quantity',async()=>{
+test('a house number supplied later neither censors a job noun nor changes a quantity',async()=>{
   const first=await trial('Kod Izmišljene.',search(stop('Izmišljena'))).turn
   const input={facts:first.facts,requestId:'next'}
   const update=search(stop('17',city,true))
-  await rejected(trial('Broj je 17.',update,{description:'Preuzimanje u Izmišljenoj.'},input))
+  const copy='Preuzimanje u Izmišljenoj.'
+  assert.equal((await draft(trial('Broj je 17.',update,{description:copy},input))).description,copy)
   const allowed=trial('Broj je 17.',update,{description:'Donosim 17 stolica.'},input)
   assert.equal((await allowed.turn).facts.description,'Donosim 17 stolica.')
   assert.deepEqual(allowed.queries,['Izmišljena 17, '+city])
@@ -84,7 +84,8 @@ test('an authorized fuller name is checked as a whole, leaving the original noun
   const first=await trial('Pozorište.',search(stop('Pozorište'))).turn
   const input={facts:first.facts,requestId:'next'}
   const update=search(stop('Narodno pozorište',city,true))
-  await rejected(trial('Narodno pozorište.',update,{description:'Dolazim kod Narodnog pozorišta.'},input))
+  const copy='Dolazim kod Narodnog pozorišta.'
+  assert.equal((await draft(trial('Narodno pozorište.',update,{description:copy},input))).description,copy)
   const description='Pripremam rekvizite za pozorište u Novom Sadu.'
   const safe=trial('Narodno pozorište.',update,{description},input)
   assert.equal((await safe.turn).facts.description,description)
@@ -123,22 +124,19 @@ test('a word inside another word, a job noun or an unchanged field is not new lo
   assert.deepEqual(probe.queries,['park, '+city])
 })
 
-test('a correction cannot expose either verified private name by dropping the lookup',async()=>{
+test('a job mentioning a park can keep both real stops without a corrective generation',async()=>{
   const route=search(stop('Dunavski park'),stop('SPENS'))
-  const first=envelope({...decision,description:'Preuzimanje u Dunavskom parku.',reply:route})
   const input={...base,locationAllowed:true,requestId:'synthetic',text:'Od Dunavskog parka do SPENS-a u Novom Sadu.'}
-  for (const copy of ['Od Dunavskog parka prevoz stolica.', 'Prevoz do SPENS-a.']) {
-    let searches=0
-    const turn=runInterview(input, async()=>first,undefined,async()=>{searches++;return 'missing'},()=>async()=>
-      envelope({...decision,description:copy}))
-    await assert.rejects(turn,(err:unknown)=>err instanceof InvalidModelResponse && err.section==='privateDescription')
-    assert.equal(searches,0)
+  for (const description of ['Od Dunavskog parka prevoz stolica.', 'Prevoz do SPENS-a.']) {
+    const queries:string[]=[]
+    const result=await runInterview(input,async()=>envelope({...decision,description,reply:route}),
+      undefined,async q=>{queries.push(q);return 'missing'},()=>assert.fail('no corrective generation'),
+      undefined,async()=>missing)
+    assert.deepEqual(queries,['Dunavski park, Novi Sad','SPENS, Novi Sad'])
+    assert.equal(result.facts.description,description)
+    assert.equal(result.reply,missing)
+    assert.doesNotMatch(JSON.stringify(modelRequest({...input,facts:result.facts}).request.contents),/resolutionId|privateLabel/)
   }
-  const queries:string[]=[]
-  const result=await runInterview(input,async()=>first,undefined,async q=>{queries.push(q);return 'missing'},
-    ()=>async()=>envelope({...decision,reply:route}),undefined,async()=>missing)
-  assert.deepEqual(queries,['Dunavski park, Novi Sad','SPENS, Novi Sad'])
-  assert.equal(result.facts.description,decision.description)
 })
 
 test('separate private lookup from public job edits without repeating the full interview',async()=>{

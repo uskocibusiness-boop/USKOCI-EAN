@@ -41,18 +41,32 @@ export function errorText(error: unknown,t: Translator) {
 /** Native gesture, reverse result and button events can arrive in the same
  * render. Only the current, still visible position can be submitted. */
 export function usePinPosition(initial:()=>PinChoice|null) {
-  const [view,render]=useState(()=>({choice:initial(),moving:false,locating:false}))
+  const [view,render]=useState(()=>({choice:initial(),moving:false,locating:false,touching:false}))
+  const release=useRef<ReturnType<typeof setTimeout>|undefined>(undefined)
+  useEffect(()=>()=>clearTimeout(release.current),[])
   const current=useRef(view)
   const change=(patch:Partial<typeof view>)=>{
     current.current={...current.current,...patch}
     render(current.current)
   }
-  return {...view,
+  return {...view,moving:view.moving || view.touching,
+    // MapLibre waits for a possible double tap before reporting a single tap.
+    // Guard the previous pin from touch-down until the camera takes over.
+    // A cancelled touch or a gesture without movement must not lock the form.
+    onPinTouch:(pressed:boolean)=>{
+      if (!pressed && !current.current.touching) return
+      clearTimeout(release.current)
+      if (pressed) change({touching:true})
+      release.current=setTimeout(()=>change({touching:false}),pressed ? 1200 : 500)
+    },
     setChoice:(choice:PinChoice)=>change({choice}),
-    setMoving:(moving:boolean)=>{if (current.current.moving!==moving) change({moving})},
+    setMoving:(moving:boolean)=>{
+      if (moving) {clearTimeout(release.current);change({moving,touching:false})}
+      else if (current.current.moving) change({moving})
+    },
     locate:(locating:boolean)=>change({locating}),
     claim:()=>{
-      if (current.current!==view || view.moving || view.locating || AppState.currentState!=='active') return false
+      if (current.current!==view || view.touching || view.moving || view.locating || AppState.currentState!=='active') return false
       change({}) // retire this button synchronously, allow retry after render
       return true
     },

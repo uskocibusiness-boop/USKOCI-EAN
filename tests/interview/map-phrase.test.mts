@@ -14,6 +14,9 @@ function find(text:string,phrase:string,patch:Partial<InterviewInput>={}) {
 test('only the model selects a contiguous landmark, in either Serbian script',()=>{
   for (const [text,name] of [
     ['U Dunavskom parku kod jezera.','Dunavski park'],
+    ['U Dunavskom parku, napomena: kod Malog trga','Mali trg'],
+    ['Потребна помоћ комшији код СПЕНС-а у Новом Саду.','SPENS'],
+    ['Treba izneti orman na drugi sprat u Oglednoj 17 u Novom Sadu.','Ogledna 17'],
     ['Ispred Gradskog muzeja, na klupi.','Gradski muzej'],
     ['Kraj Gradskog trga','Gradski trg'],
     ['Kod SPENS-a.','SPENS'],
@@ -44,7 +47,7 @@ test('a changed stem, new word, contact, missing separator or inferred number ne
     ['Kod SPENS-centra','SPENS'],
     ['Kod Superparka','park'],
     ['У Дунавском парку','Дунавски кварт'],
-    ['U Dunavskom parku, napomena: kod Malog trga','Mali trg'],
+
     ['Kontakt: test@example.invalid','test'],
     ['Pozovi 060 000 0000','060 000 0000'],
     ['U Ulici Izmišljenoj 17','Ulica Izmišljena 18'],

@@ -158,10 +158,10 @@ test('separate lookup response never replaces the main bill and never repeats th
       assert.doesNotMatch(JSON.stringify(outcome),/pijac|Novi Sad|ponude|history|inlineData/i)
       return reply
     })
-    if (reply===sensitive) await assert.rejects(result,/PRIVATE_REPLY/)
-    else {
+    {
       const value=await result
-      assert.equal(value.reply,clean)
+      assert.equal(value.reply,reply)
+      assert.ok(!JSON.stringify(value.facts).includes(sensitive))
       assert.equal(value.usage.totalTokenCount,7636)
       assert.equal(value.facts.priceMode,'OFFERS')
       assert.deepEqual(value.facts.mapRequest?.suggestions,[point])

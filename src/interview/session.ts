@@ -8,7 +8,7 @@ import { backend } from '@/data/client'
 import { interview, invoke } from '@/data/edge'
 import { commit, Failure, read } from '@/data/rpc'
 import { sessionIdentity } from '@/data/session-identity'
-import { createDraftController, type ServiceApproval } from './controller'
+import { createDraftController, type MapReceipt, type ServiceApproval } from './controller'
 import { invalidateInterview } from './home-resume'
 import { interviewJournal } from './journal'
 import { withoutSearch } from './submit.ts'
@@ -45,7 +45,7 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     commit:(op,token)=>commit(op.op,op.body,op.requestId,token),
     confirmedMap:role==='NEED' && sessionId ? {
       sessionId,canSend,
-      ask:(body,token,signal)=>invoke<{state:'CURRENT'|'SKIP'}>('interview',body,token,signal),
+      ask:(body,token,signal)=>invoke<MapReceipt>('interview',body,token,signal),
     } : undefined,
     service:sessionId ? {sessionId,refresh:(request,token)=>invoke<{state:'CURRENT'}>('interview',request,token)} : undefined,
     dispatch:(taskId,token,signal)=>backend().functions.invoke('match-dispatch',{

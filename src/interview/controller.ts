@@ -12,6 +12,7 @@ type Change = Extract<Journal,{kind:'change'}>
 // Bound to one visible review. Never persist or replay a device grant.
 export type ServiceApproval = () => Promise<(() => boolean)|undefined>
 type Receipt = {id:string;dispatchPending?:boolean}
+export type MapReceipt = {state:'CURRENT'|'SKIP';reason?:'FAILED'}
 type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
 type IO = Transport & {
   uuid:()=>string
@@ -20,7 +21,7 @@ type IO = Transport & {
     sessionId:string
     canSend:()=>boolean
     ask:(body:{operation:'confirmedMap';requestId:string;draftId:string;version:number},token:string,
-      signal:AbortSignal)=>Promise<{state:'CURRENT'|'SKIP'}>
+      signal:AbortSignal)=>Promise<MapReceipt>
   }
   service?:{
     sessionId:string
@@ -37,6 +38,7 @@ type State = Fields & {
   delayMs:number
   recovery?:'network'|'reconnect'
   askingMap?:string
+  mapNoReply?:string
 }
 const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
@@ -136,6 +138,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (outdatedProfile(value) && !outdatedProfile(state.draft)) io.invalidate(true)
     stream++
     set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined,
+      mapNoReply:state.draft?.version===value.version && value.facts.mapNext?.turnId===state.mapNoReply
+        ? state.mapNoReply : undefined,
       restoredRequestId:state.draft?.version===value.version ? state.restoredRequestId : undefined})
     return value
   }
@@ -306,7 +310,10 @@ export function createDraftController(userId:string, role:Role, existing:string|
         const receipt=await Promise.race([sent,new Promise<undefined>(resolve=>{
           timer=setTimeout(()=>{resolve(undefined);cancel.abort()},8_000)
         })])
-        if (receipt?.state==='SKIP') return
+        if (receipt?.state==='SKIP') {
+          if (receipt.reason==='FAILED' && active() && state.draft===draft) set({mapNoReply:next.turnId})
+          return
+        }
         uncertain=!receipt
       } catch (error) {
         uncertain=fault(error) && error.code==='NETWORK' && error.uncertain===true

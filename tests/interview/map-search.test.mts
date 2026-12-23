@@ -183,11 +183,15 @@ test('only the selected map outcome is shown to the answering model, never the p
     assert.equal(JSON.stringify(res).includes(privateReply),false)
   }
   for (const outcome of ['unavailable','missing'] as const) {
-    await assert.rejects(runInterview(input,async()=>envelope(decision),undefined,async()=>outcome,
-      undefined,undefined,answer(outcome,privateReply)),/PRIVATE_REPLY/)
+    const owner=await runInterview(input,async()=>envelope(decision),undefined,async()=>outcome,
+      undefined,undefined,answer(outcome,privateReply))
+    assert.equal(owner.reply,privateReply)
+    assert.ok(!JSON.stringify(owner.facts).includes(privateReply))
   }
-  await assert.rejects(runInterview({...input,locationAllowed:false},async()=>envelope({
-    ...decision,reply:privateReply})),/PRIVATE_REPLY/)
+  const direct=await runInterview({...input,locationAllowed:false},async()=>envelope({
+    ...decision,reply:privateReply}))
+  assert.equal(direct.reply,privateReply)
+  assert.equal(direct.facts.mapRequest,undefined)
 })
 
 test('a lost map receipt retries settlement only and never bills the main decision a second time',async()=>{
@@ -271,7 +275,7 @@ test('an outage is reported as such and a failed answer never repeats the paid l
   let decisions=0,searches=0,answers=0,corrections=0
   await assert.rejects(runInterview(input,async()=>{decisions++;return envelope(decision)},undefined,
     async()=>{searches++;return 'several'},()=>{corrections++;return undefined},undefined,
-    async()=>{answers++;return 'Jeste li u ulici Ulica Izmišljena 17?'}),/PRIVATE_REPLY/)
+    async()=>{answers++;return '  '}),/INVALID_REPLY/)
   assert.deepEqual([decisions,searches,answers,corrections],[1,1,1,0])
 })
 
@@ -384,8 +388,10 @@ test('a city clarification uses Gemini’s private question without calling the 
     undefined,undefined,answer('town',question))
   assert.equal(first.reply,question)
   assert.ok(first.facts.pendingStreet && !JSON.stringify(first.facts).includes(place))
-  await assert.rejects(runInterview({...input,text:place},async()=>envelope(proposal),undefined,provider,
-    undefined,undefined,answer('town','Koja je šifra ulaza?')),/PRIVATE_REPLY/)
+  const privateQuestion=await runInterview({...input,text:place},async()=>envelope(proposal),undefined,provider,
+    undefined,undefined,answer('town','Koja je šifra ulaza?'))
+  assert.equal(privateQuestion.reply,'Koja je šifra ulaza?')
+  assert.deepEqual(privateQuestion.facts,first.facts)
   const direct=await runInterview({...input,text:place},async()=>envelope(proposal),undefined,provider,
     undefined,undefined,answer('town',city))
   assert.equal(direct.reply,city)
@@ -680,7 +686,7 @@ test('a fuller landmark name can include the same word without sending it twice'
   assert.deepEqual(sent,[full+', Novi Sad'])
 })
 
-test('a private suggestion may be used in this turn but not a later unrelated question or a public field',async()=>{
+test('a prior suggestion cannot silently authorize another lookup or enter context as a confirmed place',async()=>{
   for (const place of ['Ogled 24','Ispitni most','Ada 24']) {
     const current={...input,text:place}
     const copied='Da li je to '+place+'?'
@@ -697,11 +703,13 @@ test('a private suggestion may be used in this turn but not a later unrelated qu
     for(const locationAllowed of [true,false]) {
       const next={...current,facts:safe.facts,text:'Još jedan detalj.',requestId:'b',locationAllowed}
       for(const key of ['reply','title','description']) {
-        await assert.rejects(runInterview(next,async body=>{
+        const owner=await runInterview(next,async body=>{
           assert.ok(!JSON.stringify(body.contents).includes(place))
           return envelope({status:'ASK',intent:'REQUEST',reply:key==='reply'?copied:normal,
             task:key==='reply'?null:{[key]:copied}})
-        },undefined,missing),key==='reply' ? /PRIVATE_REPLY/ : /INVALID_MODEL_RESPONSE/)
+        },undefined,missing)
+        assert.equal(owner.reply,key==='reply'?copied:normal)
+        assert.deepEqual(owner.facts.mapRequest,safe.facts.mapRequest)
       }
     }
     assert.equal(calls,2)

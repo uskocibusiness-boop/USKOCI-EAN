@@ -64,7 +64,10 @@ export function TaskMap(props: TaskMapProps) {
     if (!seed && visible && !invalid) setSeed(nativeCamera(props.initialCamera, visible))
   }, [seed, visible, invalid, props.initialCamera])
 
-  return <View style={s.frame} testID={props.testID ?? 'task-map'} onLayout={event => {
+  const touch=props.mode==='pick' ? props.onPinTouch : undefined
+  return <View style={s.frame} testID={props.testID ?? 'task-map'}
+    onTouchStart={touch && (()=>touch(true))} onTouchEnd={touch && (()=>touch(false))}
+    onTouchCancel={touch && (()=>touch(false))} onLayout={event => {
     const { width, height } = event.nativeEvent.layout
     setSize(old => old.width === width && old.height === height ? old : { width, height })
   }}>

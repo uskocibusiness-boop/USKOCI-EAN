@@ -77,8 +77,12 @@ test('an unverified name never opens the city centre, even when all other facts 
   }
 })
 
-test('an unsafe clarification is rejected without revealing a phone',async()=>{
-  await assert.rejects(trial(search(stop('TC Promenada')),{},{},'Može li kontakt na 060 123 4567?'),/PRIVATE_REPLY/)
+test('a private clarification is not a search query or a change of public details',async()=>{
+  const privateReply='Može li kontakt na 060 123 4567?'
+  const {result,calls}=await trial(search(stop('TC Promenada')),{},{},privateReply)
+  assert.deepEqual(calls,[])
+  assert.equal(result.reply,privateReply)
+  assert.ok(!JSON.stringify(result.facts).includes('060'))
 })
 
 test('a rejected replacement retires the previous proposal and a new exact answer can recover',async()=>{

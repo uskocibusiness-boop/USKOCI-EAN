@@ -44,6 +44,7 @@ export type TaskMapProps = Readonly<{
   onCamera?: (viewport: MapViewport, reason: CameraReason) => void
   /** A local candidate, never a confirmation or a save. */
   onPick?: (point: MapPoint) => void
+  onPinTouch?: (pressed: boolean) => void
   onMoving?: (moving: boolean) => void
   onCommandHandled?: (key: string | number) => void
   onStatus?: (status: 'loading' | 'ready' | 'error') => void

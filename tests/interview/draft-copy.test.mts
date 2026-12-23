@@ -65,14 +65,14 @@ test('a saved description by itself cannot suppress the request for a missing ti
   assert.match(instructions({services:[],description}),/radnj/i)
 })
 
-test('an explicit revision, private content, or preview cannot silently discard a proposed value',async()=>{
+test('an explicit revision, malformed field or preview cannot silently discard a proposed value',async()=>{
   for (const field of ['title','description'] as const) {
     for(const [value,context,change,reason] of [
       [':draft.x',{focus:{field}}, {},field],
       [':draft.x',{facts:{services:[],[field]:'Prethodna verzija'}},{},field],
       [':draft.x',{}, {clear:[field]},field],
       [':draft.x',{}, {status:'READY',time:{kind:'FLEXIBLE'},missing:[]},field],
-      ['Pozovite 064 111 2222',{}, {},field==='title'?'privateTitle':'privateDescription'],
+      [':draft.y',{focus:{field}}, {},field],
       ['C'.repeat(4001),{}, {},field],
     ] as const){
       const bad={...proposal,title,...change,[field]:value}

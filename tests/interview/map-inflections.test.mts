@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type InterviewFacts, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
-import { mentionsPhrase, newMapRequest, pendingStreet } from '../../supabase/functions/_shared/interview/map-request.ts'
+import { newMapRequest, pendingStreet } from '../../supabase/functions/_shared/interview/map-request.ts'
+import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { processGeo } from '../../supabase/functions/_shared/places/geo.ts'
 import { base, envelope, task } from './dialogue.mts'
 
@@ -103,10 +104,14 @@ test('a city supplied later continues the original private span, even across Ser
   }
 })
 
-test('a private inflected phrase is still recognized in an alternate model reply',()=>{
-  assert.equal(mentionsPhrase('Да ли сте код Трга Капљица 759?','Trg Kapljica 759'),true)
-  assert.equal(mentionsPhrase('Mislite na Trg Kapljica 759?','Трга Капљица 759'),true)
-  assert.equal(mentionsPhrase('Да ли сте код Трга Капљица 759?','Trg Druženja 759'),false)
+test('case and script changes in the owner dialogue are preserved without authorizing a new search',()=>{
+  const history=[{role:'user' as const,text:'Trg Kapljica 759',sharedLocation:true as const},
+    {role:'assistant' as const,text:'Да ли сте код Трга Капљица 759?'}]
+  const next={...input,history,text:'Да, тамо.'}
+  const {contents}=modelRequest(next).request
+  assert.equal(JSON.parse(contents[0]!.parts[0]!.text!).text,history[0]!.text)
+  assert.equal(contents[1]!.parts[0]!.text,history[1]!.text)
+  assert.equal(newMapRequest(next,facts(),[{stop:1,phrase:'Trg Druženja 759'}]),undefined)
 })
 
 test('a city already in context produces a single RS search via the actual adapter and a fake transport',async()=>{

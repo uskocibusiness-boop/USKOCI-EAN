@@ -108,7 +108,10 @@ export interface InterviewInput {
   facts?: InterviewFacts
   /** A review action still uses one versioned, conversational turn. */
   focus?: InterviewFocus
-  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true; sharedLocation?: true; mapSpans?: MapSpan[] }[]
+  history?: { role: 'user' | 'assistant'; text: string; privateMap?: true; sharedLocation?: true }[]
+  /** Service-only reminder. Never copied into a history entry or a fact. */
+  unappliedText?: string
+  onUnapplied?: (error:Error)=>void
   catalog?: Catalog
   businessEnabled?: boolean
   /** Verified images attached to the current private message only. */
@@ -130,7 +133,7 @@ export interface InterviewInput {
 /** A closed classification from our decoder. No previous output, logs or
  * arbitrary exception strings are ever included in the follow-up request. */
 export type Correction = {
-  issue: 'INCOMPLETE_FIELDS'|'INVALID_MODEL_RESPONSE'|'CONFLICTING_STATUS'|'INVALID_COVERAGE'|'INVALID_REPLY'|'PRIVATE_REPLY'
+  issue: 'INCOMPLETE_FIELDS'|'INVALID_MODEL_RESPONSE'|'CONFLICTING_STATUS'|'INVALID_COVERAGE'|'INVALID_REPLY'
   section?: string
   reason?: string
   /** Names only, taken from the server's finite public task schema. */
@@ -165,12 +168,7 @@ export interface GeminiRequest {
 
 export type GeminiTransport = (body: GeminiRequest) => Promise<unknown>
 
-// Offsets into that turn's normalized user text. Only Edge and the private
-// turn record see these. They are neither model inputs nor reusable lookups.
-export type MapSpan = [start:number,size:number]
-
 export interface InterviewResult {
-  mapSpans?: MapSpan[]
   mapAck?: true
   reply: string
   facts: InterviewFacts

@@ -33,7 +33,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   const label = draft.facts.locations![index]!
   const [suggestion] = useState(() => !previous && enabled && allowSearch
     ? draft.facts.mapRequest?.suggestions?.[index] : undefined)
-  const {choice,setChoice,moving,setMoving:move,claim} = usePinPosition(() => {
+  const {choice,setChoice,onPinTouch,moving,setMoving:move,claim} = usePinPosition(() => {
     if (initial) return initial
     return (suggestion ? suggestedPin(draft,index) : null)
       ?? startingPin(label,draft.market,false,previous)
@@ -83,7 +83,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     </View>
     {choice && <View style={s.map} onTouchStart={()=>onPan(true)} onTouchEnd={()=>onPan(false)}
       onTouchCancel={()=>onPan(false)}>
-      <TaskMap mode="pick" testID="map-inline" initialCamera={{center:choice.pin,zoom:choice.zoom}}
+      <TaskMap mode="pick" testID="map-inline" onPinTouch={onPinTouch} initialCamera={{center:choice.pin,zoom:choice.zoom}}
         onStatus={status}
         interactive={canAct} pinRole={index>0 && index===draft.facts.locations!.length-1?'end':'start'}
         onMoving={value=>{

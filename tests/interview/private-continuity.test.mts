@@ -32,20 +32,22 @@ test('preserve both speakers and late facts over 12 exchanges, not just the firs
   assert.equal(result.text,JSON.stringify(result.request))
 })
 
-test('address replay is scoped to original permission and current consent, contacts are still private',()=>{
+test('map consent controls old shared lookups, not ordinary chat in the same draft',()=>{
   const previous='Bulevar Primera 18. Čekanje je 15 minuta. Kontakt primer@example.invalid'
+  const reply='Potvrđujete li da je polazište Bulevar Primera 18?'
   function query(then:boolean,now:boolean) {
     const {request}=modelRequest({...base,text:'Ponovi polazište.',requestId:'next',locationAllowed:now,
       history:[{role:'user',text:previous,...(then&&{sharedLocation:true as const})},
-        {role:'assistant',text:'Da li Vam odgovara oznaka?'}]})
-    return JSON.stringify(request.contents)
+        {role:'assistant',text:reply}]})
+    return request
   }
   const both=query(true,true)
-  assert.match(both,/Bulevar Primera 18/)
-  assert.match(both,/15 minuta/)
-  assert.doesNotMatch(both,/primer@example/)
-  assert.doesNotMatch(query(true,false),/Bulevar Primera|primer@example/)
-  assert.doesNotMatch(query(false,true),/Bulevar Primera|primer@example/)
+  assert.deepEqual(contextOf(both).history,[{role:'user',text:previous},{role:'assistant',text:reply}])
+  assert.doesNotMatch(JSON.stringify(query(true,false).contents),/Bulevar Primera/)
+  for(const request of [query(false,true),query(false,false)]) {
+    assert.deepEqual(contextOf(request).history,[{role:'user',text:previous},{role:'assistant',text:reply}])
+    assert.equal(contextOf(request).text,'Ponovi polazište.')
+  }
 })
 
 test('ask for the saved address again without generating a copy, searching or trusting a proposed point',async()=>{
@@ -86,3 +88,24 @@ test('a private question about a point is not the address itself, even with loca
     assert.doesNotMatch(redacted.text,/primerov|примеров|tajna|šifra|шифра|probn|@|trgu|[0-9]/iu)
   }
 })
+
+for(const field of ['title','description','scope'] as const)
+  test('turning search off keeps owner-authored '+field+' while withholding the provider label',async()=>{
+    const text='Dostava dve kutije, čekanje do 45 minuta.'
+    let calls=0
+    const draft=await runInterview({...base,text,requestId:'old',locationAllowed:true},async req=>{
+      calls++
+      const decision={intent:'REQUEST',status:'ASK',reply:'Koji posao Vam treba?',missing:['service'],[field]:text}
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,decision))
+    })
+    assert.equal(calls,1)
+    assert.equal(draft.facts[field],text)
+    const next={...base,requestId:'next',text:'Sada ću sam izabrati mesto.',facts:{...draft.facts,
+      mapRequest:{turnId:'old',queries:['Ulica Izmišljena 123, Novi Sad'],suggestions:['missing' as const]}},
+      history:[{role:'user' as const,text:''},{role:'assistant' as const,text:'',privateMap:true as const}]}
+    const req=modelRequest({...next,locationAllowed:false}).request
+    assert.equal(contextOf(req).text,next.text)
+    assert.equal(contextOf(req).known[field],text)
+    assert.doesNotMatch(JSON.stringify(req.contents),/Izmišljena|123\b/)
+    assert.equal(draft.facts[field],text)
+  })

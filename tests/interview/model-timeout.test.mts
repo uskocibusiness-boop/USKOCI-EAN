@@ -143,6 +143,27 @@ for(const phase of ['headers','body'] as const) {
   })
 }
 
+test('only a confirmed failure extends the compatible SKIP receipt on the wire',async()=>{
+  for(const state of ['FAILED','PENDING','SKIP','DONE']) {
+    let handle!:(request:Request)=>Promise<unknown>
+    const phases:string[]=[]
+    const modules:Record<string,unknown>={
+      '../_shared/interview/index.ts':interview,
+      '../_shared/edge.ts':{
+        inputObject:async()=>({operation:'confirmedMap',version:2,requestId:'request',draftId:'draft'}),
+        uuidPattern:/^(request|draft)$/,verifiedSession:async()=>({}),json:(value:unknown)=>value,
+        privilegedRpc:async(_:string,{step}:{step:string})=>{phases.push(step);return {state}},
+      },
+    }
+    runInNewContext(source,{exports:{},require:(id:string)=>modules[id],performance:{now:()=>0},
+      Deno:{serve:(fn:typeof handle)=>{handle=fn}}})
+    const value=await handle(new Request('https://fixture.invalid'))
+    assert.deepEqual(JSON.parse(JSON.stringify(value)),state==='FAILED'?{state:'SKIP',reason:'FAILED'}:
+      {state:state==='DONE'?'CURRENT':'SKIP'})
+    assert.deepEqual(phases,['map.begin'])
+  }
+})
+
 test('after a saved pin a model deadline skips only the follow-up and does not spend a second grant',async t=>{
   const deadline=new AbortController(),logs:string[]=[],requests:string[]=[]
   const operations:{phase:string;args:Record<string,unknown>}[]=[]
@@ -161,7 +182,7 @@ test('after a saved pin a model deadline skips only the follow-up and does not s
     deadline.abort()
     return new Promise<never>(()=>{})
   }),new interview.InterviewCatalog())
-  assert.equal(state,'SKIP')
+  assert.equal(state,'FAILED')
   assert.deepEqual(operations.map(s=>s.phase),['map.begin','map.reserve','map.fail'])
   assert.deepEqual(operations[2]!.args,{turnId:'origin',claim:'grant'})
   assert.deepEqual(logs,[JSON.stringify({event:'map_followup_failed'})])
@@ -237,36 +258,30 @@ test('a failed retry reports both failure stages without logging the input or ei
   let calls=0
   const r=await execute(async(_url,init)=>{
     if (++calls===1) return proposal(init,{
-      status:'READY',intent:'REQUEST',reply:'Ne beleži ovo pitanje.',description:'kontakt@example.org',
+      status:'ASK',intent:'REQUEST',reply:'Ne beleži ovo pitanje.',duration:{minutes:2_147_483_648},description:'kontakt@example.org',
     })
     return Response.json(envelope({},'MAX_TOKENS'))
   },false,{correct:'allow'})
   assert.equal(calls,2)
   assert.deepEqual(r.logs,[{event:'interview_failed',code:'INCOMPLETE_RESPONSE',metered:true,
-    corrected:true,firstIssue:'INVALID_MODEL_RESPONSE',firstSection:'privateDescription',firstReason:'CONTACT'}])
+    corrected:true,firstIssue:'INVALID_MODEL_RESPONSE',firstSection:'duration'}])
 })
 
-test('a refused public field counts the rule without exposing model text in logs or receipts',async()=>{
-  for (const [reason,description,contact] of [
-    ['CONTACT','Javite se na IG probni_nalog','REQUEST'],
-    ['CONTACT','Instagram: demo_ime7','ALIAS'],
-    ['CONTACT','Za Instagram, posetite @probni_nalog.','LINK'],
-    ['PRIVATE_ADDRESS','Bulevar Izmišljeni 71'],
-    ['PRIVATE_DATA','Matični broj'],
-  ]) {
-    const result=await execute(async(_url,init)=>proposal(init,{
-      status:'ASK',intent:'REQUEST',reply:'Pitanje za razgovor.',description,
-    }),false,{elapsed:32_000})
-    assert.deepEqual(result.logs,[{
-      event:'interview_failed',code:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason,...(contact && {contact}),metered:true,
-    }])
-    assert.deepEqual(result.result,{id:'draft',state:'FAILED',code:'INVALID_MODEL_RESPONSE',section:'privateDescription'})
-    assert.deepEqual(result.failArgs.usage,usage)
-    assert.equal(JSON.stringify(result.failArgs).includes(description),false)
+test('wording in a private draft cannot retrigger generation or appear in error logs',async()=>{
+  for(const description of ['Javite se na IG probni_nalog','Instagram: demo_ime7','Za Instagram, posetite @probni_nalog.',
+    'Bulevar Izmišljeni 71','Matični broj','Usluga traje 15 minuta kod ulaza u salu.']){
+    let count=0
+    const result=await execute(async(_url,init)=>{
+      count++
+      return proposal(init,{status:'ASK',intent:'REQUEST',reply:'Koliko ljudi treba?',description})
+    },false,{finish:true})
+    assert.equal(count,1)
+    assert.equal(result.finished.result.facts.description,description)
+    assert.equal(JSON.stringify(result.logs).includes(description),false)
   }
 })
 
-const rejected={status:'ASK',intent:'REQUEST',title:'stari naslov',reply:'Odbačeni odgovor',description:'Ulica Izmišljena 71'}
+const rejected={status:'ASK',intent:'REQUEST',title:'stari naslov',reply:'Odbačeni odgovor',description:'Ulica Izmišljena 71',duration:{minutes:2_147_483_648}}
 const correctedUsage={...usage,candidatesTokenCount:132,totalTokenCount:7646}
 const revised={status:'ASK',intent:'REQUEST',description:'Obrada snimka.',missing:['details'],
   reply:'Koliko ukupno traje snimak?'}
@@ -278,11 +293,11 @@ test('only Gemini may revise a rejected decision, against the original state and
     return sent.length===1?proposal(init,rejected):proposal(init,revised,correctedUsage)
   },false,{correct:'allow',finish:true})
   assert.equal(sent.length,2)
-  assert.ok(!sent[0]!.includes('privateDescription'))
+  assert.ok(!sent[0]!.includes('INVALID_MODEL_RESPONSE'))
   assert.doesNotMatch(sent[1]!,/Odbačeni odgovor|Izmišljena|stari naslov/)
   const current=(s:string)=>JSON.parse(JSON.parse(s).contents.at(-1).parts.at(-1).text)
   const {correction,...rest}=current(sent[1]!)
-  assert.deepEqual(correction,{issue:'INVALID_MODEL_RESPONSE',section:'privateDescription',reason:'PRIVATE_ADDRESS'})
+  assert.deepEqual(correction,{issue:'INVALID_MODEL_RESPONSE',section:'duration'})
   assert.deepEqual(rest,current(sent[0]!))
   assert.deepEqual(received.corrected.usage,usage)
   assert.ok(received.corrected.reserve>0)

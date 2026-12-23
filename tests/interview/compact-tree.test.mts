@@ -72,5 +72,7 @@ test('the model writes one coherent paragraph. Check every sentence together bef
     assert.throws(()=>assertSchema(schema,wire(invalid)))
     await assert.rejects(runInterview(input,async()=>envelope(wire(invalid))),{section:'description'})
   }
-  await assert.rejects(runInterview(input,async()=>envelope(wire(['Kontakt 064','123 45 67']))),{section:'privateDescription'})
+  const privateDraft=await runInterview(input,async()=>envelope(wire(['Kontakt 064','123 45 67'])))
+  assert.equal(privateDraft.facts.description,'Kontakt 064 123 45 67')
+  assert.equal(privateDraft.reply,decision.reply)
 })
