@@ -42,7 +42,43 @@ test('one local edit preserves the untouched coverage, deleting the wide offer s
   assert.deepEqual(a.facts.services.map(s=>s.areas),[['Novi Sad'],['Srbija']])
   const b=await turn('Časove više ne držim.',{removeIndices:[1]},a.facts)
   assert.deepEqual(b.facts.areas,['Novi Sad'])
-  assert.equal(b.facts.services[0]!.areas,undefined)
+  assert.deepEqual(b.facts.services[0],a.facts.services[0])
+})
+test('removing the other local offer cannot make its sibling’s area apply to a new trade',async()=>{
+  const a=await turn('Fizičku pomoć nudim samo u Novom Sadu, časove samo u Nišu.',{
+    services:[site(broad,['Novi Sad']),site(lesson,['Niš'])]})
+  const b=await turn('Prekidam sa časovima.',{removeIndices:[1]},a.facts)
+  const change={services:[site('Krečenje zidova',undefined,0)]}
+  const text='Umesto fizičke pomoći privatno krečim.'
+  const together={...change,removeIndices:[1]}
+  await assert.rejects(turn('Prekidam sa časovima. '+text,together,a.facts),/INCOMPLETE_FIELDS/)
+  await assert.rejects(turn(text,change,b.facts),/INCOMPLETE_FIELDS/)
+  const ask={status:'ASK',missing:['places'],reply:'Gde krečite?'}
+  const later=await turn(text,{...change,...ask},b.facts)
+  const now=await turn('Prekidam sa časovima. '+text,{...together,...ask},a.facts)
+  assert.deepEqual(later.known.services[0].places,['Novi Sad'])
+  assert.equal(later.known.places,undefined)
+  assert.deepEqual(later.facts,now.facts)
+  assert.equal(later.facts.territoryIds,undefined)
+  const done=await turn('U Kikindi.',{services:[{replaceIndex:0,places:['Kikinda']}]},later.facts)
+  assert.deepEqual(done.facts.areas,['Kikinda'])
+})
+test('only an explicit common area covers teaching when it moves from online to local',async()=>{
+  const a=await turn('Fizička pomoć samo u Novom Sadu. Engleski samo na daljinu.',{
+    services:[site(broad,['Novi Sad']),{...site(lesson),modes:['REMOTE']}]})
+  const text='Engleski od sada i uživo, kao privatno lice.'
+  const patch={services:[{replaceIndex:1,modes:['REMOTE','ON_SITE'],capacity:'PRIVATE'}]}
+  await assert.rejects(turn(text,patch,a.facts),/INCOMPLETE_FIELDS/)
+  const b=await turn(text,{...patch,status:'ASK',missing:['places'],reply:'Gde držite časove?'},a.facts)
+  assert.deepEqual(b.facts.services.map(s=>s.areas),[['Novi Sad'],undefined])
+  const c=await turn('I časovi su u Novom Sadu.',{services:[{replaceIndex:1,places:['Novi Sad']}]},b.facts)
+  assert.deepEqual(c.facts.services.map(s=>s.areas),[['Novi Sad'],['Novi Sad']])
+  assert.deepEqual(c.facts.areas,['Novi Sad'])
+  const common=await turn('Sve usluge uživo pružam u Novom Sadu.',{clear:['places'],places:['Novi Sad']},a.facts)
+  const d=await turn(text,patch,common.facts)
+  assert.deepEqual(d.known.places,['Novi Sad'])
+  assert.deepEqual(d.facts.areas,['Novi Sad'])
+  assert.ok(d.facts.services.every(s=>!s.territoryIds && !s.areas))
 })
 test('an explicit shared change resets different areas, a mere repeat or empty list cannot',async()=>{
   const a=await split()

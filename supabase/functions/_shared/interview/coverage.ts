@@ -207,8 +207,12 @@ export function coverageIssues(input: Pick<InterviewInput,'market'>, facts: Inte
  * a new service in a split profile. A shared edit resets all overrides. */
 export function syncOfferCoverage(input: InterviewInput, facts: InterviewFacts, sharedEdit:boolean) {
   const site=facts.services.filter(s=>s.modes.includes('ON_SITE'))
-  const reset=()=>{for (const s of site) {delete s.territoryIds;delete s.areas}}
-  if (sharedEdit) {reset();return}
+  // Even a single remaining offer, or several with the same scope, does
+  // not make that area a shared choice for future trades.
+  if (sharedEdit) {
+    for (const s of site) { delete s.territoryIds; delete s.areas }
+    return
+  }
   const hadSplit=input.facts?.services.some(s=>s.territoryIds)
   if (!site.some(s=>s.territoryIds)) {
     if (hadSplit) {
@@ -239,6 +243,4 @@ export function syncOfferCoverage(input: InterviewInput, facts: InterviewFacts, 
   const union=compact(combined)
   facts.areas=union.map(t=>t.name)
   facts.territoryIds=union.map(t=>t.id)
-  const first=new Set(site[0]!.territoryIds)
-  if (site.every(s=>s.territoryIds?.length===first.size && s.territoryIds.every(id=>first.has(id)))) reset()
 }

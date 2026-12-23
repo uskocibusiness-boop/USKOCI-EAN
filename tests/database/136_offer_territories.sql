@@ -215,6 +215,31 @@ begin
     and (select row_value=choices->2 from jsonb_array_elements(result->'services') row_value
       where row_value->>'id'=choices#>>'{2,id}'),
     'ordered regional IDs and labels round-trip without any fields on a remote-only row');
+
+  -- Remove the other on-site offer. The remaining assignment now coincides
+  -- with the union, but does not authorize using these cities for a new trade.
+  choices:=jsonb_build_array(choices->0,choices->2);
+  version_now:=pg_temp.save_areas(worker,pg_temp.scope(array[bg,ns])||jsonb_build_object('services',choices));
+  edit:=(private.write_domain(worker,'work.edit',jsonb_build_object('version',version_now))->>'id')::uuid;
+  facts:=private.read_domain(worker,'drafts.get',jsonb_build_object('id',edit))->'facts';
+  perform pg_temp.expect(facts->'services' @> choices and facts->'territoryIds'=jsonb_build_array(bg,ns)
+    and (select row_value=choices->1 from jsonb_array_elements(facts->'services') row_value
+      where row_value->>'id'=choices#>>'{1,id}')
+    and not exists(select from private.offer_territories where user_id=worker),
+    'the sole on-site offer keeps its assigned cities on edit without copying the union');
+  version_now:=(private.write_domain(worker,'work.accept',jsonb_build_object(
+    'draftId',edit,'version',1,'profileVersion',version_now))->>'version')::int;
+  perform pg_temp.expect(private.read_domain(worker,'work.profile','{}')->'services' @> choices,
+    'no-change confirmation preserves the individual assignment');
+  choices:=jsonb_build_array(pg_temp.skill(102,array[ns]),pg_temp.skill(140,array[ns]));
+  version_now:=pg_temp.save_areas(worker,pg_temp.scope(array[ns])||jsonb_build_object('services',choices));
+  edit:=(private.write_domain(worker,'work.edit',jsonb_build_object('version',version_now))->>'id')::uuid;
+  facts:=private.read_domain(worker,'drafts.get',jsonb_build_object('id',edit))->'facts';
+  perform pg_temp.expect(facts->'services' @> choices
+    and (select count(*)=1 from private.work_territories where user_id=worker)
+    and not exists(select from private.offer_territories where user_id=worker),
+    'equal individual areas stay assigned and use one stored territory');
+
   version_now:=pg_temp.save_areas(worker,pg_temp.scope(array[rs])||
     jsonb_build_object('services',jsonb_build_array(pg_temp.skill(102))));
   result:=private.read_domain(worker,'work.profile','{}');
@@ -222,4 +247,9 @@ begin
     and not exists(select from private.offer_territories where user_id=worker)
     and (select private.fits_job(worker,j) from private.jobs j where j.id=elsewhere),
     'explicitly returning to a common scope preserves the old shape and restores broad coverage');
+  edit:=(private.write_domain(worker,'work.edit',jsonb_build_object('version',version_now))->>'id')::uuid;
+  facts:=private.read_domain(worker,'drafts.get',jsonb_build_object('id',edit))->'facts';
+  perform pg_temp.expect(facts->'territoryIds'=jsonb_build_array(rs)
+    and not ((facts#>'{services,0}') ?| array['territoryIds','areas']),
+    'a deliberate shared area remains shared on the next edit');
 end $$;

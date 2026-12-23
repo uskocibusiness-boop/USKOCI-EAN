@@ -1,6 +1,10 @@
--- Named on-site scopes can be narrower than the compact union already
--- stored on the profile. No rows means exact legacy semantics. Removing
--- or replacing an offer also removes all of its scope restrictions.
+-- An area assigned to one offer must not silently become the default for
+-- the next trade when the other offers disappear. Keep this distinction
+-- once per profile, even if every current area equals the compact union.
+alter table private.work_profiles add column areas_per_offer boolean not null default false;
+
+-- Store only narrower scopes. No rows means the union matches every
+-- current offer and the existing discovery fast path is still valid.
 create table private.offer_territories (
   user_id uuid not null,
   service_id uuid not null,
@@ -17,9 +21,9 @@ revoke all on private.offer_territories from public,anon,authenticated,service_r
 -- Global names and IDs have already passed check_work_territories. Every
 -- explicit selection must be a descendant of a member of that union, and
 -- every member must actually occur unless an offer inherits the union.
-create function private.check_offer_territories(f jsonb,market_id text) returns void
+create function private.check_offer_territories(f jsonb,market_id text) returns boolean
 language plpgsql stable set search_path='' as $$
-declare s jsonb; inherits boolean:=false;
+declare s jsonb; inherits boolean:=false; assigned boolean:=false;
 begin
   for s in select value from jsonb_array_elements(f->'services') loop
     if not coalesce(s->'modes'?'ON_SITE',false) then
@@ -32,6 +36,7 @@ begin
     end if;
     if not f?'territoryIds' then perform private.fail('LOCATION_REQUIRED'); end if;
     perform private.check_work_territories(s,market_id,true);
+    assigned:=true;
     if exists(select from jsonb_array_elements_text(s->'territoryIds') x(id)
       where not exists(select from private.territory_members m
         where m.member_id=x.id and f->'territoryIds'?m.territory_id))
@@ -40,6 +45,7 @@ begin
   if not inherits and exists(select from jsonb_array_elements_text(f->'territoryIds') g(id)
     where not exists(select from jsonb_array_elements(f->'services') svc where svc->'territoryIds'?g.id))
     then perform private.fail('LOCATION_REQUIRED'); end if;
+  return assigned;
 end $$;
 
 create function private.offer_scope(worker uuid,service uuid) returns jsonb
@@ -68,7 +74,7 @@ begin
     'territories',jsonb_agg(jsonb_build_object('id',t.id,'name',t.name,'kind',t.kind) order by w.position)
   ) into extra from private.work_territories w join private.territories t on t.id=w.territory_id
       where w.user_id=target_user having count(*)>0;
-  if extra is not null and exists(select from private.offer_territories z where z.user_id=actor) then
+  if extra is not null and exists(select from private.work_profiles p where p.user_id=actor and p.areas_per_offer) then
     -- work.edit uses this owner-only view to rebuild draft facts. Make
     -- inheritance explicit for every on-site row of a split profile.
     fallback:=jsonb_build_object('territoryIds',extra->'territoryIds',
@@ -106,6 +112,7 @@ declare
   xmode text;
   capacity_value text;
   onsite boolean;
+  assigned boolean:=false;
   excluded_ids uuid[];
   current_version integer;
   previous_ver integer;
@@ -145,16 +152,16 @@ begin
     elsif onsite and (jsonb_array_length(d.points)=0 or coalesce((f->>'radiusKm')::int,0) not between 1 and 500)
       then perform private.fail('LOCATION_REQUIRED'); end if;
     if exists(select from jsonb_array_elements(f->'services') s where s ?| array['territoryIds','areas'])
-      then perform private.check_offer_territories(f,d.market); end if;
+      then assigned:=private.check_offer_territories(f,d.market); end if;
     select coalesce(array_agg(distinct value::uuid),'{}') into excluded_ids
       from jsonb_array_elements_text(f->'excludedServiceIds');
     if cardinality(excluded_ids)<>(select count(*) from private.services where id=any(excluded_ids) and kind='SERVICE')
       then perform private.fail('INVALID_EXCLUSION'); end if;
     perform private.assert_public(f->>'bio','BIO');
-    insert into private.work_profiles(user_id,active,bio,radius_km,excluded)
-      values(actor,true,nullif(f->>'bio',''),case when onsite then (f->>'radiusKm')::int end,excluded_ids)
+    insert into private.work_profiles(user_id,active,bio,radius_km,excluded,areas_per_offer)
+      values(actor,true,nullif(f->>'bio',''),case when onsite then (f->>'radiusKm')::int end,excluded_ids,assigned)
     on conflict(user_id) do update set active=true,bio=excluded.bio,radius_km=excluded.radius_km,
-      excluded=excluded.excluded,updated_at=now(),version=private.work_profiles.version+1
+      excluded=excluded.excluded,areas_per_offer=excluded.areas_per_offer,updated_at=now(),version=private.work_profiles.version+1
     returning version into current_version;
     delete from private.offers where user_id=actor;
     delete from private.work_areas where user_id=actor;
