@@ -111,6 +111,21 @@ test('word boundaries are real input, not a typewriter over a completed JSON ans
   assert.equal(seen.at(-1),'Који дан Вам одговара?')
   show(api+'Који дан Вам одговара?", "title":"privatno"}')
   assert.equal(seen.length,3)
+  assert.equal(show.delivered(),'Који дан Вам одговара?')
+})
+
+test('an unfinished or withdrawn preview is never a question for a later correction',()=>{
+  for (const suffix of ['test@example.com?', '064 111 2222?', 'a'.repeat(4001)]) {
+    const api='{"intent":"REQUEST","status":"ASK","map":null,"reply":"Da li je ovo '
+    const seen:string[]=[]
+    const show=questionPreview({role:'NEED'},s=>seen.push(s))
+    show(api)
+    assert.deepEqual(seen,['Da li je ovo'])
+    assert.equal(show.delivered(),'')
+    show(api+suffix+'","title":')
+    assert.deepEqual(seen,['Da li je ovo'])
+    assert.equal(show.delivered(),'')
+  }
 })
 
 test('escaped quotes, emoji and control boundaries never reveal fields, digits or split escapes',()=>{

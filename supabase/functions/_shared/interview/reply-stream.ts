@@ -12,7 +12,7 @@ type Context={role:Role;facts?:InterviewFacts}
 export function questionPreview({role,facts}:Context, show:(text:string)=>void) {
   const names=new Set<string>()
   rememberQueries(facts,names,true)
-  let closed=false, shown='', count=0
+  let closed=false, shown='', delivered='', count=0
   const accept=(raw:string)=>{
     if (closed || facts?.pendingStreet || raw.length>32768) return
     const match=question.exec(raw)
@@ -46,9 +46,12 @@ export function questionPreview({role,facts}:Context, show:(text:string)=>void) 
         privacyReason(text,'assistant') || repeatsStop(text,names)) return
     show(text)
     shown=text
+    // A closing quote also ends a rejected reply. Only a complete preview
+    // that passed the guards can be reused in a correction.
+    if (complete) delivered=text
     count++
   }
-  return Object.assign(accept,{delivered:()=>closed ? shown : '',started:()=>!!shown})
+  return Object.assign(accept,{delivered:()=>delivered,started:()=>!!shown})
 }
 
 export type QuestionPreview=ReturnType<typeof questionPreview>
