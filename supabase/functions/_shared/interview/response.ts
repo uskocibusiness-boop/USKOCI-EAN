@@ -79,7 +79,7 @@ function answersMapTopic(topic:string, changes:Record<string,unknown>) {
     const quote=changes.payment
     return isPlain(quote) && (quote.mode==='OFFERS' || 'minor' in quote || 'basis' in quote)
   }
-  return Object.hasOwn(changes,topic==='details'?'description':topic)
+  return topic==='details' ? 'scope' in changes || 'description' in changes : Object.hasOwn(changes,topic)
 }
 
 // Gemini can explicitly move from an unresolved search to a pin without
@@ -161,7 +161,13 @@ function needFields(input: InterviewInput, facts: InterviewFacts, patch: Record<
     }
   }
   if ('title' in patch) facts.title = publicField(patch.title,160,'title')
-  if ('description' in patch) facts.description = publicField(patch.description,4000,'description')
+  // A later turn may no longer see the photo or private map exchange.
+  // Keep work details separate from public copy and out of map lookups.
+  if ('scope' in patch) facts.scope = publicField(patch.scope,4000,'description')
+  if ('description' in patch) {
+    facts.description = publicField(patch.description,4000,'description')
+    delete facts.scope
+  }
   if ('people' in patch) facts.people = positive(patch.people,MAX_PEOPLE)
   if ('duration' in patch) {
     fields(patch.duration,['minutes'])
@@ -318,7 +324,7 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts) {
   else complete('places',!facts.locations?.length)
   // Tell the model exactly which fields are still absent *after* merging.
   // Do not resend rejected values, application text or an invented answer.
-  const absent=Object.entries({title:facts.title,description:facts.description,
+  const absent=Object.entries({title:facts.title,description:facts.scope ? undefined : facts.description,
     people:facts.people,payment:facts.priceMode,time:facts.schedule})
     .filter(([,v])=>!v).map(([k])=>k)
   if (absent.some(k=>k!=='time')) throw new IncompleteDraft('details',absent)
@@ -344,7 +350,7 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
     if (Object.keys(stop).every(k=>k==='city'||k==='area') && blank(stop.city) && blank(stop.area))
       patch.places=[]
   }
-  for (const k of ['title','description','bio','afterMap','people','radiusKm','services','places','excludedRefs','removeIndices','lookup']) {
+  for (const k of ['title','description','scope','bio','afterMap','people','radiusKm','services','places','excludedRefs','removeIndices','lookup']) {
     if (patch[k]===null || (typeof patch[k]==='string' && !patch[k].trim())) delete patch[k]
   }
   for (const key of ['clear','missing']) {
@@ -379,7 +385,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   patch: Record<string,unknown>, usage: Usage, map:unknown): InterviewResult {
   const need = input.role === 'NEED'
   fields(patch, ['reply','intent','status','missing','services','places','clear',...(need
-    ? ['title','description','people','duration','payment','time','lookup','changedStops','afterMap','showPoints']
+    ? ['title','description','scope','people','duration','payment','time','lookup','changedStops','afterMap','showPoints']
     : ['bio','radiusKm','excludedRefs','removeIndices'])])
   const {reply,status} = patch
   // A tool action has no text until the search finishes. Only the internal
@@ -517,13 +523,14 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       }
     }
     needFields(input,facts,changes,clear)
-    // A new duration can outgrow the old slot, and vice versa. If Gemini
-    // is already asking for the other value, do not reject this edit on
-    // the strength of that old value. READY always checks the whole pair.
+    // A conflict can itself be the topic of Gemini's question. Preserve
+    // both constraints until the owner decides. New calendar bounds are
+    // still checked here, and either path to READY verifies the whole pair.
     if (status==='ASK' && ('time' in changes || 'duration' in changes)) {
-      const openTime=missing.includes('time') && !('time' in changes)
-      const openDuration=missing.includes('duration') && !('duration' in changes)
-      if (!openTime) checkTime(openDuration ? {...facts,durationMinutes:undefined} : facts,input.now)
+      const revisitTime=missing.includes('time')
+      const revisitPair=revisitTime || missing.includes('duration')
+      if (!revisitTime || 'time' in changes)
+        checkTime(revisitPair ? {...facts,durationMinutes:undefined} : facts,input.now)
     }
     if (facts.partialRoute) {
       complete('places',status!=='READY')

@@ -10,7 +10,7 @@ export type SearchMap = (query: string) => Promise<MapSuggestion>
 
 function checkPublicCopy(input:InterviewInput, facts:InterviewFacts, phrase:string) {
   const locations=facts.partialRoute?.filter((s):s is string=>s!==null) ?? facts.locations ?? []
-  for (const field of ['title','description'] as const) {
+  for (const field of ['title','description','scope'] as const) {
     const value=facts[field]
     if (value && value!==input.facts?.[field] && copiesLookupName(value,phrase,locations))
       throw new InvalidModelResponse(field==='title'?'privateTitle':'privateDescription','PRIVATE_ADDRESS')
@@ -134,7 +134,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     for (const name of accepted) protectedStops.add(name)
   }
   for (const name of protectedStops) checkPublicCopy(input,facts,name)
-  if (facts.title!==input.facts?.title || facts.description!==input.facts?.description) {
+  if (facts.title!==input.facts?.title || facts.description!==input.facts?.description || facts.scope!==input.facts?.scope) {
     for (const name of previousLookupNames(input)) checkPublicCopy(input,facts,name)
   }
   if (!input.locationAllowed || !input.requestId || !Array.isArray(raw)) return

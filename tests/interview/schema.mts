@@ -16,7 +16,7 @@ export function checkedDecision(schema:unknown, value:object) {
   }
   if (spec && !('task' in wire)) {
     const changes:Record<string,unknown>={}
-    for (const key of ['people','time','payment','duration','title','description','services']) {
+    for (const key of ['people','time','payment','duration','scope','title','description','services']) {
       if (!Object.hasOwn(wire,key)) continue
       changes[key]=wire[key]
       delete wire[key]

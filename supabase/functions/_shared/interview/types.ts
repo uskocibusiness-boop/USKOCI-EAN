@@ -56,6 +56,8 @@ export interface InterviewFacts {
   afterMap?: { turnId: string; reply: string; topic?: string; answered?: true }
   services: ServicePlan[]
   title?: string
+  /** Private work details carried until Gemini composes the task for review. */
+  scope?: string
   description?: string
   people?: number
   priceMode?: 'OFFERS' | 'MY_PRICE'

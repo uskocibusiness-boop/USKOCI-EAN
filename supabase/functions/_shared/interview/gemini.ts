@@ -11,7 +11,7 @@ const common = [
   'USKOČI samo na pitanje. Isti nalog. Na Početnoj „Objavi zadatak“ pokreće unos, „Uskoči i zaradi“ otvara Zadatke. Avatar vodi na profil, Radni profil i raspored. Tačnu lokaciju vide autor i izabrani učesnici dogovora. Termin porukama. Druga strana potvrđuje završetak, potom oboje ocenjuju. Bez naplate posla.',
   'Namera zavisi od toga ko traži, a ko pruža uslugu. REQUEST korisnik ili njegov tim želi da neko uradi posao, da nauči nešto ili da dobije uslugu, čak i kad pita ko, gde ili koliko košta. OFFER jedino kad nudi svoje usluge drugima. FIND traži posao. TALK običan razgovor. UNCLEAR pitajte kome treba pomoć.',
   'Za drugu ulogu pokažite put bez izmene nacrta. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
-  'Poruka može promeniti više stvari istovremeno. Primenite ih sve na poznato stanje. Podrazumeva se da ostali podaci važe. Pitanje nije promena.',
+  'Poruka može promeniti više stvari istovremeno. Primenite ih sve na poznato stanje. Podrazumeva se da ostali podaci važe. Samo razgovor ne menja podatke. Uz pitanje koje sadrži i izmenu primenite izmenu i odgovorite.',
   'Menjate samo nacrt. READY otvara pregled. Ne tvrdite da je posao objavljen ili profil sačuvan. Korisnik to radi sam.',
   'Zaključite šta osoba želi da postigne. Razjasnite samo ono što menja ishod. Ne pretpostavljajte uslove koje osoba nije navela.',
   'known je sačuvano stanje. Upišite izmene u njihova polja. Ažurirajte i netačne delove teksta. Vaš predlog nije pristanak.',
@@ -34,12 +34,12 @@ const instructions: Record<Role,string> = {
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
     'Jedna usluga i jedan način. Za nepoznat način pitajte uživo ili na daljinu. Nova usluga modes=[], ranija bez promene. ASK missing modes.',
     'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
-    'U task upišite i istovremene izmene people, time, duration i payment. Bez izmena task=null.',
+    'Bez novih činjenica ili izmena task=null. Inače u task samo novo ili izmenjeno. Sačuvajte svaku izmenu i uz pitanje. Ne popunjavajte nepoznato.',
     'Pitajte ono bez čega izvođač ne može da proceni posao. Ne uvodite nove kriterijume ili sporedne želje. Čim je posao dovoljno jasan, pripremite ga.',
     'Ne ponavljajte pitanje. Prihvatite usputni odgovor i „ne znam“.',
-    'Naslov i opis čim je posao jasan. U prvom licu, samo proverene činjenice.',
-    'Opis za procenu posla. Navedene mere, trajanje, izuzeci, ko dolazi, donosi i preuzima, i iz poruke sa adresom. Ne izmišljajte prostor, opremu ni učesnike.',
-    'U naslovu i opisu izostavite privatnu lokaciju, cenu, termin i broj izvršilaca. Za ponavljanje opišite jedan dolazak. Tačke samo kroz radnju u reply.',
+    'Dok razgovarate (ASK), u scope sažeto čuvajte dogovoreni obim i uslove bez posebnog polja, i iz poruke uz sliku ili adresu. Samo kad se menjaju, cela važeća beleška.',
+    'Tek za pregled (READY ili next READY) sastavite naslov i kratak povezan opis u prvom licu iz celog razgovora i known, uključujući scope. Obično 2–4 prirodne rečenice. Ne ponavljajte ih u reply.',
+    'Za procenu posla uključite konkretne mere, trajanje, opremu i izuzetke samo ako su navedeni. Kod ponavljanja jedan dolazak. Bez kontakta, adrese i orijentira u belešci, naslovu i opisu. Cena, termin i broj izvršilaca imaju svoja polja.',
     'Pitanje, savet ili neizvesnost ne menjaju budžet. OFFERS samo kad zatraže ponude drugih, FLEXIBLE samo uz izraženu fleksibilnost. Ne pitajte za način plaćanja.',
     'Prateća dostava ne menja glavnu uslugu. Sačuvajte je u opisu. Ako nije jasno ko dolazi, pitajte pre izbora načina.',
     'Razlikujte koga prevoze od onoga što preuzima ili nosi. Prevoz putnika nije dostava robe. Ako nije jasno ko putuje, pitajte. Bez odgovarajuće dozvoljene usluge ne birajte sličnu na silu.',
@@ -50,7 +50,7 @@ const instructions: Record<Role,string> = {
     'stops sadrži sve stanice redom, i povratak. U city poznati grad ili selo u nominativu. Za nepotpunu rutu dopunite known.partialRoute. Za skraćenje clear places i novi redosled.',
     'Za promenu lokacije uvek izaberite radnju mape i u njoj changedStops sa rednim brojem izmenjene stanice od 1. Za novi broj iste ulice extend=true i novi broj. Za neizmenjene tačke lookup=null.',
     'clarifyStops su nerazrešene tačke. Za dopunu SEARCH. Ne pitajte za poznat grad. PROPOSED već čeka potvrdu. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic njegova tema.',
-    'Samostalan posao jedna osoba. Ne nagađajte veličinu tima. Budžet ili ponude? MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato. Za rad od početka do kraja intervala trajanje je razlika, bez sabiranja početnog sata. Razlikujte to od raspona dostupnosti.',
+    'Samostalan posao jedna osoba. Ne nagađajte veličinu tima. Budžet ili ponude? MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL, PER_PERSON ili HOURLY po osobi. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato. Raspoloživost je vremenski okvir, ne dužina rada. Samo rad tokom celog intervala traje koliko i interval. Ako trajanje ne staje u termin, ASK uz missing time ili duration i pitajte šta da uskladite.',
     'Druga valuta bez payment, missing payment i pitajte za lokalni iznos ili ponude. Bez preračunavanja valuta, dnevnica i timskih satnica.',
     'Bez informacije o terminu pitajte i ostavite time nepoznat. Za izričito slobodan izbor vremena FLEXIBLE sa from=null i until=null. Ne pitajte ponovo. Uslove bez datuma, npr. deo dana, sačuvajte rečima u opisu. Nikad sam sat u polju za datum.',
     'Izmenjen time je ceo novi termin. Zadržite nepromenjenu granicu, uklonjena je null. Izmena MY_PRICE sadrži mode, currency i samo promenjeni minor ili basis ili oba. clear price za uklanjanje cene ili prelazak na stranu valutu.',
@@ -182,10 +182,11 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         },['phrase'])]},
       },['city','lookup']))},next},['action','stops','next'])]:[]),
       ...(pending?[object({action:choice('RESUME'),city:text,next},['action','city','next'])]:[])],
-      title:{type:['string','null'],description:'Radnja i predmet, bez mesta.'},
+      scope:{...text,description:'ASK, kratko o obimu.'},
+      title:{type:['string','null'],description:'Za pregled. Radnja i predmet.'},
       description:{type:['string','null'],description:continuing
         ? 'Pri izmeni obima ili netačnom detalju uskladite ceo opis. Cenu i termin menjajte u payment i time.'
-        : 'Obim i uslovi u prvom licu, bez mesta, cene i termina.'},
+        : 'Konačan opis samo za pregled.'},
       people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca, obično 1.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
         description:'Izričito trajanje rada.'},
@@ -233,13 +234,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:'Samo izmene. Ako je poznato jedino gde osoba radi, pitajte šta nudi uz profile=null.'}
     return object({intent,status,reply,profile,missing},[...required,'profile'])
   }
-  // A detour has no task. On a real update account for the parts not yet
-  // in the draft, without requiring the model to copy saved values back.
-  const {intent,status,missing,reply:prose,actions,services,people,duration,time,payment,title,description,...edits}=fields
-  const changes={services,people,duration,time,payment,title,description}
-  const pendingFields=Object.keys(changes).filter(key=>!known.includes(key))
-  const task={...object(changes,pendingFields),type:incomplete?'object':['object','null'],
-    description:'Sve novo. Bez izmene null.'}
+  // A conversation can have no changes. Ask for a full accounting of
+  // pending core fields only when recovering an incomplete decision.
+  const {intent,status,missing,reply:prose,actions,services,people,duration,time,payment,scope,title,description,...edits}=fields
+  const details={services,people,duration,time,payment}
+  const pendingFields=incomplete ? Object.keys(details).filter(key=>!known.includes(key)) : []
+  const task={...object({...details,scope,title,description},pendingFields),type:incomplete?'object':['object','null'],
+    description:'Samo promene. Razgovor bez izmene: null.'}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.
   const reply={anyOf:[prose,...actions],description:'Nova lokacija traži radnju mape. Inače kratka poruka.'}
@@ -295,7 +296,7 @@ function repairInstructions({issue,section}:Correction,role:Role) {
     : section==='details' ? 'U correction.absent su polja koja nisu stigla. Rekonstruišite sve nove podatke iz razgovora. Ako podatak ipak nije poznat, ASK i pitajte za njega.'
     : section==='scheduleOrder' ? 'Kraj nije posle početka. Ako je poznat samo početak vratite FIXED_WINDOW sa from i until=null. Ako je rečen protivrečan raspon pitajte za ispravku, time=null.'
     : section==='schedulePast' ? 'Termin ili rok je prošao. Proverite lokalne today i now. Za nejasan novi termin pitajte, ne pomerajte ga sami.'
-    : section==='durationWindow' ? 'Trajanje prelazi interval. Ako je greška u računu, vratite tačno trajanje prema poruci. Ako su izričito tražena oba neuskladiva uslova, ASK uz jedno pitanje koji da promene. Zadržite nesporne podatke. Ne produžavajte termin sami.'
+    : section==='durationWindow' ? 'Trajanje prelazi interval. Ako je greška u računu, vratite tačno trajanje prema poruci. Za izričito tražene neuskladive uslove zadržite oba, ASK i missing=["time"]. Pitajte šta menjaju. Zadržite nesporne podatke. Ne produžavajte termin sami.'
     : section==='durationRequired' ? 'Za satnicu je potrebno ukupno trajanje. Ako ga ne znate, pitajte samo za njega. Čekanje nije ukupno trajanje.'
     : section==='duration' ? 'Dužina rada je pozitivan ceo broj minuta. Ako nije poznata, duration=null.'
     : section==='schedule' ? 'Svaka vremenska granica zahteva dan. Za dostupnost bez određenog dana FLEXIBLE sa from=null i until=null, a ograničenja satima rečima u opisu. Za nepostojeći ili dvostruki sat tražite drugi termin. Ako nije jasno, ASK i time=null.'
@@ -378,7 +379,7 @@ export function modelRequest(input: InterviewInput, correction?:Correction, deli
       ...(pending && {address:'PRIVATE_NEEDS_CITY'}),
       services:prior.services.map((row,i)=>({...serviceRef(index,row),...(input.role==='WORKER' && {index:i})})),
       excludedRefs:prior.excludedServiceIds?.map(id=>refFor(index,id)),
-      title:prior.title,description:prior.description,people:prior.people,
+      scope:prior.scope,title:prior.title,description:prior.description,people:prior.people,
       payment:prior.priceMode?{mode:prior.priceMode,minor:prior.price?.minor,basis:prior.priceBasis}:undefined,
       durationMinutes:prior.durationMinutes,time:knownTime(prior.schedule,input.timeZone),
       places:prior.partialRoute || prior.services.some(row=>row.territoryIds) ? undefined : knownPlaces ?? prior.areas,

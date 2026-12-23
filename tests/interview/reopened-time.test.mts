@@ -49,7 +49,16 @@ test('asking about the prior duration can accompany a shorter slot but cannot by
   const time={kind:'FIXED_WINDOW',from:day+'12:00',until:day+'12:10'}
   const update={time,missing:['duration'],reply:'Koliko vremena sada treba za rad?'}
   await assert.rejects(step(input,{...update,time:{...time,until:day+'11:00'}}),{section:'scheduleOrder'})
-  await assert.rejects(step(input,{...update,duration:{minutes:25}}),{section:'durationWindow'})
+  for (const topic of ['time','duration']) {
+    const reopened=await step(input,{...update,missing:[topic],duration:{minutes:25}})
+    assert.equal(reopened.status,'ASK')
+    assert.equal(reopened.facts.durationMinutes,25)
+    assert.equal(reopened.facts.schedule?.endsAt,'2026-12-24T11:10:00.000Z')
+    await assert.rejects(step({...input,facts:reopened.facts},{status:'READY'}),{section:'durationWindow'})
+    const resolved=await step({...input,facts:reopened.facts},{status:'READY',time:old})
+    assert.equal(resolved.facts.durationMinutes,25)
+  }
+  await assert.rejects(step(input,{...update,missing:['payment'],duration:{minutes:25}}),{section:'durationWindow'})
   const pending=await step(input,update)
   assert.equal(pending.status,'ASK')
   assert.equal(pending.facts.durationMinutes,20)

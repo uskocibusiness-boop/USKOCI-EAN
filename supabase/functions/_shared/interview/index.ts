@@ -31,7 +31,7 @@ export function truncationStats(raw:unknown) {
   let longest=0,reply=0,field='other'
   // Match each quoted value at most once, including a final unfinished one.
   // Count encoded units. Never salvage a fragment as a proposal.
-  for (const m of text.matchAll(/(?:"(reply|title|description|text|ref|label|phrase|city|from|until|question)"\s*:\s*)?"(?:[^"\\]|\\[\s\S])*"?/g)) {
+  for (const m of text.matchAll(/(?:"(reply|title|description|scope|text|ref|label|phrase|city|from|until|question)"\s*:\s*)?"(?:[^"\\]|\\[\s\S])*"?/g)) {
     if (m[1]==='reply') reply=m[0].length
     if (m[0].length>longest) {longest=m[0].length;field=m[1]??'other'}
   }
@@ -74,7 +74,7 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   const key=need?'task':'profile'
   if (!(key in decision)) return decision
   const {[key]:delta,...envelope}=decision
-  const keys=need?['services','people','duration','time','payment','title','description']
+  const keys=need?['services','people','duration','time','payment','scope','title','description']
     :['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']
   check(!keys.some(k=>k in envelope),'shape')
   if (delta===null) return envelope
