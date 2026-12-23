@@ -214,3 +214,27 @@ test('an explicit replacement of an unfinished route may use only the new author
   assert.deepEqual(revised.facts.mapRequest?.suggestions,[point,null])
   assert.doesNotMatch(JSON.stringify(revised.facts),/Stari trg|Stara pijaca/)
 })
+
+test('a separate delivery condition survives a revoked route, without a second lookup or exposed street',async()=>{
+  const order=[town,null,town]
+  const input={...freight,text:'Dve kutije iz Novog Sada, Probni trg 14, do drugog mesta i nazad.'}
+  const original=await turn(input,plan(stop(town,'Probni trg 14'),stop(null),stop(town)),{
+    services:[transport],description:'Nosim dve kutije i vraćam ih posle pregleda.',
+  }).result
+  assert.deepEqual(original.facts.partialRoute,order)
+  const description='Treba prevesti dve kutije, sačekati oko 40 minuta i vratiti ih posle pregleda.'
+  const another={...input,requestId:'waiting',facts:original.facts,text:'Tamo se čeka oko četrdeset minuta.'}
+  const wait=turn(another,null,{description,reply:'U kom je mestu pregled?'})
+  const b=await wait.result
+  assert.deepEqual(b.facts.partialRoute,order)
+  assert.equal(b.facts.description,description)
+  const manual=turn({...input,locationAllowed:false,requestId:'no-grant',text:'Pregled je u Subotici.',
+    history:[{role:'user',text:''},{role:'assistant',text:'',privateMap:true}],facts:b.facts},
+    {...plan(),action:'PICK',stops:[{city:town},{city:'Subotica'},{city:town}]},{reply:'Označite mesta na mapi.'})
+  const c=await manual.result
+  assert.equal(manual.decisions[0].known.description,description)
+  assert.equal(c.facts.description,description)
+  assert.deepEqual(c.facts.locations,[town,'Subotica',town])
+  assert.deepEqual([...wait.calls,...manual.calls],[])
+  assert.doesNotMatch(JSON.stringify(manual.decisions),/Probni trg/)
+})

@@ -21,7 +21,10 @@ export function visibleTurns({turns,role,stage,id,version}: Draft, pending?: Pen
     if (!retry || turn.text!==retry.text ||
         (turn.focus ? turn.version==null || !sameFocus(turn.focus,retry.focus) : retry.focus)) return true
     if (!next) return (turn.version!=null && turn.version!==version) || !!turn.chatMediaIds || !!retry.chatMediaIds
-    if (turn.version!==next.version || next.afterMapReply || next.placesChanged) return true
+    if (turn.version!==next.version) return true
+    if (role==='NEED' && stage!=='BLOCK' && stage!=='REVIEW' && next.repeatOf===turn.requestId &&
+        ((next.state==='DONE' && !!next.reply) || (next.state==='FAILED' && next.reply==null))) return false
+    if (next.afterMapReply || next.placesChanged) return true
     const answered=work && next.state==='DONE' && !!next.reply
     const restored=next===turns.at(-1) && (next.state==='SENT' || next.state==='STARTED')
       && active?.requestId===next.requestId && active.text===next.text

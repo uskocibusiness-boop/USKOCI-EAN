@@ -158,3 +158,23 @@ test('different edits or unverified attachments do not turn repeated captions in
   const unknown=[{...one,focus},{...two,focus}]
   assert.deepEqual(visibleTurns({...work,turns:unknown}),unknown)
 })
+
+test('only the server can link failed task photos to a later attempt, leaving all receipts intact',()=>{
+  const first:Turn={...earlier,state:'FAILED',reply:null}
+  const latest:Turn={...completed,repeatOf:first.requestId,chatMediaIds:['new-id']}
+  const group=[first,latest]
+  const value={...draft,turns:group}
+  assert.deepEqual(visibleTurns(value),[latest])
+  assert.equal(visibleTurns(value)[0],latest)
+  assert.equal(value.turns.length,2)
+  const other={...latest,repeatOf:'elsewhere'}
+  for (const row of [other,{...latest,text:'Drugačije'}, {...latest,state:'SENT' as const},
+     {...latest,repeatOf:undefined}, {...latest,version:0}, {...latest,focus:packet.focus}]) {
+    const turns=[first,row]
+    assert.deepEqual(visibleTurns({...value,turns}),turns)
+  }
+  for(const stage of ['BLOCK','REVIEW'] as const) assert.deepEqual(visibleTurns({...value,stage}),group)
+  const again={...first,requestId:'between',repeatOf:first.requestId}
+  const last={...latest,repeatOf:again.requestId}
+  assert.deepEqual(visibleTurns({...value,turns:[first,again,last]}),[last])
+})

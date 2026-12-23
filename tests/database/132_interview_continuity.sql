@@ -101,4 +101,21 @@ begin
   perform pg_temp.expect(receipt->>'state'='FAILED' and (select version=1 and not facts?'schedule'
     from private.drafts where id=draft) and (select charged=72 from private.model_usage
     where user_id=actor and request_id=(msg->>'requestId')::uuid),'invalid interval settled, draft intact');
+  -- The route pair stays private even when the user adds a non-location
+  -- condition in between. Its public description survives in saved facts.
+  msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'text','Tu se čeka oko četrdeset minuta.');
+  perform public.uskoci_interview_step(actor,sid,'begin',msg);
+  perform public.uskoci_interview_step(actor,sid,'reserve',msg||reserve);
+  answer:=jsonb_set(answer #- '{facts,schedule}','{facts,description}',
+    '"Treba prevesti kutije, sačekati oko 40 minuta i vratiti ih posle pregleda."');
+  receipt:=public.uskoci_interview_step(actor,sid,'finish',msg||jsonb_build_object('result',answer));
+  perform pg_temp.expect(receipt->>'state'='DONE','save condition with route pending');
+  msg:=msg||jsonb_build_object('requestId',gen_random_uuid(),'version',2,
+    'text','Pregled je u Subotici.','locationAllowed',false);
+  receipt:=public.uskoci_interview_step(actor,sid,'begin',msg);
+  perform pg_temp.expect(receipt#>>'{facts,description}'=answer#>>'{facts,description}'
+    and receipt#>'{facts,partialRoute}'=answer#>'{facts,partialRoute}'
+    and receipt->'history'->-1->1->>'privateMap'='true'
+    and position('Probnog trga' in receipt::text)=0 and position('Probni trg' in receipt::text)=0,
+    'keep waiting in facts without any private route text');
 end $test$;
