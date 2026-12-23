@@ -150,7 +150,6 @@ export function evaluateTerms(input: PublicInput): PublicCheck | undefined {
   }).join('')
   const raw = (adopts && input.question ? input.question + '; ' : '') + answer
   const t = key(raw)
-  if (/^(?:ne )?(?:nema dodatnih uslova|nema dodatnih uvjeta|nema dodatnih troskova|bez dodatnih troskova|nema promene cene|nema promjene cijene|cena se ne menja|cijena se ne mijenja|uslovi se ne menjaju|uvjeti se ne mijenjaju|no extra costs|no change in price|no new requirements)$/.test(t)) return
   if (expansion.test(t)) return blocked
   const terms = input.terms ?? {}
   if (!isMarketCode(input.market)) return unclear
@@ -166,6 +165,7 @@ export function evaluateTerms(input: PublicInput): PublicCheck | undefined {
   for (const part of raw.split(boundary)) {
     if (!part || boundary.test(part)) continue
     const clause = key(part)
+    if (/^(?:ne )?(?:nema dodatnih uslova|nema dodatnih uvjeta|nema dodatnih troskova|bez dodatnih troskova|nema promene cene|nema promjene cijene|cena se ne menja|cijena se ne mijenja|uslovi se ne menjaju|uvjeti se ne mijenjaju|no extra costs|no change in price|no new requirements)$/.test(clause)) continue
     if (change.test(clause) && (material.test(clause) || /\b(?:lift\w*|elevator|dvigalo)\b/.test(clause))) return blocked
     checks.push(changesPrice(part, input, terms, context))
   }

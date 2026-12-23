@@ -53,6 +53,10 @@ begin
   perform private.assert_public('Ipak me pozovite na '||phone||'.','ANSWER');
   perform private.assert_public('Promenio sam broj. Telefon +381-60-000-0000, cena je 5000 RSD.','ANSWER');
   perform private.assert_public('Broj je 0640000000. Cena ostaje 5000 RSD.','ANSWER');
+  perform private.assert_public('Nema dodatnih uslova. Telefon '||phone||'.','ANSWER');
+  perform private.assert_public('Nema promene cene, broj je '||phone||'.','ANSWER');
+  perform pg_temp.expect(private.public_text_rule('Nema promene cene. Ipak je nova cena 6000 RSD.','ANSWER',false)='TERMS_CHANGE',
+    'a denial cannot mask a change in another statement');
   perform pg_temp.expect(private.public_text_rule('Broj je '||phone||'. Nova cena je 6000 RSD.','ANSWER',false)='TERMS_CHANGE',
     'an independent number cannot mask a material change');
   perform pg_temp.expect(private.public_text_reason(email,'TASK')='CONTACT'
