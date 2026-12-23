@@ -27,7 +27,8 @@ export type WorkProfile = {
   }[]
   territoryIds?: string[]
   territories?: WorkTerritory[]
-  areas: { placeId: string; name: string }[]
+  excludedServiceIds?: string[]
+  areas: { placeId: string; name: string; latitude?: number; longitude?: number }[]
 }
 
 export type PersonView = {

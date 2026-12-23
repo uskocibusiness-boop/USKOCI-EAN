@@ -13,6 +13,7 @@ import * as routes from '../../src/interview/route-memory.ts'
 import * as summaryModule from '../../src/interview/draft-summary.ts'
 import * as models from '../../src/interview/models.ts'
 import type { Confirmed, Draft } from '../../src/interview/models.ts'
+import type { WorkProfile } from '../../src/account/models.ts'
 import {createEntries} from '../../src/interview/entries.ts'
 import {fault} from '../../src/interview/submit.ts'
 
@@ -96,6 +97,8 @@ test('inline maps preserve pending input and only offer a saved route for review
     dismiss:()=>{session.issue=undefined},
   }
   const anim={duration:()=>anim,easing:()=>anim}
+  const savedWork:{data?:WorkProfile|null;isFetching:boolean;refetch:()=>void}={isFetching:false,refetch:noop}
+  let compareProfile=false
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:Screen,ScrollView,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
@@ -112,9 +115,14 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,Field:Control,
       LinkButton:Control,Touch:Control,Row:Control,T:Text,
+      Check:(p:Widget & {checked:boolean;onChange:(checked:boolean)=>void})=>h(Control,{...p,onPress:()=>p.onChange(!p.checked)}),
       Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:({leading}:{leading?:React.ReactNode})=>leading??null},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
-    '@/privacy/ai':{useAiChoice:()=>({ready:true})},'@/jobs/problem':{issue:noop},
+    '@/privacy/ai':{useAiChoice:()=>({ready:true,serviceApproval:noop})},'@/jobs/problem':{issue:noop},
+    '@/data/requests':{useRead:(op:string,_body:object,enabled:boolean)=>{
+      assert.equal(op,'work.profile');compareProfile=enabled;return savedWork
+    }},
+    './work-comparison':require('../../src/interview/work-comparison.ts'),
     '@/places/names':require('../../src/places/names.ts'),
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
@@ -129,12 +137,12 @@ test('inline maps preserve pending input and only offer a saved route for review
     './photos':{AddPhotos:noop,ChatPhotosComposer:noop,ReviewPhotos:noop,PrivateChatPhoto:noop,
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
-    '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop},
+    '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop,CaretDownIcon:noop,CaretUpIcon:noop},
     '@/jobs/card':{PriceLine:noop},'@/jobs/format':require('../../src/jobs/format.ts'),
     '@/jobs/stops':require('../../src/jobs/stops.ts'),'@/places':require('../../src/places/index.ts'),
     '@/region':require('../../src/region/index.ts'),'@/i18n/quantities':require('../../src/i18n/quantities.ts'),
   }
-  for(const file of ['use-route-memory.ts','geo-lookup.tsx','point-editor.tsx','conversation-map.tsx','inline-point.tsx','draft-card.tsx','review.tsx','chat.tsx']){
+  for(const file of ['use-route-memory.ts','geo-lookup.tsx','point-editor.tsx','conversation-map.tsx','inline-point.tsx','draft-card.tsx','work-changes.tsx','review.tsx','chat.tsx']){
     const code=ts.transpileModule(readFileSync(new URL('../../src/interview/'+file,import.meta.url),'utf8'),{
       fileName:file,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
     }).outputText
@@ -470,7 +478,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     })
     await t.test('the full review displays each named territory only under the service it belongs to',async()=>{
       const draft:Draft={id:'split',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
-        updatedAt:'',mediaIds:[],baseProfileVersion:1,resultId:null,missing:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:0,resultId:null,missing:[],
         facts:{territoryIds:['country:RS'],areas:['Srbija'],services:[
           {id:'one',label:'Krečenje',modes:['ON_SITE'],capacity:'PRIVATE',territoryIds:['gn:3194360'],areas:['Novi Sad']},
           {id:'two',label:'Obuka',modes:['ON_SITE','REMOTE'],capacity:'BUSINESS',territoryIds:['country:RS'],areas:['Srbija']},
@@ -484,6 +492,17 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(occurrences('Područje rada'),2)
       const labels=[...texts].map(w=>w.children).filter(x=>['Krečenje','Obuka','Prevod','Novi Sad','Srbija'].includes(String(x)))
       assert.deepEqual(labels,['Krečenje','Novi Sad','Obuka','Srbija','Prevod'])
+      savedWork.data={userId:'local',version:1,active:true,services:[{id:'three',modes:['REMOTE'],
+        capacity:'PRIVATE',label:'Prevod'}],bio:null,radiusKm:null,areas:[]}
+      Object.assign(session,{draft:{...draft,baseProfileVersion:1}})
+      await actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      assert.equal(occurrences('Na lokaciji · Novi Sad · Privatno'),1)
+      assert.equal(occurrences('Na lokaciji · Srbija · Trgovac'),1)
+      assert.equal(occurrences('Na daljinu · Privatno'),1)
+      assert.equal(occurrences('Na daljinu · Trgovac'),1)
+      assert.equal(find('accept-draft').disabled,false)
+      assert.ok(!widgets.has('confirm-work-changes'))
+      savedWork.data=undefined
     })
     await t.test('Android Back closes a visible review and passes through immediately after saving',async()=>{
       const draft:Draft={id:'review-back',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
@@ -509,6 +528,78 @@ test('inline maps preserve pending input and only offer a saved route for review
       } finally {
         Reflect.deleteProperty(session,'published')
       }
+    })
+    await t.test('the first profile needs no comparison, an edit compares only the matching owner and version',async()=>{
+      const draft:Draft={id:'compare-work',market:'RS',role:'WORKER',stage:'READY',version:3,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:0,resultId:null,missing:[],
+        facts:{services:[{id:'help',label:'Fizička pomoć',modes:['ON_SITE'],capacity:'PRIVATE'}],
+          areas:['Novi Sad'],territoryIds:['gn:3194360'],bio:'Novi opis'},
+        turns:[{requestId:'edit-work',state:'DONE',text:'Pomažem',reply:'Spremno.',at:''}]}
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      writes.length=0
+      await show()
+      await press('review-draft')
+      assert.equal(compareProfile,false)
+      assert.equal(find('accept-draft').disabled,false)
+      assert.ok(!widgets.has('confirm-work-changes'))
+      const profile:WorkProfile={userId:'local',active:true,version:5,radiusKm:null,bio:'Stari opis',areas:[],
+        territoryIds:['country:RS'],territories:[{id:'country:RS',name:'Srbija',kind:'COUNTRY'}],services:[
+          {id:'help',label:'Fizička pomoć',modes:['ON_SITE'],capacity:'BUSINESS'},
+          {id:'class',label:'Časovi plesa',modes:['REMOTE'],capacity:'PRIVATE'}]}
+      Object.assign(session,{draft:{...draft,baseProfileVersion:5}})
+      savedWork.isFetching=true
+      await show()
+      assert.equal(compareProfile,true)
+      assert.equal(find('accept-draft').disabled,true)
+      assert.ok(!widgets.has('confirm-work-changes'))
+      savedWork.isFetching=false
+      for (const data of [null,{...profile,userId:'other'},{...profile,version:6}]) {
+        savedWork.data=data
+        await show()
+        assert.equal(find('accept-draft').disabled,true)
+        assert.ok(widgets.has(data?.version===6?'open-current-profile':'reload-work-comparison'))
+        assert.equal(occurrences('Stari opis'),0)
+      }
+      savedWork.data=profile
+      await show()
+      for(const text of ['Časovi plesa','Fizička pomoć','Stari opis','Novi opis',
+        'Na lokaciji · Srbija · Trgovac','Na lokaciji · Novi Sad · Privatno']) assert.equal(occurrences(text),1,text)
+      assert.equal(find('accept-draft').disabled,true)
+      await actOn(()=>find('accept-draft').onPress!())
+      assert.equal(writes.length,0)
+      await press('confirm-work-changes')
+      assert.equal(find('accept-draft').disabled,false)
+      Object.assign(session,{draft:{...draft,baseProfileVersion:5,version:4}})
+      await show()
+      assert.equal(find('accept-draft').disabled,true,'a new draft revision needs its own consent')
+      await press('confirm-work-changes')
+      await actOn(()=>{assert.equal([...backListeners][0]!(),true)})
+      await press('review-draft')
+      assert.equal(find('accept-draft').disabled,true,'reopening the preview must not reuse an unsent confirmation')
+      await press('confirm-work-changes')
+      await press('accept-draft')
+      assert.deepEqual(writes,[['work.accept',{profileVersion:5,confirmCapacity:true},null]])
+      savedWork.data=undefined
+      writes.length=0
+    })
+    await t.test('long unchanged lists fold without hiding the new service or requesting a second consent',async()=>{
+      const services:WorkProfile['services']=[1,2,3,4].map(n=>({id:String(n),label:'Rad '+n,modes:['REMOTE'],capacity:'PRIVATE'}))
+      const draft:Draft={id:'extra-work',market:'RS',role:'WORKER',stage:'READY',version:3,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:3,resultId:null,missing:[],
+        facts:{services:[...services,{id:'extra',label:'Novi časovi',modes:['REMOTE'],capacity:'PRIVATE'}]},
+        turns:[{requestId:'extra-work',state:'DONE',text:'Nudim i časove.',reply:'Spremno.',at:''}]}
+      savedWork.data={userId:'local',version:3,active:true,services,bio:null,radiusKm:null,areas:[]}
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      await actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      await press('review-draft')
+      assert.equal(occurrences('Novi časovi'),1)
+      assert.equal(occurrences('Rad 4'),0)
+      await press('unchanged-work')
+      assert.equal(occurrences('Rad 4'),1)
+      assert.equal(find('accept-draft').disabled,false)
+      assert.ok(!widgets.has('confirm-work-changes'))
+      savedWork.data=undefined
     })
     await t.test('a new profile supersedes the open review, but leaves the older conversation readable',async()=>{
       const draft:Draft={id:'old-offer',market:'RS',role:'WORKER',stage:'READY',version:3,points:[],pointHints:[],

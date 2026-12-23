@@ -1,7 +1,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AppState, StyleSheet, View } from 'react-native'
+import { router } from 'expo-router'
 import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from '@/ui/icons'
 import { useAiChoice } from '@/privacy/ai'
+import { useAccount } from '@/auth/account'
+import { useRead } from '@/data/requests'
+import type { WorkProfile } from '@/account/models'
 import { useLocale, type Translator } from '@/i18n'
 import { CapacityDeclaration, CapacityHelp, capacityConfirmed, capacityLabel } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
@@ -10,7 +14,7 @@ import { placeById, placeLabel } from '@/places'
 import { stopText } from '@/jobs/stops'
 import { namedAreas, separateAreas } from '@/places/territories'
 import { Art, type Subject } from '@/ui/art'
-import { Button, IconButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Button, Check, IconButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { TaskMap } from '@/map'
@@ -24,6 +28,8 @@ import { PointEditor } from './point-editor'
 import { publishCutoff } from './draft-summary'
 import { deadlineAlarm, pastDeadline } from './map-suggestions'
 import { fault } from './submit'
+import { compareWork } from './work-comparison'
+import { WorkChanges } from './work-changes'
 
 export function fieldName(field: InterviewFocus['field'], t: Translator) {
   switch (field) {
@@ -60,6 +66,16 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const ai = useAiChoice()
   const a = d.facts
   const work = d.role === 'WORKER'
+  const editing=work && (d.baseProfileVersion ?? 0)>0
+  const {account}=useAccount()
+  const profile=useRead<WorkProfile|null>('work.profile',{},editing,15_000)
+  const old=editing && profile.data?.userId===account.userId ? profile.data : undefined
+  const superseded=!!old && old.version>(d.baseProfileVersion ?? 0)
+  const diff=useMemo(()=>old && old.version===d.baseProfileVersion ? compareWork(old,d) : undefined,[old,d])
+  const [approved,approve]=useState<string>()
+  const revision=[account.userId,d.id,d.version,d.baseProfileVersion].join(':')
+  const checked=approved===revision
+  const reviewNeeded=editing && (!diff || (diff.confirm && !checked))
   const split = work && separateAreas(a.services)
   const excluded = new Set(work ? a.excludedServiceIds : undefined)
   const exceptions = a.excludedServices?.filter(s => excluded.has(s.id)) ?? []
@@ -110,7 +126,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const activating = work && missing < 0 && !confirmPoints
   const serverExpired = fault(session.issue) && session.issue.code==='TIME_EXPIRED'
   const changeTime = !work && missing < 0 && !confirmPoints && !session.pending && (serverExpired || pastDeadline(cutoff))
-  const blocked = disabled || (held && !changeTime) || (activating && !capacityConfirmed(a.services))
+  const blocked = disabled || (held && !changeTime) || (activating && (reviewNeeded || !capacityConfirmed(a.services)))
   const done = () => {
     if (blocked) return
     if (missing >= 0) edit(missing)
@@ -133,16 +149,18 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     confirmPoints ? t('Potvrdite mesto') : work ? t('Sačuvajte i aktivirajte profil') :
       changeTime ? t('Izmenite termin') : t('Objavi zadatak')
   return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
-    end={<IconButton plain testID="edit-draft" disabled={disabled} label={t('Izmenite kroz razgovor')}
+    end={<IconButton plain testID="edit-draft" disabled={disabled || superseded} label={t('Izmenite kroz razgovor')}
       icon={PencilSimpleIcon} size={21} ink={color.green} onPress={()=>change()}/>}
     onBack={onBack} style={{gap:8,paddingTop:6}} footer={<>
       {held && !disabled && !changeTime && <T tone="small" ink={color.amber} accessibilityLiveRegion="polite">
         {refused ? t('Uklonite fotografiju koja nije odobrena.') : t('Dovršite proveru fotografija.')}
       </T>}
-      {activating && <CapacityDeclaration services={a.services}/>}
+      {activating && (!editing || diff) && <CapacityDeclaration services={a.services}/>}
       {changeTime && !session.issue && <Notice kind="warning" text={t('Izabrano vreme je prošlo. Unesite novi termin.')} />}
       <Notice text={issue(session.issue,t,language,session.pending?.kind)} />
-      {session.pending && (session.issue || session.unreceived) ? <Button onPress={() => void session.retry(false,ai.serviceApproval())}
+      {session.pending && (session.issue || session.unreceived) ? <Button
+        disabled={session.unreceived && session.pending.kind==='change' && session.pending.op==='work.accept' && blocked}
+        onPress={() => void session.retry(false,ai.serviceApproval())}
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
           testID={missing>=0 ? 'choose-location' : changeTime ? 'correct-draft-time' : 'accept-draft'} />}
@@ -157,7 +175,19 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       <T tone="section">{t('Usluge koje nudite')}</T>
       <T tone="detail" muted>{t('Spisak usluga i područja rada vidite samo vi.')}</T>
     </>}
-    {a.services.map((service,i) => <View key={i} style={{gap:3}}>
+    {diff && <WorkChanges diff={diff}/>}
+    {editing && !diff && (profile.isFetching ?
+      <T tone="detail" accessibilityLiveRegion="polite">{t('Učitavanje')}</T> :
+      <>
+        <Notice kind="warning" text={superseded ?
+          t('U međuvremenu ste izmenili radni profil. Otvorite najnoviju verziju pre izmene.') :
+          t('Ne možemo da učitamo sačuvani unos. Pokušajte ponovo.')}/>
+        {superseded ? <Button variant="secondary" testID="open-current-profile" label={t('Otvorite radni profil')}
+          onPress={()=>router.dismissTo('/radni-profil')}/> :
+          <Button variant="secondary" testID="reload-work-comparison" label={t('Pokušajte ponovo')}
+            onPress={()=>void profile.refetch()}/>}
+      </>)}
+    {!editing && a.services.map((service,i) => <View key={i} style={{gap:3}}>
       {work && <T tone="card">{service.label}</T>}
       {row('mode',service.modes.length===2 ? t('Na lokaciji i na daljinu') :
         service.modes.includes('ON_SITE') ? t('Na lokaciji') : t('Na daljinu'),
@@ -174,15 +204,20 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     </View>)}
     {work ? <>
       <CapacityHelp/>
-      {excluded.size > 0 && <Detail label={t('Izostavljene usluge')}>
+      {(excluded.size > 0 || diff?.exclusionsChanged) && <Detail label={t('Izostavljene usluge')}>
+        {diff?.exclusionsChanged && <T tone="detail">{t('Pre izmene')} · {old?.excludedServiceIds?.length ?? 0}</T>}
+        {diff?.exclusionsChanged && <T tone="detail">{t('Posle izmene')} · {excluded.size}</T>}
         {exceptions.length === excluded.size ? exceptions.map(s => <T key={s.id}>{s.label}</T>) :
-          <T>{excluded.size}</T>}
+          !diff?.exclusionsChanged && <T>{excluded.size}</T>}
       </Detail>}
-      {!!a.bio && <Detail label={t('Javni opis „O meni“')}>{a.bio}</Detail>}
-      {!split && !!a.territoryIds?.length && <Detail label={t('Područje rada')} art="map">
+      {!editing && !!a.bio && <Detail label={t('Javni opis „O meni“')}>{a.bio}</Detail>}
+      {!editing && !split && !!a.territoryIds?.length && <Detail label={t('Područje rada')} art="map">
         {namedAreas(a,language).map((name,i)=><T key={i}>{name}</T>)}
       </Detail>}
-      {anchors.length > 0 && row('radius',t('Do {n} km',{ n:a.radiusKm || 0 }),'map')}
+      {!editing && anchors.length > 0 && row('radius',t('Do {n} km',{ n:a.radiusKm || 0 }),'map')}
+      {activating && diff?.confirm && <Check checked={checked} label={t('Potvrđujem navedene izmene profila.')}
+        disabled={disabled || session.progress!=='idle'} testID="confirm-work-changes"
+        onChange={value=>approve(value?revision:undefined)}/>}
     </> : <>
       {row('price',<PriceLine price={{ amount:a.priceMode==='MY_PRICE'? a.price?.minor ?? null : null,
         currency:market.currency,basis:a.priceMode==='MY_PRICE'? a.priceBasis ?? null : null }}

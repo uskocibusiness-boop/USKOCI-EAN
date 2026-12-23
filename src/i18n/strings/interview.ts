@@ -1,6 +1,38 @@
 import type { FeatureStrings } from './types.ts'
 
 export const interview = {
+  'Pre izmene': {
+    'sr-Cyrl': 'Пре измене', bs: 'Prije izmjene', hr: 'Prije izmjene',
+    sl: 'Pred spremembo', mk: 'Пред измената', sq: 'Para ndryshimit', en: 'Before',
+  },
+  'Posle izmene': {
+    'sr-Cyrl': 'После измене', bs: 'Poslije izmjene', hr: 'Nakon izmjene',
+    sl: 'Po spremembi', mk: 'По измената', sq: 'Pas ndryshimit', en: 'After',
+  },
+  'Uklanjate': {
+    'sr-Cyrl': 'Уклањате', bs: 'Uklanjate', hr: 'Uklanjate',
+    sl: 'Odstranjujete', mk: 'Отстранувате', sq: 'Po hiqni', en: 'Removing',
+  },
+  'Menjate': {
+    'sr-Cyrl': 'Мењате', bs: 'Mijenjate', hr: 'Mijenjate',
+    sl: 'Spreminjate', mk: 'Менувате', sq: 'Po ndryshoni', en: 'Changing',
+  },
+  'Dodajete': {
+    'sr-Cyrl': 'Додајете', bs: 'Dodajete', hr: 'Dodajete',
+    sl: 'Dodajate', mk: 'Додавате', sq: 'Po shtoni', en: 'Adding',
+  },
+  'Bez izmena': {
+    'sr-Cyrl': 'Без измена', bs: 'Bez izmjena', hr: 'Bez izmjena',
+    sl: 'Brez sprememb', mk: 'Без измени', sq: 'Pa ndryshime', en: 'Unchanged',
+  },
+  'Promenjen je centar područja rada.': {
+    'sr-Cyrl': 'Промењен је центар подручја рада.', bs: 'Promijenjen je centar područja rada.', hr: 'Promijenjeno je središte područja rada.',
+    sl: 'Središče območja dela se je spremenilo.', mk: 'Центарот на работното подрачје е променет.', sq: 'Qendra e zonës së punës ka ndryshuar.', en: 'The center of the service area has changed.',
+  },
+  'Potvrđujem navedene izmene profila.': {
+    'sr-Cyrl': 'Потврђујем наведене измене профила.', bs: 'Potvrđujem navedene izmjene profila.', hr: 'Potvrđujem navedene izmjene profila.',
+    sl: 'Potrjujem navedene spremembe profila.', mk: 'Ги потврдувам наведените измени на профилот.', sq: 'Konfirmoj ndryshimet e listuara në profil.', en: 'I confirm the profile changes shown here.',
+  },
   'Proveravamo da li je poruka stigla…': {
     'sr-Cyrl': 'Проверавамо да ли је порука стигла…',
     bs: 'Provjeravamo je li poruka stigla…',
