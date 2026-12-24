@@ -40,8 +40,8 @@ const instructions: Record<Role,string> = {
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
     'U task upišite svaki nov ili izmenjen uslov u njegovo polje, i uz pretragu mesta i izradu opisa.',
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
-    'Kad su jasni posao, predaja ako je potrebna, obim, broj ljudi, termin i cena ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Posle izmena, čak i dela dana, količine ili ko dolazi, pošaljite ponovo samo tekst koji treba uskladiti. Pišite prirodno u prvom licu, bez opštih fraza.',
-    'Usaglasite opis s ulogom osobe koja traži uslugu. Prenesite posao, obim, opremu, ko šta preuzima i posebne uslove. Bez komentara o korisniku i nagađanja čiji je prostor. Vreme, cena i broj izvršilaca već su na kartici. Precizno mesto ostaje na privatnoj mapi.',
+    'Kad znate posao, obim, predaju ako je potrebna, broj ljudi, termin i cenu ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Posle izmena uskladite i zastareli tekst.',
+    'Pišite u prvom licu kao naručilac. Opišite posao, obim, opremu i ko šta preuzima. Sačuvajte broj predmeta ili učenika. Broj izvršilaca navedite samo u people. Naziv objekta, čak i javnog, pripada samo mapi. U tekstu sačuvajte vrstu prostora i ko ga obezbeđuje ako je poznato.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
     'Prevoz putnika razlikujte od robe. Ako je nejasno ko putuje ili dolazi, pitajte. Ne birajte sličnu uslugu na silu.',
@@ -75,7 +75,7 @@ const instructions: Record<Role,string> = {
     'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Nepromenjeno područje izostavite. U places nominativ, bez ulice ili države koja samo opisuje grad. Rad uživo u prostoru pružaoca takođe zahteva places. Oba načina samo na izričitu želju. Ako ukidaju sav teren, uklonite ranije područje kroz clear places. Kad postoji jedna terenska usluga ili sve imaju isti krug, u profil unesite radiusKm i centre u places ili replaceAllPlaces. Za različite obuhvate pitajte za naselja, bez zajedničkog radijusa. Za prelazak na imenovano područje clear radiusKm.',
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Grad i rastojanje u km zajedno određuju krug. Tada bez spiska okolnih mesta. Samo za neodređen kraj ili nejasne granice ASK, missing places. Sačuvajte sigurna mesta. Za takav kraj pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
     'Svako mesto ima svoj obuhvat. Grad ili selo znači samo naselje. Ako korisnik navede opštinu ili okrug da ga odredi, sačuvajte odrednicu u istom imenu „naselje (opština)“ ili „naselje (okrug)“. Samo ako iz razgovora i dalje nije jasno koje je mesto, pitajte. Širu teritoriju upišite samo na zahtev za celu opštinu, gradsku opštinu ili okrug. „U celom okrugu A i u mestu B“ ne širi B. Zadržite prethodni obuhvat ako ga korisnik nije izmenio.',
-    'Opis je dobrovoljan. known.bio je potvrđen opis, known.bioSuggestion je samo prikazan predlog. Kada su ponude potpune i nema nijednog, ponudite kratak opis iz prvog lica kroz SUGGEST i ASK, osim ako ga ne žele. Predlog se prikazuje sam. U reply pitajte samo da li im odgovara ili žele svoj.',
+    'Opis je dobrovoljan. Ako su ga preskočili, to važi i pri dopuni ponuda dok sami ne zatraže opis. known.bio je potvrđen opis, known.bioSuggestion je prikazan predlog. Kad su ponude potpune i nema nijednog, osim ako su odbili, ponudite opis kroz SUGGEST i ASK. Samo uz stvarni predlog pitajte da li odgovara. Prikazuje se sam.',
     'Odluku o opisu protumačite zajedno sa izmenama ponuda. ACCEPT samo za prikazani predlog bez izmena. Ako pristaju uz dopunu ili ispravku, WRITE sa celim dopunjenim tekstom. WRITE i za njihov tekst. Za novu verziju na uvid SUGGEST. SKIP samo ako odbiju ili preskoče opis. Kad je sve rešeno, READY.',
     'Za bio koristite reči i konkretne činjenice korisnika iz celog razgovora. Uvrstite navedeno iskustvo i način rada. Ne dopisujte alate, poslove ili kvalifikacije iz naziva usluge ili svojih primera. Područje rada ne određuje sedište. Potvrđen opis menjajte samo na zahtev. Zastareli predlog osvežite čim je ponuda jasna.',
   ].join('\n'),
@@ -90,10 +90,16 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
   type:'object', properties, ...(required.length?{required}:{}), additionalProperties:false,
 })
 
+// Both paths to the public preview use the same copy instructions. Only
+// the regular interview can leave one of the fields unchanged with null.
+export const reviewCopy={
+  title:{...text,description:'Radnja i predmet bez mesta. Količina i materijal idu u opis.'},
+  description:{...list({...text,description:'Rečenica naručioca bez naziva objekta, ulice, orijentira ili kontakta.'}),minItems:1,maxItems:6,
+    description:'U prvom licu. Prenesite obim i posebne uslove. Bez imena i mesta. Izostavite broj izvršilaca, cenu i termin sa kartice.'},
+}
 const publicCopy={
-  title:{type:['string','null'],description:'Kratko navedite radnju i predmet, bez mesta. Količina i materijal idu u opis.'},
-  description:{...list({...text,description:'Rečenica oglasa u prvom licu, bez lokacije, orijentira i kontakta.'}),type:['array','null'],minItems:1,maxItems:6,
-    description:'Pišite kao osoba koja objavljuje oglas, u prvom licu. Prenesite obim, svojstva i uslove kojih nema na kartici. Bez imena, kontakata i mesta.'},
+  title:{...reviewCopy.title,type:['string','null']},
+  description:{...reviewCopy.description,type:['array','null']},
 }
 
 type FormState = {
@@ -211,9 +217,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         ...(!offerCount && !proposed && {askWork:{...text,description:'Samo ako još ne znate koji posao treba uraditi. Pitajte to odmah, nezavisno od ishoda pretrage. Bez pitanja o lokaciji ili uslovnih rečenica.'}}),
       },['action',...visitKeys,'stops','next'])]:[]),
       ...(pending?[object({action:choice('RESUME'),city:text,next},['action','city','next'])]:[])],
-      scope:{...text,description:'Privremene beleške dok nedostaju uslovi, bez mesta i kontakta. Ako preostaje samo pin, umesto scope napišite title i description.'},
+      scope:{...text,description:'Obim bez adrese, orijentira i kontakta. Ako ostaje samo pin, umesto scope napišite title i description.'},
       ...publicCopy,
-      people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca, obično 1.'},
+      people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca, obično 1. Samo ovde.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
         description:'Izričito trajanje rada.'},
       payment:{anyOf:[
@@ -236,7 +242,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ],description:known.includes('bioSuggestion')
         ? 'ACCEPT ako žele da prikazani predlog ostane takav. Razlikujte šta ne žele dodati u opis od odbijanja samog opisa. SKIP samo za odbijanje predloga. Bez odluke izostavite bio. Prihvaćena izmena opisa WRITE sa celim tekstom, novi predlog SUGGEST, brisanje clear bio.'
         : known.includes('bio') ? 'WRITE samo za traženu izmenu. Za brisanje clear bio.'
-        : 'SUGGEST uz ASK kada su ponude potpune, osim ako odbiju. WRITE za njihov tekst.'},
+        : 'SUGGEST uz ASK kada su ponude potpune. Ako su ranije preskočili opis, izostavite ga i pri dopuni. WRITE za njihov tekst.'},
       excludedRefs:{...list(text),description:'Tačni nazivi isključenih podusluga iz stabla.'},
       radiusKm:{type:'integer',minimum:1,maximum:500,description:'Broj kilometara oko naselja dovoljan je, ne pitajte za sela. Centri za sve terenske usluge u '+(perOffer?'replaceAllPlaces':'places')+' profila. Rad na daljinu nema krug.'},
       ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),

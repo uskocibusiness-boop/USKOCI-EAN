@@ -3,7 +3,7 @@ import { isLanguage, languageNames } from '../region/markets.ts'
 import { afterMapTopics } from './map-request.ts'
 import { metering } from './metering.ts'
 import { clean, isPlain } from './text.ts'
-import { modelRequest, conversationOutput } from './gemini.ts'
+import { modelRequest, conversationOutput, reviewCopy } from './gemini.ts'
 import { canFinishCopy, finalCopy } from './response.ts'
 import { InterviewCatalog, indexCatalog } from './catalog.ts'
 import type { Catalog, GeminiRequest, GeminiTransport, InterviewInput, Usage } from './types.ts'
@@ -31,7 +31,7 @@ export type MapTransport=(reserve:(model:string,n:number)=>Promise<boolean>)=>Ge
 const prose={type:'string'}
 const replySchema={type:'object',properties:{reply:prose},required:['reply'],additionalProperties:false}
 const reviewSchema={...replySchema,properties:{reply:prose,review:{
-  type:'object',properties:{title:prose,description:{type:'array',minItems:1,maxItems:6,items:prose}},
+  type:'object',properties:reviewCopy,
   required:['title','description'],additionalProperties:false,
 }}}
 

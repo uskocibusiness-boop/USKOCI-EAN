@@ -112,7 +112,20 @@ async function follow(input:InterviewInput,answer:object,expectReview:boolean) {
     assert.equal(event.known.address,'CONFIRMED_PRIVATE')
     assert.equal(event.history[0].text,'Plafon je gotov.')
     assert.ok(!JSON.stringify(body).includes(street))
-    if(expectReview) assertSchema(body.generationConfig.responseJsonSchema,answer)
+    if(expectReview) {
+      const schema=body.generationConfig.responseJsonSchema
+      assertSchema(schema,answer)
+      // Whether drafted before the map or just after confirmation, Gemini
+      // gets identical guidance for the public text. A final review must
+      // supply actual copy while a regular edit can omit either field.
+      type Fields={properties:Record<'title'|'description',object>}
+      const normal=modelRequest(base).request.generationConfig.responseJsonSchema.properties as {task:Fields}
+      const confirmed=schema.properties as {review:Fields}
+      assert.deepEqual(confirmed.review.properties,{
+        title:{...normal.task.properties.title,type:'string'},
+        description:{...normal.task.properties.description,type:'array'},
+      })
+    }
     return envelope(answer)
   },cache)
   assert.equal(attempts,1)
