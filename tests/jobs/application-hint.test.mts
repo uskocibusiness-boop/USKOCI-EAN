@@ -13,7 +13,7 @@ import type { Job } from '../../src/jobs/models.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;disabled?:boolean;visible?:boolean;onClose?():void
+type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;keyboard?:boolean;disabled?:boolean;visible?:boolean;onClose?():void
   selected?:boolean;value?:string;onPress?():void;onChangeText?(v:string):void}
 
 test('a capacity suggestion stays visible and editable, while only sending declares the actual choice',async context=>{
@@ -38,6 +38,8 @@ test('a capacity suggestion stays visible and editable, while only sending decla
   const calls:[string,Record<string,unknown>][]=[]
   const t=(s:string,vars?:{status:string})=>s.replace('{status}',vars?.status??'')
   const mocks:Record<string,unknown>={
+    '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map()),useActivity:()=>({byTask:new Map(),byThread:new Map()})},
+    '@/alerts/activity':{countMark:String},
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:widget,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},
       useWindowDimensions:()=>({width:320,height:640,fontScale:1.65})},
@@ -50,7 +52,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
       calls.push([op,body]);return {id:'synthetic'}
     }})},
     './capacity':status,'@/account/capacity':status,'./apply-capacity':capacity,'./deadline.ts':deadline,
-    './card':{Fact:widget,PriceLine:noop},'./offer':offer,'./problem':{issue:noop},
+    './card':{Fact:widget,JobFacts:noop,PriceLine:noop},'./offer':offer,'./problem':{issue:noop},
   }
   function load(file:string) {
     const code=ts.transpileModule(readFileSync(new URL('../../src/'+file,import.meta.url),'utf8'),{
@@ -71,6 +73,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
   })
   try {
     await show('known')
+    assert.equal(control('apply-form')?.keyboard,true)
     assert.doesNotMatch(texts(),/Kako nudite ovu uslugu/)
     assert.match(texts(),/Vaša izjava · Trgovac/)
     assert.match(texts(),/Pre nego što se potrošač obaveže/)

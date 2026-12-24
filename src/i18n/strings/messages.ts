@@ -190,6 +190,15 @@ export const messages = {
     sq: 'Emri i personit',
     en: 'Person’s name',
   },
+  'Traži': {
+    'sr-Cyrl': 'Тражи',
+    bs: 'Traži',
+    hr: 'Traži',
+    sl: 'Išči',
+    mk: 'Барај',
+    sq: 'Kërko',
+    en: 'Search',
+  },
   'Ime ili zadatak': {
     'sr-Cyrl': 'Име или задатак',
     bs: 'Ime ili zadatak',

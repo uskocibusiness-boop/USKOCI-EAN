@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { BriefcaseIcon, CaretDownIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
+import { BriefcaseIcon, CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
 import { capacityLabel, ProviderDisclosure } from '@/account/service-capacity'
 import { PersonDialog } from '@/account/person-dialog'
@@ -39,11 +39,12 @@ const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Applica
   return <View style={[card,linked && s.linked]}>
     <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
       router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
-      {item.worker?<PersonName person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)} />:
+      {!item.blocked && item.worker?<PersonName prominent person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)}
+        more={<CaretRightIcon size={19} color={color.secondary}/>}/>:
         <T muted>{t('Kontakt nije dostupan')}</T>}
       {!item.blocked && <>
         <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined} suffix={job.people>1?
-          <T tone="small" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
+          <T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
         {!!item.note && <T tone="detail" numberOfLines={3}>{item.note}</T>}
       </>}
       {badge && <Tag {...badge}/>}
@@ -181,7 +182,8 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
   const select=action==='select'
   const cancel=action==='withdraw'
   const label=select?t('Potvrdite izbor'):cancel?t('Povucite prijavu'):t('Odbijte prijavu')
-  const person=item.blocked?null:item.mine?item.task?.owner:item.worker
+  const job=item.blocked || item.task?.restricted || (item.mine && !item.task?.owner?.id) ? null : item.task
+  const person=job ? item.mine?job.owner:item.worker : null
   const submit=async()=>{
     if (!visible || pending || !offerActions(item).includes(action)) return
     const body=select?selectionBody(item):{id:item.id,version:item.version}
@@ -195,24 +197,25 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
     else back()
   }
   if (!visible) return null
-  return <PersonDialog person={person} subtitle={item.task?.title} label={label}
+  return <PersonDialog person={person} subtitle={job?.title} label={label}
     pending={pending} destructive={!select} error={issue(error,t,language)}
     testID="offer-confirmation" submitID="confirm-offer" onSubmit={submit} onClose={close}>
     {select ? <>
       <View style={s.quote}>
         <PriceLine price={{...item,amount:item.selectionAmount}} suffix={
           <T muted tone="detail">· {countText('person',item.covers,language)}</T>}/>
-        {!!item.note && <T selectable tone="detail">{item.note}</T>}
+        {job && <JobFacts job={job} hidePrice/>}
       </View>
+      {!!item.note && <T selectable>{item.note}</T>}
       <ProviderDisclosure capacity={item.capacity} selecting/>
       {item.capacity==='BUSINESS' && <LinkButton testID="ask-trader" label={t('Pitajte trgovca u porukama')}
         disabled={pending} onPress={()=>{if (visible && !pending) { close();router.push('/razgovor/'+item.id) }}}/>}
-      {item.task?.mode==='ON_SITE' && <Fact art="pin" small>
+      {job?.mode==='ON_SITE' && <Fact art="pin" small>
         <T muted tone="detail">{t('Izabrana osoba će videti tačnu lokaciju.')}</T>
       </Fact>}
       <T muted tone="detail">{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru. USKOČI ne naplaćuje niti rezerviše novac.')}</T>
-    </> : <Notice kind="warning" text={cancel?t('Za ovaj zadatak se ne možete ponovo prijaviti.'):
-      t('Ovu prijavu kasnije ne možete prihvatiti.')}/>}
+    </> : <T>{cancel?t('Za ovaj zadatak se ne možete ponovo prijaviti.'):
+      t('Ovu prijavu kasnije ne možete prihvatiti.')}</T>}
   </PersonDialog>
 }
 
@@ -272,24 +275,26 @@ export function ApplicationDetail({id}: {id:string}) {
           onPress={()=>present(item,'decline')}/>}
       </>:undefined}>
     <Reveal style={{gap:16}}>
+      {person ? <PersonName person={person} prominent link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
       <View style={s.status}>
         <OfferLabel item={item}/>
         {!!submitted && <T tone="small" muted style={{maxWidth:'100%'}}>{submitted}</T>}
       </View>
-      {person ? <PersonName person={person} link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
         <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
       </View>}
-      {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
-      {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
-        onPress={()=>present(item,'capacity')}/>}
       {!!history?.price && <PriceLine price={history.price} minimum={history.minimum} proposal/>}
       {!!note && <View style={s.message}>
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
         <T selectable>{note}</T>
       </View>}
-      {contact && <ProviderDisclosure capacity={item.capacity} mine={item.mine} compact/>}
+      {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
+      {contact && <View>
+        <ProviderDisclosure capacity={item.capacity} mine={item.mine} compact/>
+        {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
+          onPress={()=>present(item,'capacity')}/>}
+      </View>}
       {contact && available.includes('select') &&
         <Button variant="soft" icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
       {job && <>
@@ -308,8 +313,8 @@ export function ApplicationDetail({id}: {id:string}) {
 }
 const s=StyleSheet.create({
   status:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:10,rowGap:5},
-  item:{paddingHorizontal:17,paddingTop:17,paddingBottom:7,gap:13},
-  declaration:{paddingHorizontal:17,paddingBottom:6},
+  item:{paddingHorizontal:17,paddingTop:17,paddingBottom:13,gap:12},
+  declaration:{marginHorizontal:17,paddingVertical:3,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color.line},
   linked:{borderColor:color.green},
   tools:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',columnGap:12,
     maxWidth:760,width:'100%',alignSelf:'center',paddingHorizontal:19,paddingTop:5},
@@ -320,9 +325,9 @@ const s=StyleSheet.create({
   chosen:{backgroundColor:color.tint},
   explanation:{flex:1,gap:3},
   sorted:{paddingTop:4},
-  offer:{gap:12},
+  offer:{gap:10,paddingTop:14,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color.line},
   middle:{alignSelf:'center'},
-  quote:{backgroundColor:color.tint,paddingVertical:12,paddingHorizontal:14,borderRadius:16,gap:6},
+  quote:{backgroundColor:color.tint,paddingVertical:12,paddingHorizontal:14,borderRadius:16,gap:9},
   message:{backgroundColor:color.wash,padding:14,borderRadius:17,gap:8},
   list:{paddingHorizontal:19,paddingVertical:18,gap:14,maxWidth:760,alignSelf:'center',width:'100%',flexGrow:1},
 })

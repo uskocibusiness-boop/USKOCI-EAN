@@ -9,7 +9,7 @@ import { countText } from '@/i18n/quantities'
 import { Button, Field, IconButton, Notice, T } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { Fact, PriceLine } from './card'
+import { JobFacts, PriceLine } from './card'
 import { applicationCapacity } from './apply-capacity'
 import { ApplyDeclaration, CapacityChoice } from './capacity-choice'
 import { applicationBody, quotation, taskReads } from './offer'
@@ -19,9 +19,8 @@ import type { Capacity, Job } from './models'
 
 export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolean;paused?:boolean;close:()=>void;reload:()=>void}) {
   const {t,language}=useLocale()
-  const {width,height,fontScale}=useWindowDimensions()
+  const {width,fontScale}=useWindowDimensions()
   const narrow=width/Math.max(fontScale,1)<384
-  const scrollAction=width/fontScale<215 || height/fontScale<365
   const {run,pending,error,clear}=useCommand()
   const visit=useVisit()
   // Bind the initial hint to this opening. A later profile refresh cannot silently
@@ -60,10 +59,12 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
     <Button testID="apply-send" label={open?t('Pošaljite ponudu'):t('Pošaljite prijavu')}
       disabled={!body} loading={pending} onPress={submit}/>
   </View>
-  return <Sheet testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
-    footer={scrollAction?undefined:action}>
-    <Fact art="applications"><T tone="action">{job.title}</T></Fact>
-    <CapacityChoice compact available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
+  return <Sheet keyboard testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
+    footer={action}>
+    <View style={s.task}>
+      <T tone="card" accessibilityRole="header">{job.title}</T>
+      <JobFacts job={job} hidePrice/>
+    </View>
     {job.people>1 && <View style={[s.people,narrow && s.stack]}>
       <T style={!narrow && s.grow}>{t('Koliko vas radi na zadatku?')}</T>
       {(job.free>1 || covers>job.free) && !expired ? <View style={s.counter}>
@@ -81,16 +82,19 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
       onChangeText={value=>{amount(value);clear()}} onBlur={()=>check(true)}
       error={checked && offer.trim() && !price ? t('Proverite iznos i valutu.') : undefined}/>}
     {price && <View style={s.quotation} accessibilityLiveRegion="polite">
-      <PriceLine price={price} minimum={price.minimum}/>
+      <PriceLine price={price} minimum={price.minimum} suffix={job.people>1?
+        <T tone="detail" muted>· {countText('person',covers,language)}</T>:undefined}/>
       <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
     </View>}
+    <CapacityChoice compact available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
     <Field label={t('Poruka uz prijavu (opciono)')} multiline maxLength={1000} editable={!pending&&!expired}
-      testID="apply-note" style={{minHeight:77}} value={note} onChangeText={value=>{write(value);clear()}}/>
+      testID="apply-note" style={s.note} value={note} onChangeText={value=>{write(value);clear()}}/>
     <Notice text={issue(error,t,language)}/>
-    {scrollAction && action}
   </Sheet>
 }
 const s=StyleSheet.create({
+  task:{gap:9,paddingBottom:14,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
+  note:{minHeight:78,maxHeight:154},
   people:{flexDirection:'row',alignItems:'center',gap:10},
   stack:{flexDirection:'column',alignItems:'flex-start',gap:7},
   grow:{flex:1},

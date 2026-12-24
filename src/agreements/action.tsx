@@ -92,9 +92,10 @@ export function ActionSheet({g,action,close,reload}:{
     finally { sync(false) }
     if (current()) close()
   }
-  if (responding || action==='cancel' || action==='propose') {
-    const editor=responding?undefined:<View style={s.edit}>
-      <Field testID="agreement-note" label={required?t('Razlog prekida (obavezno)'):t('Beleška (opciono)')}
+  if (!review) {
+    const editor=responding||action==='confirm'?undefined:<View style={s.edit}>
+      <Field testID="agreement-note" label={action==='object'?t('Šta još treba uraditi?'):
+        action==='cancel'?t('Razlog prekida (obavezno)'):t('Beleška (opciono)')}
         multiline textAlignVertical="top" maxLength={1500} editable={!pending} value={detail} onChangeText={edit} style={s.field}/>
       {g.restricted ? <T>{t('Druga strana neće videti ovu belešku.')}</T> :
         <>
@@ -103,7 +104,7 @@ export function ActionSheet({g,action,close,reload}:{
             label={t('Podelite belešku sa drugom stranom')} onChange={toggle}/>}
         </>}
     </View>
-    return <PersonDialog person={person} subtitle={title} testID="agreement-form" label={send} submitID="agreement-submit"
+    return <PersonDialog person={person} heading={label} subtitle={title} testID="agreement-form" label={send} submitID="agreement-submit"
       pending={pending} disabled={!allowed} destructive={ending} onClose={close} onSubmit={submit}
       editor={editor} error={issue(error,t,language)}>
       {!!proposal && <View style={s.proposal}>
@@ -111,27 +112,25 @@ export function ActionSheet({g,action,close,reload}:{
         <T selectable>{proposal}</T>
       </View>}
       <View style={s.edit}>
-        <T tone="action">{details(action,g,t)}</T>
-        {ending && g.task.people>1 && <T>{t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
-        {responding && g.cancelUntil && <T>{t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}</T>}
+        <T>{details(action,g,t)}</T>
+        {ending && g.task.people>1 && <T tone="detail">{t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
+        {responding && g.cancelUntil && <T tone="action">{t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}</T>}
       </View>
       {ending && <T muted tone="detail">{t('Ako ste ugovorili uslugu, pitanja rada i plaćanja rešavate međusobno.')}</T>}
     </PersonDialog>
   }
-  const note=required || review || action==='submit'
-  return <Sheet visible unmountOnClose={!pending} testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
+  return <Sheet keyboard visible unmountOnClose={!pending} testID="agreement-form" title={label} onClose={()=>{if (!pending) close()}}
     footer={expired?<Notice kind="info" text={t('Rok za ocenjivanje je istekao.')}/>:
       <Button testID="agreement-submit" loading={pending} disabled={!allowed} label={send} onPress={submit}/>}>
     <View style={s.context}>
-      {person?.name ? <Portrait flat name={person.name} avatarId={person.avatarId} size={46}/> :
-        <Art name="agreements" size={43}/>}
+      {person?.name ? <Portrait flat name={person.name} avatarId={person.avatarId} size={58}/> :
+        <Art name="agreements" size={54}/>}
       <View style={s.identity}>
-        <T tone="action">{person?.name || t('Kontakt nije dostupan')}</T>
+        <T tone="card">{person?.name || t('Kontakt nije dostupan')}</T>
         {!!title && title!==person?.name && <T muted tone="detail">{title}</T>}
       </View>
     </View>
-    {!review && <T tone="detail">{details(action,g,t)}</T>}
-    {review && <View style={s.rating}>
+    <View style={s.rating}>
       <View style={s.ratingTitle}>
         <T tone="action" style={s.shrink}>{t('Vaša ocena')}</T>
         {!!score && <T tone="action" ink={color.green} accessibilityLiveRegion="polite">{score} / 5</T>}
@@ -143,16 +142,11 @@ export function ActionSheet({g,action,close,reload}:{
           <StarIcon size={34} weight={n<=score?'fill':'regular'} color={n<=score?color.orange:color.strongLine}/>
         </Touch>)}
       </View>
-    </View>}
-    {note && <Field testID="agreement-note" label={review?t('Komentar (opciono)'):
-      action==='object'?t('Šta još treba uraditi?'):t('Beleška (opciono)')}
-      multiline maxLength={review?800:1500} editable={!pending&&!expired} value={detail}
-      onChangeText={edit} style={s.field}/>}
-    {review && <T tone="detail" muted>{details(action,g,t)}</T>}
-    {note && !review && (g.restricted
-      ? <T muted tone="small">{t('Druga strana neće videti ovu belešku.')}</T>
-      : !!detail.trim() && <Check testID="agreement-share-note" checked={shareDetail} disabled={pending}
-        label={t('Podelite belešku sa drugom stranom')} onChange={toggle}/>)}
+    </View>
+    <Field testID="agreement-note" label={t('Komentar (opciono)')}
+      multiline maxLength={800} editable={!pending&&!expired} value={detail}
+      onChangeText={edit} style={s.field}/>
+    <T tone="detail" muted>{details(action,g,t)}</T>
     <Notice text={issue(error,t,language)}/>
   </Sheet>
 }

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import {
   ActivityIndicator, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet,
-  View, useWindowDimensions, type StyleProp, type ViewStyle,
+  TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle,
 } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { ArrowLeftIcon, XIcon } from '@/ui/icons'
@@ -77,6 +77,7 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
 
 type SheetProps = {
   title:string; visible:boolean; onClose:()=>void; children:ReactNode; footer?:ReactNode; testID?:string
+  keyboard?: boolean
   // For passive panels whose owner removes the entire component on dismissal.
   unmountOnClose?: boolean
   dismissLabel?: string
@@ -121,7 +122,7 @@ type OpenProps = SheetProps & {
   leaving: boolean
 }
 
-function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel }: OpenProps) {
+function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel, keyboard }: OpenProps) {
   const { top, bottom, left, right } = useSafeAreaInsets()
   const { height, width, fontScale } = useWindowDimensions()
   const reduced = useReducedMotion()
@@ -133,6 +134,33 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
   const measured = useRef(0)
   const shown = useRef(false)
   const entered = useRef(false)
+  // Measure the space *inside* keyboard padding. A window resize alone misses
+  // iOS keyboards. Neither moving the footer nor scrolling changes this height.
+  const [room, setRoom] = useState<number>()
+  const [bar, setBar] = useState(62)
+  const [actions, setActions] = useState(0)
+  const space = (room ?? height - top - 12) - bottom - 12 - 15 // sheet inset and drag handle
+  const reserve = Math.max(112, 90 * fontScale)
+  const scrollTitle = !!keyboard && space - bar < reserve
+  const scrollActions = !!keyboard && space - bar - actions < reserve
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
+  const offset = useRef(0)
+  const sequence = useRef(0)
+  function keepFocus(visible: number) {
+    const ticket = ++sequence.current
+    const view = scroll.current
+    const content = view?.getInnerViewRef()
+    const field = TextInput.State.currentlyFocusedInput()
+    if (!view || !field || !content || visible <= 0) return
+    field.measureLayout(content, (_x, y, _w, h) => {
+      if (ticket !== sequence.current || view !== scroll.current || field !== TextInput.State.currentlyFocusedInput()) return
+      // Prefer the nearest edge for a multiline field taller than the viewport.
+      const start = Math.max(0, y - 6)
+      const end = Math.max(0, y + h + 6 - visible)
+      const next = Math.max(Math.min(start,end), Math.min(offset.current, Math.max(start,end)))
+      if (Math.abs(next - offset.current) > 1) view.scrollTo({ y: next, animated: false })
+    }, () => {})
+  }
 
   // Native presentation and layout can complete in either order. Start once,
   // from below the measured bottom edge, without a flash at the resting point.
@@ -201,6 +229,43 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
     transform: [{ translateY: position.get() * extent.get() }],
   }))
   const outside = () => { if (Keyboard.isVisible()) Keyboard.dismiss(); else request() }
+  const heading = <View style={[s.header, width / fontScale < 240 && s.compact]}
+    onLayout={keyboard ? e => setBar(e.nativeEvent.layout.height) : undefined}>
+    <T tone="section" style={[s.fill, width / fontScale < 210 && s.smallTitle]}
+      maxFontSizeMultiplier={Math.max(1.6, width / 190)} accessibilityRole="header">{title}</T>
+    <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={() => request()} />
+  </View>
+  const buttons = (footer || dismissLabel) && <View style={{ paddingHorizontal: scrollActions ? 0 : 21, paddingTop: 9 }}
+    onLayout={keyboard ? e => setActions(e.nativeEvent.layout.height) : undefined}>
+    {footer}
+    {dismissLabel && <Button label={dismissLabel} onPress={() => request()} />}
+  </View>
+  const panel = <Animated.View testID={testID} accessibilityViewIsModal onAccessibilityEscape={outside}
+    style={[s.sheet, { maxHeight: Math.max(1, height - top - 12), paddingBottom: 12 + bottom }, slide]}
+    onLayout={event => {
+      const next = event.nativeEvent.layout.height
+      if (next <= 0 || next === measured.current) return
+      measured.current = next
+      extent.set(next)
+      enter()
+    }}>
+    <GestureDetector gesture={pan}>
+      <View collapsable={false}>
+        <View style={s.handle} />
+        {!scrollTitle && heading}
+      </View>
+    </GestureDetector>
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flexShrink: 1, minHeight: 0 }}
+      onLayout={keyboard && !leaving ? e => keepFocus(e.nativeEvent.layout.height) : undefined}
+      onScrollBeginDrag={keyboard ? () => { ++sequence.current } : undefined}
+      onScroll={keyboard ? e => { offset.current = e.nativeEvent.contentOffset.y } : undefined}
+      contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 10, gap: 12 }}>
+      {scrollTitle && <View style={{ marginHorizontal: -21 }}>{heading}</View>}
+      {children}
+      {scrollActions && buttons}
+    </ScrollView>
+    {!scrollActions && buttons}
+  </Animated.View>
   return <Modal visible transparent onRequestClose={outside} onShow={() => { shown.current = true; enter() }}
     animationType="none" statusBarTranslucent navigationBarTranslucent>
     <GestureHandlerRootView style={s.fill} pointerEvents={leaving ? 'none' : 'auto'}
@@ -208,34 +273,9 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.veil }, scrim]} />
       <KeyboardAvoidingView behavior="padding" style={[s.veil, { paddingTop: top + 12, paddingHorizontal: Math.max(left,right) }]}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={outside} />
-        <Animated.View testID={testID} accessibilityViewIsModal onAccessibilityEscape={outside}
-          style={[s.sheet, { maxHeight: Math.max(1, height - top - 12), paddingBottom: 12 + bottom }, slide]}
-          onLayout={event => {
-            const next = event.nativeEvent.layout.height
-            if (next <= 0 || next === measured.current) return
-            measured.current = next
-            extent.set(next)
-            enter()
-          }}>
-          <GestureDetector gesture={pan}>
-            <View collapsable={false}>
-              <View style={s.handle} />
-              <View style={[s.header, width / fontScale < 240 && s.compact]}>
-                <T tone="section" style={[s.fill, width / fontScale < 210 && s.smallTitle]}
-                  maxFontSizeMultiplier={Math.max(1.6, width / 190)} accessibilityRole="header">{title}</T>
-                <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={() => request()} />
-              </View>
-            </View>
-          </GestureDetector>
-          <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flexShrink: 1, minHeight: 0 }}
-            contentContainerStyle={{ paddingHorizontal: 21, paddingBottom: 10, gap: 12 }}>
-            {children}
-          </ScrollView>
-          {(footer || dismissLabel) && <View style={{ paddingHorizontal: 21, paddingTop: 9 }}>
-            {footer}
-            {dismissLabel && <Button label={dismissLabel} onPress={() => request()} />}
-          </View>}
-        </Animated.View>
+        {keyboard ? <View pointerEvents="box-none" style={s.veil} onLayout={e => setRoom(e.nativeEvent.layout.height)}>
+          {panel}
+        </View> : panel}
       </KeyboardAvoidingView>
     </GestureHandlerRootView>
   </Modal>

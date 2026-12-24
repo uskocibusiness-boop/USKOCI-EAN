@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import test from 'node:test'
+import React,{act,createElement as h} from 'react'
+import ts from 'typescript'
+import * as status from '../../src/account/capacity.ts'
+import * as agreements from '../../src/agreements/models.ts'
+import * as capacity from '../../src/jobs/apply-capacity.ts'
+import * as format from '../../src/jobs/format.ts'
+import * as offer from '../../src/jobs/offer.ts'
+import * as region from '../../src/region/index.ts'
+
+const require=createRequire(import.meta.url)
+const {createRoot}=require('react-dom/client')
+const noop=()=>null
+type Control={testID?:string;label?:string;children?:React.ReactNode;footer?:React.ReactNode;keyboard?:boolean;
+  onPress?():void;onChangeText?(v:string):void;disabled?:boolean;checked?:boolean;visible?:boolean}
+
+test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
+  const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
+  doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
+  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
+  const active=new Set<Control>()
+  function widget(p:Control) {
+    React.useLayoutEffect(()=>{active.add(p);return ()=>{active.delete(p)}})
+    return p.visible===false ? null : h(React.Fragment,null,...React.Children.toArray([p.children,p.footer]).filter(React.isValidElement))
+  }
+  const get=(id:string)=>[...active].find(p=>p.testID===id)
+  const text=()=>[...active].map(p=>React.Children.toArray(p.children).filter(v=>typeof v==='string'||typeof v==='number').join('')).join(' ')
+  const press=(id:string)=>act(async()=>{
+    const item=get(id)
+    assert.ok(item?.onPress && !item.disabled,id)
+    await item.onPress()
+  })
+  const t=(key:string,args?:Record<string,string>)=>key.replace(/\{(\w+)\}/g,(_,v:string)=>args?.[v]??'')
+  const person={id:'worker',name:'Osoba iz prijave',rating:4.8,reviews:3,avatarId:null}
+  const task={title:'Usluga po dogovoru',state:'OPEN',timeKind:'FLEXIBLE',durationMinutes:75,
+    mode:'ON_SITE',places:[{city:'Kikinda'}],exactPlaces:[{privateLabel:'Skriveni broj'}],people:3}
+  const row={id:'a',version:5,taskVersion:8,task,state:'PENDING',worker:person,capacity:'BUSINESS',
+    amount:123400,selectionAmount:123399,basis:'TOTAL',currency:'RSD',covers:2,note:'Sav materijal je uključen.'}
+  let data:object=row,closed=0
+  const calls:[string,object][]=[]
+  const mocks:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:widget,ScrollView:widget,Modal:widget,KeyboardAvoidingView:widget,Pressable:widget,
+      StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop,isVisible:()=>false,addListener:()=>({remove:noop})},
+      useWindowDimensions:()=>({width:320,height:590,fontScale:1.6})},
+    'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:20,bottom:10,left:0,right:0})},
+    'react-native-reanimated':{useReducedMotion:()=>true},
+    'expo-router':{useIsFocused:()=>true,router:{replace:noop}},'@tanstack/react-query':{useQueryClient:noop},
+    '@/auth/account':{useAccount:()=>({account:{userId:'me'}})},
+    '@/account/shared':{useVisit:()=>()=>()=>true,Portrait:noop},'./shared':{Portrait:noop},'./capacity':status,
+    '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Check:widget,
+      LinkButton:widget,Row:widget,Notice:widget},
+    '@/ui/theme':{color:{}},'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},
+    '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:widget},
+    '@/i18n':{useLocale:()=>({t,language:'sr-Latn'}),useT:()=>t},'@/i18n/quantities':{countText:()=> '2 osobe'},
+    '@/data/requests':{useRead:()=>({data}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
+      calls.push([op,body]);return {id:'receipt'}
+    }})},
+    '@/region':region,'./format':format,'./apply-capacity':capacity,'./use-deadline':{useDeadline:()=>false},
+    './offer':offer,'@/jobs/offer':offer,'./problem':{issue:noop},'@/jobs/problem':{issue:noop},
+    './models':agreements,'./refresh':{needsAgreementRead:noop,refreshAgreement:noop},
+  }
+  function load(file:string) {
+    const code=ts.transpileModule(readFileSync(new URL('../../src/'+file+'.tsx',import.meta.url),'utf8'),{
+      fileName:file+'.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+    }).outputText
+    const out:Record<string,React.ComponentType<Record<string,unknown>>>={}
+    new Function('exports','require',code)(out,(key:string)=>mocks[key]??{})
+    return out
+  }
+  mocks['@/account/person-dialog']=load('account/person-dialog')
+  mocks['@/account/service-capacity']=load('account/service-capacity')
+  mocks['./card']=load('jobs/card')
+  const application=load('jobs/applications').ApplicationDetail!
+  const agreement=load('agreements/action').ActionSheet!
+  const show=()=>act(async()=>root.render(h(application,{id:'a'})))
+  const action=(name:string,restricted=false)=>act(async()=>root.render(h(agreement,{key:name,action:name,
+    g:{id:'g',version:3,task,person,events:[],state:'AWAITING',owner:true,restricted},close:()=>{closed++},reload:noop})))
+  try {
+    await context.test('ponuda i izbor prikazuju istu cenu, uslove, svojstvo i javno mesto',async()=>{
+      await show()
+      assert.match(text(),/4,8 \(3\)/)
+      assert.match(text(),/1\.?233,99/)
+      await press('offer-select')
+      assert.equal(text().match(/1\.?233,99/g)?.length,2)
+      assert.match(text(),/Kikinda.*1 h 15 min/)
+      assert.match(text(),/Sav materijal je uključen/)
+      assert.match(text(),/prava potrošača prema trgovcu/)
+      assert.doesNotMatch(text(),/Skriveni broj/)
+      await press('confirm-offer')
+      assert.deepEqual(calls,[['applications.select',{id:'a',version:5,taskVersion:8,capacity:'BUSINESS',amount:123399,confirm:true}]])
+    })
+    await context.test('izmena zatvara staru potvrdu, odustajanje ne odbija prijavu',async()=>{
+      const count=calls.length
+      await show()
+      await press('offer-select')
+      data={...row,version:6,capacity:'PRIVATE'}
+      await show()
+      assert.ok(!get('confirm-offer'))
+      await press('offer-decline')
+      await press('offer-confirmation-back')
+      assert.ok(!get('confirm-offer'))
+      assert.equal(calls.length,count)
+    })
+    await context.test('primedba je obavezna i privatna dok se ne izabere deljenje',async()=>{
+      const count=calls.length
+      const before=closed
+      await action('object')
+      assert.ok(get('agreement-submit')?.disabled)
+      await act(async()=>get('agreement-note')!.onChangeText!('Još jedan deo'))
+      assert.equal(get('agreement-share-note')?.checked,false)
+      await press('agreement-submit')
+      assert.deepEqual(calls.slice(count),[['agreements.object',{id:'g',version:3,confirm:true,detail:'Još jedan deo',shareDetail:false}]])
+      assert.equal(closed,before+1)
+    })
+    await context.test('potvrda završetka ne nudi ocenu ni unos beleške pre potvrde',async()=>{
+      const count=calls.length
+      await action('confirm')
+      assert.ok(!get('agreement-note')&&!get('rate-5'))
+      await press('agreement-submit')
+      assert.deepEqual(calls.slice(count),[['agreements.confirm',{id:'g',version:3,confirm:true}]])
+    })
+    await context.test('ocena i komentar dele obrazac koji ostaje dostupan uz tastaturu',async()=>{
+      const count=calls.length
+      await act(async()=>root.render(h(agreement,{key:'review',action:'review',close:noop,reload:noop,
+        g:{id:'g',version:4,task,person,events:[],state:'DONE',owner:true,mayReview:true}})))
+      assert.equal(get('agreement-form')?.keyboard,true)
+      assert.ok(get('agreement-submit')?.disabled)
+      await act(async()=>get('agreement-note')!.onChangeText!('U dogovoreno vreme'))
+      await press('rate-5')
+      await press('agreement-submit')
+      assert.deepEqual(calls.slice(count),[['agreements.review',{id:'g',version:4,confirm:true,score:5,detail:'U dogovoreno vreme'}]])
+    })
+    await context.test('prekid ograničenog dogovora ne prikazuje osobu niti nudi deljenje',async()=>{
+      const count=calls.length
+      const before=closed
+      await action('cancel',true)
+      assert.ok(get('agreement-submit')?.disabled)
+      assert.doesNotMatch(text(),/Osoba iz prijave/)
+      await act(async()=>get('agreement-note')!.onChangeText!('Razlog'))
+      assert.ok(!get('agreement-share-note'))
+      await press('agreement-form-back')
+      assert.equal(closed,before+1)
+      assert.equal(calls.length,count)
+    })
+  } finally {await act(async()=>root.unmount())}
+})

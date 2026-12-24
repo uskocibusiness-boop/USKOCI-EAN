@@ -50,21 +50,24 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal
   </Fact>
 }
 
-export function PersonName({ person, detail, small, more, link }: {
-  person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean
+export function PersonName({ person, detail, small, more, link, prominent }: {
+  person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean; prominent?:boolean
 }) {
   const { language, t } = useLocale()
-  const { fontScale } = useWindowDimensions()
+  const { fontScale, width } = useWindowDimensions()
   const name = person.name || t('Bivši korisnik')
+  const size = prominent ? (width / fontScale < 280 ? 48 : 60) : small ? 38 : 44
+  const detailTone = prominent ? 'detail' : 'small'
   const content = <>
-    <Portrait name={name} avatarId={person.avatarId} flat size={small ? 38 : 44} />
+    <Portrait name={name} avatarId={person.avatarId} flat size={size} />
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <T tone={small ? 'detail' : 'body'} numberOfLines={link || (small && fontScale > 1.25) ? undefined : 1}>{name}</T>
+      <T tone={prominent ? 'card' : small ? 'detail' : 'body'}
+        numberOfLines={link || (small && fontScale > 1.25) ? undefined : prominent ? 2 : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
-          <StarIcon weight="fill" size={14} color={color.amber} />
-          <T tone="small" style={s.personDetail}>{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
-        </> : <T tone="small" muted style={s.personDetail}>{t('Još nema ocena')}</T>}
+          <StarIcon weight="fill" size={prominent ? 16 : 14} color={color.amber} />
+          <T tone={detailTone} style={s.personDetail}>{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
+        </> : <T tone={detailTone} muted style={s.personDetail}>{t('Još nema ocena')}</T>}
         {detail && <T tone="small" muted style={s.personDetail}>· {detail}</T>}
       </View>
     </View>
@@ -85,8 +88,8 @@ export function Slots({ job }: { job: JobCardData }) {
   </View>
 }
 
-export function JobFacts({ job, compact, agreed, minimum, location, time, extra }: {
-  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; extra?: ReactNode
+export function JobFacts({ job, compact, agreed, minimum, location, time, extra, hidePrice }: {
+  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; extra?: ReactNode; hidePrice?: boolean
 }) {
   const { language, t } = useLocale()
   const distance = job.meters == null || job.mode === 'REMOTE' ? '' : job.meters < 1000 ?
@@ -96,8 +99,8 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra 
   const { width, fontScale } = useWindowDimensions()
   const lines = compact && fontScale <= 1.25 ? 2 : undefined
   return <View style={{ gap: compact ? 5 : 9 }}>
-    <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed && !compact}
-      offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />
+    {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed && !compact}
+      offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />}
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
       <T tone={compact ? 'detail' : 'body'} muted numberOfLines={lines}>
         {label}{distance && ' · ' + distance}

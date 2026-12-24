@@ -29,7 +29,7 @@ export function CapacityChoice({available,value,choose,disabled,compact=false}: 
     {editing && options.length>1 && choices}
   </View>
   return <View style={s.box} testID="apply-capacity">
-    <T tone="detail" muted>{t('Kako nudite ovu uslugu?')}</T>
+    <T tone="action">{t('Kako nudite ovu uslugu?')}</T>
     {options.length===1 && valid ? <T tone="action" ink={color.green}>{capacityLabel(value,t,true)}</T> : choices}
     <CapacityHelp/>
     {value==='BUSINESS' && valid && <TraderAdvice/>}
@@ -38,7 +38,7 @@ export function CapacityChoice({available,value,choose,disabled,compact=false}: 
 
 export function ApplyDeclaration({capacity}: {capacity?:Capacity}) {
   const t=useT()
-  return capacity ? <T tone="small" muted style={s.statement} accessibilityLiveRegion="polite">
+  return capacity ? <T tone="detail" muted style={s.statement} accessibilityLiveRegion="polite">
     {capacity==='BUSINESS' ? t('Slanjem potvrđujete da uslugu nudite kao trgovac.') :
       t('Slanjem potvrđujete da uslugu nudite privatno, van poslovnih i drugih komercijalnih svrha.')}
   </T> : null
