@@ -98,24 +98,13 @@ export function priorSelection(index: Index, old: ServicePlan, fields: Record<st
     ...(old.territoryIds && {territoryIds:old.territoryIds,areas:old.areas})}
 }
 
-// An edit without a new catalogue selection amends the selected row. Shipping
-// and local handoff are independent. Never copy a handoff across occupations
-// or into an on-site job. A full new selection keeps the original contract.
-export function savedServiceEdit(index: Index, old: ServicePlan, edit: Record<string,unknown>, handoff=old.handoff) {
+// A mode or handoff edit keeps the exact current selection. An omitted
+// handoff survives only where the caller confirms the same remote offer.
+export function savedServiceEdit(index: Index, old: ServicePlan, edit: Record<string,unknown>) {
   requireValue(!('ref' in edit || 'path' in edit),'serviceRef')
-  const {clearExchangeCity,...fields}=edit
-  requireValue(clearExchangeCity===undefined || typeof clearExchangeCity==='boolean')
-  requireValue(!clearExchangeCity || !('exchangeCity' in fields),'places')
-  fields.ref=refFor(index,old.id ?? old.parentId ?? '')
+  const fields:Record<string,unknown>={...edit,ref:refFor(index,old.id ?? old.parentId ?? '')}
   if (!old.id) fields.path=old.path
   if (!('modes' in fields) || (Array.isArray(fields.modes) && !fields.modes.length)) fields.modes=old.modes
-  if (handoff && Array.isArray(fields.modes) && fields.modes.includes('REMOTE')) {
-    if (!('ship' in fields) && handoff.shippingCountries?.length) fields.ship=true
-    if (!('exchangeCity' in fields) && !clearExchangeCity && handoff.localExchange)
-      fields.exchangeCity=handoff.localExchange.city
-    // Signal an explicit withdrawal even when it was the only option.
-    if (clearExchangeCity && !('ship' in fields)) fields.ship=false
-  }
   return fields
 }
 
@@ -123,7 +112,7 @@ export function savedServiceEdit(index: Index, old: ServicePlan, edit: Record<st
 // selection. An independent new offer or another branch gets no defaults.
 export function keepNarrowedHandoff(index:Index, old:ServicePlan, next:ServicePlan, edit:Record<string,unknown>) {
   if (!old.handoff?.required || !old.modes.includes('REMOTE') || !next.modes.includes('REMOTE') ||
-      'ship' in edit || 'exchangeCity' in edit || 'clearExchangeCity' in edit) return
+      'handoff' in edit) return
   const anchor=index.byId.get(next.id ?? next.parentId ?? '')
   if (!anchor?.exchange) return
   if (old.id) {
@@ -140,7 +129,7 @@ export function keepNarrowedHandoff(index:Index, old:ServicePlan, next:ServicePl
 
 export function serviceFromModel(index: Index, input: InterviewInput, raw: unknown): ServicePlan {
   const work = input.role === 'WORKER'
-  fields(raw,['ref','path','modes','ship','exchangeCity',...(work?['capacity']:[])],'service')
+  fields(raw,['ref','path','modes','handoff',...(work?['capacity']:[])],'service')
   const modes = raw.modes
   requireValue(Array.isArray(modes) && modes.length <= (work?2:1) && new Set(modes).size === modes.length
     && modes.every(mode=>mode==='ON_SITE'||mode==='REMOTE'),'serviceMode')
@@ -181,18 +170,21 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     requireValue(work && (raw.capacity==='PRIVATE' || raw.capacity==='BUSINESS'),'capacity')
     value.capacity = raw.capacity
   }
-  if ('ship' in raw) requireValue(typeof raw.ship==='boolean')
-  if ('exchangeCity' in raw) requireValue(typeof raw.exchangeCity==='string')
-  if (raw.ship || raw.exchangeCity) {
+  if ('handoff' in raw) {
+    const choice=raw.handoff
+    fields(choice,['ship','exchangeCity'],'handoff')
+    const {ship,exchangeCity}=choice
+    requireValue(typeof ship==='boolean' && (exchangeCity===null || typeof exchangeCity==='string'),'handoff')
     if (!modes.includes('REMOTE')) throw new InvalidModelResponse('serviceMode','HANDOFF_MODE')
-    // Match private.valid_service_exchange before a draft can become ready.
-    const city = raw.exchangeCity ? placeLabel(raw.exchangeCity,'handoff') : undefined
-    if (city) {
+    // Same unit as private.valid_service_exchange. False and null together
+    // withdraw the previous options without choosing a replacement.
+    const city=exchangeCity===null ? undefined : placeLabel(exchangeCity,'handoff')
+    if (city!==undefined) {
       const length = [...city].length
       requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city),'handoff')
     }
-    value.handoff = { required:true,
-      ...(raw.ship ? {shippingCountries:[input.market]} : {}),
+    if (ship || city) value.handoff = { required:true,
+      ...(ship ? {shippingCountries:[input.market]} : {}),
       ...(city ? {localExchange:{countryCode:input.market,city}} : {}),
     }
   }

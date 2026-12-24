@@ -49,7 +49,7 @@ test('every offered combination of catalogue modes can be accepted with its requ
     if (modes.length===2) selections.push(modes)
     for (const selected of selections) {
       const row = serviceFromModel(index,{...base,role:'WORKER'},{ref:catalogRef(entry),modes:selected,capacity:'PRIVATE',
-        ...(entry.exchange && selected.includes('REMOTE') ? {ship:true} : {})})
+        ...(entry.exchange && selected.includes('REMOTE') ? {handoff:{ship:true,exchangeCity:null}} : {})})
       validateServicePlans(index,[row])
     }
   }
@@ -190,9 +190,9 @@ test('a proposed workshop descendant keeps the handoff restriction of its parent
   validateServicePlans(index,[{...remote,handoff:{required:true,shippingCountries:['RS']}}])
   const proposal = {ref:catalogRef(workshop),path:remote.path,modes:['REMOTE']}
   for(const exchangeCity of ['A','Novi Sad 2','Pančevo/Beograd','redacted','[REDACTED]','N'.repeat(97)]) {
-    assert.throws(()=>serviceFromModel(index,base,{...proposal,exchangeCity}),/INVALID_MODEL_RESPONSE/)
+    assert.throws(()=>serviceFromModel(index,base,{...proposal,handoff:{ship:false,exchangeCity}}),/INVALID_MODEL_RESPONSE/)
   }
-  const valid = serviceFromModel(index,base,{...proposal,exchangeCity:'Novi Sad'})
+  const valid = serviceFromModel(index,base,{...proposal,handoff:{ship:false,exchangeCity:'Novi Sad'}})
   validateServicePlans(index,[valid])
 })
 
@@ -200,13 +200,13 @@ test('an empty mode list on the same row keeps the agreed modes, but a new ident
   const workshop = catalogRef(index.rows.find(n=>n.exchange)!)
   const worker = {...base,role:'WORKER' as const}
   const services = mergeWorkerServices(index,worker,[{
-    ref:workshop,modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',exchangeCity:'Novi Sad',
+    ref:workshop,modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',handoff:{ship:false,exchangeCity:'Novi Sad'},
   }],undefined)
   const before = structuredClone(services)
   const edit = {ref:workshop,replaceIndex:0,modes:[]}
   const apply = (row:object) => mergeWorkerServices(index,{...worker,facts:{services}},[row],undefined)
   assert.deepEqual(apply(edit),before)
-  const updated = apply({...edit,exchangeCity:'Beograd'})
+  const updated = apply({...edit,handoff:{ship:false,exchangeCity:'Beograd'}})
   assert.deepEqual(updated[0]?.modes,['ON_SITE','REMOTE'])
   assert.equal(updated[0]?.handoff?.localExchange?.city,'Beograd')
   const unrelated = apply({...edit,ref:ref('Krečenje zidova')})

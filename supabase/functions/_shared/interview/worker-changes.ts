@@ -149,14 +149,13 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const old=rows[i]!
     const handoff=deliveries.get(identity(old))
     const sameService=!('ref' in values)
-    const fields=sameService ? savedServiceEdit(index,old,values,handoff) : values
+    const fields=sameService ? savedServiceEdit(index,old,values) : values
     // An empty modes array is not a request to withdraw a confirmed mode.
     // Verify identity first, then validate any handoff against the retained
     // modes. A different service still needs its own declaration.
     if (old.modes.length && Array.isArray(fields.modes) && !fields.modes.length) {
       const selector = {...fields}
-      delete selector.ship
-      delete selector.exchangeCity
+      delete selector.handoff
       if (identity(serviceFromModel(index,input,selector))===identity(old)) fields.modes = old.modes
     }
     const next = serviceFromModel(index,input,fields)
@@ -171,7 +170,7 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     }
     if (same) {
       if (old.territoryIds && !next.modes.includes('ON_SITE')) sites.set(identity(old),old)
-      if (handoff && next.modes.includes('REMOTE') && !('ship' in fields || 'exchangeCity' in fields))
+      if (handoff && next.modes.includes('REMOTE') && !('handoff' in fields))
         next.handoff=handoff
       // SQL compares the first offer's mode array when invalidating pins.
       // Keep its exact order for a set-preserving edit, never for a switch.

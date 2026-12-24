@@ -14,7 +14,7 @@ test('made-to-order customer pickup stays on the same service for both sides, wi
       assert.equal(treeOf(request).rows.find(([name])=>name===label)?.[2],'ORX')
       return envelope(checkedDecision(request.generationConfig.responseJsonSchema,{
         status:'READY',reply:'Pregledajte detalje.',intent:worker?'OFFER':'REQUEST',
-        services:[{ref:ref(label),newLevels:[],modes:['REMOTE'],exchangeCity,...(worker&&{capacity:'BUSINESS'})}],
+        services:[{ref:ref(label),newLevels:[],modes:['REMOTE'],handoff:{ship:false,exchangeCity},...(worker&&{capacity:'BUSINESS'})}],
         ...(worker?{bio:{action:'SKIP'}}:{title:'Priprema torte',description:['Tražim tortu za deset osoba.'],
           people:1,payment:{mode:'OFFERS'},time:{kind:'FLEXIBLE'}}),
       }))

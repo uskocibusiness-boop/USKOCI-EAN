@@ -169,7 +169,7 @@ test('a rejected or city-only query cannot fall back to confirming an earlier hi
 })
 
 test('a rejected search in a remote job only corrects the map action, never the owner wording',async()=>{
-  const item={ref:ref('Pranje tepiha'),newLevels:[],modes:['REMOTE'],exchangeCity:city}
+  const item={ref:ref('Pranje tepiha'),newLevels:[],modes:['REMOTE'],handoff:{ship:false,exchangeCity:city}}
   const request={...input,text:'Preuzimanje tepiha kod Futoške pijace.'}
   const prior=await runInterview({...request,text:'Mogu sam da predam tepih u Novom Sadu.',requestId:'earlier'},
     async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,

@@ -102,7 +102,7 @@ test('a profile can mix private work, workshop exchange, remote work, new skills
   const services=[
     {ref:parent,modes:site,capacity:'PRIVATE'},
     {ref:ref('Izrada veb-sajtova'),modes:remote,capacity:'PRIVATE'},
-    {ref:workshop,modes:remote,capacity:'PRIVATE',ship:true,exchangeCity:'Niš'},
+    {ref:workshop,modes:remote,capacity:'PRIVATE',handoff:{ship:true,exchangeCity:'Niš'}},
     {...branch,capacity:'PRIVATE'},
   ]
   const result=await respond({...job,services,excludedRefs:[plaster]},{role:'WORKER'})
@@ -119,7 +119,7 @@ test('no guessed substitute for an unavailable ID, conflicting branch, unavailab
   for(const row of [
     {ref:'Nepoznata grana',modes:site},{ref:catalogRef(origin.rows[0]!),modes:site},{ref:-1,modes:site},{ref:9999,modes:site},{ref:0,modes:site},{ref:paint,modes:remote},
     {ref:paint,modes:[]},{ref:paint,capacity:'PRIVATE',modes:site},
-    {ref:paint,modes:site,ship:true},{...branch,parent},{...branch,ref:catalogRef(origin.rows[0]!),path:[]},{...branch,ref:0},
+    {ref:paint,modes:site,handoff:{ship:true,exchangeCity:null}},{...branch,parent},{...branch,ref:catalogRef(origin.rows[0]!),path:[]},{...branch,ref:0},
     {...branch,ref:0,path:[]},{path:branch.path,modes:site},{...branch,path:[{kind:'SERVICE',label:'Izrada veb-sajtova'}]},
     {...branch,path:[{kind:'GROUP',label:'Nove veštine'}]},
     {...branch,path:[{kind:'SERVICE',label:'Broj 0601234567'}]},

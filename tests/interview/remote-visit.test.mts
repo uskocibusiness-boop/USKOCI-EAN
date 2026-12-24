@@ -4,6 +4,7 @@ import { runInterview, type GeminiTransport, type InterviewInput } from '../../s
 import { base, contextOf, envelope, ref } from './dialogue.mts'
 import { checkedDecision } from './schema.mts'
 import { finalCopy } from '../../supabase/functions/_shared/interview/response.ts'
+import { serviceFromModel } from '../../supabase/functions/_shared/interview/services.ts'
 import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
 
 // Provider and geocoder fixtures exercise the wire contract and actual draft
@@ -18,7 +19,16 @@ const request={...base,requestId:'wash',locationAllowed:true,
 const ready={intent:'REQUEST',status:'READY',reply:'Možete pregledati detalje.'}
 const details={title:'Pranje tepiha',description:'Treba mi pranje tepiha dimenzija 2 × 3 m.',
   people:1,payment:{mode:'OFFERS'},time:{kind:'FLEXIBLE'}}
-const exchange={...ready,...details,services:[{...item,exchangeCity:city}]}
+const exchange={...ready,...details,services:[{...item,handoff:{ship:false,exchangeCity:city}}]}
+test('omitting handoff keeps it unchanged, but an incomplete replacement cannot silently change one option',()=>{
+  const catalog=indexCatalog(request.catalog!)
+  const input={ref:item.ref,...remote}
+  assert.equal(serviceFromModel(catalog,request,input).handoff,undefined)
+  for(const handoff of [{ship:false},{exchangeCity:city},{ship:true,exchangeCity:city,other:true},null]) {
+    assert.throws(()=>serviceFromModel(catalog,request,{...input,handoff}),{section:'handoff'})
+  }
+})
+
 const action={action:'SEARCH',next:'READY',stops:[{city,lookup:{phrase:landmark}}]}
 const pickup={intent:'REQUEST',status:'ASK',services:[visit],reply:action,
   description:'Treba mi pranje tepiha dimenzija 2 × 3 m, uz preuzimanje i vraćanje uveče.'}
@@ -35,11 +45,11 @@ test('independent workshop drop-off and shipping stay on the service, not the ma
   assert.equal(first.facts.services[0]?.handoff?.localExchange?.city,city)
   const evolve=async (facts:InterviewInput['facts'],text:string,edit:object)=>
     (await runInterview({...request,text,facts},provider({...ready,services:[{...remote,...edit}]}),undefined,noSearch)).facts
-  const both=await evolve(first.facts,'Mogu i da pošaljem.',{ship:true})
+  const both=await evolve(first.facts,'Mogu i da pošaljem.',{handoff:{ship:true,exchangeCity:city}})
   assert.deepEqual(both.services[0]?.handoff,{required:true,localExchange:{city,countryCode:'RS'},shippingCountries:['RS']})
-  const mail=await evolve(both,'Ipak samo slanje.',{clearExchangeCity:true})
+  const mail=await evolve(both,'Ipak samo slanje.',{handoff:{ship:true,exchangeCity:null}})
   assert.deepEqual(mail.services[0]?.handoff,{required:true,shippingCountries:['RS']})
-  const personal=await evolve(mail,'Ipak ću samo lično u radionici u Nišu.',{exchangeCity:'Niš',ship:false})
+  const personal=await evolve(mail,'Ipak ću samo lično u radionici u Nišu.',{handoff:{exchangeCity:'Niš',ship:false}})
   assert.deepEqual(personal.services[0]?.handoff,{required:true,localExchange:{city:'Niš',countryCode:'RS'}})
   assert.equal(personal.services[0]?.id,first.facts.services[0]?.id)
   assert.equal(personal.locations,undefined)
@@ -57,14 +67,14 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
   await assert.rejects(runInterview(next,legacy,undefined,noSearch),{section:'remoteMap'})
   const changed={...pickup,reply:{...action,mode:'ON_SITE'}}
   const {services:_,...single}=changed
-  await assert.rejects(runInterview(next,provider({...changed,services:[{...item,exchangeCity:city}]}),
+  await assert.rejects(runInterview(next,provider({...changed,services:[{...item,handoff:{ship:false,exchangeCity:city}}]}),
     undefined,noSearch),{section:'remoteMap'})
   for (const retry of [false,true]) {
     const calls:string[]=[]
     const saved=await runInterview(next,async r=>{
       const known=contextOf(r).known.services
       assert.deepEqual(known[0].modes,['REMOTE'])
-      assert.equal(known[0].exchangeCity,city)
+      assert.deepEqual(known[0].handoff,{ship:false,exchangeCity:city})
       calls.push('model')
       if (retry) return legacy()
       assert.throws(()=>checkedDecision(r.generationConfig.responseJsonSchema,stale))
@@ -92,7 +102,7 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
     assert.equal(saved.reply,'Da li je označeno pravo mesto?')
     assert.deepEqual(facts,snapshot)
     const cancel=await runInterview({...next,facts:saved.facts,text:'Odneću lično u radionicu u Novom Sadu.'},
-      provider({...ready,description:details.description,services:[{...remote,exchangeCity:city}],clear:['places']}),undefined,noSearch)
+      provider({...ready,description:details.description,services:[{...remote,handoff:{ship:false,exchangeCity:city}}],clear:['places']}),undefined,noSearch)
     assert.equal(cancel.facts.mapRequest,undefined)
     assert.equal(cancel.facts.locations,undefined)
     assert.equal(cancel.facts.services[0]?.handoff?.localExchange?.city,city)
@@ -170,10 +180,10 @@ test('an incomplete remote task reports handoff instead of an unrelated choice o
 
 test('public exchange uses only canonical locality names, never a precise landmark or an ambiguous place', async()=>{
   for(const exchangeCity of [landmark,'Bulevar Evrope','Bulevar Evrope 42','Bošnjane','Vojvodina'])
-    await assert.rejects(runInterview(request,provider({...exchange,services:[{...item,exchangeCity}]}),undefined,noSearch),
+    await assert.rejects(runInterview(request,provider({...exchange,services:[{...item,handoff:{ship:false,exchangeCity}}]}),undefined,noSearch),
       {section:'handoff'})
   for (const [exchangeCity,canonical] of [['Нови Сад',city],['Nišu','Niš'],['Subotica','Subotica'],['Bošnjane (Rača)','Bošnjane (Rača)']]) {
-    const result=await runInterview(request,provider({...exchange,services:[{...item,exchangeCity}]}),undefined,noSearch)
+    const result=await runInterview(request,provider({...exchange,services:[{...item,handoff:{ship:false,exchangeCity}}]}),undefined,noSearch)
     assert.equal(result.facts.services[0]?.handoff?.localExchange?.city,canonical)
   }
 })

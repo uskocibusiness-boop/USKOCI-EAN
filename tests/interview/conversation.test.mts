@@ -158,10 +158,16 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     assert.equal(service.modes.maxItems,1)
   }
   assert.deepEqual(local.properties.modes.items.enum,['ON_SITE'])
-  assert.ok(!('ship' in local.properties) && !('exchangeCity' in local.properties))
+  assert.ok(!('handoff' in local.properties) && !('ship' in local.properties) && !('exchangeCity' in local.properties))
   assert.deepEqual(remote.properties.modes.items.enum,['REMOTE'])
   assert.equal(remote.properties.modes.minItems,1)
-  assert.ok(remote.properties.ship && remote.properties.exchangeCity)
+  const handoff=remote.properties.handoff
+  assert.equal(handoff.type,'object')
+  assert.deepEqual(handoff.required,['ship','exchangeCity'])
+  assert.equal(handoff.properties.ship.type,'boolean')
+  assert.deepEqual(handoff.properties.exchangeCity.type,['string','null'])
+  assert.equal(handoff.additionalProperties,false)
+  assert.ok(!('ship' in remote.properties) && !('exchangeCity' in remote.properties))
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))
   assert.ok(!schema.required.includes('payment'))
   const [unchanged,offers,price]=changes.properties.payment.anyOf
@@ -201,7 +207,7 @@ test('a mode-only edit preserves the selected leaf without preventing a later ch
 })
 
 test('a mode-only edit retains the original transfer for a remote workshop, but not for home visits',async()=>{
-  const proposed={ref:ref('Popravka odeće'),modes:['REMOTE'],ship:true,exchangeCity:'Novi Sad'}
+  const proposed={ref:ref('Popravka odeće'),modes:['REMOTE'],handoff:{ship:true,exchangeCity:'Novi Sad'}}
   const saved=await respond({services:[proposed]})
   const again=await respond({services:[{modes:['REMOTE']}]},{facts:saved.facts})
   assert.deepEqual(again.facts.services,saved.facts.services)

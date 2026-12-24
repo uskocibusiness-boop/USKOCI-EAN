@@ -95,7 +95,7 @@ test('choosing remote work drops the visit, handoff city stays with its service 
   assert.equal(edited.status,'READY')
   assert.equal(edited.facts.locations,undefined)
   assert.equal(edited.facts.locationChange,undefined)
-  const tailor={...done,services:[{ref:ref('Krojačke usluge'),path:[],modes:['REMOTE'],exchangeCity:point.city}]}
+  const tailor={...done,services:[{ref:ref('Krojačke usluge'),path:[],modes:['REMOTE'],handoff:{ship:false,exchangeCity:point.city}}]}
   const visits:string[]=[]
   const handoff=await runInterview(next,async()=>envelope({...tailor,reply:pick}),undefined,
     async q=>{visits.push(q);return point},issue=>{

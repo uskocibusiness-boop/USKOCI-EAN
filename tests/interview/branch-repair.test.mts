@@ -22,7 +22,7 @@ const next={intent:'REQUEST',status:'ASK',reply:'Koji termin želite?',task:{ser
 test('WORKER distinguishes missing pickup mode from an unavailable service mode in the same conversation',async()=>{
   const input:InterviewInput={...base,role:'WORKER',history,businessEnabled:true,
     text:'Radim po porudžbini kao trgovac. Kupci lično dolaze po torte u Novi Sad.'}
-  const selected={ref:ref('Priprema torti i kolača'),newLevels:[],capacity:'BUSINESS',exchangeCity:'Novi Sad'}
+  const selected={ref:ref('Priprema torti i kolača'),newLevels:[],capacity:'BUSINESS',handoff:{ship:false,exchangeCity:'Novi Sad'}}
   const correct={...selected,modes:['REMOTE']}
   const decision=(row:object)=>({intent:'OFFER',status:'READY',reply:'Možete da pogledate profil.',
     profile:{services:[row],bio:{action:'SKIP'}}})
@@ -35,7 +35,7 @@ test('WORKER distinguishes missing pickup mode from an unavailable service mode 
     },undefined,undefined,feedback=>{
       assert.equal(feedback.section,'serviceMode')
       assert.equal(feedback.reason,'HANDOFF_MODE')
-      assert.ok(!JSON.stringify(feedback).includes(selected.exchangeCity))
+      assert.ok(!JSON.stringify(feedback).includes(selected.handoff.exchangeCity))
       return async req=>{
         calls++
         const turn=contextOf(req)
@@ -49,7 +49,7 @@ test('WORKER distinguishes missing pickup mode from an unavailable service mode 
     assert.equal(calls,2)
     assert.equal(result.status,'READY')
     assert.deepEqual(result.facts.services[0]?.modes,['REMOTE'])
-    assert.equal(result.facts.services[0]?.handoff?.localExchange?.city,selected.exchangeCity)
+    assert.equal(result.facts.services[0]?.handoff?.localExchange?.city,selected.handoff.exchangeCity)
     assert.equal(result.facts.services[0]?.capacity,'BUSINESS')
   }
 })

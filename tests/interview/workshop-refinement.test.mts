@@ -9,7 +9,7 @@ import { indexCatalog, refFor } from '../../supabase/functions/_shared/interview
 const branch=ref('Restauracija predmeta')
 const remote={ref:branch,newLevels:[],modes:['REMOTE']}
 const specialty={...remote,newLevels:['Restauracija gudačkih instrumenata']}
-const local={exchangeCity:'Novi Sad'}
+const local={handoff:{ship:false,exchangeCity:'Novi Sad'}}
 
 async function change(role:'NEED'|'WORKER',values:object,prior?:InterviewFacts,missing?:string,append=false,
   catalog=seedCatalog,finish=false) {
@@ -32,7 +32,7 @@ async function change(role:'NEED'|'WORKER',values:object,prior?:InterviewFacts,m
 
 for (const role of ['NEED','WORKER'] as const) {
   test(role+' keeps the same remote workshop handoff through narrowing, without a second generation',async()=>{
-    for(const transfer of [local,{ship:true},{...local,ship:true}]) {
+    for(const transfer of [local,{handoff:{ship:true,exchangeCity:null}},{handoff:{...local.handoff,ship:true}}]) {
       const before=await change(role,{...remote,...transfer})
       const old=structuredClone(before)
       const next=await change(role,specialty,before)
@@ -60,12 +60,12 @@ for (const role of ['NEED','WORKER'] as const) {
   })
   test(role+' never imposes a previous handoff on a new option, sibling, visit or open question',async()=>{
     const before=await change(role,{...remote,...local})
-    for (const edit of [{...specialty,ship:false},{...specialty,modes:['ON_SITE']},
+    for (const edit of [{...specialty,handoff:{ship:false,exchangeCity:null}},{...specialty,modes:['ON_SITE']},
         {...remote,ref:ref('Pranje tepiha')}]) {
       const next=await change(role,edit,before)
       assert.equal(next.services[0]?.handoff,undefined)
     }
-    const parcel=await change(role,{...specialty,ship:true},before)
+    const parcel=await change(role,{...specialty,handoff:{ship:true,exchangeCity:null}},before)
     assert.deepEqual(parcel.services[0]?.handoff,{required:true,shippingCountries:['RS']})
     const sibling=await change(role,{...specialty,newLevels:['Restauracija ramova']},parcel)
     assert.equal(sibling.services[0]?.handoff,undefined)

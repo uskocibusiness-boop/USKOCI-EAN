@@ -119,7 +119,7 @@ test('an incomplete route cannot collapse silently to one stop or become ready u
   const reset=await turn(input,null,{clear:['places']}).result
   assert.equal(reset.facts.partialRoute,undefined)
   assert.equal(reset.facts.locations,undefined)
-  assert.equal((await turn(input,null,{services:[{ref:ref('Krojačke usluge'),newLevels:[],modes:['REMOTE'],ship:true}]}).result).facts.partialRoute,undefined)
+  assert.equal((await turn(input,null,{services:[{ref:ref('Krojačke usluge'),newLevels:[],modes:['REMOTE'],handoff:{ship:true,exchangeCity:null}}]}).result).facts.partialRoute,undefined)
   assert.deepEqual(facts.partialRoute,[town,null,town])
 })
 

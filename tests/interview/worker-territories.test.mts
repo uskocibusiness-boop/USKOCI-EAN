@@ -139,13 +139,13 @@ test('an overlapping remote workshop mode must not lose or replace the prior han
   const ref = catalogRef(index.rows.find(r=>r.exchange)!)
   assert.ok(ref)
   const input = {...base,...worker}
-  const remote = {ref,modes:['REMOTE'],capacity:'PRIVATE',exchangeCity:'Novi Sad'}
+  const remote = {ref,modes:['REMOTE'],capacity:'PRIVATE',handoff:{ship:false,exchangeCity:'Novi Sad'}}
   const onsite = {ref,modes:['ON_SITE'],capacity:'PRIVATE'}
   const services = mergeWorkerServices(index,input,[remote,onsite],undefined)
   const before = {...input,facts:{services}}
   const both = {...remote,modes:['REMOTE','ON_SITE'],replaceIndex:1}
   assert.deepEqual(mergeWorkerServices(index,before,[both],undefined),services)
-  assert.throws(()=>mergeWorkerServices(index,before,[{...both,exchangeCity:'Beograd'}],undefined),
+  assert.throws(()=>mergeWorkerServices(index,before,[{...both,handoff:{ship:false,exchangeCity:'Beograd'}}],undefined),
     /INVALID_MODEL_RESPONSE/)
 })
 
@@ -154,7 +154,7 @@ test('all dual-mode catalogue services can offer both with a named territory and
   assert.ok(dual.length>0)
   for (const node of dual) {
     const row = {ref:catalogRef(node),modes:['REMOTE','ON_SITE'],capacity:'PRIVATE',
-      ...(node.exchange ? {ship:true} : {})}
+      ...(node.exchange ? {handoff:{ship:true,exchangeCity:null}} : {})}
     const result = await respond({...job,services:[row],places:['Република Србија']},
       {...worker,text:'Nudim ovu uslugu uživo širom Srbije i na daljinu, kao fizičko lice.'})
     assert.equal(result.status,'READY',node.label)

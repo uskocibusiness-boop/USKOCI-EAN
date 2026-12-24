@@ -13,7 +13,7 @@ const paint = {ref:ref('Krečenje zidova'),modes:['ON_SITE']}
 const plaster = {ref:ref('Gletovanje zidova'),modes:['ON_SITE']}
 const web = {ref:ref('Izrada veb-sajtova'),modes:['REMOTE']}
 const teaching = {ref:ref('Časovi matematike'),modes:['ON_SITE'],capacity:'BUSINESS'}
-const repair = {ref:catalogRef(index.rows.find(s=>s.exchange)!),modes:['REMOTE'],ship:true,exchangeCity:'Niš',capacity:'BUSINESS'}
+const repair = {ref:catalogRef(index.rows.find(s=>s.exchange)!),modes:['REMOTE'],handoff:{ship:true,exchangeCity:'Niš'},capacity:'BUSINESS'}
 const novel = {ref:painter.ref,path:[{kind:'SERVICE',label:'Oslikavanje svetlećih sazvežđa'}],modes:['ON_SITE']}
 const identity = (name:string) => index.rows.find(node=>catalogRef(node)===name)!.id
 
@@ -38,7 +38,7 @@ test('adding a service keeps old rows and handoff, never inheriting capacity fro
 
 test('an echo fills missing fields but cannot silently change a declaration or handoff',()=>{
   const before=change([],[painter,repair,{...web,modes:[]}])
-  const updated=change(before,[{...painter,capacity:'BUSINESS'},{...repair,ship:false,exchangeCity:'Bar'},
+  const updated=change(before,[{...painter,capacity:'BUSINESS'},{...repair,handoff:{ship:false,exchangeCity:'Bar'}},
     {...web,capacity:'PRIVATE'}])
   assert.equal(updated.length,3)
   assert.deepEqual(updated.slice(0,2),before.slice(0,2))
@@ -154,7 +154,7 @@ test('separate declarations and handoff survive overlap but not removal or trans
   assert.deepEqual(change(rows,[{...expand,modes:['REMOTE']}]),[rows[1]])
   assert.deepEqual(change(rows,[{...expand,modes:['REMOTE']},
     {...expand,replaceIndex:1,modes:['ON_SITE']}]),[rows[1],rows[0]])
-  assert.throws(()=>change(rows,[{...expand,exchangeCity:'Beograd'}]),/INVALID_MODEL_RESPONSE/)
+  assert.throws(()=>change(rows,[{...expand,handoff:{ship:true,exchangeCity:'Beograd'}}]),/INVALID_MODEL_RESPONSE/)
   const reset=change(rows,[expand],[1])
   assert.deepEqual(reset[0],rows[0])
   assert.equal(reset[1]?.capacity,undefined)
@@ -164,7 +164,7 @@ test('separate declarations and handoff survive overlap but not removal or trans
   assert.deepEqual(expanded[1]?.modes,['ON_SITE'])
   assert.equal(expanded[1]?.capacity,undefined)
   assert.equal(expanded[1]?.handoff,undefined)
-  const delivery=change([rows[0]!],[{...expand,exchangeCity:'Niš'}])
+  const delivery=change([rows[0]!],[{...expand,handoff:{ship:false,exchangeCity:'Niš'}}])
   assert.deepEqual(delivery[0],rows[0])
   assert.equal(delivery[1]?.capacity,undefined)
   assert.equal(delivery[1]?.handoff?.localExchange?.city,'Niš')
@@ -284,10 +284,10 @@ test('switching indexed offers keeps each surviving handoff, including explicit 
   }
   for (const repeat of [false,true]) for (const reverse of [false,true]) {
     assert.deepEqual(update({},repeat,reverse),[rows[1],rows[0]])
-    assert.deepEqual(update({exchangeCity:'Kikinda'},repeat,reverse)[0]?.handoff,{
+    assert.deepEqual(update({handoff:{ship:true,exchangeCity:'Kikinda'}},repeat,reverse)[0]?.handoff,{
       required:true,shippingCountries:['RS'],localExchange:{city:'Kikinda',countryCode:'RS'},
     })
-    assert.equal(update({clearExchangeCity:true,ship:false},repeat,reverse)[0]?.handoff,undefined)
+    assert.equal(update({handoff:{ship:false,exchangeCity:null}},repeat,reverse)[0]?.handoff,undefined)
   }
   assert.equal(change(rows,[{replaceIndex:0,modes:['REMOTE'],capacity:'PRIVATE'}],[1])[0]?.handoff,undefined)
   assert.deepEqual(rows,initial)

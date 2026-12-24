@@ -146,7 +146,7 @@ test('a rejected branch may carry only the original plain text into the next tur
 test('adding diagnostic detail for an impossible handoff or mode preserves a later plain clarification',async()=>{
   for(const service of [
     {ref:ref('Krečenje zidova'),modes:['REMOTE']},
-    {ref:ref('Priprema torti i kolača'),modes:['ON_SITE'],exchangeCity:'Kikinda'},
+    {ref:ref('Priprema torti i kolača'),modes:['ON_SITE'],handoff:{ship:false,exchangeCity:'Kikinda'}},
   ]) {
     const draft={...invalidOffer,profile:{services:[{...service,capacity:'PRIVATE'}]}}
     assert.equal(await mayClarify(worker,draft,draft),true)

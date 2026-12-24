@@ -320,7 +320,7 @@ test('editing a workshop handoff does not drop the other delivery option for eit
     const input={...base,role,businessEnabled:true,text:'Popravka odeće u radionici u Nišu, i poštom i lično.'}
     const step=worker?profile:edit
     const saved=await send(input,{...step,services:[{
-      ref:ref('Popravka odeće'),modes:['REMOTE'],newLevels:[],ship:true,exchangeCity:'Niš',...(worker && {capacity:'BUSINESS'}),
+      ref:ref('Popravka odeće'),modes:['REMOTE'],newLevels:[],handoff:{ship:true,exchangeCity:'Niš'},...(worker && {capacity:'BUSINESS'}),
     }]})
     const revise=async(text:string,patch:Record<string,unknown>)=>{
       const target=worker?{replaceIndex:0}:{modes:['REMOTE']}
@@ -328,11 +328,11 @@ test('editing a workshop handoff does not drop the other delivery option for eit
       return next.facts.services[0]?.handoff
     }
     const local=(city:string)=>({countryCode:'RS',city})
-    assert.deepEqual(await revise('Lična predaja je ipak u Somboru.',{exchangeCity:'Sombor'}),
+    assert.deepEqual(await revise('Lična predaja je ipak u Somboru.',{handoff:{ship:true,exchangeCity:'Sombor'}}),
       {required:true,localExchange:local('Sombor'),shippingCountries:['RS']})
-    assert.deepEqual(await revise('Potvrđujem, može i poštom.',{ship:true}),saved.facts.services[0]?.handoff)
-    assert.deepEqual(await revise('Samo bez pošte.',{ship:false}),{required:true,localExchange:local('Niš')})
-    assert.deepEqual(await revise('Ipak ne može lična predaja.',{clearExchangeCity:true}),
+    assert.deepEqual(await revise('Potvrđujem, može i poštom.',{handoff:{ship:true,exchangeCity:'Niš'}}),saved.facts.services[0]?.handoff)
+    assert.deepEqual(await revise('Samo bez pošte.',{handoff:{ship:false,exchangeCity:'Niš'}}),{required:true,localExchange:local('Niš')})
+    assert.deepEqual(await revise('Ipak ne može lična predaja.',{handoff:{ship:true,exchangeCity:null}}),
       {required:true,shippingCountries:['RS']})
     assert.equal(saved.facts.services[0]?.handoff?.localExchange?.city,'Niš')
   }

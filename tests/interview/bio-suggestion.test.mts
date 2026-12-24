@@ -179,7 +179,7 @@ test('a saved pickup with a remote handoff error can be repaired with the new of
   // Keep the actual stored example as the starting point of the next turn.
   const previous=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
     intent:'OFFER',status:'ASK',reply:question,missing:['details'],profile:{
-      services:[{...service,ref:ref('Pranje tepiha'),capacity:'BUSINESS',exchangeCity:city}],
+      services:[{...service,ref:ref('Pranje tepiha'),capacity:'BUSINESS',handoff:{ship:false,exchangeCity:city}}],
       places:[city],bio:{action:'SUGGEST',text:original},
     },
   })))
@@ -212,4 +212,31 @@ test('a saved pickup with a remote handoff error can be repaired with the new of
   ])
   assert.deepEqual(final.facts.areas,[city])
   assert.deepEqual(previous.facts.services[0]?.modes,['REMOTE'])
+})
+
+test('adding an independent offer keeps a pending bio private without forcing another question',async()=>{
+  const site={...service,ref:ref('Krečenje zidova'),modes:['ON_SITE']}
+  const text='Krečim zidove.'
+  const start=await runInterview({...actor,text:'Krečim zidove u Novom Sadu. Predložite opis.'},async req=>
+    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,profile:{
+      services:[site],places:['Novi Sad'],bio:{action:'SUGGEST',text},
+    },reply:question})))
+  for(const status of ['ASK','READY']) {
+    const more=await runInterview({...actor,facts:structuredClone(start.facts),text:'Držim i engleski privatno na daljinu.'},async req=>
+      envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+        ...accepted,status,profile:{services:[{...service,replaceIndex:null}]},
+        ...(status==='ASK' && {missing:['details'],reply:question}),
+      })))
+    assert.equal(more.facts.services.length,2)
+    assert.equal(more.facts.bio,undefined)
+    assert.equal(more.facts.bioSuggestion,text)
+    assert.equal(more.status,status)
+    const done=await runInterview({...actor,facts:structuredClone(more.facts),text:'Prihvatam prethodni predlog opisa.'},async req=>{
+      assert.equal(contextOf(req).known.bioSuggestion,text)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,confirm))
+    })
+    assert.equal(done.facts.bio,text)
+    assert.equal(done.facts.bioSuggestion,undefined)
+    assert.deepEqual(done.facts.services,more.facts.services)
+  }
 })

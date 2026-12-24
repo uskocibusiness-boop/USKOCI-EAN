@@ -470,8 +470,7 @@ function suggestions(raw:Record<string,unknown>, need:boolean) {
     if (!isPlain(s)) return s
     const item={...s}
     // An invalid edit position must never turn a replacement into an addition.
-    for (const k of ['ref','path','ship','exchangeCity','capacity']) if (item[k]===null) delete item[k]
-    if (typeof item.exchangeCity==='string' && !item.exchangeCity.trim()) delete item.exchangeCity
+    for (const k of ['ref','path','handoff','capacity']) if (item[k]===null) delete item[k]
     if (Array.isArray(item.path) && !item.path.length) delete item.path
     return item
   })
@@ -487,7 +486,13 @@ function bioContext(facts: InterviewFacts) {
       : [s.handoff?.localExchange?.city,[...(s.handoff?.shippingCountries ?? [])].sort()]
     return JSON.stringify([serviceIdentity(s),mode,s.capacity,coverage])
   }))
-  return JSON.stringify([rows.sort(),[...(facts.excludedServiceIds ?? [])].sort()])
+  return {rows,excluded:JSON.stringify([...(facts.excludedServiceIds ?? [])].sort())}
+}
+
+function invalidatesBioSuggestion(before: InterviewFacts, after: InterviewFacts) {
+  const previous=bioContext(before),current=bioContext(after)
+  const offered=new Set(current.rows)
+  return previous.excluded!==current.excluded || previous.rows.some(row=>!offered.has(row))
 }
 
 /** Decode one model decision. No selection, draft interpretation, recovery
@@ -588,7 +593,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
         let selected=serviceFromModel(index,input,raw)
         // A repeated ref and a mode-only edit preserve the same agreement.
         // Only a narrower workshop can retain it when the ref changes.
-        if (current && facts.services.length===1 && isPlain(raw) && !('ship' in raw || 'exchangeCity' in raw) &&
+        if (current && facts.services.length===1 && isPlain(raw) && !('handoff' in raw) &&
             serviceIdentity(priorSelection(index,current,raw))===serviceIdentity(selected)) {
           // Asking about a different mode leaves a saved choice intact.
           // An empty list on a new selection still means "not decided".
@@ -723,20 +728,19 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (unresolved) return {source:'GEMINI',reply,usage,status:'ASK',missing,facts}
   } else {
     applyWorkerEdit(index,input,facts,patch,clear)
-    // A change to the underlying offer can make a pending suggestion
-    // obsolete. Preserve explicit edits, already approved text and history.
-    if (facts.bioSuggestion && !('bio' in patch) && bioContext(initial)!==bioContext(facts))
+    // Adding an independent offer does not retract an earlier suggestion.
+    if (facts.bioSuggestion && !('bio' in patch) && invalidatesBioSuggestion(initial,facts))
       delete facts.bioSuggestion
   }
-  // A suggestion is Gemini's invitation to choose a bio. Its text is
-  // not included in the review until the user takes that decision.
-  const stage=!need && facts.bioSuggestion ? 'ASK' : status
+  // Only a new suggestion invites a choice. A pending draft never
+  // substitutes for approved text or prevents review of the other changes.
+  const proposal=!need && isPlain(patch.bio) && patch.bio.action==='SUGGEST' && facts.bioSuggestion
+  const stage=proposal ? 'ASK' : status
   if (stage === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')
     ready(index,input,facts)
   }
   // Existing phones render a single reply. Both segments are Gemini's.
-  const proposal=!need && isPlain(patch.bio) && patch.bio.action==='SUGGEST' && facts.bioSuggestion
   const message=proposal && !reply.includes(proposal) ? proposal+'\n\n'+reply : reply
   if (proposal) check(message.length<=4000,'bio')
   return {source:'GEMINI',reply:message,usage,status:stage,missing,facts}

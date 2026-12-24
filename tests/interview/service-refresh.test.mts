@@ -279,16 +279,16 @@ test('revisiting is not a transfer to a sibling, another branch or an alias and 
 
 test('a repeated remote workshop ref preserves the prior handoff only for that service',async()=>{
   const service={ref:ref('Popravka odeće'),modes:['REMOTE'],path:[]}
-  const initial=await respond({...task,services:[{...service,ship:true,exchangeCity:'Novi Sad'}],places:[]})
+  const initial=await respond({...task,services:[{...service,handoff:{ship:true,exchangeCity:'Novi Sad'}}],places:[]})
   const input={facts:initial.facts,text:'Želim ponude.'}
   const old=structuredClone(initial.facts.services)
-  for (const current of [service,{modes:['REMOTE']},{...service,ship:null,exchangeCity:' '}]) {
+  for (const current of [service,{modes:['REMOTE']},{...service,handoff:null}]) {
     const {facts}=await respond({status:'READY',payment:{mode:'OFFERS'},services:[current]},input)
     assert.deepEqual(facts.services,old)
   }
-  const change=await respond({services:[{...service,exchangeCity:'Niš'}]},input)
+  const change=await respond({services:[{...service,handoff:{ship:false,exchangeCity:'Niš'}}]},input)
   assert.deepEqual(change.facts.services[0]?.handoff,{required:true,localExchange:{city:'Niš',countryCode:'RS'}})
-  for (const other of [{...service,ship:false},{...service,modes:['ON_SITE']},{...service,ref:ref('Krojačke usluge')}]) {
+  for (const other of [{...service,handoff:{ship:false,exchangeCity:null}},{...service,modes:['ON_SITE']},{...service,ref:ref('Krojačke usluge')}]) {
     const {facts}=await respond({services:[other]},input)
     assert.equal(facts.services[0]?.handoff,undefined)
   }
@@ -304,7 +304,7 @@ test('revisited workshop declarations follow the original mode even when the edi
   const worker={role:'WORKER' as const,businessEnabled:true}
   const initial=await respond({...job,services:[
     {...branch,modes:['ON_SITE'],capacity:'PRIVATE'},
-    {...branch,modes:['REMOTE'],capacity:'BUSINESS',exchangeCity:'Novi Sad'},
+    {...branch,modes:['REMOTE'],capacity:'BUSINESS',handoff:{ship:false,exchangeCity:'Novi Sad'}},
   ]},worker)
   const input={...worker,catalog,facts:initial.facts}
   for (const swap of [false,true]) {
@@ -318,7 +318,7 @@ test('revisited workshop declarations follow the original mode even when the edi
     ]
     assert.deepEqual(facts.services,swap?expected.reverse():expected)
   }
-  const need=await respond({...task,services:[{...branch,modes:['REMOTE'],exchangeCity:'Novi Sad'}],places:[]})
+  const need=await respond({...task,services:[{...branch,modes:['REMOTE'],handoff:{ship:false,exchangeCity:'Novi Sad'}}],places:[]})
   const saved=await respond({status:'READY',services:[{...selection,modes:['REMOTE']}]},{catalog,facts:need.facts})
   assert.equal(saved.facts.services[0]?.id,leaf.id)
   assert.deepEqual(saved.facts.services[0]?.handoff,need.facts.services[0]?.handoff)
