@@ -94,14 +94,17 @@ test('synonym, narrower skill and a different skill are separate semantic decisi
   assert.equal(serviceMatches(updated,dance.id,newDance.id,'ON_SITE'),false)
 })
 
-test('no reassignment by name or ID alone, and no partial replacement, excluded or overlapping offers',()=>{
-  for(const payload of [single('SAME',newDance.id),single('SAME',newDance.label),single('SAME',ref('Gletovanje zidova')+'a'),
+test('review uses the current canonical key, never a stale ID, an alias or a partial or overlapping replacement',()=>{
+  for(const payload of [single('SAME',newDance.id),single('SAME','1000|'+newDance.label),single('SAME','časove engleskog'),
+    single('SAME',ref('Gletovanje zidova')+'a'),
     single('SAME',newDance.id+'|Časovi valcera'),single('SAME',choice,1),single('ADD',choice),{choices:[]},
     {choices:[{...single('SAME',choice).choices[0],capacity:'PRIVATE'}]}])
     assert.throws(()=>reviewServices(live,review,payload))
   const offered:Review={...review,role:'WORKER',services:[{...review.services[0]!,capacity:'BUSINESS'}]}
   const actual=reviewServices(live,offered,single('SAME',choice))
   assert.equal(actual?.[0]?.capacity,'BUSINESS')
+  assert.equal(actual?.[0]?.id,newDance.id)
+  assert.equal(choice,newDance.label)
   assert.equal(reviewServices(live,{...offered,excludedServiceIds:[newDance.id]},single('SAME',choice)),undefined)
   const both:Review={...offered,services:[...offered.services,...actual!]}
   assert.equal(reviewServices(live,both,single('SAME',choice)),undefined)

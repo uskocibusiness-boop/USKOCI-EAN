@@ -22,12 +22,12 @@ export function treeOf(body: GeminiRequest) {
   assert.ok(offset>=0,'expected a complete catalog')
   const [,v,n]=lines[offset]!.match(/^Katalog (\d+) \((\d+)\)$/)!
   const version=Number(v),count=Number(n)
-  const rows:[string,number|null,string][]=[]
+  const rows:[string,string|null,string][]=[]
   // Check parentage from brackets alone, independently of indentation
   // or whether a terminal specialty shares its parent's line.
-  const parents:number[]=[]
+  const parents:string[]=[]
   const token=/([ORX]+|-)("(?:\\.|[^"\\])*")|(\[|\])|[ ;]+/g
-  let last:number|undefined
+  let last:string|undefined
   for(const line of lines.slice(offset+1)) {
     if(rows.length===count) break
     let cursor=0
@@ -44,8 +44,8 @@ export function treeOf(body: GeminiRequest) {
         last=undefined
       } else if(match[1]) {
         const ref=JSON.parse(match[2]!) as string
-        last=Number(ref.split('|')[0])
-        assert.ok(Number.isSafeInteger(last))
+        last=ref
+        assert.ok(last.trim())
         rows.push([ref,parents.at(-1)??null,match[1]==='-'?'':match[1]])
       }
     }

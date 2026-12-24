@@ -1,12 +1,11 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'Način rada pa ref "broj|naziv". Unutar [ ] su neposredne podvrste prethodne usluge. Svaka može imati svoje [ ]. Samo koren (-) nije usluga. Kopirajte ref između navodnika.'
+export const catalogGuide = 'Posle načina rada u navodnicima je ref, jedinstven naziv u katalogu. Unutar [ ] su neposredne podvrste prethodne usluge. Svaka može imati svoje [ ]. Samo koren (-) nije usluga. Kopirajte ref između navodnika.'
 
 export interface Index {
   version: number
   byId: Map<string, CatalogNode>
-  codes: ReadonlyMap<string,number>
   names: Map<string, CatalogNode>
   children: ReadonlyMap<string|null,readonly CatalogNode[]>
   rows: CatalogNode[]
@@ -15,21 +14,14 @@ export interface Index {
 
 const compiled = new WeakMap<Catalog, Index>()
 
-// The initial catalog UUIDs share one fixed prefix. Only that namespace
-// can be shortened without losing any bits. New UUIDs are carried intact.
-export function catalogId(id: string): number|string {
-  const seed=/^a1300000-0000-4000-8000-000000000([0-9]{3})$/.exec(id)
-  return seed ? Number(seed[1]) : id
-}
-
+// Each canonical label is unique in a complete snapshot. Use it as the
+// model's key. Persist only the ID of the node found in that same snapshot.
 export function catalogRef(node: CatalogNode) {
-  return catalogId(node.id)+'|'+node.label
+  return node.label
 }
 
 export function refFor(index: Index, id: string) {
-  const node=index.byId.get(id)
-  const code=index.codes.get(id)
-  return node && code!==undefined ? code+'|'+node.label : undefined
+  return index.byId.get(id)?.label
 }
 
 /** Each immutable version includes every node, even after the tree grows. */
@@ -56,18 +48,8 @@ export function indexCatalog(catalog: Catalog): Index {
     }
   }
   if (roots !== 1) throw Error('INVALID_CATALOG_ROOT')
-  // Short numbers are local to the immutable tree sent on this very turn.
-  // The first 1,000 belong exclusively to the seed namespace. A new UUID
-  // may move these other numbers on the next snapshot, never a stored ID.
-  const codes=new Map<string,number>()
-  let next=1000
-  for (const node of rows) {
-    const id=catalogId(node.id)
-    codes.set(node.id,typeof id==='number' ? id : next++)
-  }
-  // Both the outline and references on pending proposals use the same edges.
-  const children = new Map<string|null,CatalogNode[]>()
-  const index: Index = { version:catalog.version, byId,names,children,rows,codes,tree:'' }
+  const children=new Map<string|null,CatalogNode[]>()
+  const index: Index = { version:catalog.version, byId,names,children,rows,tree:'' }
   for (const node of rows) {
     if (node.parentId!==null && !byId.has(node.parentId)) throw Error('INCOMPLETE_CATALOG')
     const list=children.get(node.parentId)
@@ -81,7 +63,7 @@ export function indexCatalog(catalog: Catalog): Index {
     listed++
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
-    const ref=refFor(index,node.id)!.replace(/[\r\n\u2028\u2029]+/g,' ')
+    const ref=catalogRef(node).replace(/[\r\n\u2028\u2029]+/g,' ')
     return (flags || '-')+JSON.stringify(ref)
   }
   while (stack.length) {

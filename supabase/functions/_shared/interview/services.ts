@@ -10,7 +10,7 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'
 type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
   | 'DATE_FORMAT' | 'DATE_VALUE' | 'CLOCK_REQUIRED' | 'CLOCK_AMBIGUOUS' | 'CLOCK_MISSING'
   | 'INVALID_BRANCH' | 'STALE_BRANCH' | 'AREA_CONFLICT' | 'AREA_SCOPE'
-  | 'REFERENCE_FORMAT' | 'REFERENCE_NAME' | 'REFERENCE_PAIR'
+  | 'REFERENCE_FORMAT' | 'REFERENCE_NAME'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -32,16 +32,13 @@ export function fields(value: unknown, allowed: string[], section:ModelField='sh
 }
 
 export function checkedReference(index: Index, ref: unknown) {
-  // An ID and the canonical name must point at the same node in this
-  // snapshot. Never guess from the title, allow a bare ID or create a node here.
-  if (!clean(ref,133) || ref.indexOf('|')<=0) throw new InvalidModelResponse('serviceRef','REFERENCE_FORMAT')
-  const node = index.names.get(key(ref.slice(ref.indexOf('|')+1)))
-  // Always cross-check both pieces. An old snapshot number alone can
-  // denote a different row, even if the surrounding conversation is valid.
-  const mirror=fold(ref.trim())
-  if (!node) throw new InvalidModelResponse('serviceRef','REFERENCE_NAME')
-  if (fold(refFor(index,node.id)!)!==mirror && fold(catalogRef(node))!==mirror)
-    throw new InvalidModelResponse('serviceRef','REFERENCE_PAIR')
+  // Lookup only the selected canonical key. The names index also holds
+  // aliases, which are not selections. Preserve script equivalence without
+  // accepting an abbreviation, a different name or a key from another tree.
+  if (!clean(ref,133)) throw new InvalidModelResponse('serviceRef','REFERENCE_FORMAT')
+  const node=index.names.get(key(ref))
+  if (!node || fold(catalogRef(node))!==fold(ref.trim()))
+    throw new InvalidModelResponse('serviceRef','REFERENCE_NAME')
   return node
 }
 

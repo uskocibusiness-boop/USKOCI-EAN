@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {runInterview, type GeminiRequest, type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
-import {catalogId,catalogRef,indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {catalogRef,indexCatalog} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {modelTransport} from '../../supabase/functions/_shared/interview/transport.ts'
 import {base,contextOf,envelope,job,task,treeOf,usage} from './dialogue.mts'
 import {seedCatalog} from './seed.mts'
@@ -41,7 +41,7 @@ for (const role of ['NEED','WORKER'] as const) {
         const node = nodes.get(choice)!
         assert.equal(nodes.delete(choice),true)
         assert.equal(node.kind,parent===null?'ROOT':'SERVICE')
-        assert.equal(parent,node.parentId==null ? null : catalogId(node.parentId))
+        assert.equal(parent,node.parentId==null ? null : index.byId.get(node.parentId)?.label)
         for (const m of node.modes) assert.ok(modes.includes(m[0]!))
       }
     }

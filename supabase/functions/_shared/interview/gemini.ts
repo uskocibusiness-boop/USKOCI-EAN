@@ -115,8 +115,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
     newLevels:{...list(text),maxItems:8,
-      description:'Samo nove usluge ispod ref, obično jedan pun naziv. Više samo ako nedostaje i međunivo, od šire ka užoj. Za postojeću [].'},
-    ref:{...text,description:'broj|naziv za isti posao. Uz newLevels izaberite najbližeg postojećeg roditelja. Proverite podvrste u [ ]. Koren samo za novu delatnost.'},
+      description:'Samo nove usluge ispod ref, obično jedan pun naziv bez zagrada, 3 do 84 znaka. Više samo ako nedostaje i međunivo, od šire ka užoj. Za postojeću [].'},
+    ref:{...text,description:'Tačan naziv iz navodnika. Za novu veštinu ref je najbliža postojeća usluga koja je obuhvata. Proverite i njene podvrste u [ ]. Koren samo za novu delatnost.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -225,7 +225,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         ? 'ACCEPT bez text preuzima known.bioSuggestion. WRITE za izmene. Za brisanje clear bio.'
         : known.includes('bio') ? 'WRITE samo za traženu izmenu. Za brisanje clear bio.'
         : 'SUGGEST uz ASK kada su ponude potpune, osim ako odbiju. WRITE za njihov tekst.'},
-      excludedRefs:{...list(text),description:'broj|naziv isključenih podusluga.'},
+      excludedRefs:{...list(text),description:'Tačni nazivi isključenih podusluga iz stabla.'},
       radiusKm:{type:'integer',minimum:1,maximum:500},
       ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),
     reply:{...text,description:(need && continuing
@@ -334,10 +334,9 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : role==='WORKER' && section==='modes' ? 'Za svaki posao upišite izričito traženi način rada iz razgovora. Ako nedostaje, ASK, pitajte uživo ili na daljinu.'
     : role==='WORKER' && section==='capacity' ? 'Proverite izjavu za svaki način svake usluge, uključujući nov način već upisane usluge. Zadržite sve izmene i prihvaćen opis. Bez izjave za novi način dodajte ga odvojeno sa capacity=null. Tada ASK, missing=["capacity"], pitajte samo za preostalo svojstvo. Ne prenosite ga sa drugog načina.'
     : section==='serviceLabel' ? 'Popravite samo zapis novih naziva. Svaki je samostalan naziv radnje, 3 do 84 znaka. Bez zagrada, šifre, adrese, kontakta ili komentara. Kopirajte ref iz stabla, nikad u newLevels.'
-    : reason==='REFERENCE_PAIR' ? 'Naziv postoji, ali nije uparen sa svojim brojem. Proverite da odgovara poslu i prenesite zajedno broj i naziv iz istih navodnika u ref.'
     : reason==='REFERENCE_NAME' ? 'Naziv iz ref nije u katalogu. Ako je nova usluga, ime joj je u newLevels, a ref prepišite sa najbliže postojeće šire usluge. Inače izaberite njen postojeći ref.'
     : section==='servicePath' && reason==='INVALID_BRANCH' ? 'Proverite celu putanju. Ako isti posao već postoji u bilo kojoj grani, prenesite njegov tačan ref i newLevels=[]. Ne stvarajte sinonim radi promene roditelja. Za novu veštinu izaberite najbližu postojeću granu, u newLevels samo nove nazive od šire ka užoj. Ako je posao nejasan, pitajte.'
-    : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen broj|naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U newLevels isključivo NOVI nazivi od šire ka užoj. Za postojeću newLevels=[]. Ako je sam posao nejasan, pitajte.'
+    : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen tačan naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U newLevels isključivo NOVI nazivi od šire ka užoj. Za postojeću newLevels=[]. Ako je sam posao nejasan, pitajte.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za predaju u radionici treba samo javni grad ili naselje u exchangeCity, bez adrese. Za slanje ship. Ako način ili mesto predaje nije poznato, ASK i razjasnite ga. Ako izvršilac mora doći do korisnika, ON_SITE bez oba polja.'

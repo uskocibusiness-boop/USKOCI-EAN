@@ -27,7 +27,7 @@ test('adding a first child keeps the branch and its siblings together for both i
       assert.deepEqual(treeOf(review),tree)
       for(const row of catalog.nodes) {
         const found=tree.rows.find(item=>item[0]===refFor(index,row.id))
-        assert.equal(found?.[1],row.parentId?index.codes.get(row.parentId):null,row.label)
+        assert.equal(found?.[1],row.parentId?index.byId.get(row.parentId)?.label:null,row.label)
       }
     }
   }
@@ -73,33 +73,36 @@ test('a provisional service sees the existing narrower alternatives without chan
   }
 })
 
-test('short references point only to the matching name in the exact accepted tree',()=>{
+test('each canonical key binds to its snapshot regardless of the order or insertion of other services',()=>{
   const one=indexCatalog(first), two=indexCatalog(later)
   const code=refFor(one,leaf.id)!
   assert.equal(refFor(one,parent.id),catalogRef(parent))
   assert.equal(refFor(two,parent.id),catalogRef(parent))
-  assert.match(code,/^\d+\|Časovi bačate$/)
-  assert.notEqual(refFor(two,leaf.id),code)
+  assert.equal(code,leaf.label)
+  assert.equal(refFor(two,leaf.id),code)
   assert.equal(checkedReference(one,code).id,leaf.id)
-  assert.equal(checkedReference(two,refFor(two,leaf.id)).id,leaf.id)
-  assert.throws(()=>checkedReference(two,code),{section:'serviceRef',reason:'REFERENCE_PAIR'})
-  assert.throws(()=>checkedReference(two,code.split('|')[0]),{section:'serviceRef',reason:'REFERENCE_FORMAT'})
-  assert.throws(()=>checkedReference(two,'1|Nepostojeća usluga'),{section:'serviceRef',reason:'REFERENCE_NAME'})
-  assert.throws(()=>checkedReference(two,refFor(two,sub.id)!.replace(sub.label,leaf.label)),{section:'serviceRef'})
+  assert.equal(checkedReference(two,code).id,leaf.id)
+  assert.equal(checkedReference(two,extra.label).id,extra.id)
+  assert.throws(()=>checkedReference(one,extra.label),{section:'serviceRef',reason:'REFERENCE_NAME'})
+  assert.throws(()=>checkedReference(two,1),{section:'serviceRef',reason:'REFERENCE_FORMAT'})
+  for (const stale of ['1|'+code,leaf.id,'Nepostojeća usluga',code+'!',sub.label+' '+code])
+    assert.throws(()=>checkedReference(two,stale),{section:'serviceRef',reason:'REFERENCE_NAME'})
+  const aliased=first.nodes.find(row=>row.aliases?.length && row.aliases[0]!==row.label)!
+  assert.throws(()=>checkedReference(one,aliased.aliases![0]),{section:'serviceRef'})
   assert.equal(checkedReference(two,catalogRef(leaf)).id,leaf.id)
   assert.equal(one.tree,indexCatalog({...first,nodes:[...first.nodes].reverse()}).tree)
   for(const role of ['NEED','WORKER'] as const){
     const request=modelRequest({...base,role,catalog:first}).request
     const tree=treeOf(request)
-    const ids=tree.rows.map(r=>r[0].split('|')[0])
+    const ids=tree.rows.map(r=>r[0])
     assert.equal(tree.count,first.nodes.length)
     for(const row of first.nodes) {
       const found=tree.rows.find(r=>r[0]===refFor(one,row.id))
-      assert.equal(found?.[1],row.parentId ? one.codes.get(row.parentId) : null,row.label)
+      assert.equal(found?.[1],row.parentId ? one.byId.get(row.parentId)?.label : null,row.label)
     }
     assert.equal(new Set(ids).size,first.nodes.length)
-    assert.ok(ids.every(id=>/^\d+$/.test(id!)))
-    assert.equal(tree.rows.find(row=>row[0]===code)![1],Number(refFor(one,sub.id)!.split('|')[0]))
+    assert.ok(ids.every(id=>first.nodes.some(node=>node.label===id)))
+    assert.equal(tree.rows.find(row=>row[0]===code)![1],sub.label)
     assert.ok(!JSON.stringify(request).includes(leaf.id))
   }
 })

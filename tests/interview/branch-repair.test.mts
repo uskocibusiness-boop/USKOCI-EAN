@@ -108,7 +108,7 @@ test('optional changes cannot cause even a cold prefix count on an otherwise exa
 for(const room of ['none','history','enough'] as const) {
   test('six images and long Cyrillic text take priority over optional changes, room='+room,async()=>{
     const input={...base,text:'Курс енглеског за почетника. '.repeat(253),chatImageCount:6,history}
-    const feedback={issue:'INVALID_MODEL_RESPONSE' as const,section:'serviceRef',reason:'REFERENCE_PAIR'}
+    const feedback={issue:'INVALID_MODEL_RESPONSE' as const,section:'serviceRef',reason:'REFERENCE_NAME'}
     const mandatory=modelRequest(input,feedback).request
     const expanded=modelRequest(input,{...feedback,previousChanges:task}).request
     const prefix=mandatory.systemInstruction.parts[0]!.text

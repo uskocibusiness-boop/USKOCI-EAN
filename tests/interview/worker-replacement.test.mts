@@ -85,7 +85,7 @@ test('reparenting one pending proposal retains its declarations on ASK and READY
   const updated=async (changes:object,ask=false)=>runInterview({...input,facts:before.facts},async req=>{
     const current=contextOf(req).known.services[1]
     assert.equal(current.index,1)
-    const ref=current.narrower.find((s:string)=>s.endsWith('|'+latin.label))
+    const ref=current.narrower.find((s:string)=>s===latin.label)
     assert.ok(ref)
     const answer={...wire({...salsa,replaceIndex:1,ref,...changes}),
       ...(ask && {status:'ASK',missing:['details'],reply:'Šta još želite da dodate?'})}

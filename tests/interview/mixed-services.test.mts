@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { InterviewCatalog, runInterview, serviceMatches, type Catalog, type CatalogNode } from '../../supabase/functions/_shared/interview/index.ts'
-import {catalogId,catalogRef,indexCatalog,refFor} from '../../supabase/functions/_shared/interview/catalog.ts'
+import {catalogRef,indexCatalog,refFor} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {seedCatalog} from './seed.mts'
 import {base,envelope,job,ref,respond,task,treeOf} from './dialogue.mts'
@@ -76,11 +76,11 @@ test('one conditional snapshot per turn survives out-of-order Edge calls and doe
     const addedAt=current.rows.findIndex(([choice])=>choice===refFor(indexCatalog(future),added.id))
     const parentAt=current.rows.findIndex(row=>row[0]===catalogRef(anchor))
     assert.ok(parentAt>=0 && addedAt===parentAt+1)
-    assert.equal(current.rows[addedAt]?.[1],catalogId(anchor.id))
+    assert.equal(current.rows[addedAt]?.[1],anchor.label)
     const seen=new Set<string>()
     for (const [choice,parent] of current.rows) {
       if (parent!==null) assert.ok(seen.has(String(parent)))
-      seen.add(choice.split('|')[0]!)
+      seen.add(choice)
     }
     assert.equal(seen.size,current.count)
     assert.equal(current.count,seedCatalog.nodes.length+1)

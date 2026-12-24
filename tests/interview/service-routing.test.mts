@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { availableModes, catalogId, catalogRef, indexCatalog, serviceMatches, validateServicePlans } from '../../supabase/functions/_shared/interview/catalog.ts'
+import { availableModes, catalogRef, indexCatalog, serviceMatches, validateServicePlans } from '../../supabase/functions/_shared/interview/catalog.ts'
 import { serviceFromModel } from '../../supabase/functions/_shared/interview/services.ts'
 import type { CatalogNode, InterviewFacts, ServicePlan } from '../../supabase/functions/_shared/interview/types.ts'
 import {
@@ -305,10 +305,10 @@ test('semantic selection uses a registered name and never a different valid row 
       assert.equal(select(catalogRef(target),snapshot).id,target.id)
     }
   }
-  assert.equal(select(catalogId(furniture.id)+'|Намештај по мери').id,furniture.id)
+  assert.equal(select('Намештај по мери').id,furniture.id)
   assert.throws(()=>select('Izrada po meri'),{section:'serviceRef'})
   assert.notEqual(furniture.id,clothes.id)
-  for(const mixed of [catalogId(furniture.id)+'|'+clothes.label,catalogId(clothes.id)+'|'+furniture.label]){
+  for(const mixed of [furniture.id+'|'+clothes.label,clothes.id+'|'+furniture.label]){
     assert.throws(()=>select(mixed),{section:'serviceRef'})
   }
 })
