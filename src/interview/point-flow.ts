@@ -121,15 +121,11 @@ export function pointName(label: string, pin: Confirmed | null, language: Langua
 }
 
 type Points = (Confirmed | null)[]
-/** Gemini asks for a clarification first. Neither discovering the card nor
- * advancing from a different stop can pick a default candidate for it. */
+// Inspect the next stop on its own. A missing destination must not hide
+// a verified departure. A manual viewport never supplies a confirmed pin.
 export function automaticStop(draft:Draft,points:Points) {
   const first=points.findIndex(p=>!p)
-  if (first===-1) return
-  for (let i=first;i<points.length;i++) {
-    if (!points[i] && needsDetail(draft,i)) return
-  }
-  return first
+  if (first>=0 && !needsDetail(draft,first)) return first
 }
 export type PointProgress = {
   id: string
@@ -207,7 +203,10 @@ export function choosePoint(draft: Draft, current: PointProgress, pin: Confirmed
     current.changeTurn!==draft.facts.locationChange?.turnId) return
   current=pointProgress(draft,current)
   const points = current.points.map((previous, i) => i === index ? pin : previous)
-  const next: PointProgress = { ...current, points, index:automaticStop(draft,points) }
+  // A deliberate confirmation advances to the next unresolved stop even
+  // when its street is unknown. The editor still requires a separate pick.
+  const remaining=points.findIndex(p=>!p)
+  const next: PointProgress = { ...current, points, index:remaining<0 ? undefined : remaining }
   const changed = readyPoints(points) &&
     (draft.points.length !== points.length || points.some((point, i) => !samePin(point, draft.points[i])))
   return { next, save: changed ? points : undefined }

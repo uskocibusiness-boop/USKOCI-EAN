@@ -23,7 +23,7 @@ const {createRoot}=require('react-dom/client')
 type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:boolean;value?:string;selectable?:boolean
   label?:string;accessibilityLabel?:string;trailing?:React.ReactElement;end?:React.ReactNode;numberOfLines?:number
   children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
-  initialCamera?:{center:{latitude:number;longitude:number};zoom:number};onChangeText?(text:string):void
+  initialCamera?:{center:{latitude:number;longitude:number};zoom:number};pinRole?:'start'|'end';onChangeText?(text:string):void
   onPinTouch?(pressed:boolean):void;onMoving?(busy:boolean):void;onPick?(point:{latitude:number;longitude:number}):void}
 const noop=()=>null
 const actOn=(handle:()=>void)=>act(()=>Promise.resolve(handle()))
@@ -356,6 +356,88 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(widgets.has(credit) && !find('confirm-inline-pin').disabled)
       assert.equal(lookups.length,2,'opening a verified suggestion never repeats the address search')
       assert.equal(saved.length,2,'only a deliberate confirmation saves a location')
+    })
+    await t.test('a verified departure opens first and a destination without a number needs its own deliberate pin',async t=>{
+      t.mock.timers.enable({apis:['setTimeout']})
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const departure={...reading,latitude:45.26,longitude:19.82,area:null,resolutionId:'departure',privateLabel:'Probna 12'}
+      const destination={latitude:reading.latitude,longitude:reading.longitude}
+      const step=()=>React.Children.toArray(find('map-stop').children).join('')
+      const confirm=()=>find('confirm-inline-pin')
+      for (const issue of [null,'missing','several'] as const) {
+        const from=lookups.length
+        const saved:Confirmed[][]=[]
+        const draft:Draft={id:'two-stops-'+issue,market:'RS',role:'NEED',stage:'ASK',version:3,points:[],pointHints:[],
+          missing:['address'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+          facts:{intent:'REQUEST',services:[{id:'test',label:'Prevoz robe',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad'],
+            mapNext:{turnId:'route',topic:'time'},...(issue===null && {awaitingAddress:true}),
+            mapRequest:{turnId:'route',queries:['Probna 12, Novi Sad',issue && 'Druga, Novi Sad'],suggestions:[departure,issue]}}}
+        const show=(suggestMap=true)=>actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist:true,
+          suggestMap,onPan:noop,onSave:points=>saved.push(points)})))
+        await show()
+        assert.equal(find('map-inline').pinRole,'start')
+        assert.equal(step(),'Polazište · 1/2')
+        assert.deepEqual(find('map-inline').initialCamera?.center,{latitude:departure.latitude,longitude:departure.longitude})
+        assert.equal(find('map-address').children,departure.privateLabel)
+        assert.equal(confirm().label,'Potvrdite i nastavite')
+        if (issue===null) {
+          await press('inline-collapse')
+          assert.ok(!widgets.has('map-inline'),'a standing offer cannot undo a deliberate close')
+          await show(false)
+          await show()
+          assert.ok(!widgets.has('map-inline') && widgets.has('inline-point-0'))
+          await press('inline-point-0')
+          assert.equal(find('map-address').children,departure.privateLabel)
+        }
+        await press('confirm-inline-pin')
+        assert.equal(saved.length,0)
+        assert.equal(step(),'Odredište · 2/2')
+        assert.equal(find('map-inline').pinRole,'end')
+        assert.notEqual(find('map-address').children,departure.privateLabel)
+        assert.equal(confirm().label,'Potvrdite mesto')
+        assert.equal(confirm().disabled,true)
+        await actOn(()=>confirm().onPress!())
+        await press('inline-collapse')
+        await show()
+        assert.ok(!widgets.has('map-inline') && widgets.has('inline-point-0') && widgets.has('inline-point-1'))
+        await press('inline-point-1')
+        assert.equal(step(),'Odredište · 2/2')
+        assert.equal(confirm().disabled,true)
+        assert.equal(lookups.length,from)
+        await actOn(()=>find('map-inline').onPick!(destination))
+        assert.equal(confirm().disabled,true)
+        await actOn(()=>{t.mock.timers.tick(500)})
+        assert.deepEqual(lookups.slice(from),[['geo',{mode:'REVERSE',confirm:true,inline:true,...destination}]])
+        assert.equal(saved.length,0)
+        assert.equal(confirm().disabled,false)
+        const accept=confirm().onPress!
+        await actOn(()=>{accept();accept()})
+        assert.deepEqual(saved.map(route=>route.map(p=>[p.confirmed,p.resolutionId,p.latitude,p.longitude])),[[
+          [true,departure.resolutionId,departure.latitude,departure.longitude],
+          [true,reading.resolutionId,destination.latitude,destination.longitude],
+        ]])
+        assert.ok(!widgets.has('map-inline'))
+      }
+    })
+    await t.test('a pending map offer waits for focus and only a new draft revision can offer again',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const from=lookups.length
+      const show=(version:number,suggestMap:boolean,active=true)=>{
+        const draft:Draft={id:'map-offer',market:'RS',role:'NEED',stage:'ASK',version,points:[],pointHints:[],
+          missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+          facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad']}}
+        return actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active,assist:true,suggestMap,
+          onPan:noop,onSave:()=>assert.fail('opening a map must not confirm it')})))
+      }
+      await show(1,true,false)
+      assert.ok(!widgets.has('map-inline'))
+      await show(1,false)
+      await press('inline-collapse')
+      await show(1,true)
+      assert.ok(!widgets.has('map-inline'))
+      await show(2,true)
+      assert.ok(widgets.has('map-inline'))
+      assert.equal(lookups.length,from)
     })
     await t.test('both pickers reject a press on an old frame, stale lookups and a duplicate press',async t=>{
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')

@@ -720,10 +720,15 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       }
       ready(index,input,facts)
       return {source:'GEMINI',reply,usage,status:'READY',missing:[],facts}
-    } else if (waitingForMap && input.requestId && status==='ASK' && isPlain(next) && next.step==='ASK'
-        && intent==='REQUEST' && typeof next.topic==='string' && afterMapTopics.some(t=>t===next.topic)) {
-      // Retain a topic, never a second, hypothetical assistant message.
-      facts.mapNext={turnId:input.requestId,topic:next.topic}
+    }
+    if (waitingForMap && input.requestId && (status==='ASK' || unresolved) && isPlain(next) && intent==='REQUEST') {
+      // An unknown street can turn READY into ASK. Keep Gemini's intended
+      // continuation for manual placement too. Only a confirmed full route
+      // can trigger it. No speculative assistant message is stored here.
+      if (next.step==='ASK' && typeof next.topic==='string' && afterMapTopics.some(t=>t===next.topic))
+        facts.mapNext={turnId:input.requestId,topic:next.topic}
+      else if (next.step==='READY' && facts.services[0]?.modes.includes('ON_SITE'))
+        facts.mapNext={turnId:input.requestId,topic:afterMapTopics.find(t=>missing.includes(t)) ?? 'details'}
     }
     if (unresolved) return {source:'GEMINI',reply,usage,status:'ASK',missing,facts}
   } else {

@@ -607,6 +607,7 @@ test('Gemini can offer a review after a proposed map without another conversatio
   const stillMissing=await run({...ready,missing:['payment']})
   assert.equal(stillMissing.status,'ASK')
   assert.equal(stillMissing.facts.priceMode,undefined)
+  assert.deepEqual(stillMissing.facts.mapNext,{turnId:input.requestId,topic:'payment'})
   await assert.rejects(run({...ready,intent:'OFFER'}),{message:'INVALID_MODEL_RESPONSE',section:'mapAction'})
   const other=await run({...ready,reply:'Usluge se nude u radnom profilu.',intent:'OFFER'})
   assert.equal(other.status,'ASK')

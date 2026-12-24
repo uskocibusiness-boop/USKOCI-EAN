@@ -147,16 +147,19 @@ test('a fresh lookup for stop two reuses the same proof for stop one and invalid
   assert.deepEqual(pointProgress(changed,staged).points,[null,null])
 })
 
-test('an ambiguous or empty result asks for detail first, even when it is the second stop',()=>{
-  for(const issue of ['several','missing'] as const) {
+test('an unresolved destination does not hide the starting pin or become a default address',()=>{
+  for(const issue of ['several','missing',null] as const) {
     const known={...first,city:'Novi Sad',area:null,resolutionId:'proof-1',privateLabel:undefined}
     const request={turnId:'a',queries:['Prva','Druga'],suggestions:[known,issue]}
     const draft={...d,missing:['address'],facts:{...d.facts,mapRequest:request}}
-    assert.equal(automaticStop(draft,[null,null]),undefined)
+    assert.equal(automaticStop(draft,[null,null]),0)
     const firstPicked=pick(draft,known)
-    assert.equal(firstPicked.index,undefined)
+    assert.equal(firstPicked.index,1)
     assert.deepEqual(firstPicked.points,[known,null])
-    assert.deepEqual(choosePoint(draft,{...firstPicked,index:1},second)?.save,[known,second])
+    assert.deepEqual(choosePoint(draft,firstPicked,second)?.save,[known,second])
+    const reversed={...draft,facts:{...draft.facts,mapRequest:{...request,suggestions:[issue,known]}}}
+    assert.equal(automaticStop(reversed,[null,null]),undefined)
+    assert.equal(pick(reversed,first).index,1)
     const only={...draft,facts:{...draft.facts,locations:['Novi Sad'],mapRequest:{...request,
       queries:['Prva'],suggestions:[issue]}}}
     assert.equal(automaticStop(only,[null]),undefined)

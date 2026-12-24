@@ -89,7 +89,7 @@ test('a confirmed search can open review when only the place was pending',async(
     assert.deepEqual(result.missing,topic==='places'?[]:['time'])
     assert.deepEqual(p.calls,['Promenada, '+city])
     assert.equal(result.reply,confirm)
-    assert.equal(result.facts.mapNext,undefined)
+    assert.deepEqual(result.facts.mapNext,topic==='places'?undefined:{turnId:input.requestId,topic:'time'})
     assert.equal(result.facts.afterMap,undefined)
   }
 })

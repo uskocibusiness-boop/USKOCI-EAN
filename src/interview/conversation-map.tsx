@@ -19,6 +19,7 @@ type Props = {
   active: boolean
   enabled: boolean
   allowSearch: boolean
+  more: boolean
   initial?:PinChoice|null
   onConfirm: (point:Confirmed) => void
   onExpand: (choice:PinChoice | null, search?:PlaceSearchMode) => void
@@ -28,7 +29,7 @@ type Props = {
 
 /** Small, editable consent-aware picker bound to the location turn. A pan
  * replaces any pending search. No camera or network callback saves a pin. */
-export function ConversationMap({draft,index,previous,enabled,active,allowSearch,onConfirm,onExpand,onCollapse,onPan,initial}:Props) {
+export function ConversationMap({draft,index,previous,enabled,active,allowSearch,more,onConfirm,onExpand,onCollapse,onPan,initial}:Props) {
   const {t,language} = useLocale()
   const label = draft.facts.locations![index]!
   const [suggestion] = useState(() => !previous && enabled && allowSearch
@@ -62,6 +63,9 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     <T tone="detail" style={s.expired} accessibilityLiveRegion="polite">{t('Predlog je istekao. Ponovo odredite mesto.')}</T>
     <LinkButton testID="inline-find" label={t('Izaberite mesto')} disabled={!canAct} onPress={()=>onExpand(null,'find')}/>
   </View>
+  const stops = draft.facts.locations!.length
+  const role = stops<2 ? undefined : index===0 ? t('Polazište') :
+    index===stops-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
   const address = choice?.privateLabel
   const place = choice && pinTitle(choice,language)
   const selected = choice && choice.provided && confirmPin(choice,false,previous?.note ?? '')
@@ -70,6 +74,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   return <View testID="conversation-map" style={s.card}>
     <View style={s.heading}>
       <View style={s.words}>
+        {!!role && <T tone="label" ink={color.green} testID="map-stop">{role} · {index+1}/{stops}</T>}
         <T tone="action" numberOfLines={2} accessibilityLiveRegion="polite" testID="map-address">
           {address || place || t('Mesto na mapi')}
         </T>
@@ -100,7 +105,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     {!choice || mapStatus==='error' || error || (choice.provided && !busy && !moving && !canSave && canAct) ?
       <LinkButton testID="inline-find" label={t('Izaberite mesto')} disabled={!canAct}
         onPress={()=>onExpand(choice,manualSearchMode(choice))}/> :
-      <Button label={t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
+      <Button label={more?t('Potvrdite i nastavite'):t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
         style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object' && !expiredProof(draft,selected.resolutionId) && claim()) onConfirm(selected)}}/>}
     {(used || !!choice?.receipt || (!!suggestion && typeof suggestion==='object')) && <GeoCredit compact/>}
   </View>

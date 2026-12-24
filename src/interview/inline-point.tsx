@@ -57,14 +57,19 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     return ()=>onEditing?.(false)
   },[opened,onEditing])
   const labels = draft.facts.locations
-  const requested = useRef<number | undefined>(undefined)
+  const offer = useRef<{id:string;version:number;pending:boolean} | undefined>(undefined)
   useEffect(() => {
-    const first=automaticStop(draft,points)
-    if (suggestMap && index == null && labels?.length && points.some(p=>!p))
-      requested.current = draft.version
-    if (!active || locked || requested.current !== draft.version || index != null || !labels?.length ||
+    // A short offer survives route hydration. A lingering one cannot reopen
+    // a map the person already closed on this revision.
+    const {id,version}=draft
+    if (offer.current?.id!==id || offer.current.version!==version) offer.current=undefined
+    if (suggestMap && !offer.current && labels?.length && points.some(p=>!p))
+      offer.current={id,version,pending:index==null}
+    if (!offer.current?.pending || !active || locked || !labels?.length ||
         draft.market !== 'RS' || draft.role !== 'NEED') return
-    requested.current = undefined
+    offer.current.pending=false
+    if (index!=null) return
+    const first=automaticStop(draft,points)
     if (first===undefined || !canOpen(draft,first,assist)) return
     Keyboard.dismiss()
     search(true)
@@ -114,7 +119,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       if (index===i && full?.index!==i) return <ConversationMap
         key={[draft.id,draft.facts.mapRequest?.turnId ?? labels[i],i].join(':')}
         draft={draft} index={i} previous={point} active={active && !locked} initial={current?.index===i ? current.choice : undefined}
-        allowSearch={allowSearch} enabled={assist} onConfirm={save} onPan={onPan}
+        more={points.some((p,j)=>!p && j!==i)} allowSearch={allowSearch} enabled={assist} onConfirm={save} onPan={onPan}
         onCollapse={()=>{search(false);edit({...cancelReplacement(),index:undefined})}}
         onExpand={(choice,initialSearch)=>enlarge({index:i,choice,initialSearch,turn:request?.turnId,version:draft.version})}/>
       const name = pointName(labels[i]!, point, language)

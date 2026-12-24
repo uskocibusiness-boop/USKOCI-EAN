@@ -116,7 +116,8 @@ test('no successful stop can answer for a rejected neighbour, even in the same t
     assert.deepEqual(result.facts.mapRequest?.suggestions?.[1-rejected],point)
     assert.deepEqual(result.facts.locationChange?.stops,[rejected+1])
     assert.equal(review,undefined)
-    assert.equal(auto,undefined)
+    assert.equal(auto,rejected===0?undefined:0)
+    assert.deepEqual(result.facts.mapNext,{turnId:'new',topic:'details'})
   }
 })
 
@@ -127,4 +128,20 @@ test('an untouched route stop can reuse its existing point without a second sear
   assert.deepEqual(result.facts.mapRequest?.suggestions,[point,point])
   assert.equal(result.reply,outcomes.ifOnMap)
   assert.equal(review,'points')
+})
+
+test('one verified stop and a manually placed destination continue the interview on full confirmation',async()=>{
+  const input={text:'Od Promenade do druge tačke u Novom Sadu, tamo ne znam broj.'}
+  for(const status of ['ASK','READY']) for(const next of ['READY','time','payment']) {
+    const plan={...search(stop('Promenada'),stop(null)),next}
+    const {result,calls,auto}=await trial(plan,{status},input)
+    assert.deepEqual(calls,['Promenada, '+city])
+    assert.deepEqual(result.facts.mapRequest?.suggestions,[point,null])
+    assert.equal(auto,0)
+    assert.equal(result.status,'ASK')
+    assert.ok(result.missing.includes('address'))
+    assert.deepEqual(result.facts.mapNext,{turnId:'new',topic:next==='READY'?'details':next})
+    assert.equal(result.facts.afterMap,undefined)
+    assert.equal(result.reply,outcomes.ifMissing)
+  }
 })

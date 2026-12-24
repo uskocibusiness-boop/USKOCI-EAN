@@ -102,7 +102,7 @@ test('an inconclusive search leaves a manual path even when the original locatio
 test('a real map proposal still takes precedence over an address marked missing before lookup',()=>{
   const {draft}=suggestedRoute()
   draft.missing=['address']
-  assert.equal(automaticStop(draft,[null,null]),undefined)
+  assert.equal(automaticStop(draft,[null,null]),0)
   assert.equal(automaticStop(draft,[null,pin]),0)
   assert.equal(automaticStop(draft,[other,pin]),undefined)
 })
