@@ -46,13 +46,14 @@ type ScreenProps = {
   children: ReactNode; title?: string; onBack?: () => void; header?: ReactNode
   end?: ReactNode; footer?: ReactNode; wash?: boolean; style?: StyleProp<ViewStyle>
   scroll?: boolean; keyboard?: boolean; tab?: boolean; testID?: string
+  scrollFooterOnShortScreen?: boolean
   onBodyLayout?: (height: number) => void
 }
 
 export function Screen({ children, title, onBack, header, end, footer, wash, style, scroll = true,
-  keyboard, tab, testID, onBodyLayout }: ScreenProps) {
+  keyboard, tab, testID, onBodyLayout, scrollFooterOnShortScreen }: ScreenProps) {
   const insets = useSafeAreaInsets()
-  const {width,fontScale} = useWindowDimensions()
+  const {width,height,fontScale} = useWindowDimensions()
   const bottom = tab ? 0 : insets.bottom
   const side = Math.max(insets.left,insets.right)
   const paddingHorizontal = width-2*side < 360 ? 14 : 20
@@ -60,7 +61,12 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
   // Measure the whole space below the header so moving the actions cannot oscillate.
   const [room,setRoom] = useState<number>()
   const form = keyboard && scroll
-  const inline = form && !!footer && room !== undefined && room < 220 + 100*fontScale
+  // On a short offer or agreement screen, read the terms before the
+  // decision. Other footers (notably a message composer) keep their place.
+  const inline = !!footer && scroll && (
+    (scrollFooterOnShortScreen && height - insets.top - bottom < 480 * Math.max(1,fontScale)) ||
+    (form && room !== undefined && room < 220 + 100*fontScale)
+  )
   const content = <>
     {scroll ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false} contentContainerStyle={[s.body, { paddingHorizontal, paddingBottom:22 + (footer && !inline ? 0 : bottom) }, style]}>
@@ -145,7 +151,7 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
   const [bar, setBar] = useState(62)
   const [actions, setActions] = useState(0)
   const space = (room ?? height - top - 12) - bottom - 12 - 15 // sheet inset and drag handle
-  const reserve = Math.max(112, 90 * fontScale)
+  const reserve = Math.max(112, 110 * fontScale)
   const scrollTitle = !!keyboard && space - bar < reserve
   const scrollActions = !!keyboard && space - bar - actions < reserve
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)

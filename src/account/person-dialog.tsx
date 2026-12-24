@@ -83,7 +83,7 @@ export function PersonDialog({ person, heading, subtitle, label, testID, submitI
             <View style={s.actions}>
               <Button label={label} onPress={() => { Keyboard.dismiss(); onSubmit() }} disabled={disabled} loading={pending} testID={submitID}
                 variant={destructive?'destructive':'primary'} style={destructive && s.end}/>
-              {destructive && <LinkButton label={t('Nazad')} disabled={pending} testID={testID+'-back'} onPress={close} style={s.back}/>}
+              {(destructive || stack || narrow || fontScale>1.2) && <LinkButton label={t('Nazad')} disabled={pending} testID={testID+'-back'} onPress={close} style={s.back}/>}
             </View>
           </ScrollView>
         </View>

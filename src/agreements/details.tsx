@@ -6,7 +6,7 @@ import { router, useIsFocused } from 'expo-router'
 import { useActivity } from '@/alerts/use-activity'
 import { countMark } from '@/alerts/activity'
 import {
-  ArrowBendUpLeftIcon, CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon,
+  ArrowBendUpLeftIcon, ChatCircleIcon, ClockCounterClockwiseIcon,
   FlagIcon, HandshakeIcon, InfoIcon, StarIcon, XCircleIcon,
 } from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
@@ -67,7 +67,7 @@ function Status({g}: {g:AgreementDetail}) {
   const {t,language}=useLocale()
   const format=(at:string)=>formatDateTime(at,g.task.zone,language)
   const last=g.events[g.events.length-1]
-  if (g.state==='ACTIVE') return null
+  if (g.state==='ACTIVE') return <AgreementTag item={g} detail/>
   const pending=g.state==='AWAITING'
   const decision=g.state==='CANCEL_PENDING'
   const clock=pending?g.dueAt:decision?g.cancelUntil:g.mayReview?g.reviewUntil:null
@@ -152,7 +152,7 @@ function Detail({g,section,choose,reload,access}:{
   if (!owner && section==='messages' && !g.restricted) {
     return <Room id={g.applicationId} navigation={heading} groupId={g.hasGroup?g.taskId:undefined}/>
   }
-  return <Screen testID="agreement-detail" header={heading(()=>open('menu'))}
+  return <Screen testID="agreement-detail" scrollFooterOnShortScreen header={heading(()=>open('menu'))}
     footer={direct.length?<>{direct.map((step,i)=>{
       const label=actionLabel(step,g,t)
       return i===0?<Button key={step} label={label} testID={'step-'+step}
@@ -160,20 +160,20 @@ function Detail({g,section,choose,reload,access}:{
           style={{alignSelf:'center'}} onPress={()=>open(step)}/>
     })}</>:undefined}>
     <Reveal style={{gap:17}}>
-      <T tone="title" accessibilityRole="header">{job.title}</T>
-      {g.person ? <PersonName person={g.person} link prominent detail={job.people>1?countText('person',g.covers,language):undefined}/> :
-        <T muted>{t('Kontakt nije dostupan')}</T>}
       {expired ? <View style={[s.line,{flexWrap:'wrap'}]}>
         <AgreementTag item={g} detail/>
         {g.state==='CANCEL_PENDING' && <LinkButton label={t('Osvežite prikaz')} onPress={reload} disabled={access!=='active'}/>}
       </View> : <Status g={g}/>}
-      {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner} active={g.state==='ACTIVE'}/>}
+      <T tone="title" accessibilityRole="header">{job.title}</T>
+      {g.person ? <PersonName person={g.person} link prominent detail={job.people>1?countText('person',g.covers,language):undefined}/> :
+        <T muted>{t('Kontakt nije dostupan')}</T>}
       <JobFacts job={job} agreed={g} extra={dateActive ?
         <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Moj raspored')}
           onPress={()=>go('/raspored?agreementId='+g.id)}/>:undefined}/>
       {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')+(unreadDirect?' · '+countMark(unreadDirect):'')}
         testID="agreement-private" onPress={()=>go('/razgovor/'+g.applicationId)}/>}
       {group}
+      {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner} active={g.state==='ACTIVE'}/>}
       {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}
       <Rule/>
       <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds}
@@ -186,9 +186,6 @@ function Detail({g,section,choose,reload,access}:{
     <Sheet visible={panel==='history'} onClose={close} title={t('Tok dogovora')}><History g={g}/></Sheet>
     <Sheet visible={panel==='menu'} onClose={close} title={t('Opcije')}>
       <View>
-        <Row icon={ClockCounterClockwiseIcon} label={t('Tok dogovora')} onPress={()=>open('history')}/>
-        {dateActive && <Row icon={CalendarBlankIcon} label={t('Moj raspored')}
-          onPress={()=>go('/raspored?agreementId='+g.id)}/>}
         {other.map(step=><Row key={step} testID={'step-'+step}
           icon={step==='cancel'?XCircleIcon:step==='propose'?HandshakeIcon:step==='retract'?ArrowBendUpLeftIcon:InfoIcon}
           danger={step==='cancel'} label={actionLabel(step,g,t)} onPress={()=>open(step)}/>)}

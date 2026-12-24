@@ -14,7 +14,7 @@ import * as region from '../../src/region/index.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={testID?:string;label?:string;children?:React.ReactNode;footer?:React.ReactNode;keyboard?:boolean;
+type Control={scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;footer?:React.ReactNode;keyboard?:boolean;
   onPress?():void;onChangeText?(v:string):void;disabled?:boolean;checked?:boolean;visible?:boolean}
 
 test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
@@ -83,8 +83,13 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
   try {
     await context.test('ponuda i izbor prikazuju istu cenu, uslove, svojstvo i javno mesto',async()=>{
       await show()
+      assert.equal(get('application')?.scrollFooterOnShortScreen,true)
       assert.match(text(),/4,8 \(3\)/)
       assert.match(text(),/1\.?233,99/)
+      await press('offer-select')
+      await press('offer-confirmation-back')
+      assert.ok(!get('confirm-offer'))
+      assert.deepEqual(calls,[])
       await press('offer-select')
       assert.equal(text().match(/1\.?233,99/g)?.length,2)
       assert.match(text(),/Kikinda.*1 h 15 min/)

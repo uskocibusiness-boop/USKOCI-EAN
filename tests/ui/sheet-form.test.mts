@@ -111,6 +111,11 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     focus=null
     measured.shift()!(0,620,200,72)
     assert.deepEqual(moves,[284,392],'do not jump to a field after blur')
+    viewport={width:320,height:568,fontScale:1.6}
+    await render()
+    // A tall declaration should not leave just 151 dp to enter a bid.
+    await layout(504,62,248)
+    verify(false,true)
     viewport={width:320,height:568,fontScale:2}
     await render()
     await layout(259,103,225)
@@ -123,5 +128,16 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     assert.equal(scroll!.onLayout,undefined)
     assert.equal(scroll!.onScroll,undefined)
     assert.equal(titleInside || actionInside,false)
+    const screen=(adaptive:boolean)=>act(async()=>root.render(h(page.Screen,{
+      scrollFooterOnShortScreen:adaptive,children:h(Form),footer:h(Action),
+    })))
+    await screen(true)
+    assert.equal(actionInside,true,'compact offer shows actions after the conditions')
+    await screen(false)
+    assert.equal(actionInside,false,'other footers stay outside the scroll area')
+    viewport={width:390,height:844,fontScale:1}
+    await screen(true)
+    assert.equal(actionInside,false,'the same decision stays docked in a tall viewport')
+    assert.equal(buttons.size,1)
   }finally{await act(async()=>root.unmount())}
 })

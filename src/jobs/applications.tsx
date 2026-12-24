@@ -263,7 +263,7 @@ export function ApplicationDetail({id}: {id:string}) {
   const current=action && sameOffer(action.item,item) &&
     (action.name==='capacity'?editable:available.includes(action.name))
   const chat=()=>router.push('/razgovor/'+id)
-  return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application"
+  return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" scrollFooterOnShortScreen
     end={contact && !available.includes('select')?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
     footer={item.agreementId ? <Button label={t('Pogledajte dogovor')} onPress={()=>router.replace('/dogovor/'+item.agreementId)}/>:
       available.length ? <>
@@ -276,10 +276,7 @@ export function ApplicationDetail({id}: {id:string}) {
       </>:undefined}>
     <Reveal style={{gap:16}}>
       {person ? <PersonName person={person} prominent link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
-      <View style={s.status}>
-        <OfferLabel item={item}/>
-        {!!submitted && <T tone="small" muted style={{maxWidth:'100%'}}>{submitted}</T>}
-      </View>
+      <OfferLabel item={item}/>
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
         <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
@@ -289,6 +286,7 @@ export function ApplicationDetail({id}: {id:string}) {
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
         <T selectable>{note}</T>
       </View>}
+      {!!submitted && <T tone="small" muted>{submitted}</T>}
       {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
       {contact && <View>
         <ProviderDisclosure capacity={item.capacity} mine={item.mine} compact/>
@@ -312,7 +310,6 @@ export function ApplicationDetail({id}: {id:string}) {
   </Screen>
 }
 const s=StyleSheet.create({
-  status:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:10,rowGap:5},
   item:{paddingHorizontal:17,paddingTop:17,paddingBottom:13,gap:12},
   declaration:{marginHorizontal:17,paddingVertical:3,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color.line},
   linked:{borderColor:color.green},

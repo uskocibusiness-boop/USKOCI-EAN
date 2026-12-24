@@ -111,6 +111,9 @@ test('istek dok je prozor otvoren ili telefon u pozadini ne šalje zakašnjelu p
   control('Istekao rok')
 
   const current={id:'demo',task,version:1,events:[],reviews:[],state:'CANCEL_PENDING',cancelUntil:closing()}
+  data={...current,state:'ACTIVE'}
+  await fire(()=>root.render(h(agreement,{id:'demo'})))
+  control('Dogovoreno')
   data=current
   await fire(()=>root.render(h(agreement,{id:'demo'})))
   await press('step-accept')
