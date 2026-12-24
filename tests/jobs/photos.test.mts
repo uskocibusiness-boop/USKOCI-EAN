@@ -79,13 +79,13 @@ test('job photos in the task and shared agreement description',async suite=>{
   const show=(ids:string[])=>fire(()=>{job.mediaIds=ids;root.render(h(JobDetail,{id:job.id}))})
   const agreement=(ids:string[])=>fire(()=>root.render(h(Description,{mediaIds:ids,description:'Detalji',places:[],exactPlaces:null})))
   try {
-    await suite.test('no empty frame, single image below title, same application action',async()=>{
+    await suite.test('no empty frame, single image above title, same application action',async()=>{
       await show([])
       assert.equal(find('job-photo-viewport'),undefined)
       assert.ok(order().includes('Detalji'))
       await show(['one'])
       assert.deepEqual(order().filter(key=>['Zadatak','job-photo-viewport','facts','Detalji'].includes(String(key))),
-        ['Zadatak','job-photo-viewport','facts','Detalji'])
+        ['job-photo-viewport','Zadatak','facts','Detalji'])
       assert.ok(!find('job-photo-pages')&&!find('job-photo-position'))
       await press('job-photo-0')
       assert.equal(control(viewer).title,'Fotografija')

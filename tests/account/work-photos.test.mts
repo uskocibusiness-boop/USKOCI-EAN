@@ -12,6 +12,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
 type Widget={
+  style?:{maxWidth?:string}
   testID?:string;children?:React.ReactNode;footer?:React.ReactNode;visible?:boolean;disabled?:boolean
   label?:string;loading?:boolean;mediaId?:string;kind?:string;limit?:number
   onReady?(ids:string[]):void;onPress?():void;onBack?():void
@@ -157,6 +158,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
     })
     await suite.test('removal is staged, cancelling discards only uploads that were never saved',async()=>{
       await start()
+      assert.equal(find('work-photo-remove').style?.maxWidth,'100%')
       await press('work-photo-remove')
       await pick('b','c','d','e','f','g')
       assert.ok(!get('picker'))

@@ -42,6 +42,10 @@ export function Header({ title, back, end, large }: {
   </>
 }
 
+function shortForm(height:number, fontScale:number) {
+  return height < 480 * Math.max(1,fontScale)
+}
+
 type ScreenProps = {
   children: ReactNode; title?: string; onBack?: () => void; header?: ReactNode
   end?: ReactNode; footer?: ReactNode; wash?: boolean; style?: StyleProp<ViewStyle>
@@ -64,7 +68,7 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
   // On a short offer or agreement screen, read the terms before the
   // decision. Other footers (notably a message composer) keep their place.
   const inline = !!footer && scroll && (
-    (scrollFooterOnShortScreen && height - insets.top - bottom < 480 * Math.max(1,fontScale)) ||
+    (scrollFooterOnShortScreen && shortForm(height - insets.top - bottom, fontScale)) ||
     (form && room !== undefined && room < 220 + 100*fontScale)
   )
   const content = <>
@@ -91,6 +95,7 @@ type SheetProps = {
   keyboard?: boolean
   // For passive panels whose owner removes the entire component on dismissal.
   unmountOnClose?: boolean
+  scrollFooterOnShortScreen?: boolean
   dismissLabel?: string
 }
 
@@ -133,7 +138,7 @@ type OpenProps = SheetProps & {
   leaving: boolean
 }
 
-function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel, keyboard }: OpenProps) {
+function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel, keyboard, scrollFooterOnShortScreen }: OpenProps) {
   const { top, bottom, left, right } = useSafeAreaInsets()
   const { height, width, fontScale } = useWindowDimensions()
   const reduced = useReducedMotion()
@@ -153,7 +158,9 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
   const space = (room ?? height - top - 12) - bottom - 12 - 15 // sheet inset and drag handle
   const reserve = Math.max(112, 110 * fontScale)
   const scrollTitle = !!keyboard && space - bar < reserve
-  const scrollActions = !!keyboard && space - bar - actions < reserve
+  // Keep the declaration and decision together from the first frame, before onLayout.
+  const scrollActions = (scrollFooterOnShortScreen && shortForm(height - top - bottom, fontScale)) ||
+    (!!keyboard && space - bar - actions < reserve)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const offset = useRef(0)
   const sequence = useRef(0)

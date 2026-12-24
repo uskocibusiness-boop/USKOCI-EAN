@@ -136,7 +136,9 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     apply({ ...draft, query: query.trim() }, focus && !remote, remote ? undefined : point)
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
-  return <Sheet title={count ? t('Pretraga i filteri · {n}', { n: count }) : t('Pretraga i filteri')}
+  const title = !count ? t('Pretraga i filteri') : width / Math.max(1,fontScale) < 250
+    ? t('Filteri · {n}', { n: count }) : t('Pretraga i filteri · {n}', { n: count })
+  return <Sheet title={title}
     visible={visible} onClose={close} keyboard testID="task-filters"
     footer={<View style={[s.footer, compact && s.column]}>
       <LinkButton label={t('Obrišite izbor')} onPress={reset} testID="filters-reset" style={s.clear}

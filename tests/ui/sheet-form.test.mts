@@ -62,8 +62,8 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     fileName:'page.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
   }).outputText
   new Function('exports','require',code)(page,(key:string)=>modules[key]??{})
-  const render=(keyboard=true)=>act(async()=>root.render(h(page.Sheet,{title:'Prijava',visible:true,onClose:noop,
-    keyboard,children:h(Form),footer:h(Action)})))
+  const render=(keyboard=true,scrollFooterOnShortScreen=false)=>act(async()=>root.render(h(page.Sheet,{title:'Prijava',visible:true,onClose:noop,
+    keyboard,scrollFooterOnShortScreen,children:h(Form),footer:h(Action)})))
   const report=(p:Props,height:number)=>p.onLayout!({nativeEvent:{layout:{height}}})
   function layout(room:number,bar:number,footer:number){
     return act(async()=>{
@@ -135,6 +135,13 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     verify(false,true)
     await layout(532,103,88)
     verify(false,false)
+    await render(true,true)
+    verify(false,true)
+    viewport={width:390,height:844,fontScale:1}
+    await render(true,true)
+    await layout(790,62,144)
+    verify(false,false)
+    viewport={width:320,height:568,fontScale:2}
     await render(false)
     assert.equal(scroll!.onLayout,undefined)
     assert.equal(scroll!.onScroll,undefined)

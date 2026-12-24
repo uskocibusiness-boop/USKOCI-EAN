@@ -10,7 +10,7 @@ import * as options from '../../src/discovery/place-options.ts'
 
 const require=createRequire(import.meta.url)
 const noop=()=>null
-type Item={testID?:string;children?:React.ReactNode;label?:string;value?:string;selected?:boolean;error?:string
+type Item={placeholder?:string;testID?:string;children?:React.ReactNode;label?:string;value?:string;selected?:boolean;error?:string
   text?:string;onPress?():void;onChange?(checked:boolean):void;onChangeText?(text:string):void}
 
 test('choose a centre before distance, preserve manual edits and never switch location after cancellation',async()=>{
@@ -31,7 +31,7 @@ test('choose a centre before distance, preserve manual edits and never switch lo
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'expo-router':{useFocusEffect:(effect:React.EffectCallback)=>React.useEffect(effect,[effect])},
-    'react-native':{View:widget,Keyboard:{dismiss:noop},StyleSheet:{create:(v:object)=>v}},
+    'react-native':{View:widget,useWindowDimensions:()=>({width:320,fontScale}),Keyboard:{dismiss:noop},StyleSheet:{create:(v:object)=>v}},
     '@/map':{readDeviceLocation:(purpose:string)=>{assert.equal(purpose,'nearby');reads++;return new Promise(done=>{release=done})}},
     '@/ui/controls':new Proxy({},{get:()=>widget}),'@/ui/icons':new Proxy({},{get:()=>noop}),
     '@/ui/theme':{color:{},font:{}},'@/ui/art':{Art:noop},'@/places':places,
@@ -48,12 +48,17 @@ test('choose a centre before distance, preserve manual edits and never switch lo
     modules['./'+fileName]=out
   }
   const {AreaEditor}=modules['./area.tsx'] as typeof import('../../src/discovery/area.tsx')
-  let current=filters.defaults
+  let current=filters.defaults, fontScale=1.6
   const show=()=>root.render(h(AreaEditor,{filters:current,typing:value=>{typing=value},
     update:next=>{current=next;show()},remotePoint:()=>{locations++}}))
   try {
     await act(async()=>show())
     assert.ok(get('filter-place') && get('filter-near') && !get('filter-radius-10'))
+    assert.equal(get('filter-place')?.placeholder,'Grad ili opština')
+    fontScale=2
+    await act(async()=>show())
+    assert.equal(get('filter-place')?.placeholder,'Mesto')
+    assert.equal(get('filter-place')?.label,'Grad ili opština')
     await type('filter-place','Kragujevac')
     const city=places.searchPlaces('Kragujevac')[0]
     assert.ok(typing && !get('filter-near'))

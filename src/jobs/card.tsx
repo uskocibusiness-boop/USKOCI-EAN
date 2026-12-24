@@ -58,6 +58,7 @@ export function PersonName({ person, detail, small, more, link, prominent }: {
   const name = person.name || t('Bivši korisnik')
   const size = prominent ? (width / fontScale < 280 ? 48 : 60) : small ? 38 : 44
   const detailTone = prominent ? 'detail' : 'small'
+  const stackTime = person.rating == null || width / Math.max(1,fontScale) < 315
   const content = <>
     <Portrait name={name} avatarId={person.avatarId} flat size={size} />
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
@@ -68,8 +69,9 @@ export function PersonName({ person, detail, small, more, link, prominent }: {
           <StarIcon weight="fill" size={prominent ? 16 : 14} color={color.amber} />
           <T tone={detailTone} style={s.personDetail}>{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
         </> : <T tone={detailTone} muted style={s.personDetail}>{t('Još nema ocena')}</T>}
-        {detail && <T tone="small" muted style={s.personDetail}>· {detail}</T>}
+        {detail && !stackTime && <T tone="small" muted style={s.personDetail}>· {detail}</T>}
       </View>
+      {detail && stackTime && <T tone="small" muted style={s.personDetail}>{detail}</T>}
     </View>
     {more}
   </>

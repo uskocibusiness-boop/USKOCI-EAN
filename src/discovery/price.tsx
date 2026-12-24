@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { Basis } from '@/jobs/models'
@@ -29,6 +29,8 @@ export function priceLabel(f: Filters, language: Language, t: Translator) {
 export function PriceEditor({ filters, update }: { filters: Filters; update: (next: Filters) => void }) {
   const { account } = useAccount()
   const { t, language } = useLocale()
+  const { width, fontScale } = useWindowDimensions()
+  const compact = width / Math.max(1,fontScale) < 285
   const currencies = [...new Set(account.markets.map(item => item.currency))]
   const [currency, setCurrency] = useState<CurrencyCode>(
     filters.minimum?.currency ?? markets[filters.market ?? account.profile.market].currency)
@@ -68,7 +70,7 @@ export function PriceEditor({ filters, update }: { filters: Filters; update: (ne
       <Field label={t('Najmanji iznos')} value={amount} keyboardType="decimal-pad" maxLength={24}
         accessibilityLabel={t('Najmanji iznos') + ', ' + currency} returnKeyType="done"
         testID="filter-min-amount" suffix={<T style={{ marginRight: 14 }}>{currency}</T>}
-        placeholder={t('Bez ograničenja')} error={validMinimum(filters) ? undefined : t('Proverite iznos.')}
+        placeholder={compact ? undefined : t('Bez ograničenja')} error={validMinimum(filters) ? undefined : t('Proverite iznos.')}
         onChangeText={text => {
           setAmount(text)
           const money = parseMoney(text, currency, language)

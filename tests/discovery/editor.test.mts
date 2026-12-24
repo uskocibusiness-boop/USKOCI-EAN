@@ -13,7 +13,7 @@ import * as theme from '../../src/ui/theme.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={testID?:string;style?:unknown; children?:React.ReactNode; footer?:React.ReactNode; label?:string; selected?:boolean
+type Control={testID?:string;placeholder?:string;style?:unknown; children?:React.ReactNode; footer?:React.ReactNode; label?:string; selected?:boolean
   accessibilityLabel?:string; accessibilityState?:{expanded?:boolean;selected?:boolean}; accessibilityRole?:string
   keyboard?:boolean; returnKeyType?:string; keyboardType?:string; disabled?:boolean
   onPress?():void; onChangeText?(text:string):void}
@@ -91,6 +91,7 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
     await press('Po osobi')
     assert.ok(get('Po osobi')?.selected)
     const amount=get('filter-min-amount')!
+    assert.equal(amount.placeholder,undefined)
     assert.equal(amount.accessibilityLabel,'Najmanji iznos, RSD')
     assert.deepEqual([amount.keyboardType,amount.returnKeyType],['decimal-pad','done'])
     await act(async()=>amount.onChangeText!('0'))
@@ -106,6 +107,7 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
     await render({...filters.defaults,withPrice:true},'currencies')
     await press('filter-price')
     assert.equal(visible('Valuta'),1)
+    assert.equal(get('filter-min-amount')?.placeholder,'Bez ograničenja')
     await press('EUR')
     assert.equal(get('filter-min-amount')?.accessibilityLabel,'Najmanji iznos, EUR')
     await press('Samo ponude')

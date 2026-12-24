@@ -7,7 +7,7 @@ import { localDateTime, markets, type Language } from '@/region'
 import { Chip, IconButton, LinkButton, T, Touch } from '@/ui/controls'
 import { Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
-import { DayNumber, monthLayout } from '@/ui/day-number'
+import { CalendarHeading, DayNumber, monthLayout } from '@/ui/day-number'
 import { dateLabel, firstDay, monthGrid, span } from './dates.ts'
 import type { Filters } from './filters.ts'
 
@@ -48,7 +48,7 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
       <View style={s.title}>
         <IconButton label={t('Prethodni mesec')} icon={CaretLeftIcon} plain
           disabled={!grid.previous || grid.previous < firstDay(today)} onPress={() => { if (grid.previous) setMonth(grid.previous) }} />
-        <T tone="card" accessibilityLiveRegion="polite" style={s.heading}>{grid.title}</T>
+        <CalendarHeading title={grid.title} style={s.heading} />
         <IconButton label={t('Sledeći mesec')} icon={CaretRightIcon} plain disabled={!grid.next}
           onPress={() => { if (grid.next) setMonth(grid.next) }} />
       </View>

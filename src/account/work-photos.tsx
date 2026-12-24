@@ -159,7 +159,7 @@ export function WorkPhotoEditor({initial,current,refreshing,refresh,onClose}:Edi
       <View style={s.caption}>
         <T muted tone="detail">{t('Fotografija {n}',{n:index+1})} / {ids.length}</T>
         <LinkButton danger disabled={busy || uncertain} label={t('Uklonite fotografiju')}
-          testID="work-photo-remove" onPress={()=>remove(id,index)}/>
+          testID="work-photo-remove" style={s.remove} onPress={()=>remove(id,index)}/>
       </View>}/>}
     {!ids.length && <T>{changed?t('Sačuvaćete profil bez fotografija radova.'):
       t('Pokažite svoj rad na najviše šest fotografija.')}</T>}
@@ -191,5 +191,6 @@ export function WorkPhotoEditor({initial,current,refreshing,refresh,onClose}:Edi
 const s=StyleSheet.create({
   gallery:{gap:12,paddingVertical:12},
   caption:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'},
+  remove:{maxWidth:'100%'},
   reason:{gap:4},
 })

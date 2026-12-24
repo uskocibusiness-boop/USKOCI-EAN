@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
-import { Keyboard, StyleSheet, View } from 'react-native'
+import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { CheckCircleIcon, CrosshairIcon, MagnifyingGlassIcon, XIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
@@ -53,6 +53,7 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
 }) {
   const { account } = useAccount()
   const { language, t } = useLocale()
+  const { width, fontScale } = useWindowDimensions()
   const [text, setText] = useState('')
   const [changing,changePlace] = useState(false)
   const request = useLocationRequest()
@@ -120,7 +121,7 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
           selected={market === item.id} onPress={() => pick(chooseMarket(filters, item.id))} />)}
       </View>}
       <Field label={t('Grad ili opština')} hideLabel value={text} onChangeText={edit}
-        placeholder={t('Grad ili opština')} autoCapitalize="words" submitBehavior="submit"
+        placeholder={width / Math.max(1,fontScale) < 200 ? t('Mesto') : t('Grad ili opština')} autoCapitalize="words" submitBehavior="submit"
         autoCorrect={false} autoComplete="off" returnKeyType="search" maxLength={80} testID="filter-place"
         onSubmitEditing={event=>{
           const value = event.nativeEvent.text

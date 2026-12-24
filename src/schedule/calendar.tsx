@@ -9,7 +9,7 @@ import { IconButton, LinkButton, T, Touch } from '@/ui/controls'
 import { Reveal } from '@/ui/loading'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
-import { DayNumber, monthLayout } from '@/ui/day-number'
+import { CalendarHeading, DayNumber, monthLayout } from '@/ui/day-number'
 import { dayText, movePeriod, periodGrid, stepBySwipe, type Period } from './dates.ts'
 import type { ScheduleDays } from './models.ts'
 
@@ -67,9 +67,9 @@ export function Calendar({ day, mode, grid, marks, today, onSelect, onStep, onPi
           onPress={() => move(-1)} />
         {onPickDate ? <Touch quiet style={[s.stretch,s.pickDate]} onPress={onPickDate} testID="schedule-pick-date"
           accessibilityLabel={grid.title + ', ' + t('Izaberite datum')}>
-          <T tone="card" style={[s.center,s.shrink]} accessibilityLiveRegion="polite">{grid.title}</T>
+          <CalendarHeading title={grid.title} style={[s.center,s.shrink]} />
           <CaretDownIcon color={color.green} size={15} />
-        </Touch> : <T style={[s.stretch, s.center]} tone="card" accessibilityLiveRegion="polite">{grid.title}</T>}
+        </Touch> : <CalendarHeading title={grid.title} style={[s.stretch, s.center]} />}
         <IconButton label={t('Sledeći period')} icon={CaretRightIcon} plain testID="schedule-next"
           onPress={() => move(1)} />
       </View>

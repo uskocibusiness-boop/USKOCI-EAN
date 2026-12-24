@@ -32,7 +32,7 @@ function header(width:number,fontScale:number,locale:Locale,badge:number,owner=t
   new Function('exports','require',code)(api,(id:string)=>mocks[id])
   const selected:string[]=[]
   const tree=api.Sections({current:owner?'agreements':'overview',sections:owner?api.ownerTabs:api.workerTabs,
-    select:key=>selected.push(key),counts:{agreements:badge},options:()=>{}})
+    select:key=>selected.push(key),counts:owner?{agreements:badge,applications:badge,messages:badge}:{},options:()=>{}})
   const rows=children(tree)
   const list=children(rows.at(-1)!).find(n=>n.props.accessibilityRole==='tablist')!
   return {tabs:children(list),wide:rows.length>1,selected,t}
@@ -44,9 +44,9 @@ test('task handshake is taller without moving the neighboring labels or hiding a
     const frames=tabs.map(tab=>children(tab)[0]!)
     const art=frames.map(frame=>children(frame)[0]!)
     assert.deepEqual(art.map(n=>n.props.name),['overview','agreements','applications','chat'])
-    assert.deepEqual(art.map(n=>n.props.size),[25,31,25,25])
+    assert.deepEqual(art.map(n=>n.props.size),[27,38,33,28])
     const frame=frames[1]!,tab=tabs[1]!
-    assert.equal(art[1]!.props.size!+2*style(frame).marginVertical,25)
+    for (const item of frames) assert.equal(style(item).height,28)
     assert.equal(style(frame).flexDirection,'row')
     assert.equal(style(frame).alignItems,'center')
     assert.equal(tab.props.accessibilityRole,'tab')
@@ -72,12 +72,15 @@ test('localized owner tabs leave room for the full name, touch target, handshake
     for(const fontScale of [.85,1,1.15,1.6,2]) {
       const {tabs,wide,t}=header(width,fontScale,locale,121)
       const room=(width-8-(wide?0:2*46))/4
-      const frame=children(tabs[1]!)[0]!
-      const [icon,count]=children(frame)
-      const badge=children(count!)[0]!
-      const countWidth=Math.ceil(1.72*style(badge).fontSize*badge.props.maxFontSizeMultiplier!)+2*style(count!).paddingHorizontal
-      assert.ok(room>=48 && style(tabs[1]!).minHeight>=48)
-      assert.ok(icon!.props.size!+style(frame).gap+countWidth<=room)
+      for(const tab of tabs.slice(1)){
+        const frame=children(tab)[0]!
+        const [icon,count]=children(frame)
+        const badge=children(count!)[0]!
+        const countWidth=Math.ceil(1.72*style(badge).fontSize*badge.props.maxFontSizeMultiplier!)+2*style(count!).paddingHorizontal
+        assert.ok(room>=48 && style(tab).minHeight>=48)
+        assert.notEqual(style(count!).position,'absolute')
+        assert.ok(icon!.props.size!+style(frame).gap+countWidth<=room)
+      }
       const label=children(tabs[1]!)[1]!
       assert.equal(label.props.children,t('Dogovori'))
       const smallest=style(label).fontSize*Math.min(fontScale,label.props.maxFontSizeMultiplier!)*label.props.minimumFontScale!

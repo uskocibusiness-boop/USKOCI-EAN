@@ -124,7 +124,8 @@ test('a capacity suggestion stays visible and editable, while only sending decla
       let current:Job={...job,people:3,free:3,priceMode:'OFFERS'}
       let actor='first',focused=true
       Object.assign(mocks,{
-        './apply':{Apply},'./sections':{ownerTabs:['overview']},'./use-deadline':{useDeadline:()=>false},
+        './apply':{Apply},'./sections':{ownerTabs:['overview'],Sections:noop},
+        './photos':{JobPhotos:({ids}:{ids:string[]})=>h(widget,{children:ids.join(',')})},'./use-deadline':{useDeadline:()=>false},
         './description':{Description:noop},'./stops':{ownerStops:noop},'@/questions':{PublicQuestions:noop},
         '@/ui/loading':{Reveal:widget},'@/auth/account':{useAccount:()=>({account:{userId:actor}})},
       })
@@ -142,7 +143,15 @@ test('a capacity suggestion stays visible and editable, while only sending decla
         control('apply-note')!.onChangeText!('Sintetička poruka')
         control('apply-offer')!.onChangeText!('1200')
       })
-      await refresh()
+      for(const mine of [true,false]){
+        await refresh({mine,mediaIds:['first','second']})
+        const visible=texts().split('\n')
+        assert.ok(visible.includes(current.title))
+        assert.equal(visible.filter(item=>item==='first,second').length,1)
+        assert.ok(visible.indexOf('first,second') < visible.indexOf(current.title))
+        await refresh({mediaIds:[]})
+        assert.ok(!texts().includes('first,second') && texts().includes(current.title))
+      }
       await press('apply')
       await type()
       await press('apply-change-capacity')

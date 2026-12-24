@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native'
+import { StyleSheet, View, useWindowDimensions, type StyleProp, type TextStyle } from 'react-native'
 import { T } from './controls'
 import { color } from './theme'
 
@@ -19,6 +19,13 @@ export function DayNumber({ date, today, selected, muted, inRange }: DayProps) {
       {Number(date.slice(-2))}
     </T>
   </View>
+}
+
+// Leave room for both navigation targets and a whole month name on narrow screens.
+export function CalendarHeading({ title, style }: { title: string; style: StyleProp<TextStyle> }) {
+  const { width } = useWindowDimensions()
+  return <T tone="card" accessibilityLiveRegion="polite" style={style}
+    maxFontSizeMultiplier={Math.max(1.35,width/205)}>{title}</T>
 }
 
 export const monthLayout = StyleSheet.create({

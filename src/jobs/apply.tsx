@@ -59,7 +59,7 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
     <Button testID="apply-send" label={open?t('Pošaljite ponudu'):t('Pošaljite prijavu')}
       disabled={!body} loading={pending} onPress={submit}/>
   </View>
-  return <Sheet keyboard testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
+  return <Sheet keyboard scrollFooterOnShortScreen testID="apply-form" title={open?t('Vaša ponuda'):t('Prijava za zadatak')} visible={visible} onClose={()=>{if (!pending) close()}}
     footer={action}>
     <View style={s.task}>
       <T tone="card" accessibilityRole="header">{job.title}</T>
@@ -82,7 +82,7 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
       onChangeText={value=>{amount(value);clear()}} onBlur={()=>check(true)}
       error={checked && offer.trim() && !price ? t('Proverite iznos i valutu.') : undefined}/>}
     {price && <View style={[s.quotation,narrow && s.tightQuote]} accessibilityLiveRegion="polite">
-      <PriceLine price={price} minimum={price.minimum} suffix={job.people>1?
+      <PriceLine price={price} showIcon={!narrow || fontScale < 1.5} minimum={price.minimum} suffix={job.people>1?
         <T tone="detail" muted>· {countText('person',covers,language)}</T>:undefined}/>
       <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
     </View>}

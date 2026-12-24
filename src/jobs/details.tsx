@@ -76,8 +76,8 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
   return <Reveal style={s.overview}>
     {job.state!=='OPEN' && <Tag tone="gray" label={jobState(job.state,t)}/>}
     {job.state==='OPEN' && expired && <Tag tone="gray" label={t('Istekao rok')}/>}
-    <T tone="title" accessibilityRole="header">{job.title}</T>
     {!!job.mediaIds?.length && <JobPhotos ids={job.mediaIds}/>}
+    <T tone="title" accessibilityRole="header">{job.title}</T>
     <JobFacts job={job}/>
     {!job.mine ? <PersonName person={job.owner} detail={timeAgo(job.publishedAt,language,job.zone)}
       more={<Slots job={job}/>} link/>:
