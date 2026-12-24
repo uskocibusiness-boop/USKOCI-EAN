@@ -64,3 +64,36 @@ test('an undecided mode does not offer a manual pin on an invisible map',async()
     return 'Da li je potreban dolazak?'
   })
 })
+
+test('a vague job and a named place use one Gemini question and one search, including a missed lookup',async()=>{
+  const askWork='Šta bi trebalo uraditi u stanu?'
+  for (const point of [hit,'missing'] as const) {
+    let searches=0, calls=0
+    const first=await runInterview(input,async req=>{
+      calls++
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+        status:'ASK',intent:'REQUEST',reply:{...reply,askWork},payment:{mode:'MY_PRICE',minor:300000,basis:'TOTAL',currency:'RSD'},
+      }))
+    },undefined,async()=>{searches++;return point},undefined,undefined,()=>assert.fail('no second answer'))
+    assert.equal(first.reply,askWork)
+    assert.equal(first.mapAck,undefined)
+    assert.equal(first.status,'ASK')
+    assert.deepEqual(first.facts.services,[])
+    assert.equal(first.facts.price?.minor,300000)
+    assert.equal(calls,1)
+    assert.equal(searches,1)
+    if (point==='missing') continue
+    assert.deepEqual(first.facts.mapRequest?.suggestions?.[0],hit)
+    const question='Odgovara li Vam označeno mesto?'
+    const next=await runInterview({...input,requestId:'b',facts:first.facts,text:'Krečenje spavaće sobe.'},async req=>{
+      assert.equal(contextOf(req).mapState,'PROPOSED')
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+        intent:'REQUEST',status:'ASK',services:[onSite],reply:{action:'PICK',stops:[],question,next:'time'},
+      }))
+    },undefined,()=>assert.fail('do not search for an unchanged point twice'))
+    assert.equal(next.reply,question)
+    assert.equal(next.facts.price?.minor,300000)
+    assert.deepEqual(next.facts.mapRequest?.suggestions?.[0],hit)
+    assert.equal(next.facts.services.length,1)
+  }
+})

@@ -55,8 +55,8 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   const resume=action.action==='RESUME'
   check(input.role==='NEED' && decision.intent==='REQUEST' && (decision.status==='ASK'||decision.status==='READY') &&
     (manual || ((resume || action.action==='SEARCH') && input.locationAllowed && !!input.requestId)),'mapAction')
-  fields(action,['action','next',...(resume?['city']:['stops','changedStops','mode']),...(manual?['question']:[])])
-  const {next,question,changedStops,...map}=action
+  fields(action,['action','next',...(resume?['city']:['stops','changedStops','mode']),...(manual?['question']:action.action==='SEARCH'?['askWork']:[])])
+  const {next,question,askWork,changedStops,...map}=action
   if (changedStops!==undefined) {
     const stops=action.stops
     if ('changedStops' in decision || !Array.isArray(changedStops) || !Array.isArray(stops) ||
@@ -68,7 +68,7 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   if(manual) check(clean(question,600),'mapAction')
   else if(!resume) check(Array.isArray(action.stops) && action.stops.length>0,'mapStops')
   const afterMap=next==='READY'?{step:'READY'}:{step:'ASK',topic:next}
-  return {...decision,reply:manual?question:'',map:{...map,afterMap}}
+  return {...decision,reply:manual?question:askWork??'',map:{...map,afterMap}}
 }
 
 // Translate the model's missing names to the durable draft format exactly
@@ -364,7 +364,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
           proposals.queries.every(q=>q?.trim()) && proposals.suggestions?.length===count &&
           proposals.suggestions.every(hit=>isPlain(hit) && !!hit.resolutionId)) {
         result.mapAck=true
-      } else {
+      } else if (onSite || !result.reply) {
+        // With no clear job, keep the main model's question about the
+        // work. The search is private until an on-site service is known.
         if (!answerMap) throw Error('MODEL_UNAVAILABLE')
         // Search permission can precede a clear job. The phone cannot
         // show or confirm the stored proposal until it has an on-site row.

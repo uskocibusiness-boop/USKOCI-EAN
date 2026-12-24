@@ -10,9 +10,9 @@ import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog
 // merge. They cannot establish which mode the live model will choose.
 const city='Novi Sad'
 const landmark='Futoška pijaca'
-const remote={modes:['REMOTE'],newLevels:[]}
-const visit={modes:['ON_SITE'],newLevels:[]}
-const item={ref:ref('Pranje tepiha'),...remote}
+const remote={modes:['REMOTE']}
+const visit={modes:['ON_SITE']}
+const item={ref:ref('Pranje tepiha'),newLevels:[],...remote}
 const request={...base,requestId:'wash',locationAllowed:true,
   text:'Sam ostavljam jedan tepih dva puta tri u radionici u Novom Sadu. Očekujem ponude i fleksibilan sam.'}
 const ready={intent:'REQUEST',status:'READY',reply:'Možete pregledati detalje.'}
@@ -144,7 +144,7 @@ test('a pickup or return can ask for the visit address. Ambiguous work waits wit
   const need={...request,text:'Neka dođu po tepih i vrate ga, u Novom Sadu.'}
   const question='Gde treba preuzeti tepih?'
   const detail=await runInterview(need,provider({...details,intent:'REQUEST',status:'ASK',
-    services:[{ref:item.ref,...visit}],reply:{action:'DETAIL',stops:[{city}],question,next:'READY'}}),undefined,noSearch)
+    services:[{ref:item.ref,newLevels:[],...visit}],reply:{action:'DETAIL',stops:[{city}],question,next:'READY'}}),undefined,noSearch)
   assert.equal(detail.reply,question)
   assert.deepEqual(detail.facts.locations,[city])
   assert.equal(detail.facts.awaitingAddress,true)

@@ -232,7 +232,7 @@ test('changing an amount while discussing another mode keeps the selected lesson
   const input={...base,text:'Sad mogu 7500 ukupno. Možda bih i uživo, još razmišljam.',facts}
   const out={...edit,missing:['modes'],reply:'Da ostavimo na daljinu ili biste ipak uživo?',
     payment:{mode:'MY_PRICE',currency:'RSD',minor:750000}}
-  for(const row of [{newLevels:[],modes:[]},{ref:lesson,newLevels:[],modes:[]}]) {
+  for(const row of [{modes:[]},{ref:lesson,newLevels:[],modes:[]}]) {
     const changed=await send(input,{...out,services:[row]})
     assert.deepEqual(changed.facts.services,facts.services)
     assert.equal(changed.facts.price?.minor,750000)
@@ -323,7 +323,7 @@ test('editing a workshop handoff does not drop the other delivery option for eit
       ref:ref('Popravka odeće'),modes:['REMOTE'],newLevels:[],ship:true,exchangeCity:'Niš',...(worker && {capacity:'BUSINESS'}),
     }]})
     const revise=async(text:string,patch:Record<string,unknown>)=>{
-      const target=worker?{replaceIndex:0}:{newLevels:[],modes:['REMOTE']}
+      const target=worker?{replaceIndex:0}:{modes:['REMOTE']}
       const next=await send({...input,text,facts:saved.facts},{...step,services:[{...target,...patch}]})
       return next.facts.services[0]?.handoff
     }

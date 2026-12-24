@@ -94,16 +94,20 @@ test('an explicit revision, malformed field or preview cannot silently discard a
 
 test('only a saved service can take a mode-only patch, and uncertainty can omit the service',async()=>{
   const question={intent:'REQUEST',status:'ASK',reply:'Koju vrstu časa tražite?'}
-  const modeOnly={...question,services:[{modes:['REMOTE'],newLevels:[]}]}
+  const modeOnly={...question,services:[{modes:['REMOTE']}]}
   const initial=modelRequest(base).request.generationConfig.responseJsonSchema
   checkedDecision(initial,question)
   checkedDecision(initial,{...question,services:[]})
-  assert.throws(()=>checkedDecision(initial,modeOnly),/missing ref/)
+  assert.throws(()=>checkedDecision(initial,modeOnly),/missing newLevels|missing ref/)
   const before=await runInterview({...base,text},async req=>{
     const unknownMode={...question,services:[{ref:ref('Časovi plesa'),modes:[],newLevels:[]}],missing:['modes']}
     return envelope(checkedDecision(req.generationConfig.responseJsonSchema,unknownMode))
   })
   const after=await runInterview({...base,text:'Na daljinu',facts:before.facts},async req=>{
+    const schema=req.generationConfig.responseJsonSchema
+    const subservice={modes:['REMOTE'],newLevels:['Časovi salse']}
+    assert.throws(()=>checkedDecision(schema,{...question,services:[subservice]}),/missing ref/)
+    checkedDecision(schema,{...question,services:[{...subservice,ref:ref('Časovi plesa')}]})
     const next={...modeOnly,reply:'Koliko časova želite?'}
     return envelope(checkedDecision(req.generationConfig.responseJsonSchema,next))
   })
