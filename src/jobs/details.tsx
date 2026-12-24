@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
+import { ThreadCounts, useActivity } from '@/alerts/use-activity'
 import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, XCircleIcon } from '@/ui/icons'
 import { back, Retry, useVisit } from '@/account/shared'
 import { AgreementList } from '@/agreements/list'
@@ -89,6 +90,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   const initial=ownerTabs.find(key=>key===tab)??'overview'
   const [section,view]=useState<SectionName>(initial)
   const focused=useIsFocused()
+  const activity=useActivity(focused && job.mine)
   const expired=useDeadline(job.state==='OPEN'||job.state==='CLOSED'?job.closesAt:null,focused)
   const [panel,setPanel]=useState<{kind:'menu'|'apply';key:number;state:'open'|'closed'|'paused';version:number}>()
   function open(kind:'menu'|'apply') {
@@ -123,10 +125,12 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
       onPress={()=>open('apply')}/>; break
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
-    counts={{applications:job.pending,agreements:job.agreementCount}}/>:undefined
+    counts={{applications:job.pending,agreements:job.agreementCount,messages:activity.byTask.get(job.id)}}/>:undefined
   return <Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
-    {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <AgreementList taskId={job.id}/> :
+    {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
+        <AgreementList taskId={job.id}/>
+      </ThreadCounts.Provider> :
       current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired}/> :
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
     {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={visible}

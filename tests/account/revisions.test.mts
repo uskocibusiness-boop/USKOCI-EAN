@@ -27,6 +27,7 @@ test('a receipt or message in one conversation only refreshes that room, the inb
   assert.equal(queue.accept(row(15, 'messages', 'b')), true)
   assert.equal(queue.accept(row(14, 'alerts')), false)
   const match = queue.drain()!
+  assert.ok(match(['alerts.unread',{navigation:true}]))
   assert.ok(match(['messages.thread', { id: 'a' }]))
   assert.ok(match(['messages.thread', { id: 'b' }]))
   assert.equal(match(['messages.thread', { id: 'unrelated' }]), false)

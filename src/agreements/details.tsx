@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ProviderDisclosure } from '@/account/service-capacity'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
+import { useActivity } from '@/alerts/use-activity'
+import { countMark } from '@/alerts/activity'
 import {
   ArrowBendUpLeftIcon, CalendarBlankIcon, ChatCircleIcon, ClockCounterClockwiseIcon,
   FlagIcon, HandshakeIcon, InfoIcon, StarIcon, XCircleIcon,
@@ -125,13 +127,17 @@ function Detail({g,section,choose,reload,access}:{
   const job=g.task
   const dateActive=g.state!=='CANCELLED'&&g.state!=='DONE'
   const owner=g.owner
+  const activity=useActivity(access==='active' && !g.restricted)
+  const unreadDirect=g.restricted ? undefined : activity.byThread.get(g.applicationId)
+  const groupCount=g.hasGroup ? activity.byThread.get(g.taskId) : undefined
+  const messages=owner ? activity.byTask.get(g.taskId) : unreadDirect
   function go(path:string){close();router.push(path)}
   function select(key:SectionName) {
     if (!owner) {choose(key);return}
     router.navigate('/zadatak/'+g.taskId+'?tab='+key)
   }
   const heading=(menu?:()=>void)=><Sections current={owner?'agreements':g.restricted?'overview':section} select={select}
-    sections={owner?ownerTabs:g.restricted?['overview']:workerTabs} options={menu}/>
+    sections={owner?ownerTabs:g.restricted?['overview']:workerTabs} options={menu} counts={{messages}}/>
   const expired=useDeadline(decisionDeadline(g),access!=='hidden')
   const steps=actions(g)
   const direct=steps.filter(a=>['submit','review','confirm','accept','decline','object'].includes(a) &&
@@ -141,6 +147,7 @@ function Detail({g,section,choose,reload,access}:{
   const reviewExpired=expired && panel==='review' && g.state==='DONE' && g.mayReview
   const action=panel && panel!=='menu' && panel!=='history' && (steps.includes(panel)||reviewExpired)?panel:undefined
   const group=g.hasGroup?<Row art="people" testID="agreement-group" label={t('Zajednički razgovor')}
+    detail={groupCount?t('Nepročitane poruke')+' · '+countMark(groupCount):undefined}
     onPress={()=>go('/razgovor/'+g.taskId)}/>:undefined
   if (!owner && section==='messages' && !g.restricted) {
     return <Room id={g.applicationId} navigation={heading} groupId={g.hasGroup?g.taskId:undefined}/>
@@ -164,7 +171,7 @@ function Detail({g,section,choose,reload,access}:{
       <JobFacts job={job} agreed={g} extra={dateActive ?
         <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Moj raspored')}
           onPress={()=>go('/raspored?agreementId='+g.id)}/>:undefined}/>
-      {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')}
+      {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')+(unreadDirect?' · '+countMark(unreadDirect):'')}
         testID="agreement-private" onPress={()=>go('/razgovor/'+g.applicationId)}/>}
       {group}
       {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}

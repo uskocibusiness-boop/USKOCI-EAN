@@ -1,6 +1,8 @@
 import { useState, type ComponentProps } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
-import { Tabs } from 'expo-router'
+import { Tabs, useIsFocused } from 'expo-router'
+import { ThreadCounts, useActivity } from '@/alerts/use-activity'
+import { countMark } from '@/alerts/activity'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { NavIcon } from '@/ui/nav-icon'
 import { navLayout, tabLabelSize } from '@/ui/nav-layout'
@@ -15,7 +17,7 @@ type BarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0
 
 const mark = FadeIn.duration(142).easing(Easing.out(Easing.cubic))
 
-function TabBar({ state, emitter, navigateToTab }: BarProps) {
+function TabBar({ state, emitter, navigateToTab, messages, decisions }: BarProps & {messages:number;decisions:number}) {
   const { bottom, left, right } = useSafeAreaInsets()
   const { width,fontScale } = useWindowDimensions()
   const {t,language} = useLocale()
@@ -45,16 +47,25 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
       {state.routes.map(route => {
         const selected = focused?.key === route.key
         const label = labels[route.name]
+        const messageTab=route.name==='poruke'
+        const badge=countMark(messageTab?messages:route.name==='dogovori'?decisions:0)
+        const spoken=badge ? label+', '+(messageTab?t('Nepročitane poruke'):t('Vaš odgovor'))+' '+badge : label
         const ink = selected ? color.green : color.secondary
         const weight = measured ? sizing.cells[route.name] : 0
         return <Touch key={route.key} quiet style={[s.tab,weight?{flexGrow:weight,flexBasis:0}:s.fit]}
-          testID={'tab-' + route.name} accessibilityLabel={label}
+          testID={'tab-' + route.name} accessibilityLabel={spoken}
           accessibilityRole="tab" accessibilityState={{ selected }}
           onPress={() => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
             if (!selected && !event.defaultPrevented) navigateToTab(route.key)
           }}>
-          <NavIcon name={route.name} selected={selected}/>
+          <View>
+            <NavIcon name={route.name} selected={selected}/>
+            {!!badge && <Animated.View entering={reduce?undefined:mark} pointerEvents="none"
+              style={s.badge} testID={'activity-'+route.name}>
+              <T tone="label" ink={color.paper} maxFontSizeMultiplier={1.1} numberOfLines={1} style={s.number}>{badge}</T>
+            </Animated.View>}
+          </View>
           <T tone={selected ? 'label' : 'small'} ink={ink} numberOfLines={1} adjustsFontSizeToFit
             minimumFontScale={measured ? .94 : .82} maxFontSizeMultiplier={sizing.maxScale} style={s.label}>{label}</T>
           <View style={s.indicator}>
@@ -67,19 +78,26 @@ function TabBar({ state, emitter, navigateToTab }: BarProps) {
 }
 
 export default function MainTabs() {
-  return <MapTabsProvider><Tabs tabBar={props => <TabBar {...props} />} backBehavior="history"
+  const active=useIsFocused()
+  const {byThread,messages,decisions}=useActivity(active)
+  return <ThreadCounts.Provider value={byThread}>
+    <MapTabsProvider><Tabs tabBar={props => <TabBar {...props} messages={messages} decisions={decisions}/>} backBehavior="history"
     screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.paper } }}>
     <Tabs.Screen name="index" />
     <Tabs.Screen name="zadaci" />
     <Tabs.Screen name="dogovori" />
     <Tabs.Screen name="poruke" />
-  </Tabs></MapTabsProvider>
+    </Tabs></MapTabsProvider>
+  </ThreadCounts.Provider>
 }
 const s = StyleSheet.create({
   overlay:{position:'absolute',bottom:0,left:0,right:0,zIndex:50},
   tabs: { borderWidth: 1, borderColor: color.line, borderRadius: 21, backgroundColor: color.paper,
     flexDirection: 'row', paddingHorizontal: 1 },
   tab: { alignItems: 'center', minHeight: 69, paddingTop: 8, paddingBottom: 5, gap: 4 },
+  badge:{position:'absolute',left:15,top:-6,minWidth:19,paddingHorizontal:4,
+    backgroundColor:color.green,borderColor:color.paper,borderWidth:1.5,borderRadius:13,alignItems:'center'},
+  number:{fontSize:10,lineHeight:15,fontVariant:['tabular-nums']},
   fit:{flexGrow:1,flexShrink:1,flexBasis:'auto'},
   label:{fontSize:tabLabelSize,textAlign:'center',maxWidth:'100%'},
   indicator:{width:20,height:3,marginTop:'auto',borderRadius:3},

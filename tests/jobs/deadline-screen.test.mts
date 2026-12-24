@@ -43,6 +43,8 @@ test('istek dok je prozor otvoren ili telefon u pozadini ne šalje zakašnjelu p
   let data:object
   const card={Fact:box,JobFacts:noop,PersonName:noop,PriceLine:noop,Slots:noop,Tag:Button}
   const mocks:Record<string,unknown>={
+    '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map()),useActivity:()=>({byTask:new Map(),byThread:new Map()})},
+    '@/alerts/activity':{countMark:String},
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:box,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},
       useWindowDimensions:()=>({width:360,height:720,fontScale:1}),AppState:{

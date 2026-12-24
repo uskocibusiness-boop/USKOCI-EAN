@@ -1,4 +1,7 @@
-import { memo } from 'react'
+import { memo, useContext } from 'react'
+import { ThreadCounts } from '@/alerts/use-activity'
+import { countMark } from '@/alerts/activity'
+import { ChatCircleIcon } from '@/ui/icons'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale } from '@/i18n'
@@ -6,7 +9,7 @@ import { CapacityBadge } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
-import { card } from '@/ui/theme'
+import { card, color } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
 import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
@@ -48,6 +51,8 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const role = item.owner ? t('Vi ste objavili') : t('Vi uskačete')
   const seats = item.task.people>1 ? countText('person',item.covers,language) : undefined
   const status = item.state!=='ACTIVE'
+  const threads=useContext(ThreadCounts)
+  const unread=item.restricted?'':countMark(threads.get(item.applicationId)??0)
   const roleByName=!sameJob && !compact && !!item.person && width/fontScale>=360
   const participant=item.person ? <PersonName person={item.person} small={compact} detail={seats}
     more={roleByName?<T tone="small" muted style={s.role}>{role}</T>:undefined}/> :
@@ -55,10 +60,14 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   return <Touch style={[s.card,width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
     testID={'agreement-'+item.id}>
     {sameJob && participant}
-    {(sameJob || status || !roleByName || (item.owner && !item.restricted)) && <View style={s.labels}>
+    {(unread || sameJob || status || !roleByName || (item.owner && !item.restricted)) && <View style={s.labels}>
       {!sameJob && !roleByName && <T tone="small" muted>{role}</T>}
       {(sameJob||status) && <AgreementTag item={item}/>}
       {item.owner && !item.restricted && !compact && <CapacityBadge capacity={item.capacity}/>}
+      {!!unread && <View style={s.message} testID={'unread-'+item.id}>
+        <ChatCircleIcon color={color.green} size={17}/>
+        <T tone="label" ink={color.green} accessibilityLabel={t('Nepročitane poruke')+' '+unread}>{unread}</T>
+      </View>}
     </View>}
     {!sameJob && <T tone="card" {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
     {sameJob ? <PriceLine price={item} proposal/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
@@ -74,5 +83,6 @@ const s=StyleSheet.create({
   narrow:{padding:13,gap:9},
   role:{maxWidth:'38%',textAlign:'right'},
   person:{gap:10,marginTop:'auto'},
+  message:{flexDirection:'row',alignItems:'center',gap:4,backgroundColor:color.tint,borderRadius:16,paddingHorizontal:8,paddingVertical:3,marginLeft:'auto'},
   labels:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'},
 })

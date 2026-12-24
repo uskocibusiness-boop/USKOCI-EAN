@@ -26,7 +26,7 @@ export function useOpenSuggestions<T extends {closesAt:string|null}>(items:reado
   return visibleItems
 }
 
-function useWakeAt(limit:number,visible:boolean) {
+export function useWakeAt(limit:number,visible:boolean) {
   const [,redraw]=useReducer((n:number)=>n+1,0)
   useEffect(()=>{
     if (!visible || !Number.isFinite(limit)) return
