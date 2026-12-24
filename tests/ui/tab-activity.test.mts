@@ -11,6 +11,7 @@ import * as agreements from '../../src/agreements/models.ts'
 import * as deadlines from '../../src/jobs/deadline.ts'
 import * as format from '../../src/jobs/format.ts'
 import * as theme from '../../src/ui/theme.ts'
+import * as capacity from '../../src/account/capacity.ts'
 import * as layout from '../../src/ui/nav-layout.ts'
 
 const require=createRequire(import.meta.url)
@@ -74,7 +75,7 @@ test('the four tabs, bell and conversation cards share one read but count differ
     '@/i18n':{useLocale:()=>({language:cyrl?'sr-Cyrl':'sr-Latn',t}),useT:()=>t},
     '@/auth/account':{useAccount:()=>({account:{profile:{name:'Test'}}})},'@/account/shared':{Portrait:empty},
     '@/ui/icons':{ChatCircleIcon:empty},'@/ui/home-layout':{cardTitleLayout:empty},
-    '@/jobs/card':{JobFacts:empty,PriceLine:empty,Tag:empty},'@/jobs/format':format,'@/account/service-capacity':{CapacityBadge:empty},
+    '@/jobs/card':{JobFacts:empty,PriceLine:empty,Tag:empty},'@/jobs/format':format,'@/account/service-capacity':capacity,
     './models':agreements,'./deadline.ts':deadlines,'@/jobs/deadline':deadlines,
     './activity':counters,'@/alerts/activity':counters,
     './rpc':{Failure:class Failure extends Error {},read:async(op:string,body:unknown)=>{reads++;assert.deepEqual([op,body],key);return data}},

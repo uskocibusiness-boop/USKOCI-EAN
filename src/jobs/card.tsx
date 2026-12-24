@@ -50,8 +50,8 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal
   return showIcon ? <Fact art="money" small={small}>{value}</Fact> : value
 }
 
-export function PersonName({ person, detail, small, more, link, prominent }: {
-  person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean; prominent?:boolean
+export function PersonName({ person, detail, small, more, link, prominent, spokenStatus }: {
+  person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean; prominent?:boolean; spokenStatus?:string
 }) {
   const { language, t } = useLocale()
   const { fontScale, width } = useWindowDimensions()
@@ -63,6 +63,7 @@ export function PersonName({ person, detail, small, more, link, prominent }: {
     <Portrait name={name} avatarId={person.avatarId} flat size={size} />
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <T tone={prominent ? 'card' : small ? 'detail' : 'body'}
+        accessibilityLabel={spokenStatus ? name + ', ' + spokenStatus : undefined}
         numberOfLines={link || fontScale > 1.25 ? undefined : prominent ? 2 : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
@@ -149,9 +150,9 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
     } as const
   return <View style={[card, statusFrame[badge.tone], compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
     <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}]} testID={'task-' + job.id}>
-      <View style={{ gap: 7, paddingRight: onDismiss ? 38 : 0 }}>
-        <Tag {...badge}/>
-        <T tone="card" {...cardTitleLayout(fontScale, paired ? 2 : 3, paired)}>{job.title}</T>
+      <View style={onDismiss && s.dismissible}>
+        <T tone="card" accessibilityLabel={job.title + ', ' + badge.label}
+          {...(onDismiss ? {} : cardTitleLayout(fontScale, paired ? 2 : 3, paired))}>{job.title}</T>
       </View>
       <JobFacts job={job} compact={compact} />
       {!selected && <View style={{ gap: 10, marginTop: 'auto' }}>
@@ -166,6 +167,7 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
 
 const s = StyleSheet.create({
   body: { padding: 18, gap: 14, flexGrow: 1 },
+  dismissible: { paddingRight: 38 },
   selected: { borderColor: color.green, boxShadow: '0px 5px 20px rgba(18,55,36,.15)' },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },
   flex: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7 },

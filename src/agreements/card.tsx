@@ -5,7 +5,7 @@ import { ChatCircleIcon } from '@/ui/icons'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale, type Translator } from '@/i18n'
-import { CapacityBadge } from '@/account/service-capacity'
+import { capacityLabel } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
@@ -57,23 +57,26 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const badge = agreementBadge(item,t)
   const threads=useContext(ThreadCounts)
   const unread=item.restricted?'':countMark(threads.get(item.applicationId)??0)
-  const roleByName=!sameJob && !compact && !!item.person && width/fontScale>=360
-  const participant=item.person ? <PersonName person={item.person} small={compact} prominent={sameJob} detail={seats}
-    more={roleByName?<T tone="small" muted style={s.role}>{role}</T>:undefined}/> :
-    <T muted>{t('Kontakt nije dostupan')}</T>
+  const roleByName=!sameJob && !compact && !unread && !!item.person && width/fontScale>=360
+  const showRole=!sameJob && !roleByName
+  const message=!!unread && <View style={s.message} testID={'unread-'+item.id}>
+    <ChatCircleIcon color={color.green} size={17}/>
+    <T tone="label" ink={color.green} accessibilityLabel={t('Nepročitane poruke')+' '+unread}>{unread}</T>
+  </View>
+  const messageByName=sameJob && !!item.person && width/fontScale>=315
+  const capacity=item.owner && !item.restricted && !compact ? capacityLabel(item.capacity,t) : undefined
+  const unavailable=t('Kontakt nije dostupan')
+  const participant=item.person ? <PersonName person={item.person} small={compact} prominent={sameJob}
+    detail={[seats,capacity].filter(Boolean).join(' · ') || undefined} spokenStatus={sameJob ? badge.label : undefined}
+    more={roleByName ? <T tone="small" muted style={s.role}>{role}</T> : messageByName && message}/> :
+    <T muted accessibilityLabel={sameJob ? unavailable+', '+badge.label : undefined}>{unavailable}</T>
   return <Touch style={[s.card,statusFrame[badge.tone],width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
     testID={'agreement-'+item.id}>
-    {sameJob && participant}
-    <View style={s.labels}>
-      {!sameJob && !roleByName && <T tone="small" muted>{role}</T>}
-      <Tag {...badge}/>
-      {item.owner && !item.restricted && !compact && <CapacityBadge capacity={item.capacity}/>}
-      {!!unread && <View style={s.message} testID={'unread-'+item.id}>
-        <ChatCircleIcon color={color.green} size={17}/>
-        <T tone="label" ink={color.green} accessibilityLabel={t('Nepročitane poruke')+' '+unread}>{unread}</T>
-      </View>}
+    <View style={{gap:4}}>
+      {sameJob ? participant : <T tone="card" accessibilityLabel={item.task.title+', '+badge.label}
+        {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
+      {showRole ? <View style={s.labels}><T tone="small" muted>{role}</T>{message}</View> : !messageByName && message}
     </View>
-    {!sameJob && <T tone="card" {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
     {sameJob ? <PriceLine price={item} proposal/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
     {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
     {!sameJob && <View style={s.person}>

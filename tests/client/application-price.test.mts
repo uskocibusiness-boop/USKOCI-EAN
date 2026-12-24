@@ -4,6 +4,7 @@ import test from 'node:test'
 import ts from 'typescript'
 import { amountText, applicationBadge } from '../../src/jobs/format.ts'
 import * as theme from '../../src/ui/theme.ts'
+import * as capacity from '../../src/account/capacity.ts'
 import type { Price } from '../../src/jobs/models.ts'
 
 test('a hidden task keeps the selected amount, not the range offered before selection',()=>{
@@ -20,7 +21,7 @@ test('a hidden task keeps the selected amount, not the range offered before sele
     'react-native':{useWindowDimensions:()=>({fontScale:1})},
     '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(text:string)=>text})},
     '@/ui/home-layout':{cardTitleLayout:()=>({})},'./card':{PriceLine:'PriceLine'},
-    '@/ui/theme':theme,'./format':{applicationBadge,submittedLabel:()=>''},
+    '@/ui/theme':theme,'@/account/service-capacity':capacity,'./format':{applicationBadge,submittedLabel:()=>''},
   }
   const output={} as {ApplicationCard:(props:unknown)=>void}
   Function('exports','require',js)(output,(name:string)=>modules[name]??{})
