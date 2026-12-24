@@ -104,6 +104,33 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
   assert.equal(result.facts.priceMode,'OFFERS')
 })
 
+test('only the time is absent, so the earlier price and the conversation reach the same correction',async()=>{
+  const payment={mode:'MY_PRICE',currency:'RSD',minor:350000,basis:'TOTAL'}
+  const first={...edit,status:'READY',reply:'Pregledajte zadatak.',
+    services:[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE']}],
+    people:1,title:'Čas engleskog',description:'Potreban nam je jedan čas preko interneta.',payment}
+  const history:InterviewInput['history']=[
+    {role:'user',text:'U sredu od 15 do 16.'},{role:'assistant',text:'Koliki je budžet?'},
+  ]
+  const input={...base,text:'Tri i po hiljade dinara ukupno.',history}
+  const value=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,first)),
+    undefined,undefined,feedback=>{
+      assert.deepEqual(feedback,{issue:'INCOMPLETE_FIELDS',section:'details',absent:['time']})
+      return async req=>{
+        const data=contextOf(req)
+        assert.deepEqual(data.history,history)
+        assert.deepEqual(data.previousChanges.payment,payment)
+        assert.equal(data.known.payment,undefined)
+        assert.throws(()=>assertSchema(req.generationConfig.responseJsonSchema,{...edit,task:null}))
+        const time={kind:'FIXED_WINDOW',from:'2026-12-23T15:00',until:'2026-12-23T16:00'}
+        return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...first,time}))
+      }
+    })
+  assert.equal(value.status,'READY')
+  assert.equal(value.facts.schedule?.startsAt,'2026-12-23T14:00:00.000Z')
+  assert.equal(value.facts.price?.minor,350000)
+})
+
 test('a premature profile proposal is available only for reconsideration, never committed or logged',async()=>{
   const worker={...base,role:'WORKER' as const,businessEnabled:true,text:'Držim engleski preko interneta.'}
   const service={ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE'],capacity:null}

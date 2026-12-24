@@ -44,6 +44,23 @@ test('a withheld lookup never reappears through an old or planned question, but 
   }
 })
 
+test('a withheld map topic cannot replace a newer visible question',()=>{
+  const afterMap={turnId:'private',topic:'time',reply:'Secret landmark'}
+  const input={...base,confirmedPlaces:1,locationAllowed:false,canRepeatMapQuestion:false,
+    requestId:'next',facts:{services:[],locations:['City'],afterMap}}
+  const history:InterviewInput['history']=[
+    {role:'user',text:''},{role:'assistant',text:'',privateMap:true},
+    {role:'user',text:'U nedelju'},{role:'assistant',text:'Koliko nudite?'},
+  ]
+  for (const n of [2,4]) {
+    const {request}=modelRequest({...input,history:history.slice(0,n)})
+    const data=contextOf(request)
+    assert.equal(data.afterMapTopic,n===2?'time':undefined)
+    assert.equal(data.lastQuestionAfterMap,undefined)
+    assert.doesNotMatch(JSON.stringify(request.contents),/Secret landmark/)
+  }
+})
+
 test('the same map follow-up in history is not promoted over a later question',()=>{
   const reply='Kada vam odgovara?'
   const afterMap={turnId:'chosen',reply,topic:'time'}

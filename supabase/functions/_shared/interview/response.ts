@@ -341,8 +341,7 @@ function ready(index: Index, input: InterviewInput, facts: InterviewFacts, needs
   const absent=Object.entries({...(needsCopy && {title:facts.title,description:facts.scope ? undefined : facts.description}),
     people:facts.people,payment:facts.priceMode,time:facts.schedule})
     .filter(([,v])=>!v).map(([k])=>k)
-  if (absent.some(k=>k!=='time')) throw new IncompleteDraft('details',absent)
-  complete('schedule',facts.schedule)
+  if (absent.length) throw new IncompleteDraft('details',absent)
   checkTime(facts,input.now)
   if (facts.priceMode === 'MY_PRICE') {
     complete('price',facts.priceBasis && facts.price?.currency === input.currency && isPriceMinor(facts.price.minor,

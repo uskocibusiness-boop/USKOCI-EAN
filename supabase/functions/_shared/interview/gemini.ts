@@ -426,6 +426,9 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     (locationAllowed || !prior.mapRequest || prior.mapRequest.turnId!==followup?.turnId)
   // SQL already appends the post-pin question to that model turn. Do
   // not present a duplicate as the current question on every later turn.
+  const last=recent.at(-1)
+  const lastWasHidden=!recent.length || last?.privateMap || (!locationAllowed &&
+    (last?.sharedLocation || (last?.role==='assistant' && recent.at(-2)?.sharedLocation)))
   const questionInHistory=followup && canRepeat && messages.some(message=>{
     const line=message.parts[0]?.text
     return message.role==='model' && (line===followup.reply || line?.endsWith('\n'+followup.reply))
@@ -452,7 +455,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       radiusKm:prior.radiusKm,bio:prior.bio,
       ...(input.role==='WORKER' && prior.bioSuggestion && {bioSuggestion:prior.bioSuggestion}),
     },
-    ...(confirmed && followup && !canRepeat && {afterMapTopic:afterMapTopics.find(t=>t===followup.topic)}),
+    ...(confirmed && followup && !canRepeat && lastWasHidden && {afterMapTopic:afterMapTopics.find(t=>t===followup.topic)}),
     ...(confirmed ? {
       mapState:'CONFIRMED',
       ...(followup && canRepeat && !questionInHistory && {
