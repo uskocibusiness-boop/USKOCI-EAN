@@ -69,7 +69,7 @@ const instructions: Record<Role,string> = {
     'Ako već postoje ponude, za svaki poslati red navedite replaceIndex. Suženje ili zamena znači ceo red sa brojem iz known.services. Ako nije jasno da li šira ponuda ostaje, pitajte pre izmene. Zadržite važeći način, svojstvo i oblast. Samo za dodavanje uz postojeće replaceIndex=null. Za izmenu uslova dovoljni su indeks i promene. Za povlačenje removeIndices. Svaki broj koristite samo jednom.',
     'excludedRefs su izuzeci unutar posla koji nastavljaju da nude. Suženje ponude ne isključuje njenog pretka. clear exclusions za reset uz preostale izuzetke.',
     'Ista oblast svih terenskih usluga ide samo u places profila. Za različite oblasti unesite places posebno uz svaku terensku uslugu. Pri prvom razdvajanju prepišite prethodni zajednički obuhvat na postojeće redove i uključite dopune. Ne dodajte zbirnu oblast. Ako known već ima mesta uz usluge, nastavite tako. Samo kad izričito traže isto područje za sve ponude pređite na replaceAllPlaces, bez pojedinačnih mesta.',
-    'Novi posao ne preuzima način rada drugih ponuda. Proverite oznaku O, R ili OR za taj ref. Za svaki posao primenite izjavu osobe. Rad privatno je PRIVATE, kao trgovac ili u okviru delatnosti BUSINESS. Zajednička izjava važi za sve poslove i načine koje obuhvata. Zanimanje i mesto rada nisu izjava. Ako nedostaje pitajte da li rade privatno ili kao trgovac. Ne pitajte za pravnu formu.',
+    'Novi posao ne preuzima način rada drugih ponuda. Oznaka OR znači da mogu da biraju. Ako nude rad u navedenim mestima, to je ON_SITE. Ne dodajte REMOTE bez njihove ponude rada na daljinu. Za svaki posao primenite izjavu osobe. Rad privatno je PRIVATE, kao trgovac ili u okviru delatnosti BUSINESS. Zajednička izjava važi za sve poslove i načine koje obuhvata. Zanimanje i mesto rada nisu izjava. Ako nedostaje pitajte da li rade privatno ili kao trgovac. Ne pitajte za pravnu formu.',
     'Pri dodavanju načina rada zadržite raniji i dodajte novi red. Samo za način bez izjave capacity=null uz ASK i missing=["capacity"]. Pri zameni koristite replaceIndex. Ako menjate svojstvo samo jednog od dva načina, razdvojite ih u dva reda. Za još nepoznat način modes=[].',
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. ACCEPT prihvata tekst opisa u nacrt, ne aktivira profil.',
     'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Nepromenjeno područje izostavite. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Radijus 1–500 km samo ako je zajednički, inače tražite imenovana područja. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
@@ -99,11 +99,11 @@ const publicCopy={
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean
-  offerCount: number; remote: boolean; areaOptions?: string[]; separateArea?: boolean; perOffer:boolean; continuingReply: boolean
+  offerCount: number; remote: boolean; areaOptions?: string[]; offerNames?:string[]; separateArea?: boolean; perOffer:boolean; continuingReply: boolean
   incomplete: boolean; known: readonly string[]; boundedTime: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,separateArea,perOffer,continuingReply,incomplete,known,boundedTime}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,offerNames,separateArea,perOffer,continuingReply,incomplete,known,boundedTime}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -113,6 +113,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME.'
     : 'Samo za ON_SITE uz grad ili kraj pitajte adresu ili orijentir.'
   const locations=list(areaOptions?.length ? choice(...areaOptions) : text)
+  const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
     // Name the closest existing specialty before copying its catalog code.
     // Only new levels survive normalization into a stored proposal.
@@ -140,13 +141,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     ...transfer,
     capacity:{type:['string','null'],enum:[null,'BUSINESS','PRIVATE'],
       description:'Ako se izjasne da rade privatno PRIVATE, u okviru poslovanja BUSINESS. Bez izjave null.'},
-    places:{...list(text),description:'Samo posebne oblasti ove usluge uživo. Bez promene izostavite.'},
+    places:{...servicePlaces,description:'Samo posebne oblasti ove usluge uživo. Bez promene izostavite.'},
   },[...(rowIndex?['replaceIndex']:[]),'path','ref','modes','capacity'])
   // A saved position belongs to this exact version of the draft. New
   // identities still require their full catalogue selection and modes.
   const item=!need && rowIndex ? {anyOf:[service,object({
     replaceIndex:rowIndex,modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2},
-    capacity:choice('BUSINESS','PRIVATE'),places:{...list(text),description:'Ceo novi obuhvat samo ovog reda. Zadržite i dosadašnja mesta kada proširuju.'},...editTransfer,
+    capacity:choice('BUSINESS','PRIVATE'),places:{...servicePlaces,description:'Ceo novi obuhvat samo ovog reda. Zadržite i dosadašnja mesta kada proširuju.'},...editTransfer,
   },['replaceIndex'])]} : service
   // A pending search is a tool request, not a list of speculative replies.
   // Only a manual choice or a request for more detail carries text here.
@@ -347,7 +348,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='serviceLabel' ? 'Ako zahteva REVIEW poštujte to. Proverite da li već postoji ista usluga. Inače kratak naziv same delatnosti samo slovima bez interpunkcije. Kvalifikacije i uslove stavite u opis. Ako je obim nejasan, pitajte bez izbora usluge.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
   return 'Prethodni pokušaj nije sačuvan. Vratite sve izmene iz poslednje poruke, uključujući izmene poznatih podataka. Neizmenjeno izostavite. Bez priče o tehničkoj proveri. '+rule+
-    (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako sa postojećim oblastima ne možete izdvojiti mesto nove usluge, prvo ga razjasnite.' : '')
+    (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako ponuđeno mesto nove usluge tek treba razjasniti, za sada sačuvajte njene poznate podatke bez mesta ako nema zajedničkog obuhvata.' : '')
 }
 
 /** A confirmed map is an event in the original interview, never a made-up
@@ -358,7 +359,7 @@ export type InterviewEvent = {
   generation:GeminiRequest['generationConfig']
 }
 // Only sent to the model. The diagnostic record must never contain draft values.
-export type Recheck = Correction & {previousChanges?:Record<string,unknown>}
+export type Recheck = Correction & {previousChanges?:Record<string,unknown>;oneArea?:boolean}
 
 export function modelRequest(input: InterviewInput, correction?:Recheck, deliveredQuestion?:string, event?:InterviewEvent) {
   if (!input.catalog) throw Error('CATALOG_UNAVAILABLE')
@@ -405,10 +406,15 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     : undefined
   // Only public names, previously verified against the registry, may
   // restrict the retry schema. Keep them out of diagnostic feedback.
-  const {areaOptions,previousChanges,...feedback}=correction??{}
+  const {areaOptions,previousChanges,oneArea,...feedback}:Partial<Recheck>=correction??{}
+  const settlements=(feedback.areaChoices??[]).flatMap(path=>path.slice(0,1))
+  const offer=feedback.offerArea?.replaceIndex
+  const saved=offer!=null ? prior.services[offer]?.areas : undefined
+  const offerNames=oneArea && feedback.offerArea
+    ? [...new Set([...feedback.offerArea.places,...(saved??[]),...settlements])] : undefined
   const split=input.role==='WORKER' && prior.services.some(row=>row.territoryIds)
   const resolved=areaOptions && input.role==='WORKER'
-    ? [...new Set([...areaOptions,...(split ? [] : prior.areas??[]),...(correction?.areaChoices??[]).flatMap(row=>row.slice(0,1))])] : undefined
+    ? [...new Set([...areaOptions,...(split ? [] : prior.areas??[]),...settlements])] : undefined
   const followup=input.role==='NEED' && !prior.afterMap?.answered ? prior.afterMap : undefined
   const canRepeat=!withdrawn && input.canRepeatMapQuestion!==false &&
     (locationAllowed || !prior.mapRequest || prior.mapRequest.turnId!==followup?.turnId)
@@ -473,7 +479,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
         remote:prior.services.length===1 && prior.services[0]!.modes.includes('REMOTE'),
         locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
-        clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,
+        clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,offerNames,
         perOffer:split,separateArea:correction?.reason==='AREA_CONFLICT' || (!!correction?.offerArea && split),
         boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
         continuingReply:!!correction && !!deliveredQuestion,

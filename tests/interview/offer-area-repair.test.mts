@@ -12,6 +12,33 @@ async function split() {
   assert.deepEqual(a.facts.services.map(row=>row.areas),[['Novi Sad'],['Srbija']])
   return {...input,text:'Fizičku pomoć sada nudim i u Kikindi i u zapadnoj Srbiji.',facts:a.facts}
 }
+test('a clarification about a new on-site service keeps the two previous areas and uses a single registered locality',async()=>{
+  const input={...await split(),text:'Berem voće privatno u mestu Bela Crkva u Južnobanatskom okrugu.'}
+  const service={replaceIndex:null,ref:ref('Berba voća'),path:[],modes:['ON_SITE'],capacity:'PRIVATE'}
+  const candidate={...first,services:[{...service,places:['Bela Crkva (Nepotpun naziv)']}]}
+  const result=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,candidate)),
+    undefined,undefined,()=>async req=>{
+      const {correction}=contextOf(req)
+      const names=correction.areaChoices.map((path:string[])=>path[0])
+      assert.deepEqual([...names].sort(),['Bela Crkva (Krupanj)','Bela Crkva (naselje)'])
+      const schema=req.generationConfig.responseJsonSchema
+      assert.doesNotMatch(JSON.stringify(req),/Nepotpun naziv/)
+      assert.throws(()=>checkedDecision(schema,candidate))
+      assert.throws(()=>checkedDecision(schema,{...first,services:[{replaceIndex:0,places:['Južnobanatski okrug']}]}))
+      return envelope(checkedDecision(schema,{...first,services:[{...service,places:['Bela Crkva (naselje)']}]}))
+    })
+  assert.deepEqual(result.facts.services.map(s=>s.areas),[['Novi Sad'],['Srbija'],['Bela Crkva (naselje)']])
+})
+
+test('a different changed service may supply an unrelated new place during a correction',async()=>{
+  const input=await split()
+  const rows=[{replaceIndex:0,places:['Bela Crkva']},{replaceIndex:1,places:['Kikinda']}]
+  const result=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...first,services:rows})),
+    undefined,undefined,()=>async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+      {...first,services:[{replaceIndex:0,places:['Bela Crkva (Krupanj)']},rows[1]]})))
+  assert.deepEqual(result.facts.services.map(row=>row.areas),[['Bela Crkva (Krupanj)'],['Kikinda']])
+})
+
 const first={intent:'OFFER',status:'READY',reply:'Pogledajte profil.',missing:[],
   services:[{replaceIndex:0,places:['Novi Sad','Kikinda','Zapadna Srbija']}]}
 const asking={intent:'OFFER',status:'ASK',reply:'U kojim još mestima radite na zapadu?',missing:['places']}

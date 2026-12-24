@@ -22,7 +22,12 @@ export class AreaGap extends Error {
     this.offerIndex=offerIndex
     if (typeof label!=='string' || label.length>160) return
     const municipalities=market==='RS' && municipalRS(nameKey(label))
-    const options=municipalities || territoryChoices(label,market)
+    // A qualifier that the registry does not recognise may still
+    // describe a real homonym. Offer the registered alternatives to the
+    // model, never remove a qualifier to pick a place on the user's behalf.
+    const direct=municipalities || territoryChoices(label,market)
+    const stem=!direct.length && market==='RS' && label.split(/[(,]/u,1)[0]?.trim()
+    const options=stem && stem!==label.trim() ? territoryChoices(stem,market) : direct
     if (options.length>1 && options.length<=6) {
       this.choices=options.map(place=>{
         const parent=place.parentId && territoryById(place.parentId,market)

@@ -384,7 +384,13 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       (error.reason==='AREA_CONFLICT' || error.reason==='AREA_SCOPE')
     const reuse=(incomplete || branch || coverage) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
       isPlain(changes) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
-    const repairContext=reuse ? {...feedback,previousChanges:changes} : feedback
+    // All service edits share one items schema. Restrict an ambiguous
+    // name only if no other offer in this turn needs its own new names.
+    const oneArea=feedback.offerArea && feedback.areaChoices?.length && isPlain(changes) &&
+      Array.isArray(changes.services) && changes.services.filter(row=>
+        isPlain(row) && Array.isArray(row.places) && row.places.length).length===1
+    const repairContext={...feedback,...(reuse && {previousChanges:changes}),
+      ...(oneArea && {oneArea:true})}
     const repaired=await decide(retry,repairContext,asked)
     const next=repaired.decision
     if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {
