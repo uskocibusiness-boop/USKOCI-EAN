@@ -31,7 +31,8 @@ export function DraftCard({draft,enter,disabled,open}:{
     <View style={s.facts}>
       {summary.facts.map(({art,text},i)=><View key={art+i} style={s.row}>
         <Art name={art} size={23}/>
-        <T tone={art==='money'?'action':'detail'} style={s.shrink} numberOfLines={fontScale>1.25?undefined:2}>{text}</T>
+        <T tone={art==='money'?'action':'detail'} style={s.shrink}
+          numberOfLines={draft.role==='NEED' || fontScale>1.25 ? undefined : 2}>{text}</T>
       </View>)}
     </View>
     <Button testID="review-draft" label={draft.role==='WORKER'?t('Pregledajte profil'):t('Pregledajte zadatak')}

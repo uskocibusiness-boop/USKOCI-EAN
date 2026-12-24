@@ -21,7 +21,7 @@ import {fixture} from '../interview/session-fixture.mts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 type Widget={testID?:string;visible?:boolean;interactive?:boolean;disabled?:boolean;value?:string;selectable?:boolean
-  label?:string;accessibilityLabel?:string;trailing?:React.ReactElement
+  label?:string;accessibilityLabel?:string;trailing?:React.ReactElement;end?:React.ReactNode;numberOfLines?:number
   children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;onPress?():void
   initialCamera?:{center:{latitude:number;longitude:number};zoom:number};onChangeText?(text:string):void
   onPinTouch?(pressed:boolean):void;onMoving?(busy:boolean):void;onPick?(point:{latitude:number;longitude:number}):void}
@@ -58,7 +58,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     })
     return null
   }
-  function Screen(p:Widget) {return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)}
+  function Screen(p:Widget) {return p.visible===false?null:h(React.Fragment,null,p.header,p.end,p.children,p.footer)}
   type Position={nativeEvent:{contentSize:{height:number};layoutMeasurement:{height:number};contentOffset:{y:number}}}
   type Thread=Widget & {ref?:React.Ref<{scrollToEnd:()=>void}>;onContentSizeChange?(w:number,h:number):void
     onScrollBeginDrag?():void;onScrollEndDrag?(e:Position):void;onMomentumScrollEnd?(e:Position):void}
@@ -529,6 +529,32 @@ test('inline maps preserve pending input and only offer a saved route for review
       await press('review-draft')
       assert.equal(occurrences('Potreban je prevod.'),1)
       for(const hidden of ['Prevod','Opis za profil','Javni opis „O meni“']) assert.equal(occurrences(hidden),0)
+    })
+    await t.test('a long appointment keeps its duration in the card and editing never submits the earlier proposal',async()=>{
+      const draft:Draft={id:'overnight',market:'RS',role:'NEED',stage:'READY',version:1,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,missing:[],
+        facts:{intent:'REQUEST',title:'Čas',description:'Jedan čas na daljinu',people:1,priceMode:'OFFERS',
+          services:[{id:'drawing',label:'Ilustracija',modes:['REMOTE']}],durationMinutes:90,
+          schedule:{kind:'FIXED_WINDOW',startsAt:'2030-12-27T17:00:00Z',endsAt:'2030-12-28T18:00:00Z'}},
+        turns:[{requestId:'terms',state:'DONE',text:'Sat i po.',reply:'Proverite termin.',at:''}]}
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      const before=writes.length
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:draft.id})))
+      await show()
+      const line=[...texts].find(w=>typeof w.children==='string' && w.children.endsWith(' · 1 h 30 min'))
+      assert.ok(line)
+      assert.equal(line.numberOfLines,undefined,'the end of the time range can take a third line on a narrow screen')
+      await press('review-draft')
+      assert.equal(find('edit-draft-duration').accessibilityLabel,'Izmenite trajanje, 1 h 30 min')
+      await press('edit-draft')
+      assert.equal(find('interview-input').value,'')
+      assert.equal(occurrences('Proverite termin.'),1)
+      assert.ok(!widgets.has('accept-draft'))
+      await actOn(()=>find('interview-input').onChangeText!('Ipak dva sata.'))
+      await show()
+      assert.ok(!widgets.has('review-draft'))
+      assert.equal(find('interview-input').value,'Ipak dva sata.')
+      assert.equal(writes.length,before)
     })
     await t.test('the full review displays each named territory only under the service it belongs to',async()=>{
       const draft:Draft={id:'split',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
