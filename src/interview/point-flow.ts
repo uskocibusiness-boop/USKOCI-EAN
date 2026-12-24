@@ -125,7 +125,15 @@ type Points = (Confirmed | null)[]
 // a verified departure. A manual viewport never supplies a confirmed pin.
 export function automaticStop(draft:Draft,points:Points) {
   const first=points.findIndex(p=>!p)
-  if (first>=0 && !needsDetail(draft,first)) return first
+  if (first<0) return
+  if (!needsDetail(draft,first)) return first
+  // A real ambiguous first search can be resolved on the map. Do not
+  // advance a legacy, unrelated or still incomplete address question.
+  const {mapRequest,mapNext}=draft.facts
+  if (points.length===2 && first===0 && mapRequest && mapNext?.turnId===mapRequest.turnId) {
+    const hit=mapRequest.suggestions?.[0]
+    if (hit==='several' || hit==='missing') return first
+  }
 }
 export type PointProgress = {
   id: string

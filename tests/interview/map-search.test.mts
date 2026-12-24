@@ -763,3 +763,18 @@ test('the follow-up belongs to the confirmed place, not an unused Gemini alterna
   assert.equal(contextOf(modelRequest({...context,facts,confirmedPlaces:1}).request).lastQuestionAfterMap,next)
   assert.equal(await confirmedMap(async()=>({state:'DONE'}),()=>{throw Error('duplicate generation')},new InterviewCatalog()),'CURRENT')
 })
+
+test('a route with several departure matches offers a deliberate pin instead of another address loop',async()=>{
+  for(const result of ['several','missing'] as const){
+    const phrase='Želite li da označite polazište na mapi?'
+    const answer=await afterSearch(input.language,{result,townKnown:true,stop:1,count:2},
+      async phase=>phase==='reserve'?{state:'RESERVED',claim:'answer'}:{state:'DONE'},reserve=>async req=>{
+        assert.ok(await reserve('fixture',900))
+        assert.match(req.systemInstruction.parts[0]!.text,/polazišt/iu)
+        assert.match(req.systemInstruction.parts[0]!.text,/ručno/iu)
+        assert.ok(!JSON.stringify(req).includes(street))
+        return envelope({reply:phrase},'STOP',smallUsage)
+      })
+    assert.equal(answer,phrase)
+  }
+})

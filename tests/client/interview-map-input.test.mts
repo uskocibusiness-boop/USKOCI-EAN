@@ -419,6 +419,27 @@ test('inline maps preserve pending input and only offer a saved route for review
         assert.ok(!widgets.has('map-inline'))
       }
     })
+    await t.test('an ambiguous two-stop lookup offers a manual departure but cannot confirm the town centre',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const from=lookups.length
+      for (const issue of ['several','missing'] as const) {
+        const draft:Draft={id:'manual-route-'+issue,market:'RS',role:'NEED',stage:'ASK',version:1,points:[],pointHints:[],
+          missing:['address'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+          facts:{intent:'REQUEST',services:[{id:'test',label:'Prevoz robe',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad'],
+            mapNext:{turnId:'route',topic:'payment'},
+            mapRequest:{turnId:'route',queries:['Prva',null],suggestions:[issue,null]}}}
+        await actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist:true,suggestMap:true,
+          onPan:noop,onSave:()=>assert.fail('a manual map must not save a city centre')})))
+        assert.equal(find('map-inline').pinRole,'start')
+        assert.equal(find('confirm-inline-pin').disabled,true)
+        await actOn(()=>find('confirm-inline-pin').onPress!())
+        await press('inline-collapse')
+        assert.ok(!widgets.has('map-inline'))
+        await press('inline-point-0')
+        assert.equal(find('confirm-inline-pin').disabled,true)
+        assert.equal(lookups.length,from)
+      }
+    })
     await t.test('a pending map offer waits for focus and only a new draft revision can offer again',async()=>{
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
       const from=lookups.length
@@ -543,7 +564,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(widgets.has('map-inline') && widgets.has('inline-find') && !widgets.has('confirm-inline-pin'))
       await show('found',{...query,suggestions:[hit]})
       const center={latitude:hit.latitude,longitude:hit.longitude}
-      assert.deepEqual(find('map-inline').initialCamera,{center,zoom:15})
+      assert.deepEqual(find('map-inline').initialCamera,{center,zoom:16})
       assert.equal(find('map-inline').interactive,true)
       assert.ok(!widgets.has('map-pick'))
       await press('inline-expand')

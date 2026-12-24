@@ -159,6 +159,10 @@ test('an unresolved destination does not hide the starting pin or become a defau
     assert.deepEqual(choosePoint(draft,firstPicked,second)?.save,[known,second])
     const reversed={...draft,facts:{...draft.facts,mapRequest:{...request,suggestions:[issue,known]}}}
     assert.equal(automaticStop(reversed,[null,null]),undefined)
+    const directed={...reversed,facts:{...reversed.facts,mapNext:{turnId:'a',topic:'payment' as const}}}
+    assert.equal(automaticStop(directed,[null,null]),issue?0:undefined)
+    const stale={...directed,facts:{...directed.facts,mapNext:{turnId:'old',topic:'payment' as const}}}
+    assert.equal(automaticStop(stale,[null,null]),undefined)
     assert.equal(pick(reversed,first).index,1)
     const only={...draft,facts:{...draft.facts,locations:['Novi Sad'],mapRequest:{...request,
       queries:['Prva'],suggestions:[issue]}}}
