@@ -14,7 +14,7 @@ export type Turn = {
   /** Previous Gemini question shown only after confirming its full route. */
   afterMapReply?: string
   chatMediaIds?: string[]
-  /** Present on focused edits recorded by the newer history projection. */
+  /** Older histories can omit the submitted revision on an unfocused turn. */
   focus?: InterviewFocus; version?: number; placesChanged?: boolean
 }
 export type Confirmed = MapPoint & { privateLabel?: string | null; resolutionId?: string; manualTerritoryId?: string; city?: string | null; area?: string | null; placeId: string; note?: string | null; confirmed: true }

@@ -83,7 +83,7 @@ export function retryFields(packet: PendingTurn, draft?: Draft) {
 }
 
 /** A tap can copy the last failed message into the editor, never send it.
- * Text-only history does not carry a revision. A field index always needs
+ * Legacy text-only history can omit the revision. A field index always needs
  * the original revision so it can't point to another place or service. */
 export function interruptedEdit(draft?: Draft) {
   const turn = draft?.turns.at(-1)
