@@ -31,7 +31,12 @@ export function chunkedStorage(store: Store, replaceSinglePart?: (key: string) =
   const clear = (key: string, h: Header) => Promise.all(Array.from({ length: h.count },
     (_, i) => store.removeItem(part(key, h.slot, i))))
   let tail = Promise.resolve()
+  let reading: {
+    key: string; result: Promise<string | null>
+    scope?: Map<string, Header | null>; start?: Promise<void>
+  } | undefined
   function serialize<T>(work: () => Promise<T>) {
+    reading = undefined
     const result = tail.then(work)
     tail = result.then(() => undefined, () => undefined)
     return result
@@ -43,17 +48,30 @@ export function chunkedStorage(store: Store, replaceSinglePart?: (key: string) =
       try { return await work() }
       finally { if (headers === current) headers = undefined }
     },
-    getItem: key => serialize(async () => {
+    getItem(key) {
       const current = headers && replaceSinglePart?.(key) ? headers : undefined
-      current?.delete(key)
-      const h = await head(key)
-      if (!h) { current?.set(key, null); return null }
-      const values = await Promise.all(Array.from({ length: h.count }, (_, i) =>
-        store.getItem(part(key, h.slot, i))))
-      if (values.some(value => value === null)) throw new Error('STORAGE_UNREADABLE')
-      current?.set(key, h)
-      return values.join('')
-    }),
+      if (reading?.key === key && reading.scope === current) return reading.result
+      // Only two independent draft reads (index and last) in the same
+      // journal operation can overlap. Writes still wait for both to settle.
+      const pair = current && reading?.scope === current ? reading.start : undefined
+      const result = (pair ?? tail).then(async () => {
+        current?.delete(key)
+        const h = await head(key)
+        if (!h) { current?.set(key, null); return null }
+        const values = await Promise.all(Array.from({ length: h.count }, (_, i) =>
+          store.getItem(part(key, h.slot, i))))
+        if (values.some(value => value === null)) throw new Error('STORAGE_UNREADABLE')
+        current?.set(key, h)
+        return values.join('')
+      })
+      // Only join the same outstanding read. A mutation starts a new
+      // revision, and a completed or failed read never becomes a cache.
+      reading = { key, result, scope: current, start: current && !pair ? tail : undefined }
+      const release = () => { if (reading?.result === result) reading = undefined }
+      const done = result.then(release, release)
+      tail = pair ? Promise.all([tail, done]).then(() => undefined) : done
+      return result
+    },
     setItem: (key, value) => serialize(async () => {
       if (value.length > 256 * 512) throw new Error('STORAGE_LIMIT')
       const prev = await previous(key)

@@ -1,9 +1,35 @@
 import { useCallback, useRef, useState } from 'react'
 import { randomUUID } from 'expo-crypto'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQuery, useQueryClient } from '@tanstack/react-query'
 import { commit, commitMessage, Failure, read, type Params } from './rpc'
 import type { MessageIntent } from './message-send'
 import type { Receipt } from './models'
+
+// A slow device can spend much of the first read waiting for the session.
+// Give Query's one retry the rest of the usual 20 s budget, at least 5 s.
+class SlowAccountRead extends Failure {
+  readonly remaining:number
+  constructor(elapsed:number) {
+    super('NETWORK',true)
+    this.remaining=Math.max(5_000,20_000-elapsed)
+  }
+}
+
+async function retryAccount<T>(body:Params,parent:AbortSignal,remaining:number) {
+  const request=new AbortController()
+  const stop=()=>request.abort()
+  parent.addEventListener('abort',stop)
+  const timer=setTimeout(stop,remaining)
+  try {
+    const stopped=new Promise<never>((_,reject)=>{
+      request.signal.addEventListener('abort',()=>reject(new Failure('NETWORK')),{once:true})
+    })
+    return await Promise.race([read<T>('account.self',body,request.signal),stopped])
+  } finally {
+    clearTimeout(timer)
+    parent.removeEventListener('abort',stop)
+  }
+}
 
 // One cache per authenticated session. A refetch uses the latest confirmed
 // filter values and passes its cancellation signal through to PostgREST.
@@ -11,13 +37,18 @@ export function useRead<T>(op: string, body: Params = {}, enabled = true, staleT
   return useQuery<T, Error>({
     queryKey: [op, body], queryFn: async ({ signal, client, queryKey }) => {
       const initial = op === 'account.self' && client.getQueryData(queryKey) === undefined
+      const cause=initial && client.getQueryState(queryKey)?.fetchFailureReason
+      if (cause instanceof SlowAccountRead) {
+        if (signal.aborted || !onlineManager.isOnline()) throw cause
+        return retryAccount<T>(body,signal,cause.remaining)
+      }
       const start = initial ? Date.now() : 0
       try { return await read<T>(op, body, signal) }
       catch (e) {
-        // Do not make the user wait for a second full transport timeout on
-        // cold start. Retain reconnection, explicit retry and pool backoff.
-        if (initial && Date.now() - start >= 8_000 && e instanceof Failure &&
-            e.code === 'NETWORK' && e.uncertain && !e.poolRetry) throw new Failure(e.code)
+        if (initial && e instanceof Failure && e.code === 'NETWORK' && e.uncertain && !e.poolRetry) {
+          const elapsed=Date.now()-start
+          if (elapsed>=8_000) throw new SlowAccountRead(elapsed)
+        }
         throw e
       }
     },

@@ -1047,6 +1047,23 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(find('map-address').children,reading.label)
       assert.ok(!widgets.has('answer-options-a') && !widgets.has('review-draft'))
       assert.equal(writes.length,0)
+      // The map can expand after the automatic scroll to the compact row.
+      const current=thread
+      assert.ok(current && widgets.has('confirm-inline-pin'))
+      const frames:FrameRequestCallback[]=[]
+      const raf=globalThis.requestAnimationFrame
+      globalThis.requestAnimationFrame=cb=>frames.push(cb)
+      try {
+        const before=scrolls
+        current.onContentSizeChange?.(360,1280)
+        frames.shift()?.(16)
+        assert.equal(scrolls,before+1)
+        current.onScrollBeginDrag!()
+        current.onScrollEndDrag!({nativeEvent:{contentSize:{height:1280},layoutMeasurement:{height:640},contentOffset:{y:40}}})
+        current.onContentSizeChange?.(360,1290)
+        frames.shift()?.(32)
+        assert.equal(scrolls,before+1)
+      } finally {globalThis.requestAnimationFrame=raf}
       await press('confirm-inline-pin')
       assert.equal(writes.length,1)
       assert.equal(writes[0]![0],'drafts.points')
@@ -1084,6 +1101,51 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(widgets.has('find-place') && !widgets.has('map-pick'))
       assert.equal(lookups.length,from)
       assert.equal(writes.length,1)
+      mapEnabled=false
+    })
+    await t.test('a proposal held for job clarification stays private until explicit confirmation, including on reopen',async()=>{
+      const id='held-point'
+      const city='Novi Sad', label='SPENS'
+      const hit={city,area:'Stari grad',privateLabel:label,resolutionId:'held',placeId:'gn:3194360',latitude:45.247,longitude:19.845}
+      const ask:Draft={id,role:'NEED',market:'RS',stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,
+        points:[],pointHints:[],resultId:null,mediaIds:[],missing:['service'],
+        turns:[{requestId:'a',version:0,text:label,state:'DONE',reply:'Šta treba uraditi?',placesChanged:true,at:''}],
+        facts:{services:[],locations:[city],people:1,schedule:{kind:'FLEXIBLE'},
+          priceMode:'MY_PRICE',price:{minor:400000,currency:'RSD'},priceBasis:'TOTAL',
+          mapRequest:{turnId:'a',queries:[label],suggestions:[hit],expiresAt:Date.now()+60000},
+          mapNext:{turnId:'a',topic:'service'}}}
+      const ready:Draft={...ask,stage:'READY',version:2,missing:[],
+        turns:[...ask.turns,{requestId:'b',version:1,text:'Montaža polica',state:'DONE',reply:'Potvrdite položaj.',at:''}],
+        facts:{...ask.facts,services:[{id:'service',label:'Montaža polica',modes:['ON_SITE']}],
+          title:'Montaža dve police',description:'Montaža na betonski zid.',mapNext:undefined}}
+      const show=(draft:Draft,sentId?:string)=>actOn(()=>{
+        Object.assign(session,{draft,issue:undefined,loadFailed:false,sentId,restoredRequestId:undefined,text:'',chatMediaIds:[]})
+        root.render(h(Interview,{key:sentId?id:id+'-return',role:'NEED'}))
+      })
+      mapEnabled=true
+      writes.length=0
+      const from=lookups.length
+      await show(ask,'a')
+      assert.ok(!widgets.has('map-inline') && !widgets.has('inline-point-0') && !widgets.has('review-draft'))
+      await show(ready,'b')
+      assert.equal(find('map-address').children,label)
+      assert.ok(!find('confirm-inline-pin').disabled && !widgets.has('review-draft'))
+      await show(ready)
+      assert.ok(!widgets.has('map-inline') && !widgets.has('review-draft'))
+      await press('inline-point-0')
+      assert.equal(find('map-address').children,label)
+      assert.equal(writes.length,0)
+      const confirm=find('confirm-inline-pin')
+      assert.ok(!confirm.disabled)
+      await actOn(()=>{confirm.onPress!();confirm.onPress!()})
+      assert.equal(writes.length,1)
+      assert.equal(writes[0]![0],'drafts.points')
+      const pins=(writes[0]![1] as {points:Confirmed[]}).points
+      assert.deepEqual(pins.map(p=>[p.confirmed,p.resolutionId,p.latitude,p.longitude]),[[true,hit.resolutionId,hit.latitude,hit.longitude]])
+      assert.ok(!widgets.has('review-draft'))
+      await show({...ready,version:3,points:pins,facts:{...ready.facts,mapRequest:undefined}})
+      assert.ok(widgets.has('review-draft') && !widgets.has('map-inline'))
+      assert.equal(lookups.length,from)
       mapEnabled=false
     })
   } finally {

@@ -76,7 +76,7 @@ test('the four tabs, bell and conversation cards share one read but count differ
     '@/jobs/card':{JobFacts:empty,PriceLine:empty},'@/account/service-capacity':{CapacityBadge:empty},
     './models':agreements,'./deadline.ts':deadlines,'@/jobs/deadline':deadlines,
     './activity':counters,'@/alerts/activity':counters,
-    './rpc':{read:async(op:string,body:unknown)=>{reads++;assert.deepEqual([op,body],key);return data}},
+    './rpc':{Failure:class Failure extends Error {},read:async(op:string,body:unknown)=>{reads++;assert.deepEqual([op,body],key);return data}},
   }
   function load(source:string){
     const code=ts.transpileModule(readFileSync(new URL('../../src/'+source,import.meta.url),'utf8'),{

@@ -119,3 +119,37 @@ test('a draft pointer is single-use, never memoizes values or auth, and expires 
   await vault.removeItem('auth')
   assert.equal(data.size,0)
 })
+
+test('only adjacent unfinished reads share work, never across rotation, failure or sign-out',async()=>{
+  const data=new Map<string,string>()
+  const reads:string[]=[]
+  let blocked=false
+  const vault=chunkedStorage({
+    async getItem(key) {
+      reads.push(key)
+      if (blocked) throw Error('locked')
+      return data.get(key)??null
+    },
+    async setItem(key,value) { data.set(key,value) },
+    async removeItem(key) { data.delete(key) },
+  })
+  const first='a'.repeat(1100)
+  await vault.setItem('session',first)
+  reads.length=0
+  const concurrent=()=>Promise.all([0,1,2,3].map(()=>vault.getItem('session')))
+  assert.deepEqual(await concurrent(),[first,first,first,first])
+  assert.equal(reads.length,4)
+  assert.equal(await vault.getItem('session'),first)
+  assert.equal(reads.length,8)
+  const rotating=await Promise.all([vault.getItem('session'),vault.setItem('session','b'),
+    vault.getItem('session'),vault.removeItem('session'),vault.getItem('session')])
+  assert.deepEqual(rotating,[first,undefined,'b',undefined,null])
+  assert.equal(data.size,0)
+  blocked=true
+  reads.length=0
+  await assert.rejects(concurrent(),/locked/)
+  assert.equal(reads.length,1)
+  blocked=false
+  assert.equal(await vault.getItem('session'),null)
+  assert.equal(reads.length,2)
+})

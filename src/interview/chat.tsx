@@ -333,6 +333,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   if (viewing && d)
     return <DraftReview assist={mapChoice.enabled} draft={d} session={session} photos={photos} onBack={() => review(false)} change={edit} />
   const reply = d?.turns.at(-1)
+  // Subscribe before the compact row expands. The map can finish laying
+  // out after the first scroll, while the draft is still waiting for a pin.
+  const tailMap=!!placeTurn && placeTurn===reply?.requestId && !panning && !speech && !hasInput
   const interrupted = !previousProfile && !focus && !hasInput && !text && !pending && !locationEditing
     ? interruptedEdit(d) : undefined
   // This is a transport status, never a generated assistant sentence. Keep
@@ -423,8 +426,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         </>}
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={s.conversation}
-      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (!locationEditing && !speech) toBottom()}}
-      onContentSizeChange={step==='ready' ? ()=>{if (follow.current) toBottom(arriving || fresh)} : undefined}
+      keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" onLayout={() => {if (tailMap || (!locationEditing && !speech)) toBottom()}}
+      onContentSizeChange={step==='ready' || tailMap ? ()=>{if (follow.current) toBottom(arriving || fresh || locationEditing)} : undefined}
       onScrollBeginDrag={()=>{awaitingHistory.current=false;manualScroll.current=true;follow.current=false;cancelScroll()}}
       onScrollEndDrag={trackEnd} onMomentumScrollEnd={e=>{trackEnd(e);manualScroll.current=false}}>
       {staleInput && <T selectable testID="stale-map-input">{text}</T>}

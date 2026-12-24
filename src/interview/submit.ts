@@ -27,11 +27,25 @@ export function fault(error:unknown):error is Fault {
   return !!error && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
 }
 
+// The HTTP deadline starts after the device journal and session are ready.
+// Native callbacks can run before overdue timers when JS resumes.
+export function prepareUntil() { return Date.now()+50_000 }
+export async function beforePost<T>(step:Promise<T>,until:number):Promise<T|undefined> {
+  let timer:ReturnType<typeof setTimeout>|undefined
+  try {
+    const value=await Promise.race([step,new Promise<undefined>(resolve=>{
+      timer=setTimeout(()=>resolve(undefined),Math.max(0,until-Date.now()))
+    })])
+    return Date.now()<until ? value : undefined
+  } finally { clearTimeout(timer) }
+}
+
 // Only an explicit send reaches the model. A lost acknowledgement can
 // trigger one read for that request ID, never an implicit second send.
 export async function turnReceipt(
   io:Transport, userId:string, packet:PendingTurn, active:()=>boolean,
   mode:'send'|'manual'|'check'|Outcome, watchOnly=false, checking?:()=>void, preview?:(text:string)=>void,
+  until=prepareUntil(),
 ):Promise<Receipt> {
   const unknown = () => io.failure('INTERVIEW_UNKNOWN',true)
   function requireLive() { if (!active()) throw unknown() }
@@ -44,8 +58,9 @@ export async function turnReceipt(
   if (mode==='send' || mode==='manual') {
     if (watchOnly) throw unknown()
     requireLive()
-    const current = await io.session().catch(()=>null)
+    const current = await beforePost(io.session().catch(()=>null),until)
     requireLive()
+    if (current===undefined) return {state:'UNKNOWN'}
     if (!current?.access_token || current.user.id !== userId)
       return {state:'REJECTED',error:io.failure('SESSION_EXPIRED')}
     try {

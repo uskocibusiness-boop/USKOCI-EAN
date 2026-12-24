@@ -264,3 +264,56 @@ test('a failed multi-part receipt preserves the last complete editor across a va
   assert.equal(await current.begin(send),true)
   assert.deepEqual((await book().load())?.operation,send)
 })
+
+test('each editor snapshot reads each draft header once and forgets it before the next edit',async()=>{
+  const data=new Map<string,string>()
+  const reads:string[]=[]
+  const vault=chunkedStorage({
+    async getItem(key){reads.push(key);return data.get(key)??null},
+    async setItem(key,value){data.set(key,value)},
+    async removeItem(key){data.delete(key)},
+  },key=>key.startsWith('draft.'))
+  const book=createEntries(vault).scope('a','NEED')
+  const keys=['first','index','last'].map(k=>'draft.a.NEED.'+k)
+  for (const text of ['Prvo','Drugo',input.text,'Kratko']) {
+    reads.length=0
+    assert.equal(await book.compose('first',{...input,text}),true)
+    assert.deepEqual(reads.filter(key=>keys.includes(key)).sort(),keys)
+    assert.equal((await book.load())?.input?.text,text)
+  }
+})
+
+test('a failed index check cannot race its pending pointer read with erasure or another edit',async()=>{
+  const data=new Map<string,string>()
+  const gate=Promise.withResolvers<void>()
+  let fail=false, reading=false, progressed=false
+  const vault=chunkedStorage({
+    async getItem(key){
+      if (fail && key==='draft.a.NEED.index') throw Error('index unavailable')
+      if (fail && key==='draft.a.NEED.last') {
+        reading=true
+        await gate.promise
+        reading=false
+      } else if (!fail && reading) progressed=true
+      return data.get(key)??null
+    },
+    async setItem(key,value){if (reading) progressed=true;data.set(key,value)},
+    async removeItem(key){if (reading) progressed=true;data.delete(key)},
+  },key=>key.startsWith('draft.'))
+  const entries=createEntries(vault), book=entries.scope('a','NEED')
+  await book.compose('first',input)
+  fail=true
+  try {
+    await assert.rejects(book.begin(op),/index unavailable/)
+    assert.equal(reading,true)
+    fail=false
+    const erase=entries.forgetAccount('a')
+    assert.equal(book.valid('first'),false)
+    await new Promise<void>(resolve=>setImmediate(resolve))
+    assert.equal(progressed,false)
+    gate.resolve()
+    await erase
+    assert.equal(await book.compose('first',input),false)
+    assert.equal(data.size,0)
+  } finally {gate.resolve()}
+})

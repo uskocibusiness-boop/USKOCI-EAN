@@ -45,12 +45,11 @@ export function createEntries(store:Store, now = Date.now) {
   let waiting:Autosave|undefined
   function queue<T>(work:()=>Promise<T>) {
     waiting=undefined
-    const next = tail.then(work)
+    // Reuse only single-use draft pointers within this serialized operation,
+    // including edits queued just before the outgoing receipt.
+    const next = tail.then(()=>store.withDraftHeaders ? store.withDraftHeaders(work) : work())
     tail = next.then(()=>{},()=>{})
     return next
-  }
-  function queueReceipt<T>(work:()=>Promise<T>) {
-    return queue(()=>store.withDraftHeaders ? store.withDraftHeaders(work) : work())
   }
   const expired = (at:number) => !Number.isFinite(at) || now()-at >= 24 * 3600_000
 
@@ -97,9 +96,9 @@ export function createEntries(store:Store, now = Date.now) {
       if (data.route && !(data.route.until>now())) delete data.route
       if (data.question && !(data.question.until>now())) delete data.question
       if (!data.operation && !data.input && !data.route && !data.question) return drop(id)
-      const list = (await index()).filter(item=>item.id!==id)
+      const [known,previous] = await Promise.all([index(),pin ? store.getItem(prefix+'last') : null])
+      const list = known.filter(item=>item.id!==id)
       const first = localFirst(data)
-      const previous = pin ? await store.getItem(prefix+'last') : null
       let replace = pin && previous !== id
       // History can reopen a named draft. For an unsent first turn, this
       // pointer can be the only path back after the app process disappears.
@@ -141,9 +140,8 @@ export function createEntries(store:Store, now = Date.now) {
       },
       load: (named?:string) => queue(async () => {
         if (!valid(named)) throw Error('INTERVIEW_DRAFT')
-        const last = await store.getItem(prefix+'last')
+        const [list,last] = await Promise.all([index(),store.getItem(prefix+'last')])
         const id = named || last
-        const list = await index()
         for (const item of list) if (expired(item.at) && item.id !== id) await drop(item.id)
         if (!id) return
         if (!valid(id)) throw Error('INTERVIEW_DRAFT')
@@ -208,7 +206,7 @@ export function createEntries(store:Store, now = Date.now) {
         if (typing) waiting=slot={owner:valid,id,input,result}
         return result
       },
-      begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queueReceipt(async () => {
+      begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queue(async () => {
         const id = idOf(op)
         if (!valid(id) || (op.kind==='interview' && (op.watchOnly || op.packet.role!==role))) return false
         const existing = await read(id)
@@ -228,7 +226,7 @@ export function createEntries(store:Store, now = Date.now) {
         await put(id,{operation:op,input:op.kind==='change' ? input : undefined,route})
         return valid(id)
       }),
-      settle: (op:Journal, input?:Input, question?:MapTicket) => queueReceipt(async () => {
+      settle: (op:Journal, input?:Input, question?:MapTicket) => queue(async () => {
         const id = idOf(op)
         if (!valid(id)) return false
         const entry=await read(id)

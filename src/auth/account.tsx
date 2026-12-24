@@ -210,8 +210,10 @@ export function AccountGate({ session, children, start }: {
     if (result.isPending && !result.isPaused) {
       return <Loading full detail={late ? t('Otvaramo aplikaciju…') : undefined} />
     }
-    const detail = result.error instanceof Failure ? explain(t, result.error)
-      : result.isPaused && !onlineManager.isOnline() ? t('Proverite vezu sa internetom.') : undefined
+    // A gateway or pool timeout alone says nothing about the device's connection.
+    const interrupted = result.isPaused || (result.error instanceof Failure && result.error.code==='NETWORK')
+    const detail = expired ? explain(t, result.error)
+      : interrupted && !onlineManager.isOnline() ? t('Proverite vezu sa internetom.') : undefined
     return <Screen style={{ justifyContent: 'center' }}>
       <Empty title={t('Nalog nije učitan')} detail={detail}
         action={t('Pokušajte ponovo')} onPress={() => void result.refetch()} />

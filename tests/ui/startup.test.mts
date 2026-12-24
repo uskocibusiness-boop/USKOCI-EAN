@@ -13,7 +13,8 @@ const pass=({children}:React.PropsWithChildren)=>children
 const t=(s:string)=>s
 class Failure extends Error {
   code:string
-  constructor(code:string){super(code);this.code=code}
+  uncertain:boolean
+  constructor(code:string,uncertain=false){super(code);this.code=code;this.uncertain=uncertain}
 }
 
 // Exercise both startup gates with a real React Query observer and delayed local replies.
@@ -32,6 +33,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
   const account={userId:'a',ready:true,profile:{id:'a',status:'ACTIVE'},preferences:{}}
   const session={user:{id:'a'}}
   const reads:PromiseWithResolvers<unknown>[]=[]
+  const signals:AbortSignal[]=[]
   const checks:PromiseWithResolvers<unknown>[]=[]
   let changed!:(event:string,s:typeof session|null)=>void
   const controls={T:item(),LinkButton:item(),Button:item(),Notice:noop}
@@ -52,9 +54,14 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     '@/entry/intro':{Intro:pass,useIntroReady:noop},'@/entry/guide-origin':{useGuideOrigin:noop},
     '@/data/read-retry':{watchBusyReads:()=>noop},'@/alerts/runtime':{useAlertRuntime:noop,useNotificationEntry:noop},
     '@/auth/use-mail-language':{useMailLanguage:noop},'@/auth/access':{Access:item('access')},
-    '@/data/rpc':{Failure},'./rpc':{Failure,read:()=>{const r=Promise.withResolvers();reads.push(r);return r.promise}},
+    '@/data/rpc':{Failure},'./rpc':{Failure,read:(op:string,_body:object,signal:AbortSignal)=>{
+      assert.equal(op,'account.self')
+      signals.push(signal)
+      const r=Promise.withResolvers();reads.push(r);return r.promise
+    }},
     '@/ui/controls':controls,'./controls':controls,'./art':{Logo:item('logo')},'./theme':{color:{}},'@/ui/theme':{color:{}},
     './registration':{clearAfterActivation:async()=>{}},'./changes':{Changes:noop},
+    '@/interview/journal':{forgetAccountInterviews:async()=>{}},
   }
   function load(src:string){
     const code=ts.transpileModule(readFileSync(new URL('../../src/'+src,import.meta.url),'utf8'),{
@@ -107,7 +114,67 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     await act(async()=>checks[1]!.resolve({data:{session:null}}))
     assert.deepEqual([...visible.keys()],['access'])
     assert.deepEqual([checks.length,reads.length],[2,2])
+
+    const launch=async(key:string)=>{
+      const i=reads.length
+      await act(async()=>root.render(h(App,{key})))
+      await act(async()=>changed('INITIAL_SESSION',session))
+      await tick(12_000)
+      busy()
+      assert.equal(reads.length,i+1)
+      await act(async()=>reads[i]!.reject(new Failure('NETWORK',true)))
+      return i
+    }
+    const slow=await launch('delayed-first-read')
+    await tick(999)
+    busy()
+    assert.equal(reads.length,slow+1)
+    await tick(1)
+    assert.equal(reads.length,slow+2)
+    await act(async()=>reads[slow+1]!.resolve(account))
+    await tick(1)
+    assert.deepEqual([...visible.keys()],['routes'])
+
+    const stuck=await launch('delayed-retry')
+    await tick(1000)
+    await tick(8000)
+    await tick(1)
+    assert.equal(signals[stuck+1]!.aborted,true)
+    assert.equal(reads.length,stuck+2)
+    assert.ok(visible.has(retry) && visible.has('Nalog nije učitan'))
+    assert.ok(!visible.has('Veza je prekinuta. Proverite mrežu pa pokušajte ponovo.'))
+    await act(async()=>reads[stuck+1]!.resolve(account))
+    await tick(1)
+    assert.ok(!visible.has('routes'))
+    await act(async()=>{visible.get(retry)!()})
+    await tick(6000)
+    assert.equal(signals[stuck+2]!.aborted,false)
+    await act(async()=>reads[stuck+2]!.resolve(account))
+    await tick(1)
+    assert.deepEqual([...visible.keys()],['routes'])
+
+    const exit=await launch('signed-out-during-retry')
+    await tick(1000)
+    await act(async()=>changed('SIGNED_OUT',null))
+    assert.equal(signals[exit+1]!.aborted,true)
+    await act(async()=>reads[exit+1]!.resolve(account))
+    await tick(1)
+    assert.deepEqual([...visible.keys()],['access'])
+    const offline=await launch('offline-during-backoff')
+    await act(async()=>query.onlineManager.setOnline(false))
+    await tick(1000)
+    await tick(1)
+    assert.equal(reads.length,offline+1)
+    assert.ok(visible.has('Proverite vezu sa internetom.') && !visible.has('routes'))
+    await act(async()=>changed('SIGNED_OUT',null))
+    await act(async()=>query.onlineManager.setOnline(true))
+    await act(async()=>changed('SIGNED_IN',session))
+    await act(async()=>reads.at(-1)!.reject(new Failure('SESSION_EXPIRED')))
+    await tick(1000)
+    assert.equal(reads.length,offline+2)
+    assert.ok(visible.has('Prijava je istekla. Prijavite se ponovo.') && !visible.has('routes'))
   } finally {
     await act(async()=>root.unmount())
+    query.onlineManager.setOnline(true)
   }
 })
