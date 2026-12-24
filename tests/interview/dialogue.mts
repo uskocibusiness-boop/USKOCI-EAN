@@ -26,7 +26,7 @@ export function treeOf(body: GeminiRequest) {
   // Check parentage from brackets alone, independently of indentation
   // or whether a terminal specialty shares its parent's line.
   const parents:string[]=[]
-  const token=/([ORX]+|-)("(?:\\.|[^"\\])*")|(\[|\])|[ ;]+/g
+  const token=/([ORX]+|-)("(?:\\.|[^"\\])*")|(narrower\[|\])|[ ;]+/g
   let last:string|undefined
   for(const line of lines.slice(offset+1)) {
     if(rows.length===count) break
@@ -34,7 +34,7 @@ export function treeOf(body: GeminiRequest) {
     for(const match of line.matchAll(token)) {
       assert.equal(cursor,match.index)
       cursor+=match[0].length
-      if(match[3]==='[') {
+      if(match[3]==='narrower[') {
         assert.ok(last!==undefined)
         parents.push(last)
         last=undefined
