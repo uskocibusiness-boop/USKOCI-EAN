@@ -70,13 +70,15 @@ test('a provisional service sees the existing narrower alternatives without chan
     assert.ok(!known.services[0].narrower.includes(refFor(tree,leaf.id)))
     const saved={...input,facts:{services:[{id:parent.id,label:parent.label,modes:parent.modes}]}}
     const existing=modelRequest(saved).request
-    assert.equal(contextOf(existing).known.services[0].narrower,undefined)
+    assert.deepEqual(contextOf(existing).known.services[0].narrower,role==='NEED'?[refFor(tree,sub.id)]:undefined)
     assert.equal(request.systemInstruction.parts[0]!.text,existing.systemInstruction.parts[0]!.text)
-    assert.equal(request.systemInstruction.parts.length,existing.systemInstruction.parts.length+1)
+    const initial=modelRequest({...base,catalog:first,role}).request.systemInstruction
+    assert.equal(existing.systemInstruction.parts.length,initial.parts.length+Number(role==='NEED'))
+    assert.equal(request.systemInstruction.parts.length,initial.parts.length+1)
     assert.match(request.systemInstruction.parts.at(-1)!.text,/narrower/)
     assert.equal(JSON.stringify(request.systemInstruction).includes(fresh.label),false)
     const branchEnd={...input,facts:{services:[{...fresh,parentId:leaf.id,proposedAt:first.version}]}}
-    assert.deepEqual(modelRequest(branchEnd).request.systemInstruction,existing.systemInstruction)
+    assert.deepEqual(modelRequest(branchEnd).request.systemInstruction,initial)
     assert.equal(input.facts.services[0]!.parentId,parent.id)
   }
 })

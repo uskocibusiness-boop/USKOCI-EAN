@@ -56,6 +56,15 @@ test('a reference is not draft content, nor a reason to repeat an open question 
   }
 })
 
+test('asking for facts does not treat the public copy as missing user input',()=>{
+  const request=modelRequest({...base,facts:{services:[]}}).request
+  const schema=request.generationConfig.responseJsonSchema
+  const task=(schema.properties as {task:{description:string,properties:Record<string,unknown>}}).task
+  assert.match(task.description,/services/)
+  assert.doesNotMatch(task.description,/title|description/)
+  assert.ok(task.properties.title && task.properties.description)
+})
+
 test('a saved description by itself cannot suppress the request for a missing title',()=>{
   function instructions(facts:InterviewInput['facts']){
     const schema=modelRequest({...base,facts}).request.generationConfig.responseJsonSchema
