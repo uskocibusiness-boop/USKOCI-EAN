@@ -51,19 +51,23 @@ function Services({ items, shared = [], prominent = false }: {
     return <View key={service.id + '-' + i}>
       {i > 0 && <Rule />}
       <View style={s.offer}>
-        <View>
-          <Art name={modes.includes('ON_SITE') ? 'map' : 'remote'} size={prominent ? 37 : 31} />
-          {modes.includes('ON_SITE') && modes.includes('REMOTE') &&
-            <View style={s.both}><Art name="remote" size={prominent ? 20 : 17}/></View>}
-        </View>
-        <View style={s.copy}>
-          <T tone="action">{service.label}</T>
-          <T tone="detail" muted>{where}</T>
-          {!!areas && <T tone="detail">{areas}</T>}
-          {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
-          {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
-            .map(country => marketName(country, language)).join(', ')}</T>}
+        <View style={s.offerTitle}>
+          <T tone="action" style={s.serviceLabel}>{service.label}</T>
           <CapacityBadge capacity={service.capacity} own/>
+        </View>
+        <View style={s.delivery}>
+          <View>
+            <Art name={modes.includes('ON_SITE') ? 'map' : 'remote'} size={prominent ? 30 : 26} />
+            {modes.includes('ON_SITE') && modes.includes('REMOTE') &&
+              <View style={s.both}><Art name="remote" size={prominent ? 17 : 15}/></View>}
+          </View>
+          <View style={s.copy}>
+            <T tone="detail" muted>{where}</T>
+            {!!areas && <T tone="detail">{areas}</T>}
+            {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
+            {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
+              .map(country => marketName(country, language)).join(', ')}</T>}
+          </View>
         </View>
       </View>
     </View>
@@ -264,7 +268,11 @@ const s = StyleSheet.create({
   private:{paddingTop:13},
   copy: { flex: 1, minWidth: 0, gap: 4 },
   both: { position:'absolute',right:-4,bottom:-3,padding:1,borderRadius:14,backgroundColor:color.paper },
-  offer: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, paddingVertical: 14 },
+  offer: { gap: 6, paddingVertical: 12 },
+  offerTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
+    columnGap: 10, rowGap: 4 },
+  serviceLabel: { maxWidth: '100%' },
+  delivery: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },
   bio: { paddingVertical: 13 },
 })

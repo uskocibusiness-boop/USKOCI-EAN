@@ -75,7 +75,7 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
         </T>
         <T muted tone="small" numberOfLines={2} testID="map-locality">
           {busy ? t('Pronalazim mesto…') : address && place && address!==place ? place :
-            t('Dodirnite mapu ili je pomerite do tačnog mesta.')}
+            t('Dodirnite mapu ili je pomerite do željenog mesta.')}
         </T>
       </View>
       {busy ? <ActivityIndicator color={color.green}/> : null}

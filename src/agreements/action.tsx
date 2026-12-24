@@ -107,15 +107,15 @@ export function ActionSheet({g,action,close,reload}:{
     return <PersonDialog person={person} heading={label} subtitle={title} testID="agreement-form" label={send} submitID="agreement-submit"
       pending={pending} disabled={!allowed} destructive={ending} onClose={close} onSubmit={submit}
       editor={editor} error={issue(error,t,language)}>
+      <View style={s.edit}>
+        {responding && g.cancelUntil && <T tone="action">{t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}</T>}
+        <T>{details(action,g,t)}</T>
+        {ending && g.task.people>1 && <T tone="detail">{t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
+      </View>
       {!!proposal && <View style={s.proposal}>
         <T tone="action" ink={color.green}>{t('Poruka uz predlog')}</T>
         <T selectable>{proposal}</T>
       </View>}
-      <View style={s.edit}>
-        <T>{details(action,g,t)}</T>
-        {ending && g.task.people>1 && <T tone="detail">{t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
-        {responding && g.cancelUntil && <T tone="action">{t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}</T>}
-      </View>
       {ending && <T muted tone="detail">{t('Ako ste ugovorili uslugu, pitanja rada i plaćanja rešavate međusobno.')}</T>}
     </PersonDialog>
   }

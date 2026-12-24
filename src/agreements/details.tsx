@@ -92,8 +92,8 @@ function Status({g}: {g:AgreementDetail}) {
     {clock && <T tone="action">{g.mayReview?t('Ocenite do {date}',{date:format(clock)}):
       t('Rok za odgovor je {date}',{date:format(clock)})}</T>}
     {g.state==='CANCELLED' && <CancellationInfo item={g} detail/>}
-    {!!last?.detail && (pending || problem || decision) && <T selectable>{last.detail}</T>}
     {text && <T muted tone="detail">{text}</T>}
+    {!!last?.detail && (pending || problem || decision) && <T selectable>{last.detail}</T>}
   </View>
 }
 
@@ -161,12 +161,12 @@ function Detail({g,section,choose,reload,access}:{
     })}</>:undefined}>
     <Reveal style={{gap:17}}>
       <T tone="title" accessibilityRole="header">{job.title}</T>
+      {g.person ? <PersonName person={g.person} link prominent detail={job.people>1?countText('person',g.covers,language):undefined}/> :
+        <T muted>{t('Kontakt nije dostupan')}</T>}
       {expired ? <View style={[s.line,{flexWrap:'wrap'}]}>
         <AgreementTag item={g} detail/>
         {g.state==='CANCEL_PENDING' && <LinkButton label={t('Osvežite prikaz')} onPress={reload} disabled={access!=='active'}/>}
       </View> : <Status g={g}/>}
-      {g.person ? <PersonName person={g.person} link detail={job.people>1?countText('person',g.covers,language):undefined}/> :
-        <T muted>{t('Kontakt nije dostupan')}</T>}
       {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner} active={g.state==='ACTIVE'}/>}
       <JobFacts job={job} agreed={g} extra={dateActive ?
         <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Moj raspored')}

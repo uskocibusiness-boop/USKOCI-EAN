@@ -175,7 +175,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
             <T muted tone="small">{work ? t('Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.') :
               t('Tačnu oznaku na mapi vide samo izabrani izvršioci dok dogovor traje.')}</T>
             <T tone="detail" muted>{work ? t('Pomerite mapu do centra područja na kojem radite.') :
-              t('Dodirnite mapu ili je pomerite do tačnog mesta.')}</T>
+              t('Dodirnite mapu ili je pomerite do željenog mesta.')}</T>
             <View style={s.actions}>
               {!work && <Touch testID="pin-note" style={s.note} accessibilityLabel={t('Ulaz, sprat ili napomena')}
                 onPress={() => {setNote(memo);openNote(true)}}>

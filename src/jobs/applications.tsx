@@ -211,7 +211,7 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
       {item.capacity==='BUSINESS' && <LinkButton testID="ask-trader" label={t('Pitajte trgovca u porukama')}
         disabled={pending} onPress={()=>{if (visible && !pending) { close();router.push('/razgovor/'+item.id) }}}/>}
       {job?.mode==='ON_SITE' && <Fact art="pin" small>
-        <T muted tone="detail">{t('Izabrana osoba će videti tačnu lokaciju.')}</T>
+        <T muted tone="detail">{t('Izabrana osoba će videti označeno mesto na mapi.')}</T>
       </Fact>}
       <T muted tone="detail">{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru. USKOČI ne naplaćuje niti rezerviše novac.')}</T>
     </> : <T>{cancel?t('Za ovaj zadatak se ne možete ponovo prijaviti.'):

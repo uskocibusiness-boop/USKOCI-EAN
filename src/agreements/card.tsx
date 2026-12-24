@@ -54,7 +54,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const threads=useContext(ThreadCounts)
   const unread=item.restricted?'':countMark(threads.get(item.applicationId)??0)
   const roleByName=!sameJob && !compact && !!item.person && width/fontScale>=360
-  const participant=item.person ? <PersonName person={item.person} small={compact} detail={seats}
+  const participant=item.person ? <PersonName person={item.person} small={compact} prominent={sameJob} detail={seats}
     more={roleByName?<T tone="small" muted style={s.role}>{role}</T>:undefined}/> :
     <T muted>{t('Kontakt nije dostupan')}</T>
   return <Touch style={[s.card,width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}

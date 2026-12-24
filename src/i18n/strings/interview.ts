@@ -447,14 +447,14 @@ export const interview = {
     sq: 'Lëvizeni hartën deri në qendër të zonës ku punoni.',
     en: 'Move the map to the centre of your work area.',
   },
-  'Dodirnite mapu ili je pomerite do tačnog mesta.': {
-    'sr-Cyrl': 'Додирните мапу или је померите до тачног места.',
-    bs: 'Dodirnite kartu ili je pomjerite do tačnog mjesta.',
-    hr: 'Dodirnite kartu ili je pomaknite do točnog mjesta.',
-    sl: 'Dotaknite se zemljevida ali ga premaknite do točne lokacije.',
-    mk: 'Допрете ја картата или поместете ја до точното место.',
-    sq: 'Prekni hartën ose lëvizeni deri te vendi i saktë.',
-    en: 'Tap the map or move it to the exact spot.',
+  'Dodirnite mapu ili je pomerite do željenog mesta.': {
+    'sr-Cyrl': 'Додирните мапу или је померите до жељеног места.',
+    bs: 'Dodirnite kartu ili je pomjerite do željenog mjesta.',
+    hr: 'Dodirnite kartu ili je pomaknite do željenog mjesta.',
+    sl: 'Dotaknite se zemljevida ali ga premaknite do želenega mesta.',
+    mk: 'Допрете ја картата или поместете ја до саканото место.',
+    sq: 'Prekni hartën ose lëvizeni deri te vendi i dëshiruar.',
+    en: 'Tap the map or move it to your chosen spot.',
   },
   'Ulaz, sprat ili napomena': {
     'sr-Cyrl': 'Улаз, спрат или напомена',

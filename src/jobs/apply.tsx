@@ -81,7 +81,7 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
       label={t('Ukupan iznos ponude')} suffix={<T tone="detail" style={s.currency} muted>{job.currency}</T>}
       onChangeText={value=>{amount(value);clear()}} onBlur={()=>check(true)}
       error={checked && offer.trim() && !price ? t('Proverite iznos i valutu.') : undefined}/>}
-    {price && <View style={s.quotation} accessibilityLiveRegion="polite">
+    {price && <View style={[s.quotation,narrow && s.tightQuote]} accessibilityLiveRegion="polite">
       <PriceLine price={price} minimum={price.minimum} suffix={job.people>1?
         <T tone="detail" muted>· {countText('person',covers,language)}</T>:undefined}/>
       <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
@@ -102,5 +102,6 @@ const s=StyleSheet.create({
     backgroundColor:color.wash,borderColor:color.line,borderWidth:1},
   total:{minWidth:34,textAlign:'center'},
   currency:{marginRight:14},
+  tightQuote:{paddingHorizontal:8},
   quotation:{paddingVertical:12,paddingHorizontal:14,borderRadius:16,backgroundColor:color.tint,gap:6},
 })

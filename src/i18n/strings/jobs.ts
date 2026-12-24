@@ -739,14 +739,14 @@ export const jobs = {
     sq: 'Refuzoni aplikimin',
     en: 'Decline application',
   },
-  'Izabrana osoba će videti tačnu lokaciju.': {
-    'sr-Cyrl': 'Изабрана особа ће видети тачну локацију.',
-    bs: 'Izabrana osoba će vidjeti tačnu lokaciju.',
-    hr: 'Odabrana osoba vidjet će točnu lokaciju.',
-    sl: 'Izbrana oseba bo videla točno lokacijo.',
-    mk: 'Избраното лице ќе ја види точната локација.',
-    sq: 'Personi i përzgjedhur do të shohë vendndodhjen e saktë.',
-    en: 'The selected person will see the exact location.',
+  'Izabrana osoba će videti označeno mesto na mapi.': {
+    'sr-Cyrl': 'Изабрана особа ће видети означено место на мапи.',
+    bs: 'Izabrana osoba će vidjeti označeno mjesto na karti.',
+    hr: 'Odabrana osoba vidjet će označeno mjesto na karti.',
+    sl: 'Izbrana oseba bo videla označeno mesto na zemljevidu.',
+    mk: 'Избраното лице ќе го види означеното место на картата.',
+    sq: 'Personi i përzgjedhur do të shohë vendin e shënuar në hartë.',
+    en: 'The selected person will see the spot you marked on the map.',
   },
   'Za ovaj zadatak se ne možete ponovo prijaviti.': {
     'sr-Cyrl': 'За овај задатак се не можете поново пријавити.',

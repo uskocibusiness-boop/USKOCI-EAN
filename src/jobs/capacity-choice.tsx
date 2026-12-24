@@ -48,7 +48,7 @@ const s=StyleSheet.create({
   box:{gap:6},
   summary:{flexDirection:'row',alignItems:'flex-start',gap:6},
   copy:{flex:1,minWidth:0},
-  chip:{maxWidth:'100%'},
+  chip:{maxWidth:'100%',flexGrow:1},
   line:{flexDirection:'row',flexWrap:'wrap',gap:8},
   statement:{paddingBottom:8},
 })
