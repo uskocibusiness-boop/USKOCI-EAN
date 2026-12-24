@@ -83,16 +83,18 @@ function draftServices(delta:Record<string,unknown>) {
   })}
 }
 
-// A set of one-field edits can follow the speaker's order, unlike a
-// constrained JSON object. Never pick a winner for competing assignments.
+// Edits can follow the speaker's order. The public paragraph and its
+// heading may travel together. Never choose between duplicate fields.
 function taskTerms(items:unknown[],limit:number) {
   check(items.length>0 && items.length<=limit,'shape')
-  const entries=items.map(item=>{
-    check(isPlain(item) && Object.keys(item).length===1,'shape')
-    return Object.entries(item)[0]!
+  const entries=items.flatMap(item=>{
+    check(isPlain(item),'shape')
+    const fields=Object.entries(item)
+    check(fields.length===1 || (fields.length===2 && Object.hasOwn(item,'description') && Object.hasOwn(item,'title')),'shape')
+    return fields
   })
   const changes=Object.fromEntries(entries)
-  check(Object.keys(changes).length===items.length,'shape')
+  check(Object.keys(changes).length===entries.length,'shape')
   return changes
 }
 

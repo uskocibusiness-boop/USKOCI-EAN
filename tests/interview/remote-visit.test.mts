@@ -31,7 +31,7 @@ test('omitting handoff keeps it unchanged, but an invalid replacement cannot sil
 })
 
 const action={action:'SEARCH',next:'READY',stops:[{city,lookup:{phrase:landmark}}]}
-const pickup={intent:'REQUEST',status:'ASK',services:[visit],reply:action,
+const pickup={intent:'REQUEST',status:'ASK',services:[visit],reply:action,title:details.title,
   description:'Treba mi pranje tepiha dimenzija 2 × 3 m, uz preuzimanje i vraćanje uveče.'}
 const point={city,latitude:45,longitude:20,privateLabel:'Privatna lokacija',area:'Centar',resolutionId:'r',placeId:'p'}
 const provider=(proposal:object):GeminiTransport=>async request=>
@@ -103,7 +103,7 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
     assert.equal(saved.reply,'Da li je označeno pravo mesto?')
     assert.deepEqual(facts,snapshot)
     const cancel=await runInterview({...next,facts:saved.facts,text:'Odneću lično u radionicu u Novom Sadu.'},
-      provider({...ready,description:details.description,services:[{...remote,handoff:{ship:false,exchangeCity:city}}],clear:['places']}),undefined,noSearch)
+      provider({...ready,title:details.title,description:details.description,services:[{...remote,handoff:{ship:false,exchangeCity:city}}],clear:['places']}),undefined,noSearch)
     assert.equal(cancel.facts.mapRequest,undefined)
     assert.equal(cancel.facts.locations,undefined)
     assert.equal(cancel.facts.services[0]?.handoff?.localExchange?.city,city)
@@ -138,7 +138,7 @@ test('a manual visit decision needs no second service row or location lookup',as
     assert.deepEqual(copy,{title:details.title,description})
     // A complete new description needs no second composition at confirmation.
     const updated=await runInterview({...request,facts,locationAllowed:false},
-      provider({...change,task:{description:[description]}}),undefined,noSearch)
+      provider({...change,task:{description:[description],title:details.title}}),undefined,noSearch)
     assert.equal(updated.facts.description,description)
     assert.equal(updated.facts.scope,undefined)
     assert.equal(updated.facts.mapNext,undefined)

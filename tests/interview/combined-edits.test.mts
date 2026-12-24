@@ -128,7 +128,7 @@ test('independent edits work in any order and a released deadline stays empty af
   const before=await respond({...task,time:{kind:'DEADLINE',until:day+'15:00'},payment:{mode:'OFFERS'}})
   const input={...base,facts:before.facts,text:'Menja se obim. Sada treba troje ljudi. Mogu da ponudim 1.500 dinara ukupno i više ne žurim.'}
   const description='Treba mi krečenje celog hodnika.'
-  const updates=[{people:3},{payment:quote},{time:{kind:'FLEXIBLE',from:null,until:null}},{description:[description]}]
+  const updates=[{people:3},{payment:quote},{time:{kind:'FLEXIBLE',from:null,until:null}},{description:[description],title:before.facts.title}]
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   // Limiting the array to eight slots repeated every nested branch in
   // the provider grammar and made all completed edits fail before decoding.
@@ -151,7 +151,13 @@ test('independent edits work in any order and a released deadline stays empty af
     assert.throws(()=>assertSchema(schema,proposal(ops)))
     await assert.rejects(runInterview(input,async()=>envelope(proposal(ops))),{section:'shape'})
   }
-  await assert.rejects(runInterview(input,async()=>envelope(proposal([{people:3},{people:1}]))),{section:'shape'})
+  for (const ops of [[{people:3},{people:1}], [...updates,{title:'Drugi naslov'}], [{description:['Prvi opis.']},...updates]]) {
+    await assert.rejects(runInterview(input,async()=>envelope(proposal(ops))),{section:'shape'})
+  }
+  // An older one-field decision still decodes against an existing draft.
+  const legacy=await runInterview(input,async()=>envelope(proposal([{description:[description]}])))
+  assert.equal(legacy.facts.title,before.facts.title)
+  assert.equal(legacy.facts.description,description)
 })
 
 test('narrowing an existing service and accepting a bio report a conflicting index precisely',async()=>{

@@ -76,11 +76,11 @@ test('echoing old public copy cannot erase an amendment, but an explicit edit wo
   const before=(await respond(task)).facts
   const note='U cenu treba uključiti skidanje tapeta.'
   const first=await send({...base,facts:before,text:'Treba i skinuti tapete. Da li moram da navedem površinu?'},
-    {...answer,task:{scope:note,description:[before.description]}})
+    {...answer,task:{scope:note,description:[before.description],title:before.title}})
   assert.equal(first.facts.scope,note)
   assert.equal(first.facts.description,before.description)
   const pending={...base,facts:first.facts}
-  await assert.rejects(send(pending,{...ready,task:{description:[' '+before.description+' ']}},note),
+  await assert.rejects(send(pending,{...ready,task:{description:[' '+before.description+' '],title:before.title}},note),
     {section:'details',absent:['description']})
   const title='Krečenje i skidanje tapeta'
   const heading=await send({...pending,text:'Zasad samo promeni naslov.'},{...answer,task:{title}},note)
@@ -88,7 +88,7 @@ test('echoing old public copy cannot erase an amendment, but an explicit edit wo
   assert.equal(heading.facts.scope,note)
   const description=before.description+' '+note
   const copy=await send({...base,text:'Dodaj i tu rečenicu u opis.',facts:heading.facts},
-    {...answer,task:{description:[description]}},note)
+    {...answer,task:{description:[description],title}},note)
   assert.equal(copy.facts.title,title)
   assert.equal(copy.facts.description,description)
   assert.equal(copy.facts.scope,undefined)
@@ -103,7 +103,7 @@ test('changing service allows new public copy or consciously retaining a still a
   const services=[{ref:ref('Časovi italijanskog jezika'),newLevels:[],modes:['REMOTE']}]
   const description='Treba mi čas italijanskog na daljinu.'
   const changed=await send({...base,facts:before,text:'Ipak italijanski. Da li mogu posle da izmenim cenu?'},
-    {...ready,reply:'Da, pre objave možete promeniti cenu.',task:{services,description:[description]}})
+    {...ready,reply:'Da, pre objave možete promeniti cenu.',task:{services,description:[description],title:starting.title}})
   assert.equal(changed.facts.services[0]?.label,'Časovi italijanskog jezika')
   assert.equal(changed.facts.description,description)
   assert.equal(changed.facts.title,starting.title)

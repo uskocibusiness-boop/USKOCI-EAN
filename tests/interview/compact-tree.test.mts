@@ -165,7 +165,7 @@ test('compact references never enter a saved draft or its matching keys',async()
 test('the model writes one coherent paragraph. Check every sentence together before storing it',async()=>{
   const {facts}=await runInterview(base,async()=>envelope(task))
   const parts=['Treba mi krečenje četiri zida u hodniku.','Boju imam.','Plafon ostaje kakav jeste.']
-  const wire=(description:unknown)=>({status:'READY',intent:'REQUEST',reply:'Pogledajte opis.',task:[{description}]})
+  const wire=(description:unknown)=>({status:'READY',intent:'REQUEST',reply:'Pogledajte opis.',task:[{description,title:facts.title}]})
   const decision=wire(parts)
   const input={...base,text:'Dodaj da se plafon ne dira.',facts}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema

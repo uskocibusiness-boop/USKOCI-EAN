@@ -291,6 +291,10 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // explicitly withdraw any of them. Never promote a rejected proposal.
   const required=Object.keys(changes).filter(k=>(incomplete && needed.includes(k)) ||
     (k!=='scope' && reconsider.includes(k) && (incomplete || known.includes(k))))
+  // A revised description can invalidate an otherwise untouched title.
+  // Let the model read back or revise that title in the same item. A
+  // price change, an aside or a title-only correction needs no rewrite.
+  const paired=known.includes('title') && known.includes('description')
   const task=incomplete || reconsider.length || !known.includes('services') ? {
     ...object(changes,required),type:incomplete?'object':['object','null'],
     description:incomplete || required.length
@@ -300,10 +304,11 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     // A bounded array expands the full nested grammar for every index.
     // Unique supported fields already bound a real edit at the adapter.
     type:['array','null'],minItems:1,
-    items:{anyOf:Object.entries(changes).map(([field,spec])=>object({[field]:spec},[field]))},
-    description:'Po jedna stavka za svako novo ili izmenjeno polje, redom iz poruke. Ne ponavljajte isto polje. Obuhvatite i promene uz mapu ili opis. Bez promene null.'+
-      (known.includes('title') && known.includes('description')
-        ? ' Pri izmeni obima proverite title i description zajedno. Ako su oba zastarela, upišite obe izmene kao zasebne stavke.' : '')+
+    items:{anyOf:Object.entries(changes).map(([field,spec])=>paired && field==='description'
+      ? object({description:reviewCopy.description,title:reviewCopy.title},['description','title'])
+      : object({[field]:spec},[field]))},
+    description:'Unesite izmene redom iz poruke, bez ponavljanja polja. Obuhvatite i promene uz mapu ili opis. Bez promene null.'+
+      (paired ? ' Za izmenu obima napišite nov description pa u istoj stavci usklađen title. Ako naslov i dalje odgovara, ponovite ga.' : '')+
       (unknown.length ? ' U known još nema '+unknown.join(', ')+'. Unesite što su rekli i pitajte samo za nepoznato.' : ''),
   }
   // Ordinary replies stream at the root. A question about an unknown

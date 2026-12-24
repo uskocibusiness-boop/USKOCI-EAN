@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { runInterview, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
-import { checkedDecision } from './schema.mts'
+import { assertSchema, checkedDecision } from './schema.mts'
 
 const text='Trebaju mi časovi plesa na daljinu za nas dvoje. Jedan instruktor, 3.000 dinara ukupno.'
 const description='Želimo da nas dvoje zajedno učimo ples putem video-poziva.'
@@ -121,8 +121,13 @@ test('editing the class size lets Gemini replace both public fields while retain
   const input={...base,facts:start.facts,text:'Ipak smo nas četvoro. I dalje je jedan instruktor.'}
   const next=await runInterview(input,async req=>{
     const schema=req.generationConfig.responseJsonSchema
-    const task=(schema.properties as {task:{description:string}}).task
-    assert.match(task.description,/title i description zajedno/)
+    const fields={intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',missing:['time']}
+    const description=['Želimo da nas četvoro zajedno učimo ples.']
+    assert.throws(()=>assertSchema(schema,{...fields,task:[{description}]}))
+    assertSchema(schema,{...fields,task:[{description,title:'Čas plesa'}]})
+    assertSchema(schema,{...fields,task:[{title:'Čas plesa'}]})
+    assertSchema(schema,{...fields,task:[{people:1}]})
+    assertSchema(schema,{...fields,task:null})
     return envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',
       title:'Čas plesa na daljinu',description:'Želimo da nas četvoro zajedno učimo ples.',missing:['time']}))
   })

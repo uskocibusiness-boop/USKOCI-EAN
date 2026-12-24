@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // provider envelope to runInterview, including explicit unknowns only for
 // the parts the draft does not have yet.
 export function checkedDecision(schema:unknown, value:object) {
-  const properties=(schema as {properties:{task?:{required?:string[];items?:object};profile?:object}}).properties
+  const properties=(schema as {properties:{task?:{required?:string[];items?:{anyOf:{required:string[]}[]}};profile?:object}}).properties
   const spec=properties.task
   const wire:Record<string,unknown>={...value}
   // Place an edit on the selected tool, not on a prose answer. Fixtures
@@ -28,7 +28,12 @@ export function checkedDecision(schema:unknown, value:object) {
     }
   }
   if (spec?.items && wire.task && typeof wire.task==='object' && !Array.isArray(wire.task)) {
-    wire.task=Object.entries(wire.task).map(([field,next])=>({[field]:next}))
+    const values=wire.task as Record<string,unknown>
+    const pair=spec.items.anyOf.some(item=>item.required.includes('description') && item.required.includes('title'))
+    if (pair && 'description' in values) {
+      const {description,title,...rest}=values
+      wire.task=[...Object.entries(rest).map(([field,next])=>({[field]:next})),{description,title}]
+    } else wire.task=Object.entries(values).map(([field,next])=>({[field]:next}))
   }
   if (properties.profile && !('profile' in wire)) {
     const changes:Record<string,unknown>={}

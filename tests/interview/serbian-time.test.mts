@@ -12,7 +12,7 @@ const task={
 }
 const input={...base,facts:{services:[],locations:['Novi Sad']}}
 const defaults={intent:'REQUEST',status:'ASK',reply:'Šta biste želeli da izmenite?',missing:[],
-  title:null,description:null,duration:null,payment:null,time:null}
+  duration:null,payment:null,time:null}
 
 // These fixtures exercise the generated wire contract and its interpretation,
 // not the quality of a live model. Invalid shapes are tested separately.
