@@ -6,7 +6,7 @@ import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
 import * as status from '../../src/account/capacity.ts'
 import * as agreements from '../../src/agreements/models.ts'
-import * as capacity from '../../src/jobs/apply-capacity.ts'
+import * as theme from '../../src/ui/theme.ts'
 import * as format from '../../src/jobs/format.ts'
 import * as offer from '../../src/jobs/offer.ts'
 import * as region from '../../src/region/index.ts'
@@ -54,13 +54,13 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     '@/account/shared':{useVisit:()=>()=>()=>true,Portrait:noop},'./shared':{Portrait:noop},'./capacity':status,
     '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Check:widget,
       LinkButton:widget,Row:widget,Notice:widget},
-    '@/ui/theme':{color:{}},'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},
+    '@/ui/theme':theme,'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:widget},
     '@/i18n':{useLocale:()=>({t,language:'sr-Latn'}),useT:()=>t},'@/i18n/quantities':{countText:()=> '2 osobe'},
     '@/data/requests':{useRead:()=>({data}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
       calls.push([op,body]);return {id:'receipt'}
     }})},
-    '@/region':region,'./format':format,'./apply-capacity':capacity,'./use-deadline':{useDeadline:()=>false},
+    '@/region':region,'./format':format,'./use-deadline':{useDeadline:()=>false},
     './offer':offer,'@/jobs/offer':offer,'./problem':{issue:noop},'@/jobs/problem':{issue:noop},
     './models':agreements,'./refresh':{needsAgreementRead:noop,refreshAgreement:noop},
   }
@@ -110,6 +110,26 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       await press('offer-confirmation-back')
       assert.ok(!get('confirm-offer'))
       assert.equal(calls.length,count)
+    })
+    await context.test('moja prijava prikazuje poslatu izjavu i poruku čak i sa starim odgovorom servera',async()=>{
+      const before=calls.length
+      for(const capacity of ['BUSINESS','PRIVATE']) {
+        data={...row,mine:true,capacity,task:{...task,owner:person},capacities:['PRIVATE','BUSINESS']}
+        await show()
+        assert.ok(!get('application-receipt'))
+        assert.match(text(),/Čeka se izbor/)
+        assert.doesNotMatch(text(),/Naručilac može da vam piše/)
+        assert.match(text(),/Sav materijal je uključen/)
+        assert.doesNotMatch(text(),/I fizičko lice|Pre nego što se potrošač/)
+        assert.ok(!get('edit-application-capacity') && !get('send-capacity'))
+        await press('provider-info')
+        assert.match(text(),/I fizičko lice/)
+        assert.ok(!get('edit-application-capacity') && !get('send-capacity'))
+        await press('provider-info')
+        assert.ok(get('offer-withdraw'))
+      }
+      assert.equal(calls.length,before)
+      data=row
     })
     await context.test('primedba je obavezna i privatna dok se ne izabere deljenje',async()=>{
       const count=calls.length

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { applicationCapacity,capacityCorrection } from '../../src/jobs/apply-capacity.ts'
+import { applicationCapacity } from '../../src/jobs/apply-capacity.ts'
 import { applicationBody, applyStatus, offerActions, quotation, selectionBody, taskAction } from '../../src/jobs/offer.ts'
 import { applicationBadge } from '../../src/jobs/format.ts'
 import type { Application, Job } from '../../src/jobs/models.ts'
@@ -78,12 +78,11 @@ test('istek važi i za raniji OPEN i ELIGIBLE, uz zadržavanje pristupa prijavi 
     minimum:33333,basis:'TOTAL',currency:'RSD',note:null,appliedAt:'2027-05-11T09:00:00Z',
     updatedAt:'2027-05-11T09:00:00Z',agreementId:null,agreementState:null,task:open,
     selectionStatus:'ELIGIBLE',selectionAmount:33334,mine:false}
-  const mine:Application={...offer,mine:true,capacities:['PRIVATE','BUSINESS']}
+  const mine:Application={...offer,mine:true}
   t.mock.timers.enable({apis:['Date'],now:limit-1})
   const body=()=>applicationBody(open,'PRIVATE',1,'','','sr-Latn')
   assert.ok(body())
   assert.ok(selectionBody(offer))
-  assert.ok(capacityCorrection(mine,'BUSINESS'))
   t.mock.timers.tick(1)
   assert.equal(body(),undefined)
   assert.equal(applyStatus(open),'closed')
@@ -94,7 +93,6 @@ test('istek važi i za raniji OPEN i ELIGIBLE, uz zadržavanje pristupa prijavi 
   assert.equal(selectionBody(offer),undefined)
   assert.deepEqual(offerActions(offer),[])
   assert.deepEqual(offerActions(mine),[])
-  assert.equal(capacityCorrection(mine,'BUSINESS'),undefined)
   assert.equal(applicationBadge(mine,s=>s).label,'Istekao rok')
   assert.equal(applicationBadge({...mine,state:'WITHDRAWN'},s=>s).label,'Povučena')
   assert.equal(applicationBadge({...mine,state:'SELECTED',agreementState:'ACTIVE'},s=>s).label,'Dogovoreno')

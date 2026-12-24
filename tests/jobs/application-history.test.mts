@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { ownSubmission } from '../../src/jobs/application-history.ts'
-import { canCorrectCapacity } from '../../src/jobs/apply-capacity.ts'
 import { offerActions } from '../../src/jobs/offer.ts'
 import type { Application, JobCardData } from '../../src/jobs/models.ts'
 
@@ -22,7 +21,6 @@ test('own archived offer contains only the original submission, with the market 
   assert.deepEqual(copy,{date:copy.date,price:{amount:120001,basis:'TOTAL',currency:'RSD'},minimum:120000,
     capacity:'BUSINESS',note:'Prva poruka.\nDrugi red.'})
   assert.deepEqual(offerActions(own),[])
-  assert.equal(canCorrectCapacity(own),false)
 })
 
 test('neither a different user nor a masked worker recovers another applicant’s data',()=>{
@@ -32,7 +30,7 @@ test('neither a different user nor a masked worker recovers another applicant’
   assert.equal(ownSubmission(own,'','RS','sr-Latn'),undefined)
 })
 
-test('a blocked pending submission stays readable without access to corrections, selection or contact details',()=>{
+test('a blocked pending submission stays readable without access to selection or contact details',()=>{
   const pending={...own,state:'PENDING' as const,basis:'HOURLY' as const,minimum:own.amount,
     capacity:'PRIVATE' as const,appliedAt:'2026-10-25T01:30:00Z',note:null}
   const copy=ownSubmission(pending,'me','RS','sr-Cyrl')
@@ -43,7 +41,6 @@ test('a blocked pending submission stays readable without access to corrections,
   assert.equal(copy.capacity,'PRIVATE')
   assert.equal(copy.note,undefined)
   assert.deepEqual(offerActions(pending),['withdraw'])
-  assert.equal(canCorrectCapacity(pending),false)
 })
 
 test('deleted or malformed fields are never rebuilt from selection or modification data',()=>{

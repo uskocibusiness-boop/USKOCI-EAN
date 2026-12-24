@@ -86,7 +86,7 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
         <T tone="detail" muted>· {countText('person',covers,language)}</T>:undefined}/>
       <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
     </View>}
-    <CapacityChoice compact available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
+    <CapacityChoice available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
     <Field label={t('Poruka uz prijavu (opciono)')} multiline maxLength={1000} editable={!pending&&!expired}
       testID="apply-note" style={s.note} value={note} onChangeText={value=>{write(value);clear()}}/>
     <Notice text={issue(error,t,language)}/>

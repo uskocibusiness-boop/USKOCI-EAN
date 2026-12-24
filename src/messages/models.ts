@@ -13,7 +13,22 @@ export type Conversation = {
   applicationId:string|null; agreementId:string|null; last:Post|null
   unread:number; readThrough:number; canOpenTask:boolean; otherReadThrough:number|null
 }
-export type Thread = Conversation & { members:(Person & {owner:boolean})[]|null; posts:Post[] }
+export type ApplicationNote = { text:string; at:string }
+export type Thread = Conversation & {
+  members:(Person & {owner:boolean})[]|null; posts:Post[]; applicationNote?:ApplicationNote
+}
+
+// Only the current, fully loaded beginning of this private history can
+// supply context. Do not retain another copy when authorization changes.
+export function openingNote(id:string,thread:Thread|undefined,oldest:Thread|undefined,more:boolean) {
+  if (more || !thread || thread.id!==id || thread.applicationId!==id || !thread.partner?.id ||
+      thread.restricted || (thread.kind!=='APPLICATION' && thread.kind!=='AGREEMENT') ||
+      oldest?.id!==id || oldest.applicationId!==id || oldest.restricted || oldest.kind!==thread.kind ||
+      oldest.owner!==thread.owner || oldest.partner?.id!==thread.partner.id) return
+  const note=oldest.applicationNote
+  if (typeof note?.text==='string' && note.text.trim() && typeof note.at==='string' && Number.isFinite(Date.parse(note.at)))
+    return note
+}
 export type Outgoing = { kind:'TEXT'; text:string } | { kind:'MESSAGE_PHOTO'|'MESSAGE_VOICE'; mediaId:string }
 
 const formatters = new Map<string, Intl.DateTimeFormat>()

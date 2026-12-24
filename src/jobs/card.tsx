@@ -8,7 +8,7 @@ import { localeTags } from '@/region'
 import { Art, type Subject } from '@/ui/art'
 import { IconButton, T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
-import { card, color } from '@/ui/theme'
+import { card, color, statusFrame } from '@/ui/theme'
 import { cardTitleLayout, stackCardSlots } from '@/ui/home-layout'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
@@ -16,7 +16,7 @@ import type { JobCardData, Price } from './models'
 import { amountText, applicationBadge, jobState, jobTimeLabel, ownerSummary, placeText, priceUnit } from './format'
 
 export function Tag({ label, tone = 'green', tick }: {
-  label: string; tone?: 'green' | 'gray' | 'amber' | 'red'; tick?: boolean
+  label: string; tone?: keyof typeof statusFrame; tick?: boolean
 }) {
   const [backgroundColor, ink] = tone === 'amber' ? [color.warm,color.amber] :
     tone === 'red' ? [color.blush,color.danger] :
@@ -62,7 +62,7 @@ export function PersonName({ person, detail, small, more, link, prominent }: {
     <Portrait name={name} avatarId={person.avatarId} flat size={size} />
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <T tone={prominent ? 'card' : small ? 'detail' : 'body'}
-        numberOfLines={link || (small && fontScale > 1.25) ? undefined : prominent ? 2 : 1}>{name}</T>
+        numberOfLines={link || fontScale > 1.25 ? undefined : prominent ? 2 : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
           <StarIcon weight="fill" size={prominent ? 16 : 14} color={color.amber} />
@@ -140,12 +140,15 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
   const { width, fontScale } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
   const paired = compact && align && !selected
-  return <View style={[card, compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
+  const badge = !own && !job.mine && job.applied ?
+    applicationBadge({state:job.applied,mine:true,task:job},t) : {
+      label: job.mine && !own ? t('Moj oglas') : jobState(job.state,t),
+      tone: job.state === 'OPEN' ? 'green' : 'gray',
+    } as const
+  return <View style={[card, statusFrame[badge.tone], compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
     <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}]} testID={'task-' + job.id}>
       <View style={{ gap: 7, paddingRight: onDismiss ? 38 : 0 }}>
-        {own ? <Tag label={jobState(job.state,t)} tone={job.state === 'OPEN' ? 'green' : 'gray'} /> :
-          job.mine ? <Tag label={t('Moj oglas')} /> :
-          job.applied ? <Tag {...applicationBadge({state:job.applied,mine:true},t)}/> : null}
+        <Tag {...badge}/>
         <T tone="card" {...cardTitleLayout(fontScale, paired ? 2 : 3, paired)}>{job.title}</T>
       </View>
       <JobFacts job={job} compact={compact} />

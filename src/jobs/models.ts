@@ -71,7 +71,6 @@ export type Application = {
   worker: Person | null
   blocked: boolean
   capacity: Capacity
-  capacities?: Capacity[]
   covers: number
   amount: number
   minimum: number

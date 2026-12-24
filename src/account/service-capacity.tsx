@@ -50,20 +50,10 @@ function TraderDetails() {
   </>
 }
 
-export function TraderAdvice() {
-  const t=useT()
-  return <View style={s.disclosure} testID="trader-advice">
-    <T tone="detail">{t('Pre nego što se potrošač obaveže, sami mu dostavite podatke o sebi, usluzi, ceni i njegovim pravima.')}</T>
-    <Explanation label={t('Koji podaci su važni?')} testID="trader-info">
-      <TraderDetails/>
-    </Explanation>
-  </View>
-}
-
 // This is the statement attached to the application. A subsequent profile
 // change must never replace it or silently decide a missing declaration.
-export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=false,active=false}: {
-  capacity:unknown;selecting?:boolean;mine?:boolean;compact?:boolean;active?:boolean
+export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=false}: {
+  capacity:unknown;selecting?:boolean;mine?:boolean;compact?:boolean
 }) {
   const t = useT()
   if (!knownCapacity(capacity)) return <CapacityBadge capacity={capacity}/>
@@ -76,10 +66,10 @@ export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=
     t('Pre nego što se potrošač obaveže, sami mu dostavite podatke o sebi, usluzi, ceni i njegovim pravima.') :
     t('Pre ugovaranja usluge proverite podatke o trgovcu, uslovima i svojim pravima.')}</T>
   return <View style={!compact && s.status} testID="provider-disclosure">
-    <Explanation label={label} testID="provider-info" summary={selecting ? rights : active && advice}>
+    <Explanation label={label} testID="provider-info" summary={selecting && rights}>
       {!selecting && rights}
       {mine && <T tone="detail">{t('I fizičko lice je trgovac kada uslugu nudi poslovno ili u druge komercijalne svrhe. Isto važi kada radite u ime ili za račun trgovca. Za svaku uslugu navedite kako je zaista pružate.')}</T>}
-      {!active && advice}
+      {advice}
       {trader && <TraderDetails/>}
       <T tone="detail" muted>{t('USKOČI omogućava povezivanje i razgovor. Izvršilac pruža uslugu i odgovara za svoj rad.')}</T>
     </Explanation>
@@ -94,5 +84,4 @@ const s=StyleSheet.create({
   shrink:{flexShrink:1},
   help:{paddingTop:5,paddingBottom:8,gap:7},
   status:{paddingHorizontal:14,paddingVertical:6,borderRadius:16,backgroundColor:color.wash},
-  disclosure:{gap:6,padding:14,borderRadius:16,backgroundColor:color.wash},
 })

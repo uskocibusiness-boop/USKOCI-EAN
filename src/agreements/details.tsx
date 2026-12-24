@@ -173,7 +173,7 @@ function Detail({g,section,choose,reload,access}:{
       {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')+(unreadDirect?' · '+countMark(unreadDirect):'')}
         testID="agreement-private" onPress={()=>go('/razgovor/'+g.applicationId)}/>}
       {group}
-      {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner} active={g.state==='ACTIVE'}/>}
+      {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner}/>}
       {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}
       <Rule/>
       <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds}

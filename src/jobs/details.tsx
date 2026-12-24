@@ -18,6 +18,7 @@ import { Applications } from './applications'
 import { Apply } from './apply'
 import { Fact, JobFacts, PersonName, Slots, Tag } from './card'
 import { Description } from './description'
+import { JobPhotos } from './photos'
 import { ownerStops } from './stops'
 import { jobState } from './format'
 import { applyStatus, taskAction, taskReads, type TaskAction } from './offer'
@@ -50,7 +51,7 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
     footer={confirm && <Button label={title} loading={pending} disabled={confirm!==action} onPress={submit}
       testID="task-confirm" variant={confirm==='reopen'?'primary':'destructive'}/>}>
     {confirm ? <>
-      <Fact art="document"><T tone="action">{job.title}</T></Fact>
+      <Fact art="tasks"><T tone="action">{job.title}</T></Fact>
       <Notice kind={confirm==='reopen'?'info':'warning'} text={text}/>
       <Notice text={issue(error,t,language)}/>
       <LinkButton style={s.middle} disabled={pending} label={t('Odustanite')}
@@ -72,6 +73,7 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
     {job.state!=='OPEN' && <Tag tone="gray" label={jobState(job.state,t)}/>}
     {job.state==='OPEN' && expired && <Tag tone="gray" label={t('Istekao rok')}/>}
     <T tone="title" accessibilityRole="header">{job.title}</T>
+    {!!job.mediaIds?.length && <JobPhotos ids={job.mediaIds}/>}
     <JobFacts job={job}/>
     {!job.mine ? <PersonName person={job.owner} detail={timeAgo(job.publishedAt,language,job.zone)}
       more={<Slots job={job}/>} link/>:
@@ -79,7 +81,7 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
         <T style={s.time} muted tone="detail">{timeAgo(job.publishedAt,language,job.zone)}</T><Slots job={job}/>
       </View>}
     <Rule/>
-    <Description description={job.description?.trim()===job.title.trim()?null:job.description} handoff={job.handoff} mediaIds={job.mediaIds}
+    <Description description={job.description?.trim()===job.title.trim()?null:job.description} handoff={job.handoff}
       places={job.places} exactPlaces={ownerStops(job)}/>
     {!job.restricted && <><Rule/><PublicQuestions job={job}/></>}
   </Reveal>

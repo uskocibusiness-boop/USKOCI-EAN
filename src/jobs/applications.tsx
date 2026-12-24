@@ -15,28 +15,21 @@ import { countText, timeAgo } from '@/i18n/quantities'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
-import { card, color } from '@/ui/theme'
+import { card, color, statusFrame } from '@/ui/theme'
 import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './applicant-order'
 import { ownSubmission } from './application-history'
 import { Fact, JobFacts, PersonName, PriceLine, Tag } from './card'
 import { applicationBadge, candidateBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
-import { canCorrectCapacity, capacityCorrection } from './apply-capacity'
 import { useDeadline } from './use-deadline'
-import { CapacityChoice, ApplyDeclaration } from './capacity-choice'
-import type { Application, Capacity, Job } from './models'
-
-function OfferLabel({item}: {item:Application}) {
-  const {t}=useLocale()
-  return <Tag {...applicationBadge(item,t)}/>
-}
+import type { Application, Job } from './models'
 
 const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
-  const badge=candidateBadge(item,job.state,expired,t)
-  return <View style={[card,linked && s.linked]}>
+  const badge=candidateBadge(item,job.state,expired,t) ?? applicationBadge(item,t)
+  return <View style={[card,statusFrame[badge.tone],linked && s.linked]}>
     <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
       router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
       {!item.blocked && item.worker?<PersonName prominent person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)}
@@ -47,7 +40,7 @@ const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Applica
           <T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
         {!!item.note && <T tone="detail" numberOfLines={3}>{item.note}</T>}
       </>}
-      {badge && <Tag {...badge}/>}
+      <Tag {...badge}/>
     </Touch>
     {!item.blocked && <View style={s.declaration}><ProviderDisclosure capacity={item.capacity} compact/></View>}
   </View>
@@ -152,30 +145,6 @@ export function Applications({job,focusId,expired}: {job:Job;focusId?:string;exp
 
 type PanelProps={item:Application;visible:boolean;close:()=>void;reload:()=>void;visit:ReturnType<typeof useVisit>}
 
-function CorrectCapacity({item,visible,close,reload,visit}:PanelProps) {
-  const {t,language}=useLocale()
-  const {run,pending,error,clear}=useCommand()
-  const [next,pick]=useState<Capacity>(item.capacity)
-  const body=capacityCorrection(item,next)
-  const submit=async()=>{
-    if (!visible || !body || pending || !canCorrectCapacity(item)) return
-    const current=visit()
-    const result=await run('applications.capacity',body,['applications.get','applications.mine','tasks.get'])
-    if (!current()) return
-    if (!result) {reload();return}
-    close()
-  }
-  return <Sheet visible={visible} title={t('Promenite izjavu')} onClose={()=>{if(!pending) close()}}>
-    {!!item.task && <T tone="action">{item.task.title}</T>}
-    <T tone="detail" muted>{t('Menjate samo ovu prijavu. Radni profil ostaje isti.')}</T>
-    <CapacityChoice available={item.capacities ?? []} value={next} disabled={pending}
-      choose={value=>{pick(value);clear()}}/>
-    <Notice text={issue(error,t,language)}/>
-    <ApplyDeclaration capacity={body?.capacity}/>
-    <Button testID="send-capacity" label={t('Pošaljite izmenu')} disabled={!body} loading={pending} onPress={submit}/>
-  </Sheet>
-}
-
 function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {action:OfferAction}) {
   const {t,language}=useLocale()
   const {run,pending,error}=useCommand()
@@ -228,11 +197,11 @@ export function ApplicationDetail({id}: {id:string}) {
   // the server receipt arrives. Track the visit on this route instead.
   const visit=useVisit()
   const result=useRead<Application>('applications.get',{id},focused)
-  const [action,choose]=useState<{key:number;item:ReturnType<typeof offerSnapshot>;name:OfferAction|'capacity';visible:boolean}>()
+  const [action,choose]=useState<{key:number;item:ReturnType<typeof offerSnapshot>;name:OfferAction;visible:boolean}>()
   useEffect(()=>{
     if (!focused) choose(undefined)
   },[focused])
-  const present=(item:Application,name:OfferAction|'capacity')=>choose(previous=>({
+  const present=(item:Application,name:OfferAction)=>choose(previous=>({
     key:(previous?.key??0)+1,item:offerSnapshot(item),name,visible:true,
   }))
   const close=()=>choose(current=>current && current.key===action?.key ? {...current,visible:false} : current)
@@ -259,9 +228,7 @@ export function ApplicationDetail({id}: {id:string}) {
   }
   const seats=job && job.people>1?countText('person',item.covers,language):undefined
   const agreed={...item,amount:item.selectionAmount??item.amount}
-  const editable=contact && canCorrectCapacity(item)
-  const current=action && sameOffer(action.item,item) &&
-    (action.name==='capacity'?editable:available.includes(action.name))
+  const current=action && sameOffer(action.item,item) && available.includes(action.name)
   const chat=()=>router.push('/razgovor/'+id)
   return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" scrollFooterOnShortScreen
     end={contact && !available.includes('select')?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
@@ -276,7 +243,7 @@ export function ApplicationDetail({id}: {id:string}) {
       </>:undefined}>
     <Reveal style={{gap:16}}>
       {person ? <PersonName person={person} prominent link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
-      <OfferLabel item={item}/>
+      <Tag {...applicationBadge(item,t)}/>
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
         <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
@@ -288,25 +255,19 @@ export function ApplicationDetail({id}: {id:string}) {
       </View>}
       {!!submitted && <T tone="small" muted>{submitted}</T>}
       {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
-      {contact && <View>
-        <ProviderDisclosure capacity={item.capacity} mine={item.mine} compact/>
-        {editable && <LinkButton testID="edit-application-capacity" label={t('Promenite izjavu')}
-          onPress={()=>present(item,'capacity')}/>}
-      </View>}
+      {contact && <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity} mine={item.mine} compact/>}
       {contact && available.includes('select') &&
         <Button variant="soft" icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
       {job && <>
         <Rule/>
         {suggestion && <Row icon={BriefcaseIcon} label={t('Dopunite radni profil')} detail={suggestion}
           testID="application-suggest-service" onPress={openWork}/>}
-        <Row art="document" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={()=>router.push('/zadatak/'+job.id)}/>
+        <Row art="overview" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={()=>router.push('/zadatak/'+job.id)}/>
       </>}
       {action?.visible && !current && !expired && <Notice kind="warning" text={t('Podaci su se promenili. Proverite prijavu.')}/>}
     </Reveal>
-    {action && current && (action.name==='capacity' ?
-      <CorrectCapacity key={action.key} item={item} visible={action.visible && focused} close={close} reload={reload} visit={visit}/> :
-      <ConfirmOffer key={action.key} item={item} action={action.name} visit={visit}
-        visible={action.visible && focused} close={close} reload={reload}/>)}
+    {action && current && <ConfirmOffer key={action.key} item={item} action={action.name}
+      visible={action.visible && focused} close={close} reload={reload} visit={visit}/>}
   </Screen>
 }
 const s=StyleSheet.create({

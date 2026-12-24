@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { amountText } from '../../src/jobs/format.ts'
+import { amountText, applicationBadge } from '../../src/jobs/format.ts'
+import * as theme from '../../src/ui/theme.ts'
 import type { Price } from '../../src/jobs/models.ts'
 
 test('a hidden task keeps the selected amount, not the range offered before selection',()=>{
@@ -19,7 +20,7 @@ test('a hidden task keeps the selected amount, not the range offered before sele
     'react-native':{useWindowDimensions:()=>({fontScale:1})},
     '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(text:string)=>text})},
     '@/ui/home-layout':{cardTitleLayout:()=>({})},'./card':{PriceLine:'PriceLine'},
-    './format':{applicationBadge:()=>({}),submittedLabel:()=>''},
+    '@/ui/theme':theme,'./format':{applicationBadge,submittedLabel:()=>''},
   }
   const output={} as {ApplicationCard:(props:unknown)=>void}
   Function('exports','require',js)(output,(name:string)=>modules[name]??{})

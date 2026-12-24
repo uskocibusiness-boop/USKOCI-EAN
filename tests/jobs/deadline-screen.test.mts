@@ -6,6 +6,7 @@ import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
 import * as deadline from '../../src/jobs/deadline.ts'
 import * as offer from '../../src/jobs/offer.ts'
+import * as theme from '../../src/ui/theme.ts'
 import * as capacity from '../../src/jobs/apply-capacity.ts'
 import * as format from '../../src/jobs/format.ts'
 import * as agreements from '../../src/agreements/models.ts'
@@ -57,7 +58,7 @@ test('istek dok je prozor otvoren ili telefon u pozadini ne šalje zakašnjelu p
       useRead:()=>({data,fetchStatus:'idle'}),useCommand:()=>({clear:noop,run:async(op:string)=>{sent.push(op)}}),
     },
     '@/i18n':{useLocale:()=>({t:(s:string)=>s,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop,countText:noop},
-    '@/region':{formatDateTime:noop},'@/ui/theme':{color:{}},'@/ui/icons':new Proxy({},{get:()=>noop}),
+    '@/region':{formatDateTime:noop},'@/ui/theme':theme,'@/ui/icons':new Proxy({},{get:()=>noop}),
     '@/ui/page':{Rule:noop,Screen:box,Sheet:box},'@/ui/loading':{Reveal:box},'@/ui/art':{Art:noop},
     '@/ui/controls':{Button,LinkButton:Button,IconButton:Button,Row:Button,Field:Button,Notice:Button,Touch:Button,T:noop},
     './deadline.ts':deadline,'@/jobs/deadline':deadline,'./offer':offer,'@/jobs/offer':offer,

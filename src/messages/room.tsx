@@ -16,7 +16,7 @@ import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet } from '@/ui/page'
 import { color, lift } from '@/ui/theme'
 import { agreementGroup, contextLink, delivery, postSelection, postTime, type Post, type Thread } from './models'
-import { Bubble } from './bubble'
+import { Bubble, SubmissionBubble } from './bubble'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
 import { pauseComposer } from './refresh'
@@ -182,6 +182,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         <Retry error={result.error} reload={()=>void result.refetch({cancelRefetch:false})}/>}
     </Screen>
   }
+  const intro=result.note && <SubmissionBubble note={result.note} owner={thread.owner} partner={thread.partner}/>
   const path=contextLink(thread)
   const groupPath=navigation && agreementGroup(thread,id,groupId)
   const him=thread.partner
@@ -196,10 +197,10 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     footer={composer ??
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
-    {!posts.length ? <ScrollView keyboardDismissMode="on-drag">
-      <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
+    {!posts.length ? <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={intro && [s.list,s.noteOnly]}>
+      {intro ?? <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
         detail={group ? t('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.') :
-          t('Ove poruke ostaju između vas dvoje i posle izbora.')}/>
+          t('Ove poruke ostaju između vas dvoje i posle izbora.')}/>}
     </ScrollView> :
       <FlatList testID="thread-posts" ref={list} inverted data={posts} keyExtractor={postKey}
         viewabilityConfig={readView} onViewableItemsChanged={result.onViewableItemsChanged}
@@ -210,7 +211,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         ListFooterComponent={result.isFetchingNextPage ? <Loading/> :
           result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.fetchNextPage({cancelRefetch:false})}/> :
           result.hasNextPage ? <LinkButton label={t('Starije poruke')} disabled={result.isFetching}
-            onPress={()=>void result.fetchNextPage({cancelRefetch:false})}/> : undefined}
+            onPress={()=>void result.fetchNextPage({cancelRefetch:false})}/> : intro}
         renderItem={renderPost}/>}
     {!near && <IconButton style={s.jump} icon={ArrowDownIcon} label={t('Najnovije poruke')}
       onPress={latest} badge={thread.unread} ink={color.green}/>}
@@ -242,7 +243,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
           {!thread.restricted && <T tone="card">{thread.title}</T>}
           {groupPath && <Row art="people" label={t('Zajednički razgovor')} onPress={()=>open(groupPath)}/>}
           {path && !navigation && <Row label={thread.agreementId?t('Pogledajte dogovor'):t('Pogledajte zadatak')}
-            art={thread.agreementId?'agreements':'document'} onPress={()=>open(path)} />}
+            art={thread.agreementId?'agreements':'overview'} onPress={()=>open(path)} />}
           {him?.name && <Row icon={UserIcon} label={him.name} onPress={()=>open('/osoba/'+him.id)}/>}
           {group && <T tone="detail" muted>{t('Učesnici razgovora')}</T>}
           {thread.members?.map(person=><Row key={person.id} label={person.name || t('Bivši korisnik')}
@@ -265,5 +266,6 @@ const s=StyleSheet.create({
   tight:{gap:7},
   surface:{backgroundColor:color.paper},
   list:{paddingHorizontal:12,paddingTop:12,paddingBottom:18,maxWidth:750,width:'100%',alignSelf:'center'},
+  noteOnly:{flexGrow:1,justifyContent:'flex-end'},
   jump:{...lift,position:'absolute',bottom:14,right:17},
 })

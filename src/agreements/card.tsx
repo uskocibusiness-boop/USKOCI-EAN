@@ -4,12 +4,12 @@ import { countMark } from '@/alerts/activity'
 import { ChatCircleIcon } from '@/ui/icons'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { useLocale } from '@/i18n'
+import { useLocale, type Translator } from '@/i18n'
 import { CapacityBadge } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
-import { card, color } from '@/ui/theme'
+import { card, color, statusFrame } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
 import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
@@ -17,8 +17,7 @@ import { formatDateTime } from '@/region'
 import { cancellationInfo, decisionDeadline, type Agreement } from './models'
 import { deadlinePassed } from '@/jobs/deadline'
 
-export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean}) {
-  const {t} = useLocale()
+function agreementBadge(item:Agreement,t:Translator,detail?:boolean) {
   const state = item.state
   const ended = cancellationInfo(item)
   const expired=deadlinePassed(decisionDeadline(item))
@@ -26,9 +25,14 @@ export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean})
     ended.byMe ? t('Vi ste prekinuli dogovor') : t('Druga strana je prekinula dogovor') :
     state==='CANCEL_PENDING' && expired ? t('Predlog istekao') :
     item.mayReview && !expired && !detail ? t('Ocenite saradnju') : agreementState(state,item.owner,t)
-  return <Tag tone={state==='CANCELLED' || (state==='CANCEL_PENDING' && expired) ? 'gray' :
-    (state==='AWAITING' && item.owner) || state==='PROBLEM' || state==='CANCEL_PENDING' ? 'amber' : 'green'}
-    label={label} tick={state==='DONE'} />
+  const tone = state==='CANCELLED' || (state==='CANCEL_PENDING' && expired) ? 'gray' :
+    state==='PROBLEM' ? 'red' : state==='AWAITING' || state==='CANCEL_PENDING' ? 'amber' : 'green'
+  return {label,tone,tick:state==='DONE'} as const
+}
+
+export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean}) {
+  const {t} = useLocale()
+  return <Tag {...agreementBadge(item,t,detail)}/>
 }
 
 export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:boolean}) {
@@ -50,25 +54,25 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const { fontScale,width } = useWindowDimensions()
   const role = item.owner ? t('Vi ste objavili') : t('Vi uskačete')
   const seats = item.task.people>1 ? countText('person',item.covers,language) : undefined
-  const status = item.state!=='ACTIVE'
+  const badge = agreementBadge(item,t)
   const threads=useContext(ThreadCounts)
   const unread=item.restricted?'':countMark(threads.get(item.applicationId)??0)
   const roleByName=!sameJob && !compact && !!item.person && width/fontScale>=360
   const participant=item.person ? <PersonName person={item.person} small={compact} prominent={sameJob} detail={seats}
     more={roleByName?<T tone="small" muted style={s.role}>{role}</T>:undefined}/> :
     <T muted>{t('Kontakt nije dostupan')}</T>
-  return <Touch style={[s.card,width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
+  return <Touch style={[s.card,statusFrame[badge.tone],width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={() => router.push('/dogovor/'+item.id)}
     testID={'agreement-'+item.id}>
     {sameJob && participant}
-    {(unread || sameJob || status || !roleByName || (item.owner && !item.restricted)) && <View style={s.labels}>
+    <View style={s.labels}>
       {!sameJob && !roleByName && <T tone="small" muted>{role}</T>}
-      {(sameJob||status) && <AgreementTag item={item}/>}
+      <Tag {...badge}/>
       {item.owner && !item.restricted && !compact && <CapacityBadge capacity={item.capacity}/>}
       {!!unread && <View style={s.message} testID={'unread-'+item.id}>
         <ChatCircleIcon color={color.green} size={17}/>
         <T tone="label" ink={color.green} accessibilityLabel={t('Nepročitane poruke')+' '+unread}>{unread}</T>
       </View>}
-    </View>}
+    </View>
     {!sameJob && <T tone="card" {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
     {sameJob ? <PriceLine price={item} proposal/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
     {item.state==='CANCELLED' && <CancellationInfo item={item}/>}

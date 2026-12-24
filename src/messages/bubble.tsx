@@ -6,7 +6,7 @@ import { Portrait } from '@/account/shared'
 import { MediaPhoto, VoicePlayer } from '@/media'
 import { T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
-import { dayLabel, grouping, postTime, type delivery, type Post } from './models'
+import { dayLabel, grouping, postTime, type ApplicationNote, type delivery, type Post } from './models'
 import { Quote } from './quote'
 
 type Status=ReturnType<typeof delivery>
@@ -17,6 +17,24 @@ export function Receipt({ status }: { status:Status }) {
   const Icon=read ? ChecksIcon : CheckIcon
   return <View accessible accessibilityLabel={read?t('Pročitano'):t('Poslato')}>
     <Icon size={17} weight="bold" color={read?color.green:color.secondary}/>
+  </View>
+}
+
+// Not a post. The entry has no read check, report action or reply id.
+export function SubmissionBubble({note,owner,partner}: {
+  note:ApplicationNote; owner:boolean; partner:Post['author']|null
+}) {
+  const {t,language}=useLocale()
+  const date=dayLabel(note.at,language,t('Danas'),t('Juče'))
+  return <View style={[s.line,!owner&&s.right,s.first]} testID="thread-application-note">
+    {owner && <View style={s.portrait}>
+      <Portrait flat size={33} name={partner?.name || t('Bivši korisnik')} avatarId={partner?.avatarId??null}/>
+    </View>}
+    <View style={[s.bubble,owner?s.theirs:s.mine,owner?s.theirTail:s.mineTail]}>
+      <T tone="label" ink={color.green}>{t('Poruka uz prijavu')}</T>
+      <T selectable>{note.text}</T>
+      <T tone="small" muted style={s.time}>{date} · {postTime(note.at,language)}</T>
+    </View>
   </View>
 }
 

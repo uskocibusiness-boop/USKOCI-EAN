@@ -40,9 +40,11 @@ export function AgreementList({ taskId, role, text='', active=true }: {
       ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
         <Retry error={result.error} reload={list.next} /> : undefined}
       ListEmptyComponent={<Empty art="agreements"
-        title={role || query ? t('Nema dogovora za ovaj izbor') : taskId ? t('Još nema dogovora') :
+        title={query ? t('Nema dogovora za ovu pretragu.') : role ? t('Nema dogovora u ovoj ulozi.') :
+          taskId ? t('Još niste izabrali osobu za ovaj zadatak.') :
           active ? t('Nemate aktivnih dogovora.') : t('Još nema prethodnih dogovora')}
-        detail={!role && !query && active ? t('Kad odaberete osobu ili neko izabere vas, ovde ćete videti dogovor.') : undefined} />}
+        detail={active && !taskId && !role && !query ?
+          t('Kad odaberete osobu ili neko izabere vas, ovde ćete videti dogovor.') : undefined} />}
       renderItem={({item}) => <AgreementCard item={item} sameJob={!!taskId}/>}/>
   </Reveal>
 }

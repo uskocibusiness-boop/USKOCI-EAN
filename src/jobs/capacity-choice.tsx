@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { CapacityHelp, ProviderDisclosure, TraderAdvice, capacityLabel } from '@/account/service-capacity'
+import { CapacityHelp, ProviderDisclosure, capacityLabel } from '@/account/service-capacity'
 import { knownCapacity } from '@/account/capacity'
 import { useT } from '@/i18n'
 import { Chip, IconButton, T } from '@/ui/controls'
@@ -8,8 +8,8 @@ import { PencilSimpleIcon, XIcon } from '@/ui/icons'
 import { color } from '@/ui/theme'
 import type { Capacity } from './models'
 
-export function CapacityChoice({available,value,choose,disabled,compact=false}: {
-  available: readonly Capacity[]; value?: Capacity; choose:(next:Capacity)=>void; disabled:boolean; compact?:boolean
+export function CapacityChoice({available,value,choose,disabled}: {
+  available: readonly Capacity[]; value?: Capacity; choose:(next:Capacity)=>void; disabled:boolean
 }) {
   const t=useT()
   const [editing,edit]=useState(false)
@@ -19,9 +19,9 @@ export function CapacityChoice({available,value,choose,disabled,compact=false}: 
     <Chip key={key} label={capacityLabel(key,t,true)} testID={'apply-'+key} style={s.chip}
       disabled={disabled} selected={value===key} onPress={()=>{choose(key);edit(false)}}/>
   )}</View>
-  if (compact && valid) return <View testID="apply-capacity" style={s.box}>
+  if (valid) return <View testID="apply-capacity" style={s.box}>
     <View style={s.summary}>
-      <View style={s.copy}><ProviderDisclosure key={value} capacity={value} mine compact active/></View>
+      <View style={s.copy}><ProviderDisclosure key={value} capacity={value} mine compact/></View>
       {options.length>1 && <IconButton testID="apply-change-capacity" plain ink={color.green}
         label={editing?t('Zatvorite'):t('Promenite izjavu')} icon={editing?XIcon:PencilSimpleIcon}
         disabled={disabled} onPress={()=>edit(!editing)}/>}
@@ -30,9 +30,8 @@ export function CapacityChoice({available,value,choose,disabled,compact=false}: 
   </View>
   return <View style={s.box} testID="apply-capacity">
     <T tone="action">{t('Kako nudite ovu uslugu?')}</T>
-    {options.length===1 && valid ? <T tone="action" ink={color.green}>{capacityLabel(value,t,true)}</T> : choices}
+    {choices}
     <CapacityHelp/>
-    {value==='BUSINESS' && valid && <TraderAdvice/>}
   </View>
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  compactTime, contextLink, dayLabel, delivery, grouping, joinHistory, needsRefresh, postSelection,
+  openingNote, type Thread, compactTime, contextLink, dayLabel, delivery, grouping, joinHistory, needsRefresh, postSelection,
   postTime, threadLink, unreadStart, type Conversation, type Post,
 } from '../../src/messages/models.ts'
 import { languages } from '../../src/region/index.ts'
@@ -97,4 +97,31 @@ test('conversation navigation keeps the correct application, agreement or restri
   assert.equal(contextLink({...row,owner:false}),'/zadatak/job')
   assert.equal(contextLink({...row,canOpenTask:false}),undefined)
   assert.equal(contextLink({...row,canOpenTask:false,agreementId:'contract'}),'/dogovor/contract')
+})
+
+test('only the oldest authorized page provides the application note, never a first post',()=>{
+  const note={text:'Termini pre podne.',at:at(0)}
+  const empty:Thread={...row,applicationId:'room',posts:[],members:null,last:null,
+    partner:post(1).author,readThrough:0,unread:0,applicationNote:note}
+  for(const owner of [true,false]) for(const kind of ['APPLICATION','AGREEMENT'] as const) {
+    const page={...empty,owner,kind,agreementId:kind==='AGREEMENT'?'active':null}
+    assert.equal(openingNote('room',page,page,false),note)
+    assert.equal(postSelection(page.posts,'room',true),undefined)
+    const full={...page,applicationNote:undefined,posts:Array.from({length:40},(_,i)=>post(41-i))}
+    assert.equal(openingNote('room',full,page,true),undefined)
+    assert.equal(openingNote('room',full,{...page,posts:[post(1)]},false),note)
+    assert.equal(openingNote('room',full,page,false),note)
+    assert.equal(openingNote('room',full,full,false),undefined)
+    assert.equal(openingNote('room',undefined,page,false),undefined)
+    assert.equal(openingNote('room',page,undefined,false),undefined)
+    for (const changed of [
+      {partner:null},{id:'next'},{owner:!owner},{applicationId:null},{restricted:true},
+      {kind:'GROUP' as const},{partner:{...post(1).author,id:'next'}},
+    ]) {
+      assert.equal(openingNote('room',{...page,...changed},page,false),undefined)
+      assert.equal(openingNote('room',page,{...page,...changed},false),undefined)
+    }
+    for(const invalid of [{text:'  '},{at:'bad'}])
+      assert.equal(openingNote('room',page,{...page,applicationNote:{...note,...invalid}},false),undefined)
+  }
 })

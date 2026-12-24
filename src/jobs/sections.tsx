@@ -8,7 +8,7 @@ import { color } from '@/ui/theme'
 
 export type SectionName='overview'|'agreements'|'applications'|'messages'
 const icons: Record<SectionName,Subject> = {
-  overview:'document',agreements:'agreements',applications:'applications',messages:'chat',
+  overview:'overview',agreements:'agreements',applications:'applications',messages:'chat',
 }
 export const ownerTabs:SectionName[]=['overview','agreements','applications','messages']
 export const workerTabs:SectionName[]=['overview','messages']

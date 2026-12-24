@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { capacityConfirmed, capacityLabel, capacityStatement } from '../../src/account/capacity.ts'
-import { applicationCapacity, canCorrectCapacity, capacityCorrection } from '../../src/jobs/apply-capacity.ts'
+import { applicationCapacity } from '../../src/jobs/apply-capacity.ts'
 import { applicationBody, offerActions, offerSnapshot, sameOffer, selectionBody } from '../../src/jobs/offer.ts'
 import type { Application, Capacity, Job } from '../../src/jobs/models.ts'
 
@@ -14,12 +14,12 @@ const job = {
 const mine:Application = {
   id:'application', taskId:job.id, taskVersion:job.version, version:3, mine:true, blocked:false,
   worker:{id:'applicant',name:'Test',avatarId:null,reviews:0,rating:null}, task:job,
-  capacity:'BUSINESS', capacities:job.capacities, covers:1, currency:'RSD', basis:'TOTAL',
+  capacity:'BUSINESS', covers:1, currency:'RSD', basis:'TOTAL',
   amount:125000, minimum:125000, selectionAmount:125000, note:'Primer',
   appliedAt:'2026-12-21T07:10:00Z', updatedAt:'2026-12-21T07:10:00Z', state:'PENDING',
   agreementId:null, agreementState:null,
 }
-const owner:Application = {...mine,mine:false,capacities:undefined,task:{...job,mine:true}}
+const owner:Application = {...mine,mine:false,task:{...job,mine:true}}
 
 test('activation describes the actual services, and an unknown declaration is never private',()=>{
   for (const value of [undefined,null,'','COMPANY',0,false]) {
@@ -47,21 +47,14 @@ test('the exact server hint can be overridden for this application without editi
   assert.equal(applicationCapacity(['COMPANY' as Capacity]),undefined)
 })
 
-test('a correction changes one pending application with both versions, no worker profile fields',()=>{
-  assert.ok(canCorrectCapacity(mine))
-  const correction = {id:'application',version:3,taskVersion:11,capacity:'PRIVATE',confirm:true}
-  assert.deepEqual(capacityCorrection(mine,'PRIVATE'),correction)
-  assert.deepEqual(capacityCorrection({...mine,capacities:['PRIVATE']},'PRIVATE'),correction)
-  assert.equal(capacityCorrection(mine,'BUSINESS'),undefined)
-  assert.equal(capacityCorrection(mine),undefined)
-  for (const change of [
-    {mine:false}, {state:'WITHDRAWN'}, {state:'SELECTED'}, {state:'EXPIRED'}, {state:'DECLINED'},
-    {task:null}, {task:{...job,restricted:true}}, {task:{...job,state:'CLOSED'}},
-    {blocked:true}, {agreementId:'agreement'}, {capacities:['BUSINESS']}, {capacities:[]}, {capacities:undefined},
-  ] satisfies Partial<Application>[]) {
-    const item={...mine,...change}
-    assert.equal(canCorrectCapacity(item),false)
-    assert.equal(capacityCorrection(item,'PRIVATE'),undefined)
+test('a submitted declaration stays on the application, including while pending',()=>{
+  for (const capacity of ['PRIVATE','BUSINESS'] as const) {
+    const pending={...mine,capacity}
+    assert.deepEqual(offerActions(pending),['withdraw'])
+    assert.equal(selectionBody(pending),undefined)
+    for (const state of ['SELECTED','DECLINED','EXPIRED','WITHDRAWN'] as const)
+      assert.deepEqual(offerActions({...pending,state}),[])
+    assert.equal(offerSnapshot(pending).capacity,capacity)
   }
 })
 
@@ -81,7 +74,7 @@ test('the author confirms the applicant declaration, not a possibly different li
   assert.deepEqual(offerActions({...mine,blocked:true}),['withdraw'])
 })
 
-test('a confirmation expires on a competing correction, change of party, status or quote',()=>{
+test('a confirmation expires on a new revision, change of party, status or quote',()=>{
   const preview=offerSnapshot(owner)
   assert.equal('task' in preview || 'worker' in preview || 'note' in preview,false)
   assert.equal(sameOffer(preview,{...owner}),true)

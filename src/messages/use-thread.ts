@@ -8,7 +8,7 @@ import { canMarkRead, chatPresence } from '@/alerts/presence'
 import { authorizeAccount } from '@/data/account-action'
 import { backend } from '@/data/client'
 import { read, type Params } from '@/data/rpc'
-import { joinHistory, needsRefresh, unreadStart, type Post, type Thread } from './models'
+import { joinHistory, needsRefresh, openingNote, unreadStart, type Post, type Thread } from './models'
 import { failedRead, followLatest, readHistoryPage, ReadReceipts, releaseHistory, roomActivity } from './refresh'
 
 // A delayed auth refresh or a change of account must never send a read
@@ -90,6 +90,7 @@ export function useThread(id:string,covered=false,pinned=false) {
   })
   const data=failedRead(query)?undefined:query.data
   const thread=data?.pages[0]
+  const note=openingNote(id,thread,data?.pages.at(-1),query.hasNextPage || query.isFetchNextPageError)
   const allowed=active && thread?.id===id
   const posts=useMemo(() => joinHistory(data?.pages.map(page=>page.posts) ?? []),[data])
   const [near,latest] = useState(true)
@@ -184,5 +185,5 @@ export function useThread(id:string,covered=false,pinned=false) {
     const top=viewableItems.find(v => v.index===0 && v.isViewable)?.item.id
     if (top!==visible.current) { visible.current=top; show(top) }
   },[])
-  return { ...query,thread,posts,near,reach,active,enabled,unreadId,sent,onViewableItemsChanged }
+  return { ...query,thread,posts,note,near,reach,active,enabled,unreadId,sent,onViewableItemsChanged }
 }
