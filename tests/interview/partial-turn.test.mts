@@ -32,7 +32,7 @@ test('the real provider envelope has no blank form on a detour and no repeated f
     return envelope(answer)
   })
   const changed=await runInterview({...input,facts:saved.facts,text:'Može i četiri hiljade.'},async req=>{
-    const answer={...step,task:[{payment:{mode:'MY_PRICE',minor:400000,currency:'RSD'}}]}
+    const answer={...step,task:{payment:{mode:'MY_PRICE',minor:400000,currency:'RSD'}}}
     assertSchema(req.generationConfig.responseJsonSchema,answer)
     return envelope(answer)
   })

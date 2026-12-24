@@ -73,7 +73,7 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
       assert.equal(issue.section,'remoteMap')
       return async r=>{
         calls.push('repair')
-        assert.match(r.systemInstruction.parts.at(-1)!.text,/reply\.mode=ON_SITE.*services izaberite ON_SITE/)
+        assert.match(r.systemInstruction.parts.map(p=>p.text).join('\n'),/task\.services/)
         return provider(changed)(r)
       }
     },undefined,async outcome=>{

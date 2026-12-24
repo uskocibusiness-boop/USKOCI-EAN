@@ -41,7 +41,7 @@ const instructions: Record<Role,string> = {
     'known je stanje pre poslednje poruke text. U task upišite sve što je u text drugačije ili novo. Svaki promenjeni uslov ima svoje polje, nezavisno od pretrage mesta i od pisanja opisa.',
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
     'Prvi title i description sastavite za pregled (READY ili next READY) iz celog razgovora i known.scope. Kasnije ih menjajte samo kad se sam posao ili tekst menja. Proverite tada i odgovara li izbor usluge opisu. Poslednja odluka o tome ko dolazi važi u celom opisu. Pišite prirodno u prvom licu, proverite gramatiku i izostavite opšte fraze.',
-    'Opis govori šta se radi, koliko posla ima, koja oprema treba, ko šta preuzima i koje su posebne okolnosti. Pišite samo saopštene činjenice. Ne pretpostavljajte čiji je prostor ili kako je organizovan dolazak. Izostavite ono što već pokazuju polja za vreme, cenu i broj izvršilaca. Posle izmene uskladite i raniji tekst ako sada protivreči ovim poljima. Sve što precizira mesto ostaje na privatnoj mapi.',
+    'Odvojite ŠTA od GDE. U javnom opisu sažmite šta, koliko, opremu, posebne zahteve i ko dolazi. Bez cene, datuma ili broja izvršilaca. Sve što služi pronalaženju mesta ide isključivo na privatnu mapu. Ne prenosite deo rečenice koji otkriva lokaciju ni uz preuzimanje i dostavu.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
     'Prevoz putnika razlikujte od robe. Ako je nejasno ko putuje ili dolazi, pitajte. Ne birajte sličnu uslugu na silu.',
@@ -92,7 +92,7 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 const publicCopy={
   title:{type:['string','null'],description:'Radnja i predmet, bez lokacije.'},
   description:{...list({...text,description:'Javna rečenica o poslu, bez lokacije, orijentira i kontakta.'}),type:['array','null'],minItems:1,maxItems:6,
-    description:'Obim rada i aktuelni uslovi koje druga polja ne prikazuju. Lica i mesta ostaju privatni, čak i javni objekat.'},
+    description:'Ceo opis i uslovi, deo dana, ko dolazi i šta preuzima. Lica i mesta ostaju privatni, čak i javni objekat.'},
 }
 
 type FormState = {
@@ -258,18 +258,12 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // The list guides fact collection. Writing the public copy is Gemini's
   // responsibility at review, not a question for the person after each edit.
   const unknown=needed.filter(k=>k!=='title' && k!=='description')
-  // While the task is taking shape, missing fields guide collection.
-  // Once its terms are set, edits can come in any order. Constrained
-  // object decoding can skip a preceding field and cannot go back to it.
-  const changes={...details,scope,title,description}
-  const task=incomplete || unknown.length ? {
-    ...object(changes,incomplete?needed:[]),type:incomplete?'object':['object','null'],
-    description:'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+(incomplete?needed:unknown).join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.',
-  } : {
-    type:['array','null'],minItems:1,maxItems:Object.keys(changes).length,
-    items:{anyOf:Object.entries(changes).map(([field,spec])=>object({[field]:spec},[field]))},
-    description:'Za svaku promenu iz text dodajte jednu stavku sa samo tim poljem. Pratite redosled iz poruke. Isti ključ samo jednom, sa konačnom vrednošću. Obuhvatite i promene uz mapu ili opis. Bez promene null.',
-  }
+  // Confirming a pin says nothing about price or availability. A normal
+  // turn is always a delta, including the first turn after the map.
+  const task={...object({...details,scope,title,description},incomplete?needed:[]),type:incomplete?'object':['object','null'],
+    description:unknown.length
+      ? 'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+unknown.join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.'
+      : 'Vratite sve razlike između text i known. Primer strukture za „sada tražim četiri izvršioca, slobodan termin, neka svako da ponudu“ je {"time":{"kind":"FLEXIBLE","from":null,"until":null},"payment":{"mode":"OFFERS"},"people":4}. To je samo primer. Bez izmene task=null.'}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.
   const reply={anyOf:[prose,...actions],description:'Nova lokacija traži radnju mape. Inače kratka poruka.'}
@@ -354,7 +348,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za predaju u radionici treba samo javni grad ili naselje u exchangeCity, bez adrese. Za slanje ship. Ako način ili mesto predaje nije poznato, ASK i razjasnite ga. Ako izvršilac mora doći do korisnika, ON_SITE bez oba polja.'
-    : section==='remoteMap' ? 'Dolazak izvršioca na dogovorenu tačku zahteva ON_SITE. Ako se menja samo način iste usluge, uz radnju mape upišite reply.mode=ON_SITE gde je ponuđen, bez polja services. Inače u services izaberite ON_SITE bez ship i exchangeCity. Za samostalnu predaju ili slanje samo REMOTE i tekst bez mape. Ako nije jasno ko dolazi, pitajte bez mape.'
+    : section==='remoteMap' ? 'Dolazak izvršioca na dogovorenu tačku zahteva ON_SITE. Ako se menja samo način iste usluge, uz radnju mape upišite reply.mode=ON_SITE gde je ponuđen, bez task.services. Inače u task.services izaberite ON_SITE bez ship i exchangeCity. Za samostalnu predaju ili slanje samo REMOTE i tekst bez mape. Ako nije jasno ko dolazi, pitajte bez mape.'
     : section==='places' ? 'Za rad na daljinu uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u stops.'
     : section==='outputLimit' ? 'Prethodni izlaz nije završen. Odgovorite kratko, svaki podatak samo jednom. Za ispravku teksta zadržite uslove u nekoliko jednostavnih rečenica.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
@@ -371,7 +365,7 @@ export type InterviewEvent = {
   generation:GeminiRequest['generationConfig']
 }
 // Only sent to the model. The diagnostic record must never contain draft values.
-export type Recheck = Correction & {previousChanges?:Record<string,unknown>|unknown[];oneArea?:boolean}
+export type Recheck = Correction & {previousChanges?:Record<string,unknown>;oneArea?:boolean}
 
 export function modelRequest(input: InterviewInput, correction?:Recheck, deliveredQuestion?:string, event?:InterviewEvent) {
   if (!input.catalog) throw Error('CATALOG_UNAVAILABLE')
@@ -496,7 +490,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i newLevels=[]. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(checkPlacement ? [{
       text:input.role==='NEED'
-        ? 'Uporedite opis posla i known.scope sa užim uslugama u known.services[0].narrower. Ako tražena veština spada u neku od njih, sada u task dopunite services tim užim ref i eventualnom novom specijalnošću. Zadržite druge uslove. Bez promene izostavite.'
+        ? 'Uporedite opis posla i known.scope sa užim uslugama u known.services[0].narrower. Ako tražena veština spada u neku od njih, sada dopunite task.services tim užim ref i eventualnom novom specijalnošću. Zadržite druge uslove. Bez promene izostavite.'
         : 'U known.services je predlog novog posla. Proverite da li je newLevels vrsta neke od usluga u narrower. Tada uz replaceIndex ispravite u services i taj ref uz ostatak novih nivoa i sačuvajte ostale uslove. Bez promene izostavite.',
     }] : []),...(event ? [{text:event.instruction}] : []),...(correction ? [{
       text:repairInstructions(correction,input.role)+(previousChanges

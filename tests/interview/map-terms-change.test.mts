@@ -34,7 +34,7 @@ for(const scenario of ['direct','repair','withdraw'] as const) {
         const current=contextOf(r)
         assert.equal(current.text,before.text)
         assert.deepEqual(current.known.time,slot(16))
-        assert.deepEqual(current.previousChanges,Object.entries(change).map(([k,v])=>({[k]:v})))
+        assert.deepEqual(current.previousChanges,change)
         assert.equal('reply' in current.previousChanges,false)
         return envelope(checkedDecision(r.generationConfig.responseJsonSchema,turn(scenario==='withdraw'?null:change,lookup)))
       }
