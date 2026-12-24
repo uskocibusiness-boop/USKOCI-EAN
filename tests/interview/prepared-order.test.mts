@@ -21,7 +21,9 @@ test('made-to-order customer pickup stays on the same service for both sides, wi
     },undefined,async()=>assert.fail('customer pickup does not require a visit pin'))
     assert.equal(result.status,'READY')
     const [service]=result.facts.services
-    assert.equal(service?.id,base.catalog.nodes.find(node=>node.label===label)?.id)
+    const expected=base.catalog?.nodes.find(node=>node.label===label)
+    assert.ok(expected)
+    assert.equal(service?.id,expected.id)
     assert.deepEqual(service?.modes,['REMOTE'])
     assert.deepEqual(service?.handoff,{required:true,localExchange:{city:exchangeCity,countryCode:'RS'}})
     assert.equal(result.facts.locations,undefined)
