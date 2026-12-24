@@ -1283,6 +1283,51 @@ test('a watch-only turn from another device never becomes eligible for resubmiss
   await page.retry()
   assert.equal(app.sent.length,0)
 })
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' a watched failure stays linked to the failed turn on return without replaying it',async()=>{
+    const app=fixture(),packet={...previous,role}
+    const draft=app.record(packet,'SENT')
+    const page=await app.open(role,draft.id)
+    draft.turns.pop()
+    app.record(packet,'FAILED')
+    await page.checkAgain()
+    assert.equal(page.snapshot().text,packet.text)
+    assert.equal(page.snapshot().restoredRequestId,packet.requestId)
+    page.close()
+    const again=await app.open(role,draft.id)
+    assert.equal(again.snapshot().restoredRequestId,packet.requestId)
+    assert.equal(again.snapshot().pending,undefined)
+    assert.equal(app.sent.length,0)
+    again.close()
+  })
+  test(role+' a verified retry answered on another device clears only the unchanged failed editor',async t=>{
+    t.mock.timers.enable({apis:['Date'],now:Date.now()})
+    for (const scenario of ['answered','retyped','unconfirmed','other','photo']) {
+      if (role==='WORKER' && (scenario==='unconfirmed' || scenario==='photo')) continue
+      const app=fixture(),draft=app.record({...previous,role})
+      const page=await app.open(role,draft.id)
+      app.io.send=async p=>{
+        app.sent.push(p)
+        return {id:p.draftId,state:'FAILED',draft:app.record(p,'FAILED'),code:'MODEL_TIMEOUT'}
+      }
+      if(scenario==='photo') page.addChatPhotos(['local'])
+      await page.send('Može i popodne.')
+      const first=app.sent[0]!
+      if(scenario==='retyped') { page.write('');page.write(first.text) }
+      page.close()
+      t.mock.timers.tick(1_896_000)
+      const remote=app.record({...first,requestId:'remote',text:scenario==='other'?'Druga izmena.':first.text})
+      if(role==='NEED' && scenario!=='unconfirmed') remote.turns.at(-1)!.repeatOf=first.requestId
+      const resumed=await app.open(role,draft.id)
+      assert.equal(resumed.snapshot().text,scenario==='answered'?'':first.text,scenario)
+      assert.equal(resumed.snapshot().focus,undefined)
+      assert.equal((await resumed.book.load(draft.id))?.input?.text,scenario==='answered'?undefined:first.text,scenario)
+      assert.equal(app.sent.length,1)
+      assert.equal(app.statuses.length,0)
+      resumed.close()
+    }
+  })
+}
 test('a published draft does not count as a confirmed delete, reusing the original mutation requires user action',async()=>{
   const app=fixture()
   const draft=app.record(previous)

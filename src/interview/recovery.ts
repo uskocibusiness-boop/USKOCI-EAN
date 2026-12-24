@@ -48,6 +48,25 @@ export function visibleTurns({turns,role,stage,id,version}: Draft, pending?: Pen
   })
 }
 
+// A different device may have retried this exact failure while we were away.
+// Never consume a free-standing edit, an attachment, or a similar later turn.
+export function answeredRetry(draft:Draft|undefined, id:string|undefined,
+  input:Pick<PendingTurn,'version'|'text'|'chatMediaIds'|'focus'>) {
+  if (!draft || !id || draft.version<=input.version || !input.text || input.chatMediaIds?.length ||
+      draft.stage==='BLOCK' || draft.stage==='REVIEW') return false
+  const first=draft.turns.findIndex(t=>t.requestId===id)
+  if (first<0 || draft.turns[first]?.state!=='FAILED') return false
+  for (let i=first;i<draft.turns.length;i++) {
+    const turn=draft.turns[i]!
+    if (turn.version!==input.version || turn.text!==input.text || turn.chatMediaIds?.length ||
+        (input.focus ? !sameFocus(input.focus,turn.focus) : turn.focus)) return false
+    if (i>first && draft.role==='NEED' && turn.repeatOf!==draft.turns[i-1]!.requestId) return false
+    if (turn.state==='DONE') return !!turn.reply?.trim() || (draft.role==='NEED' && mapAnswer(turn))
+    if (turn.state!=='FAILED' || turn.reply!=null || turn.afterMapReply || turn.placesChanged) return false
+  }
+  return false
+}
+
 // Save only editor fields. A later explicit send must establish permissions anew.
 export function editableFields(packet:PendingTurn) {
   return { text:packet.text, ...(packet.focus ? {focus:packet.focus} : {}),

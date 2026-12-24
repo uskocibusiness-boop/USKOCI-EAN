@@ -3,7 +3,7 @@ import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, outdatedProfile, readyPoints, unansweredReview, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
 import { acknowledgedRoute, samePin } from './point-flow.ts'
-import { editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
+import { answeredRetry, editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
 import { fault, turnReceipt, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 import { waitForReceipt, type Connectivity } from './receipt.ts'
@@ -142,6 +142,12 @@ export function createDraftController(userId:string, role:Role, existing:string|
     const ids=pendingPhotos([],source.chatMediaIds).filter(photo=>!used.has(photo))
     if (ids.length) set({heldPhotos:{source,ids}})
   }
+  async function restoreJournal(source?:Input):Promise<void> {
+    if (!source?.fromServer || !answeredRetry(state.draft,source.restoredRequestId,source)) return restoreRevision(source)
+    // Compare and clear only the unchanged local copy. A newer edit wins.
+    if (!await book.compose(id,undefined,source)) return reconcile()
+    restore()
+  }
   function discardEditor() {
     clearTimer()
     restore()
@@ -230,7 +236,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     } else if (result.state==='FAILED' || result.state==='DONE') {
       const current = result.draft ? saved(result.draft) : state.draft
       io.invalidate(false)
-      if (result.state==='FAILED') {
+      if (result.state==='FAILED' && !answeredRetry(current,packet.requestId,packet)) {
         // A terminal receipt can arrive without its transcript when the
         // subsequent read goes offline. Never infer approval from that
         // stale view if the user clears the returned text.
@@ -250,7 +256,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         issue = io.failure(outdatedProfile(current) ? 'PROFILE_CHANGED' : failedCode(result.code,packet.chatMediaIds))
         fields = !current && packet.version===0 && !op.watchOnly ?
           {text:packet.text,chatMediaIds:packet.chatMediaIds} : retryFields(packet,current)
-        if (!op.watchOnly && packet.version===(current?.version ?? 0)) fields.restoredRequestId=packet.requestId
+        if (packet.version===(current?.version ?? 0)) fields.restoredRequestId=packet.requestId
       }
     }
     let next = fields && !state.published && (fields.text || fields.chatMediaIds?.length) ?
@@ -267,7 +273,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       // render. The journal above keeps the latest receipt for reopening.
       const previous=result.state==='FAILED' && !result.draft && op.restoredRequestId &&
         state.draft?.turns.at(-1)?.requestId===op.restoredRequestId
-      restoreRevision(previous && next?.restoredRequestId ? {...next,restoredRequestId:op.restoredRequestId} : next)
+      await restoreJournal(previous && next?.restoredRequestId ? {...next,restoredRequestId:op.restoredRequestId} : next)
       set({issue})
     }
   }
@@ -618,7 +624,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       set({pending:{kind:'interview',packet:other,watchOnly:true}})
       return
     }
-    restoreRevision(fields)
+    await restoreJournal(fields)
   }
   function resolvePhotos(shown:Pick<State,'draft'|'heldPhotos'>,keep:boolean) {
     const {draft,heldPhotos}=state

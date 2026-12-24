@@ -42,7 +42,7 @@ begin
   perform pg_temp.expect(jsonb_array_length(doc->'turns')=60 and doc#>>'{turns,0,text}'='Poruka 3'
     and doc#>'{turns,58,reply}'='null'::jsonb
     and exists (select 1 from private.turns t where t.draft_id=job and t.version=61 and t.answer='Odgovor 61') and not ((doc#>'{turns,58}')?'focus')
-    and not ((doc#>'{turns,58}')?'version'),'bounded history hides unverified replies while preserving the legacy record');
+    and doc#>'{turns,58,version}'='61'::jsonb,'legacy revision is preserved without a focus or an unverified reply');
   last_turn:=doc#>'{turns,-1}';
   perform pg_temp.expect(last_turn->>'requestId'=request::text and last_turn->>'state'='SENT'
     and last_turn->'focus'=place_focus and last_turn->>'version'='62' and last_turn->'reply'='null'::jsonb,

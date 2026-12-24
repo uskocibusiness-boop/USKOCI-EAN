@@ -42,7 +42,7 @@ begin
     packet:=packet||jsonb_build_object('version',1,'text',edit);
     perform public.uskoci_interview_step(actor,sid,'begin',ids||packet);
     perform public.uskoci_interview_step(actor,sid,'reserve',ids||reserve);
-    perform public.uskoci_interview_step(actor,sid,'fail',ids||'{"mayClarify":true,"usage":{"totalTokenCount":74}}');
+    receipt:=public.uskoci_interview_step(actor,sid,'fail',ids||'{"includeDraft":true,"mayClarify":true,"usage":{"totalTokenCount":74}}');
     perform set_config('request.jwt.claims',auth_claims::text,true);
     set local role authenticated;
     turns:=public.uskoci_read('drafts.get',jsonb_build_object('id',draft))->'turns';
@@ -51,6 +51,9 @@ begin
       raise exception 'A failed edit did not prevent %',op;
     exception when raise_exception then if sqlerrm<>'STALE' then raise; end if; end;
     reset role;
+    perform pg_temp.expect(receipt#>'{draft,turns}'=turns and turns#>'{0,version}'='0'::jsonb
+      and turns#>'{1,version}'='1'::jsonb and not ((turns->1)?'focus'),
+      'an unfocused failure retains its submitted revision on receipt and reload');
     perform pg_temp.expect(turns#>>'{0,requestId}'=first_id::text and turns#>>'{-1,state}'='FAILED',
       'failed edit is newer than the proposal');
     perform set_config('request.jwt.claims','{"role":"service_role"}',true);
@@ -60,12 +63,16 @@ begin
     perform pg_temp.expect((receipt->>'unappliedText') is not distinct from
       case when role_name='WORKER' then edit end,'only a different message needs the failed edit');
     perform public.uskoci_interview_step(actor,sid,'reserve',ids||reserve);
-    receipt:=public.uskoci_interview_step(actor,sid,'finish',ids||jsonb_build_object('result',answer));
+    receipt:=public.uskoci_interview_step(actor,sid,'finish',ids||jsonb_build_object('includeDraft',true,'result',answer));
     perform set_config('request.jwt.claims',auth_claims::text,true);
     set local role authenticated;
     turns:=public.uskoci_read('drafts.get',jsonb_build_object('id',draft))->'turns';
     perform public.uskoci_commit(op,body||'{"version":2}',gen_random_uuid());
     reset role;
+    perform pg_temp.expect(receipt#>'{draft,turns}'=turns and receipt#>'{draft,version}'='2'::jsonb
+      and turns#>'{0,version}'='0'::jsonb and turns#>'{1,version}'='1'::jsonb
+      and turns#>'{2,version}'='1'::jsonb and not ((turns->2)?'focus'),
+      'both attempts refer to revision one after success advances the draft to two');
     perform pg_temp.expect(jsonb_array_length(turns)=3 and turns#>>'{0,requestId}'=first_id::text
       and turns#>>'{1,requestId}'=failed_id::text and turns#>>'{2,requestId}'=final_id::text
       and turns#>>'{2,state}'='DONE' and (turns#>>'{2,repeatOf}') is not distinct from
