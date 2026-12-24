@@ -5,7 +5,7 @@ export type Connectivity = {
   subscribe(listener:(online:boolean)=>void):()=>void
 }
 
-export function waitForReceipt(network:Connectivity,delay:number|undefined,read:()=>void) {
+export function waitForReceipt(network:Connectivity,delay:number|undefined,read:()=>void,earliestAt=0) {
   let timer:ReturnType<typeof setTimeout>|undefined
   let stopped=false
   const run=()=>{
@@ -16,7 +16,12 @@ export function waitForReceipt(network:Connectivity,delay:number|undefined,read:
   }
   const off=network.subscribe(online=>{
     clearTimeout(timer)
-    if (online) run()
+    if (!online || stopped) return
+    // A reconnect normally checks immediately. A timed map read must
+    // still give its pending generation the agreed time to finish.
+    const remaining=earliestAt-Date.now()
+    if (remaining>0) timer=setTimeout(run,remaining)
+    else run()
   })
   if (delay!==undefined && network.isOnline()) timer=setTimeout(run,delay)
   return ()=>{stopped=true;clearTimeout(timer);off()}

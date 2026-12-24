@@ -110,6 +110,6 @@ export function draftSummary(d:Draft,language:Language,t:Translator):Summary {
       endsAt:a.schedule.endsAt ?? null,zone:market.timeZone,durationMinutes:a.durationMinutes ?? null},language,t)
     facts.push({art:'calendar',text:when})
   }
-  if (a.people && a.people>1) facts.push({art:'people',text:countText('person',a.people,language)})
+  if (a.people) facts.push({art:'people',text:countText('person',a.people,language)})
   return {title:a.title ?? '',facts}
 }

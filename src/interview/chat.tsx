@@ -537,9 +537,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               suggestMap={!!route && shownRoute.current!==route} assist={mapChoice.enabled} onPan={pan}
               active={!view && !menu && !reportLink && !ai.dialog && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
               onEditing={showLocation} onDiscardEdit={session.dismiss} onSave={savePoints}/>}
-            {!question && session.askingMap===turn.requestId && <PendingAnswer work={false} fresh={false}/>}
+            {!question && (session.askingMap===turn.requestId ||
+              (!pending && !locationEditing && !hasInput && session.online && session.mapRead?.turnId===turn.requestId)) &&
+              <PendingAnswer work={false} fresh={false}/>}
             {!question && !pending && !locationEditing && !session.askingMap && turn===reply &&
-              session.mapNoReply===turn.requestId && d.facts.mapNext?.turnId===turn.requestId &&
+              (!session.mapRead || !session.online) && session.mapNoReply===turn.requestId && d.facts.mapNext?.turnId===turn.requestId &&
               <T tone="detail" muted testID="map-no-reply" accessibilityLiveRegion="polite">
                 {t('Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.')}
               </T>}
@@ -568,6 +570,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
           draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}
         {d && step==='ready' && <DraftCard key={d.id} draft={d} enter={arriving} disabled={locked}
+          unchanged={session.unchangedDraft}
           open={()=>{Keyboard.dismiss();follow.current=true;review({id:d.id,turnId:d.turns.at(-1)?.requestId})}}/>}
       </>}
       {scrollNotes && <View style={{gap:5}}>{notes}</View>}

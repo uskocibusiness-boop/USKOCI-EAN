@@ -130,7 +130,7 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
       const services=delta.services.map(row=>{
         check(isPlain(row) && 'replaceIndex' in row,'offerIndex')
         if (row.replaceIndex!==null) return row
-        const {replaceIndex,...addition}=row
+        const {replaceIndex:_replaceIndex,...addition}=row
         check('ref' in addition && 'path' in addition && 'modes' in addition && 'capacity' in addition,'offerIndex')
         return addition
       })
@@ -302,9 +302,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Recheck,deliveredQuestion?:string) => {
-    const {request}=modelRequest(context,feedback,deliveredQuestion)
+    const {request,questionOnTrim}=modelRequest(context,feedback,deliveredQuestion)
     const raw=await send(request,feedback?.previousChanges ? ()=>
-      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined)
+      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined,questionOnTrim)
     const usage=metering(raw)
     account?.(usage)
     try {

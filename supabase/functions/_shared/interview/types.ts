@@ -82,6 +82,8 @@ export interface InterviewFacts {
   bio?: string
   /** Private, unaccepted proposal. Only bio is included in a published work profile. */
   bioSuggestion?: string
+  /** Private decision for this interview, independent of any previously approved bio. */
+  bioSkipped?: true
   areas?: string[]
   /** Named, same-market coverage, with no radius pins. Ordered like areas. */
   territoryIds?: string[]
@@ -169,7 +171,8 @@ export interface GeminiRequest {
   }
 }
 
-export type GeminiTransport = (body: GeminiRequest, withoutChanges?: () => GeminiRequest) => Promise<unknown>
+export type GeminiTransport = (body: GeminiRequest, withoutChanges?: () => GeminiRequest,
+  questionOnTrim?:string) => Promise<unknown>
 
 export interface InterviewResult {
   mapAck?: true

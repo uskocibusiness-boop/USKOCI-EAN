@@ -1,9 +1,9 @@
 import type { createEntries, Fields, Input, Journal, MapTicket, Mutation } from './entries.ts'
 import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
-import { activeTurn, outdatedProfile, readyPoints, unansweredReview, type Draft, type InterviewFocus, type Outcome, type Role } from './models.ts'
+import { activeTurn, outdatedProfile, readyPoints, unansweredReview, type Draft, type InterviewFocus, type Outcome, type PendingTurn, type Role } from './models.ts'
 import { acknowledgedRoute, samePin } from './point-flow.ts'
-import { answeredRetry, editableFields, interruptedEdit, restoredOutcome, retryFields } from './recovery.ts'
+import { answeredRetry, editableFields, interruptedEdit, restoredOutcome, retryFields, unchangedReview } from './recovery.ts'
 import { beforePost, fault, prepareUntil, turnReceipt, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 import { waitForReceipt, type Connectivity } from './receipt.ts'
@@ -40,10 +40,22 @@ type State = Fields & {
   recovery?:'network'|'reconnect'
   askingMap?:string
   mapNoReply?:string
+  mapRead?:{turnId:string;at:number;last:number}
+  unchangedDraft?:boolean
   heldPhotos?:{source:Input;ids:string[]}
 }
 const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
+// The server gives this question up to 12 s of generation, plus acquiring
+// the grant and persisting its result. Never cancel it halfway through.
+const mapWindow=15_000
 const publishes = (op:Mutation) => op==='work.accept' || op==='tasks.publish'
+
+function sameConfirmedMap(draft:Draft,value:Draft,turnId:string) {
+  const last=Array.isArray(value.turns) && value.turns.at(-1)
+  return value.id===draft.id && value.role==='NEED' && value.market===draft.market &&
+    value.version===draft.version && Array.isArray(value.points) && value.points.length===draft.points.length &&
+    draft.points.every((p,i)=>samePin(p,value.points[i])) && last && last.requestId===turnId && last.state==='DONE'
+}
 
 // Only the saved selection is acknowledged here. Approval for publication
 // still comes from the independent, current review of each file.
@@ -157,7 +169,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     clearTimer()
     restore()
   }
-  function saved(value:Draft) {
+  function saved(value:Draft,packet?:PendingTurn) {
     if (!book.valid(id) || value?.id !== id || value.role !== role || !Array.isArray(value.turns)) throw io.failure('INTERVIEW_DRAFT')
     if (state.draft && value.version < state.draft.version) throw io.failure('INTERVIEW_DRAFT')
     // A missed realtime event must not offer this draft again on the profile or home page.
@@ -165,13 +177,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
     stream++
     // mapNext alone is not evidence that a follow-up was requested or failed.
     const last=value.turns.at(-1)
-    const mapNoReply=value.role==='NEED' && value.stage==='ASK' && last?.state==='DONE' &&
+    const awaitingMap=value.role==='NEED' && value.stage==='ASK' && last?.state==='DONE' &&
       last.requestId===value.facts.mapNext?.turnId && !value.facts.afterMap && !last.afterMapReply &&
-      value.points.length===value.facts.locations?.length && readyPoints(value.points) &&
-      (last.mapFollowupFailed===true || (state.draft?.version===value.version && state.mapNoReply===last.requestId))
+      value.points.length===value.facts.locations?.length && readyPoints(value.points)
+    const continuing=awaitingMap && state.draft && sameConfirmedMap(state.draft,value,last.requestId)
+    const mapNoReply=awaitingMap && (last.mapFollowupFailed===true || (continuing && state.mapNoReply===last.requestId))
       ? last.requestId : undefined
+    const mapRead=continuing && !last.mapFollowupFailed && state.mapRead?.turnId===last.requestId
+      ? state.mapRead : undefined
     set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined,
-      mapNoReply,
+      mapNoReply,mapRead,unchangedDraft:packet && unchangedReview(state.draft,value,packet),
       restoredRequestId:state.draft?.version===value.version ? state.restoredRequestId : undefined})
     return value
   }
@@ -264,7 +279,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       fields = stale ? retryFields(packet,current) :
         {text:packet.text,focus:packet.focus,chatMediaIds:packet.chatMediaIds}
     } else if (result.state==='FAILED' || result.state==='DONE') {
-      const current = result.draft ? saved(result.draft) : state.draft
+      const current = result.draft ? saved(result.draft,result.state==='DONE' && !op.watchOnly ? packet : undefined) : state.draft
       io.invalidate(false)
       if (result.state==='FAILED' && !answeredRetry(current,packet.requestId,packet)) {
         // A terminal receipt can arrive without its transcript when the
@@ -339,23 +354,43 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return io.commit(op,await token())
     }
   }
+  // A compatible SKIP on recovery can mean the original grant is still
+  // pending. Keep only a short-lived read schedule in the visible controller.
+  function observeMap(turnId:string) {
+    const now=Date.now()
+    set({mapRead:{turnId,at:now+initial.delayMs*2,last:now+mapWindow}})
+  }
+  function applyMapRead(draft:Draft,turnId:string,value?:Draft) {
+    if (!value) return 'waiting'
+    if (!sameConfirmedMap(draft,value,turnId)) return 'stale'
+    const last=value.turns.at(-1)!
+    if (value.facts.afterMap?.turnId===turnId || last.afterMapReply || last.mapFollowupFailed===true) {
+      saved(value)
+      return 'settled'
+    }
+    return value.stage==='ASK' && value.facts.mapNext?.turnId===turnId ? 'waiting' : 'stale'
+  }
   // At most one recovery, using the same server receipt, not another pin
   // write or another user turn. SQL can reserve only once per confirmation.
   async function askAfterMap(question:MapTicket,resume=false) {
     const release=book.claimQuestion(id,question)
-    if (!release) return
     let uncertain=false
     try {
-      if (resume && !await book.finishQuestion(id,question)) return
+      const claimed=release && (!resume || await book.finishQuestion(id,question))
       const api=io.confirmedMap
       const draft=state.draft
       const next=draft?.facts.mapNext
+      const last=draft?.turns.at(-1)
       if (!api || api.sessionId!==question.sessionId || !api.canSend() || !(question.until>Date.now()) ||
           draft?.role!=='NEED' || draft.market!=='RS' || draft.stage!=='ASK' || draft.version!==question.version ||
           !Number.isSafeInteger(draft.version) || draft.version<1 || !readyPoints(draft.points) ||
           draft.points.length!==draft.facts.locations?.length ||
           !next?.topic || next.turnId!==question.turnId || draft.facts.afterMap || activeTurn(draft) ||
-          !draft.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && !t.afterMapReply && t.mapFollowupFailed!==true)) return
+          last?.requestId!==next.turnId || last.state!=='DONE' || last.afterMapReply || last.mapFollowupFailed) return
+      if (!claimed) {
+        if (resume && active()) observeMap(next.turnId)
+        return
+      }
       if (!active()) { uncertain=true; return }
       const current=await io.session()
       if (!current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==api.sessionId ||
@@ -368,10 +403,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
         const sent=api.ask({operation:'confirmedMap',requestId:question.requestId,draftId:id,version:draft.version},
           current.access_token,cancel.signal)
         const receipt=await Promise.race([sent,new Promise<undefined>(resolve=>{
-          timer=setTimeout(()=>{resolve(undefined);cancel.abort()},8_000)
+          timer=setTimeout(()=>{resolve(undefined);cancel.abort()},mapWindow)
         })])
         if (receipt?.state==='SKIP') {
-          if (receipt.reason==='FAILED' && active() && state.draft===draft) set({mapNoReply:next.turnId})
+          if (active() && state.draft===draft) {
+            if (receipt.reason==='FAILED') set({mapNoReply:next.turnId})
+            else if (resume) observeMap(next.turnId)
+          }
           return
         }
         uncertain=!receipt
@@ -384,18 +422,17 @@ export function createDraftController(userId:string, role:Role, existing:string|
       // Never resend a pin or convert an unconfirmed reply into assistant text.
       const value=await io.get(id).catch(()=>undefined)
       if (!active() || state.draft!==draft) return
-      if (value && (value.version!==draft.version || value.points.length!==draft.points.length ||
-          !draft.points.every((p,i)=>samePin(p,value.points[i])))) return
-      if (value && (value.facts.afterMap?.turnId===next.turnId ||
-          value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && (t.afterMapReply || t.mapFollowupFailed===true)))) {
-        saved(value)
-        uncertain=false
-      } else set({mapNoReply:next.turnId})
+      const status=applyMapRead(draft,next.turnId,value)
+      if (status==='settled') uncertain=false
+      else if (status==='waiting') {
+        set({mapNoReply:next.turnId})
+        observeMap(next.turnId)
+      }
     } finally {
       set({askingMap:undefined})
       try {
-        if (!resume && !uncertain) await book.finishQuestion(id,question)
-      } finally { release() }
+        if (release && !resume && !uncertain) await book.finishQuestion(id,question)
+      } finally { release?.() }
     }
   }
   async function change(op:Change, check:boolean,approval?:ServiceApproval) {
@@ -730,7 +767,29 @@ export function createDraftController(userId:string, role:Role, existing:string|
   const checkAgain = (shown:Pick<State,'pending'>=state) => run(async ()=>{
     if (active() && state.pending && shown.pending===state.pending) await execute(state.pending,'check')
   })
+  // Typing replaces the React subscription, not the read already in flight.
+  let checkingMap:{mapRead:State['mapRead'];draft:Draft;read:Promise<Draft|undefined>}|undefined
   const watchReceipt=(shown:State,network:Connectivity,visible:()=>boolean)=>{
+    const {mapRead,draft}=shown
+    if (mapRead && draft && !shown.pending && shown.progress==='idle' && !shown.loadFailed) {
+      const current=()=>visible() && active() && !running && !state.pending && state.draft===draft &&
+        state.mapRead===mapRead && !state.loadFailed
+      return waitForReceipt(network,Math.max(0,mapRead.at-Date.now()),async()=>{
+        if (!current()) return
+        if (checkingMap?.mapRead!==mapRead || checkingMap.draft!==draft)
+          checkingMap={mapRead,draft,read:io.get(draft.id).catch(()=>undefined)}
+        const pending=checkingMap
+        const value=await pending.read
+        if (checkingMap===pending) checkingMap=undefined
+        if (!current()) return
+        const status=applyMapRead(draft,mapRead.turnId,value)
+        if (status==='settled') return
+        if (status==='stale') set({mapRead:undefined,mapNoReply:undefined})
+        else if (mapRead.at<mapRead.last && Date.now()<mapRead.last)
+          set({mapRead:{...mapRead,at:mapRead.last}})
+        else set({mapRead:undefined,mapNoReply:mapRead.turnId})
+      },mapRead.at)
+    }
     if (shown.pending?.kind!=='interview' || shown.progress!=='idle' || shown.unreceived ||
         (shown.issue && !shown.recovery)) return
     return waitForReceipt(network,shown.recovery==='reconnect'?undefined:shown.delayMs,()=>{

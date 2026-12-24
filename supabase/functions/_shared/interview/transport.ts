@@ -90,7 +90,8 @@ export function reservationSize(body:string, maxOutput:number, imageCount = 0) {
 /** Keep the most recent complete exchanges. Never rewrite the current input,
  * confirmed facts or schema. A counted prefix replaces its serialized contents,
  * including JSON escapes. All private text and the schema retain their UTF-8 allowance. */
-export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit = 0, budget=turnCeiling) {
+export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit = 0, budget=turnCeiling,
+  questionOnTrim?:string) {
   // The last text is already JSON. For large turns omit only the extra
   // ASCII escapes added by the wire format, never the text Gemini sees.
   const current=request.contents.at(-1)?.parts[0]?.text
@@ -114,7 +115,15 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
       start++
     } while (start<turns.length-1 && turns[start]?.role==='model')
   }
-  return start ? pack({...request,contents:turns.slice(start)}) : fitted
+  if (!start) return fitted
+  // Match the context used when SQL omitted the pair. Only use space
+  // already available, never drop another exchange or trigger a count.
+  if (start===turns.length-1 && questionOnTrim && current && ceiling<=budget) {
+    const text=JSON.stringify({...JSON.parse(current),lastQuestionAfterMap:questionOnTrim})
+    const restored=pack({...request,contents:[{role:'user',parts:[{text}]}]})
+    if (restored.ceiling<=budget) return restored
+  }
+  return pack({...request,contents:turns.slice(start)})
 }
 
 // Both measurements share the same two public slots. Do not cache a response,
@@ -190,7 +199,7 @@ export function modelTransport(
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
-  return async (request,withoutChanges) => {
+  return async (request,withoutChanges,questionOnTrim) => {
     if (sent) throw new Error('ALREADY_SENT')
     sent = true
     if (images.length > 6) throw new Error('MESSAGE_SIZE')
@@ -205,9 +214,9 @@ export function modelTransport(
     // an exchange or trigger a prefix count that the baseline did not need.
     let baseline:GeminiRequest|undefined
     const fit=(credit:number,budget=turnCeiling)=>{
-      const full=fitHistory(request,images.length,credit,budget)
+      const full=fitHistory(request,images.length,credit,budget,questionOnTrim)
       if (!withoutChanges || (full.request===request && full.ceiling<=budget)) return full
-      const required=fitHistory(baseline??=withoutChanges(),images.length,credit,budget)
+      const required=fitHistory(baseline??=withoutChanges(),images.length,credit,budget,questionOnTrim)
       return full.ceiling<=budget && full.request.contents.length===required.request.contents.length ? full : required
     }
     let fitted=fit(prefixBytes-estimate)

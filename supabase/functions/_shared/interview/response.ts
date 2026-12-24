@@ -220,7 +220,7 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     if (field === 'places') { labels = []; radius = undefined }
     else if (field === 'radiusKm') radius = undefined
     else if (field === 'exclusions') continue
-    else if (field === 'bio') { delete facts.bio; delete facts.bioSuggestion }
+    else if (field === 'bio') { delete facts.bio; delete facts.bioSuggestion; delete facts.bioSkipped }
     else check(false)
   }
   // The model alone distinguishes offering wording from accepting it.
@@ -231,6 +231,10 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     const skip=edit.action==='SKIP'
     fields(edit,skip?['action']:['action','text'],'bio')
     check(skip || !clear.includes('bio'),'bio')
+    // The declining turn can leave the history window. An explicit new
+    // choice supersedes the decision without changing an accepted bio on SKIP.
+    if (skip) facts.bioSkipped=true
+    else delete facts.bioSkipped
     if (edit.action==='SUGGEST') facts.bioSuggestion=publicField(edit.text,1500,'bio')
     else {
       if (edit.action==='WRITE') facts.bio=publicField(edit.text,1500,'bio')

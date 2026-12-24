@@ -18,7 +18,7 @@ const common = [
   'Za drugu ulogu pokažite put bez izmene nacrta. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'READY znači samo da je nacrt spreman za pregled. Nikad ne tvrdite da ste sačuvali, aktivirali ili objavili. Tek korisnik potvrđuje u pregledu.',
   'Bez pretpostavki. Razjasnite samo ono što menja ishod.',
-  'known je sačuvani nacrt. Prođite kroz celu novu poruku i vratite SVE njene izmene, svaku u svom polju. Izmenjeni tekst u celini. null ili izostavljeno čuva staro, clear uklanja. focus usmerava, ne ograničava.',
+  'known je sačuvani nacrt. SVE izmene iz cele poruke unesite u svoja polja, tekst u celini. null ili izostavljeno čuva staro, clear uklanja. focus usmerava, ne ograničava. U reply potvrdite samo unete izmene.',
   'U privatnom razgovoru možete ponoviti adresu koju je korisnik naveo. Važi potvrđeni pin. Ne tražite kontakt ni tajne.',
   'Drugi korisnici vide ime, sliku, ocene, recenzije i bio aktivnog profila, bez liste usluga i područja. Naslov i opis objave i katalog su javni. U njih, bio i scope ne unosite adrese, orijentire, kontakte, linkove, identifikatore ili tajne, ni prikrivene ili sa slike. Ako traže, objasnite privatnost i uputite na Poruke. Sačuvajte ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
@@ -241,6 +241,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({action:choice('WRITE','SUGGEST'),text:{...text,description:'Pišite u prvom licu, tačno prema onome što osoba kaže da radi i čime. Zadržite godine iskustva ako ih navede. Bez pretpostavki o opremi, nivou ili uzrastu.'}},['action','text']),
       ],description:known.includes('bioSuggestion')
         ? 'ACCEPT ako žele da prikazani predlog ostane takav. Razlikujte šta ne žele dodati u opis od odbijanja samog opisa. SKIP samo za odbijanje predloga. Bez odluke izostavite bio. Prihvaćena izmena opisa WRITE sa celim tekstom, novi predlog SUGGEST, brisanje clear bio.'
+        : known.includes('bioSkipped') ? 'Korisnik je preskočio opis. Pri dopuni ga ne nudite ponovo. Samo na nov zahtev SUGGEST za predlog, WRITE za traženi tekst ili clear bio za brisanje.'
         : known.includes('bio') ? 'WRITE samo za traženu izmenu. Za brisanje clear bio.'
         : 'SUGGEST uz ASK kada su ponude potpune. Ako su ranije preskočili opis, izostavite ga i pri dopuni. WRITE za njihov tekst.'},
       excludedRefs:{...list(text),description:'Tačni nazivi isključenih podusluga iz stabla.'},
@@ -492,7 +493,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
   const last=recent.at(-1)
   const lastWasHidden=!recent.length || last?.privateMap || (!locationAllowed &&
     (last?.sharedLocation || (last?.role==='assistant' && recent.at(-2)?.sharedLocation)))
-  const questionInHistory=followup && canRepeat && messages.some(message=>{
+  const questionInHistory=followup && canRepeat && messages.findLast(message=>{
     const line=message.parts[0]?.text
     return message.role==='model' && (line===followup.reply || line?.endsWith('\n'+followup.reply))
   })
@@ -522,6 +523,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       partialRoute:prior.partialRoute?.map((label,i)=>label && label===prior.locations?.[i] ? knownPlaces?.[i] : label),
       radiusKm:prior.radiusKm,bio:prior.bio,
       ...(input.role==='WORKER' && prior.bioSuggestion && {bioSuggestion:prior.bioSuggestion}),
+      ...(input.role==='WORKER' && prior.bioSkipped===true && {bioSkipped:true}),
     },
     ...(confirmed && followup && !canRepeat && lastWasHidden && {afterMapTopic:afterMapTopics.find(t=>t===followup.topic)}),
     ...(confirmed ? {
@@ -584,5 +586,11 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
   }
   // The transport knows the model, actual attachments and measured token
   // cost. Only it may trim exchanges to fit a reservation.
-  return {request,index}
+  // Only the confirmed, unanswered question in the very last visible
+  // exchange can be useful if its entire pair is trimmed. Never promote
+  // an older question over a newer exchange, even a withheld exchange.
+  const questionOnTrim=confirmed && input.canRepeatMapQuestion===true && !lastWasHidden &&
+    questionInHistory && questionInHistory===messages.at(-1) && last?.role==='assistant' &&
+    last.text===questionInHistory.parts[0]?.text ? followup?.reply : undefined
+  return {request,index,questionOnTrim}
 }

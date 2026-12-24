@@ -13,8 +13,8 @@ import { PointEditor } from './point-editor'
 const arrival=FadeInDown.duration(240).easing(Easing.bezier(.2,.78,.24,1))
 
 /** Part of the scrollable transcript, above the fixed message controls. */
-export function DraftCard({draft,enter,disabled,open}:{
-  draft:Draft;enter:boolean;disabled:boolean;open:()=>void
+export function DraftCard({draft,enter,disabled,unchanged,open}:{
+  draft:Draft;enter:boolean;disabled:boolean;unchanged?:boolean;open:()=>void
 }) {
   const {t,language}=useLocale()
   const {fontScale}=useWindowDimensions()
@@ -24,7 +24,9 @@ export function DraftCard({draft,enter,disabled,open}:{
     <View style={s.heading}>
       <View style={s.status}>
         <CheckCircleIcon color={color.green} weight="fill" size={18}/>
-        <T tone="label" ink={color.green} style={s.shrink} accessibilityLiveRegion="polite">{t('Spremno za pregled')}</T>
+        <T tone="label" ink={color.green} style={s.shrink} accessibilityLiveRegion="polite">
+          {unchanged?t('Nacrt je ostao isti'):t('Spremno za pregled')}
+        </T>
       </View>
       <T tone="card" accessibilityRole="header" numberOfLines={fontScale>1.25?undefined:2}>{summary.title}</T>
     </View>

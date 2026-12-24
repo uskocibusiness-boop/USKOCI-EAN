@@ -1,6 +1,10 @@
 import type { FeatureStrings } from './types.ts'
 
 export const interview = {
+  'Nacrt je ostao isti': {
+    'sr-Cyrl': 'Нацрт је остао исти', bs: 'Nacrt je ostao isti', hr: 'Nacrt je ostao isti',
+    sl: 'Osnutek je ostal enak', mk: 'Нацртот остана ист', sq: 'Drafti mbeti i njëjtë', en: 'Draft unchanged',
+  },
   'Pre izmene': {
     'sr-Cyrl': 'Пре измене', bs: 'Prije izmjene', hr: 'Prije izmjene',
     sl: 'Pred spremembo', mk: 'Пред измената', sq: 'Para ndryshimit', en: 'Before',

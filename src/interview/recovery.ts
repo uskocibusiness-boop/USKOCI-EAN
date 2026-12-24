@@ -111,6 +111,28 @@ export function restoredOutcome(draft: Draft, packet: PendingTurn): Outcome | un
   return { id:draft.id, state:turn.state, draft }
 }
 
+// JSON object order can differ between a receipt and a history read.
+// Compare the data in place, without retaining the previous private draft.
+function sameData(a:unknown,b:unknown):boolean {
+  if (a===b) return true
+  if (!a || !b || typeof a!=='object' || typeof b!=='object' || Array.isArray(a)!==Array.isArray(b)) return false
+  return Object.keys(a).length===Object.keys(b).length && Object.entries(a).every(([key,value])=>
+    Object.hasOwn(b,key) && sameData(value,(b as Record<string,unknown>)[key]))
+}
+
+/** A plain outcome for two consecutive, confirmed reviews on this screen.
+ * Neither a user's words nor an assistant's reply proves a saved change. */
+export function unchangedReview(before:Draft|undefined,after:Draft,packet:PendingTurn) {
+  const last=after.turns.at(-1)
+  return before?.stage==='READY' && after.stage==='READY' && before.id===after.id && before.role===after.role &&
+    packet.draftId===before.id && packet.role===before.role &&
+    before.market===after.market && before.baseProfileVersion===after.baseProfileVersion &&
+    before.version===packet.version && after.version===packet.version+1 &&
+    last?.requestId===packet.requestId && last.state==='DONE' &&
+    sameData(before.facts,after.facts) && sameData(before.points,after.points) &&
+    sameData(before.mediaIds,after.mediaIds) && sameData(before.publicMediaIds,after.publicMediaIds)
+}
+
 /** A separate status receipt can refer to an older turn if the draft was
  * edited on another screen. A watcher has no access to pending image IDs. */
 export function verifiedTurn(draft:Draft, packet:PendingTurn, state:'DONE'|'FAILED', watchOnly=false) {

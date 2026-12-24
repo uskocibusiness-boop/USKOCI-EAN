@@ -889,6 +889,195 @@ test('only a confirmed route can request the next question and the same receipt 
   }
 })
 
+for (const duration of [10_000,11_900]) test('a confirmed question can finish in the model window at '+duration+' ms',async t=>{
+  t.mock.timers.enable({apis:['setTimeout']})
+  const {app,draft,points,api,reply,calls,reads}=mapContinuation()
+  const ask=api.ask
+  api.ask=async(...args)=>{
+    await new Promise<void>(done=>setTimeout(done,duration))
+    assert.equal(args[2].aborted,false)
+    return ask(...args)
+  }
+  const page=await app.open('NEED',draft.id)
+  page.write('Još nešto za kasnije')
+  const save=page.mutate('drafts.points',{points})
+  assert.equal(page.mutate('drafts.points',{points}),undefined)
+  await finishCheck()
+  t.mock.timers.tick(8_000)
+  await finishCheck()
+  assert.equal(page.snapshot().mapNoReply,undefined)
+  t.mock.timers.tick(duration-8_000)
+  await save
+  assert.equal(page.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.equal(page.snapshot().mapNoReply,undefined)
+  assert.equal(page.snapshot().text,'Još nešto za kasnije')
+  assert.deepEqual([app.commits.length,calls.length,reads(),app.sent.length],[1,1,2,0])
+  page.close()
+})
+
+test('a quick return while the same map receipt is pending reads the late question without replaying it',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()})
+  const {app,draft,points,updated,answered,api,reply,reads}=mapContinuation()
+  const first=await app.open('NEED',draft.id)
+  first.write('Neposlata dopuna')
+  first.addChatPhotos(['local'])
+  const receipts:string[]=[]
+  api.ask=async body=>{
+    receipts.push(body.requestId)
+    if (receipts.length===1) throw fail('NETWORK',true)
+    return {state:'SKIP'} // An existing PENDING grant on a compatible server.
+  }
+  await first.mutate('drafts.points',{points})
+  first.close()
+  const back=await app.open('NEED',draft.id)
+  const network=connection(true)
+  assert.equal(back.snapshot().draft,updated)
+  assert.equal(back.snapshot().mapNoReply,undefined)
+  // A focus read can still return the same undecided revision.
+  await back.refocus()
+  let stop=back.watchReceipt(back.snapshot(),network,()=>true)
+  assert.ok(stop)
+  const pendingReads=reads()
+  t.mock.timers.tick(3_000)
+  await finishCheck()
+  stop()
+  assert.equal(reads(),pendingReads+1)
+  assert.equal(back.snapshot().mapNoReply,undefined)
+  app.io.get=async()=>answered
+  back.write('Izmenjena dopuna')
+  stop=back.watchReceipt(back.snapshot(),network,()=>true)
+  assert.ok(stop)
+  t.mock.timers.tick(14_000)
+  await finishCheck()
+  stop()
+  assert.equal(back.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.equal(back.snapshot().mapNoReply,undefined)
+  assert.deepEqual([back.snapshot().text,back.snapshot().chatMediaIds],['Izmenjena dopuna',['local']])
+  assert.equal(back.watchReceipt(back.snapshot(),network,()=>true),undefined)
+  assert.deepEqual(receipts,[app.commits[0]!.requestId,app.commits[0]!.requestId])
+  assert.deepEqual([app.commits.length,app.sent.length,network.count()],[1,0,0])
+  back.close()
+})
+
+test('when a second view opens during the original map call only a visible receipt reader may observe it',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()})
+  const {app,draft,points,api,reply,reads,calls}=mapContinuation()
+  const first=await app.open('NEED',draft.id)
+  const ask=api.ask
+  let attempts=0
+  api.ask=async(...args)=>{
+    if (++attempts>1) return {state:'SKIP'}
+    await new Promise<void>(done=>setTimeout(done,10_000))
+    return ask(...args)
+  }
+  const save=first.mutate('drafts.points',{points})
+  await finishCheck()
+  t.mock.timers.tick(8_020)
+  first.close()
+  const back=await app.open('NEED',draft.id)
+  const network=connection(true)
+  const before=reads()
+  const hidden=back.watchReceipt(back.snapshot(),network,()=>false)
+  assert.ok(hidden)
+  t.mock.timers.tick(3_000)
+  await save
+  hidden()
+  assert.equal(reads(),before)
+  const visible=back.watchReceipt(back.snapshot(),network,()=>true)
+  assert.ok(visible)
+  t.mock.timers.tick(3_000)
+  await finishCheck()
+  visible()
+  assert.equal(back.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.deepEqual([app.commits.length,calls.length,attempts,reads()-before,app.sent.length],[1,1,1,1,0])
+  back.close()
+})
+
+test('typing and network changes cannot multiply a slow map receipt read or spend its final check early',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()})
+  const {app,draft,points,updated,answered,api,reply}=mapContinuation()
+  const page=await app.open('NEED',draft.id)
+  api.ask=async()=>{throw fail('NETWORK',true)}
+  await page.mutate('drafts.points',{points})
+  const network=connection(true)
+  let checks=0
+  let finish!:()=>void
+  const gate=new Promise<void>(resolve=>{finish=resolve})
+  app.io.get=async()=>{
+    checks++
+    await gate
+    return updated
+  }
+  let stop=page.watchReceipt(page.snapshot(),network,()=>true)!
+  t.mock.timers.tick(3_000)
+  await finishCheck()
+  assert.equal(checks,1)
+  for (const text of ['D','Da','Da li']) {
+    stop()
+    page.write(text)
+    stop=page.watchReceipt(page.snapshot(),network,()=>true)!
+    t.mock.timers.tick(1)
+    await finishCheck()
+  }
+  finish()
+  await finishCheck()
+  stop()
+  assert.equal(checks,1)
+  stop=page.watchReceipt(page.snapshot(),network,()=>true)!
+  network.change(false)
+  network.change(true)
+  await finishCheck()
+  assert.equal(checks,1)
+  app.io.get=async()=>{checks++;return answered}
+  t.mock.timers.tick(12_000)
+  await finishCheck()
+  stop()
+  assert.equal(page.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.deepEqual([checks,page.snapshot().text,app.commits.length,app.sent.length,network.count()],[2,'Da li',1,0,0])
+  page.close()
+})
+
+test('the read after an uncertain map receipt stops at a terminal result or a changed revision and preserves the editor',async t=>{
+  t.mock.timers.enable({apis:['setTimeout','Date'],now:Date.now()})
+  for (const outcome of ['timeout','failed','turn','version','pins','account','removed','done']) {
+    const {app,draft,points,api,updated,answered,turnId,reply}=mapContinuation()
+    const page=await app.open('NEED',draft.id)
+    let requests=0,checks=0
+    api.ask=async()=>{requests++;throw fail('NETWORK',true)}
+    await page.mutate('drafts.points',{points})
+    const network=connection(false)
+    const stop=page.watchReceipt(page.snapshot(),network,()=>true)
+    assert.ok(stop,outcome)
+    app.io.get=async()=>{
+      checks++
+      if (outcome==='timeout') throw fail('NETWORK',true)
+      if (outcome==='failed') return {...updated,turns:[{...updated.turns[0]!,mapFollowupFailed:true}]}
+      if (outcome==='turn') return {...answered,turns:[...updated.turns,{...updated.turns[0]!,requestId:'new'}]}
+      if (outcome==='version') return {...answered,version:answered.version+1}
+      if (outcome==='pins') return {...answered,points:[...points].reverse()}
+      if (outcome==='account') return {...answered,id:'other-draft'}
+      return {...answered,stage:'READY'}
+    }
+    t.mock.timers.tick(16_000)
+    assert.equal(checks,0)
+    page.write('Samo moj unos')
+    if (outcome==='removed') page.close()
+    network.change(true)
+    await finishCheck()
+    stop()
+    const end=page.snapshot()
+    assert.equal(end.draft?.facts.afterMap?.reply,outcome==='done'?reply:undefined,outcome)
+    assert.equal(end.text,'Samo moj unos')
+    assert.deepEqual(end.draft?.points,points)
+    assert.equal(end.mapNoReply,['timeout','failed','removed'].includes(outcome)?turnId:undefined,outcome)
+    assert.deepEqual([checks,requests,app.commits.length,app.sent.length],[outcome==='removed'?0:1,1,1,0])
+    if (outcome!=='removed') {
+      assert.equal(page.watchReceipt(end,network,()=>true),undefined)
+      page.close()
+    }
+  }
+})
+
 test('a saved pin remains usable if a confirmed-map question is skipped, absent or interrupted',async()=>{
   for(const mode of ['skip','disconnect','read','stale','blocked','revoked','login','ready','old','partial','other','active']) {
     const {app,draft,updated,points,api,turnId,reads}=mapContinuation()
