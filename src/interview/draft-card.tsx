@@ -4,7 +4,7 @@ import Animated, { Easing, FadeInDown, useReducedMotion } from 'react-native-rea
 import { useLocale, useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { Button, T } from '@/ui/controls'
-import { CheckCircleIcon } from '@/ui/icons'
+import { CheckCircleIcon, InfoIcon } from '@/ui/icons'
 import { card, color } from '@/ui/theme'
 import { draftSummary } from './draft-summary'
 import { selectedPoints, type Confirmed, type Draft } from './models'
@@ -23,18 +23,18 @@ export function DraftCard({draft,enter,disabled,unchanged,open}:{
   return <Animated.View testID="draft-summary" style={s.card} entering={enter && !reduced?arrival:undefined}>
     <View style={s.heading}>
       <View style={s.status}>
-        <CheckCircleIcon color={color.green} weight="fill" size={18}/>
-        <T tone="label" ink={color.green} style={s.shrink} accessibilityLiveRegion="polite">
+        {unchanged?<InfoIcon color={color.secondary} size={18}/>:<CheckCircleIcon color={color.green} weight="fill" size={18}/>}
+        <T tone="label" ink={unchanged?color.secondary:color.green} style={s.shrink} accessibilityLiveRegion="polite">
           {unchanged?t('Nacrt je ostao isti'):t('Spremno za pregled')}
         </T>
       </View>
       <T tone="card" accessibilityRole="header" numberOfLines={fontScale>1.25?undefined:2}>{summary.title}</T>
     </View>
     <View style={s.facts}>
-      {summary.facts.map(({art,text},i)=><View key={art+i} style={s.row}>
+      {summary.facts.map(({art,text,label},i)=><View key={art+i} style={s.row}>
         <Art name={art} size={23}/>
         <T tone={art==='money'?'action':'detail'} style={s.shrink}
-          numberOfLines={draft.role==='NEED' || fontScale>1.25 ? undefined : 2}>{text}</T>
+          numberOfLines={draft.role==='NEED' || fontScale>1.25 ? undefined : 2}>{label ? label+' · '+text : text}</T>
       </View>)}
     </View>
     <Button testID="review-draft" label={draft.role==='WORKER'?t('Pregledajte profil'):t('Pregledajte zadatak')}

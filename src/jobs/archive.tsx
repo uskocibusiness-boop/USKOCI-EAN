@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { FlatList, StyleSheet, type ViewToken } from 'react-native'
+import { FlatList, StyleSheet, type FlatListProps } from 'react-native'
 import { router } from 'expo-router'
 import { PlusIcon } from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
@@ -20,7 +20,7 @@ export function Archive({mine}: {mine:boolean}) {
   const [active,select]=useState(true)
   // A virtualized list can have many more mounted than visible cards.
   const [visible,setVisible]=useState<Set<string>>(()=>new Set())
-  const trackCards=useCallback(({viewableItems}:{viewableItems:ViewToken[]})=>{
+  const trackCards=useCallback<NonNullable<FlatListProps<JobCardData|Application>['onViewableItemsChanged']>>(({viewableItems})=>{
     setVisible(new Set(viewableItems.map(row=>row.key)))
   },[])
   const result=usePages<JobCardData|Application>(mine?'tasks.mine':'applications.mine',{active},last=>({

@@ -45,9 +45,11 @@ for (const people of [undefined,4,1,2]) {
     assert.equal(after.turns.at(-1)?.reply,reply)
     assert.equal(after.facts.people,expected)
     const rows=draftSummary(after,'sr-Latn',key=>key).facts
+    assert.equal(rows.find(row=>row.art==='people')?.label,'Broj izvršilaca')
     assert.equal(rows.find(row=>row.art==='people')?.text,expected===1?'1 osoba':expected+' osobe')
     assert.equal(!!page.snapshot().unchangedDraft,expected===2)
     const cyrl=draftSummary(after,'sr-Cyrl',key=>catalog[key]?.['sr-Cyrl']??key)
+    assert.equal(cyrl.facts.find(row=>row.art==='people')?.label,'Број извршилаца')
     assert.match(cyrl.facts.find(row=>row.art==='people')?.text??'',/^\d особ[ае]$/u)
     page.close()
     const history=await app.open('NEED',draft.id)
