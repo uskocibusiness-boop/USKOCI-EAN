@@ -15,12 +15,13 @@ const index = indexCatalog(seedCatalog)
 
 test('SQL and the local snapshot use the same 369 IDs, aliases, labels, parents and modes', () => {
   const sql = readFileSync(new URL('../../supabase/migrations/20261220062128_catalog.sql', import.meta.url), 'utf8')
-  const workshop = readFileSync(new URL('../../supabase/migrations/20261221223102_workshop_exchange.sql', import.meta.url),'utf8')
+  const workshop = readFileSync(new URL('../../supabase/migrations/20261221223102_workshop_exchange.sql', import.meta.url),'utf8') +
+    readFileSync(new URL('../../supabase/migrations/20261224063501_prepared_order_exchange.sql', import.meta.url),'utf8')
   const original = /'SYSTEM', \(n->>0\)::integer in \(([\d,]+)\)/.exec(sql)
   assert.ok(original)
   const exchange = new Set(original[1]!.split(',').map(n=>id(Number(n))))
   for (const [,uuid] of workshop.matchAll(/'(a1300000-0000-4000-8000-000000000\d{3})'/g)) exchange.add(uuid!)
-  assert.equal(exchange.size,41)
+  assert.equal(exchange.size,42)
   const seed = /\$seed\$(\[[\s\S]*?\])\$seed\$/.exec(sql)
   assert.ok(seed)
   const rows: [number, number, string, string, string[]?][] = JSON.parse(seed[1]!)
