@@ -3,8 +3,10 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
+import { requestInterview } from '../../src/data/interview-stream.ts'
 import { turnReceipt, type Transport } from '../../src/interview/submit.ts'
 import type { Draft, Outcome, PendingTurn } from '../../src/interview/models.ts'
+import { fixture as sessionFixture } from './session-fixture.mts'
 
 // Load the real transport and Failure mapping, with no native client or network.
 function compile(name:string) {
@@ -69,8 +71,55 @@ test('known interview rejections and final provider failures do not consult the 
   }
 })
 
-test('other Edge routes retain their own handling of 408, 499 and transient server responses',async()=>{
+test('a gateway 429 without a usable code asks to wait, while explicit interview errors keep their meaning',async()=>{
+  for (const body of [undefined,{}, {error:'proxy: too many requests'}]) {
+    const {submit,calls}=fixture(429,body)
+    const result=await submit()
+    assert.equal(result.state,'REJECTED')
+    assert.equal(result.error.code,'TOO_FAST')
+    assert.equal(result.error.uncertain,false)
+    assert.deepEqual(calls,['interview'])
+  }
+  const precise=await fixture(429,{error:'MODEL_BUDGET'}).submit()
+  assert.equal(precise.state,'REJECTED')
+  assert.equal(precise.error.code,'MODEL_BUDGET')
+})
+
+test('an empty 429 on the streaming replay keeps the first request until its receipt arrives',async()=>{
+  const app=sessionFixture(),page=await app.open()
+  const api={} as typeof import('../../src/data/edge')
+  const imports:Record<string,unknown>={
+    './rpc':rpc,'./client':{build:{url:'https://fixture.invalid',publishableKey:'fixture'}},
+    './interview-stream.ts':{requestInterview},
+    'expo/fetch':{async fetch(_url:string,init:{body:string}){
+      app.sent.push(JSON.parse(init.body))
+      return new Response(null,{status:app.sent.length===1?408:429})
+    }},
+  }
+  runInNewContext(edge,{exports:api,require:(name:string)=>imports[name]})
+  app.io.send=api.interview
+  try {
+    await page.send('Dopuna')
+    assert.equal(page.snapshot().unreceived,true)
+    await page.retry()
+    const first=app.sent[0]!,pending=page.snapshot().pending
+    assert.equal(pending?.kind,'interview')
+    assert.equal(pending.packet.requestId,first.requestId)
+    assert.equal((page.snapshot().issue as {code:string}).code,'TOO_FAST')
+    assert.equal(page.snapshot().text,'')
+    app.record(first)
+    await page.checkAgain()
+    assert.deepEqual(app.sent.map(p=>p.requestId),[first.requestId,first.requestId])
+    assert.deepEqual(app.statuses,Array(3).fill(first.requestId))
+    assert.equal(page.snapshot().draft?.turns.at(-1)?.requestId,first.requestId)
+    assert.equal(page.snapshot().pending,undefined)
+    assert.equal(await page.book.load(),undefined)
+  } finally {page.close()}
+})
+
+test('other Edge routes retain their own handling of 408, 429, 499 and transient server responses',async()=>{
   for (const route of ['geo','questions','photo-review'] as const) {
+    await assert.rejects(fixture(429).api.invoke(route,{}),{code:'UNAVAILABLE',uncertain:false})
     for (const status of [408,499]) {
       await assert.rejects(fixture(status).api.invoke(route,{}),{code:'UNAVAILABLE',uncertain:false})
       await assert.rejects(fixture(status,{error:'TIMEOUT'}).api.invoke(route,{}),{code:'TIMEOUT',uncertain:false})

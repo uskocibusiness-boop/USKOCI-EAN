@@ -9,6 +9,7 @@ import { signalMatches, type MatchSignal } from './dispatch.ts'
 import { waitForReceipt, type Connectivity } from './receipt.ts'
 
 type Change = Extract<Journal,{kind:'change'}>
+type SendMode = 'new'|'replay'|'check'|Outcome
 // Bound to one visible review. Never persist or replay a device grant.
 export type ServiceApproval = () => Promise<(() => boolean)|undefined>
 type Receipt = {id:string;dispatchPending?:boolean}
@@ -196,14 +197,33 @@ export function createDraftController(userId:string, role:Role, existing:string|
     set({pending:undefined,unreceived:false,delayMs:1400})
     return true
   }
-  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:'send'|'manual'|'check'|Outcome, attempt:number, until:number) {
+  async function turn(op:Extract<Journal,{kind:'interview'}>, mode:SendMode,
+    attempt:number, until:number, allowMap:boolean) {
     const packet = op.packet
-    const result = await turnReceipt(io,userId,packet,active,mode,op.watchOnly,
-      ()=>set({progress:'checking',preview:null}),text=>{
-        if (stream===attempt && active() && state.progress==='sending' && state.sentId===packet.requestId &&
-            state.pending?.kind==='interview' && state.pending.packet.requestId===packet.requestId &&
-            state.pending.packet.draftId===packet.draftId) set({preview:text})
-      },until)
+    const checking=()=>set({progress:'checking',preview:null})
+    // A replay can narrow a previous grant but never give a manual turn a new one.
+    const request=mode==='replay' && !allowMap && packet.locationAllowed ? 'manual' :
+      mode==='new' || mode==='replay' ? 'send' : mode
+    let result = await turnReceipt(io,userId,packet,active,request,op.watchOnly,checking,text=>{
+      if (stream===attempt && active() && state.progress==='sending' && state.sentId===packet.requestId &&
+          state.pending?.kind==='interview' && state.pending.packet.requestId===packet.requestId &&
+          state.pending.packet.draftId===packet.draftId) set({preview:text})
+    },until)
+    // A refusal applies to this POST only. The interrupted original may have
+    // committed after the last UNKNOWN. Don't replace its ID with fresh input.
+    if (mode==='replay' && result.state==='REJECTED') {
+      const error=result.error
+      if (error.code==='SESSION_EXPIRED') {
+        set({issue:error})
+        return
+      }
+      const prior=await turnReceipt(io,userId,packet,active,'check',op.watchOnly,checking)
+      if (prior.state!=='UNKNOWN') result=prior
+      else if (error.code==='TOO_FAST') {
+        set({unreceived:!outdatedProfile(state.draft),issue:error})
+        return
+      }
+    }
     if (result.state!=='DONE') hidePreview()
     lostReads=0
     if (state.recovery) set({recovery:undefined})
@@ -472,7 +492,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
     if (!publishes(op.op)) io.invalidate(false)
   }
-  async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false,approval?:ServiceApproval) {
+  async function execute(op:Journal, mode:SendMode,allowMap=false,approval?:ServiceApproval) {
     const until = prepareUntil()
     const check = mode!=='new' && mode!=='replay'
     const attempt=++stream
@@ -532,13 +552,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return
     }
     try {
-      if (op.kind==='interview') {
-        // Reconcile against the exact journal first. A retry can narrow a
-        // previous grant but must never grant access to a manual turn.
-        if (mode==='replay' && !allowMap && op.packet.locationAllowed) {
-          await turn(op,'manual',attempt,until)
-        } else await turn(op,mode==='new' || mode==='replay' ? 'send' : mode,attempt,until)
-      } else await change(op,check,approval)
+      if (op.kind==='interview') await turn(op,mode,attempt,until,allowMap)
+      else await change(op,check,approval)
     } finally {
       release?.()
       if (attempt===stream) hidePreview()

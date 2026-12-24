@@ -14,6 +14,7 @@ async function reject(name:Endpoint,res?:Pick<Response,'status'|'json'>):Promise
   if (!res?.status || res.status >= 500) throw new Failure('NETWORK',true)
   const detail = await res.json().catch(() => null)
   if (typeof detail?.error === 'string' && /^[A-Z_]{2,48}$/.test(detail.error)) throw new Failure(detail.error)
+  if (name === 'interview' && res.status === 429) throw new Failure('TOO_FAST')
   throw new Failure('UNAVAILABLE')
 }
 
