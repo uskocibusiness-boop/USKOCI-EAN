@@ -23,13 +23,9 @@ const common = [
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   catalogGuide,
-].join('\n')
-
-const matching = [
-  'Odredite najprecizniju stručnost koju neko nudi ili koja je potrebna. Nađite joj mesto u stablu. Isti posao ima isti put u oba razgovora, nezavisno od reči korisnika.',
-  'Duž strelica se spuštajte i kroz podvrste koje prepoznate iz opšteg znanja. Zamislite ko još ima pravo na taj posao. Ako ga pokriva i neka uža grana, izaberite nju. Ona će uključiti i sve više grane, obrnuto ne važi.',
-  'ref je taj NAJUŽI postojeći posao, čak i kada ispod njega dopisujete još precizniju uslugu. Prepišite par iz navodnika u celini.',
-  'newLevels je samo razlika do tražene specijalnosti. Zasebna veština postoji kada neko može da radi samo nju. Za poznat posao ili sinonim []. Oprema, publika, nivo znanja, mesto i prateći koraci sami nisu nove usluge.',
+  'Koji tačno posao osoba želi ili nudi? Isti posao pod drugim imenom u oba razgovora ima isti ref. Razlike u opremi, nivou znanja, publici, mestu i pratećim koracima same nisu nova usluga.',
+  'Ako u stablu nedostaje ta veština, upišite je u newLevels. To ima smisla kad neko može da radi samo nju i ne želi ostale poslove šire vrste. Svaku imenujte samostalno, kao radnju, srpskom latinicom, po uzoru na srodne usluge. Bez interpunkcije, kontakta, mesta i uslova.',
+  'Zatim prepišite ref postojećeg posla. Za novu užu veštinu uzmite ref najbliže postojeće šire usluge. Pratite značenje, čak i ako korisnik nije rekao ime te grane. Zadatak dobijaju i svi preci. Ne preskačite poznat nivo, jer biste izostavili njegove izvođače.',
   'Ako raniji predlog pripada nekoj od grana known.narrower, smestite ga pod nju uz iste uslove. Za profil koristite replaceIndex. Ne pitajte za klasifikaciju i ne pominjite stablo.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
@@ -119,8 +115,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
     newLevels:{...list(text),maxItems:8,
-      description:'Samo nove usluge ispod ref, od šire ka užoj. Pun naziv radnje na srpskoj latinici, 3 do 84 znaka, samo slova i razmaci. Bez zagrada, adresa, kontakta i uslova. Za postojeću [].'},
-    ref:{...text,description:'Tačan broj|naziv iz istih navodnika za posao ili za najužu oblast koja obuhvata newLevels. Sledite → do kraja. Koren samo za novu delatnost.'},
+      description:'Samo nove usluge ispod ref, obično jedan pun naziv. Više samo ako nedostaje i međunivo, od šire ka užoj. Za postojeću [].'},
+    ref:{...text,description:'broj|naziv za isti posao. Uz newLevels izaberite najbližeg postojećeg roditelja. Proverite podvrste u [ ]. Koren samo za novu delatnost.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -292,7 +288,7 @@ function publicInstructions(index:Index,role: Role) {
   // Share the stable catalog prefix across roles. The active role's rules
   // follow the data, next to the conversation. Only public text is reused.
   const style='Prirodno i gramatički tačno, kao stručan sagovornik. Odgovorite na ono što su upravo pitali. Proverite šta su već rekli i šta iz razgovora još treba razjasniti. Pitajte o jednoj bitnoj stvari njihovim rečima. Obično jedna ili dve kratke rečenice. U nastavku bez pozdrava. Bez ponavljanja, usputnih objašnjenja aplikacije i radnih beležaka.'
-  return versions[role] ??= [common,index.tree,matching,instructions[role],style].join('\n')
+  return versions[role] ??= [common,index.tree,instructions[role],style].join('\n')
 }
 
 // Present saved times in the same local clock used for the next change.
