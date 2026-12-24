@@ -258,11 +258,11 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // The list guides fact collection. Writing the public copy is Gemini's
   // responsibility at review, not a question for the person after each edit.
   const unknown=needed.filter(k=>k!=='title' && k!=='description')
-  // While the task is taking shape, missing fields guide collection.
-  // Once its terms are set, edits can come in any order. Constrained
-  // object decoding can skip a preceding field and cannot go back to it.
+  // A follow-up can narrow an existing service and supply its first
+  // terms in the same breath. A decoder emitting an ordered object
+  // cannot go back to an earlier key after it has refined the service.
   const changes={...details,scope,title,description}
-  const task=incomplete || unknown.length ? {
+  const task=incomplete || !known.includes('services') ? {
     ...object(changes,incomplete?needed:[]),type:incomplete?'object':['object','null'],
     description:'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+(incomplete?needed:unknown).join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.',
   } : {
@@ -270,7 +270,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     // Unique supported fields already bound a real edit at the adapter.
     type:['array','null'],minItems:1,
     items:{anyOf:Object.entries(changes).map(([field,spec])=>object({[field]:spec},[field]))},
-    description:'Za svaku promenu iz text dodajte jednu stavku sa samo tim poljem. Pratite redosled iz poruke. Isti ključ samo jednom, sa konačnom vrednošću. Obuhvatite i promene uz mapu ili opis. Bez promene null.',
+    description:'Po jedna stavka za svako novo ili izmenjeno polje, redom iz poruke. Ne ponavljajte isto polje. Obuhvatite i promene uz mapu ili opis. Bez promene null.'+
+      (unknown.length ? ' U known još nema '+unknown.join(', ')+'. Unesite što su rekli i pitajte samo za nepoznato.' : ''),
   }
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.

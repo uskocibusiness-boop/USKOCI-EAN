@@ -188,7 +188,8 @@ test('refining a task proposal keeps an already chosen mode only for that same s
     return envelope(request)
   })
   const refine=async(name:string)=>runInterview({...input,facts,text:'Biće nas četvoro.'},async req=>{
-    const request=change(sub.id,[],name)
+    const proposal=change(sub.id,[],name)
+    const request={...proposal,task:[proposal.task]}
     assertSchema(req.generationConfig.responseJsonSchema,request)
     return envelope(request)
   })

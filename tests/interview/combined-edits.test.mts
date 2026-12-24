@@ -43,7 +43,7 @@ test('after a pin the assistant can accept the time and ask about budget, or the
   delete facts.durationMinutes
   const input={...base,facts,confirmedPlaces:1,locationAllowed:true,text:'Od 10 do 13.'}
   const accept=async (update:object,question:string,missing:string)=>runInterview({...input,text:missing==='time'?'Ukupno 1.500 dinara.':input.text},async request=>{
-    const answer={intent:'REQUEST',task:update,reply:question,status:'ASK',missing:[missing]}
+    const answer={intent:'REQUEST',task:[update],reply:question,status:'ASK',missing:[missing]}
     assertSchema(request.generationConfig.responseJsonSchema,answer)
     return envelope(answer)
   })
@@ -99,6 +99,29 @@ test('changing a location and price together is one actionable search, never a r
   assert.equal(output.facts.price,undefined)
   assert.deepEqual(output.facts.locationChange?.stops,[1])
   assert.equal(output.facts.mapRequest?.turnId,'move')
+})
+
+test('a second message can refine the service, add the first price and time in either order and keep the scope',async()=>{
+  const {facts}=await respond({services:[{ref:ref('Molerski radovi'),modes:['ON_SITE']}],scope:'Hodnik od 12 m².'})
+  const input={...base,facts,text:'Samo krečenje hodnika. Raspolažem sa 1500 dinara. Od 10 do 13, pola sata rada.'}
+  const detail={services:[{ref:ref('Krečenje zidova'),newLevels:[],modes:['ON_SITE']}]}
+  const edits=[detail,{payment:quote},{time:period},{duration:edit.duration},{people:1}]
+  for (const order of [edits,edits.slice().reverse()]) {
+    let calls=0
+    const result=await runInterview(input,async request=>{
+      ++calls
+      const decision={intent:'REQUEST',status:'ASK',task:order,missing:['places'],reply:'Gde se nalazi hodnik?'}
+      assertSchema(request.generationConfig.responseJsonSchema,decision)
+      return envelope(decision)
+    })
+    assert.equal(calls,1)
+    assert.equal(result.facts.services[0]?.label,'Krečenje zidova')
+    assert.equal(result.facts.scope,facts.scope)
+    assert.equal(result.facts.price?.minor,quote.minor)
+    assert.equal(result.facts.people,1)
+    assert.equal(result.facts.durationMinutes,30)
+    assert.deepEqual(contextOf(modelRequest({...input,facts:result.facts}).request).known.time,period)
+  }
 })
 
 test('independent edits work in any order and a released deadline stays empty after reloading',async()=>{

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import {assertSchema} from './schema.mts'
 import { runInterview, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { modelRequest } from '../../supabase/functions/_shared/interview/gemini.ts'
 import { base, envelope, task } from './dialogue.mts'
@@ -152,9 +153,11 @@ test('separate private lookup from public job edits without repeating the full i
       const schema=request.generationConfig.responseJsonSchema as {properties:Record<string,unknown>}
       const keys=Object.keys(schema.properties)
       assert.ok(!keys.includes('map') && keys.includes('task') && keys.indexOf('task')<keys.indexOf('reply'))
-      assert.ok((schema.properties.task as {properties:{description:unknown}}).properties.description)
-      return envelope({intent:'REQUEST',status:'ASK',missing:['time'],services:[],
-        description:updated,reply:search(stop('glavna pošta'))})
+      const proposal={intent:'REQUEST',status:'ASK',missing:['time'],
+        task:updated ? [{description:[updated]}] : null,
+        reply:{action:'SEARCH',stops:[{city,lookup:{phrase:'glavna pošta'}}],next:'time'}}
+      assertSchema(schema,proposal)
+      return envelope(proposal)
     },undefined,async query=>{queries.push(query);return 'missing'},undefined,undefined,async()=>missing)
     assert.equal(generations,1)
     assert.equal(queries.length,1)
