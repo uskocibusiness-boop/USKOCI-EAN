@@ -10,6 +10,7 @@ import { entryLayout } from '@/entry/layout'
 import { Art, Logo } from '@/ui/art'
 import { Button, IconButton, T, Touch } from '@/ui/controls'
 import { providerOptions, type Provider } from './providers'
+import { AccessHelp } from './access-help'
 import { color } from '@/ui/theme'
 
 const options = providerOptions(build.target, build.signIn)
@@ -70,7 +71,9 @@ export function Welcome({ signIn, signUp, disabled, children }: {
   </>
 }
 
-export function ProviderButtons({ disabled, onBusy }: { disabled:boolean; onBusy:(busy:boolean)=>boolean }) {
+export function ProviderButtons({ disabled, onBusy, helpOnFailure }: {
+  disabled: boolean; onBusy: (busy:boolean) => boolean; helpOnFailure: boolean
+}) {
   const { t } = useLocale()
   const [opening, setOpening] = useState<Provider>()
   const [failed, setFailed] = useState(false)
@@ -127,6 +130,7 @@ export function ProviderButtons({ disabled, onBusy }: { disabled:boolean; onBusy
     {failed && <T ink={color.danger} tone="detail" accessibilityLiveRegion="polite" style={s.center}>
       {t('Prijava nije uspela. Pokušajte ponovo ili se prijavite e-poštom.')}
     </T>}
+    {failed && helpOnFailure && <AccessHelp disabled={disabled} />}
   </View>
 }
 

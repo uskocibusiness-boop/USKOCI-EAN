@@ -18,6 +18,7 @@ import { createRecovery } from './recovery'
 import { clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
 import { AccessHeader, ProviderButtons, Welcome } from './welcome'
+import { AccessHelp } from './access-help'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -305,7 +306,9 @@ export function Access() {
     reset ? t('Sačuvajte lozinku') : title
   const canRegister = registration.adult && documents.agreed
   const docked = signup && dockSignup
-  const providers = (welcome || login) && <ProviderButtons disabled={locked} onBusy={active => {
+  const formHelp = !welcome && (!signup || !!error || marketList.isError || marketList.isPaused ||
+    documents.docs.isError || documents.preview.isError)
+  const providers = (welcome || login) && <ProviderButtons disabled={locked} helpOnFailure={welcome && !error} onBusy={active => {
     if (active && busy.current) return false
     if (active) { touched.current = true; setError(undefined) }
     busy.current = active
@@ -327,6 +330,7 @@ export function Access() {
         {welcome ? <Welcome signIn={() => go('login')} signUp={openSignup} disabled={locked}>
           <Notice text={error}/>
           {providers}
+          {!!error && <AccessHelp disabled={locked} />}
         </Welcome> : <>
           <T accessibilityRole="header" tone="title" style={s.title}>{title}</T>
           {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
@@ -377,6 +381,7 @@ export function Access() {
           </View>}
         </>}
         {login && providers}
+        {formHelp && <AccessHelp disabled={locked} />}
       </Animated.View>
     </ScrollView>
   </Screen>

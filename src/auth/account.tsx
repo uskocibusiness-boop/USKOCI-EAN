@@ -19,6 +19,7 @@ import { acceptance, clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
 import { clearAfterActivation, clearRegistration, readRegistration, sameDocuments } from './registration'
 import { Changes } from './changes'
+import { AccessHelp } from './access-help'
 
 const Current = createContext<{
   account: ActiveAccount; session: Session
@@ -131,6 +132,7 @@ function Activation({ account, session, open }: {
     <Consent identityOnly fixed={!!account.profile} markets={account.markets} value={value} onChange={setValue} />
     <Consent value={value} markets={account.markets} onChange={setValue} documents={documents} />
     {account.profile ? <RightsLinks open={open} /> : value.market === 'RS' && <PrivacyContact />}
+    {(!account.profile || !!problem || !selected || documents.docs.isError || documents.preview.isError) && <AccessHelp />}
   </Screen>
 }
 
@@ -154,6 +156,7 @@ function Limited({ account, session }: { account: Account; session: Session }) {
       <LinkButton label={t('Jezik aplikacije')} onPress={() => show(true)} />
       <LinkButton label={t('Pokušajte ponovo')}
         onPress={() => { void cache.invalidateQueries({ queryKey:['account.self'] }) }} />
+      <AccessHelp />
       <Notice text={problem} />
       <LinkButton danger label={t('Odjavite se')} onPress={() => void signOut().catch(e => fail(explain(t,e)))} />
       <LanguageSheet visible={languages} onClose={() => show(false)} />
@@ -217,6 +220,7 @@ export function AccountGate({ session, children, start }: {
     return <Screen style={{ justifyContent: 'center' }}>
       <Empty title={t('Nalog nije učitan')} detail={detail}
         action={t('Pokušajte ponovo')} onPress={() => void result.refetch()} />
+      <AccessHelp />
       <Notice text={problem} />{logout}
     </Screen>
   }

@@ -15,6 +15,7 @@ import { backend, configured } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { watchBusyReads } from '@/data/read-retry'
 import { Access } from '@/auth/access'
+import { AccessHelp } from '@/auth/access-help'
 import { AccountGate, useDelayedStart } from '@/auth/account'
 import { forgetAccountInterviews } from '@/interview/journal'
 import { useMailLanguage } from '@/auth/use-mail-language'
@@ -144,7 +145,10 @@ function Application() {
     }
   }, [])
   return <Intro skip={reduced || !configured} account={session?.user.id ?? null} loaded={session !== undefined}>
-    {!configured ? <Screen><Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} /></Screen> :
+    {!configured ? <Screen>
+      <Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} />
+      <AccessHelp />
+    </Screen> :
       session !== undefined ? <AccessFlow session={session} start={start} /> :
         !problem || checking ? <Loading full detail={late ? t('Otvaramo aplikaciju…') : undefined}
           onRetry={late && !checking ? retry : undefined} /> :
@@ -152,6 +156,7 @@ function Application() {
             <Empty title={t('Nalog nije učitan')}
               detail={problem === 'network' ? t('Proverite vezu sa internetom.') : undefined}
               action={retry ? t('Pokušajte ponovo') : undefined} onPress={retry} />
+            <AccessHelp />
           </Screen>}
   </Intro>
 }

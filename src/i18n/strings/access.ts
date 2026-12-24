@@ -1,6 +1,33 @@
 import type { FeatureStrings } from './types.ts'
 
 export const access = {
+  'Pomoć pri prijavi': {
+    'sr-Cyrl': 'Помоћ при пријави',
+    bs: 'Pomoć pri prijavi',
+    hr: 'Pomoć pri prijavi',
+    sl: 'Pomoč pri prijavi',
+    mk: 'Помош при најава',
+    sq: 'Ndihmë për hyrjen',
+    en: 'Sign-in help',
+  },
+  'Ukratko opišite problem. Ne šaljite lozinku ni kod.': {
+    'sr-Cyrl': 'Укратко опишите проблем. Не шаљите лозинку ни код.',
+    bs: 'Ukratko opišite problem. Ne šaljite lozinku ni kôd.',
+    hr: 'Ukratko opišite problem. Nemojte slati lozinku ni kod.',
+    sl: 'Na kratko opišite težavo. Ne pošiljajte gesla ali kode.',
+    mk: 'Накратко опишете што се случи. Не праќајте лозинка или код.',
+    sq: 'Tregoni shkurt çfarë ndodhi. Mos dërgoni fjalëkalim ose kod.',
+    en: 'Briefly describe the problem. Never send your password or code.',
+  },
+  'Pišite podršci': {
+    'sr-Cyrl': 'Пишите подршци',
+    bs: 'Pišite podršci',
+    hr: 'Pišite podršci',
+    sl: 'Pišite podpori',
+    mk: 'Пишете ни',
+    sq: 'Na shkruani',
+    en: 'Email support',
+  },
   'Nastavi uz {provider}': {
     'sr-Cyrl': 'Настави уз {provider}',
     bs: 'Nastavi uz {provider}',

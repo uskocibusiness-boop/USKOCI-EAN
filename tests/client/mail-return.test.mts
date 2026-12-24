@@ -8,6 +8,8 @@ import ts from 'typescript'
 import * as confirmation from '../../src/auth/confirmation.ts'
 import * as recovery from '../../src/auth/recovery.ts'
 import * as policy from '../../src/auth/document-policy.ts'
+import * as providers from '../../src/auth/providers.ts'
+import * as layout from '../../src/entry/layout.ts'
 import * as region from '../../src/region/index.ts'
 import { chunkedStorage } from '../../src/data/secure-storage.ts'
 
@@ -16,7 +18,7 @@ const {createRoot}=require('react-dom/client')
 const noop=()=>null
 const email='person@example.invalid'
 const callback='uskociapp://auth?code='+'a'.repeat(32)
-type Control={testID?:string;label?:string;disabled?:boolean;children?:React.ReactNode
+type Control={testID?:string;label?:string;disabled?:boolean;children?:React.ReactNode;selectable?:boolean;value?:string
   onPress?():void;onChangeText?(value:string):void}
 
 // Keep the real entry component, Auth SDK and secure storage adapter across a
@@ -51,7 +53,7 @@ function phone(google:boolean,onSignup:()=>void=noop) {
     assert.ok(body.code_verifier)
     return Response.json({access_token:'test',refresh_token:'fixture',expires_in:3600,user:{id:'synthetic',email}})
   }
-  function start(initial:string|null=null) {
+  function start(initial:string|null=null,openURL:(url:string)=>Promise<void>=async()=>assert.fail('Unexpected external link')) {
     const backend=createClient('https://auth.invalid','fixture',{
       auth:{storage:vault,storageKey:'test.auth',persistSession:true,flowType:'pkce',
         autoRefreshToken:false,detectSessionInUrl:false},global:{fetch:network},
@@ -65,8 +67,9 @@ function phone(google:boolean,onSignup:()=>void=noop) {
     const controls=new Map<string,Control>()
     function capture(p:Control) {
       React.useLayoutEffect(()=>{
-        const id=p.testID??p.label
+        const id=p.testID??p.label??(typeof p.children==='string'?p.children:undefined)
         if(!id)return
+        if(id==='access-help')assert.ok(!controls.has(id),'duplicate access help')
         controls.set(id,p)
         return ()=>{controls.delete(id)}
       })
@@ -76,26 +79,26 @@ function phone(google:boolean,onSignup:()=>void=noop) {
     const transitions={duration:()=>transitions,withInitialValues:()=>transitions,easing:()=>transitions}
     const modules:Record<string,unknown>={
       react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-      'react-native':{View:frame,ScrollView:frame,StyleSheet:{create:(s:unknown)=>s},Keyboard:{dismiss:noop},
-        useWindowDimensions:()=>({width:360,height:800,fontScale:1}),Platform:{OS:'android'},
-        Linking:{getInitialURL:async()=>initial,addEventListener:()=>({remove:noop})}},
+      'react-native':{View:frame,ScrollView:frame,ActivityIndicator:noop,StyleSheet:{create:(s:unknown)=>s},Keyboard:{dismiss:noop},
+        useWindowDimensions:()=>({width:320,height:568,fontScale:1.8}),Platform:{OS:'android'},
+        Linking:{openURL,getInitialURL:async()=>initial,addEventListener:()=>({remove:noop})}},
       'react-native-reanimated':{__esModule:true,default:{View:frame},FadeIn:transitions,Easing:{out:noop},useReducedMotion:()=>true},
       '@tanstack/react-query':{useQueryClient:noop,useQuery:()=>({data:[{id:'RS',termsVersion:'trial.1',privacyVersion:'trial.1'}]})},
       '@/data/client':{build:{target:'play',signIn:{google}},authStorageKey:'test.auth',backend:()=>backend,recoveryClient:()=>reset,vault},
       'expo-web-browser':{openAuthSessionAsync:()=>assert.fail('Unexpected provider login')},'@/data/rpc':{},
       '@/data/errors':{explain:(_:unknown,error?:Error)=>error?.message},'@/account/logic':{displayName:String},
       '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(s:string,data?:{n:number})=>s.replace('{n}',String(data?.n))})},
-      '@/entry/layout':{entryLayout:()=>({})},
-      '@/ui/controls':{Button:capture,Field:capture,LinkButton:capture,Notice:noop,T:noop},
-      '@/ui/page':{Screen:frame,useBack:noop},'@/ui/theme':{type:{}},'@/region':region,
+      '@/entry/layout':layout,'@/entry/intro':{useIntroReveal:noop},'./providers':providers,
+      '@/ui/art':{Logo:noop,Art:noop},'@/ui/icons':{},'expo-image':{Image:noop},
+      '@/ui/controls':{Button:capture,Touch:capture,IconButton:noop,Field:capture,LinkButton:capture,Notice:noop,T:capture},
+      '@/ui/page':{Screen:frame,useBack:noop,Sheet:(p:Control & {visible:boolean;onClose():void})=>p.visible?
+        h(React.Fragment,null,p.children,h(capture,{testID:'sheet-close',onPress:p.onClose})):null},
+      '@/ui/theme':{type:{},color:{}},'@/region':region,
       './consent':{emptyConsent:{},Consent:(p:{identityOnly?:boolean;onChange:(v:unknown)=>void})=>p.identityOnly?null:
         h(capture,{testID:'fill-consent',onPress:()=>p.onChange({name:'Primer',market:'RS',adult:true,agreed:true})})},
       './confirmation':confirmation,'./document-policy.ts':policy,'./document-policy':policy,
-      './document-service':{useConsentDocuments:()=>({agreed:true}),verifyChoice:async()=>true},
+      './document-service':{useConsentDocuments:()=>({agreed:true,docs:{},preview:{}}),verifyChoice:async()=>true},
       './recovery':recovery,
-      './welcome':{Welcome:(p:{signIn:()=>void;signUp:()=>void})=>h(React.Fragment,null,
-        h(capture,{testID:'login',onPress:p.signIn}),h(capture,{testID:'signup',onPress:p.signUp})),
-        AccessHeader:noop,ProviderButtons:noop},
     }
     function load(file:string) {
       const source=readFileSync(new URL('../../src/auth/'+file,import.meta.url),'utf8')
@@ -107,7 +110,9 @@ function phone(google:boolean,onSignup:()=>void=noop) {
       return exports
     }
     modules['./registration']=load('registration.ts')
-    modules['./provider-login']=load('provider-login.ts')
+    modules['./provider-login']={...load('provider-login.ts'),providerLogin:async()=>{throw new Error('fixture')}}
+    modules['./access-help']=load('access-help.tsx')
+    modules['./welcome']=load('welcome.tsx')
     const {Access}=load('access.tsx')
     const select=(id:string)=>{const p=controls.get(id);assert.ok(p,id);return p}
     return {
@@ -127,6 +132,42 @@ function phone(google:boolean,onSignup:()=>void=noop) {
   return {calls,start}
 }
 
+test('sign-in help keeps drafts private and usable without an email app',async()=>{
+  const app=phone(true)
+  const urls:string[]=[]
+  const current=app.start(null,async url=>{urls.push(url);if(urls.length===1)throw new Error('No mail client')})
+  const fallback='Nije moguće otvoriti vezu. Možete da kopirate adresu.'
+  try {
+    await current.show()
+    assert.ok(!current.controls.has('access-help'))
+    await current.press('welcome-google')
+    assert.equal(current.select('access-help').label,'Pomoć pri prijavi')
+    await current.press('welcome-login')
+    await current.press('welcome-google')
+    await current.fill('email',email)
+    await current.fill('password','fixture password')
+    await current.press('access-help')
+    assert.deepEqual(urls,[])
+    assert.ok(current.controls.has('Ukratko opišite problem. Ne šaljite lozinku ni kod.'))
+    assert.equal(current.select('access-help-address').children,'podrska@uskoci.rs')
+    await current.press('access-help-write')
+    assert.deepEqual(urls,['mailto:podrska@uskoci.rs'])
+    assert.ok(current.controls.has(fallback))
+    assert.equal(current.select('access-help-address').selectable,true)
+    await current.press('sheet-close')
+    assert.ok(!current.controls.has('access-help-address'))
+    assert.equal(current.select('email').value,email)
+    assert.equal(current.select('password').value,'fixture password')
+    await current.press('Zaboravili ste lozinku?')
+    await current.press('access-help')
+    assert.ok(!current.controls.has(fallback))
+    await current.press('access-help-write')
+    assert.deepEqual(urls,['mailto:podrska@uskoci.rs','mailto:podrska@uskoci.rs'])
+    assert.ok(!current.controls.has(fallback))
+    assert.deepEqual(app.calls,[])
+  } finally {await current.close()}
+})
+
 for (const google of [false,true]) test(`mail requested at login survives a cold start (Google enabled: ${google})`,async context=>{
   let now=Date.now()
   context.mock.method(Date,'now',()=>now)
@@ -134,7 +175,7 @@ for (const google of [false,true]) test(`mail requested at login survives a cold
   let current=app.start()
   try {
     await current.show()
-    await current.press('login')
+    await current.press('welcome-login')
     await current.fill('email',email)
     await current.fill('password','fixture password')
     await current.press('access-submit')
@@ -176,7 +217,8 @@ for(const action of ['signup','recover']) test(`${action}: resend waits a minute
   let current=app.start()
   try {
     await current.show()
-    await current.press(action==='signup'?'signup':'login')
+    await current.press(action==='signup'?'welcome-new':'welcome-login')
+    assert.equal(current.controls.has('access-help'),action!=='signup')
     await current.fill('email',email)
     if(action==='signup') {
       await current.fill('password','fixture password')
@@ -184,6 +226,7 @@ for(const action of ['signup','recover']) test(`${action}: resend waits a minute
     } else await current.press('Zaboravili ste lozinku?')
     await current.press('access-submit')
     assert.deepEqual(app.calls,[action])
+    assert.ok(current.controls.has('access-help'))
     assert.equal(current.select('resend').label,'Novi kod za 60 s')
     if(action==='signup') {
       await current.close()
@@ -201,7 +244,7 @@ for(const action of ['signup','recover']) test(`${action}: resend waits a minute
       await current.close()
       current=app.start()
       await current.show()
-      assert.ok(current.controls.has('login'))
+      assert.ok(current.controls.has('welcome-login'))
       assert.ok(!current.controls.has('access-code'))
     }
     assert.deepEqual(app.calls,[action])

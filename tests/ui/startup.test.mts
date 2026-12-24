@@ -61,6 +61,8 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     }},
     '@/ui/controls':controls,'./controls':controls,'./art':{Logo:item('logo')},'./theme':{color:{}},'@/ui/theme':{color:{}},
     './registration':{clearAfterActivation:async()=>{}},'./changes':{Changes:noop},
+    './consent':{LanguageSheet:noop,Consent:noop,PrivacyContact:item('privacy-contact'),emptyConsent:{}},
+    './document-service':{useConsentDocuments:()=>({docs:{},preview:{}})},
     '@/interview/journal':{forgetAccountInterviews:async()=>{}},
   }
   function load(src:string){
@@ -71,7 +73,8 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     new Function('exports','require',code)(out,(key:string)=>modules[key]??{})
     return out
   }
-  modules['@/ui/page']={...load('ui/page.tsx'),Screen:pass}
+  modules['@/ui/page']={...load('ui/page.tsx'),Screen:pass,useBack:noop}
+  modules['./access-help']=modules['@/auth/access-help']=load('auth/access-help.tsx')
   modules['@/data/errors']=load('data/errors.ts')
   modules['@/data/requests']=load('data/requests.ts')
   modules['@/auth/account']=load('auth/account.tsx')
@@ -79,6 +82,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
   const tick=(ms:number)=>act(async()=>{ctx.mock.timers.tick(ms)})
   const busy=()=>assert.deepEqual([...visible.keys()].sort(),['Otvaramo aplikaciju…','logo','spinner'].sort())
   const retry='Pokušajte ponovo'
+  const help='Pomoć pri prijavi'
   try {
     await act(async()=>root.render(h(App)))
     await tick(7999)
@@ -93,6 +97,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     await act(async()=>reads[0]!.reject(new Failure('NETWORK')))
     await tick(1)
     assert.ok(visible.has('Nalog nije učitan') && visible.has(retry) && !visible.has('routes'))
+    assert.ok(visible.has(help))
     await act(async()=>{visible.get(retry)!()})
     await tick(1)
     busy()
@@ -108,6 +113,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     busy()
     await act(async()=>checks[0]!.resolve({error:'offline'}))
     assert.ok(visible.has('Proverite vezu sa internetom.') && !visible.has(retry))
+    assert.ok(visible.has(help))
     await tick(60_000)
     await act(async()=>{visible.get(retry)!()})
     busy()
@@ -173,6 +179,18 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     await tick(1000)
     assert.equal(reads.length,offline+2)
     assert.ok(visible.has('Prijava je istekla. Prijavite se ponovo.') && !visible.has('routes'))
+    assert.ok(visible.has(help))
+
+    for(const status of ['SUSPENDED','PENDING','CLOSING','REMOVED']) {
+      await act(async()=>root.render(h(App,{key:status})))
+      await act(async()=>changed('INITIAL_SESSION',session))
+      await act(async()=>reads.at(-1)!.resolve({...account,ready:false,markets:[{id:'RS'}],
+        profile:status==='PENDING'?null:{...account.profile,status,market:'RS'}}))
+      await tick(1)
+      assert.equal(visible.has(help),status==='SUSPENDED'||status==='PENDING',status)
+      assert.equal(visible.has('privacy-contact'),status==='PENDING',status)
+      assert.ok(!visible.has('routes'))
+    }
   } finally {
     await act(async()=>root.unmount())
     query.onlineManager.setOnline(true)
