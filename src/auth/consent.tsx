@@ -90,7 +90,7 @@ function DocumentLine({text,detail=false}:{text:string;detail?:boolean}) {
   </>
 }
 
-// Before a profile exists, account.close and account.export are unavailable.
+// Available before activation and when the regular support route is unavailable.
 // Keep the public mailbox selectable even when no mail app is installed.
 export function PrivacyContact() {
   const {t}=useLocale()
@@ -267,7 +267,7 @@ const s = StyleSheet.create({
   heading:{ marginTop:12 },
   dataRow:{ gap:4,paddingTop:11,borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:color.line },
   choice:{ flexDirection:'row',alignItems:'flex-start' },
-  checkTarget:{ minHeight:46,width:44,marginLeft:-10,paddingLeft:10 },
+  checkTarget:{ minHeight:48,width:48,marginLeft:-10,paddingLeft:10 },
   box:{ width:23,height:23,borderRadius:7,borderWidth:1.2,borderColor:color.strongLine,
     alignItems:'center',justifyContent:'center' },
   checked:{ backgroundColor:color.green,borderColor:color.green },

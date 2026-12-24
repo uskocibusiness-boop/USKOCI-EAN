@@ -20,10 +20,16 @@ const projectId = local ? undefined : process.env.USKOCI_EAS_PROJECT_ID?.toLower
 const iosPush = !play && !!projectId;
 const googleServicesFile = local || appStore ? undefined : process.env.USKOCI_GOOGLE_SERVICES || undefined;
 const androidPush = !!projectId && !!googleServicesFile;
-const iosBuild = process.env.USKOCI_IOS_BUILD_NUMBER ?? '1';
-const androidNumber = process.env.USKOCI_VERSION_CODE ?? '45';
+// Only local and staging builds may use the development defaults.
+const iosBuild = process.env.USKOCI_IOS_BUILD_NUMBER ?? (appStore ? '' : '1');
+const androidNumber = process.env.USKOCI_VERSION_CODE ?? (play ? '' : '45');
 const versionCode = Number(androidNumber);
-const appVersion = process.env.USKOCI_APP_VERSION ?? '1.0.0';
+const appVersion = process.env.USKOCI_APP_VERSION ?? (production ? '' : '1.0.0');
+const sourceSha = process.env.USKOCI_SOURCE_SHA;
+if (sourceSha !== undefined && !/^(?:[0-9a-f]{7,12}|[0-9a-f]{40})$/i.test(sourceSha)) {
+  throw new Error('USKOCI_SOURCE_SHA must be a 7–12 or 40 character Git revision');
+}
+const sourceRevision = sourceSha?.slice(0,12).toLowerCase();
 function signInFlag(name: 'USKOCI_GOOGLE_SIGNIN' | 'USKOCI_APPLE_SIGNIN') {
   const value = process.env[name];
   if (value !== undefined && value !== '0' && value !== '1') throw new Error(`Set ${name} to 0 or 1`);
@@ -36,11 +42,11 @@ if ((!local || dev) && (!url || (!local && !/^https:\/\/[a-z0-9-]+\.supabase\.co
     || !/^sb_publishable_[\w-]+$/.test(publishableKey ?? ''))) {
   throw new Error('Provide a publishable client key and the matching endpoint');
 }
-if (!appStore && (!/^[1-9]\d{0,9}$/.test(androidNumber) || versionCode > 2100000000)) throw new Error('Invalid version code');
+if (!appStore && (!/^[1-9]\d{0,9}$/.test(androidNumber) || versionCode > 2100000000)) throw new Error('Invalid version code (USKOCI_VERSION_CODE)');
 if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(appVersion)) {
   throw new Error('USKOCI_APP_VERSION must be a release label like 1.0.1');
 }
-if (!play && !/^[1-9]\d{0,3}(?:\.\d{1,2}){0,2}$/.test(iosBuild)) throw new Error('Invalid iOS build number');
+if (!play && !/^[1-9]\d{0,3}(?:\.\d{1,2}){0,2}$/.test(iosBuild)) throw new Error('Invalid iOS build number (USKOCI_IOS_BUILD_NUMBER)');
 if ((production || projectId) && !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(projectId ?? '')) {
   throw new Error('Provide a valid EAS project ID for push notifications');
 }
@@ -140,7 +146,7 @@ const config: ExpoConfig = {
     '@maplibre/maplibre-react-native',
     ['./scripts/android-policy.cjs', { local, play }],
   ],
-  extra: { target, url, publishableKey, androidPush,
+  extra: { target, url, publishableKey, androidPush, ...(sourceRevision ? { sourceRevision } : {}),
     signIn, ...(projectId ? { eas: { projectId } } : {}) },
 };
 export default config;

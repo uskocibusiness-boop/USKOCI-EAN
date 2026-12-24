@@ -18,7 +18,9 @@ const example = {
   USKOCI_PUBLISHABLE_KEY:'sb_publishable_' + 'synthetic_fixture',
   USKOCI_EAS_PROJECT_ID:'22222222-2222-4222-8222-222222222222',
 }
-const play = { ...example, USKOCI_GOOGLE_SERVICES:'fixture.json' }
+const androidClient = { ...example, USKOCI_GOOGLE_SERVICES:'fixture.json' }
+const play = { ...androidClient, USKOCI_APP_VERSION:'1.2.3', USKOCI_VERSION_CODE:'123' }
+const appstore = { ...example, USKOCI_APP_VERSION:'1.2.3', USKOCI_IOS_BUILD_NUMBER:'12.2' }
 const folder = fileURLToPath(root)
 const services = (...packages: string[]) => JSON.stringify({
   project_info: { project_number:'100000000000', project_id:'synthetic' },
@@ -54,7 +56,7 @@ function plugin(app: ExpoConfig, name: string) {
 }
 
 test('app stores use separate native targets and production redirects, never trial redirects', () => {
-  const app = config('appstore',{ ...example, USKOCI_IOS_BUILD_NUMBER:'12.2' })
+  const app = config('appstore',appstore)
   assert.equal(app.extra?.target,'appstore')
   assert.deepEqual(app.platforms,['ios'])
   assert.equal(app.android,undefined)
@@ -74,7 +76,7 @@ test('app stores use separate native targets and production redirects, never tri
     const prefix = confirmationTarget(target)
     const code = '11111111-2222-4333-8444-555555555555'
     const raw = prefix+'?code='+code
-    assert.equal(prefix,config(target,play).scheme+'://auth')
+    assert.equal(prefix,config(target,target==='appstore'?appstore:play).scheme+'://auth')
     assert.equal(confirmationCode(raw,target),code)
     assert.equal(confirmationCode(raw+'#access_token=x',target),undefined)
     for (const other of ['local','staging','appstore','play'] as Channel[]) {
@@ -110,7 +112,7 @@ test('Android only accepts an exact package in the supplied Firebase client list
 
 test('optional trial setup stays optional and non-Android targets do not read a stray file',()=>{
   assert.equal(config('local',play,null).android?.googleServicesFile,undefined)
-  assert.equal(config('appstore',play,null).android,undefined)
+  assert.equal(config('appstore',{...appstore,USKOCI_GOOGLE_SERVICES:'fixture.json'},null).android,undefined)
   const trial=config('staging',example,null)
   assert.equal(trial.android?.googleServicesFile,undefined)
   assert.equal(trial.extra?.androidPush,false)
@@ -136,10 +138,10 @@ test('only local builds accept local networking, remote notifications need platf
   assert.equal(plugin(trial,'expo-notifications').mode,'development')
   const noProject = { ...example, USKOCI_EAS_PROJECT_ID:'' }
   assert.equal(plugin(config('staging',noProject),'expo-notifications').enableRemoteNotifications,false)
-  assert.throws(() => config('play',example))
-  assert.throws(() => config('appstore',noProject))
-  assert.throws(() => config('appstore',{ ...example, USKOCI_API_URL:'http://127.0.0.1' }))
-  assert.throws(() => config('appstore',{ ...example, USKOCI_IOS_BUILD_NUMBER:'1.2222' }))
+  assert.throws(() => config('play',{...example,USKOCI_VERSION_CODE:'123',USKOCI_APP_VERSION:'1.2.3'}),/Firebase/)
+  assert.throws(() => config('appstore',{...appstore,USKOCI_EAS_PROJECT_ID:''}),/EAS project ID/)
+  assert.throws(() => config('appstore',{ ...appstore, USKOCI_API_URL:'http://127.0.0.1' }),/matching endpoint/)
+  assert.throws(() => config('appstore',{ ...appstore, USKOCI_IOS_BUILD_NUMBER:'1.2222' }),/Invalid iOS build number/)
   assert.throws(() => config('production',example))
 })
 
@@ -190,7 +192,7 @@ test('the Play release uses the intended build number, version label and explici
 })
 
 test('one store never validates the unused build-number input of the other store', () => {
-  const ios = config('appstore',{ ...example, USKOCI_IOS_BUILD_NUMBER:'7',USKOCI_VERSION_CODE:'' })
+  const ios = config('appstore',{ ...appstore, USKOCI_IOS_BUILD_NUMBER:'7',USKOCI_VERSION_CODE:'' })
   assert.equal(ios.ios?.buildNumber,'7')
   assert.equal(ios.android,undefined)
   const android = config('play',{ ...play, USKOCI_VERSION_CODE:'52',USKOCI_IOS_BUILD_NUMBER:'' })
@@ -200,6 +202,77 @@ test('one store never validates the unused build-number input of the other store
     assert.throws(()=>config(t,{ ...example,USKOCI_VERSION_CODE:'' }),/Invalid version code/)
     assert.throws(()=>config(t,{ ...example,USKOCI_IOS_BUILD_NUMBER:'' }),/Invalid iOS build number/)
   }
+})
+
+for (const [target,client,build,other] of [
+  ['play',androidClient,'USKOCI_VERSION_CODE','USKOCI_IOS_BUILD_NUMBER'],
+  ['appstore',example,'USKOCI_IOS_BUILD_NUMBER','USKOCI_VERSION_CODE'],
+] as const) {
+  test(target+' requires its own build number and an explicit version',()=>{
+    assert.throws(()=>config(target,client),/USKOCI_/)
+    assert.throws(()=>config(target,{...client,[build]:'11'}),/USKOCI_APP_VERSION/)
+    for(const mix of [{},{[other]:'11'}]) {
+      assert.throws(()=>config(target,{...client,USKOCI_APP_VERSION:'1.2.3',...mix}),new RegExp(build))
+    }
+    assert.equal(config(target,{...client,USKOCI_APP_VERSION:'1.2.3',[build]:'11'}).version,'1.2.3')
+  })
+}
+
+test('local development and the staging phone workflow still accept a missing version label',()=>{
+  const local=config('local')
+  assert.equal(local.version,'1.0.0')
+  assert.equal(local.android?.versionCode,45)
+  assert.equal(local.ios?.buildNumber,'1')
+  const phone=config('staging',{...example,USKOCI_VERSION_CODE:'123'})
+  assert.equal(phone.version,'1.0.0')
+  assert.equal(phone.android?.versionCode,123)
+  assert.equal(phone.ios?.buildNumber,'1')
+})
+
+test('only an explicitly supplied short source ID is displayed in the public config',()=>{
+  const sha='A123BCDe'.repeat(5)
+  for(const [target,input] of [['local',{}],['staging',example],['play',play],['appstore',appstore]] as const) {
+    assert.equal(config(target,{...input,GITHUB_SHA:sha}).extra?.sourceRevision,undefined)
+    for(const length of [7,12,40]) {
+      const app=config(target,{...input,USKOCI_SOURCE_SHA:sha.slice(0,length)})
+      assert.equal(app.extra?.sourceRevision,sha.slice(0,Math.min(length,12)).toLowerCase())
+      assert.ok(!JSON.stringify(app).toLowerCase().includes(sha.toLowerCase()))
+    }
+  }
+  for(const bad of ['','123456','12345678-abcd','1234567890abc','1234xyz','abcdef1 ','fixture-private-path']) {
+    assert.throws(()=>config('local',{USKOCI_SOURCE_SHA:bad}),(error:Error)=>{
+      assert.match(error.message,/USKOCI_SOURCE_SHA/)
+      assert.doesNotMatch(error.message,/fixture-private-path/)
+      return true
+    })
+  }
+})
+
+test('About shows only the current platform number, and omits an absent source ID',()=>{
+  const view=ts.transpileModule(readFileSync(new URL('src/account/privacy.tsx',root),'utf8'),{
+    fileName:'privacy.tsx', compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+  }).outputText
+  function version(os:string,expoConfig:ExpoConfig) {
+    const exports={} as typeof import('../../src/account/privacy.tsx')
+    const lines:string[]=[]
+    function jsx(type:unknown,props:{children:unknown}) {
+      if(type==='text') lines.push([props.children].flat().join(''))
+    }
+    const modules:Record<string,unknown>={
+      react:{useState:()=>[]},'react/jsx-runtime':{jsx,jsxs:jsx},
+      'react-native':{Platform:{OS:os},StyleSheet:{create:(style:unknown)=>style}},
+      'expo-constants':{__esModule:true,default:{expoConfig}},'@/i18n':{useT:()=>String},
+      '@/ui/controls':{T:'text'},'@/ui/theme':{color:{}},'@/places':{placeAttribution:{}},
+    }
+    runInNewContext(view,{exports,require:(name:string)=>modules[name]??{}},{timeout:2000})
+    exports.AboutScreen()
+    return lines.find(line=>line.includes('Verzija'))
+  }
+  const both=config('staging',{...play,USKOCI_IOS_BUILD_NUMBER:'12.2'})
+  assert.equal(version('android',both),'Verzija · 1.2.3 (123)')
+  assert.equal(version('ios',both),'Verzija · 1.2.3 (12.2)')
+  assert.equal(version('android',config('play',{...play,USKOCI_SOURCE_SHA:'123abcd'})),'Verzija · 1.2.3 (123) · 123abcd')
+  assert.equal(version('ios',config('appstore',{...appstore,USKOCI_SOURCE_SHA:'ABCd123'})),'Verzija · 1.2.3 (12.2) · abcd123')
 })
 
 test('mistyped release options cannot quietly change sign-in methods or the store version', () => {

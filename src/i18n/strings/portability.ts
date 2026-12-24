@@ -173,6 +173,15 @@ export const portability = {
     sq: 'Keni marrëveshje aktive. Përfundojini dhe dërgoni sërish kërkesën.',
     en: 'You have active agreements. Complete them, then submit your request again.',
   },
+  'Imate aktivne dogovore. Brisanje naloga nije pokrenuto.': {
+    'sr-Cyrl': 'Имате активне договоре. Брисање налога није покренуто.',
+    bs: 'Imate aktivne dogovore. Brisanje računa nije pokrenuto.',
+    hr: 'Imate aktivne dogovore. Brisanje računa nije pokrenuto.',
+    sl: 'Imate aktivne dogovore. Brisanje računa se ni začelo.',
+    mk: 'Имате активни договори. Бришењето на сметката не е започнато.',
+    sq: 'Keni marrëveshje aktive. Fshirja e llogarisë nuk ka filluar.',
+    en: 'You have active agreements. Account deletion has not started.',
+  },
   'Potvrdite zahtev za brisanje': {
     'sr-Cyrl': 'Потврдите захтев за брисање', bs: 'Potvrdite zahtjev za brisanje',
     hr: 'Potvrdite zahtjev za brisanje', sl: 'Potrdite zahtevo za izbris',

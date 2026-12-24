@@ -32,12 +32,12 @@ export function openingNote(id:string,thread:Thread|undefined,oldest:Thread|unde
 export type Outgoing = { kind:'TEXT'; text:string } | { kind:'MESSAGE_PHOTO'|'MESSAGE_VOICE'; mediaId:string }
 
 const formatters = new Map<string, Intl.DateTimeFormat>()
-function format(date:Date, language:Language, mode:'clock'|'day'|'date') {
+function format(date:Date, language:Language, mode:'clock'|'precise'|'day'|'date') {
   const key=language+'-'+mode
   let formatter=formatters.get(key)
   if (!formatter) {
-    formatter=new Intl.DateTimeFormat(localeTags[language],mode==='clock' ?
-      { hour:'2-digit',minute:'2-digit',hourCycle:'h23' } :
+    formatter=new Intl.DateTimeFormat(localeTags[language],mode==='clock' || mode==='precise' ?
+      { hour:'2-digit',minute:'2-digit',hourCycle:'h23',second:mode==='precise'?'2-digit':undefined } :
       { month:'short',day:'numeric',year:mode==='date'?'numeric':undefined })
     formatters.set(key,formatter)
   }
@@ -56,6 +56,13 @@ export function compactTime(iso:string, language:Language, now=new Date()) {
 
 export function postTime(iso:string, language:Language) {
   return format(new Date(iso),language,'clock')
+}
+
+// The report list has no day dividers and can contain several recordings from one minute.
+export function reportTime(iso:string, language:Language, now=new Date()) {
+  const date=new Date(iso)
+  const time=format(date,language,'precise')
+  return sameDay(date,now)?time:compactTime(iso,language,now)+' · '+time
 }
 
 export function dayLabel(iso:string, language:Language, today:string, yesterday:string, now=new Date()) {

@@ -31,7 +31,7 @@ function login(session=first,id=owner,seconds=3600) {
 }
 type Auth=ReturnType<typeof login>|null
 
-async function fixture(action:'ExportAction'|'ClosureAction') {
+async function fixture(action:'ExportAction'|'ClosureAction',access:'RS'|'OTHER'|'FULL'='RS') {
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -104,7 +104,9 @@ async function fixture(action:'ExportAction'|'ClosureAction') {
   const components:Record<string,React.ComponentType<Record<string,unknown>>>={}
   new Function('exports','require',source)(components,(name:string)=>modules[name])
   const draw=(focused=true)=>act(async()=>root.render(h(components[action],{
-    userId:owner,email:'test@example.invalid',focused,restricted:true,back:noop,openExport:noop,
+    userId:owner,email:'test@example.invalid',focused,restricted:access!=='FULL',back:noop,openExport:noop,
+    blockedContact:access==='RS'?h(Control,{testID:'privacy-contact'}):undefined,
+    openAgreements:access==='FULL'?noop:undefined,openSupport:access==='FULL'?noop:undefined,
   })))
   const get=(id:string)=>{const w=widgets.get(id);assert.ok(w,id);return w}
   const press=(id:string)=>act(async()=>{const w=get(id);assert.ok(!w.disabled);await w.onPress!()})
@@ -264,6 +266,28 @@ test('only a matching unexpired session can preserve a receipt and no token is r
   assert.equal(archive.exportScope({...current,user:{id:'another'}}),undefined)
   assert.equal(archive.exportScope({...current,access_token:'no-session'}),undefined)
   assert.equal(archive.exportScope(login('invalid')),undefined)
+})
+
+test('active agreements leave a restricted RS account a contact without unlocking the regular router',async()=>{
+  for(const access of ['RS','OTHER','FULL'] as const){
+    const {state,widgets,press,get,close}=await fixture('ClosureAction',access)
+    try {
+      assert.ok(!widgets.has('privacy-contact'))
+      state.commitError='ACTIVE_AGREEMENTS'
+      await act(async()=>get('close-check').onChange!(true))
+      await press('close-request')
+      await act(async()=>get('close-email').onChangeText!('test@example.invalid'))
+      await press('close-confirm')
+      assert.equal(widgets.has('privacy-contact'),access==='RS')
+      assert.equal(widgets.has('Dogovori'),access==='FULL')
+      assert.equal(widgets.has('Privatnost i moja prava'),access==='FULL')
+      assert.equal(widgets.has('Imate aktivne dogovore. Brisanje naloga nije pokrenuto.'),access==='RS')
+      assert.ok(widgets.has('Izvoz podataka') && get('close-request').disabled)
+      assert.ok(!widgets.has('close-confirm'))
+      assert.deepEqual(state.commits,['account.close'])
+      assert.equal(state.logouts,0)
+    }finally{await close()}
+  }
 })
 
 test('before accepting new terms a lost closure result only checks status, and an expired login cannot close',async()=>{

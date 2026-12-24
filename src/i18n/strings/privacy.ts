@@ -36,14 +36,14 @@ export const privacy = {
     'sr-Cyrl': 'Одблокирајте особу', bs: 'Odblokirajte osobu', hr: 'Deblokirajte osobu',
     sl: 'Odblokirajte osebo', mk: 'Одблокирајте го лицето', sq: 'Zhbllokoni personin', en: 'Unblock person',
   },
-  'Ova osoba će ponovo moći da vam šalje poruke i prijave.': {
-    'sr-Cyrl': 'Ова особа ће поново моћи да вам шаље поруке и пријаве.',
-    bs: 'Ova osoba će vam ponovo moći slati poruke i prijave.',
-    hr: 'Ta će vam osoba ponovno moći slati poruke i prijave.',
-    sl: 'Ta oseba vam bo lahko spet pošiljala sporočila in prijave.',
-    mk: 'Ова лице повторно ќе може да ви испраќа пораки и пријави.',
-    sq: 'Ky person do të mund t’ju dërgojë sërish mesazhe dhe aplikime.',
-    en: 'This person will be able to send you messages and applications again.',
+  'Uklanjate blokadu koju ste postavili.': {
+    'sr-Cyrl': 'Уклањате блокаду коју сте поставили.',
+    bs: 'Uklanjate blokadu koju ste postavili.',
+    hr: 'Uklanjate blokadu koju ste postavili.',
+    sl: 'Odstranjujete blokado, ki ste jo nastavili.',
+    mk: 'Ја отстранувате блокадата што ја поставивте.',
+    sq: 'Po hiqni bllokimin që keni vendosur.',
+    en: 'You are removing the block you set.',
   },
   'O aplikaciji': {
     'sr-Cyrl': 'О апликацији', bs: 'O aplikaciji', hr: 'O aplikaciji', sl: 'O aplikaciji',

@@ -85,6 +85,8 @@ test('both documents open independently of age and acceptance, including a locke
       assert.ok(!items.has('trial-notice'))
       const box=get('confirm-terms')
       assert.equal(box.accessibilityRole,'checkbox')
+      const target=Object.assign({width:0,minHeight:0},...[box.style].flat())
+      assert.ok(target.width>=48 && target.minHeight>=48,'the checkbox has its own 48 dp touch target')
       assert.equal(box.accessibilityState?.checked,false)
       assert.equal(get('confirm-adult').checked,false)
       if(language==='sr-Latn') assert.equal(box.accessibilityLabel,

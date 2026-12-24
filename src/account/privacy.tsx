@@ -1,6 +1,6 @@
 import { PlayNotice } from '@/updates/play-notice'
 import { useState } from 'react'
-import { Linking, StyleSheet, View } from 'react-native'
+import { Linking, Platform, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import Constants from 'expo-constants'
 import {
@@ -147,7 +147,7 @@ export function BlockedScreen() {
     <Sheet visible={!!selected} title={t('Odblokirajte osobu')}
       onClose={() => { if (!action.pending) { action.clear(); select(undefined) } }}>
       <T tone="card">{selected?.name || t('Korisnik')}</T>
-      {!!selected?.name && <T>{t('Ova osoba će ponovo moći da vam šalje poruke i prijave.')}</T>}
+      <T>{t('Uklanjate blokadu koju ste postavili.')}</T>
       <Notice text={explain(t, action.error)} />
       <Button label={t('Odblokirajte osobu')} onPress={unblock} loading={action.pending} testID="unblock-confirm" />
     </Sheet>
@@ -157,6 +157,9 @@ export function BlockedScreen() {
 export function AboutScreen() {
   const t = useT()
   const [url, setUrl] = useState<string>()
+  const config = Constants.expoConfig
+  const number = Platform.OS === 'android' ? config?.android?.versionCode : Platform.OS === 'ios' ? config?.ios?.buildNumber : undefined
+  const source = config?.extra?.sourceRevision
   function follow(link: string) {
     setUrl(undefined)
     void Linking.openURL(link).catch(() => setUrl(link))
@@ -164,7 +167,9 @@ export function AboutScreen() {
   return <Screen title={t('O aplikaciji')} wash onBack={back} testID="about">
     <View style={s.logo}>
       <Logo width={155} />
-      <T muted tone="small">{t('Verzija')} · {Constants.expoConfig?.version}</T>
+      <T muted tone="small" style={{textAlign:'center'}} selectable>
+        {t('Verzija')} · {config?.version}{number ? ` (${number})` : ''}{source ? ` · ${source}` : ''}
+      </T>
     </View>
     <PlayNotice about />
     <Documents />

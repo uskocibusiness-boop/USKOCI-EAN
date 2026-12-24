@@ -197,6 +197,7 @@ function Limited({ account, session }: { account: Account; session: Session }) {
   const profile = account.profile
   if (profile && mode === 'export') return <ExportAction userId={account.userId} back={close} />
   if (profile && mode === 'close') return <ClosureAction restricted userId={account.userId} email={session.user.email}
+    blockedContact={profile.market === 'RS' ? <PrivacyContact /> : undefined}
     back={close} openExport={() => open('export')} />
   if (profile && (profile.status === 'SUSPENDED' || !account.markets.some(m => m.id === profile.market))) {
     return <Screen title={t('Nalog')}>

@@ -75,6 +75,12 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
       Consent:({identityOnly,onChange,value}:{identityOnly?:boolean;onChange:(v:object)=>void;value:object})=>
         identityOnly ? h(enterName,{onPress:()=>onChange({...value,name:'Proba'})}) : null},
     './document-service':{useConsentDocuments:()=>({docs:{},preview:{}})},
+    '@/account/rights-actions':{
+      ClosureAction:({restricted,blockedContact}:{restricted:boolean;blockedContact?:React.ReactNode})=>{
+        assert.ok(restricted)
+        return blockedContact??null
+      },
+    },
     '@/interview/journal':{forgetAccountInterviews:async()=>{}},
   }
   function load(src:string){
@@ -196,15 +202,22 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     assert.ok(visible.has('Prijava je istekla. Prijavite se ponovo.') && !visible.has('routes'))
     assert.ok(visible.has(help))
 
-    for(const status of ['SUSPENDED','PENDING','CLOSING','REMOVED']) {
-      await act(async()=>root.render(h(App,{key:status})))
+    for(const [status,market] of [['SUSPENDED','RS'],['SUSPENDED','ME'],['PENDING','RS'],['CLOSING','RS'],['REMOVED','RS']]) {
+      await act(async()=>root.render(h(App,{key:status+market})))
       await act(async()=>changed('INITIAL_SESSION',session))
       await act(async()=>reads.at(-1)!.resolve({...account,ready:false,markets:[{id:'RS'}],
-        profile:status==='PENDING'?null:{...account.profile,status,market:'RS'}}))
+        profile:status==='PENDING'?null:{...account.profile,status,market}}))
       await tick(1)
       assert.equal(visible.has(help),status==='SUSPENDED',status)
       assert.ok(!visible.has('privacy-contact'))
       assert.equal(visible.has('Privatnost i moja prava'),status==='PENDING',status)
+      if(status==='SUSPENDED'){
+        await act(async()=>visible.get('Brisanje naloga')!())
+        assert.equal(visible.has('privacy-contact'),market==='RS')
+        assert.ok(!visible.has('routes'))
+        await act(async()=>hardware!())
+        assert.ok(!visible.has('privacy-contact') && visible.has(help))
+      }
       if (status==='PENDING') {
         assert.ok(visible.has('Završi prijavu') && visible.has('Nastavi'))
         assert.ok(!visible.has('Odjavite se'))

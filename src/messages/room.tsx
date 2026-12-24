@@ -15,12 +15,12 @@ import { ListLoading } from '@/ui/loading'
 import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
 import { color, lift } from '@/ui/theme'
-import { agreementGroup, contextLink, delivery, postSelection, postTime, type Post, type Thread } from './models'
+import { agreementGroup, contextLink, delivery, postSelection, postTime, reportTime, type Post, type Thread } from './models'
 import { Bubble, SubmissionBubble } from './bubble'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
 import { pauseComposer } from './refresh'
-import { originalPost, resolveReply, sameOriginal, targetFor, type Original, type ReplyTarget } from './reply'
+import { originalPost, resolveReply, sameOriginal, targetFor, voiceTime, type Original, type ReplyTarget } from './reply'
 
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
 function RoomTitle({ thread, menu, short }: { thread:Thread; menu:()=>void; short:boolean }) {
@@ -40,7 +40,7 @@ function RoomTitle({ thread, menu, short }: { thread:Thread; menu:()=>void; shor
       {group ? <Art name="people" size={narrow?36:42}/> :
         <Portrait name={name} avatarId={person?.avatarId??null} size={narrow?38:42} flat/>}
       <View style={{flex:1,gap:2}}>
-        <T tone="action" numberOfLines={narrow&&!short?2:1}>{primary}</T>
+        <T tone="action" numberOfLines={narrow&&!short?2:1}>{group && short?t('Grupa'):primary}</T>
         {!short && !!secondary && <T tone="small" numberOfLines={1} muted>{secondary}</T>}
       </View>
     </Touch>
@@ -238,7 +238,9 @@ function Conversation({id,navigation,groupId}:RoomProps) {
           {reportAction}
         </> : reporting ? <>
           {reducedList.map(p=><Row key={p.id} label={p.text?.slice(0,94) || (p.kind==='MESSAGE_PHOTO' ?
-            t('Fotografija'):t('Glasovna poruka'))} detail={p.author.name ?? undefined}
+            t('Fotografija'):t('Glasovna poruka'))}
+            detail={[p.author.name,reportTime(p.at,language),p.kind==='MESSAGE_VOICE' && voiceTime(p.durationMs)]
+              .filter(Boolean).join(' · ')}
             onPress={()=>select(p.id)}/>)}
         </> : <>
           {!thread.restricted && <T tone="card">{thread.title}</T>}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { randomUUID } from 'expo-crypto'
 import { Directory, FileMode, type FileHandle } from 'expo-file-system'
@@ -158,8 +158,11 @@ export function ExportAction({userId,back,focused=true}: RightsProps) {
   </Screen>
 }
 
-export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExport,openAgreements,openSupport,restricted=false}:
-  RightsProps & { email?:string; openExport:()=>void; openAgreements?:()=>void; openSupport?:()=>void; restricted?:boolean }) {
+export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExport,openAgreements,openSupport,
+  restricted=false,blockedContact}: RightsProps & {
+  email?:string; openExport:()=>void; openAgreements?:()=>void; openSupport?:()=>void
+  restricted?:boolean; blockedContact?:ReactElement
+}) {
   const t = useT()
   const cache = useQueryClient()
   const visit = useVisit(focused)
@@ -173,6 +176,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
   const lock = useRef(false)
   const requestId = useRef<string | undefined>(undefined)
   const blocked = problem instanceof Failure && problem.code === 'ACTIVE_AGREEMENTS'
+  const contact = restricted ? blockedContact : undefined
   const uncertain = phase === 'CHECK' && problem instanceof Failure && problem.code === 'NETWORK'
   const dismiss = useCallback(() => {
     show(false)
@@ -254,7 +258,9 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
     {phase === 'CLOSING' ? <Notice kind="info" text={t('Zatražili ste brisanje naloga.')} /> :
       phase === 'CHECK' ? <Notice kind="warning" text={t('Još nemamo potvrdu o prijemu zahteva.')} /> : <>
         {blocked ? <>
-          <Notice kind="warning" text={t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
+          <Notice kind="warning" text={contact ? t('Imate aktivne dogovore. Brisanje naloga nije pokrenuto.') :
+            t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
+          {contact}
           {openAgreements && <LinkButton label={t('Dogovori')} onPress={openAgreements} />}
         </> : <>
           <T tone="card">{t('Pre slanja zahteva')}</T>
