@@ -4,10 +4,31 @@
 
 Poruka za registraciju ima jedno dugme. Supabase kao odredište upisuje `{{ .ConfirmationURL }}`. Ako je poruka otvorena na drugom uređaju, šestocifreni kod se može upisati u aplikaciju pre otvaranja veze. Dovoljna je jedna potvrda u roku od deset minuta. Nakon potvrde na drugom uređaju korisnik može da se prijavi lozinkom. Obaveštenja o promeni lozinke i adrese nemaju kod. Šablon ne ispisuje ime ili adresu primaoca. Slika je ista za sve, bez identifikatora i merenja otvaranja. Klijent pošte može direktno preuzeti zajednički logotip sa uskoci.rs. Tekst, naziv i radnja čitljivi su i kad je slika blokirana. Sam prikaz može da proizvede i tekstualnu verziju. Supabase Auth dobija predmet i HTML. Stvarni MIME delovi zavise od servisa.
 
+## Povratak u aplikaciju
+
+Pri registraciji aplikacija čuva ime, adresu i podatke o izboru uslova u zaštićenom skladištu na uređaju. Za nastavak registracije prihvata ih do 24 sata od prvog zahteva. Posle prijave proveravaju se isti nalog, način prijave, jezik i aktuelni dokumenti. Ponovno slanje koda ne produžava taj rok. Ako korisnik zatraži novu poruku bez važećeg izbora uslova, za nastavak u narednih deset minuta dovoljni su adresa, vreme i oznaka potvrde. To omogućava nastavak kada se aplikacija ugasi dok je korisnik u pošti. Aplikacija tada traži potvrdu punoletstva i prihvatanje uslova. Istekle podatke uklanja pri čitanju.
+
+Šestocifreni kod iz pošte i jednokratni kod u povratnoj vezi imaju različite uloge. Aplikacija koristi [PKCE](https://supabase.com/docs/guides/auth/sessions/pkce-flow) na uređaju koji je pokrenuo zahtev. Kod iz veze razmenjuje tek nakon provere da nema aktivne prijave. Adresa povratka se dodaje u [dozvoljene adrese odgovarajućeg Auth projekta](https://supabase.com/docs/guides/auth/redirect-urls) bez parametara.
+
+| Cilj izgradnje | Povratak u instaliranu aplikaciju |
+| --- | --- |
+| `local` | `uskoci-integral://auth` |
+| `staging` | `uskoci-staging://auth` |
+| `play` i `appstore` | `uskociapp://auth` |
+
+## Google i Apple
+
+[Klijent](../src/auth/provider-login.ts) koristi sistemski pregledač. Prema [uputstvu za Google prijavu](https://supabase.com/docs/guides/auth/social-login/auth-google), u Google Auth Platform proveriti veb klijenta i tačan HTTPS povratak koji prikazuje Supabase za izabrani projekat, obično `https://<project-ref>.supabase.co/auth/v1/callback`. Proveriti i publiku, testne naloge i adresu podrške. Server čuva tajnu. Firebase konfiguracija za obaveštenja ima drugu namenu.
+
+Uključiti `USKOCI_GOOGLE_SIGNIN=1` odnosno `USKOCI_APPLE_SIGNIN=1` pri izgradnji tek kada su podešeni pružalac i oba povratka. Bez zastavice odgovarajuće dugme je skriveno u paketima za prodavnice. Na uređaju proveriti odustajanje, povratak preko pregledača, ponovno otvaranje posle prekida, prelazak na e-poštu, postojeći nalog i prvi dolazak bez profila. Povratne adrese sa kodom i tokene ne beležiti u dnevnik.
+
+Za [Apple OAuth](https://supabase.com/docs/guides/auth/social-login/auth-apple) proveriti Services ID i obnavljanje tajne najkasnije na šest meseci. Pre uključivanja proveriti i [opoziv Apple tokena pri brisanju](https://developer.apple.com/help/app-review/guideline-reference/5-1-1-account-deletion). Pre slanja iOS izdanja sa društvenom prijavom proveriti da li je dostupna ravnopravna alternativa prema [pravilu 4.8](https://developer.apple.com/app-store/review/guidelines/#login-services).
+
 ## Provera na računaru
 
 ```powershell
 node --test tests/mail/*.test.mts
+node --test tests/account/confirmation.test.mts tests/account/pending-signup.test.mts tests/client/mail-return.test.mts
 python -B -X utf8 scripts/local/stack.py test
 ```
 

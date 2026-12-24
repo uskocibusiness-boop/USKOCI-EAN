@@ -14,7 +14,7 @@ import { Button, LinkButton, Notice, T } from '@/ui/controls'
 import { Empty, Loading, Screen, useBack } from '@/ui/page'
 import { ClosureAction, ExportAction } from '@/account/rights-actions'
 import { displayName } from '@/account/logic'
-import { Consent, emptyConsent, LanguageSheet, type ConsentValue } from './consent'
+import { Consent, emptyConsent, LanguageSheet, PrivacyContact, type ConsentValue } from './consent'
 import { acceptance, clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
 import { clearAfterActivation, clearRegistration, readRegistration, sameDocuments } from './registration'
@@ -126,11 +126,11 @@ function Activation({ account, session, open }: {
       <Notice text={problem} />
       <Button label={t('Nastavite')} disabled={!value.adult || !documents.agreed}
         onPress={() => void activate(value, language)} />
-      <LinkButton label={t('Odjavite se')} onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
+      <LinkButton danger label={t('Odjavite se')} onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
     </>}>
     <Consent identityOnly fixed={!!account.profile} markets={account.markets} value={value} onChange={setValue} />
     <Consent value={value} markets={account.markets} onChange={setValue} documents={documents} />
-    {account.profile && <RightsLinks open={open} />}
+    {account.profile ? <RightsLinks open={open} /> : value.market === 'RS' && <PrivacyContact />}
   </Screen>
 }
 
@@ -155,7 +155,7 @@ function Limited({ account, session }: { account: Account; session: Session }) {
       <LinkButton label={t('Pokušajte ponovo')}
         onPress={() => { void cache.invalidateQueries({ queryKey:['account.self'] }) }} />
       <Notice text={problem} />
-      <LinkButton label={t('Odjavite se')} onPress={() => void signOut().catch(e => fail(explain(t,e)))} />
+      <LinkButton danger label={t('Odjavite se')} onPress={() => void signOut().catch(e => fail(explain(t,e)))} />
       <LanguageSheet visible={languages} onClose={() => show(false)} />
     </Screen>
   }
@@ -204,7 +204,7 @@ export function AccountGate({ session, children, start }: {
     void clearAfterActivation(session.user.id, a?.userId, a?.profile?.id).catch(() => {})
   }, [session.user.id, a?.userId, a?.profile?.id])
   const expired = result.error instanceof Failure && result.error.code === 'SESSION_EXPIRED'
-  const logout = <LinkButton label={t('Odjavite se')} style={{ alignSelf: 'center' }}
+  const logout = <LinkButton danger label={t('Odjavite se')} style={{ alignSelf: 'center' }}
     onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
   if (!a || expired || a.userId !== session.user.id) {
     if (result.isPending && !result.isPaused) {

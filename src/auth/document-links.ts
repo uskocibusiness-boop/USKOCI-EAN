@@ -1,7 +1,8 @@
 // These are the contact points and references in the Serbian pair.
 // Keep punctuation in the text. Never turn arbitrary server content into a URI.
+export const privacyEmail = 'privatnost@uskoci.rs'
 const contacts=new Map([
-  'kontakt@uskoci.rs', 'privatnost@uskoci.rs', 'office@poverenik.rs',
+  'kontakt@uskoci.rs', privacyEmail, 'office@poverenik.rs',
   'https://ai.google.dev/gemini-api/terms',
   'https://ai.google.dev/gemini-api/docs/usage-policies',
   'https://www.poverenik.rs', 'https://poverenik.rs/kontakt/',

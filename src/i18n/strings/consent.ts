@@ -1,6 +1,15 @@
 import type { FeatureStrings } from './types.ts'
 
 export const consent = {
+  'Za kopiju podataka ili brisanje naloga pišite na {email}.': {
+    'sr-Cyrl': 'За копију података или брисање налога пишите на {email}.',
+    bs: 'Za kopiju podataka ili brisanje naloga pišite na {email}.',
+    hr: 'Za kopiju podataka ili brisanje računa pišite na {email}.',
+    sl: 'Za kopijo podatkov ali izbris računa pišite na {email}.',
+    mk: 'За копија од податоците или бришење на сметката пишете на {email}.',
+    sq: 'Për një kopje të të dhënave ose për fshirjen e llogarisë, shkruani në {email}.',
+    en: 'To get a copy of your data or delete your account, email {email}.',
+  },
   'Nije moguće otvoriti vezu. Možete da kopirate adresu.': {
     'sr-Cyrl': 'Није могуће отворити везу. Можете да копирате адресу.',
     bs: 'Veza se ne može otvoriti. Možete kopirati adresu.',

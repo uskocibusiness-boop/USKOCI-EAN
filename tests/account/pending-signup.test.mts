@@ -71,6 +71,44 @@ test('a different address cannot use a pending confirmation while the profile is
   assert.equal(values.size, 0)
 })
 
+test('resending from login restores only the address and timer for ten minutes', async () => {
+  const {start,values}=phone()
+  const {email}=signup()
+  const at=Date.now()
+  await start().rememberResend(email,at)
+  assert.deepEqual({...await start().readConfirmation()},{email,sentAt:at})
+  assert.equal(await start().readRegistration(email),null)
+  assert.equal(await start().readConfirmation(),null)
+  await start().rememberResend(email,at-600_000)
+  assert.equal(await start().readConfirmation(),null)
+  assert.equal(values.size,0)
+})
+
+test('a fresh code preserves the original signup age and never carries consent across addresses', async () => {
+  const {start}=phone()
+  const original={...signup(),at:Date.now()-3600_000}
+  await start().saveRegistration(original)
+  const at=Date.now()
+  await start().rememberResend(original.email,at)
+  assert.equal((await start().readRegistration(original.email))?.at,original.at)
+  assert.equal((await start().readConfirmation())?.sentAt,at)
+  const other='other@example.invalid'
+  await start().rememberResend(other,at)
+  assert.equal((await start().readConfirmation())?.email,other)
+  assert.equal(await start().readRegistration(other),null)
+})
+
+test('the last resend can outlive an expiring signup without reusing its choices', async () => {
+  const {start,values}=phone()
+  const now=Date.now()
+  const pending={...signup(),at:now-24*3600_000-2000,resentAt:now-3000}
+  await start().saveRegistration(pending)
+  assert.deepEqual({...await start().readConfirmation()},{email:pending.email,sentAt:pending.resentAt})
+  assert.equal(await start().readRegistration(),null)
+  assert.equal(await start().readRegistration(pending.email),null)
+  assert.equal(values.size,0)
+})
+
 test('only an explicit email session may automatically resume the earlier signup of a linked account', () => {
   const user = {id:'test',email_confirmed_at:'2026-01-01',app_metadata:{provider:'email',providers:['email','google']}}
   const exp = Math.floor(Date.now()/1000)+60

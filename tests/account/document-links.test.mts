@@ -1,6 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { documentParts } from '../../src/auth/document-links.ts'
+import { documentParts, privacyEmail } from '../../src/auth/document-links.ts'
+import { consent } from '../../src/i18n/strings/consent.ts'
+import { createTranslator, languages } from '../../src/region/index.ts'
+
+test('unfinished setup links only to the public privacy mailbox in every language',()=>{
+  const translator=createTranslator(consent)
+  for (const language of languages) {
+    const text=translator(language,'Za kopiju podataka ili brisanje naloga pišite na {email}.',{email:privacyEmail})
+    const parts=documentParts(text)
+    assert.equal(parts.map(part=>part.text).join(''),text)
+    assert.deepEqual(parts.flatMap(part=>part.url??[]),['mailto:privatnost@uskoci.rs'])
+  }
+})
 
 test('approved contact and regulator links preserve the displayed paragraph and punctuation',()=>{
   const source='Privatnost (privatnost@uskoci.rs). Kontakt: kontakt@uskoci.rs, office@poverenik.rs; https://poverenik.rs/kontakt/.'

@@ -2,13 +2,15 @@
 
 Iz ekrana **Privatnost i bezbednost** korisnik može da pregleda svoje saglasnosti i listu blokiranih, otvori privatni zahtev podršci, sačuva kopiju podataka ili zatraži zatvaranje naloga. Za ograničene i uklonjene profile ostaje mogućnost deblokade, bez prikaza imena.
 
+Nalog sa profilom u stanju `ACTIVE` ili `SUSPENDED` može da koristi izvoz i zahtev za brisanje i kada čeka potvrdu novih uslova. Dok je potvrđen samo identitet u Auth-u i još nema profila, `private.require_rights` ne odobrava te radnje. Za Srbiju ekran „Završite podešavanje“ tada prikazuje javnu adresu za zahteve za kopiju i brisanje. Veza otvara aplikaciju za e-poštu bez podataka iz naloga. Adresa se može kopirati i kada klijent za e-poštu nedostaje. Ručni zahtev zahteva obradu i proveru identiteta. Slanje i završetak obrade ne potvrđuje sam prikaz ove veze.
+
 ## Kopija podataka
 
-`account.export` prima isključivo `{"confirm":true}` i vraća `{id}`. Aplikacija prvo traži izbor privatne fascikle. Server pravi dosledan presek za prijavljenog korisnika i sesiju. Ista sesija može imati samo jedan važeći presek. Važi najduže do isteka pristupnog tokena kojim je pokrenut, odnosno kraćeg roka sesije. Odjava uklanja povezane redove. Potvrda ranijeg zahteva ne daje pristup drugoj sesiji.
+`account.export` prima isključivo `{"confirm":true}` i vraća `{id}`. Aplikacija prvo traži izbor privatne fascikle. Server pravi dosledan presek za prijavljenog korisnika i sesiju. Ista sesija može imati samo jedan važeći presek. Presek prestaje da važi kada istekne prvobitni pristupni token ili sesija, a najkasnije [168 sati od stvaranja](../supabase/migrations/20261221131230_export_deadline.sql). Osvežavanje sesije ne produžava važenje kopije. Potvrda ranijeg zahteva ne daje pristup drugoj sesiji.
 
 `account.page` traži taj `id` i opcioni celobrojni `cursor`. Rezultat je `{rows:[{kind,data}],next}` sa najviše 50 redova. Kada je `next` jednak `null`, datoteka je potpuna. Adresa e-pošte, saglasnosti, radni profil, lokacije, razgovori, pitanja, angažovanja, beleške i predmeti podrške izvoze se po unapred navedenim poljima u `private.own_records`. Kod zajedničkog dogovora ulaze ugovoreni podaci i sopstvene izjave. Tuđe poruke, lokacije, privatne beleške, identitet operatera, tokene, interne provere i binarnu sadržinu priloga server izostavlja. U datoteci su metapodaci priloga. U nacrtu `mediaIds` čuva redosled sopstvenih fotografija, a `publicMediaIds` označava izbor za objavu. Završena poruka pri sastavljanju zadatka ima sopstvene `chatMediaIds`. Ove veze ne uključuju tuđe slike, sadržaj fajlova ni privremene adrese za preuzimanje. Posebni zahtevi se podnose u `/podrska?topic=PRIVACY`.
 
-Klijent zapisuje stranice redom u UTF-8 JSON, bez keširanja stranica u aplikaciji. Pri gubitku fokusa, promeni naloga, odjavi ili prekidu pokušava da ukloni nepotpunu datoteku. Ako sistem uskrati tu dozvolu, prikazuje njeno ime. Završena kopija ostaje u fascikli koju je korisnik izabrao.
+Klijent zapisuje stranice redom u UTF-8 JSON, bez keširanja stranica u aplikaciji. Pri napuštanju ekrana, promeni naloga, odjavi ili prekidu pokušava da ukloni nepotpunu datoteku. Ako sistem uskrati tu dozvolu dok je ekran aktivan, prikazuje njeno ime. Posle prekida mreže korisnik može ponovo izabrati fasciklu i sačuvati još važeći presek iste sesije. Upis počinje od prve stranice u novoj datoteci. Završena kopija ostaje u fascikli koju je korisnik izabrao.
 
 ## Zatvaranje
 
@@ -36,6 +38,7 @@ Migracija `20261220083819_account_rights.sql` ide posle rasporeda. Iz korena či
 ```powershell
 python -B -X utf8 scripts/local/contracts.py
 node --test "tests/account/*.test.mts"
+node --test tests/client/account-rights.test.mts
 ```
 
 `31_rights.sql` i `32_closure.sql` rade unutar odvojenih transakcija sa `ROLLBACK`. Koriste isključivo sintetičke naloge. Obuhvataju podmetanje identiteta, promenu sesije, granice stranica, tuđe tekstove i lokacije, blokadu, aktivan dogovor, otvoreni predmet, pravo operatera, čišćenje i zakašnjeli objekat u skladištu. Simulacija rezultata Auth Admin poziva koristi samo privremeni identitet unutar testa.

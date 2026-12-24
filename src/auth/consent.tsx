@@ -1,6 +1,6 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
 import { Linking, StyleSheet, Text, View } from 'react-native'
-import { documentParts } from './document-links'
+import { documentParts, privacyEmail } from './document-links'
 import { CheckCircleIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
 import { useLocale } from '@/i18n'
@@ -61,6 +61,15 @@ function DocumentLine({text,detail=false}:{text:string;detail?:boolean}) {
       {t('Nije moguće otvoriti vezu. Možete da kopirate adresu.')}
     </T>}
   </>
+}
+
+// Before a profile exists, account.close and account.export are unavailable.
+// Keep the public mailbox selectable even when no mail app is installed.
+export function PrivacyContact() {
+  const {t}=useLocale()
+  return <View style={s.privacyContact} testID="pending-rights">
+    <DocumentLine detail text={t('Za kopiju podataka ili brisanje naloga pišite na {email}.',{email:privacyEmail})}/>
+  </View>
 }
 
 // Keep the same heading hierarchy and label/value pairs when an approved
@@ -220,6 +229,7 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, onNameS
 }
 
 const s = StyleSheet.create({
+  privacyContact:{gap:4,paddingVertical:8},
   contact:{ color:color.green,textDecorationLine:'underline' },
   reading:{ gap:14,paddingBottom:12 },
   readingText:{ lineHeight:25 },

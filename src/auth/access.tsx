@@ -13,7 +13,7 @@ import { Button, Field, LinkButton, Notice, T } from '@/ui/controls'
 import { Loading, Screen, useBack } from '@/ui/page'
 import { type } from '@/ui/theme'
 import { Consent, emptyConsent, type ConsentValue } from './consent'
-import { clearRegistration, readRegistration, saveRegistration } from './registration'
+import { clearRegistration, readConfirmation, rememberResend, saveRegistration } from './registration'
 import { createRecovery } from './recovery'
 import { clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
@@ -22,6 +22,21 @@ import { AccessHeader, ProviderButtons, Welcome } from './welcome'
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const appear = FadeIn.duration(155).withInitialValues({opacity:.68}).easing(Easing.out(Easing.cubic))
+
+// The mail app can suspend the JS timer. Recalculate from the send time on
+// each tick without re-rendering the entire form while the user types.
+function Resend({sentAt, pending, onPress}: {sentAt: number; pending: boolean; onPress: () => void}) {
+  const { t } = useLocale()
+  const [now, setNow] = useState(Date.now)
+  const seconds = Math.max(0, Math.min(45, Math.ceil((sentAt + 45_000 - now) / 1000)))
+  useEffect(() => {
+    if (!seconds) return
+    const timer = setTimeout(() => setNow(Date.now()), 1000)
+    return () => clearTimeout(timer)
+  }, [seconds, now])
+  return <LinkButton testID="resend" disabled={pending || seconds > 0}
+    label={seconds ? t('Novi kod za {n} s', { n: seconds }) : t('Pošaljite ponovo')} onPress={onPress} />
+}
 
 export function Access() {
   const { language, t } = useLocale()
@@ -42,7 +57,7 @@ export function Access() {
   const [info, setInfo] = useState<string>()
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [pending, setPending] = useState(false)
-  const [retryIn, setRetryIn] = useState(0)
+  const [sentAt, markSent] = useState(0)
   const busy = useRef(false)
   const [recovery] = useState(()=>createRecovery(()=>recoveryClient().auth))
   useEffect(()=>recovery.cancel,[recovery])
@@ -66,6 +81,7 @@ export function Access() {
 
   function go(next: Step) {
     Keyboard.dismiss()
+    if (next !== 'confirm' && next !== 'recover') markSent(0)
     if (next!=='recover' && next!=='reset') recovery.cancel()
     if (next==='welcome') {
       setEmail('')
@@ -108,9 +124,9 @@ export function Access() {
           if (handled || !live || touched.current) return
         }
       }
-      const stored = await readRegistration()
+      const stored = await readConfirmation()
       if (!live || touched.current || processed.current || busy.current || !stored) return
-      setRegistration(stored)
+      markSent(stored.sentAt)
       setEmail(stored.email)
       setStep('confirm')
     }
@@ -144,12 +160,6 @@ export function Access() {
     void Linking.getInitialURL().then(accept).catch(() => {})
     return () => { live = false; handler.remove() }
   }, [step, pending, t])
-
-  useEffect(() => {
-    if (retryIn < 1 || !verifying) return
-    const tick = setTimeout(() => setRetryIn(v => v - 1), 1000)
-    return () => clearTimeout(tick)
-  }, [retryIn, verifying])
 
   function back() {
     if (busy.current) return
@@ -194,7 +204,7 @@ export function Access() {
       if (isRecovery) {
         if (!await recovery.request(email)) {
           go('recover')
-          setRetryIn(45)
+          markSent(Date.now())
           setInfo(t('Slanje nije potvrđeno. Ako ste dobili kod, unesite ga.'))
           return
         }
@@ -202,8 +212,10 @@ export function Access() {
         const result=await backend().auth.resend({type:'signup',email,options:{emailRedirectTo}})
         if (result.error) throw result.error
       }
+      const at = Date.now()
+      if (!isRecovery) await rememberResend(email, at).catch(() => {})
       go(isRecovery ? 'recover' : 'confirm')
-      setRetryIn(45)
+      markSent(at)
       setInfo(t('Proverite i fasciklu sa neželjenom poštom.'))
     })
   }
@@ -278,7 +290,7 @@ export function Access() {
       }
       if (!result.data.session) {
         go('confirm')
-        setRetryIn(45)
+        markSent(Date.now())
       }
     })
   }
@@ -323,8 +335,7 @@ export function Access() {
               keyboardType="number-pad" autoComplete="one-time-code" maxLength={6} autoFocus={step === 'recover'} returnKeyType="done"
               editable={!locked}
               style={{ ...type.section, letterSpacing: 8, textAlign: 'center' }} onSubmitEditing={submit} />
-            <LinkButton testID="resend" disabled={pending || retryIn > 0} label={retryIn > 0 ?
-              t('Novi kod za {n} s', { n: retryIn }) : t('Pošaljite ponovo')} onPress={() => resend(step === 'recover')} />
+            <Resend key={sentAt} sentAt={sentAt} pending={pending} onPress={() => resend(step === 'recover')} />
             <LinkButton label={step === 'confirm' ? t('Već ste potvrdili adresu? Prijavite se') : t('Vratite se na prijavu')}
               disabled={pending} onPress={() => go('login')} />
           </>}
