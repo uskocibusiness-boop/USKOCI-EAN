@@ -113,6 +113,11 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     React.useLayoutEffect(()=>{nodes.add(p);return ()=>{nodes.delete(p)}})
     return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)
   }
+  let focuses=0
+  function Input({ref,...p}:Props & {ref?:React.Ref<{focus():void}>}) {
+    React.useImperativeHandle(ref,()=>({focus(){focuses++}}),[])
+    return h(View,p)
+  }
   const get=(id:string)=>{const node=[...nodes].find(p=>p.testID===id); assert.ok(node,id); return node}
   const poses=()=>[...nodes].map(p=>p.testID).filter(id=>/^assistant-(normal|attention|wink|smile|task|work)$/.test(id??'')).sort()
   const ask=(...which:string[])=>assert.deepEqual(poses(),which.map(name=>'assistant-'+name).sort())
@@ -134,7 +139,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   const anim={duration:()=>anim,easing:()=>anim}
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View,ScrollView:View,TextInput:View,ActivityIndicator:noop,StyleSheet:{create:(s:unknown)=>s},
+    'react-native':{View,ScrollView:View,TextInput:Input,ActivityIndicator:noop,StyleSheet:{create:(s:unknown)=>s},
       Keyboard:{dismiss:noop},Platform:{OS:'android'},AccessibilityInfo:{addEventListener:removable,isScreenReaderEnabled:async()=>false},
       AppState:{currentState:'active',addEventListener:(type:string,fn:(state:string)=>void)=>{
         if(type==='change')changes.add(fn)
@@ -195,9 +200,15 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await layout(454)
       get('dictation-begin');get('interview-keyboard')
       assert.ok(![...nodes].some(p=>p.testID==='interview-input'))
+      const initialFocus=focuses
       await render(()=>get('interview-keyboard').onPress!())
       get('interview-input');ask('normal')
+      assert.equal(focuses,initialFocus,'wait for the new native editor')
+      await render(()=>get('interview-input').onLayout!())
+      assert.equal(focuses,initialFocus+1,'first tap focuses the laid out field')
       await layout(170)
+      await render(()=>get('interview-input').onLayout!())
+      assert.equal(focuses,initialFocus+1,'keyboard resize must not refocus')
       assert.equal(size('interview-input').maxHeight,47)
       assert.equal(get('interview-input').placeholder,'Poruka')
       assert.equal(get('interview-input').accessibilityLabel,role==='NEED'?'Opišite zadatak':'Opišite čime se bavite')
@@ -221,8 +232,16 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
         await render();ask('normal');get('interview-send')
         session.chatMediaIds=[]
       }
+      await render(()=>get('interview-keyboard').onPress!())
+      await render(()=>changes.forEach(f=>f('background')))
+      await render(()=>get('interview-input').onLayout!())
+      await render(()=>changes.forEach(f=>f('active')))
+      assert.equal(focuses,initialFocus+1,'leaving before layout cancels the request')
+      await render(()=>get('interview-voice-mode').onPress!())
       session.text='Sačuvano'
       await render();ask('normal')
+      await render(()=>get('interview-input').onLayout!())
+      assert.equal(focuses,initialFocus+1,'restoring text does not open the keyboard')
       await edit('Pišem');ask('attention')
       await advance(1100);await edit('Pišem još');await advance(600);ask('attention')
       await advance(900);ask('normal');get('interview-send')

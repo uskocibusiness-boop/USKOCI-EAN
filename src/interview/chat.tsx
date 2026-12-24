@@ -124,6 +124,19 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const [level,meter]=useState<SharedValue<number>>()
   const [keyboard,showKeyboard]=useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
+  // A frame after switching from voice can precede Android attaching the
+  // editor. Consume the explicit focus request once, on its first layout.
+  const focusPending=useRef(false)
+  const openKeyboard=()=>{
+    showKeyboard(true)
+    focusPending.current=!input.current
+    input.current?.focus()
+  }
+  const editorLayout=()=>{
+    if (!focusPending.current) return
+    focusPending.current=false
+    input.current?.focus()
+  }
   const list = useRef<ComponentRef<typeof ScrollView>>(null)
   const reduced = useReducedMotion()
   const [saving,saveInput] = useState(false)
@@ -176,8 +189,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const inputActive=!!text.trim() && !locked && !view && !menu && !reportLink && !ai.dialog && !locationEditing && !pending
   useEffect(()=>{if (!inputActive) stopTyping()},[inputActive,stopTyping])
   useFocusEffect(useCallback(()=>{
-    const listener=AppState.addEventListener('change',state=>{if(state!=='active') stopTyping()})
-    return ()=>{listener.remove();stopTyping()}
+    const leave=()=>{focusPending.current=false;stopTyping()}
+    const listener=AppState.addEventListener('change',state=>{if(state!=='active') leave()})
+    return ()=>{listener.remove();leave()}
   },[stopTyping,write]))
   const changeText=(value:string)=>{
     write(value)
@@ -272,9 +286,8 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const edit = (field?: InterviewFocus) => {
     review(false)
     session.dismiss()
-    showKeyboard(true)
     correct(field)
-    requestAnimationFrame(() => input.current?.focus())
+    openKeyboard()
   }
   // A late choice may authorize only the same visible input or receipt.
   // In particular, never include a photo that was added while deciding.
@@ -328,6 +341,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       const result = session.send(content,focus,allow ?? mapChoice.enabled,
         allow===undefined && mapChoice.state==='choose')
       if (!result) return
+      focusPending.current=false
       showKeyboard(false)
       follow.current=true
       saveInput(true)
@@ -371,10 +385,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const attach=!work && !focus && <AddPhotos photos={photos} chat compact disabled={locked}/>
   const sendButton=hasInput && !speech && <IconButton label={t('Pošaljite')} testID="interview-send" icon={ArrowUpIcon}
     style={s.go} ink={color.paper} plain disabled={locked || !ai.ready || mapChoice.state==='loading'} onPress={() => send()} />
-  const openKeyboard=()=>{
-    showKeyboard(true)
-    requestAnimationFrame(()=>input.current?.focus())
-  }
   // On a short keyboard viewport, let the message and photo controls scroll
   // with the conversation. Keep the same native editor and send target mounted.
   const warning=receiptNote || timedOut ? undefined : error ?? (!work && mapChoice.failed && mapChoice.failed!=='read'
@@ -419,12 +429,13 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           {session.heldPhotos ? null : writing ? <View style={s.composer}>
             {attach}
             <TextInput ref={input} style={[s.input,short && {maxHeight:inputHeight,paddingVertical:5}]} testID="interview-input" value={text} onChangeText={changeText}
-              onBlur={stopTyping} maxLength={8192} multiline textAlignVertical="center"
+              onLayout={editorLayout} onBlur={stopTyping} maxLength={8192} multiline textAlignVertical="center"
               editable={!locked && mapChoice.state!=='loading'} accessibilityLabel={hint}
               selectionColor={color.green} placeholderTextColor={color.secondary}
               onFocus={() => {showKeyboard(true);follow.current=true;if (!initial || scrollNotes) toBottom()}} placeholder={placeholder} />
             {sendButton || (!focus && <IconButton icon={MicrophoneIcon} label={t('Diktirajte tekst')} plain
               testID="interview-voice-mode" disabled={locked} onPress={()=>{
+                focusPending.current=false
                 Keyboard.dismiss();stopTyping();showKeyboard(false);write('')
               }}/>)}
           </View> : <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
