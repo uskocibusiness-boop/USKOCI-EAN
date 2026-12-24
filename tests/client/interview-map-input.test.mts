@@ -608,10 +608,26 @@ test('inline maps preserve pending input and only offer a saved route for review
         await actOn(previousAccept)
         await pending
         assert.deepEqual(app.commits.map(op=>op.body.version),[],'a delayed old tap cannot authorize a newer draft')
+        const openPrevious=find('review-draft').onPress!
+        await press('review-draft')
+        if (need) {
+          await show({...updated,version:7,mediaIds:['local-photo']})
+          assert.ok(widgets.has('accept-draft'),'adding a photo in this review must keep it open')
+        }
+        const changed:Draft={...updated,version:8,facts:need?
+          {...updated.facts,priceMode:'MY_PRICE',price:{minor:1000000,currency:'RSD'},priceBasis:'TOTAL',people:2} :
+          {...updated.facts,bio:'Radim u studiju.'},
+          turns:[...updated.turns,{requestId:'another-turn',state:'DONE',text:'Izmena.',reply:'Pregledajte.',at:''}]}
+        await show(changed)
+        assert.ok(!widgets.has('accept-draft'),'a new READY turn needs a fresh review')
+        assert.equal(occurrences('Spremno za pregled'),1)
+        await actOn(openPrevious)
+        assert.ok(!widgets.has('accept-draft'),'a delayed summary tap cannot open a newer proposal')
+        assert.equal(app.commits.length,0)
         await press('review-draft')
         await press('accept-draft')
         await pending
-        assert.deepEqual(app.commits.map(op=>op.body.version),[6])
+        assert.deepEqual(app.commits.map(op=>op.body.version),[8])
       } finally {
         page.close()
         session.mutate=original

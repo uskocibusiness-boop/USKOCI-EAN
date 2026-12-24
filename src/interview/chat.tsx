@@ -105,14 +105,15 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const previousProfile = outdatedProfile(d) && !session.loadFailed &&
     (!pending || (pending.kind==='interview' && !!session.issue && progress==='idle'))
   const {text,write,focus,correct} = session
-  const [view,review] = useState(false)
+  const [view,review] = useState<false | {id:string;turnId?:string}>(false)
   const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
   const [panning,pan] = useState(false)
   const [locationEditing,editLocation] = useState(false)
   const proposal=useMemo(()=>reviewStep(d),[d])
-  // A refetch can replace a proposal with a new question or an unconfirmed
-  // route. Leave the old preview and require another explicit open.
-  const viewing=view && pending?.kind!=='interview' && proposal==='ready' &&
+  // A newer turn may itself be READY. Reopen its summary before allowing a
+  // decision. Saving photos or pins here advances the version but not the turn.
+  const viewing=view && view.id===d?.id && view.turnId===d.turns.at(-1)?.requestId &&
+    pending?.kind!=='interview' && proposal==='ready' &&
     !session.loadFailed && !session.removed && !session.published && !session.heldPhotos
   useEffect(()=>{ if (view && !viewing) review(false) },[view,viewing])
   const photos = useDraftPhotos(session,viewing)
@@ -508,7 +509,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
           draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}
         {d && step==='ready' && <DraftCard key={d.id} draft={d} enter={arriving} disabled={locked}
-          open={()=>{Keyboard.dismiss();follow.current=true;review(true)}}/>}
+          open={()=>{Keyboard.dismiss();follow.current=true;review({id:d.id,turnId:d.turns.at(-1)?.requestId})}}/>}
       </>}
     </ScrollView>
     <Sheet title={t('Odgovor pomoćnika')} visible={!!reportLink} onClose={close}>
