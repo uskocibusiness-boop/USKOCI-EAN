@@ -215,3 +215,32 @@ for (const role of ['NEED','WORKER'] as const) {
     assert.equal(count,2)
   })
 }
+
+for(const ready of [false,true]) {
+  test('a corrected turn owns its final reply after a preview, including a change to '+(ready?'READY':'another ASK'),async()=>{
+    const visible='Koji budžet imate na umu?'
+    const input:InterviewInput={...base,history,previewQuestion:true,
+      text:'Čas engleskog na daljinu, 3200 dinara ukupno.'+(ready?' Termin mi je svejedno.':'')}
+    const bad={...next,reply:visible,task:{services:[{...service,ref:'Nepoznata oznaka'}]}}
+    let count=0
+    const answer=ready?'Pripremio sam pregled.':'Kada želite čas?'
+    const result=await runInterview(input,async req=>{
+      count++
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,bad))
+    },undefined,undefined,()=>async req=>{
+      count++
+      const context=contextOf(req)
+      assert.equal(context.deliveredQuestion,visible)
+      const without={intent:'REQUEST',status:ready?'READY':'ASK',
+        task:{services:[service],payment:{mode:'MY_PRICE',minor:320000,currency:'RSD',basis:'TOTAL'},
+          ...(ready&&{people:1,time:{kind:'FLEXIBLE'},title:'Čas engleskog',description:['Potreban je jedan čas engleskog na daljinu.']})}}
+      const shape=req.generationConfig.responseJsonSchema
+      assert.throws(()=>checkedDecision(shape,without),/missing reply/)
+      return envelope(checkedDecision(shape,{...without,reply:answer}))
+    },()=>visible)
+    assert.equal(count,2)
+    assert.equal(result.facts.price?.minor,320000)
+    assert.equal(result.status,ready?'READY':'ASK')
+    assert.equal(result.reply,answer)
+  })
+}

@@ -387,7 +387,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     if (!feedback) throw error
     const retry=correct(feedback,first.usage)
     if (!retry) throw error
-    // Reuse only an entire, already visible question from this very response.
+    // Only the model can decide if its already visible question still fits.
     // Never replay partial text or a client-supplied reply.
     const sent=delivered?.()
     const previous=first.decision
@@ -418,15 +418,13 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const oneArea=feedback.offerArea && feedback.areaChoices?.length && isPlain(changes) &&
       Array.isArray(changes.services) && changes.services.filter(row=>
         isPlain(row) && Array.isArray(row.places) && row.places.length).length===1
-    const repairContext={...feedback,...(reuse && {previousChanges:changes}),
+    // A premature READY has already passed taskTerms. Show its changes
+    // in the same named slots the correction will use, separate from known.
+    const previousChanges=!reuse ? undefined : feedback.absent?.length && Array.isArray(changes)
+      ? taskTerms(changes,changes.length) : changes
+    const repairContext={...feedback,previousChanges,
       ...(oneArea && {oneArea:true})}
     const repaired=await decide(retry,repairContext,asked)
-    const next=repaired.decision
-    if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {
-      // The second model decision can retain this exact, validated ASK
-      // by omitting reply. A new reply is complete and wholly Gemini's.
-      if (next.reply===undefined) next.reply=asked
-    }
     try { return await accept(repaired) }
     catch (error) {
       if (canClarify && !searched) noteUnapplied(input,repaired.decision,error)

@@ -40,7 +40,7 @@ const instructions: Record<Role,string> = {
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
     'known je stanje pre poslednje poruke text. U task upišite sve što je u text drugačije ili novo. Svaki promenjeni uslov ima svoje polje, nezavisno od pretrage mesta i od pisanja opisa.',
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
-    'Prvi title i description sastavite za pregled (READY ili next READY) iz celog razgovora i known.scope. Pri svakoj izmeni proverite da li i dalje odgovaraju poslu i poslednjim uslovima. Ako se razlikuju, čak i po delu dana, količini ili tome ko dolazi, pošaljite usklađeni tekst. Inače ga izostavite. Pišite prirodno u prvom licu, bez opštih fraza.',
+    'Kad su poznati posao, obim, broj ljudi, termin i cena ili ponude, sastavite title i description iz razgovora i known.scope. Ako nedostaje samo potvrda lokacije, unesite ih već uz radnju mape i stavite next=READY. Pregled se otvara tek kad potvrde tačku. Pri svakoj izmeni proverite da li i dalje odgovaraju poslu i poslednjim uslovima. Ako se razlikuju, čak i po delu dana, količini ili tome ko dolazi, pošaljite usklađeni tekst. Inače ga izostavite. Pišite prirodno u prvom licu, bez opštih fraza.',
     'Opis govori šta se radi, koliko posla ima, koja oprema treba, ko šta preuzima i koje su posebne okolnosti. Pišite samo saopštene činjenice. Ne pretpostavljajte čiji je prostor ili kako je organizovan dolazak. Izostavite ono što već pokazuju polja za vreme, cenu i broj izvršilaca. Sve što precizira mesto ostaje na privatnoj mapi.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
@@ -99,11 +99,11 @@ const publicCopy={
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean
-  offerCount: number; remote: boolean; areaOptions?: string[]; offerNames?:string[]; separateArea?: boolean; perOffer:boolean; continuingReply: boolean
-  incomplete: boolean; known: readonly string[]; boundedTime: boolean
+  offerCount: number; remote: boolean; areaOptions?: string[]; offerNames?:string[]; separateArea?: boolean; perOffer:boolean
+  incomplete: boolean; reconsider: readonly string[]; known: readonly string[]; boundedTime: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,offerNames,separateArea,perOffer,continuingReply,incomplete,known,boundedTime}: FormState, references?:string[]) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,offerNames,separateArea,perOffer,incomplete,reconsider,known,boundedTime}: FormState, references?:string[]) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -149,7 +149,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   },['replaceIndex'])]} : service
   // A pending search is a tool request, not a list of speculative replies.
   // Only a manual choice or a request for more detail carries text here.
-  const next={...choice('READY',...afterMapTopics),description:'Posle potvrde nedostaje još ova tema ili je sve spremno.'}
+  const next={...choice('READY',...afterMapTopics),description:'READY kad ostaje samo potvrda pina. Inače tema stvarnog pitanja posle potvrde.'}
   const locality={city:{type:['string','null'],description:'Zadržite poznat grad.'},neighborhood:{...text,description:'Deo grada bez broja. Numerisano u lookup.'}}
   const routeEdit=known.includes('places') || known.includes('partialRoute') || proposed || confirmed || clarifying ? {changedStops:{
     ...list({type:'integer',minimum:1,maximum:12}),maxItems:12,
@@ -200,7 +200,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         },['phrase'])]},
       },['city','lookup']))},next},['action',...visitKeys,'stops','next'])]:[]),
       ...(pending?[object({action:choice('RESUME'),city:text,next},['action','city','next'])]:[])],
-      scope:{...text,description:'Obim i uslovi za ASK, bez lokacije ili kontakta. Za pregled umesto nje title i description.'},
+      scope:{...text,description:'Privremene beleške dok nedostaju uslovi, bez mesta i kontakta. Ako preostaje samo pin, umesto scope napišite title i description.'},
       ...publicCopy,
       people:{type:['integer','null'],minimum:1,maximum:50,description:'Broj izvršilaca, obično 1.'},
       duration:{...object({minutes:{type:'integer',minimum:1}},['minutes']),type:['object','null'],
@@ -237,8 +237,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       : locationAllowed ? ' Za ON_SITE s adresom ili objektom SEARCH bez poruke.' : ' Bez pretrage. Za ručni izbor PICK.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za nejasan obim pitajte. Opis SUGGEST prikazuje se odvojeno. Uz njega u reply samo pitanje da li odgovara, bez citata i opisa.')},
   }
   fields.reply.description += ' Kratko. O Porukama samo na pitanje.'
-  const decision=continuingReply ? ['status'] : ['status','reply']
-  if (continuingReply) fields.reply.description+=' Za istu temu i ASK izostavite ako već prikazano pitanje važi. Ako je potrebna izmena, ceo konačan odgovor ili radnja.'
+  const decision=['status','reply']
   if (!('actions' in fields)) {
     // An explicit change set prevents a valid-looking greeting from
     // standing in for an entire offer. The same wire shape covers edits.
@@ -263,9 +262,15 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // terms in the same breath. A decoder emitting an ordered object
   // cannot go back to an earlier key after it has refined the service.
   const changes={...details,scope,title,description}
+  // Reconsider edits of fields that already had a value. Gemini may
+  // explicitly withdraw any of them. Never promote a rejected proposal.
+  const required=incomplete ? Object.keys(changes).filter(k=>needed.includes(k) ||
+    (k!=='scope' && reconsider.includes(k))) : []
   const task=incomplete || !known.includes('services') ? {
-    ...object(changes,incomplete?needed:[]),type:incomplete?'object':['object','null'],
-    description:'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+(incomplete?needed:unknown).join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.',
+    ...object(changes,required),type:incomplete?'object':['object','null'],
+    description:incomplete
+      ? 'Proverite sve predložene izmene prema poruci. Za obavezno polje bez promene null, za usluge bez promene []. Potvrdite i izmene ranije poznatih podataka.'
+      : 'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+unknown.join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.',
   } : {
     // A bounded array expands the full nested grammar for every index.
     // Unique supported fields already bound a real edit at the adapter.
@@ -365,7 +370,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='outputLimit' ? 'Prethodni izlaz nije završen. Odgovorite kratko, svaki podatak samo jednom. Za ispravku teksta zadržite uslove u nekoliko jednostavnih rečenica.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
-  return 'Prethodni pokušaj nije sačuvan. Vratite sve izmene iz poslednje poruke, uključujući izmene poznatih podataka. Neizmenjeno izostavite. Bez priče o tehničkoj proveri. '+rule+
+  return 'Prethodni pokušaj nije sačuvan. Vratite sve izmene iz poslednje poruke, uključujući izmene poznatih podataka. Neizmenjena opciona polja izostavite. Bez priče o tehničkoj proveri. '+rule+
     (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako ponuđeno mesto nove usluge tek treba razjasniti, za sada sačuvajte njene poznate podatke bez mesta ako nema zajedničkog obuhvata.' : '')
 }
 
@@ -502,8 +507,9 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,offerNames,
     perOffer:split,separateArea:correction?.reason==='AREA_CONFLICT' || (!!correction?.offerArea && split),
     boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
-    continuingReply:!!correction && !!deliveredQuestion,
     incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
+    reconsider:previousChanges && !Array.isArray(previousChanges)
+      ? Object.keys(previousChanges).filter(key=>previousChanges[key]!=null) : [],
     known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length})
       .filter(([,value])=>!!value).map(([name])=>name),
   }
@@ -525,7 +531,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
         ? ' previousChanges je Vaš nepotvrđeni predlog. Proverite ga prema razgovoru i ponovo uključite sve tačne izmene. Samo known je sačuvano.' : ''),
     }] : []),
     ...(correction && deliveredQuestion ? [{
-      text:'Osoba već čita Vaše pitanje u deliveredQuestion. Ako pitanje i dalje važi za isti ASK, ispravite samo podatke i izostavite reply. Ako se smisao mora promeniti, vratite ceo ispravan odgovor ili radnju.',
+      text:'U deliveredQuestion je pitanje koje osoba već čita. Vratite jednu celu repliku usklađenu sa ispravljenim podacima ili radnju mape. Ako isto pitanje i dalje važi, prepišite ga tačno. Ne ponavljajte rešeno pitanje.',
     }] : [])]},
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:event?.generation ?? {

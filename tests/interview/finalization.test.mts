@@ -83,9 +83,9 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
         const wire=JSON.parse(String(init.body))
         assert.equal(JSON.parse(wire.contents.at(-1).parts[0].text).deliveredQuestion,decision.reply)
         assert.doesNotMatch(init.body as string,/:field_token/)
-        assert.ok(!wire.generationConfig.responseJsonSchema.required.includes('reply'))
+        assert.ok(wire.generationConfig.responseJsonSchema.required.includes('reply'))
         return Response.json(envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',title:'Krečenje sobe',
-          ...(supplement && {reply:supplement}),missing:['details']})))
+          reply:supplement??decision.reply,missing:['details']})))
       }
       if(correct && !steps.includes('correct')) return Response.json(envelope(checkedDecision(schema,{...decision,reply:''})))
       if (fail) return Response.json(envelope({},'MAX_TOKENS'))
