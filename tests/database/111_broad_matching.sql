@@ -41,6 +41,15 @@ begin
   select s.label into action from private.jobs j join private.services s on s.id=j.service_id where j.id=jid;
   perform pg_temp.expect(array(select w from unnest(cohort) w cross join private.jobs j
     where j.id=jid and private.fits_job(w,j) order by w)=eligible,'current profile match for '||action);
+  -- The fixture publishes at most six jobs. Home can therefore show all
+  -- matches, including new descendants and profiles with alerts disabled.
+  perform pg_temp.expect(array(select w from unnest(cohort) w
+    where private.read_domain(w,'home.feed','{}')->'suggestions'
+      @> jsonb_build_array(jsonb_build_object('id',jid)) order by w)=eligible,
+    'home matches the same profiles for '||action);
+  perform pg_temp.expect(array(select w from unnest(cohort) w
+    where private.discover(w,jsonb_build_object('ids',array[jid],'mode','ALL','forMe',true))->>'total'='1'
+    order by w)=eligible,'personal search matches the same profiles for '||action);
   perform pg_temp.expect(array(select m.user_id from private.publication_matches m
     where m.job_id=jid and m.user_id=any(cohort) order by m.user_id)=notified,
     'one queue entry per consenting recipient for '||action);
