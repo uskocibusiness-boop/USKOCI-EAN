@@ -163,6 +163,21 @@ test('all dual-mode catalogue services can offer both with a named territory and
   }
 })
 
+test('a previously supplied district selects only its settlement on repair, preserving the other city',async()=>{
+  const input={...base,...worker,text:'U Vršcu i samom mestu Bela Crkva u Južnobanatskom okrugu držim časove engleskog.'}
+  const initial={...job,places:['Vršac','Bela Crkva'],services:[tutor(['ON_SITE'])],bio:''}
+  const answer='Da li želite da predložim opis profila?'
+  const result=await runInterview(input,async()=>envelope(initial),undefined,undefined,()=>async request=>{
+    const {areaChoices}=contextOf(request).correction
+    const selected=areaChoices.find((path:string[])=>path.includes('Južnobanatski okrug'))
+    const schema=request.generationConfig.responseJsonSchema as {properties:{profile:{properties:{places:{items:{enum:string[]}}}}}}
+    assert.deepEqual(schema.properties.profile.properties.places.items.enum.sort(),['Bela Crkva (Krupanj)','Bela Crkva (naselje)','Vršac'])
+    return envelope({...initial,places:['Vršac',selected[0]],status:'ASK',missing:['bio'],reply:answer})
+  })
+  assert.deepEqual(result.facts.areas?.slice().sort(),['Bela Crkva (naselje)','Vršac'])
+  assert.equal(result.reply,answer)
+})
+
 test('real homonyms reach Gemini as registry choices while another city survives the question',async()=>{
   const input={...base, ...worker,text:'Engleski predajem u Vršcu i Beloj Crkvi.'}
   const initial={...job,places:['Vršac','Bela Crkva'],services:[tutor(['ON_SITE'])],bio:''}

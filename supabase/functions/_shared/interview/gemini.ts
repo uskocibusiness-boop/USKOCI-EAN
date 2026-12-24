@@ -74,7 +74,7 @@ const instructions: Record<Role,string> = {
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. ACCEPT prihvata tekst opisa u nacrt, ne aktivira profil.',
     'U places unesite ceo važeći izbor odgovarajućeg opsega, sa ranijim mestima kod dopune. Nepromenjeno područje izostavite. Nominativ, bez ulice ili države koja samo opisuje grad. Razlikujte teren od radionice, predaje ili sedišta. Oba načina samo na izričitu želju. Za sve na daljinu clear places. Radijus 1–500 km samo ako je zajednički, inače tražite imenovana područja. Za prelazak sa radijusa na imenovano područje clear radiusKm.',
     'Jedno imenovano mesto ili oblast dajte kao jednu celinu. U Srbiji su to naselje, opština, grad, imenovani okrug, Vojvodina ili cela Srbija. Ne nabrajajte sastavne delove. Za neformalni kraj, stranu sveta ili nejasne granice OBAVEZNO ASK, missing places. Sačuvajte sigurna mesta. Pitajte jednom, kratko i bez uvoda u kojim još mestima tamo rade. Ne zaključujte okruge iz geografskog položaja ni sličnog imena. Smer ili deo zemlje nikada nije naziv okruga. Kada navedu konkretna mesta ili okruge, dopunite izbor i smatrajte taj kraj razjašnjenim. Ne pitajte za još mesta ili potvrdu.',
-    'Svako mesto ima svoj obuhvat. „U celom okrugu A i u mestu B“ znači taj okrug i samo naselje B. Opis jednog područja ne širi drugo. Za grad ili selo dajte samo naziv, bez pitanja o okolini. Opštinu upišite samo kada korisnik želi opštinu ili njena naselja. Zadržite prethodni obuhvat ako ga korisnik nije izmenio. Za istoimena mesta razjasnite gde su. Sačuvajte naziv grada uz gradsku opštinu, čak i kad je pomenuta druga istoimena.',
+    'Svako mesto ima svoj obuhvat. Grad ili selo znači samo naselje. Ako korisnik navede opštinu ili okrug da ga odredi, sačuvajte odrednicu u istom imenu „naselje (opština)“ ili „naselje (okrug)“. Samo ako iz razgovora i dalje nije jasno koje je mesto, pitajte. Širu teritoriju upišite samo na zahtev za celu opštinu, gradsku opštinu ili okrug. „U celom okrugu A i u mestu B“ ne širi B. Zadržite prethodni obuhvat ako ga korisnik nije izmenio.',
     'Čim su ponude jasne i potpune, ako nema opisa, odmah dajte predlog kroz bio SUGGEST. Takođe kada zatraže. U text kratak opis iz prvog lica. Predlog se prikazuje sam. U reply samo pitanje da li odgovara, žele svoj ili bi preskočili. Dok pitate ASK. Opis je dobrovoljan.',
     'Ako preskoče ili odbiju, KEEP bez insistiranja. WRITE za njihov tekst, izmenu ili izbor ranije varijante. ACCEPT samo za pristanak na known.bioSuggestion. Uz potpune ponude i rešeno pitanje opisa READY.',
     'Čim se ponuda razjasni, osvežite predlog isključivo prema ažuriranim uslugama i oblastima. Uz pitanje o nejasnom podatku izostavite predlog. Iz mesta rada ne sledi sedište, niti iz vrste posla publika, kvalitet ili iskustvo. Nevažeći predlog zamenite kroz SUGGEST ili povucite kroz KEEP. Potvrđen bio menjajte samo na zahtev.',
@@ -189,7 +189,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     } : {places:{...locations,
       description:areaOptions
         ? 'Samo potpun izbor sigurnih mesta, i ranijih i novih. Kada nijedno nije sigurno, [].'
-        : 'Samo promenjena zajednička mesta, i uz ASK. Za samo ime naselja uvek „X“, čak i uz okrug ili drugu opštinu. „Opština X“ isključivo za traženu opštinu. Za gradsku opštinu „Opština X (grad)“, za istoimeno naselje „X (opština)“. Zadržite raniji „(područje)“ samo uz neizmenjena mesta. Okruge samo po izričitom imenu. Deo zemlje nije okrug. Izostavite za rad na daljinu i predaju u radionici.'}})),
+        : 'Samo promenjena zajednička mesta, i uz ASK. Za naselje po potrebi dodajte poznatu opštinu ili okrug u zagradi. „Opština X“ za traženu opštinu, „Opština X (grad)“ za gradsku. Zadržite „(područje)“ samo uz raniji obuhvat. Izostavite za rad na daljinu i predaju u radionici.'}})),
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title','scope')
       :separateArea?choice('bio','exclusions','radiusKm'):choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
@@ -315,7 +315,7 @@ function knownTime(schedule:NonNullable<InterviewInput['facts']>['schedule'],zon
 // Clarify only the contract that failed. Do not feed back an invalid reply,
 // a private span or a guessed service. Gemini receives the same input and tree.
 function repairInstructions({issue,section,offerArea,reason}:Correction,role:Role) {
-  const rule=issue==='INVALID_COVERAGE' ? 'ASK, missing places. Ako postoji areaChoices, razjasnite istoimena mesta. Inače pitajte samo za gradove ili okruge u nejasnom delu područja. Zadržite sva sigurna mesta iz izbora za places, uključujući ranija ako ih korisnik dopunjava. Ne dodajte predloge bez potvrde. Ne ponavljajte nepreciznu oblast u places.'
+  const rule=issue==='INVALID_COVERAGE' ? 'Svaki red areaChoices je jedno moguće mesto i zatim njegove šire oblasti za prepoznavanje. Ako se iz razgovora zna koje je mesto, u places upišite samo PRVI naziv tog reda doslovno, uz sva druga poznata mesta. Ne širite područje i ne pitajte opet. Ako i dalje nije jasno, ASK, missing places, pitajte samo za razliku ili konkretno mesto i upišite samo sigurna mesta. Ne ponavljajte neprepoznatu oblast u places.'
     : section==='serviceMode' ? 'Proverite dozvoljene načine uz svaki ref (O je ON_SITE, R je REMOTE). Uklonite nenamerna ponavljanja. Uz ON_SITE izostavite exchangeCity i ship. REMOTE za predmet samo bez obaveznog dolaska na korisnikovu tačku. Nejasan način razjasnite sa korisnikom, bez promene ostalih ponuda.'
     : section==='service' ? 'Nedostaje važeći izbor posla. Vratite usluge u services sa tačnim ref i path. Ako tek treba da se utvrdi šta osoba želi, ASK i jedno pitanje za razjašnjenje.'
     : section==='details' ? 'Dopunite tačno correction.absent iz razgovora i sačuvajte ostale izmene. Naslov i opis sastavite sami. Pitajte samo za nepoznate uslove.'
@@ -347,7 +347,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='serviceLabel' ? 'Ako zahteva REVIEW poštujte to. Proverite da li već postoji ista usluga. Inače kratak naziv same delatnosti samo slovima bez interpunkcije. Kvalifikacije i uslove stavite u opis. Ako je obim nejasan, pitajte bez izbora usluge.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
   return 'Prethodni pokušaj nije sačuvan. Vratite sve izmene iz poslednje poruke, uključujući izmene poznatih podataka. Neizmenjeno izostavite. Bez priče o tehničkoj proveri. '+rule+
-    (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako nijedno mesto nove ponude nije poznato, sačekajte razjašnjenje pre njenog dodavanja.' : '')
+    (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako sa postojećim oblastima ne možete izdvojiti mesto nove usluge, prvo ga razjasnite.' : '')
 }
 
 /** A confirmed map is an event in the original interview, never a made-up
@@ -408,7 +408,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
   const {areaOptions,previousChanges,...feedback}=correction??{}
   const split=input.role==='WORKER' && prior.services.some(row=>row.territoryIds)
   const resolved=areaOptions && input.role==='WORKER'
-    ? [...new Set([...areaOptions,...(split ? [] : prior.areas??[])])] : undefined
+    ? [...new Set([...areaOptions,...(split ? [] : prior.areas??[]),...(correction?.areaChoices??[]).flatMap(row=>row.slice(0,1))])] : undefined
   const followup=input.role==='NEED' && !prior.afterMap?.answered ? prior.afterMap : undefined
   const canRepeat=!withdrawn && input.canRepeatMapQuestion!==false &&
     (locationAllowed || !prior.mapRequest || prior.mapRequest.turnId!==followup?.turnId)
