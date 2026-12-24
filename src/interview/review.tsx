@@ -187,21 +187,29 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
           <Button variant="secondary" testID="reload-work-comparison" label={t('Pokušajte ponovo')}
             onPress={()=>void profile.refetch()}/>}
       </>)}
-    {!editing && a.services.map((service,i) => <View key={i} style={{gap:3}}>
-      {work && <T tone="card">{service.label}</T>}
-      {row('mode',service.modes.length===2 ? t('Na lokaciji i na daljinu') :
-        service.modes.includes('ON_SITE') ? t('Na lokaciji') : t('Na daljinu'),
-        service.modes.includes('ON_SITE')?'map':'remote')}
-      {split && service.modes.includes('ON_SITE') && <Detail label={t('Područje rada')} art="map">
-        {namedAreas(service,language).map((name,j)=><T key={j}>{name}</T>)}
-      </Detail>}
-      {work && row('capacity',capacityLabel(service.capacity,t),'people')}
-      {service.handoff?.required && row('handoff',[
-        service.handoff.localExchange?.city,
-        service.handoff.shippingCountries?.map(m => isMarketCode(m) ? marketName(m,language) : m).join(', '),
-      ].filter(Boolean).join(' · '),'remote')}
-      <Rule />
-    </View>)}
+    {!editing && a.services.map((service,i) => {
+      const local=service.modes.includes('ON_SITE')
+      const mode=service.modes.length===2 ? t('Na lokaciji i na daljinu') : local ? t('Na lokaciji') : t('Na daljinu')
+      const areas=work && local ? namedAreas(split ? service : a,language) : []
+      return <View key={i} style={{gap:3}}>
+        {work ? <View style={s.service}>
+          <Art name={local?'map':'remote'} size={32}/>
+          <View style={s.offer}>
+            <T tone="action">{service.label}</T>
+            <T tone="detail" muted>{mode} · {capacityLabel(service.capacity,t,true)}</T>
+            {!!areas.length && <View>
+              <T tone="small" muted>{t('Područje rada')}</T>
+              <T tone="detail">{areas.join(', ')}</T>
+            </View>}
+          </View>
+        </View> : row('mode',mode,local?'map':'remote')}
+        {service.handoff?.required && row('handoff',[
+          service.handoff.localExchange?.city,
+          service.handoff.shippingCountries?.map(m => isMarketCode(m) ? marketName(m,language) : m).join(', '),
+        ].filter(Boolean).join(' · '),'remote')}
+        <Rule />
+      </View>
+    })}
     {work ? <>
       <CapacityHelp/>
       {(excluded.size > 0 || diff?.exclusionsChanged) && <Detail label={t('Izostavljene usluge')}>
@@ -210,11 +218,11 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         {exceptions.length === excluded.size ? exceptions.map(s => <T key={s.id}>{s.label}</T>) :
           !diff?.exclusionsChanged && <T>{excluded.size}</T>}
       </Detail>}
-      {!editing && !!a.bio && <Detail label={t('Javni opis „O meni“')}>{a.bio}</Detail>}
-      {!editing && !split && !!a.territoryIds?.length && <Detail label={t('Područje rada')} art="map">
-        {namedAreas(a,language).map((name,i)=><T key={i}>{name}</T>)}
-      </Detail>}
       {!editing && anchors.length > 0 && row('radius',t('Do {n} km',{ n:a.radiusKm || 0 }),'map')}
+      {!editing && !!a.bio && <>
+        <T tone="card" accessibilityRole="header">{t('Javni opis „O meni“')}</T>
+        <T style={s.body} selectable>{a.bio}</T>
+      </>}
       {activating && diff?.confirm && <Check checked={checked} label={t('Potvrđujem navedene izmene profila.')}
         disabled={disabled || session.progress!=='idle'} testID="confirm-work-changes"
         onChange={value=>approve(value?revision:undefined)}/>}
@@ -262,6 +270,8 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
 
 const s = StyleSheet.create({
   body:{lineHeight:25,marginBottom:4},
+  service:{flexDirection:'row',gap:12,alignItems:'flex-start',paddingVertical:8},
+  offer:{flex:1,minWidth:0,gap:4},
   detail:{flexDirection:'row',alignItems:'center',gap:12,paddingVertical:5,minHeight:49},
   editTime:{flexDirection:'row',alignItems:'center',gap:10},
   map:{ height:193,borderRadius:21,overflow:'hidden',backgroundColor:color.wash },

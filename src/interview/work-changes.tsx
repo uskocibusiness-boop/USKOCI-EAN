@@ -65,13 +65,13 @@ export function WorkChanges({diff}:{diff:WorkComparison}) {
     <Group title={t('Menjate')} rows={diff.changed}/>
     <Group title={t('Dodajete')} rows={diff.added}/>
     {(!!previousBio || !!bio) && <View style={s.row}>
-      <T tone="action" accessibilityRole="header">{t('Javni opis „O meni“')}</T>
+      <T tone="card" accessibilityRole="header">{t('Javni opis „O meni“')}</T>
       {changed && !!previousBio && <>
         <T tone="label" muted>{bio?t('Pre izmene'):t('Uklanjate')}</T>
-        <T tone="detail" muted={!!bio}>{previousBio}</T>
+        <T tone="detail" muted={!!bio} selectable>{previousBio}</T>
       </>}
       {changed && !!bio && <T tone="label" ink={color.green}>{previousBio?t('Posle izmene'):t('Dodajete')}</T>}
-      {!!bio && <T tone="detail">{bio}</T>}
+      {!!bio && <T style={s.bio} selectable>{bio}</T>}
       {!changed && <T tone="small" muted>{t('Bez izmena')}</T>}
       <Rule/>
     </View>}
@@ -82,5 +82,6 @@ export function WorkChanges({diff}:{diff:WorkComparison}) {
 const s=StyleSheet.create({
   toggle:{minHeight:46,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8},
   group:{gap:9,paddingTop:5},
-  row:{gap:4,paddingBottom:5},
+  row:{gap:6,paddingBottom:7},
+  bio:{lineHeight:25,marginBottom:4},
 })

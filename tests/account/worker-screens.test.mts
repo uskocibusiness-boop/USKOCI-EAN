@@ -39,7 +39,8 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
   const read=(op:string)=>({isFetching:false,isPending:false,isError:false,
     ...(op==='drafts.list'?drafts:primary),refetch:()=>requests.push(op)})
   const go=(route:string)=>routes.push(route)
-  const t=(s:string)=>language==='sr-Cyrl' ? labels[s as keyof typeof labels]?.[language] ?? s : s
+  const t=(s:string,args?:{n:number})=>(language==='sr-Cyrl' ? labels[s as keyof typeof labels]?.[language] ?? s : s)
+    .replace('{n}',String(args?.n??''))
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:box,ActivityIndicator:noop,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>({width:360,fontScale:1})},
@@ -124,6 +125,24 @@ test('svaka usluga ima svoje područje, a objedinjeni indeks i mesta nikad ne iz
       assert.match(page.text,/Profil je sačuvan/)
     }
   }
+})
+
+test('zajedničko mesto pripada svakoj odgovarajućoj usluzi, a opis je iznad podešavanja',()=>{
+  const profile={...work,radiusKm:17,areas:[{placeId:'gn:3194360',name:'Novi Sad'}],services:[
+    {id:'a',label:'Prevod',modes:['REMOTE'],capacity:'BUSINESS'},
+    {id:'b',label:'Pratnja',modes:['ON_SITE'],capacity:'PRIVATE'},
+  ]}
+  const own=screen('work',{data:profile},{data:[]})
+  assert.match(own.text,/PrevodNa daljinuPratnjaNa lokacijiNovi Sad · Do 17 km/)
+  assert.equal(own.text.split('Novi Sad').length,2)
+  assert.match(own.text,/Profil je sačuvan\..*Aktivan profil/)
+  const two=screen('work',{data:{...profile,services:[
+    {...profile.services[0],modes:['ON_SITE','REMOTE']},profile.services[1],
+  ]}},{data:[]})
+  assert.match(two.text,/PrevodNa lokaciji i na daljinuNovi Sad.*PratnjaNa lokacijiNovi Sad/)
+  const other=screen('public',{data:{person:{...person,name:'Ana'},work:profile,ratings:[]}},{data:[]},'sr-Latn',empty.id)
+  assert.match(other.text,/Profil je sačuvan/)
+  assert.doesNotMatch(other.text,/Prevod|Pratnja|Novi Sad|Do 17 km/)
 })
 
 test('spor ili neuspešan spisak nacrta ne zaklanja profil i ponavlja se samo taj upit',()=>{

@@ -4,13 +4,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { useReducedMotion } from 'react-native-reanimated'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
-import { Button, IconButton, T } from '@/ui/controls'
+import { Button, IconButton, LinkButton, T } from '@/ui/controls'
 import { XIcon } from '@/ui/icons'
 import { color } from '@/ui/theme'
 import { Portrait } from './shared'
 
 type Props = {
   person?: { name: string | null; avatarId: string | null } | null
+  heading?: string
   subtitle?: string
   label: string
   testID: string
@@ -27,14 +28,16 @@ type Props = {
 
 // The full confirmation scrolls together, including the action. A keyboard,
 // a long note or large system text can never squeeze the editor out of view.
-export function PersonDialog({ person, subtitle, label, testID, submitID, pending, disabled, destructive,
+export function PersonDialog({ person, heading, subtitle, label, testID, submitID, pending, disabled, destructive,
   onClose, onSubmit, children, editor, error }: Props) {
   const t = useT()
   const reduced = useReducedMotion()
-  const { width, height } = useWindowDimensions()
+  const { width, fontScale } = useWindowDimensions()
   const { top, bottom, left, right } = useSafeAreaInsets()
-  const narrow = width - left - right < 370
-  const size = Math.min(width,height) < 350 ? 76 : 90
+  const available = Math.min(width - left - right,448)
+  const narrow = available < 370
+  const stack = available / fontScale < 270
+  const size = narrow ? 62 : 72
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const field = useRef(0)
   const hasField = !!editor
@@ -61,19 +64,27 @@ export function PersonDialog({ person, subtitle, label, testID, submitID, pendin
           <ScrollView ref={scroll} style={s.scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
             onLayout={() => { if (hasField && Keyboard.isVisible()) reveal() }}
             contentContainerStyle={[s.content,{paddingHorizontal:narrow?16:22}]}>
-            <View style={s.identity}>
-              {person?.name ? <Portrait size={size} name={person.name} avatarId={person.avatarId} /> :
-                <Art name="agreements" size={size}/>}
-              <T tone="title" accessibilityRole="header" style={s.text}>{person?.name || t('Kontakt nije dostupan')}</T>
-              {!!subtitle && subtitle !== person?.name && <T style={s.text} muted>{subtitle}</T>}
+            <View style={s.heading}>
+              <T tone="section" accessibilityRole="header" style={s.copy}>{heading || label}</T>
+              <IconButton plain icon={XIcon} label={t('Zatvorite')} testID={testID+'-close'}
+                disabled={pending} onPress={close}/>
             </View>
-            <IconButton style={s.close} plain icon={XIcon} label={t('Zatvorite')} testID={testID+'-close'}
-              disabled={pending} onPress={close}/>
+            <View style={[s.identity,stack && s.stack]}>
+              {person?.name ? <Portrait flat size={size} name={person.name} avatarId={person.avatarId} /> :
+                <Art name="agreements" size={size}/>}
+              <View style={[!stack && s.copy,s.context]}>
+                <T tone="card">{person?.name || t('Kontakt nije dostupan')}</T>
+                {!!subtitle && subtitle !== person?.name && <T muted tone="detail">{subtitle}</T>}
+              </View>
+            </View>
             {children}
             {hasField && <View onLayout={e => { field.current = e.nativeEvent.layout.y }}>{editor}</View>}
             {!!error && <T accessibilityRole="alert" accessibilityLiveRegion="polite" ink={color.amber}>{error}</T>}
-            <Button label={label} onPress={() => { Keyboard.dismiss(); onSubmit() }} disabled={disabled} loading={pending} testID={submitID}
-              variant={destructive?'destructive':'primary'} style={destructive && s.end}/>
+            <View style={s.actions}>
+              <Button label={label} onPress={() => { Keyboard.dismiss(); onSubmit() }} disabled={disabled} loading={pending} testID={submitID}
+                variant={destructive?'destructive':'primary'} style={destructive && s.end}/>
+              {destructive && <LinkButton label={t('Nazad')} disabled={pending} testID={testID+'-back'} onPress={close} style={s.back}/>}
+            </View>
           </ScrollView>
         </View>
       </View>
@@ -87,9 +98,14 @@ const s = StyleSheet.create({
   window:{ width:'100%', maxWidth:448, maxHeight:'100%', flexShrink:1,
     borderRadius:28, overflow:'hidden', backgroundColor:color.paper },
   scroll:{ flexGrow:0, flexShrink:1, minHeight:0 },
-  content:{ gap:16, paddingVertical:22 },
-  identity:{ alignItems:'center', gap:5 },
-  text:{ textAlign:'center', maxWidth:'100%' },
-  close:{ position:'absolute', right:7, top:7 },
-  end:{ backgroundColor:'#D92838' },
+  content:{ gap:14, paddingTop:13, paddingBottom:20 },
+  heading:{ flexDirection:'row',alignItems:'center',gap:8,marginRight:-6 },
+  identity:{ flexDirection:'row',alignItems:'center',gap:13,borderBottomWidth:StyleSheet.hairlineWidth,
+    borderColor:color.line,paddingBottom:15 },
+  stack:{ flexDirection:'column',alignItems:'flex-start',gap:7 },
+  copy:{ flex:1,minWidth:0 },
+  context:{ gap:2,maxWidth:'100%' },
+  actions:{ gap:4,paddingTop:2 },
+  back:{ alignSelf:'center',paddingHorizontal:20 },
+  end:{ backgroundColor:'#C9233D' },
 })

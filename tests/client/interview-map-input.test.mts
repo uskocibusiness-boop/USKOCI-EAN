@@ -506,6 +506,29 @@ test('inline maps preserve pending input and only offer a saved route for review
       searchResult=undefined
       assert.equal(lookups.length-from,5)
     })
+    await t.test('profile review places shared areas by on-site offers only and never shows a bio on a task',async()=>{
+      const draft:Draft={id:'common',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:0,resultId:null,missing:[],
+        facts:{territoryIds:['gn:3194360'],areas:['Novi Sad'],bio:'Opis za profil',services:[
+          {id:'a',label:'Pratnja',modes:['ON_SITE'],capacity:'PRIVATE'},
+          {id:'b',label:'Prevod',modes:['REMOTE'],capacity:'BUSINESS'},
+          {id:'c',label:'Obuka',modes:['ON_SITE','REMOTE'],capacity:'PRIVATE'},
+        ]},turns:[{requestId:'common',state:'DONE',text:'Pružam usluge.',reply:'Spremno.',at:''}]}
+      Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
+      await actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      await press('review-draft')
+      const expected=['Pratnja','Novi Sad','Prevod','Obuka','Novi Sad','Opis za profil']
+      assert.deepEqual([...texts].map(w=>w.children).filter(x=>expected.includes(String(x))),expected)
+      assert.equal(occurrences('Javni opis „O meni“'),1)
+      const need:Draft={...draft,id:'need',role:'NEED',baseProfileVersion:null,facts:{
+        intent:'REQUEST',title:'Dva teksta',description:'Potreban je prevod.',schedule:{kind:'FLEXIBLE'},
+        services:[{id:'b',label:'Prevod',modes:['REMOTE']}],bio:'Opis za profil',people:1,priceMode:'OFFERS'}}
+      Object.assign(session,{draft:need})
+      await actOn(()=>root.render(h(Interview,{role:'NEED',key:need.id})))
+      await press('review-draft')
+      assert.equal(occurrences('Potreban je prevod.'),1)
+      for(const hidden of ['Prevod','Opis za profil','Javni opis „O meni“']) assert.equal(occurrences(hidden),0)
+    })
     await t.test('the full review displays each named territory only under the service it belongs to',async()=>{
       const draft:Draft={id:'split',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
         updatedAt:'',mediaIds:[],baseProfileVersion:0,resultId:null,missing:[],

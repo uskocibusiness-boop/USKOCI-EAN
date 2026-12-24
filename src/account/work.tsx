@@ -33,11 +33,18 @@ function openWorker(id?: string) {
 
 type Service = WorkProfile['services'][number]
 
-function Services({ items, prominent = false }: { items: Service[]; prominent?: boolean }) {
+function Services({ items, shared = [], prominent = false }: {
+  items: Service[]; shared?: WorkPlace[]; prominent?: boolean
+}) {
   const { t, language } = useLocale()
+  // workPlaces omits the combined search index for per-service areas.
+  // Shared areas belong to on-site work only, never to a remote offer.
+  const common = (prominent ? shared.slice(0,2) : shared).map(place => place.label +
+    (place.radiusKm ? ' · ' + t('Do {n} km', { n:place.radiusKm }) : '')).join(', ') +
+    (prominent && shared.length>2 ? ' +'+(shared.length-2) : '')
   return items.map((service, i) => {
     const { modes } = service
-    const areas = modes.includes('ON_SITE') ? namedAreas(service,language) : []
+    const areas = !modes.includes('ON_SITE') ? '' : service.territoryIds?.length ? namedAreas(service,language).join(', ') : common
     const handoff = serviceHandoff(service)
     const where = modes.includes('REMOTE') && modes.includes('ON_SITE') ? t('Na lokaciji i na daljinu')
       : modes.includes('REMOTE') ? t('Na daljinu') : t('Na lokaciji')
@@ -50,12 +57,13 @@ function Services({ items, prominent = false }: { items: Service[]; prominent?: 
             <View style={s.both}><Art name="remote" size={prominent ? 20 : 17}/></View>}
         </View>
         <View style={s.copy}>
-          <T tone={prominent ? 'action' : 'body'}>{service.label}</T>
-          <View style={s.parts}><T tone="detail" muted>{where}</T><CapacityBadge capacity={service.capacity} own/></View>
-          {!!areas.length && <T tone="detail">{t('Područje rada')} · {areas.join(' · ')}</T>}
+          <T tone="action">{service.label}</T>
+          <T tone="detail" muted>{where}</T>
+          {!!areas && <T tone="detail">{areas}</T>}
           {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
           {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
             .map(country => marketName(country, language)).join(', ')}</T>}
+          <CapacityBadge capacity={service.capacity} own/>
         </View>
       </View>
     </View>
@@ -77,47 +85,37 @@ export function Bio({ text, published = false }: { text: string | null; publishe
 function OfferSummary({ work, edit }: { work: WorkProfile; edit: ReactNode }) {
   const { t, language } = useLocale()
   const { width, fontScale } = useWindowDimensions()
-  const compact = width / fontScale < 200
+  const compact = width / fontScale < 270
   const [open, show] = useState<'services' | 'places'>()
   const places = useMemo(() => workPlaces(work, language), [work, language])
   const { services } = work
   const { account } = useAccount()
-  const first = places[0]
-  return <Group>
-    <Touch onPress={() => router.push('/osoba/' + encodeURIComponent(work.userId))}
-      style={[s.owner, compact && { gap: 7 }]} testID="work-public" accessibilityLabel={t('Pogledajte javni profil')}>
-      <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 46 : 54} flat/>
-      <View style={s.copy}>
-        <T tone="card">{account.profile.name}</T>
-        <T tone="detail" maxFontSizeMultiplier={compact ? 1.7 : undefined} ink={color.green}>{t('Pogledajte javni profil')}</T>
-      </View>
-      <Art name="workProfile" size={39}/>
-    </Touch>
-    <Rule />
-    {edit}
-    <Rule />
-    <Services items={services.slice(0, 2)} prominent />
-    {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
-      label={t('Sve usluge ({n})', { n: services.length })} />}
-    <CapacityHelp/>
-    {first && <>
-      <Rule />
-      <View style={s.offer}>
-        <Art name={places.length === 1 ? first.art : 'map'} size={32} />
+  return <>
+    <Group>
+      <Touch onPress={() => router.push('/osoba/' + encodeURIComponent(work.userId))}
+        style={[s.owner, compact && { gap: 9 }]} testID="work-public" accessibilityLabel={t('Pogledajte javni profil')}>
+        <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 49 : 62} flat/>
         <View style={s.copy}>
-          <T tone="small" muted>{t('Područje rada')}</T>
-          {places.slice(0, 2).map((place, i) => <T key={i}>
-            {place.label}{place.radiusKm ? ' · ' + t('Do {n} km', { n: place.radiusKm }) : ''}
-          </T>)}
+          <T tone="card">{account.profile.name}</T>
+          <T tone="detail" ink={color.green}>{t('Pogledajte javni profil')}</T>
         </View>
-      </View>
+        {!compact && <Art name="workProfile" size={39}/>}
+      </Touch>
+      <View style={s.edit}>{edit}</View>
+    </Group>
+    <Section title={t('Usluge koje nudite')}>
+      <T tone="detail" muted style={s.private}>{t('Spisak usluga i područja rada vidite samo vi.')}</T>
+      <Services items={services.slice(0, 2)} shared={places} prominent />
+      {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
+        label={t('Sve usluge ({n})', { n: services.length })} />}
       {places.length > 2 && <LinkButton testID="worker-places" onPress={() => show('places')}
         label={t('Sva područja ({n})', { n: places.length })} />}
-    </>}
+      <CapacityHelp/>
+    </Section>
     <Sheet title={open === 'services' ? t('Usluge') : t('Područje rada')} visible={!!open} onClose={() => show(undefined)}>
-      {open === 'services' ? <Services items={services} /> : <Places items={places} />}
+      {open === 'services' ? <Services items={services} shared={places}/> : <Places items={places} />}
     </Sheet>
-  </Group>
+  </>
 }
 
 function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: boolean; toggle: () => void }) {
@@ -125,7 +123,6 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
   const { account } = useAccount()
   const { alerts, quiet, jobs } = workLinks(work, account.preferences)
   const visibility = work.active ? t('Aktivan profil') : t('Profil je na pauzi')
-  const detail = t('Spisak usluga i područja rada vidite samo vi.')
   const action = work.active ? t('Pauzirajte profil') : t('Aktivirajte profil')
   const Toggle = work.active ? PauseIcon : PlayIcon
   const setting = alerts === 'OFF' ? t('Obaveštenja su isključena') :
@@ -133,12 +130,12 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
   return <>
     <Group>
       <Touch quiet style={s.control} onPress={toggle} disabled={disabled} testID="worker-toggle"
-        accessibilityLabel={visibility + '. ' + detail + ' ' + action}>
+        accessibilityLabel={visibility + '. ' + action}>
         {work.active ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> :
           <EyeSlashIcon size={24} color={color.amber} />}
         <View style={s.copy}>
           <T>{visibility}</T>
-          <T tone="detail" muted>{detail}</T>
+          <T tone="detail" ink={color.green}>{action}</T>
         </View>
         <Toggle size={20} weight="fill" color={color.green} />
       </Touch>
@@ -227,8 +224,8 @@ export function WorkScreen() {
       work ? <Reveal style={s.list}>
         <OfferSummary work={work} edit={editControl} />
         <Notice text={confirm ? undefined : explain(t, action.error)} />
-        <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
         <Bio text={work.bio} published={work.active} />
+        <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
       </Reveal> : draft ? <>
         <DraftLink draft={draft} disabled={editBusy || stale} />
         <T tone="detail" muted>{t('Nacrt vidite samo vi.')}</T>
@@ -248,7 +245,7 @@ export function WorkScreen() {
       <T muted>{t('Postojeći dogovori i ocene ostaju sačuvani.')}</T>
       {(draft || !list) && <T muted>{t('Za sledeću izmenu profila biće vam potreban nov nacrt.')}</T>}
       {confirm && !confirm.active && !stale && !error && <View>
-        <Services items={confirm.services}/>
+        <Services items={confirm.services} shared={workPlaces(confirm,language)}/>
         <CapacityHelp/>
         <CapacityDeclaration services={confirm.services}/>
       </View>}
@@ -263,10 +260,11 @@ export function WorkScreen() {
 const s = StyleSheet.create({
   list: { gap: 17 },
   owner: {flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
-  parts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',gap:7},
+  edit:{backgroundColor:color.tint,borderRadius:16,paddingHorizontal:12,marginBottom:13},
+  private:{paddingTop:13},
   copy: { flex: 1, minWidth: 0, gap: 4 },
   both: { position:'absolute',right:-4,bottom:-3,padding:1,borderRadius:14,backgroundColor:color.paper },
-  offer: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 13 },
+  offer: { flexDirection: 'row', alignItems: 'flex-start', gap: 13, paddingVertical: 14 },
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },
   bio: { paddingVertical: 13 },
 })
