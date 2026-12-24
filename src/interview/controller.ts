@@ -349,14 +349,18 @@ export function createDraftController(userId:string, role:Role, existing:string|
         uncertain=fault(error) && error.code==='NETWORK' && error.uncertain===true
       } finally { clearTimeout(timer) }
       if (!active()) return
-      const value=await io.get(id)
-      if (active() && value.version===draft.version && value.points.length===draft.points.length &&
-          draft.points.every((p,i)=>samePin(p,value.points[i])) &&
-          (value.facts.afterMap?.turnId===next.turnId ||
-           value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && t.afterMapReply))) {
+      // The route was committed before this question. A lost receipt or a
+      // failed read must not leave the user watching an empty conversation.
+      // Never resend a pin or convert an unconfirmed reply into assistant text.
+      const value=await io.get(id).catch(()=>undefined)
+      if (!active() || state.draft!==draft) return
+      if (value && (value.version!==draft.version || value.points.length!==draft.points.length ||
+          !draft.points.every((p,i)=>samePin(p,value.points[i])))) return
+      if (value && (value.facts.afterMap?.turnId===next.turnId ||
+          value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && t.afterMapReply))) {
         saved(value)
         uncertain=false
-      }
+      } else set({mapNoReply:next.turnId})
     } finally {
       set({askingMap:undefined})
       try {

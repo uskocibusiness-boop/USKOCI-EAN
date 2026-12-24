@@ -917,13 +917,39 @@ test('a saved pin remains usable if a confirmed-map question is skipped, absent 
     const state=page.snapshot()
     assert.equal(state.draft,updated,mode)
     assert.deepEqual([state.progress,state.pending,state.issue,state.loadFailed,state.askingMap],['idle',undefined,undefined,false,undefined],mode)
-    assert.equal(state.mapNoReply,undefined,mode)
+    assert.equal(state.mapNoReply,['disconnect','read'].includes(mode)?turnId:undefined,mode)
     assert.equal(calls,Number(['skip','disconnect','read','stale'].includes(mode)),mode)
     assert.equal(reads(),mode==='disconnect'?2:1,mode)
     assert.deepEqual([app.sent.length,app.commits.length],[0,1])
     assert.equal((await page.book.load(draft.id))?.operation,undefined)
     page.close()
   }
+})
+
+test('a lost follow-up read shows the saved pin without repeating the question or hiding its late arrival',async()=>{
+  const {app,draft,api,points,calls,reply,turnId}=mapContinuation()
+  const page=await app.open('NEED',draft.id)
+  const ask=api.ask
+  api.ask=async(...args)=>{
+    const receipt=await ask(...args)
+    const get=app.io.get
+    app.io.get=async()=>{app.io.get=get;throw fail('NETWORK',true)}
+    return receipt
+  }
+  page.write('Još nešto za kasnije')
+  await page.mutate('drafts.points',{points})
+  const status=page.snapshot()
+  assert.equal(status.mapNoReply,turnId)
+  assert.equal(status.text,'Još nešto za kasnije')
+  assert.deepEqual(status.draft?.points,points)
+  assert.equal((await page.book.load(draft.id))?.question,undefined)
+  assert.deepEqual([calls.length,app.commits.length,app.sent.length],[1,1,0])
+  page.close()
+  const again=await app.open('NEED',draft.id)
+  assert.equal(again.snapshot().mapNoReply,undefined)
+  assert.equal(again.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.deepEqual([calls.length,app.commits.length,app.sent.length],[1,1,0])
+  again.close()
 })
 
 test('a failed map follow-up keeps the route and composition, without replay or a synthetic turn',async()=>{
