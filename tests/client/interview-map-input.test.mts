@@ -62,9 +62,13 @@ test('inline maps preserve pending input and only offer a saved route for review
   let closeEditor:(()=>void)|undefined
   let readingPreference=false
   let fixedReviewActions=false
+  let reviewHeader:{title?:string;back?:()=>void;end?:React.ReactNode}={}
   function Screen(p:Widget & {title?:string;keyboard?:boolean;onBack?:()=>void}) {
     if(p.testID==='point-editor') closeEditor=p.onBack
-    if(p.testID==='draft-review') fixedReviewActions=!!p.footer
+    if(p.testID==='draft-review') {
+      fixedReviewActions=!!p.footer
+      reviewHeader={title:p.title,back:p.onBack,end:p.end}
+    }
     if(p.visible && p.title==='Kako da vas nađu?') assert.equal(p.keyboard,true)
     return p.visible===false?null:h(React.Fragment,null,p.header,p.end,p.children,p.footer)
   }
@@ -670,6 +674,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       Object.assign(session,{draft,loadFailed:false,issue:undefined,text:'',chatMediaIds:[]})
       await actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
       await press('review-draft')
+      assert.equal(reviewHeader.title,'Pregledajte profil')
+      assert.ok(reviewHeader.back && reviewHeader.end)
       const expected=['Pratnja','Novi Sad','Prevod','Obuka','Novi Sad','Opis za profil']
       assert.deepEqual([...texts].map(w=>w.children).filter(x=>expected.includes(String(x))),expected)
       assert.equal(occurrences('Javni opis „O meni“'),1)
@@ -680,7 +686,19 @@ test('inline maps preserve pending input and only offer a saved route for review
       await actOn(()=>root.render(h(Interview,{role:'NEED',key:need.id})))
       await press('review-draft')
       assert.equal(occurrences('Potreban je prevod.'),1)
+      assert.equal(occurrences('Dva teksta'),1)
+      assert.deepEqual(reviewHeader,{title:undefined,back:undefined,end:undefined})
+      assert.equal(find('edit-draft').label,'Izmenite kroz razgovor')
       for(const hidden of ['Prevod','Opis za profil','Javni opis „O meni“']) assert.equal(occurrences(hidden),0)
+      const count=writes.length
+      await press('edit-draft')
+      assert.ok(widgets.has('review-draft') && !widgets.has('accept-draft'))
+      await press('review-draft')
+      assert.equal(backListeners.size,1)
+      await actOn(()=>{assert.equal([...backListeners][0]!(),true)})
+      assert.ok(widgets.has('review-draft') && !widgets.has('accept-draft'))
+      assert.equal(writes.length,count)
+      assert.equal(session.draft,need)
     })
     await t.test('a long appointment keeps its duration in the card and editing never submits the earlier proposal',async()=>{
       const draft:Draft={id:'overnight',market:'RS',role:'NEED',stage:'READY',version:1,points:[],pointHints:[],

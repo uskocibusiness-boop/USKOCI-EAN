@@ -29,6 +29,7 @@ function preview(width:number,fontScale:number) {
   let frame:Record<string,unknown>,route:string
   const presses:(()=>void)[]=[]
   const texts:Props[]=[]
+  const images:{name:string;size:number}[]=[]
   const close:(Props&{label:string})[]=[]
   const box=(p:Props)=>{
     const style=Object.assign({},...[p.style].flat().filter(Boolean))
@@ -43,7 +44,7 @@ function preview(width:number,fontScale:number) {
     '@/ui/controls':{T:(p:Props)=>{texts.push(p);return box(p)},Touch:box,
       IconButton:(p:Props&{label:string})=>{close.push(p);return null}},
     '@/ui/theme':theme,'@/ui/home-layout':layout,'@/ui/page':{Rule:empty},
-    '@/ui/icons':{CheckIcon:empty},'@/ui/art':{Art:empty},'@/account/shared':{Portrait:empty},
+    '@/ui/icons':{CheckIcon:empty},'@/ui/art':{Art:(p:typeof images[number])=>{images.push(p);return null}},'@/account/shared':{Portrait:empty},
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':quantities,'@/region':region,
     '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map())},'@/alerts/activity':activity,
     '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/deadline':deadlines,
@@ -84,7 +85,7 @@ function preview(width:number,fontScale:number) {
     assert.equal(route,destination)
     return visible
   }
-  return {task:cards.JobCard!,application,agreement,check,texts,close,detail:agreementsView.AgreementTag!}
+  return {task:cards.JobCard!,person:cards.PersonName!,images,application,agreement,check,texts,close,detail:agreementsView.AgreementTag!}
 }
 
 for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
@@ -120,6 +121,20 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
     assert.equal(dismissed,true)
   })
 }
+
+test('ratings keep a readable number and show a gold star only for a rated person',()=>{
+  const {person,images}=preview(360,1)
+  function show(rating:number|null,prominent=false) {
+    images.length=0
+    return renderToStaticMarkup(React.createElement(person,{person:{...job.owner,rating,reviews:rating==null?0:2},prominent}))
+  }
+  assert.match(show(null),/Još nema ocena/)
+  assert.equal(images.length,0)
+  for(const prominent of [false,true]) {
+    assert.match(show(4.5,prominent),/4,5 \(2\)/)
+    assert.deepEqual(images.map(({name,size})=>[name,size]),[['rating',prominent?16:14]])
+  }
+})
 
 test('declarations stay secondary in lists and detail retains its status',()=>{
   const {application,agreement,check,detail}=preview(411,1)

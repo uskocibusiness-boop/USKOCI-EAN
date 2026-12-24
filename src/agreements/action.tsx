@@ -139,7 +139,7 @@ export function ActionSheet({g,action,close,reload}:{
         {[1,2,3,4,5].map(n=><Touch key={n} disabled={pending||expired} testID={'rate-'+n} accessibilityRole="radio"
           accessibilityLabel={n+' / 5'} accessibilityState={{checked:n===score}} style={[s.star,n===score&&s.chosen]}
           onPress={()=>{rate(n);clear()}}>
-          <StarIcon size={34} weight={n<=score?'fill':'regular'} color={n<=score?color.orange:color.strongLine}/>
+          {n<=score ? <Art name="rating" size={34}/> : <StarIcon size={34} color={color.strongLine}/>}
         </Touch>)}
       </View>
     </View>

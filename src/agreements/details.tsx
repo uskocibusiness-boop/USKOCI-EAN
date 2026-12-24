@@ -7,7 +7,7 @@ import { useActivity } from '@/alerts/use-activity'
 import { countMark } from '@/alerts/activity'
 import {
   ArrowBendUpLeftIcon, ChatCircleIcon, ClockCounterClockwiseIcon,
-  FlagIcon, HandshakeIcon, InfoIcon, StarIcon, XCircleIcon,
+  FlagIcon, HandshakeIcon, InfoIcon, XCircleIcon,
 } from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
 import { useRead } from '@/data/requests'
@@ -23,6 +23,7 @@ import { formatDateTime } from '@/region'
 import { Button, IconButton, LinkButton, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
+import { Art } from '@/ui/art'
 import { color } from '@/ui/theme'
 import { ActionSheet, actionLabel } from './action'
 import { AgreementTag, CancellationInfo } from './card'
@@ -101,7 +102,7 @@ function Opinions({g}: {g:AgreementDetail}) {
   const {t}=useLocale()
   return <>{g.reviews.map(item=><View key={item.at} style={{gap:5}}>
     <View style={s.line}>
-      <StarIcon weight="fill" color={color.orange} size={19}/>
+      <Art name="rating" size={19}/>
       <T tone="action">{item.score} / 5</T>
       <T tone="detail" muted style={{flex:1}}>{item.mine?t('Vaša ocena'):g.person?.name||t('Bivši korisnik')}</T>
       {!item.mine && g.person?.id && <IconButton icon={FlagIcon} size={19} plain label={t('Prijavite ocenu')}

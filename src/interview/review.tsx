@@ -168,12 +168,16 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
           testID={missing>=0 ? 'choose-location' : changeTime ? 'correct-draft-time' : 'accept-draft'} />}
     </>
-  return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
-    end={<IconButton plain testID="edit-draft" disabled={disabled || superseded} label={t('Izmenite kroz razgovor')}
-      icon={PencilSimpleIcon} size={21} ink={color.green} onPress={()=>change()}/>}
-    onBack={onBack} style={{gap:8,paddingTop:6}} footer={inline ? undefined : actions}>
+  const editDraft = <IconButton plain testID="edit-draft" disabled={disabled || superseded}
+    label={t('Izmenite kroz razgovor')} icon={PencilSimpleIcon} size={21} ink={color.green} onPress={()=>change()}/>
+  return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : undefined}
+    end={work ? editDraft : undefined} onBack={work ? onBack : undefined}
+    style={{gap:8,paddingTop:work ? 6 : 14}} footer={inline ? undefined : actions}>
     {!work && <>
-      <T tone="title">{a.title}</T>
+      <View style={s.taskHeading}>
+        <T tone="title" accessibilityRole="header" style={s.taskTitle}>{a.title}</T>
+        {editDraft}
+      </View>
       {!!a.description && !sameAsTitle(a.description) && <T style={s.body}>{a.description}</T>}
       <ReviewPhotos photos={photos} disabled={disabled}/>
       <Rule />
@@ -277,6 +281,8 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
 }
 
 const s = StyleSheet.create({
+  taskHeading:{flexDirection:'row',alignItems:'flex-start',gap:8},
+  taskTitle:{flex:1,minWidth:0,paddingTop:4},
   body:{lineHeight:25,marginBottom:4},
   service:{flexDirection:'row',gap:12,alignItems:'flex-start',paddingVertical:8},
   offer:{flex:1,minWidth:0,gap:4},

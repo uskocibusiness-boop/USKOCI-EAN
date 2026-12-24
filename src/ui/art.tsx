@@ -30,6 +30,7 @@ export const art = {
   resume: require('../../assets/art/resume.webp'),
   document: require('../../assets/art/document.webp'),
   camera: require('../../assets/art/camera.webp'),
+  rating: require('../../assets/art/rating.webp'),
   support: require('../../assets/art/support.webp'),
   symbol: require('../../assets/brand/symbol.png'),
   logo: require('../../assets/brand/intro/full.webp'),

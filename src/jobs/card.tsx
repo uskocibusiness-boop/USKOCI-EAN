@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { CheckIcon, StarIcon, XIcon } from '@/ui/icons'
+import { CheckIcon, XIcon } from '@/ui/icons'
 import { useLocale, useT } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { localeTags } from '@/region'
@@ -67,7 +67,7 @@ export function PersonName({ person, detail, small, more, link, prominent, spoke
         numberOfLines={link || fontScale > 1.25 ? undefined : prominent ? 2 : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
-          <StarIcon weight="fill" size={prominent ? 16 : 14} color={color.amber} />
+          <Art name="rating" size={prominent ? 16 : 14} />
           <T tone={detailTone} style={s.personDetail}>{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
         </> : <T tone={detailTone} muted style={s.personDetail}>{t('Još nema ocena')}</T>}
         {detail && !stackTime && <T tone="small" muted style={s.personDetail}>· {detail}</T>}

@@ -15,6 +15,7 @@ import { localeTags } from '@/region'
 import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading } from '@/ui/loading'
+import { Art } from '@/ui/art'
 import { color } from '@/ui/theme'
 import { accountId, visibleWork } from './logic.ts'
 import type { PersonView } from './models.ts'
@@ -39,8 +40,7 @@ function Stats({ data, personal }: { data: PersonView; personal?: boolean }) {
   return <View style={[s.stats, wrap && s.column]}>
     <Touch style={[s.stat, !wrap && s.stretch]} accessibilityRole="link" onPress={() => ratings(person.id)}>
       <View style={s.rating}>
-        <StarIcon size={20} weight={person.rating === null ? 'regular' : 'fill'}
-          color={person.rating === null ? color.secondary : color.orange} />
+        {person.rating == null ? <StarIcon size={20} color={color.secondary} /> : <Art name="rating" size={20} />}
         <T tone="section">{person.rating?.toLocaleString(localeTags[language], { maximumFractionDigits: 2 }) ?? '—'}</T>
       </View>
       <T tone="small" muted style={s.center}>
@@ -154,7 +154,7 @@ function PublicProfile({ target }: { target: string }) {
           {comments.length ? comments.map(review => <View key={review.id} style={s.comment}>
             <View style={s.rating}>
               <T tone="action" style={s.stretch}>{review.author?.name || t('Korisnik')}</T>
-              <StarIcon size={17} color={color.orange} weight="fill" />
+              <Art name="rating" size={17} />
               <T tone="action">{review.score}</T>
             </View>
             <T tone="small" muted>{review.asWorker ? t('Za obavljen posao') : t('Za objavljeni zadatak')}</T>

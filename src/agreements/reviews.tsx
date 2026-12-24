@@ -16,6 +16,7 @@ import { IconButton, T, Touch } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Empty, Loading, Rule, Screen } from '@/ui/page'
 import { SwitchTabs } from '@/ui/switch-tabs'
+import { Art } from '@/ui/art'
 import { color } from '@/ui/theme'
 
 type Rating = {agreementId:string;at:string;score:number;comment:string|null} & (
@@ -50,8 +51,8 @@ function ReviewLine({item}:{item:Rating}) {
     </View>
     <View style={s.meta}>
       <View accessible accessibilityLabel={item.score+' / 5'} style={s.stars}>
-        {[1,2,3,4,5].map(n=><StarIcon key={n} size={18} weight={item.score>=n?'fill':'regular'}
-          color={item.score>=n?color.orange:color.strongLine}/>)}
+        {[1,2,3,4,5].map(n=>item.score>=n ? <Art key={n} name="rating" size={18}/> :
+          <StarIcon key={n} size={18} color={color.strongLine}/>)}
         <T tone="label" style={s.score}>{item.score} / 5</T>
       </View>
       {'published' in item && !item.published && <T muted tone="small">{t('Ocena još nije javna.')}</T>}
@@ -100,7 +101,7 @@ export function Reviews({id}:{id:string}) {
     person.rating!=null && items.length>0 ? <View style={s.summary}>
       <View style={s.meta}>
         <View style={s.line}>
-          <StarIcon color={color.orange} weight="fill" size={23}/>
+          <Art name="rating" size={23}/>
           <T tone="section">{person.rating.toLocaleString(localeTags[language],{maximumFractionDigits:2})}</T>
         </View>
         <T tone="detail" muted>{countText('review',person.reviews,language)}</T>
