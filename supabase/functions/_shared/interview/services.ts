@@ -73,9 +73,8 @@ export function serviceIdentity(row: ServicePlan) {
   return row.id ?? JSON.stringify([row.parentId,row.path?.map(p=>[p.kind,key(p.label)])])
 }
 
-// Only an explicit edit can refine a pending proposal without losing its
-// terms. The same new labels may now sit below a more specific parent,
-// or another conversation may have registered exactly that service.
+// A correction can move the same proposed path up or down one branch.
+// Only an explicit choice can retain terms, never a move across siblings.
 export function priorSelection(index: Index, old: ServicePlan, fields: Record<string,unknown>): ServicePlan {
   if (old.id || !old.path?.length || !('ref' in fields)) return old
   const {path}=fields
@@ -88,7 +87,7 @@ export function priorSelection(index: Index, old: ServicePlan, fields: Record<st
   const anchor=index.byId.get(old.parentId ?? '')
   if (node.kind!=='SERVICE' || anchor?.kind!=='SERVICE') return old
   const descends=lineage(index,node).includes(anchor)
-  if (path!==undefined) return descends ? {...old,parentId:node.id} : old
+  if (path!==undefined) return descends || lineage(index,anchor).includes(node) ? {...old,parentId:node.id} : old
   if (key(node.label)!==key(old.label)) return old
   // An identical single leaf may have been registered concurrently one
   // or more levels higher. Require an explicit choice of that leaf and

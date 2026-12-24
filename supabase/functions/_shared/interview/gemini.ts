@@ -1,7 +1,7 @@
 import { unappliedText } from './unapplied.ts'
 import { afterMapTopics, editableProposals, pendingStreet, proposedMap } from './map-request.ts'
 import { localDateTime, shiftLocalDate } from '../region/time.ts'
-import { catalogGuide, indexCatalog, refFor, type Index } from './catalog.ts'
+import { catalogGuide, indexCatalog, lineage, refFor, type Index } from './catalog.ts'
 import type { Correction, GeminiRequest, InterviewInput, Role, ServicePlan } from './types.ts'
 
 // A confirmed point continues the same conversation. Thinking and the
@@ -20,15 +20,15 @@ const common = [
   'Bez pretpostavki. Razjasnite samo ono što menja ishod.',
   'known je sačuvani nacrt. Prođite kroz celu novu poruku i vratite SVE njene izmene, svaku u svom polju. Izmenjeni tekst u celini. null ili izostavljeno čuva staro, clear uklanja. focus usmerava, ne ograničava.',
   'U privatnom razgovoru možete ponoviti adresu koju je korisnik naveo. Važi potvrđeni pin. Ne tražite kontakt ni tajne.',
-  'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
+  'Drugi korisnici vide ime, sliku, ocene, recenzije i bio aktivnog profila, bez liste usluga i područja. Naslov i opis objave i katalog su javni. U njih, bio i scope ne unosite adrese, orijentire, kontakte, linkove, identifikatore ili tajne, ni prikrivene ili sa slike. Ako traže, objasnite privatnost i uputite na Poruke. Sačuvajte ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   catalogGuide,
-  'Ista veština ima istu putanju za zadatak i profil. Birajte po radnji koju treba obaviti i onome na čemu se radi. Ne dodajte radnje koje obično prate traženi posao. Predmet, svrha ili srodna profesija sami ne određuju uslugu. Ne pitajte za klasifikaciju.',
-  'Posle svake dopune proverite izbor kroz celo stablo. Istu veštinu koristite i kada je drugačije zovu. Razlikujte ponudu cele oblasti od jedne specijalnosti. Ko nudi samo jednu specijalnost ne treba da dobija sve iz šire grane.',
-  'Ako naziv zanimanja ili predmet može značiti različite poslove, pitajte šta konkretno treba uraditi. Dok čekate taj odgovor izostavite taj posao iz services. Zapamtite ostale uslove. Za novu veštinu pratite putanju do najbližeg postojećeg pretka u ref. Njegovim izvođačima takođe treba ponuditi posao.',
+  'Ista veština ima istu putanju za obe uloge. Izdvojite radnju za koju angažuju osobu i na čemu radi. Predmet, primer i svrha nisu dodatne usluge. Obrada već postojećeg materijala ne uključuje njegovu izradu. Ne dodajte prethodne ili naredne korake. Ne pitajte za klasifikaciju.',
+  'Posle dopune proverite izbor kroz celo stablo po značenju. Ko nudi celu oblast dobija i njene podvrste, a specijalista samo svoju granu.',
+  'Kad zanimanje ili predmet može značiti različite poslove, pitajte šta konkretno treba uraditi. Za sada izostavite tu uslugu i unesite ostale uslove.',
   'Pročitajte celu putanju. Uža usluga važi samo ako SVA ograničenja iz njenog naziva odgovaraju poslu. Ista radnja na stvari koju ta usluga ne obuhvata pripada grani iznad, ne toj usluzi. Dodajte samo posebnu vrstu posla koja menja kome ga treba ponuditi. Ostalo ide u opis.',
-  'O = ON_SITE ako pružalac dolazi, makar samo po predmet ili radi isporuke. R = REMOTE kad ne dolazi, uključujući rad u svojoj radionici, bez adrese korisnika. OR dozvoljava izbor. X uz REMOTE traži predaju fizičkog predmeta (handoff). Digitalna usluga nema predaju.',
-  'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
+  'O = ON_SITE ako pružalac dolazi, makar samo po predmet ili radi isporuke. R = REMOTE kad ne dolazi, uključujući rad u svojoj radionici, bez adrese korisnika. OR dozvoljava izbor. X traži handoff uz REMOTE, i za nove podvrste. handoffRequired označava nepoznatu predaju. Upišite je čim je saznate ili pitajte. Digitalno nema predaju.',
+  'Poštujte načine rada u izabranoj grani. Mesto korisnika ne podrazumeva dolazak. Za nejasan način modes=[] i pitajte.',
 ].join('\n')
 
 const instructions: Record<Role,string> = {
@@ -38,15 +38,15 @@ const instructions: Record<Role,string> = {
     'Ako pitate ko dolazi, ne upisujte predaju. Potvrđena tačka rešava način do izmene.',
     'Pitanje bez zahteva za izmenu: TALK, task=null, ASK. Odgovorite iz known, zadržite postojeći pregled. Izmena čak i uz pitanje je REQUEST.',
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
-    'known je stanje pre poslednje poruke text. U task upišite sve što je u text drugačije ili novo. Svaki promenjeni uslov ima svoje polje, nezavisno od pretrage mesta i od pisanja opisa.',
+    'U task upišite svaki nov ili izmenjen uslov u njegovo polje, i uz pretragu mesta i izradu opisa.',
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
-    'Kad su jasni posao, obim, broj ljudi, termin i cena ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Posle izmena, čak i dela dana, količine ili ko dolazi, pošaljite ponovo samo tekst koji treba uskladiti. Pišite prirodno u prvom licu, bez opštih fraza.',
+    'Kad su jasni posao, predaja ako je potrebna, obim, broj ljudi, termin i cena ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Posle izmena, čak i dela dana, količine ili ko dolazi, pošaljite ponovo samo tekst koji treba uskladiti. Pišite prirodno u prvom licu, bez opštih fraza.',
     'Opis prenosi potvrđen posao, obim, opremu, ko šta preuzima i posebne uslove. Ne izmišljajte čiji je prostor ili kako se dolazi. Vreme, cena i broj izvršilaca već su na kartici. Precizno mesto ostaje na privatnoj mapi.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
     'Prevoz putnika razlikujte od robe. Ako je nejasno ko putuje ili dolazi, pitajte. Ne birajte sličnu uslugu na silu.',
     'mapAck u istoriji je već prikazana mapa. Ne ponavljajte stare radnje. SEARCH za novu lokaciju ili za novo pojašnjenje iste tačke. Potvrđenu prikažite preko showPoints. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME.',
-    'reply je ili Vaša poruka ili jedna radnja na mapi. Za REMOTE samo poruka i clear places kad napuštate teren. Nikad ne najavljujte rezultat pretrage.',
+    'reply je ili Vaša poruka ili jedna radnja na mapi. Za REMOTE nema mape. Grad preuzimanja kod pružaoca unesite u handoff.exchangeCity. Nikad ne najavljujte rezultat pretrage.',
     'Ako još nije jasno šta treba uraditi, pitajte samo to. Uz dolazak, locationAllowed=true i adresu ili objekat odmah SEARCH sa next=service i askWork kao jedinim pitanjem o poslu. Izostavite services. Bez tvrdnji o lokaciji. Ako znate posao, za novu adresu SEARCH bez askWork. PROPOSED znači da je adresa već pronađena. Ako je potvrda na čekanju i saznali ste šta raditi na licu mesta, unesite uslugu sa ON_SITE i zatražite potvrdu postojećeg pina preko PICK uz stops=[] i next. Samo za promenu mesta koristite drugu radnju. U city grad (nepoznat null), u phrase samo glavni objekat ili ulica s brojem. Može nominativ. Bez prilaza, stana, šifri i dodavanja vrste objekta.',
     'Za ON_SITE kad znaju samo grad ili kraj najpre DETAIL i kratko pitajte za adresu ili orijentir. Za ručni izbor ili ako ne znaju tačnije PICK. Za manualMap=true nema pretrage. Kada znate posao i način, do potvrde pitajte samo za lokaciju. Ostale podatke iz iste poruke odmah unesite u task, i kad menjate potvrđeno mesto. next je ono što posle potvrde nedostaje ili READY.',
     'stops sadrži i povratak. U city naselje u nominativu. Za istoimena dodajte opštinu iza zareza ili pitajte. Dopuna known.partialRoute. Za skraćenje clear places i nov redosled.',
@@ -64,7 +64,7 @@ const instructions: Record<Role,string> = {
     'Radni profil. Uređujte samo OFFER. Izmena uz usputno pitanje ostaje OFFER. Za REQUEST uputite na Početnu i „Objavi zadatak“, bez ispitivanja za zadatak. Kad opet opisuju svoj rad nastavite profil.',
     'Šaljite samo izmene iz cele poruke. Dodajte razjašnjene usluge ili izmenite odgovarajuće redove, zatim područja i bio. Za razgovor bez izmene i samo predstavljanje upišite profile=null.',
     'Razlikujte predstavljanje od ponude. Naziv škole, firme ili zanimanja nije izjava ni o poslovnom svojstvu ni o obimu usluga. Ako opseg nije jasan, izostavite tu uslugu i pitajte koje poslove nude ili rade li sve, ASK missing=["scope"]. Izričita ponuda cele oblasti već je jasan opseg. Ne menjajte stare redove zbog nerazjašnjene ponude. Kad je razjasne, primenite već rečen način rada, mesto i svojstvo samo na nju.',
-    'Usluge izaberite u obimu koji osoba zaista nudi. Opštu veštinu ne sužavajte na stil ili tehniku koje nisu pomenuli. Ako nude sve vrste, primer ne sužava obim. Pri suženju proverite known.services[].narrower. U known su izabrani načini, u stablu svi dopušteni.',
+    'Birajte samo ono što osoba nudi. Primer rada nije posebna ponuda. Opštu veštinu ne sužavajte na stil ili tehniku. Za izričito sužavanje proverite known.services[].narrower. U known su izabrani načini, u stablu svi dopušteni.',
     'Ako već postoje ponude, za svaki poslati red navedite replaceIndex. Suženje ili zamena znači ceo red sa brojem iz known.services. Ako nije jasno da li šira ponuda ostaje, pitajte pre izmene. Zadržite važeći način, svojstvo i oblast. Samo za dodavanje uz postojeće replaceIndex=null. Za izmenu uslova dovoljni su indeks i promene. Za povlačenje removeIndices. Svaki broj koristite samo jednom.',
     'excludedRefs su izuzeci unutar posla koji nastavljaju da nude. Suženje ponude ne isključuje njenog pretka. clear exclusions za reset uz preostale izuzetke.',
     'Ako je isti obuhvat svih terenskih usluga, unesite ga u places profila ili replaceAllPlaces ako je već razdvojen. Za različite oblasti unesite places posebno uz svaku terensku uslugu. Pri prvom razdvajanju prepišite prethodni zajednički obuhvat na postojeće redove i uključite dopune. Ne dodajte zbirnu oblast. Ako su mesta ranije razdvojena, menjajte samo redove kojih se izmena tiče. Ujedinite ih samo na zahtev.',
@@ -115,7 +115,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const locations=list(areaOptions?.length ? choice(...areaOptions) : text)
   const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
-    ref:{...text,description:'Kopirajte naziv iz navodnika. Birajte od opšteg ka posebnom do poslednjeg potpuno primenljivog nivoa. Ne birajte po jednoj sličnoj reči. Koren samo za novu oblast.'},
+    ref:{...text,description:'Kopirajte naziv iz navodnika. Posao dobijaju i izvođači tog nivoa. Izaberite najužu uslugu čije puno značenje obuhvata posao. Koren samo za novu oblast.'},
     newLevels:{...list({...text,description:'Samostalan naziv usluge, 3 do 84 znaka. Latinica i brojevi, bez zagrada. Posebne znake napišite rečima.'}),maxItems:8,
       description:'Ako ref znači isto, []. Inače samo vrste posla koje nedostaju od šire ka užoj. Ne ponavljajte postojeću uslugu.'},
   }
@@ -188,7 +188,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:'Otvorena tema pitanja, samo za ASK.'},
     services:need?{...list(item),maxItems:1,
       description:offerCount
-        ? (remote ? 'Pri dolasku u istoj usluzi uz mapu samo reply.mode=ON_SITE, bez services i podataka o predaji. Ažurirajte description. ' : '')+'Za izmenu načina iste usluge samo modes i eventualna predaja za REMOTE. Za promenu posla navedite ref i newLevels.'
+        ? (remote ? 'Pri dolasku u istoj usluzi uz mapu samo reply.mode=ON_SITE, bez services i podataka o predaji. Ažurirajte description. ' : '')+'Za dopunu predaje unesite modes s REMOTE i handoff. Za nov izbor i ref i newLevels.'
         : 'Za nejasan posao izostavite, čak i kad znate način rada. Kad je posao jasan, prvo potražite postojeću uslugu.'}:{...list(item),description:rowIndex
         ? 'Dodavanje: novi red za svaku novu ponudu, replaceIndex=null. Promenu uslova ili suženje primenite na raniji indeks. Različite oblasti traže places na svakom terenskom redu, i ranijem i novom.'
         : 'Samo razjašnjene ponude. Izričito nude sve vrste znači izaberite širu uslugu. Ako ne znate šta nude, izostavite services i pitajte.'},
@@ -310,13 +310,17 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
 
 function serviceRef(index: Index,row: ServicePlan) {
   const ref = row.id ? refFor(index,row.id) : undefined
-  // Keep direct refinements visible when editing an existing broad offer.
-  // Their presence does not ask the model to change its scope.
-  const anchor=row.id ?? row.parentId
-  const narrower=anchor && index.byId.get(anchor)?.kind==='SERVICE'
-    ? index.children.get(anchor)?.map(child=>refFor(index,child.id)) : undefined
+  const anchor=index.byId.get(row.id ?? row.parentId ?? '')
+  // A proposal can be misplaced even at a leaf. Expose its existing
+  // ancestry alongside the available refinements without altering it.
+  const broader=!row.id && anchor ? lineage(index,anchor).slice(1).reverse()
+    .filter(node=>node.kind==='SERVICE').map(node=>refFor(index,node.id)) : undefined
+  const narrower=anchor?.kind==='SERVICE'
+    ? index.children.get(anchor.id)?.map(child=>refFor(index,child.id)) : undefined
   return {
+    ...(broader?.length && {broader}),
     ...(narrower?.length && {narrower}),
+    ...(anchor?.exchange && row.modes.includes('REMOTE') && !row.handoff?.required && {handoffRequired:true}),
     ...(ref != null ? {ref} : {ref:refFor(index,row.parentId ?? ''),newLevels:row.path?.map(({label})=>label),
       ...(row.proposedAt!==index.version && {revisit:true})}),
     modes:row.modes, capacity:row.capacity, places:row.areas,
@@ -522,8 +526,8 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     ...(correction && {correction:feedback,previousChanges,...(deliveredQuestion && {deliveredQuestion})}),
   }
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
-  const checkPlacement=!event && privateContext.known.services.some(row=>'narrower' in row && row.narrower?.length &&
-    (input.role==='NEED' || 'newLevels' in row))
+  const checkPlacement=!event && !revisiting && privateContext.known.services.some(row=>
+    'newLevels' in row || (input.role==='NEED' && row.narrower?.length))
   const form: FormState = {
     remote:prior.services.length===1 && prior.services[0]!.modes.includes('REMOTE'),
     locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
@@ -542,9 +546,10 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     }] : []),...(revisiting && !event ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i newLevels=[]. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(checkPlacement ? [{
-      text:input.role==='NEED'
-        ? 'Za REQUEST prvo u task unesite sve nove uslove iz text (time, duration, payment, people). Zatim prema poslu i known.scope proverite known.services[0].narrower i po potrebi suzite services preko ref i newLevels.'
-        : 'U known.services je predlog novog posla. Proverite da li je newLevels vrsta neke od usluga u narrower. Tada uz replaceIndex ispravite u services i taj ref uz ostatak novih nivoa i sačuvajte ostale uslove. Bez promene izostavite.',
+      text:(input.role==='NEED'
+        ? 'Najpre unesite sve nove uslove u task. '
+        : 'Za izmenu ponude koristite replaceIndex. ')+
+        'Proverite izbor prema stvarnom poslu. Ako ref ne obuhvata newLevels, vratite se do pretka koji ih obuhvata (broader). Razmotrite i uže usluge (narrower). Pri promeni vratite putanju i važeće uslove. Inače izostavite taj red.',
     }] : []),...(event ? [{text:event.instruction}] : []),...(correction ? [{
       text:repairInstructions(correction,input.role)+(previousChanges
         ? ' previousChanges je Vaš nepotvrđeni predlog. Proverite ga prema razgovoru i ponovo uključite sve tačne izmene. Samo known je sačuvano.' : ''),

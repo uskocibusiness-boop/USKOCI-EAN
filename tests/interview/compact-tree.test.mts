@@ -78,7 +78,14 @@ test('a provisional service sees the existing narrower alternatives without chan
     assert.match(request.systemInstruction.parts.at(-1)!.text,/narrower/)
     assert.equal(JSON.stringify(request.systemInstruction).includes(fresh.label),false)
     const branchEnd={...input,facts:{services:[{...fresh,parentId:leaf.id,proposedAt:first.version}]}}
-    assert.deepEqual(modelRequest(branchEnd).request.systemInstruction,initial)
+    const leafRequest=modelRequest(branchEnd).request
+    const item=contextOf(leafRequest).known.services[0]
+    assert.equal(item.ref,refFor(tree,leaf.id))
+    assert.deepEqual(item.broader.slice(-2),[refFor(tree,parent.id),refFor(tree,sub.id)])
+    assert.ok(!('narrower' in item))
+    assert.equal(leafRequest.systemInstruction.parts[0]!.text,initial.parts[0]!.text)
+    assert.match(leafRequest.systemInstruction.parts.at(-1)!.text,/broader/)
+    assert.equal(branchEnd.facts.services[0]!.parentId,leaf.id)
     assert.equal(input.facts.services[0]!.parentId,parent.id)
   }
 })

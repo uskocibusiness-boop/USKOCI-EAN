@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type InterviewInput, type InterviewFacts, type Catalog } from '../../supabase/functions/_shared/interview/index.ts'
-import { base, envelope, ref } from './dialogue.mts'
+import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
+import { base, contextOf, envelope, ref } from './dialogue.mts'
 import { seedCatalog } from './seed.mts'
 import { checkedDecision } from './schema.mts'
 import { indexCatalog, refFor } from '../../supabase/functions/_shared/interview/catalog.ts'
@@ -31,6 +32,39 @@ async function change(role:'NEED'|'WORKER',values:object,prior?:InterviewFacts,m
 }
 
 for (const role of ['NEED','WORKER'] as const) {
+  test(role+' exposes a missing exchange only for remote work that requires one',async()=>{
+    const view=(facts:InterviewFacts)=>{
+      const request=modelRequest({...base,role,catalog:seedCatalog,facts}).request
+      return contextOf(request).known.services[0]
+    }
+    for(const service of [remote,specialty]){
+      const pending=await change(role,service)
+      assert.equal(view(pending).handoffRequired,true)
+      assert.ok(!view(pending).handoff)
+      const agreed=view(await change(role,{...service,...local},pending))
+      assert.deepEqual(agreed.handoff,local.handoff)
+      assert.ok(!('handoffRequired' in agreed))
+      assert.ok(!('handoffRequired' in view(await change(role,{...service,modes:['ON_SITE']}))))
+    }
+  })
+
+  test(role+' keeps a handoff after correcting a new service to its broader parent',async()=>{
+    const root=await change(role,remote)
+    const id='a9300000-0000-4000-8000-000000000903'
+    const catalog:Catalog={...seedCatalog,nodes:[...seedCatalog.nodes,{id,kind:'SERVICE',
+      parentId:root.services[0]!.id!,label:'Restauracija klavira',exchange:true,discovered:true,
+      modes:['REMOTE']}]}
+    const narrow={...specialty,ref:refFor(indexCatalog(catalog),id),...local}
+    const before=await change(role,narrow,undefined,undefined,false,catalog)
+    const after=await change(role,specialty,before,undefined,false,catalog)
+    assert.equal(before.services[0]?.parentId,id)
+    assert.equal(after.services[0]?.parentId,root.services[0]!.id)
+    assert.deepEqual(after.services[0]?.handoff,before.services[0]?.handoff)
+    assert.ok(after.services[0]?.handoff?.required)
+    const other=await change(role,{...specialty,newLevels:['Restauracija ramova']},before,undefined,false,catalog)
+    assert.equal(other.services[0]?.handoff,undefined)
+  })
+
   test(role+' keeps the same remote workshop handoff through narrowing, without a second generation',async()=>{
     for(const transfer of [local,{handoff:{ship:true,exchangeCity:null}},{handoff:{...local.handoff,ship:true}}]) {
       const before=await change(role,{...remote,...transfer})
