@@ -23,7 +23,7 @@ function rated(item: Application) {
 // Only the task owner's list uses this projection. The cursor and any
 // personal outcomes or existing agreements keep using the original rows.
 export function orderedApplicants(rows: readonly Application[], complete: boolean, requested: ApplicantOrder) {
-  const items = rows.filter(item => !item.blocked)
+  const items = rows.filter(item => !item.blocked && item.state !== 'WITHDRAWN')
   const first = items[0]
   const canCompare = complete && items.length > 1 && items.every(item => item.taskId === first.taskId)
   const price = canCompare && items.every(item => comparablePrice(item, first))
@@ -40,6 +40,6 @@ export function orderedApplicants(rows: readonly Application[], complete: boolea
 export function applicantShortcut(rows: readonly Application[], complete: boolean, id?: string) {
   if (!id) return
   const row = rows.find(item => item.id === id)
-  if (row?.blocked || (complete && !row)) return
+  if (row?.blocked || row?.state === 'WITHDRAWN' || (complete && !row)) return
   return row?.agreementId ? '/dogovor/' + row.agreementId : '/prijava/' + id
 }

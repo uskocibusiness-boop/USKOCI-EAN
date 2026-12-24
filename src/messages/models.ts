@@ -8,7 +8,7 @@ export type Post = {
   reply?:Reply
 }
 export type Conversation = {
-  id:string; taskId:string; title:string; restricted?:boolean; owner:boolean; writable:boolean
+  id:string; taskId:string; title:string; restricted?:boolean; owner:boolean; writable:boolean; waitingForOwner?:boolean
   kind:'GROUP'|'AGREEMENT'|'APPLICATION'; partner:Person|null
   applicationId:string|null; agreementId:string|null; last:Post|null
   unread:number; readThrough:number; canOpenTask:boolean; otherReadThrough:number|null

@@ -68,14 +68,14 @@ export function Applications({job,focusId,expired}: {job:Job;focusId?:string;exp
   const dragged=useRef(false)
   const [requested,choose]=useState<ApplicantOrder>('SUBMITTED')
   const [sheet,show]=useState(false)
-  const result=usePages<Application>('applications.list',{taskId:job.id,firstSubmitted:true},
+  const result=usePages<Application>('applications.list',{taskId:job.id,firstSubmitted:true,omitWithdrawn:true},
     last=>({before:last.appliedAt,beforeId:last.id}))
   const complete=!!result.data && !result.hasNextPage && !result.isError
   const {items,order,price,rating}=useMemo(()=>orderedApplicants(result.items,complete,requested),
     [result.items,complete,requested])
   const linked=accountId(focusId)
   const shortcut=applicantShortcut(result.items,complete,linked??undefined)
-  const sorting=items.length>0
+  const sorting=items.length>1 || (items.length===1 && !complete)
   useEffect(()=>{
     if (!focused || !sorting) show(false)
   },[focused,sorting])
@@ -102,16 +102,16 @@ export function Applications({job,focusId,expired}: {job:Job;focusId?:string;exp
   const extra=<LinkButton label={t('Prikažite još prijava')} testID="more-applications" style={s.middle}
     onPress={more} disabled={result.isFetching}/>
   return <Reveal style={{flex:1}}>
-    {sorting && <View style={s.tools}>
-      {complete && <T tone="detail" muted style={s.count}>{countText('application',items.length,language)}</T>}
-      <Touch quiet style={s.order} testID="applicant-order" onPress={()=>show(true)}
+    {items.length>0 && <View style={s.tools}>
+      {complete && <T tone="detail" muted style={[s.count,!sorting && s.single]}>{countText('application',items.length,language)}</T>}
+      {sorting && <Touch quiet style={s.order} testID="applicant-order" onPress={()=>show(true)}
         accessibilityState={{expanded:sheet}} accessibilityLabel={t('Redosled prijava')+', '+orderLabel(order,t)}>
         <SortAscendingIcon color={color.green} size={19}/>
         <T tone="detail" ink={color.green} style={s.label}>{items.length>1?orderLabel(order,t):t('Redosled prijava')}</T>
         <CaretDownIcon color={color.green} size={15}/>
-      </Touch>
+      </Touch>}
     </View>}
-    <FlatList ref={list} data={items} keyExtractor={x=>x.id} testID="candidates" contentContainerStyle={[s.list,sorting && s.sorted]}
+    <FlatList ref={list} data={items} keyExtractor={x=>x.id} testID="candidates" contentContainerStyle={[s.list,items.length>0 && s.sorted]}
       ListHeaderComponent={shortcut ? <LinkButton label={shortcut.startsWith('/dogovor/')?t('Pogledajte dogovor'):t('Pogledajte prijavu')}
         onPress={()=>router.push(shortcut)} />:undefined}
       onRefresh={()=>void result.refetch({cancelRefetch:false})} refreshing={result.isRefetching}
@@ -319,6 +319,7 @@ const s=StyleSheet.create({
   tools:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',columnGap:12,
     maxWidth:760,width:'100%',alignSelf:'center',paddingHorizontal:19,paddingTop:5},
   count:{marginRight:'auto',flexShrink:1},
+  single:{paddingVertical:7},
   order:{flexDirection:'row',alignItems:'center',minHeight:48,gap:7,flexShrink:1},
   label:{flexShrink:1},
   option:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,minHeight:51,borderRadius:16},

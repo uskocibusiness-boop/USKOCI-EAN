@@ -185,7 +185,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const path=contextLink(thread)
   const groupPath=navigation && agreementGroup(thread,id,groupId)
   const him=thread.partner
-  const waiting=thread.kind==='APPLICATION' && !thread.owner && !thread.last && !thread.restricted
+  const waiting=thread.waitingForOwner === true && !thread.restricted
   const reportAction=target && !target.mine ?
     <Row danger icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>open('/podrska?messageId='+target.id)}/> : null
   return <Screen testID="room" keyboard scroll={false} style={s.surface}

@@ -95,3 +95,16 @@ test('an alert links to its destination without promoting a later candidate or e
   assert.equal(applicantShortcut(rows,true),undefined)
   assert.deepEqual(ids(orderedApplicants(rows,true,'SUBMITTED').items),[id(1),id(2),id(3)])
 })
+
+test('a withdrawal leaves the owner queue without changing a direct outcome or the raw cursor', () => {
+  const rows=[candidate(1),candidate(2,{state:'DECLINED'}),candidate(3,{state:'SELECTED',agreementId:id(8)}),
+    candidate(4,{state:'WITHDRAWN',amount:undefined,minimum:undefined,selectionAmount:null,worker:null})]
+  const view=orderedApplicants(rows,true,'PRICE')
+  assert.deepEqual(ids(view.items),[id(3),id(2),id(1)])
+  assert.equal(view.price,true)
+  assert.equal(rows.at(-1)?.state,'WITHDRAWN')
+  assert.equal(applicantShortcut(rows,false,id(4)),undefined)
+  assert.equal(applicantShortcut(rows,true,id(4)),undefined)
+  assert.equal(applicantShortcut(rows,true,id(3)),'/dogovor/'+id(8))
+  assert.deepEqual(orderedApplicants(rows.slice(3),false,'SUBMITTED').items,[])
+})
