@@ -34,20 +34,20 @@ export function Fact({ art, children, small = false }: { art: Subject; children:
   </View>
 }
 
-export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal }: {
+export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal, showIcon = true }: {
   price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode; proposal?:boolean
+  showIcon?: boolean
 }) {
   const { language, t } = useLocale()
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
   const basis = priceUnit(price.basis,t)
-  return <Fact art="money" small={small}>
-    <View style={s.flex}>
-      <T tone={price.amount == null ? 'action' : 'price'} style={[{ flexShrink: 1 }, small && { fontSize: 17 }]}>{amount}</T>
-      {basis ? <T tone={small ? 'small' : 'detail'} muted>{basis}</T> : null}
-      {proposal && price.amount != null && <T tone="small" muted>· {t('predlog')}</T>}
-      {suffix}
-    </View>
-  </Fact>
+  const value = <View style={s.flex}>
+    <T tone={price.amount == null ? 'action' : 'price'} style={[{ flexShrink: 1 }, small && { fontSize: 17 }]}>{amount}</T>
+    {basis ? <T tone={small ? 'small' : 'detail'} muted>{basis}</T> : null}
+    {proposal && price.amount != null && <T tone="small" muted>· {t('predlog')}</T>}
+    {suffix}
+  </View>
+  return showIcon ? <Fact art="money" small={small}>{value}</Fact> : value
 }
 
 export function PersonName({ person, detail, small, more, link, prominent }: {

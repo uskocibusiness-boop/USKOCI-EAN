@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { anchorFor } from '../../src/places/anchor.ts'
 import { placeById } from '../../src/places/index.ts'
+import { nativeCamera, viewport, visibleFrame } from '../../src/map/geometry.ts'
 import { pointName, samePin } from '../../src/interview/point-flow.ts'
 import { settlementFor, settlementById } from '../../src/interview/pick-area.ts'
 import {
@@ -50,6 +51,19 @@ test('search text and detailed labels are private, even after selecting a nearby
     ...position,placeId:ns,confirmed:true,note:'ulaz sa leve strane',
   })
   assert.equal(confirmPin(associateCity(selected,placeById('gn:787657')!),false,''),'FAR')
+})
+
+test('zoom alone keeps the original pin and receipt without tolerating a changed lookup', () => {
+  const view=visibleFrame({width:369.5,height:210})!
+  const camera=nativeCamera({center:position,zoom:15},view)!
+  const zoomed=viewport({...camera,zoom:19},view)!.center
+  const verified=matchReading(searchPin(result),'RS',result)!
+  assert.equal(movedPin(verified,zoomed),verified)
+  const noise={...position,longitude:position.longitude+1e-12}
+  assert.equal(movedPin(verified,noise),verified)
+  assert.equal(matchReading(verified,'RS',{...result,...noise}),null)
+  assert.equal(movedPin(verified,noise,true).receipt,undefined)
+  assert.equal(movedPin(verified,{...position,longitude:position.longitude+1e-9}).receipt,undefined)
 })
 
 test('the exact pin controls the name and opaque proof, changing it drops both until another confirmation', () => {

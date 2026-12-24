@@ -231,7 +231,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     </> : <>
       {row('price',<PriceLine price={{ amount:a.priceMode==='MY_PRICE'? a.price?.minor ?? null : null,
         currency:market.currency,basis:a.priceMode==='MY_PRICE'? a.priceBasis ?? null : null }}
-        offersLabel={t('Tražite ponude')}/>)}
+        offersLabel={t('Tražite ponude')} showIcon={false}/>,'money')}
       {row('people',countText('person',a.people ?? 1,language),'people')}
       {a.schedule && editTime('time',scheduleLabel({timeKind:a.schedule.kind,startsAt:a.schedule.startsAt ?? null,
         endsAt:a.schedule.endsAt ?? null,zone:market.timeZone,durationMinutes:a.durationMinutes ?? null},language,t))}

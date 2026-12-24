@@ -444,11 +444,12 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show('outage',{...query,suggestions:['unavailable']})
       assert.ok(widgets.has('map-inline') && widgets.has('inline-find') && !widgets.has('confirm-inline-pin'))
       await show('found',{...query,suggestions:[hit]})
-      const camera={center:{latitude:hit.latitude,longitude:hit.longitude},zoom:17}
-      assert.deepEqual(find('map-inline').initialCamera,camera)
+      const center={latitude:hit.latitude,longitude:hit.longitude}
+      assert.deepEqual(find('map-inline').initialCamera,{center,zoom:15})
+      assert.equal(find('map-inline').interactive,true)
       assert.ok(!widgets.has('map-pick'))
       await press('inline-expand')
-      assert.deepEqual(find('map-pick').initialCamera,camera)
+      assert.deepEqual(find('map-pick').initialCamera,{center,zoom:17})
       assert.equal(lookups.length,from)
       assert.equal(saved.length,0)
     })
@@ -1069,6 +1070,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(writes[0]![0],'drafts.points')
       const points=(writes[0]![1] as {points:Confirmed[]}).points
       assert.deepEqual(points.map(p=>p.resolutionId),[reading.resolutionId])
+      assert.deepEqual(points.map(p=>[p.latitude,p.longitude]),[[reading.latitude,reading.longitude]])
       const saved={...draft,version:2,points,facts:{...draft.facts,mapRequest:undefined}}
       await show(saved)
       assert.ok(!widgets.has('map-inline') && !widgets.has('answer-options-a'))

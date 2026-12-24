@@ -116,11 +116,12 @@ function previousSettlement(current: PinChoice) {
 }
 
 export function movedPin(current: PinChoice,pin: MapPoint,device = false,work = false): PinChoice {
-  // MapLibre reports a zoom-only gesture as user interaction. Sub-metre
-  // camera noise must not turn the initial view into an address. A real GPS
-  // reading can happen to lie at the centre and is still the user's choice.
-  if (!device && !current.provided && Math.abs(current.pin.latitude-pin.latitude)<0.000005 &&
-      Math.abs(current.pin.longitude-pin.longitude)<0.000005) return current
+  // Zoom gestures round-trip the centre through Mercator. For a selected
+  // pin ignore only floating-point noise, keeping its original coordinates.
+  // Wider tolerance is for the unselected city view only, never for GPS.
+  const noise=current.provided ? 1e-10 : 0.000005
+  if (!device && Math.abs(current.pin.latitude-pin.latitude)<noise &&
+      Math.abs(current.pin.longitude-pin.longitude)<noise) return current
   if (same(current.pin,pin) && current.provided) return current
   // Once the old choice would lose its settlement, require a new reading
   // or an explicit public place. Do not silently downgrade it to the city.

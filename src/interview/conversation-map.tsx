@@ -83,7 +83,9 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
     </View>
     {choice && <View style={s.map} onTouchStart={()=>onPan(true)} onTouchEnd={()=>onPan(false)}
       onTouchCancel={()=>onPan(false)}>
-      <TaskMap mode="pick" testID="map-inline" onPinTouch={onPinTouch} initialCamera={{center:choice.pin,zoom:choice.zoom}}
+      {/* Start with the same street context as the review. Keep city views and full-screen precision. */}
+      <TaskMap mode="pick" testID="map-inline" onPinTouch={onPinTouch}
+        initialCamera={{center:choice.pin,zoom:Math.min(choice.zoom,15)}}
         onStatus={status}
         interactive={canAct} pinRole={index>0 && index===draft.facts.locations!.length-1?'end':'start'}
         onMoving={value=>{
