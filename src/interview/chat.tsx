@@ -109,16 +109,18 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
   const [panning,pan] = useState(false)
   const [locationEditing,editLocation] = useState(false)
+  const [speech,listening] = useState(false)
+  const hasInput = !!text.trim() || (!work && (!!session.heldPhotos || !!session.chatMediaIds?.length))
+  const editing=locationEditing || !!focus || hasInput || speech
   const proposal=useMemo(()=>reviewStep(d),[d])
   // A newer turn may itself be READY. Reopen its summary before allowing a
   // decision. Saving photos or pins here advances the version but not the turn.
-  const viewing=view && view.id===d?.id && view.turnId===d.turns.at(-1)?.requestId &&
+  const viewing=view && !editing && view.id===d?.id && view.turnId===d.turns.at(-1)?.requestId &&
     pending?.kind!=='interview' && proposal==='ready' &&
     !session.loadFailed && !session.removed && !session.published && !session.heldPhotos
   useEffect(()=>{ if (view && !viewing) review(false) },[view,viewing])
   const photos = useDraftPhotos(session,viewing)
   const placeTurn = useMemo(() => inlinePointTurn(d),[d])
-  const [speech,listening] = useState(false)
   const [level,meter]=useState<SharedValue<number>>()
   const [keyboard,showKeyboard]=useState(false)
   const input = useRef<ComponentRef<typeof TextInput>>(null)
@@ -135,7 +137,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const messages=useMemo(()=>d && visibleTurns(d,pending?.kind==='interview' ? pending.packet : undefined),[d,pending])
   const {width,height} = useWindowDimensions()
   const heroSize = Math.max(126,Math.min(240,width*.62,height*.29))
-  const hasInput = !!text.trim() || (!work && (!!session.heldPhotos || photos.pendingChatIds.length > 0))
   const writing=!speech && (keyboard || !!text || !!focus)
   const composed=speech || hasInput || writing
   const completed = d?.stage === 'PUBLISHED'
@@ -180,7 +181,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const pins=useRef<PointSubmission|undefined>(undefined)
   const follow=useRef(true)
   const manualScroll=useRef(false)
-  const step=!view && !locationEditing && !focus && !hasInput && !saving && !pending && !session.loadFailed &&
+  const step=!view && !editing && !saving && !pending && !session.loadFailed &&
     !session.removed && !session.published &&
     (progress==='idle' || (progress==='loading' && shown.current===d?.id)) ? proposal : undefined
   const arriving=!!d && step==='ready' && firstArrival(d,shown.current,session.sentId,pins.current)

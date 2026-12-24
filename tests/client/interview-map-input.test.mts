@@ -101,6 +101,7 @@ test('inline maps preserve pending input and only offer a saved route for review
   const anim={duration:()=>anim,easing:()=>anim}
   const savedWork:{data?:WorkProfile|null;isFetching:boolean;refetch:()=>void}={isFetching:false,refetch:noop}
   let compareProfile=false
+  let voiceBusy:(active:boolean)=>void=noop
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:Screen,ScrollView,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
@@ -119,7 +120,11 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,Field:Control,
       LinkButton:Control,Touch:Control,Row:Control,T:Text,
       Check:(p:Widget & {checked:boolean;onChange:(checked:boolean)=>void})=>h(Control,{...p,onPress:()=>p.onChange(!p.checked)}),
-      Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},'@/dictation':{Dictation:({leading}:{leading?:React.ReactNode})=>leading??null},
+      Notice:({text}:{text?:string})=>text?h(Control,{testID:'notice',value:text}):null},
+    '@/dictation':{Dictation:({leading,onBusy}:{leading?:React.ReactNode;onBusy:typeof voiceBusy})=>{
+      voiceBusy=onBusy
+      return leading??null
+    }},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
     '@/privacy/ai':{useAiChoice:()=>({ready:true,serviceApproval:noop})},'@/jobs/problem':{issue:noop},
     '@/data/requests':{useRead:(op:string,_body:object,enabled:boolean)=>{
@@ -607,6 +612,32 @@ test('inline maps preserve pending input and only offer a saved route for review
       try {
         await show(draft)
         assert.equal(occurrences('Spremno za pregled'),1)
+        const late=find('review-draft').onPress!
+        await actOn(()=>voiceBusy(true))
+        assert.equal(occurrences('Spremno za pregled'),0)
+        await actOn(late)
+        assert.ok(!widgets.has('accept-draft'))
+        await actOn(()=>voiceBusy(false))
+        assert.equal(occurrences('Spremno za pregled'),1)
+        const open=find('review-draft').onPress!
+        assert.ok(page.write('Izmenio bih nešto'))
+        assert.equal(page.snapshot().draft,draft)
+        session.text=page.snapshot().text
+        await actOn(()=>root.render(h(Interview,{role,key:draft.id})))
+        await actOn(open)
+        assert.ok(!widgets.has('review-draft') && !widgets.has('accept-draft'))
+        assert.equal(page.mutate(need?'tasks.publish':'work.accept',{},undefined,draft),undefined)
+        assert.equal(page.snapshot().text,'Izmenio bih nešto')
+        assert.ok(page.write(''))
+        if (need) {
+          assert.ok(page.addChatPhotos(['private-photo']))
+          assert.equal(page.mutate('tasks.publish',{},undefined,draft),undefined)
+          assert.ok(page.removeChatPhoto('private-photo'))
+        }
+        await show({...draft,stage:'ASK',missing:[],turns:[...draft.turns,
+          {requestId:'clarify',state:'DONE',text:'Izmenio bih nešto',reply:'Šta biste izmenili?',at:''}]})
+        assert.ok(!widgets.has('review-draft') && !widgets.has('accept-draft'))
+        assert.equal(app.commits.length,0)
         // An unchanged TALK preserves the business fields and decision in SQL.
         const aside:Draft={...draft,version:2,turns:[...draft.turns,
           {requestId:'aside',state:'DONE',text:'Kako radi aplikacija?',reply:'Objašnjenje.',at:''}]}

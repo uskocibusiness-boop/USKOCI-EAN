@@ -670,6 +670,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
   function mutate(op:Mutation,params:Record<string,unknown>={},approval?:ServiceApproval,shown?:Draft) {
     // A late tap belongs to the displayed revision. Never stamp it with a newer version.
     if (shown && state.draft!==shown) return
+    // Local edits hide the review but do not advance the server revision.
+    if (shown && publishes(op) && (state.text.trim() || state.focus || state.chatMediaIds?.length)) return
     if (publishes(op) && unansweredReview(state.draft)) return
     if (!active() || running || state.pending || state.loadFailed || state.progress!=='idle' ||
         (publishes(op) && state.published) || ((state.heldPhotos || outdatedProfile(state.draft)) && op!=='drafts.remove')) return
