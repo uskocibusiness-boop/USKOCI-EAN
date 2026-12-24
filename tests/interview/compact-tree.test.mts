@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {runInterview, type CatalogNode} from '../../supabase/functions/_shared/interview/index.ts'
 import {catalogRef,indexCatalog,refFor,serviceMatches} from '../../supabase/functions/_shared/interview/catalog.ts'
 import {checkedReference,serviceFromModel} from '../../supabase/functions/_shared/interview/services.ts'
+import {reviewRequest} from '../../supabase/functions/_shared/interview/service-review.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {base,envelope,task,treeOf,contextOf} from './dialogue.mts'
 import {seedCatalog} from './seed.mts'
@@ -14,6 +15,23 @@ const leaf:CatalogNode={...sub,id:'b90912d5-f2c6-417d-85a2-b380c95dfc28',label:'
 const first={nodes:[...seedCatalog.nodes,sub,leaf],version:4}
 const extra={...sub,id:'122e23a4-35ef-41d6-9b87-ab7a915b5980',label:'Časovi valcera'}
 const later={nodes:[extra,...first.nodes].reverse(),version:5}
+
+test('adding a first child keeps the branch and its siblings together for both interviews and review',()=>{
+  for(const catalog of [{version:3,nodes:[...seedCatalog.nodes,extra,sub]},later]){
+    const index=indexCatalog(catalog)
+    for(const role of ['NEED','WORKER'] as const) {
+      const tree=treeOf(modelRequest({...base,role,catalog}).request)
+      const review=reviewRequest(index,{role,pending:[0],services:[{
+        id:null,label:'Časovi novog plesa',parentId:sub.id,path:[{kind:'SERVICE',label:'Časovi novog plesa'}],modes:['ON_SITE'],
+      }]})
+      assert.deepEqual(treeOf(review),tree)
+      for(const row of catalog.nodes) {
+        const found=tree.rows.find(item=>item[0]===refFor(index,row.id))
+        assert.equal(found?.[1],row.parentId?index.codes.get(row.parentId):null,row.label)
+      }
+    }
+  }
+})
 
 test('an exact descendant in the selected branch retains its ID even if a level was omitted',()=>{
   const current=indexCatalog(first)

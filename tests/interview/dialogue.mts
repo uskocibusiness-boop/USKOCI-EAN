@@ -23,25 +23,35 @@ export function treeOf(body: GeminiRequest) {
   const [,v,n]=lines[offset]!.match(/^Katalog (\d+) \((\d+)\)$/)!
   const version=Number(v),count=Number(n)
   const rows:[string,number|null,string][]=[]
+  // Check parentage from brackets alone, independently of indentation
+  // or whether a terminal specialty shares its parent's line.
   const parents:number[]=[]
-  function append(row:string,parent:number|null) {
-    const match=/^([ORX]+|-)(".+")$/.exec(row)
-    assert.ok(match,row)
-    const ref=JSON.parse(match[2]!) as string,code=Number(ref.split('|')[0])
-    assert.ok(Number.isSafeInteger(code))
-    rows.push([ref,parent,match[1]==='-'?'':match[1]!])
-    return code
-  }
+  const token=/([ORX]+|-)("(?:\\.|[^"\\])*")|(\[|\])|[ ;]+/g
+  let last:number|undefined
   for(const line of lines.slice(offset+1)) {
     if(rows.length===count) break
-    const depth=(line.length-line.trimStart().length)/2
-    assert.ok(Number.isInteger(depth) && depth<=parents.length)
-    const [branch,leaves]=line.trimStart().split(' → ')
-    const code=append(branch!,depth ? parents[depth-1]! : null)
-    parents.length=depth
-    parents.push(code)
-    if (leaves) for(const leaf of leaves.split(' ; ')) append(leaf,code)
+    let cursor=0
+    for(const match of line.matchAll(token)) {
+      assert.equal(cursor,match.index)
+      cursor+=match[0].length
+      if(match[3]==='[') {
+        assert.ok(last!==undefined)
+        parents.push(last)
+        last=undefined
+      } else if(match[3]===']') {
+        assert.ok(parents.length)
+        parents.pop()
+        last=undefined
+      } else if(match[1]) {
+        const ref=JSON.parse(match[2]!) as string
+        last=Number(ref.split('|')[0])
+        assert.ok(Number.isSafeInteger(last))
+        rows.push([ref,parents.at(-1)??null,match[1]==='-'?'':match[1]])
+      }
+    }
+    assert.equal(cursor,line.length)
   }
+  assert.equal(parents.length,0)
   assert.equal(rows.length,count)
   return {version,count,rows}
 }

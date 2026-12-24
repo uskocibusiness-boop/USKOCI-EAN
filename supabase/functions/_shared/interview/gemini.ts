@@ -1,7 +1,7 @@
 import { unappliedText } from './unapplied.ts'
 import { afterMapTopics, editableProposals, pendingStreet, proposedMap } from './map-request.ts'
 import { localDateTime, shiftLocalDate } from '../region/time.ts'
-import { indexCatalog, refFor, type Index } from './catalog.ts'
+import { catalogGuide, indexCatalog, refFor, type Index } from './catalog.ts'
 import type { Correction, GeminiRequest, InterviewInput, Role, ServicePlan } from './types.ts'
 
 // A confirmed point continues the same conversation. Thinking and the
@@ -22,11 +22,11 @@ const common = [
   'U privatnom razgovoru možete ponoviti adresu koju je korisnik naveo. Važi potvrđeni pin. Ne tražite kontakt ni tajne.',
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
-  'Celo stablo. Način rada pa ref "broj|naziv". Uže usluge su desno od strelice i uvučene ispod. Svaka nasleđuje delatnost svojih predaka. Samo koren (-) nije usluga. Kopirajte jednu vrednost između navodnika.',
+  catalogGuide,
   'Birajte po tome šta izvođač ZAISTA radi, a ne po predmetu ili istoj reči. Svaki predak određuje delatnost. Proverite ceo put od vrha. Ako delatnost ne odgovara, izaberite drugu granu.',
   'Uslugu odredite po značenju čak i kad korisnik ne kaže nadređeni pojam. Za konkretnu veštinu nađite njenu najužu vrstu u stablu. Samo ona i njeni preci primaju zadatak. Preskočite li postojeći međunivo, ljudi koji nude baš tu vrstu neće dobiti posao.',
   'Isti rad pod drugim nazivom ima isti ref u obe uloge. Nova specijalnost je posebna veština koju neki pružaju bez ostalih poslova iste grane. Nivo znanja, publika, oprema, mesto i prateći koraci sami nisu nova usluga.',
-  'Postojeća usluga ima ref i path=[]. Ako je nova, kojoj poznatoj podvrsti pripada? Ako u stablu stoji A → B, a nova usluga je vrsta B, njen ref je B, čak i ako bolje prepoznajete naziv A. U path redom tačan naziv B i novi nivoi do tražene usluge. Za potpuno novu delatnost ref korena i novi niz. Svaki nivo treba da bude samostalna usluga.',
+  'Postojeća usluga ima ref i path=[]. Za novu se spuštajte kroz [ ] dok postoji podvrsta kojoj posao pripada. Njen ref je poslednja postojeća usluga na putu. U path redom njen tačan naziv i novi nivoi do tražene usluge. Za sasvim novu delatnost ref korena i samo novi nivoi. Svaki naziv treba da opiše rad i izvan stabla.',
   'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
@@ -118,7 +118,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     // Name the closest existing specialty before copying its catalog code.
     // Only new levels survive normalization into a stored proposal.
     path:{...list(object({label:text},['label'])),maxItems:8,
-      description:'Postojeća []. Za novu prvi label je najuža postojeća porodica te veštine, zatim novi nivoi. Proverite sve podvrste desno od →, bez preskakanja.'},
+      description:'Postojeća []. Za novu prvi label je tačan naziv najuže postojeće usluge kojoj pripada, zatim novi nivoi. Uz koren samo novi nivoi.'},
     ref:{...text,description:'broj|naziv poslednje već postojeće usluge na tom putu, iz stabla. Koren samo za sasvim novu delatnost.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}

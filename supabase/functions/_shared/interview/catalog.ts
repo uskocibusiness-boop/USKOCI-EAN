@@ -1,6 +1,8 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
+export const catalogGuide = 'Način rada pa ref "broj|naziv". Unutar [ ] su neposredne podvrste prethodne usluge. Svaka može imati svoje [ ]. Samo koren (-) nije usluga. Kopirajte ref između navodnika.'
+
 export interface Index {
   version: number
   byId: Map<string, CatalogNode>
@@ -85,13 +87,18 @@ export function indexCatalog(catalog: Catalog): Index {
     const {node,depth}=stack.pop()!
     const childrenHere=children.get(node.id) ?? []
     const leaves=childrenHere.filter(child=>!children.has(child.id))
-    // A parent and its terminal specialties share a line. Every branch
-    // with further subdivisions keeps its own indented row.
-    outline.push('  '.repeat(depth)+entry(node)+(leaves.length?' → '+leaves.map(entry).join(' ; '):''))
+    // An entire family stays inside the same brackets, including a
+    // specialty which has just gained its first child on another line.
     for(let i=childrenHere.length-1;i>=0;i--) {
       const child=childrenHere[i]!
       if (children.has(child.id)) stack.push({node:child,depth:depth+1})
     }
+    let row='  '.repeat(depth)+entry(node)
+    if (childrenHere.length) {
+      const nextDepth=stack.at(-1)?.depth ?? 0
+      row+=' ['+leaves.map(entry).join(' ; ')+']'.repeat(depth+1-nextDepth)
+    }
+    outline.push(row)
   }
   if (listed!==rows.length) throw Error('CATALOG_CYCLE')
   index.tree=outline.join('\n')
