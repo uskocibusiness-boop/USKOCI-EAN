@@ -91,6 +91,9 @@ test('local Supabase templates and client-compatible code length and expiry stay
     'invite','magic_link','password_changed_notification','reauthentication','recovery'])
   for (const [name, values] of Object.entries(templates)) {
     const isNotice = name.endsWith('_notification')
+    const addresses = visible(values.html).match(/[a-z]+@uskoci\.rs/g) ?? []
+    assert.deepEqual(addresses, isNotice ? languages.map(() => 'podrska@uskoci.rs') : [], name)
+    assert.doesNotMatch(values.html, /mailto:/i)
     assert.equal(values.html.match(/{{ \.Token }}/g)?.length??0, isNotice ? 0 : 1)
     assert.equal(values.html.includes('class="digits ink"'), !isNotice)
     assert.ok(values.html.includes(mark))

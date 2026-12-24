@@ -147,46 +147,47 @@ const font = "Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Arial,sans-serif
 
 type Security = 'password_changed' | 'email_changed'
 type SecurityCopy = { password_changed: string; email_changed: string; instruction: string; caution: string }
+const supportEmail = 'podrska@uskoci.rs'
 const security: Record<Language, SecurityCopy> = {
   'sr-Latn': {
     password_changed:'Vaša lozinka je promenjena', email_changed:'Adresa e-pošte je promenjena',
     instruction:'Ako ste vi napravili ovu izmenu, ne treba ništa više da uradite.',
-    caution:'Ako niste, odmah pokrenite oporavak lozinke u aplikaciji i obratite se podršci. Nikome ne šaljite svoju lozinku ili kod.',
+    caution:`Ako niste, odmah pokrenite oporavak lozinke u aplikaciji i pišite na ${supportEmail}. Nikome ne šaljite svoju lozinku ili kod.`,
   },
   'sr-Cyrl': {
     password_changed:'Ваша лозинка је промењена', email_changed:'Адреса е-поште је промењена',
     instruction:'Ако сте ви направили ову измену, не треба ништа више да урадите.',
-    caution:'Ако нисте, одмах покрените опоравак лозинке у апликацији и обратите се подршци. Никоме не шаљите своју лозинку или код.',
+    caution:`Ако нисте, одмах покрените опоравак лозинке у апликацији и пишите на ${supportEmail}. Никоме не шаљите своју лозинку или код.`,
   },
   bs: {
     password_changed:'Vaša lozinka je promijenjena', email_changed:'Adresa e-pošte je promijenjena',
     instruction:'Ako ste vi napravili ovu promjenu, ne trebate učiniti ništa više.',
-    caution:'Ako niste, odmah pokrenite oporavak lozinke u aplikaciji i obratite se podršci. Nikome ne šaljite lozinku ili kôd.',
+    caution:`Ako niste, odmah pokrenite oporavak lozinke u aplikaciji i pišite na ${supportEmail}. Nikome ne šaljite lozinku ili kôd.`,
   },
   hr: {
     password_changed:'Lozinka je promijenjena', email_changed:'Adresa e-pošte je promijenjena',
     instruction:'Ako ste vi napravili ovu promjenu, ne morate više ništa učiniti.',
-    caution:'Ako niste, odmah pokrenite oporavak lozinke u aplikaciji i obratite se podršci. Ne šaljite nikome lozinku ili kod.',
+    caution:`Ako niste, odmah pokrenite oporavak lozinke u aplikaciji i pišite na ${supportEmail}. Ne šaljite nikome lozinku ili kod.`,
   },
   sl: {
     password_changed:'Geslo je spremenjeno', email_changed:'E-poštni naslov je spremenjen',
     instruction:'Če ste spremembo opravili sami, vam ni treba storiti ničesar.',
-    caution:'Sicer v aplikaciji takoj ponastavite geslo in se obrnite na podporo. Gesla ali kode ne pošiljajte nikomur.',
+    caution:`Sicer v aplikaciji takoj ponastavite geslo in pišite na ${supportEmail}. Gesla ali kode ne pošiljajte nikomur.`,
   },
   mk: {
     password_changed:'Лозинката е променета', email_changed:'Адресата на е-поштата е променета',
     instruction:'Ако вие ја направивте промената, не треба да правите ништо друго.',
-    caution:'Ако не сте ја направиле вие, веднаш побарајте нова лозинка во апликацијата и контактирајте ја поддршката. Не споделувајте ја лозинката или кодот со никого.',
+    caution:`Ако не сте ја направиле вие, веднаш побарајте нова лозинка во апликацијата и пишете на ${supportEmail}. Не споделувајте ја лозинката или кодот со никого.`,
   },
   sq: {
     password_changed:'Fjalëkalimi u ndryshua', email_changed:'Adresa e emailit u ndryshua',
     instruction:'Nëse e bëtë ju këtë ndryshim, nuk keni nevojë të bëni asgjë tjetër.',
-    caution:'Në të kundërt, kërkoni menjëherë rivendosjen e fjalëkalimit në aplikacion dhe kontaktoni shërbimin e ndihmës. Mos ia dërgoni askujt fjalëkalimin ose kodin.',
+    caution:`Në të kundërt, kërkoni menjëherë rivendosjen e fjalëkalimit në aplikacion dhe shkruani në ${supportEmail}. Mos ia dërgoni askujt fjalëkalimin ose kodin.`,
   },
   en: {
     password_changed:'Your password has changed', email_changed:'Your email address has changed',
     instruction:'If you made this change, there’s nothing else you need to do.',
-    caution:'If you didn’t, reset your password in the app and contact support immediately. Never send anyone your password or code.',
+    caution:`If you didn’t, reset your password in the app and email ${supportEmail} immediately. Never send anyone your password or code.`,
   },
 }
 
