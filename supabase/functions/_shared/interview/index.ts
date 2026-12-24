@@ -83,22 +83,34 @@ function draftServices(delta:Record<string,unknown>) {
   })}
 }
 
+// A set of one-field edits can follow the speaker's order, unlike a
+// constrained JSON object. Never pick a winner for competing assignments.
+function taskTerms(items:unknown[],limit:number) {
+  check(items.length>0 && items.length<=limit,'shape')
+  const entries=items.map(item=>{
+    check(isPlain(item) && Object.keys(item).length===1,'shape')
+    return Object.entries(item)[0]!
+  })
+  const changes=Object.fromEntries(entries)
+  check(Object.keys(changes).length===items.length,'shape')
+  return changes
+}
+
 // Profile and task deltas have disjoint allowlists. In particular a
 // nested change can never override the reply, status or map authorization.
 function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   const need=input.role==='NEED'
   const key=need?'task':'profile'
   if (!(key in decision)) return draftServices(decision)
-  const {[key]:change,...envelope}=decision
+  const {[key]:raw,...envelope}=decision
   const keys=need?['services','people','duration','time','payment','scope','title','description']
     :['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']
   check(!keys.some(k=>k in envelope),'shape')
-  if (change===null) return envelope
+  if (raw===null) return envelope
   const split=!need && input.facts?.services.some(row=>row.territoryIds)
+  const change=need && Array.isArray(raw) ? taskTerms(raw,keys.length) : raw
   fields(change,split?[...keys,'replaceAllPlaces']:keys)
   let delta=change
-  // The external decision is a single explicit operation. Translate it to
-  // the existing draft protocol without inferring a reset from a list.
   if (split && 'replaceAllPlaces' in change) {
     const {replaceAllPlaces,clear=[],...rest}=change
     check(!('places' in rest) && Array.isArray(clear) &&
@@ -400,7 +412,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const stop=input.role==='NEED' && input.locationAllowed && isPlain(previous?.reply) &&
       error instanceof InvalidModelResponse && error.section==='mapStops'
     const reuse=(incomplete || branch || coverage || stop) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
-      isPlain(changes) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
+      (isPlain(changes) || (group==='task' && Array.isArray(changes))) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
     // All service edits share one items schema. Restrict an ambiguous
     // name only if no other offer in this turn needs its own new names.
     const oneArea=feedback.offerArea && feedback.areaChoices?.length && isPlain(changes) &&

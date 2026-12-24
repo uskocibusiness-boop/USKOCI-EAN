@@ -10,7 +10,7 @@ const initial=()=>respond({...task,duration:{minutes:20},time:{kind:'FLEXIBLE',f
 const quote={mode:'MY_PRICE',currency:'RSD',minor:150000,basis:'TOTAL'}
 const period={kind:'FLEXIBLE',from:day+'10:00',until:day+'13:00'}
 const edit={services:[],payment:quote,time:period,duration:{minutes:30}}
-const asker={intent:'REQUEST',status:'ASK',reply:'Možemo li da proverimo još jedan uslov?',task:edit}
+const asker={intent:'REQUEST',status:'ASK',reply:'Možemo li da proverimo još jedan uslov?',task:[{time:period},{payment:quote},{duration:edit.duration},{services:[]}]}
 
 test('a clarification topic does not silently undo simultaneous edits to time, cost or duration',async()=>{
   for (const key of ['time','payment','duration']) {
@@ -59,11 +59,11 @@ test('a changed interval accounts for both bounds, an unrelated change need not 
   const {facts}=await initial()
   const input={...base,facts}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
-  const one=(time:unknown)=>({...asker,task:{time}})
+  const one=(time:unknown)=>({...asker,task:[{time}]})
   const start={kind:'FIXED_WINDOW',from:period.from}
   assert.throws(()=>assertSchema(schema,one(start)))
   assertSchema(schema,one({...start,until:null}))
-  assertSchema(schema,{...asker,task:{payment:quote}})
+  assertSchema(schema,{...asker,task:[{payment:quote}]})
   const withoutEnd=await runInterview(input,async()=>envelope(one({...start,until:null})))
   assert.equal(withoutEnd.facts.schedule?.endsAt,undefined)
   assert.equal(withoutEnd.facts.schedule?.startsAt,'2026-12-24T09:00:00.000Z')
@@ -75,7 +75,7 @@ test('changing a location and price together is one actionable search, never a r
   const {facts}=await initial()
   const input={...base,text:'Sada je kod SPENS-a. Neka mi se jave sa ponudama.',facts,
     requestId:'move',locationAllowed:true,confirmedPlaces:1}
-  const wire={intent:'REQUEST',status:'READY',task:{payment:{mode:'OFFERS'}}}
+  const wire={intent:'REQUEST',status:'READY',task:[{payment:{mode:'OFFERS'}}]}
   const bad={...wire,reply:'Nova lokacija je spremna.',changedStops:[1]}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   assert.throws(()=>assertSchema(schema,bad))
@@ -99,6 +99,33 @@ test('changing a location and price together is one actionable search, never a r
   assert.equal(output.facts.price,undefined)
   assert.deepEqual(output.facts.locationChange?.stops,[1])
   assert.equal(output.facts.mapRequest?.turnId,'move')
+})
+
+test('independent edits work in any order and a released deadline stays empty after reloading',async()=>{
+  const before=await respond({...task,time:{kind:'DEADLINE',until:day+'15:00'},payment:{mode:'OFFERS'}})
+  const input={...base,facts:before.facts,text:'Menja se obim. Sada treba troje ljudi. Mogu da ponudim 1.500 dinara ukupno i više ne žurim.'}
+  const description='Treba mi krečenje celog hodnika.'
+  const updates=[{people:3},{payment:quote},{time:{kind:'FLEXIBLE',from:null,until:null}},{description:[description]}]
+  const schema=modelRequest(input).request.generationConfig.responseJsonSchema
+  const proposal=(ops:unknown)=>({intent:'REQUEST',status:'READY',task:ops,reply:'Pogledajte izmene.'})
+  for(const order of [updates,updates.slice().reverse(),[...updates.slice(2),...updates.slice(0,2)]]) {
+    const wire=proposal(order)
+    assertSchema(schema,wire)
+    const {facts}=await runInterview(input,async()=>envelope(wire))
+    assert.deepEqual(facts.schedule,{kind:'FLEXIBLE'})
+    assert.equal(facts.description,description)
+    assert.equal(facts.people,3)
+    assert.equal(facts.price?.minor,150000)
+    const known=contextOf(modelRequest({...input,facts}).request).known
+    assert.deepEqual(known.time,{kind:'FLEXIBLE'})
+    assert.deepEqual(known.payment,quote)
+  }
+  assert.deepEqual(before.facts.schedule,{kind:'FLEXIBLE',endsAt:day+'14:00:00.000Z'})
+  for(const ops of [[],[{people:1,time:period}],[{reply:'Nije polje'}], [{status:'READY'}]]) {
+    assert.throws(()=>assertSchema(schema,proposal(ops)))
+    await assert.rejects(runInterview(input,async()=>envelope(proposal(ops))),{section:'shape'})
+  }
+  await assert.rejects(runInterview(input,async()=>envelope(proposal([{people:3},{people:1}]))),{section:'shape'})
 })
 
 test('narrowing an existing service and accepting a bio report a conflicting index precisely',async()=>{

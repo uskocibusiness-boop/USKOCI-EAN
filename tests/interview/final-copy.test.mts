@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
-import {assertSchema} from './schema.mts'
+import {checkedDecision} from './schema.mts'
 import {base,contextOf,envelope,ref,respond,task} from './dialogue.mts'
 
 const reply='Da li donosite boju ili treba da je obezbedi osoba koja dolazi?'
@@ -15,8 +15,7 @@ async function send(input:InterviewInput,decision:object,knownScope?:string) {
   const turn=await runInterview(input, async req=>{
     count++
     assert.equal(contextOf(req).known.scope,knownScope)
-    assertSchema(req.generationConfig.responseJsonSchema,decision)
-    return envelope(decision)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,decision))
   })
   assert.equal(count,1)
   return turn
