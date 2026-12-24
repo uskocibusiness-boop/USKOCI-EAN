@@ -121,4 +121,35 @@ begin
     and (private.discover(outside,filters)->>'total')::int=0
     and (private.discover(online_only,filters)->>'total')::int=0,
     'the filtered map agrees with eligibility including the task published before the specialist joined');
+
+  -- The same, unchanged offers also cover a later grandchild. A real local
+  -- installation is needed to distinguish queued push from inbox only.
+  declare
+    sid uuid:=gen_random_uuid();
+    salsa uuid;
+  begin
+    insert into auth.users(id,email_confirmed_at) values(specialist,now());
+    insert into auth.sessions(id,user_id) values(sid,specialist);
+    perform set_config('request.jwt.claims',jsonb_build_object('role','authenticated','sub',specialist,
+      'session_id',sid,'exp',extract(epoch from now()+interval '1 hour')::bigint)::text,true);
+    set local role authenticated;
+    perform public.uskoci_commit('alerts.register',jsonb_build_object('installationKey',repeat('a',64),
+      'token','ExpoPushToken[synthetic_dance_route]'),gen_random_uuid());
+    reset role;
+    salsa:=pg_temp.dance_task(pg_temp.person('Ina'),jsonb_build_object('id',null,'parentId',child,
+      'label','Časovi salse','path','[{"kind":"SERVICE","label":"Časovi salse"}]'::jsonb,
+      'modes',array['ON_SITE'],'proposedAt',(select version from private.catalog_state where singleton)));
+    filters:=jsonb_build_object('forMe',true,'ids',array[salsa]);
+    perform pg_temp.expect((private.discover(general,filters)->>'total')::int=1
+      and (private.discover(specialist,filters)->>'total')::int=1
+      and (private.discover(excluding,filters)->>'total')::int=0
+      and (select count(distinct recipient_id)=3 and count(*)=3
+        and bool_and(recipient_id in (general,specialist,combined)) from private.alert_events
+        where kind='TASK_MATCH' and data->>'taskId'=salsa::text)
+      and (select count(*)=1 and bool_and(q.state='READY' and d.owner_id=specialist)
+        from private.alert_events e join private.push_queue q on q.event_id=e.id
+        join private.push_devices d on d.id=q.device_id
+        where e.kind='TASK_MATCH' and e.data->>'taskId'=salsa::text and e.recipient_id=specialist),
+      'a newly published grandchild reaches eligible ancestors and queues one push for the linked device');
+  end;
 end $$;
