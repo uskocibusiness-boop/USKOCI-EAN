@@ -25,7 +25,7 @@ begin
     'only the service can attest an ordinary field rejection');
   foreach mode in array array['need','worker','corrected','unmarked','unknown','unbilled','retry','same',
        'focus','new-focus','proof','map','span','photo','revoked','denied','blocked','review','later',
-       'obsolete','expired','map-answer','deleted','replay','blocked-on-open','long'] loop
+       'obsolete','one-hour','yesterday','map-answer','deleted','replay','blocked-on-open','long'] loop
     draft:=gen_random_uuid();old_id:=gen_random_uuid();next_id:=gen_random_uuid();
     role_name:=case when mode='worker' then 'WORKER' else 'NEED' end;
     edit:=case when role_name='WORKER' then 'Radim i u dva susedna mesta.' else 'Neka ipak bude sat i po.' end;
@@ -35,7 +35,7 @@ begin
         case when mode='proof' then '["locations"]'::jsonb else '[]'::jsonb end);
     insert into private.turns(owner_id,request_id,draft_id,version,state,question,answer,method,
         provider_reply,started_at,finished_at) values(actor,gen_random_uuid(),draft,0,'DONE',
-        'Početak.','Šta želite da dopunite?','GEMINI',true,now()-interval '1 hour',now()-interval '1 hour');
+        'Početak.','Šta želite da dopunite?','GEMINI',true,now()-interval '2 days',now()-interval '2 days');
     ids:=jsonb_build_object('draftId',draft,'requestId',old_id);
     packet:=ids||jsonb_build_object('version',1,'role',role_name,'text',edit,
       'locationAllowed',role_name='NEED' and mode<>'denied');
@@ -75,8 +75,9 @@ begin
       update private.drafts set stage='BLOCK' where id=draft;
     elsif mode='obsolete' then
       update private.drafts set version=2 where id=draft;
-    elsif mode='expired' then
-      update private.turns set started_at=now()-interval '1 hour',finished_at=now()-interval '1 hour'
+    elsif mode in ('one-hour','yesterday') then
+      update private.turns set started_at=now()-case when mode='yesterday' then interval '1 day' else interval '1 hour' end,
+        finished_at=now()-case when mode='yesterday' then interval '1 day' else interval '1 hour' end
       where request_id=old_id;
     elsif mode in ('blocked','review') then
       update private.drafts set stage='ASK' where id=draft;
@@ -89,10 +90,14 @@ begin
         'unappliedText','Klijent ne određuje istoriju.');
     if mode='new-focus' then next_packet:=next_packet||'{"focus":{"field":"time"}}'; end if;
     receipt:=public.uskoci_interview_step(actor,sid,'begin',next_packet);
-    expect_context:=mode in ('need','worker','corrected');
+    expect_context:=mode in ('need','worker','corrected','one-hour','yesterday','long');
     perform pg_temp.expect(receipt->>'state'='ACQUIRED' and
       (receipt->>'unappliedText') is not distinct from (case when expect_context then edit end),
       'eligible predecessor '||mode);
+    perform pg_temp.expect((receipt->>'unappliedAt') is not distinct from
+      (case when expect_context then (select to_char(started_at at time zone (receipt->>'timeZone'),
+        'YYYY-MM-DD"T"HH24:MI') from private.turns where request_id=old_id) end),
+      'original local time only with the private hint '||mode);
     perform pg_temp.expect(not((receipt->'facts')?'unappliedText')
       and position(edit in (receipt->'history')::text)=0 and position(edit in (receipt->'facts')::text)=0
       and jsonb_array_length(receipt->'history')=case when mode='deleted' then 0 else 1 end,
