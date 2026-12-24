@@ -133,8 +133,15 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   const changes=schema.properties.task
   assert.deepEqual(changes.type,['object','null'])
   assert.deepEqual(changes.properties.duration.type,['object','null'])
-  const [noTime,deadline,fixed]=changes.properties.time.anyOf
-  assert.equal(noTime.type,'null')
+  const choices=changes.properties.time.anyOf
+  type Option={type:string,properties?:{kind:{enum:string[]}},required:string[],additionalProperties:boolean}
+  const byKind=(key:string)=>choices.find((item:Option)=>item.properties?.kind.enum[0]===key)
+  // The order of JSON alternatives can change without dropping support
+  // for incomplete tasks. Check each branch by its meaning.
+  assert.equal(choices.length,4)
+  assert.equal(choices.filter((item:Option)=>item.type==='null').length,1)
+  const deadline=byKind('DEADLINE'),fixed=byKind('FIXED_WINDOW')
+  assert.deepEqual(byKind('FLEXIBLE').required,['kind'])
   assert.deepEqual(deadline.required,['kind','until'])
   assert.deepEqual(fixed.required,['kind','from'])
   assert.equal(deadline.additionalProperties,false)

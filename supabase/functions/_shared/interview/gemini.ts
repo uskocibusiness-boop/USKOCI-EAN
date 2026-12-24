@@ -24,8 +24,8 @@ const common = [
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   catalogGuide,
   'Ista veština u zadatku i ponudi ima istu putanju. Izričito široka ponuda ostaje široka čak i ako je korisnik naveo primer.',
-  'Počnite od korena. Dok u narrower postoji uža vrsta koja obuhvata baš taj posao, pređite na nju, čak i ako je korisnik nije imenovao. Poslednja odgovarajuća usluga je ref. Preskakanjem nivoa izostavili biste izvođače koji nude celu tu užu oblast.',
-  'Ako neko može nuditi samo traženu specijalnost, a ona nedostaje pod tim ref, dodajte je u newLevels.',
+  'Počnite od korena. Dok u narrower postoji uža vrsta koja obuhvata baš taj posao, pređite na nju, čak i ako je korisnik nije imenovao. Izaberite poslednju odgovarajuću uslugu za ref, čak i kad ćete dodati užu.',
+  'Postojeća usluga zaista odgovara tek kada onaj ko nudi samo tu veštinu može da primi ostale poslove sa istim ref. Ako je ref i dalje širi, u newLevels dodajte nedostajuću veštinu. Za oba razgovora važi ista razlika između oblasti i specijalnosti.',
   'Za postojeću uslugu ili sinonim newLevels=[]. Kad nedostaje i šira vrsta dodajte nove nivoe od šireg ka užem. Mere, publiku, opremu i prateće korake čuvajte u opisu. Ne pitajte za klasifikaciju.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
@@ -116,7 +116,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const branch={
     ref:{...text,description:'Prepišite naziv najuže postojeće grane. Pre izbora proverite postoji li pod njom još bliža u narrower. Koren samo za novu oblast.'},
     newLevels:{...list({...text,description:'Samostalan naziv usluge, 3 do 84 znaka. Latinica i brojevi, bez zagrada. Posebne znake napišite rečima.'}),maxItems:8,
-      description:'Za postojeću uslugu []. Za novu specijalnost kratak naziv posla poput srodnih u katalogu. Više samo kada nedostaje i međunivo. Bez mesta i uslova.'},
+      description:'Ako je traženo uže od ref, navedite nedostajuću specijalnost kao samostalan naziv. Za isto značenje []. Više samo kad nedostaje i međunivo.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -210,12 +210,12 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({mode:choice('MY_PRICE'),currency:text,minor:{...num,minimum:1},basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode','currency']),
       ],description:'Iznos korisnika MY_PRICE, njegov zahtev za ponudama OFFERS. Bez odluke izostavite i pitajte.'},
       time:{anyOf:[
-        {type:'null'},
-        object({kind:choice('DEADLINE'),until:text},['kind','until']),
         object({kind:choice('FIXED_WINDOW'),from:{type:'string',description:'Tačan početak YYYY-MM-DDTHH:mm.'},until:edge},bounds??['kind','from']),
         object({kind:choice('FLEXIBLE'),from:edge,until:edge},bounds??['kind']),
+        object({kind:choice('DEADLINE'),until:text},['kind','until']),
+        {type:'null'},
       ],description:'Datum iz today, lokalno YYYY-MM-DD ili YYYY-MM-DDTHH:mm. '+(known.includes('time')
-        ? 'Pri izmeni zamenite termin u celini, izostavljen time čuva stari. Uklonjena granica je null. Slobodan termin je FLEXIBLE sa obe granice null.'
+        ? 'Bez promene termina null. Za promenu vratite nov termin u lokalnom vremenu sa obe granice. Izračunajte pomeranje iz known.time. Ukinut rok znači FLEXIBLE, from i until null.'
         : 'FLEXIBLE za raspon dana, a za slobodan rok ili termin FLEXIBLE sa obe granice null. Deo dana u opisu.')},
     } : {
       bio:{anyOf:[
@@ -229,7 +229,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       radiusKm:{type:'integer',minimum:1,maximum:500},
       ...(rowIndex && {removeIndices:{...list(rowIndex),maxItems:offerCount}})}),
     reply:{...text,description:(need && continuing
-      ? 'Pomenite samo podatke iz known sa izmenama koje ste upravo upisali u task. '
+      ? 'O izmeni govorite samo ako ste poslali odgovarajuće polje u task. '
       : 'Bez najave upisa. ') +
       (need?'Pregled samo za READY. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
@@ -263,7 +263,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const task={...object({...details,scope,title,description},incomplete?needed:[]),type:incomplete?'object':['object','null'],
     description:unknown.length
       ? 'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+unknown.join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.'
-      : 'Izmena postojećeg nacrta. Uporedite poslednju poruku sa known po poljima time, duration, payment, people, services i sadržaju posla. Vratite svaku razliku pre radnje mape ili poruke. Izostavljena polja ostaju ISTA. Bez izmena null.'}
+      : 'Upišite sve promene prema known u ista polja koja biste upotrebili za prvi unos. Najpre proverite da li je promenjen datum, sat ili rok, zatim trajanje, uslov za cenu, broj izvršilaca, usluga i opis. Radnja mape se dodaje nezavisno. Ako nema promena, task=null.'}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.
   const reply={anyOf:[prose,...actions],description:'Nova lokacija traži radnju mape. Inače kratka poruka.'}
