@@ -13,6 +13,7 @@ import { refreshServices } from '../_shared/interview/refresh-services.ts'
 const cache = new InterviewCatalog()
 type Turn = InterviewInput & {
   state: string
+  turnLimit?: number
   history: NonNullable<InterviewInput['history']>
   chatFiles?: {mediaId:string;bytes:number;sha256:string}[]
   draft?: unknown
@@ -140,7 +141,7 @@ Deno.serve(async req => {
               corrected=feedback
               return true
             },sendModel,images,
-            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify)
+            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify,started.turnLimit)
         }
         let searchSignal: AbortSignal | undefined
         result = await runInterview({

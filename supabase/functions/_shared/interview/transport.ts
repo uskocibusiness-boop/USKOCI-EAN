@@ -89,11 +89,15 @@ export function reservationSize(body:string, maxOutput:number, imageCount = 0) {
 
 /** Keep the most recent complete exchanges. Never rewrite the current input,
  * confirmed facts or schema. A counted prefix replaces only its raw UTF-8
- * bytes; JSON escaping and all variable data still have their full allowance. */
-export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit = 0) {
+ * bytes; all private text and the schema retain their UTF-8 allowance. */
+export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit = 0, budget=turnCeiling) {
+  // The last text is already JSON. For large turns omit only the extra
+  // ASCII escapes added by the wire format, never the text Gemini sees.
+  const current=request.contents.at(-1)?.parts[0]?.text
+  const extra=budget>turnCeiling && current ? JSON.stringify(current).length-2-current.length : 0
   const pack = (candidate: GeminiRequest) => {
     const text = JSON.stringify(candidate)
-    const ceiling = reservationSize(text, candidate.generationConfig.maxOutputTokens, imageCount) - prefixCredit
+    const ceiling = reservationSize(text, candidate.generationConfig.maxOutputTokens, imageCount) - prefixCredit - extra
     return {request:candidate,text,ceiling}
   }
   const fitted = pack(request)
@@ -104,7 +108,7 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
   // Each removed item also removes exactly one JSON comma. Avoid
   // serializing the entire catalogue again for every old exchange.
   let ceiling=fitted.ceiling
-  while (ceiling>turnCeiling && start<turns.length-1) {
+  while (ceiling>budget && start<turns.length-1) {
     do {
       ceiling-=bytes.encode(JSON.stringify(turns[start])).length+1
       start++
@@ -182,6 +186,7 @@ export function modelTransport(
   images: readonly {mimeType:'image/jpeg'; data:string}[] = [],
   remainingMs?: () => number,
   onText?: (accumulated:string) => void,
+  permitted=turnCeiling,
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
@@ -197,20 +202,25 @@ export function modelTransport(
     // A discarded proposal may use spare room only. It must never displace
     // an exchange or trigger a prefix count that the baseline did not need.
     let baseline:GeminiRequest|undefined
-    const fit=(credit:number)=>{
-      const full=fitHistory(request,images.length,credit)
-      if (!withoutChanges || (full.request===request && full.ceiling<=turnCeiling)) return full
-      const required=fitHistory(baseline??=withoutChanges(),images.length,credit)
-      return full.ceiling<=turnCeiling && full.request.contents.length===required.request.contents.length ? full : required
+    const fit=(credit:number,budget=turnCeiling)=>{
+      const full=fitHistory(request,images.length,credit,budget)
+      if (!withoutChanges || (full.request===request && full.ceiling<=budget)) return full
+      const required=fitHistory(baseline??=withoutChanges(),images.length,credit,budget)
+      return full.ceiling<=budget && full.request.contents.length===required.request.contents.length ? full : required
     }
     let fitted=fit(prefixBytes-estimate)
-    if (fitted.ceiling>turnCeiling) {
+    // Never grow ordinary history to fill a larger allowance. Only refit
+    // when the current turn cannot fit alone. Refit from the original so
+    // useful recent exchanges are restored if they now have room.
+    const cap=Number.isSafeInteger(permitted) ? Math.max(turnCeiling,Math.min(permitted,65_536)) : turnCeiling
+    if (fitted.ceiling>turnCeiling && cap>turnCeiling) fitted=fit(prefixBytes-estimate,cap)
+    if (fitted.ceiling>cap) {
       const minimum=fitted.ceiling-estimate
-      if (!prefix || minimum>=turnCeiling || known?.exact!==undefined) throw Error('MESSAGE_SIZE')
+      if (!prefix || minimum>=cap || known?.exact!==undefined) throw Error('MESSAGE_SIZE')
       const counted=await countPrefix(key,model,prefix,send)
-      if (counted>turnCeiling-minimum) throw Error('MESSAGE_SIZE')
-      fitted=fit(prefixBytes-counted)
-      if (fitted.ceiling>turnCeiling) throw Error('MESSAGE_SIZE')
+      if (counted>cap-minimum) throw Error('MESSAGE_SIZE')
+      fitted=fit(prefixBytes-counted,cap)
+      if (fitted.ceiling>cap) throw Error('MESSAGE_SIZE')
     }
     const body = !images.length ? fitted.text : JSON.stringify({
       ...fitted.request, contents:[...fitted.request.contents.slice(0,-1),{role:'user',parts:[
