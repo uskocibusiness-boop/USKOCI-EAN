@@ -54,6 +54,7 @@ for (const role of ['NEED','WORKER'] as const) {
     const result=await runInterview({...base,role,businessEnabled:true,catalog:updated,facts:draft.facts},async req=>{
       calls++
       assert.equal(contextOf(req).known.services[0].revisit,true)
+      assert.equal(contextOf(req).known.services[0].existingRef,choice)
       assert.equal(treeOf(req).count,updated.nodes.length)
       return envelope({reply:'Možete da pregledate predlog.',intent:role==='NEED'?'REQUEST':'OFFER',status:'READY',
         services:[{ref:choice,path:[],modes:['ON_SITE'],...(role==='WORKER' && {replaceIndex:0,capacity:'BUSINESS'})}]})

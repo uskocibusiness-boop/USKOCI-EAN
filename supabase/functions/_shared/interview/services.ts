@@ -174,15 +174,16 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     fields(choice,['ship','exchangeCity'],'handoff')
     const {ship,exchangeCity}=choice
     requireValue(typeof ship==='boolean' && (exchangeCity===null || typeof exchangeCity==='string'),'handoff')
+    // A cleared handoff has no delivery option to validate against the
+    // mode. Its presence still withdraws an earlier choice on a remote edit.
+    if (!ship && exchangeCity===null) return value
     if (!modes.includes('REMOTE')) throw new InvalidModelResponse('serviceMode','HANDOFF_MODE')
-    // Same unit as private.valid_service_exchange. False and null together
-    // withdraw the previous options without choosing a replacement.
     const city=exchangeCity===null ? undefined : placeLabel(exchangeCity,'handoff')
     if (city!==undefined) {
       const length = [...city].length
       requireValue(length >= 2 && length <= 96 && !/[0-9@:/]/.test(city),'handoff')
     }
-    if (ship || city) value.handoff = { required:true,
+    value.handoff = { required:true,
       ...(ship ? {shippingCountries:[input.market]} : {}),
       ...(city ? {localExchange:{countryCode:input.market,city}} : {}),
     }

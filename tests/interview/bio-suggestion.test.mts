@@ -13,7 +13,7 @@ const suggestion='Držim časove engleskog jezika i govorim o prevođenju.'
 const different='Držim časove engleskog jezika i govorim o prevođenje.'
 const question='Da li Vam odgovara ovaj opis?'
 const accepted={intent:'OFFER',status:'READY',reply:'Možete da pregledate profil.'}
-const confirm={...accepted,profile:{bio:{action:'ACCEPT'}}}
+const confirm={...accepted,profile:{services:[],bio:{action:'ACCEPT'}}}
 
 for (const status of ['ASK','READY']) test('the exact proposed text is displayed once and survives reopening before acceptance, '+status,async()=>{
   const shown:string[]=[], charges:number[]=[]
@@ -39,7 +39,7 @@ for (const status of ['ASK','READY']) test('the exact proposed text is displayed
   const done=await runInterview(current,async req=>{
     const schema=req.generationConfig.responseJsonSchema
     assert.equal(contextOf(req).known.bioSuggestion,suggestion)
-    assert.throws(()=>checkedDecision(schema,{...accepted,bio:{action:'ACCEPT',text:different}}))
+    assert.throws(()=>checkedDecision(schema,{...accepted,services:[],bio:{action:'ACCEPT',text:different}}))
     return envelope(checkedDecision(schema,confirm))
   },cost=>charges.push(cost.totalTokenCount))
   assert.equal(charges.length,2)
@@ -47,6 +47,10 @@ for (const status of ['ASK','READY']) test('the exact proposed text is displayed
   assert.equal(done.facts.bioSuggestion,undefined)
   assert.deepEqual(done.facts.services,first.facts.services)
   assert.equal(done.reply,accepted.reply)
+  // Earlier responses without the explicit empty list are still accepted.
+  const older=await runInterview(current,async()=>envelope({...accepted,profile:{bio:{action:'ACCEPT'}}}))
+  assert.equal(older.facts.bio,suggestion)
+  assert.deepEqual(older.facts.services,first.facts.services)
   // An older wire payload can never override an approved proposal.
   const stale=await runInterview(current,async()=>envelope({
     ...accepted,profile:{bio:{action:'ACCEPT',text:different}},
@@ -63,17 +67,17 @@ test('an aside retains a proposal, explicit decisions replace or dismiss it inde
   const aside=await offer('Kako se stiže do profila?',{intent:'TALK',status:'ASK',profile:null,reply:'Otvorite avatar.'})
   assert.equal(aside.facts.bioSuggestion,suggestion)
   const replacement='Držim časove engleskog jezika na daljinu.'
-  const next=await offer('Predložite kraću verziju.',{bio:{action:'SUGGEST',text:replacement},reply:question})
+  const next=await offer('Predložite kraću verziju.',{services:[],bio:{action:'SUGGEST',text:replacement},reply:question})
   assert.equal(next.status,'ASK')
   assert.equal(next.facts.bio,saved.bio)
   assert.equal(next.facts.bioSuggestion,replacement)
-  const kept=await offer('Ne menjajte moj raniji opis.',{bio:{action:'SKIP'}})
+  const kept=await offer('Ne menjajte moj raniji opis.',{services:[],bio:{action:'SKIP'}})
   assert.equal(kept.facts.bio,saved.bio)
   assert.equal(kept.facts.bioSuggestion,undefined)
-  const changed=await offer('Dodajte da radim na daljinu.',{bio:{action:'WRITE',text:replacement}})
+  const changed=await offer('Dodajte da radim na daljinu.',{services:[],bio:{action:'WRITE',text:replacement}})
   assert.equal(changed.facts.bio,replacement)
   assert.equal(changed.facts.bioSuggestion,undefined)
-  const removed=await offer('Uklonite opis.',{clear:['bio']})
+  const removed=await offer('Uklonite opis.',{services:[],clear:['bio']})
   assert.equal(removed.facts.bio,undefined)
   assert.equal(removed.facts.bioSuggestion,undefined)
   assert.equal(saved.bioSuggestion,suggestion)
@@ -117,22 +121,22 @@ test('narrowing an offer retires only an unaccepted suggestion, including after 
   const updated=await send(before,{...edit,bio:{action:'SUGGEST',text:current}})
   assert.equal(updated.facts.bioSuggestion,current)
   assert.equal(updated.facts.bio,before.facts.bio)
-  const ok=await send({...reopened,facts:updated.facts},{bio:{action:'ACCEPT'}})
+  const ok=await send({...reopened,facts:updated.facts},{services:[],bio:{action:'ACCEPT'}})
   assert.equal(ok.facts.bio,current)
   const same=await send(before,{services:[{...broad,replaceIndex:0}]})
   assert.equal(same.facts.bioSuggestion,old)
-  const excluded=await send(before,{excludedRefs:[ref('Gletovanje zidova')]})
+  const excluded=await send(before,{services:[],excludedRefs:[ref('Gletovanje zidova')]})
   assert.equal(excluded.facts.bioSuggestion,undefined)
-  const moved=await send(before,{places:['Kikinda']})
+  const moved=await send(before,{services:[],places:['Kikinda']})
   assert.equal(moved.facts.bioSuggestion,undefined)
   assert.equal(moved.facts.bio,before.facts.bio)
   assert.deepEqual(moved.facts.areas,['Kikinda'])
   const capacity=await send({...before,businessEnabled:true},{services:[{replaceIndex:0,capacity:'BUSINESS'}]})
   assert.equal(capacity.facts.bioSuggestion,undefined)
   assert.equal(capacity.facts.bio,before.facts.bio)
-  const refreshed=await send(before,{places:['Kikinda'],bio:{action:'SUGGEST',text:'Radim u Kikindi.'}})
+  const refreshed=await send(before,{services:[],places:['Kikinda'],bio:{action:'SUGGEST',text:'Radim u Kikindi.'}})
   assert.equal(refreshed.facts.bioSuggestion,'Radim u Kikindi.')
-  const equivalent=await send(before,{places:['Novi Sad']})
+  const equivalent=await send(before,{services:[],places:['Novi Sad']})
   assert.equal(equivalent.facts.bioSuggestion,old)
 })
 

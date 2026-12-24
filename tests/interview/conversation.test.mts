@@ -250,7 +250,7 @@ test('a proposed profile correction stays in the conversation until accepted', a
     const schema=modelRequest({...current,previewQuestion}).request.generationConfig.responseJsonSchema as any
     const delta=schema.properties.profile
     assert.ok(!delta.required?.includes('bio'))
-    assert.ok(!delta.required?.includes('services'))
+    assert.deepEqual(delta.required,['services'])
     const last=prior.services.length-1
     for(const row of delta.properties.services.items.anyOf)
       assert.equal(row.properties.replaceIndex.maximum,last)

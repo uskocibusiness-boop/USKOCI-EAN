@@ -19,6 +19,36 @@ const history:InterviewInput['history']=[{role:'user',text:'Važno je da se radi
 const reply='Prvi predlog koji se ne prenosi.'
 const next={intent:'REQUEST',status:'ASK',reply:'Koji termin želite?',task:{services:[service]},missing:['time']}
 
+test('a negative handoff carries no delivery option and cannot invalidate on-site work',async()=>{
+  const previous={...service,capacity:'PRIVATE'}
+  const old=await runInterview({...base,role:'WORKER',businessEnabled:true,text:'Držim časove engleskog privatno na daljinu.'},
+    async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+      intent:'OFFER',status:'ASK',reply:'Da li Vam odgovara opis?',missing:['details'],
+      profile:{services:[previous],bio:{action:'SUGGEST',text:'Predajem engleski na daljinu.'}},
+    })))
+  for (const action of ['ACCEPT','SKIP']) {
+    const input:InterviewInput={...base,role:'WORKER',businessEnabled:true,facts:old.facts,
+      text:(action==='ACCEPT'?'Prihvatam opis.':'Bez opisa.')+' Dodaj i privatno krečenje zidova u Rumi.'}
+    const addition={replaceIndex:null,ref:wrong,newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE',
+      places:['Ruma'],handoff:{ship:false,exchangeCity:null}}
+    let calls=0
+    const result=await runInterview(input,async req=>{
+      calls++
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+        intent:'OFFER',status:'READY',reply:'Možete pregledati izmene.',
+        profile:{services:[addition],bio:{action}},
+      }))
+    })
+    assert.equal(calls,1)
+    assert.equal(result.status,'READY')
+    assert.deepEqual(result.facts.services.map(s=>s.label),['Časovi engleskog jezika','Krečenje zidova'])
+    assert.equal(result.facts.services[1]?.handoff,undefined)
+    assert.deepEqual(result.facts.services[1]?.areas??result.facts.areas,['Ruma'])
+    assert.equal(result.facts.bio,action==='ACCEPT'?old.facts.bioSuggestion:undefined)
+    assert.equal(result.facts.bioSuggestion,undefined)
+  }
+})
+
 test('WORKER distinguishes missing pickup mode from an unavailable service mode in the same conversation',async()=>{
   const input:InterviewInput={...base,role:'WORKER',history,businessEnabled:true,
     text:'Radim po porudžbini kao trgovac. Kupci lično dolaze po torte u Novi Sad.'}
