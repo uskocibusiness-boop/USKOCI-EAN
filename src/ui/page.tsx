@@ -266,7 +266,10 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
         {!scrollTitle && heading}
       </View>
     </GestureDetector>
-    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" style={{ flexShrink: 1, minHeight: 0 }}
+    {/* Android drops input focus if the keyboard shrinks the viewport to
+        zero before the next onLayout can move the header and footer. */}
+    <ScrollView ref={scroll} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+      style={{ flexShrink: 1, minHeight: keyboard ? 1 : 0 }}
       onLayout={keyboard && !leaving ? e => keepFocus(e.nativeEvent.layout.height) : undefined}
       onScrollBeginDrag={keyboard ? () => { ++sequence.current } : undefined}
       onScroll={keyboard ? e => { offset.current = e.nativeEvent.contentOffset.y } : undefined}

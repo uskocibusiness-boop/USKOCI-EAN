@@ -113,6 +113,17 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     assert.deepEqual(moves,[284,392],'do not jump to a field after blur')
     viewport={width:320,height:568,fontScale:1.6}
     await render()
+    await layout(504,58,129)
+    verify(false,false)
+    // At 320 dp with large text, Gboard can occupy the entire previous
+    // viewport before onLayout moves both bars. Android drops focus at zero.
+    const minViewport=()=>Object.assign({},...[scroll!.style].flat()).minHeight
+    assert.ok(minViewport()>0)
+    await layout(220,58,129)
+    assert.ok(minViewport()>0)
+    verify(true,true)
+    await layout(504,58,129)
+    verify(false,false)
     // A tall declaration should not leave just 151 dp to enter a bid.
     await layout(504,62,248)
     verify(false,true)
@@ -127,6 +138,7 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     await render(false)
     assert.equal(scroll!.onLayout,undefined)
     assert.equal(scroll!.onScroll,undefined)
+    assert.equal(minViewport(),0)
     assert.equal(titleInside || actionInside,false)
     const screen=(adaptive:boolean)=>act(async()=>root.render(h(page.Screen,{
       scrollFooterOnShortScreen:adaptive,children:h(Form),footer:h(Action),
