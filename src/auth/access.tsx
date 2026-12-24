@@ -22,13 +22,15 @@ import { AccessHeader, ProviderButtons, Welcome } from './welcome'
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
 const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const appear = FadeIn.duration(155).withInitialValues({opacity:.68}).easing(Easing.out(Easing.cubic))
+// Match the Auth email send interval. Code expiry is independent.
+const resendSeconds = 60
 
 // The mail app can suspend the JS timer. Recalculate from the send time on
 // each tick without re-rendering the entire form while the user types.
 function Resend({sentAt, pending, onPress}: {sentAt: number; pending: boolean; onPress: () => void}) {
   const { t } = useLocale()
   const [now, setNow] = useState(Date.now)
-  const seconds = Math.max(0, Math.min(45, Math.ceil((sentAt + 45_000 - now) / 1000)))
+  const seconds = Math.max(0, Math.min(resendSeconds, Math.ceil((sentAt + resendSeconds * 1000 - now) / 1000)))
   useEffect(() => {
     if (!seconds) return
     const timer = setTimeout(() => setNow(Date.now()), 1000)
@@ -197,14 +199,22 @@ export function Access() {
     await retireProviderAttempt()
   }
 
+  async function showCode(isRecovery: boolean) {
+    const at = Date.now()
+    // Signup choices were saved before the HTTP request. Only the time
+    // the server acknowledged sending the message starts the resend wait.
+    if (!isRecovery) await rememberResend(email, at).catch(() => {})
+    go(isRecovery ? 'recover' : 'confirm')
+    markSent(at)
+  }
+
   function resend(isRecovery: boolean) {
     void once(async () => {
       if (!validEmail.test(email)) { setError(t('Proverite adresu e-pošte.')); return }
       await chooseEmail()
       if (isRecovery) {
         if (!await recovery.request(email)) {
-          go('recover')
-          markSent(Date.now())
+          await showCode(true)
           setInfo(t('Slanje nije potvrđeno. Ako ste dobili kod, unesite ga.'))
           return
         }
@@ -212,10 +222,7 @@ export function Access() {
         const result=await backend().auth.resend({type:'signup',email,options:{emailRedirectTo}})
         if (result.error) throw result.error
       }
-      const at = Date.now()
-      if (!isRecovery) await rememberResend(email, at).catch(() => {})
-      go(isRecovery ? 'recover' : 'confirm')
-      markSent(at)
+      await showCode(isRecovery)
       setInfo(t('Proverite i fasciklu sa neželjenom poštom.'))
     })
   }
@@ -288,10 +295,7 @@ export function Access() {
         if (result.error.status && result.error.status < 500) await clearRegistration()
         throw result.error
       }
-      if (!result.data.session) {
-        go('confirm')
-        markSent(Date.now())
-      }
+      if (!result.data.session) await showCode(false)
     })
   }
 
