@@ -27,9 +27,36 @@ test('depth and modes stay separate from quotes, digits and mode-like letters in
   const tree=treeOf(modelRequest({...base,catalog}).request)
   assert.deepEqual(tree.rows[0],[root.label,null,''])
   assert.deepEqual(tree.rows[10],[nodes[10]!.label,nodes[9]!.label,'ORX'])
-  const before=tree.rows.map(([ref,,mode],level)=>level+' '+JSON.stringify(ref)+' '+(mode||'-')).join('\n')
-  const now=indexCatalog(catalog).tree.split('\n').slice(1).join('\n')
-  assert.equal(Buffer.byteLength(before)-Buffer.byteLength(now),nodes.length*2)
+  assert.ok(indexCatalog(catalog).tree.includes('10ORX'+JSON.stringify([nodes[10]!.label])))
+})
+
+test('only sibling leaves with identical flags share a line, including quoted labels',()=>{
+  const root=seedCatalog.nodes.find(n=>n.kind==='ROOT')!
+  const nodes:CatalogNode[]=[root]
+  const add=(label:string,parentId:string,exchange=false)=>{
+    const id='sample-'+nodes.length
+    nodes.push({...sub,id,label,parentId,modes:['ON_SITE','REMOTE'],exchange})
+    return id
+  }
+  const a=add('A',root.id)
+  add('A "B", C',a)
+  add('D',a)
+  add('E',a,true)
+  const f=add('F',a,true)
+  add('G',f)
+  add('H',a)
+  const catalog={version:7,nodes}
+  const index=indexCatalog(catalog)
+  assert.deepEqual(index.tree.split('\n').slice(2),[
+    '1OR["A"]','2OR["A \\"B\\", C","D"]','2ORX["E"]','2ORX["F"]','3OR["G"]','2OR["H"]',
+  ])
+  const tree=treeOf(modelRequest({...base,catalog}).request)
+  assert.equal(tree.count,nodes.length)
+  for (const [label,parent,flags] of tree.rows) {
+    const node=nodes.find(n=>n.label===label)!
+    assert.equal(parent,node.parentId ? index.byId.get(node.parentId)!.label : null)
+    assert.equal(flags,node===root?'':node.exchange?'ORX':'OR')
+  }
 })
 
 test('adding a first child keeps the branch and its siblings together for both interviews and review',()=>{

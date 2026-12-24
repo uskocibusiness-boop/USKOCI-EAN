@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'Broj je dubina, zatim oznake načina rada, pa ref u navodnicima. Nadređena usluga je najbliži prethodni red za jedan nivo iznad. Svaki naziv je zaseban izbor osim korena (-).'
+export const catalogGuide = 'Broj je dubina, zatim oznake načina rada i niz naziva. Svaki naziv u navodnicima je zaseban ref osim korena (-). Svi u istom redu imaju isti način rada i istu nadređenu uslugu iz najbližeg prethodnog reda za nivo iznad.'
 
 export interface Index {
   version: number
@@ -56,24 +56,27 @@ export function indexCatalog(catalog: Catalog): Index {
     if (list) list.push(node)
     else children.set(node.parentId,[node])
   }
-  const outline=[`Katalog ${catalog.version} (${rows.length})`]
-  function entry(node:CatalogNode) {
+  // Only adjacent leaves with the same parent and flags may share a row.
+  // A parent is always alone, so an increase in depth has just one meaning.
+  const outline:{depth:number;flags:string;parent:string|null;leaf:boolean;labels:string[]}[]=[]
+  const stack=[{node:children.get(null)![0]!,depth:0}]
+  let visited=0
+  while (stack.length) {
+    const {node,depth}=stack.pop()!
+    visited++
+    const branch=children.get(node.id) ?? []
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     const ref=catalogRef(node).replace(/[\r\n\u2028\u2029]+/g,' ')
-    return (flags || '-')+JSON.stringify(ref)
-  }
-  // Each service appears exactly once. In preorder its parent is the
-  // nearest previous entry one level up, even in an unbalanced tree.
-  const stack=[{node:children.get(null)![0]!,depth:0}]
-  while (stack.length) {
-    const {node,depth}=stack.pop()!
-    outline.push(depth+entry(node))
-    const branch=children.get(node.id) ?? []
+    const leaf=branch.length===0
+    const last=outline.at(-1)
+    if (leaf && last?.leaf && last.parent===node.parentId && last.flags===flags) last.labels.push(ref)
+    else outline.push({depth,flags,parent:node.parentId,leaf,labels:[ref]})
     for (let i=branch.length-1;i>=0;i--) stack.push({node:branch[i]!,depth:depth+1})
   }
-  if (outline.length!==rows.length+1) throw Error('CATALOG_CYCLE')
-  index.tree=outline.join('\n')
+  if (visited!==rows.length) throw Error('CATALOG_CYCLE')
+  const header=`Katalog ${catalog.version} (${rows.length})`
+  index.tree=[header,...outline.map(row=>row.depth+(row.flags || '-')+JSON.stringify(row.labels))].join('\n')
   compiled.set(catalog,index)
   return index
 }

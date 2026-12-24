@@ -26,18 +26,24 @@ export function treeOf(body: GeminiRequest) {
   // Reconstruct the parent chain solely from the model's input.
   const seen=new Set<string>()
   const path:string[]=[]
-  for (const line of lines.slice(offset+1,offset+1+count)) {
-    const parsed=/^(\d+)([ORX]+|-)("(?:\\.|[^"\\])*")$/.exec(line)
-    assert.ok(parsed,line)
-    const level=Number(parsed[1]), ref=JSON.parse(parsed[3]!) as string, mode=parsed[2]!
+  for (const line of lines.slice(offset+1)) {
+    const parsed=/^(\d+)([ORX]+|-)(\[.*\])$/.exec(line)
+    if (!parsed) break
+    const level=Number(parsed[1]), mode=parsed[2]!
+    const refs=JSON.parse(parsed[3]!)
+    assert.ok(Array.isArray(refs) && refs.length>0)
     assert.ok(level<=path.length)
     assert.equal(level===0,rows.length===0)
     assert.equal(mode==='-',level===0)
-    assert.ok(!seen.has(ref),ref)
+    if (!level) assert.equal(refs.length,1)
     path.length=level
-    rows.push([ref,path.at(-1)??null,mode==='-'?'':mode])
-    path.push(ref)
-    seen.add(ref)
+    for (const ref of refs) {
+      assert.equal(typeof ref,'string')
+      assert.ok(!seen.has(ref),ref)
+      rows.push([ref,path.at(-1)??null,mode==='-'?'':mode])
+      seen.add(ref)
+    }
+    if (refs.length===1) path.push(refs[0])
   }
   assert.equal(rows.length,count)
   return {version,count,rows}
