@@ -4,6 +4,10 @@ import { localDateTime, shiftLocalDate } from '../region/time.ts'
 import { indexCatalog, refFor, type Index } from './catalog.ts'
 import type { Correction, GeminiRequest, InterviewInput, Role, ServicePlan } from './types.ts'
 
+// A confirmed point continues the same conversation. Thinking and the
+// structured response share the provider's output allowance.
+export const conversationOutput = 2304
+
 const common = [
   'Vi ste asistent USKOČI. Profesionalno i prirodno se obraćajte sa Vi, jezikom i pismom korisnika. Razumite rod, greške i diktat. Sam pozdrav bez posla je TALK ASK. Uz pozdrav i zahtev zadržite nameru zahteva.',
   'Na nedoumice odgovorite savetom. Primer i nejasno „da“ nisu pristanak. Ne obećavajte posao. Za nepoznata pravila uputite na Pomoć i podršku.',
@@ -18,7 +22,7 @@ const common = [
   'U privatnom razgovoru možete ponoviti adresu koju je korisnik naveo. Važi potvrđeni pin. Ne tražite kontakt ni tajne.',
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
-  'Celo stablo. Način rada pa ref broj|naziv. Uže usluge su desno od strelice i uvučene ispod. Svaka nasleđuje delatnost svojih predaka. Samo koren (-) nije usluga. Kopirajte ceo ref.',
+  'Celo stablo. Način rada pa ref "broj|naziv". Uže usluge su desno od strelice i uvučene ispod. Svaka nasleđuje delatnost svojih predaka. Samo koren (-) nije usluga. Kopirajte jednu vrednost između navodnika.',
   'Birajte po tome šta izvođač ZAISTA radi, a ne po predmetu ili istoj reči. Svaki predak određuje delatnost. Proverite ceo put od vrha. Ako delatnost ne odgovara, izaberite drugu granu.',
   'Profil prima i sve poslove ispod svoje usluge. Pre dodavanja pregledajte neposredne podusluge. Ako izvođač koji nudi sve iz jedne od njih treba da dobije baš taj posao, siđite u nju i ponovite. Za široku ponudu ne sužavajte obim.',
   'Isti rad pod drugim nazivom ima isti ref u obe uloge. Nova specijalnost je posebna veština koju neki pružaju bez ostalih poslova iste grane. Nivo znanja, publika, oprema, mesto i prateći koraci sami nisu nova usluga.',
@@ -300,7 +304,7 @@ function knownTime(schedule:NonNullable<InterviewInput['facts']>['schedule'],zon
 
 // Clarify only the contract that failed. Do not feed back an invalid reply,
 // a private span or a guessed service. Gemini receives the same input and tree.
-function repairInstructions({issue,section,offerArea}:Correction,role:Role) {
+function repairInstructions({issue,section,offerArea,reason}:Correction,role:Role) {
   const rule=issue==='INVALID_COVERAGE' ? 'ASK, missing places. Ako postoji areaChoices, razjasnite istoimena mesta. Inače pitajte samo za gradove ili okruge u nejasnom delu područja. Zadržite sva sigurna mesta iz izbora za places, uključujući ranija ako ih korisnik dopunjava. Ne dodajte predloge bez potvrde. Ne ponavljajte nepreciznu oblast u places.'
     : section==='serviceMode' ? 'Proverite dozvoljene načine uz svaki ref (O je ON_SITE, R je REMOTE). Uklonite nenamerna ponavljanja. Uz ON_SITE izostavite exchangeCity i ship. REMOTE za predmet samo bez obaveznog dolaska na korisnikovu tačku. Nejasan način razjasnite sa korisnikom, bez promene ostalih ponuda.'
     : section==='service' ? 'Nedostaje važeći izbor posla. Vratite usluge u services sa tačnim ref i path. Ako tek treba da se utvrdi šta osoba želi, ASK i jedno pitanje za razjašnjenje.'
@@ -317,6 +321,8 @@ function repairInstructions({issue,section,offerArea}:Correction,role:Role) {
     : role==='WORKER' && section==='exclusions' ? 'Izuzetak obuhvata i sve podusluge. Za uži posao zamenite široku ponudu bez isključivanja njenog pretka. Ako je izuzetak već upisan, tražite odluku osobe pre uklanjanja.'
     : role==='WORKER' && section==='modes' ? 'Za svaki posao upišite izričito traženi način rada iz razgovora. Ako nedostaje, ASK, pitajte uživo ili na daljinu.'
     : role==='WORKER' && section==='capacity' ? 'Proverite izjavu za svaki način svake usluge, uključujući nov način već upisane usluge. Zadržite sve izmene i prihvaćen opis. Bez izjave za novi način dodajte ga odvojeno sa capacity=null. Tada ASK, missing=["capacity"], pitajte samo za preostalo svojstvo. Ne prenosite ga sa drugog načina.'
+    : reason==='REFERENCE_PAIR' ? 'Naziv postoji, ali nije uparen sa svojim brojem. Proverite da odgovara poslu i prenesite zajedno broj i naziv iz istih navodnika u ref.'
+    : reason==='REFERENCE_NAME' ? 'Naziv iz ref nije u katalogu. Ako je nova usluga, ime joj je u path, a ref prepišite sa najbliže postojeće šire usluge. Inače izaberite njen postojeći ref.'
     : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen broj|naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U path samo novi nivoi. Ako je sam posao nejasan, pitajte.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
@@ -460,7 +466,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
         known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length,duration:prior.durationMinutes})
           .filter(([,value])=>!!value).map(([name])=>name),
       }),
-      thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
+      thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:conversationOutput,candidateCount:1,
     },
   }
   // The transport knows the model, actual attachments and measured token

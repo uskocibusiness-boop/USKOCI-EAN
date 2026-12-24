@@ -25,9 +25,9 @@ export function treeOf(body: GeminiRequest) {
   const rows:[string,number|null,string][]=[]
   const parents:number[]=[]
   function append(row:string,parent:number|null) {
-    const match=/^([ORX]+|-) (\d+\|.+)$/.exec(row)
+    const match=/^([ORX]+|-)(".+")$/.exec(row)
     assert.ok(match,row)
-    const ref=match[2]!,code=Number(ref.split('|')[0])
+    const ref=JSON.parse(match[2]!) as string,code=Number(ref.split('|')[0])
     assert.ok(Number.isSafeInteger(code))
     rows.push([ref,parent,match[1]==='-'?'':match[1]!])
     return code

@@ -103,6 +103,7 @@ async function follow(input:InterviewInput,answer:object,expectReview:boolean) {
     assert.equal(body.systemInstruction.parts[0]!.text,modelRequest(base).request.systemInstruction.parts[0]!.text)
     assert.equal(treeOf(body).count,base.catalog!.nodes.length)
     assert.equal(event.event,'POINTS_CONFIRMED')
+    assert.equal(body.generationConfig.maxOutputTokens,modelRequest(base).request.generationConfig.maxOutputTokens)
     assert.equal(event.text,undefined)
     assert.equal(event.locationAllowed,false)
     assert.equal(event.known.scope,scope)

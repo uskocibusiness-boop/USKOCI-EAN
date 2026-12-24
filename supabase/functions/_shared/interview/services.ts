@@ -10,6 +10,7 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'
 type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
   | 'DATE_FORMAT' | 'DATE_VALUE' | 'CLOCK_REQUIRED' | 'CLOCK_AMBIGUOUS' | 'CLOCK_MISSING'
   | 'INVALID_BRANCH' | 'STALE_BRANCH'
+  | 'REFERENCE_FORMAT' | 'REFERENCE_NAME' | 'REFERENCE_PAIR'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -33,12 +34,14 @@ export function fields(value: unknown, allowed: string[], section:ModelField='sh
 export function checkedReference(index: Index, ref: unknown) {
   // An ID and the canonical name must point at the same node in this
   // snapshot. Never guess from the title, allow a bare ID or create a node here.
-  requireValue(clean(ref,133) && ref.indexOf('|')>0,'serviceRef')
+  if (!clean(ref,133) || ref.indexOf('|')<=0) throw new InvalidModelResponse('serviceRef','REFERENCE_FORMAT')
   const node = index.names.get(key(ref.slice(ref.indexOf('|')+1)))
   // Always cross-check both pieces. An old snapshot number alone can
   // denote a different row, even if the surrounding conversation is valid.
   const mirror=fold(ref.trim())
-  requireValue(node && (fold(refFor(index,node.id)!)===mirror || fold(catalogRef(node))===mirror),'serviceRef')
+  if (!node) throw new InvalidModelResponse('serviceRef','REFERENCE_NAME')
+  if (fold(refFor(index,node.id)!)!==mirror && fold(catalogRef(node))!==mirror)
+    throw new InvalidModelResponse('serviceRef','REFERENCE_PAIR')
   return node
 }
 

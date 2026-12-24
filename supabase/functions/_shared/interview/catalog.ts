@@ -79,7 +79,7 @@ export function indexCatalog(catalog: Catalog): Index {
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     const ref=refFor(index,node.id)!.replace(/[\r\n\u2028\u2029]+/g,' ')
-    return (flags || '-')+' '+ref
+    return (flags || '-')+JSON.stringify(ref)
   }
   while (stack.length) {
     const {node,depth}=stack.pop()!
