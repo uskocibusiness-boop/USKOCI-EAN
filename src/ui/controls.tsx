@@ -44,7 +44,7 @@ export function Button({ label, onPress, disabled, loading, variant = 'primary',
   const inactive = disabled && !loading
   const ink = inactive ? color.secondary : variant === 'secondary' ? color.ink : variant === 'soft' ? color.green : color.paper
   const { width, fontScale } = useWindowDimensions()
-  const backgroundColor = { primary: color.green, destructive: color.danger, secondary: color.paper, soft: color.tint }[variant]
+  const backgroundColor = { primary: color.green, destructive: color.destructive, secondary: color.paper, soft: color.tint }[variant]
   return <Touch style={[s.button, variant === 'secondary' && card, { backgroundColor, borderRadius: 16 },
     width / fontScale < 200 && { paddingHorizontal: 9 }, style, inactive && {backgroundColor:color.line}]}
     dimWhenDisabled={false} testID={testID} accessibilityLabel={label} accessibilityState={{ busy: loading }} onPress={onPress} disabled={disabled || loading}>
@@ -56,7 +56,7 @@ export function Button({ label, onPress, disabled, loading, variant = 'primary',
 export function LinkButton({ label, onPress, style, disabled, testID, danger, textStyle }: Action &
   { danger?: boolean; textStyle?: StyleProp<TextStyle> }) {
   return <Touch testID={testID} onPress={onPress} disabled={disabled} style={[s.link, style]} accessibilityLabel={label}>
-    <T tone="action" ink={danger ? color.danger : color.green} style={[{ flexShrink: 1 }, textStyle]}>{label}</T>
+    <T tone="action" ink={danger ? color.destructive : color.green} style={[{ flexShrink: 1 }, textStyle]}>{label}</T>
   </Touch>
 }
 
@@ -127,7 +127,7 @@ export function Row({ label, detail, icon: Mark, art, leading, danger, onPress, 
   const { width, fontScale } = useWindowDimensions()
   const style = [s.row, width / fontScale < 200 && { gap: 6 }]
   const maxScale = Math.max(1.6, width / 190)
-  const ink = danger ? color.danger : color.ink
+  const ink = danger ? color.destructive : color.ink
   const inner = <>
     {(leading || art || Mark) && <View style={s.rowIcon} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {leading ?? (art ? <Art name={art} size={32} /> : Mark ? <Mark color={ink} size={23} /> : null)}

@@ -1,6 +1,19 @@
 import type { FeatureStrings } from './types.ts'
 
 export const jobs = {
+  'Otkazujete zadatak?': {
+    'sr-Cyrl': 'Отказујете задатак?', bs: 'Otkazujete zadatak?', hr: 'Otkazujete zadatak?',
+    sl: 'Želite preklicati opravilo?', mk: 'Ја откажувате задачата?', sq: 'Ta anuloni detyrën?', en: 'Cancel this task?',
+  },
+  'Zatvarate prijave?': {
+    'sr-Cyrl': 'Затварате пријаве?', bs: 'Zatvarate prijave?', hr: 'Zatvarate prijave?',
+    sl: 'Želite zapreti prijave?', mk: 'Ги затворате пријавите?', sq: 'T’i mbyllni aplikimet?', en: 'Close applications?',
+  },
+  'Ponovo otvarate prijave?': {
+    'sr-Cyrl': 'Поново отварате пријаве?', bs: 'Ponovo otvarate prijave?', hr: 'Ponovno otvarate prijave?',
+    sl: 'Želite znova odpreti prijave?', mk: 'Повторно ги отворате пријавите?',
+    sq: 'T’i rihapni aplikimet?', en: 'Reopen applications?',
+  },
   'Opcije zadatka': {
     'sr-Cyrl': 'Опције задатка', bs: 'Opcije zadatka', hr: 'Opcije zadatka', sl: 'Možnosti opravila',
     mk: 'Опции за задачата', sq: 'Opsionet e detyrës', en: 'Task options',

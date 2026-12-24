@@ -11,7 +11,7 @@ import { useLocale } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { Inbox } from '@/messages/inbox'
 import { PublicQuestions } from '@/questions'
-import { Button, IconButton, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { Button, IconButton, Notice, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Rule, Screen, Sheet } from '@/ui/page'
 import { Applications } from './applications'
@@ -37,6 +37,8 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   const showMap=job.state==='OPEN' && job.mode==='ON_SITE' && !job.restricted &&
     job.places.length>0 && !deadlinePassed(job.closesAt)
   const confirm=requested===action ? requested : undefined
+  const heading=!confirm?t('Opcije zadatka'):confirm==='cancel'?t('Otkazujete zadatak?'):
+    confirm==='close'?t('Zatvarate prijave?'):t('Ponovo otvarate prijave?')
   const title=action==='close'?t('Zatvorite prijave'):action==='reopen'?t('Ponovo otvorite prijave'):t('Otkažite zadatak')
   const text=action==='close'?t('Preostale prijave se zatvaraju. Postojeći dogovori ostaju otvoreni.'):
     action==='reopen'?t('Zadatak će biti vidljiv dok ima slobodnih mesta i traje rok.'):
@@ -50,17 +52,17 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
     if (receipt) close()
     else reload()
   }
-  return <Sheet visible={visible} title={confirm?title:t('Opcije zadatka')} testID="task-options"
+  return <Sheet visible={visible} title={heading} testID="task-options"
     scrollFooterOnShortScreen onClose={()=>{if (!pending) close()}}
     footer={confirm && <View style={s.decisions}>
-      <LinkButton style={s.middle} testID="task-back" disabled={pending} label={t('Odustanite')}
+      <Button variant="secondary" testID="task-back" disabled={pending} label={t('Nazad')}
         onPress={()=>{clear();choose(undefined)}}/>
       <Button label={title} loading={pending} disabled={confirm!==action} onPress={submit}
         testID="task-confirm" variant={confirm==='reopen'?'primary':'destructive'}/>
     </View>}>
     {confirm ? <>
       <Fact art="tasks"><T tone="action">{job.title}</T></Fact>
-      <Notice kind={confirm==='reopen'?'info':'warning'} text={text}/>
+      <T muted>{text}</T>
       <Notice text={issue(error,t,language)}/>
     </> : <>
       {showMap &&
@@ -167,7 +169,6 @@ export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicat
 const s=StyleSheet.create({
   overview:{gap:15},
   decisions:{gap:8},
-  middle:{alignSelf:'center'},
   meta:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
   time:{flexShrink:1},
 })

@@ -3,7 +3,7 @@ import type { TextStyle, ViewStyle } from 'react-native'
 export const color = {
   paper: '#FFFFFF', wash: '#FAFBFA', ink: '#17221D', green: '#006B4F', tint: '#E8F4ED',
   secondary: '#52605A', line: '#E2E8E3', strongLine: '#899790', orange: '#FF7A1A',
-  warm: '#FFF4E7', amber: '#885000', danger: '#A43832', blush: '#FCEEEB', veil: 'rgba(17,30,24,.32)',
+  warm: '#FFF4E7', amber: '#885000', danger: '#A43832', destructive: '#D71E43', blush: '#FCEEEB', veil: 'rgba(17,30,24,.32)',
 }
 export const font = {
   regular: 'UskociSans-Regular', medium: 'UskociSans-Medium',

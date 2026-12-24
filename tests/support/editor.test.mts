@@ -16,7 +16,7 @@ const {createRoot}=require('react-dom/client')
 const noop=()=>null
 const taskId='11111111-1111-4111-8111-111111111111',photo='22222222-2222-4222-8222-222222222222'
 type Control={
-  testID?:string; label?:string; title?:string; text?:string; kind?:string; value?:string; hint?:string; placeholder?:string
+  testID?:string; variant?:string; label?:string; title?:string; text?:string; kind?:string; value?:string; hint?:string; placeholder?:string
   disabled?:boolean; editable?:boolean; keyboard?:boolean; loading?:boolean; children?:React.ReactNode;footer?:React.ReactNode
   accessibilityRole?:string; accessibilityValue?:{text?:string}; accessibilityState?:{checked?:boolean;expanded?:boolean}
   pointerEvents?:string; keyboardShouldPersistTaps?:string; onLayout?(event:{nativeEvent:{layout:{height:number}}}):void
@@ -103,7 +103,11 @@ test('a single support topic with an editable message and keyboard-aware send',a
       assert.equal(route,'/zadaci?selectedId='+taskId)
       await menu()
       await press('task-cancel')
-      assert.ok(words().includes(task.title) && get('task-confirm'))
+      assert.equal(get('task-options').title,'Otkazujete zadatak?')
+      assert.equal(get('task-confirm').label,'Otkažite zadatak')
+      assert.equal(get('task-confirm').variant,'destructive')
+      assert.equal(get('task-back').variant,'secondary')
+      assert.ok(words().includes(task.title) && words().includes('Sve prijave se zatvaraju.'))
       await press('task-back')
       assert.ok(!find('task-confirm') && get('task-map'))
       await press('task-cancel')
@@ -111,6 +115,13 @@ test('a single support topic with an editable message and keyboard-aware send',a
       assert.ok(!find('task-confirm') && get('task-reopen') && !find('task-map'))
       await menu({people:2})
       assert.ok(get('task-close') && !find('task-cancel'))
+      await press('task-close')
+      assert.equal(get('task-options').title,'Zatvarate prijave?')
+      assert.ok(words().includes('Postojeći dogovori ostaju otvoreni.'))
+      await menu({state:'CLOSED'})
+      await press('task-reopen')
+      assert.equal(get('task-options').title,'Ponovo otvarate prijave?')
+      assert.equal(get('task-confirm').variant,'primary')
       await menu({mine:false})
       assert.ok(get('task-map') && !find('task-cancel'))
       for (const patch of [{mode:'REMOTE'},{places:[]},{restricted:true},{closesAt:'2000-01-01T00:00:00Z'}]) {

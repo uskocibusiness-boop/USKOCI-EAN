@@ -92,7 +92,7 @@ test('a selection is not a green success marker after cancellation or a disputed
   assert.equal(applicationBadge({...selected,mine:false,agreementState:'AWAITING'},t).label,'Proverite završetak')
 })
 
-test('small status labels retain at least 4.5:1 contrast on each chip',()=>{
+test('small status labels and destructive actions retain at least 4.5:1 contrast',()=>{
   function luminance(hex:string) {
     const channel=(start:number)=>{
       const v=parseInt(hex.slice(start,start+2),16)/255
@@ -100,6 +100,7 @@ test('small status labels retain at least 4.5:1 contrast on each chip',()=>{
     }
     return .2126*channel(1)+.7152*channel(3)+.0722*channel(5)
   }
-  for (const [ink,bg] of [[color.amber,color.warm],[color.green,color.tint],[color.secondary,color.wash],[color.danger,color.blush]])
+  for (const [ink,bg] of [[color.amber,color.warm],[color.green,color.tint],[color.secondary,color.wash],[color.danger,color.blush],
+    [color.destructive,color.paper]])
     assert.ok((luminance(bg)+.05)/(luminance(ink)+.05)>=4.5)
 })
