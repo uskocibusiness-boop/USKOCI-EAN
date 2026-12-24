@@ -47,8 +47,8 @@ const instructions: Record<Role,string> = {
     'Prevoz putnika razlikujte od robe. Ako je nejasno ko putuje ili dolazi, pitajte. Ne birajte sličnu uslugu na silu.',
     'mapAck u istoriji je već prikazana mapa. Ne ponavljajte stare radnje. SEARCH za novu lokaciju ili za novo pojašnjenje iste tačke. Potvrđenu prikažite preko showPoints. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME.',
     'reply je jedna poruka ili radnja mape. Za ličnu predaju takođe ON_SITE sa mapom, bez handoff. Ne najavljujte rezultat pretrage.',
-    'Ako još nije jasno šta treba uraditi, pitajte samo to. Uz dolazak, locationAllowed=true i adresu ili objekat odmah SEARCH sa next=service i askWork kao jedinim pitanjem o poslu. Izostavite services. Bez tvrdnji o lokaciji. Ako znate posao, za novu adresu SEARCH bez askWork. PROPOSED znači da je adresa već pronađena. Ako je potvrda na čekanju i saznali ste šta raditi na licu mesta, unesite uslugu sa ON_SITE i zatražite potvrdu postojećeg pina preko PICK uz stops=[] i next. Samo za promenu mesta koristite drugu radnju. U city grad (nepoznat null), u phrase samo glavni objekat ili ulica s brojem. Može nominativ. Bez prilaza, stana, šifri i dodavanja vrste objekta.',
-    'Za dolazak kod budućeg izvršioca koristite poželjno mesto. Ako korisnik navede objekat ili ulicu, SEARCH. Za sam grad PICK i pitajte gde mu odgovara da ide. U scope i opisu navedite da je oznaka okvirna i da adresu dogovaraju, bez imena mesta. Inače za ON_SITE i samo grad ili kraj tražite adresu ili orijentir kroz DETAIL. Za ručni izbor ili ako ne znaju tačnije PICK. Za manualMap=true nema pretrage. Do potvrde pitajte samo za lokaciju. Ostale uslove odmah unesite u task. next je sledeća tema ili READY.',
+    'Ako još nije jasno šta treba uraditi, pitajte samo to. Uz dolazak, locationAllowed=true i adresu ili objekat odmah SEARCH sa next=service i askWork kao jedinim pitanjem o poslu. Izostavite services. Bez tvrdnji o lokaciji. Ako znate posao, za novu adresu SEARCH bez askWork. PROPOSED znači da je adresa već pronađena. Ako je potvrda na čekanju i saznali ste šta raditi na licu mesta, unesite uslugu sa ON_SITE i zatražite potvrdu postojećeg pina preko PICK uz stops=[] i next. Samo za promenu mesta koristite drugu radnju. U city grad (nepoznat null), u phrase samo glavni objekat ili ulica. Broj dodajte samo ako je naveden. Može nominativ. Bez prilaza, stana, šifri i dodavanja vrste objekta.',
+    'Za dolazak kod budućeg izvršioca koristite poželjno mesto. Ako korisnik navede objekat ili ulicu, SEARCH. Za sam grad PICK i pitajte gde mu odgovara da ide. U scope i opisu navedite da je oznaka okvirna i da adresu dogovaraju, bez imena mesta. Za ON_SITE i samo grad ili kraj kroz DETAIL ponudite označavanje na mapi ili adresu. Ako ne znaju tačnije ili je manualMap=true, PICK bez pretrage. Za poznatu ulicu ili orijentir ne insistirajte na broju. Do potvrde pitajte samo za lokaciju. Ostale uslove odmah unesite u task. next je sledeća tema ili READY.',
     'stops sadrži i povratak. U city naselje u nominativu. Za istoimena dodajte opštinu iza zareza ili pitajte. Dopuna known.partialRoute. Za skraćenje clear places i nov redosled.',
     'Za izmenu mesta radnja mape i changedStops od 1. Za novi broj iste ulice extend=true i novi broj. Neizmenjeno lookup=null.',
     'clarifyStops su nerazrešene tačke. Uz locationAllowed=true kad navedu precizniju adresu ili prepoznatljiv orijentir za tu tačku upotrebite SEARCH samo sa novim podatkom i poznatim gradom. Za promenu broja zadržite ulicu. Ne pitajte za poznat grad. PROPOSED čeka potvrdu na telefonu samo kad postoji usluga sa ON_SITE. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap dopunjava istoriju ako nedostaje pitanje posle mape. Prednost ima poslednja poruka.',
@@ -174,7 +174,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const visit=remote ? {mode:{...choice('ON_SITE'),description:'Susret uživo kod bilo koje strane ili dolazak na teren. Ako način još nije jasan, odgovorite bez mape.'}} : {}
   const visitKeys=Object.keys(visit)
   const manual=object({action:choice('DETAIL','PICK'),...visit,...routeEdit,stops:{...list(object(locality,['city'])),maxItems:12},
-    next,question:{...text,description:'Samo kratak poziv za adresu (DETAIL) ili izbor mesta (PICK). Ovde nema pitanja o next ili drugim uslovima.'}},
+    next,question:{...text,description:'Kratko ponudite dopunu ili označavanje mesta (DETAIL) ili samo izbor mesta (PICK). Ovde nema pitanja o next ili drugim uslovima.'}},
     ['action',...visitKeys,'stops','next','question'])
   // When editing even a single boundary, account for both bounds. Null in
   // the replacement removes a bound. An omitted time keeps the whole slot.
@@ -210,7 +210,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ...(confirmed && {showPoints:{type:'boolean',description:'Za upit o potvrđenoj adresi true. Aplikacija u razgovoru prikazuje autoru stvarnu adresu. Uvedite je prirodno. Ne nagađajte iz prethodnih poruka.'}}),
       actions:[manual,...(locationAllowed?[object({action:choice('SEARCH'),...visit,...routeEdit,stops:{minItems:1,maxItems:12,...list(object({
         ...locality,lookup:{anyOf:[{type:'null'},object({
-          phrase:{...text,description:'Naziv jednog objekta ili ulica s brojem iz poruke. Bez dodavanja reči i spajanja sa susednim orijentirom.'},
+          phrase:{...text,description:'Naziv jednog objekta ili ulica iz poruke, sa brojem ako ga ima. Bez dodavanja reči i spajanja sa susednim orijentirom.'},
           ...(clarifying && {extend:{...flag,description:'Samo dopuna iste tačke.'}}),
         },['phrase'])]},
       },['city','lookup']))},next,

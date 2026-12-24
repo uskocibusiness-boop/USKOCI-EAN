@@ -236,7 +236,7 @@ test('a search cannot contain a prewritten message or use a second top-level map
   assert.equal(requests,0)
 })
 
-test('a failed or ambiguous lookup explains only the outcome and stop to Gemini, never a selected map',async()=>{
+test('an inconclusive lookup offers manual placement and passes only the outcome to Gemini',async()=>{
   for(const outcome of ['missing','several'] as const) {
     const result=await runInterview(input,async()=>envelope(decision),undefined,async()=>outcome,
       undefined,undefined,answer(outcome,outcome==='missing'?normal:clarify))
@@ -247,6 +247,7 @@ test('a failed or ambiguous lookup explains only the outcome and stop to Gemini,
     assert.ok(!JSON.stringify(context).includes(street))
     assert.equal(result.reply,outcome==='missing'?normal:clarify)
     assert.equal(automaticStop({facts:result.facts,missing:result.missing} as Draft,[null]),undefined)
+    assert.equal(startingPin(result.facts.locations![0]!,'RS',false,null)?.provided,false)
   }
 })
 
@@ -776,5 +777,20 @@ test('a route with several departure matches offers a deliberate pin instead of 
         return envelope({reply:phrase},'STOP',smallUsage)
       })
     assert.equal(answer,phrase)
+  }
+})
+
+test('a known area allows a manual pin without forcing a street number or rewriting the assistant',async()=>{
+  for(const result of ['clarify','missing','several','manual','unavailable'] as const){
+    const reply='Da li možete da pokažete mesto na mapi?'
+    const actual=await afterSearch(input.language,{result,townKnown:true,stop:1,count:1},
+      async phase=>phase==='reserve'?{state:'RESERVED',claim:'answer'}:{state:'DONE'},reserve=>async req=>{
+        assert.ok(await reserve('fixture',900))
+        assert.match(req.systemInstruction.parts[0]!.text,/ručno označi/u)
+        assert.match(req.systemInstruction.parts[0]!.text,/Ne tražite ponovo.*broj/u)
+        assert.ok(!JSON.stringify(req).includes(street))
+        return envelope({reply},'STOP',smallUsage)
+      })
+    assert.equal(actual,reply)
   }
 })
