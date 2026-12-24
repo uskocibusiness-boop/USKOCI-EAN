@@ -39,7 +39,10 @@ test('an exact descendant in the selected branch retains its ID even if a level 
   assert.deepEqual(choose(parent,leaf.label),{id:leaf.id,label:leaf.label,modes:['ON_SITE']})
   // A current sub-branch provided by name or by reference is the same parent.
   const lesson='Časovi partnerske bačate'
+  assert.deepEqual(choose(leaf,leaf.label),choose(leaf))
+  assert.deepEqual(choose(leaf,parent.label,sub.label,leaf.label),choose(leaf))
   const proposal=choose(parent,sub.label,leaf.label,lesson)
+  assert.deepEqual(proposal,choose(leaf,sub.label,leaf.label,lesson))
   assert.deepEqual(proposal,choose(leaf,lesson))
   assert.equal(proposal.parentId,leaf.id)
   assert.deepEqual(proposal.path,[{kind:'SERVICE',label:lesson}])
