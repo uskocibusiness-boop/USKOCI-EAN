@@ -51,7 +51,7 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   function Control(props:Widget) {
     React.useLayoutEffect(()=>{
-      const key=props.testID ?? props.accessibilityLabel
+      const key=props.testID ?? props.accessibilityLabel ?? props.label
       if(!key) return
       widgets.set(key,props)
       return ()=>{widgets.delete(key)}
@@ -137,7 +137,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     '@/places/territories':require('../../src/places/territories.ts'),
     './photos':{AddPhotos:noop,ChatPhotosComposer:()=>session.heldPhotos?h(Control,{testID:'held'}):null,ReviewPhotos:noop,PrivateChatPhoto:noop,
-      useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,busy:session.busy,unresolved:[]})},
+      useDraftPhotos:(current:typeof session)=>({pendingChatIds:current.chatMediaIds,busy:current.busy,unresolved:[]})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
     '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop,CaretDownIcon:noop,CaretUpIcon:noop},
     '@/jobs/card':{PriceLine:noop},'@/jobs/format':require('../../src/jobs/format.ts'),
@@ -614,6 +614,64 @@ test('inline maps preserve pending input and only offer a saved route for review
       } finally {
         page.close()
         session.mutate=original
+      }
+    })
+    await t.test('a lost activation receipt allows an explicit retry of the same approved profile in its review',async()=>{
+      const app=fixture()
+      const service:WorkProfile['services'][number]={id:'draw',label:'Crtanje',modes:['REMOTE'],capacity:'PRIVATE'}
+      const draft:Draft={id:'work-retry',market:'RS',role:'WORKER',stage:'READY',version:2,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:3,resultId:null,missing:[],
+        facts:{services:[service]},
+        turns:[{requestId:'offer',state:'DONE',text:'Samo crtanje',reply:'Pregledajte profil.',at:''}]}
+      const old:WorkProfile={userId:'local',version:3,active:true,areas:[],radiusKm:null,bio:null,
+        services:[service,{id:'design',label:'Dizajn',modes:['REMOTE'],capacity:'PRIVATE'}]}
+      savedWork.data=old
+      app.io.get=async()=>draft
+      app.io.commit=async op=>{
+        app.commits.push(op)
+        if(app.commits.length===1) throw {code:'NETWORK',uncertain:true}
+        return {id:'work'}
+      }
+      const page=await app.open('WORKER',draft.id)
+      const ui=modules['./session'] as {useDraftSession:()=>object}
+      const original=ui.useDraftSession
+      let pending:Promise<void>|undefined
+      const show=async()=>{
+        const state=page.snapshot()
+        ui.useDraftSession=()=>({...session,...state,busy:state.progress!=='idle'||!!state.pending||state.loadFailed,
+          mutate:(...args:Parameters<typeof page.mutate>)=>{pending=page.mutate(...args)},
+          retry:()=>{pending=page.retry(state)}})
+        await actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      }
+      try {
+        await show()
+        await press('review-draft')
+        assert.ok(find('accept-draft').disabled)
+        await press('confirm-work-changes')
+        await press('accept-draft')
+        await pending
+        await show()
+        await press('Proverite ishod')
+        await pending
+        await show()
+        assert.equal(page.snapshot().unreceived,true)
+        assert.equal(app.commits.length,1)
+        savedWork.data={...old,version:4}
+        await show()
+        assert.ok(find('Pokušajte ponovo').disabled,'a different profile revision still blocks resend')
+        savedWork.data=old
+        await show()
+        await press('Pokušajte ponovo')
+        await pending
+        await show()
+        assert.equal(app.commits.length,2)
+        assert.deepEqual(app.commits[1],app.commits[0])
+        assert.ok(widgets.has('visit-result'))
+        assert.equal(backListeners.size,0)
+      } finally {
+        page.close()
+        savedWork.data=undefined
+        ui.useDraftSession=original
       }
     })
     await t.test('Android Back closes a visible review and passes through immediately after saving',async()=>{

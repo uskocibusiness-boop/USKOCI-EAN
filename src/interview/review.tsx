@@ -126,7 +126,9 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const activating = work && missing < 0 && !confirmPoints
   const serverExpired = fault(session.issue) && session.issue.code==='TIME_EXPIRED'
   const changeTime = !work && missing < 0 && !confirmPoints && !session.pending && (serverExpired || pastDeadline(cutoff))
-  const blocked = disabled || (held && !changeTime) || (activating && (reviewNeeded || !capacityConfirmed(a.services)))
+  // A pending receipt keeps edits locked, but must not block its own retry.
+  const approvalMissing = activating && (reviewNeeded || !capacityConfirmed(a.services))
+  const blocked = disabled || (held && !changeTime) || approvalMissing
   const done = () => {
     if (blocked) return
     if (missing >= 0) edit(missing)
@@ -159,7 +161,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       {changeTime && !session.issue && <Notice kind="warning" text={t('Izabrano vreme je prošlo. Unesite novi termin.')} />}
       <Notice text={issue(session.issue,t,language,session.pending?.kind)} />
       {session.pending && (session.issue || session.unreceived) ? <Button
-        disabled={session.unreceived && session.pending.kind==='change' && session.pending.op==='work.accept' && blocked}
+        disabled={session.unreceived && session.pending.kind==='change' && session.pending.op==='work.accept' && approvalMissing}
         onPress={() => void session.retry(false,ai.serviceApproval())}
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
