@@ -80,7 +80,9 @@ begin
       perform pg_temp.expect(result='{"state":"DONE"}' and after_view->>'stage'='ASK'
         and after_view#>>'{facts,scope}'=facts->>'scope' and not (after_view->'facts')?'description','ordinary question');
     else
-      perform pg_temp.expect(result='{"state":"FAILED"}' and after_view=before_view,scenario||' invalid review leaves draft and point intact');
+      perform pg_temp.expect(result='{"state":"FAILED"}' and after_view=case when scenario='moved' then before_view
+        else jsonb_set(before_view,'{turns,0,mapFollowupFailed}','true') end,
+        scenario||' invalid review leaves draft and point intact');
     end if;
     perform pg_temp.expect(public.uskoci_interview_step(person,another,'map.finish',
         response||jsonb_build_object('review',review||'{"title":"Zamena pri ponavljanju"}'))=result

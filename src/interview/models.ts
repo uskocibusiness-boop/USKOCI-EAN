@@ -13,6 +13,8 @@ export type Turn = {
   mapAck?: true
   /** Previous Gemini question shown only after confirming its full route. */
   afterMapReply?: string
+  /** The route is saved. Only its follow-up failed, not this turn. */
+  mapFollowupFailed?: true
   chatMediaIds?: string[]
   /** Older histories can omit the submitted revision on an unfocused turn. */
   focus?: InterviewFocus; version?: number; placesChanged?: boolean

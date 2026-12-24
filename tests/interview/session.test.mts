@@ -952,6 +952,60 @@ test('a lost follow-up read shows the saved pin without repeating the question o
   again.close()
 })
 
+test('a terminal map failure survives re-entry and cancels an unresolved receipt without retrying',async()=>{
+  for (const found of ['receipt','read','reopen']) {
+    const {app,draft,updated,api,points,turnId}=mapContinuation()
+    const failed:Draft={...updated,turns:[{...updated.turns[0]!,mapFollowupFailed:true}]}
+    let requests=0
+    api.ask=async()=>{
+      requests++
+      if (found==='receipt') return {state:'SKIP',reason:'FAILED'}
+      if (found==='read') app.io.get=async()=>failed
+      throw fail('NETWORK',true)
+    }
+    const page=await app.open('NEED',draft.id)
+    page.write('Još jedna dopuna')
+    await page.mutate('drafts.points',{points})
+    assert.equal(page.snapshot().mapNoReply,turnId)
+    assert.equal(!!(await page.book.load(draft.id))?.question,found==='reopen')
+    page.close()
+    app.io.get=async()=>failed
+    const back=await app.open('NEED',draft.id)
+    assert.equal(back.snapshot().mapNoReply,turnId)
+    assert.equal(back.snapshot().draft,failed)
+    assert.equal(back.snapshot().text,'Još jedna dopuna')
+    assert.equal((await back.book.load(draft.id))?.question,undefined)
+    assert.deepEqual([requests,app.commits.length,app.sent.length],[1,1,0])
+    back.close()
+  }
+})
+
+test('a stale map failure cannot replace a later answer or imply a failed attempt on another route',async()=>{
+  const {app,draft,updated,turnId,answered,reply}=mapContinuation()
+  const last={...updated.turns[0]!,mapFollowupFailed:true as const}
+  const failed:Draft={...updated,turns:[last]}
+  for (const other of [
+    updated, {...failed,points:[]}, {...failed,stage:'READY' as const},
+    {...failed,facts:{...failed.facts,mapNext:{turnId:'another',topic:'time' as const}}},
+    {...failed,turns:[last,{...last,requestId:'newer'}]},
+    {...failed,turns:[{...last,afterMapReply:reply}]}
+  ]) {
+    app.io.get=async()=>other
+    const old=await app.open('NEED',draft.id)
+    assert.equal(old.snapshot().mapNoReply,undefined)
+    old.close()
+  }
+  app.io.get=async()=>failed
+  const page=await app.open('NEED',draft.id)
+  assert.equal(page.snapshot().mapNoReply,turnId)
+  app.io.get=async()=>answered
+  await page.refocus()
+  assert.equal(page.snapshot().mapNoReply,undefined)
+  assert.equal(page.snapshot().draft?.facts.afterMap?.reply,reply)
+  assert.deepEqual([app.commits.length,app.sent.length],[0,0])
+  page.close()
+})
+
 test('a failed map follow-up keeps the route and composition, without replay or a synthetic turn',async()=>{
   const {app,draft,updated,api,points,turnId,reads}=mapContinuation()
   let requests=0

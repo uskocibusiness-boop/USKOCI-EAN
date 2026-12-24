@@ -158,9 +158,15 @@ export function createDraftController(userId:string, role:Role, existing:string|
     // A missed realtime event must not offer this draft again on the profile or home page.
     if (outdatedProfile(value) && !outdatedProfile(state.draft)) io.invalidate(true)
     stream++
+    // mapNext alone is not evidence that a follow-up was requested or failed.
+    const last=value.turns.at(-1)
+    const mapNoReply=value.role==='NEED' && value.stage==='ASK' && last?.state==='DONE' &&
+      last.requestId===value.facts.mapNext?.turnId && !value.facts.afterMap && !last.afterMapReply &&
+      value.points.length===value.facts.locations?.length && readyPoints(value.points) &&
+      (last.mapFollowupFailed===true || (state.draft?.version===value.version && state.mapNoReply===last.requestId))
+      ? last.requestId : undefined
     set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined,
-      mapNoReply:state.draft?.version===value.version && value.facts.mapNext?.turnId===state.mapNoReply
-        ? state.mapNoReply : undefined,
+      mapNoReply,
       restoredRequestId:state.draft?.version===value.version ? state.restoredRequestId : undefined})
     return value
   }
@@ -325,7 +331,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
           !Number.isSafeInteger(draft.version) || draft.version<1 || !readyPoints(draft.points) ||
           draft.points.length!==draft.facts.locations?.length ||
           !next?.topic || next.turnId!==question.turnId || draft.facts.afterMap || activeTurn(draft) ||
-          !draft.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && !t.afterMapReply)) return
+          !draft.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && !t.afterMapReply && t.mapFollowupFailed!==true)) return
       if (!active()) { uncertain=true; return }
       const current=await io.session()
       if (!current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==api.sessionId ||
@@ -357,7 +363,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       if (value && (value.version!==draft.version || value.points.length!==draft.points.length ||
           !draft.points.every((p,i)=>samePin(p,value.points[i])))) return
       if (value && (value.facts.afterMap?.turnId===next.turnId ||
-          value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && t.afterMapReply))) {
+          value.turns.some(t=>t.requestId===next.turnId && t.state==='DONE' && (t.afterMapReply || t.mapFollowupFailed===true)))) {
         saved(value)
         uncertain=false
       } else set({mapNoReply:next.turnId})

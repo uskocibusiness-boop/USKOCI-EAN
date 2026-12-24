@@ -81,6 +81,8 @@ begin
     and result::text !~ 'Privatna|Tajna|45\.25|Novi Sad|latitude|location|note|path|history',
     'only public facts from the confirmed draft, no owner text, note, internal field or private pin');
   before_view:=private.draft_view(person,draft);
+  perform pg_temp.expect(before_view#>'{turns,0,mapFollowupFailed}' is null and
+    private.draft_view(other,draft) is null,'no failure before a grant, owner only');
   perform pg_temp.expect(public.uskoci_interview_step(person,sid,'map.reserve',packet||tag||reserve||
       '{"reserve":1201}')->>'state'='DENIED' and
     public.uskoci_interview_step(person,sid,'map.reserve',packet||reserve||
@@ -149,12 +151,25 @@ begin
     result:=public.uskoci_interview_step(person,sid,case when scenario in ('failed','unknown') then 'map.fail'
       else 'map.finish' end,packet||tag||claim||case scenario when 'unknown' then '{}'::jsonb
       when 'malformed' then response||'{"usage":{"totalTokenCount":999}}' else response end);
+    after_view:=private.draft_view(person,draft);
     perform pg_temp.expect(result='{"state":"FAILED"}' and
       public.uskoci_interview_step(person,second_sid,'map.reserve',packet||tag||reserve)='{"state":"FAILED"}'
-      and private.draft_view(person,draft)=before_view
+      and before_view#>'{turns,0,mapFollowupFailed}' is null
+      and after_view=case when scenario='moved' then before_view
+        else jsonb_set(before_view,'{turns,0,mapFollowupFailed}','true') end
+      and after_view::text not like '%'||(claim->>'claim')||'%' and private.draft_view(other,draft) is null
       and (select charged=case when scenario in ('unknown','malformed') then 750 else 98 end
         from private.model_usage where user_id=person and request_id=(claim->>'claim')::uuid),
       scenario||' cannot overwrite the map, fabricate a message or charge twice');
+    if scenario='failed' then
+      result:=public.uskoci_interview_step(person,second_sid,'begin',jsonb_build_object(
+        'draftId',draft,'requestId',gen_random_uuid(),'version',2,'role','NEED','text','Želim ponude.',
+        'locationAllowed',true,'catalogVersion',(select version from private.catalog_state where singleton)));
+      after_view:=private.draft_view(person,draft);
+      perform pg_temp.expect(result->>'state'='ACQUIRED' and after_view#>>'{facts,mapNext,turnId}'=anchor::text
+        and jsonb_array_length(after_view->'turns')=2 and not (after_view::text like '%mapFollowupFailed%'),
+        'a new user turn supersedes the failure before its draft revision changes');
+    end if;
     update private.model_limits set enabled=true where singleton;
   end loop;
 end $$;
