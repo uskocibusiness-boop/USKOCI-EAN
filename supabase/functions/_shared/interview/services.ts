@@ -75,13 +75,20 @@ export function serviceIdentity(row: ServicePlan) {
   return row.id ?? JSON.stringify([row.parentId,row.path?.map(p=>[p.kind,key(p.label)])])
 }
 
-// For an explicit edit only. A concurrent proposal may now have its own ID
-// one or more levels below the original service. Never choose a ref here,
-// infer a different skill from an alias, or cross an unrelated branch.
+// Only an explicit edit can refine a pending proposal without losing its
+// terms. The same new labels may now sit below a more specific parent,
+// or another conversation may have registered exactly that service.
 export function priorSelection(index: Index, old: ServicePlan, fields: Record<string,unknown>): ServicePlan {
-  if (old.id || old.proposedAt!==0 || old.path?.length!==1 || 'path' in fields || !('ref' in fields)) return old
-  const node = checkedReference(index,fields.ref)
-  if (node.label!==old.label || !lineage(index,node).some(p=>p.kind==='SERVICE' && p.id===old.parentId)) return old
+  if (old.id || !old.path?.length || !('ref' in fields)) return old
+  const {path}=fields
+  if (path!==undefined) {
+    if (!Array.isArray(path) || path.length!==old.path.length ||
+        !old.path.every((p,i)=>isPlain(path[i]) && p.label===path[i].label)) return old
+  } else if (old.proposedAt!==0 || old.path.length!==1) return old
+  const node=checkedReference(index,fields.ref)
+  if (node.kind!=='SERVICE' || !lineage(index,node).some(p=>p.kind==='SERVICE' && p.id===old.parentId)) return old
+  if (path!==undefined) return {...old,parentId:node.id}
+  if (node.label!==old.label) return old
   return {id:node.id,label:node.label,modes:old.modes,capacity:old.capacity,handoff:old.handoff,
     ...(old.territoryIds && {territoryIds:old.territoryIds,areas:old.areas})}
 }

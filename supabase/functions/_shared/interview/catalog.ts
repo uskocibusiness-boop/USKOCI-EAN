@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'Način rada pa ref "broj|naziv". Unutar [ ] su neposredne podvrste prethodne usluge. Svaka može imati svoje [ ]. Samo koren (-) nije usluga. Kopirajte ref između navodnika.'
+export const catalogGuide = 'Način rada pa ref "broj|naziv". Strelica vodi od šire ka užim uslugama. Unutar [ ] su njene podvrste i njihovi ogranci. Samo koren (-) nije usluga. Kopirajte ref između navodnika.'
 
 export interface Index {
   version: number
@@ -97,7 +97,7 @@ export function indexCatalog(catalog: Catalog): Index {
     let row='  '.repeat(depth)+entry(node)
     if (childrenHere.length) {
       const nextDepth=stack.at(-1)?.depth ?? 0
-      row+=' ['+leaves.map(entry).join(' ; ')+']'.repeat(depth+1-nextDepth)
+      row+=' → ['+leaves.map(entry).join(' ; ')+']'.repeat(depth+1-nextDepth)
     }
     outline.push(row)
   }

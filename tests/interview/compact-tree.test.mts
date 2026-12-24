@@ -161,3 +161,27 @@ test('the model writes one coherent paragraph. Check every sentence together bef
   assert.equal(privateDraft.facts.description,'Kontakt 064 123 45 67')
   assert.equal(privateDraft.reply,decision.reply)
 })
+
+test('refining a task proposal keeps an already chosen mode only for that same skill',async()=>{
+  const snapshot=indexCatalog(first)
+  const input={...base,catalog:first,text:'Privatna obuka kod nas.'}
+  const change=(id:string,modes:string[],name='Časovi salse')=>({
+    intent:'REQUEST',status:'ASK',missing:['places'],reply:'Na kojoj adresi je čas?',
+    task:{services:[{newLevels:[name],ref:refFor(snapshot,id),modes}]},
+  })
+  const {facts}=await runInterview(input,async req=>{
+    const request=change(parent.id,['ON_SITE'])
+    assertSchema(req.generationConfig.responseJsonSchema,request)
+    return envelope(request)
+  })
+  const refine=async(name:string)=>runInterview({...input,facts,text:'Biće nas četvoro.'},async req=>{
+    const request=change(sub.id,[],name)
+    assertSchema(req.generationConfig.responseJsonSchema,request)
+    return envelope(request)
+  })
+  const refined=await refine('Časovi salse')
+  assert.equal(refined.facts.services[0]?.parentId,sub.id)
+  assert.deepEqual(refined.facts.services[0]?.modes,['ON_SITE'])
+  assert.deepEqual((await refine('Časovi rumbe')).facts.services[0]?.modes,[])
+  assert.equal(facts.services[0]?.parentId,parent.id)
+})

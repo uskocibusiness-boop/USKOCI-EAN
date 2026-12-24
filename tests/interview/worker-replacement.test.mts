@@ -73,3 +73,39 @@ test('a missing position inside a profile cannot silently widen a declaration, a
   assert.deepEqual(legacy.facts.services.map(s=>s.label),[dance,language,specialty])
   assert.deepEqual(turn.facts,before)
 })
+
+test('reparenting one pending proposal retains its declarations on ASK and READY, not on a different occupation',async()=>{
+  const {facts}=await respond({status:'READY',services:[italian]},input)
+  const add={...broad,replaceIndex:null,newLevels:[specialty]}
+  const before=await runInterview({...input,facts},async req=>{
+    const answer=wire(add)
+    assertSchema(req.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  const updated=async (changes:object,ask=false)=>runInterview({...input,facts:before.facts},async req=>{
+    const current=contextOf(req).known.services[1]
+    assert.equal(current.index,1)
+    const ref=current.narrower.find((s:string)=>s.endsWith('|'+latin.label))
+    assert.ok(ref)
+    const answer={...wire({...salsa,replaceIndex:1,ref,...changes}),
+      ...(ask && {status:'ASK',missing:['details'],reply:'Šta još želite da dodate?'})}
+    assertSchema(req.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  const original=structuredClone(before.facts)
+  for (const ask of [true,false]) {
+    const result=await updated({capacity:null,modes:[],places:[]},ask)
+    assert.deepEqual(result.facts.services[0],original.services[0])
+    assert.deepEqual(result.facts.services[1],{...original.services[1],parentId:latin.id})
+    assert.deepEqual(result.facts.territoryIds,original.territoryIds)
+  }
+  const moved=await updated({places:['Niš'],capacity:'PRIVATE'})
+  assert.deepEqual(moved.facts.services[1]!.areas,['Niš'])
+  assert.equal(moved.facts.services[1]!.capacity,'PRIVATE')
+  for (const changes of [{newLevels:['Nastava drugog plesa']},{ref:italian.ref}]) {
+    const other=await updated({...changes,capacity:null},true)
+    assert.equal(other.facts.services[1]!.capacity,undefined)
+    assert.equal(other.facts.services[1]!.territoryIds,undefined)
+  }
+  assert.deepEqual(before.facts,original)
+})
