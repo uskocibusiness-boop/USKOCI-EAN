@@ -50,6 +50,19 @@ test('Odgovor na pauziranje ili nastavak ne može zameniti noviju verziju ni dru
   assert.deepEqual(changedWork(paused, paused, { ...receipt, version: 5 }), { ...work, version: 5 })
 })
 
+test('Izmena radova traži novu potvrdu vidljivosti, a ranije poslat zahtev čuva najnovije fotografije', () => {
+  assert.equal(sameWork(work, { ...work, photoIds: [] }), true)
+  for (const active of [true, false]) {
+    const before = { ...work, active, photoIds: ['old'] }
+    const current = { ...before, photoIds: ['first', 'second'] }
+    assert.equal(sameWork(before, current), false)
+    assert.equal(sameWork(current, { ...current, photoIds: ['second', 'first'] }), false)
+    assert.equal(editableDraft([draft], current), draft)
+    assert.deepEqual(changedWork(current, before, { id: work.userId, version: 4 }),
+      { ...current, active: !active, version: 4 })
+  }
+})
+
 test('Preporuke ostaju dostupne u listi i kada su obaveštenja isključena', () => {
   const on = { tasks: true, quietFrom: '22:00', quietUntil: '07:00' }
   const off = { ...on, tasks: false }

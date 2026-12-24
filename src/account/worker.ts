@@ -58,13 +58,23 @@ export function workerRoute(id?: string) {
   return draft ? '/nova?role=WORKER&draftId=' + draft : null
 }
 
-export function sameWork(a?: WorkProfile | null, b?: WorkProfile | null) {
+function sameRevision(a?: WorkProfile | null, b?: WorkProfile | null) {
   return !!a && !!b && a.userId === b.userId && a.version === b.version && a.active === b.active
+}
+
+export function samePhotos(a: string[] = [], b: string[] = []) {
+  return a.length === b.length && a.every((id, i) => b[i] === id)
+}
+
+// The user must see which photos will become public before resuming.
+export function sameWork(a?: WorkProfile | null, b?: WorkProfile | null) {
+  return sameRevision(a, b) && samePhotos(a?.photoIds, b?.photoIds)
 }
 
 export function changedWork(current: WorkProfile | null | undefined, before: WorkProfile,
   receipt: { id: string; version?: number }) {
-  if (!sameWork(current, before) || receipt.id !== before.userId || receipt.version !== before.version + 1)
+  if (!current || !sameRevision(current, before) || receipt.id !== before.userId || receipt.version !== before.version + 1)
     return current
-  return { ...before, active: !before.active, version: receipt.version }
+  // A portfolio edit does not advance the revision of the AI profile.
+  return { ...current, active: !before.active, version: receipt.version }
 }

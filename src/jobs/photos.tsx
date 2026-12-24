@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useReducedMotion } from 'react-native-reanimated'
@@ -54,12 +54,14 @@ function PhotoPages({ids,index,label,select,open}:Pages) {
 const frameSize=63
 const frameGap=10
 
-export function JobPhotos({ids}:{ids:string[]}) {
+export function JobPhotos({ids,initialId,caption}:{
+  ids:string[];initialId?:string;caption?:(id:string,index:number)=>ReactNode
+}) {
   const {t,language}=useLocale()
   const {width,fontScale}=useWindowDimensions()
   const reduce=useReducedMotion()
   const focused=useIsFocused()
-  const [photo,select]=useState(ids[0])
+  const [photo,select]=useState(initialId ?? ids[0])
   const [expanded,expand]=useState(false)
   const strip=useRef<ComponentRef<typeof ScrollView>>(null)
   const [room,size]=useState(0)
@@ -106,6 +108,7 @@ export function JobPhotos({ids}:{ids:string[]}) {
         }}>
         {ids.map((id,i)=><View key={id} style={[s.dot,index===i && s.active]}/>)}
       </View>}
+      {caption?.(ids[index],index)}
     </View>
     <Modal visible={visible} statusBarTranslucent navigationBarTranslucent
       animationType={reduce?'none':'fade'} onRequestClose={close}>

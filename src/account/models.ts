@@ -15,6 +15,7 @@ export type WorkProfile = {
   active: boolean
   version: number
   bio: string | null
+  photoIds?: string[]
   radiusKm: number | null
   services: {
     id: string
@@ -35,7 +36,7 @@ export type PersonView = {
   person: Person
   completed: number
   // The public profile and the owner's preview use the same projection.
-  work: Pick<WorkProfile,'active'|'bio'> | null
+  work: Pick<WorkProfile,'active'|'bio'|'photoIds'> | null
   ratings: {
     id: string
     score: number

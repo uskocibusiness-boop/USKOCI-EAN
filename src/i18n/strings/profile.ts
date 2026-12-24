@@ -1,6 +1,76 @@
 import type { FeatureStrings } from './types.ts'
 
 export const profile = {
+  'Moji radovi': {
+    'sr-Cyrl': 'Моји радови', bs: 'Moji radovi', hr: 'Moji radovi', sl: 'Moja dela',
+    mk: 'Мои дела', sq: 'Punimet e mia', en: 'My work',
+  },
+  'Radovi': {
+    'sr-Cyrl': 'Радови', bs: 'Radovi', hr: 'Radovi', sl: 'Dela',
+    mk: 'Дела', sq: 'Punime', en: 'Work samples',
+  },
+  'Pokažite svoj rad na najviše šest fotografija.': {
+    'sr-Cyrl': 'Покажите свој рад на највише шест фотографија.',
+    bs: 'Pokažite svoj rad na najviše šest fotografija.',
+    hr: 'Pokažite svoj rad na najviše šest fotografija.',
+    sl: 'Predstavite svoje delo z največ šestimi fotografijami.',
+    mk: 'Покажете ја својата работа со најмногу шест фотографии.',
+    sq: 'Prezantoni punën tuaj me deri në gjashtë fotografi.',
+    en: 'Show your work in up to six photos.',
+  },
+  'Radovi će biti vidljivi kada aktivirate radni profil.': {
+    'sr-Cyrl': 'Радови ће бити видљиви када активирате радни профил.',
+    bs: 'Radovi će biti vidljivi kada aktivirate radni profil.',
+    hr: 'Radovi će biti vidljivi kada aktivirate radni profil.',
+    sl: 'Vaša dela bodo vidna, ko aktivirate delovni profil.',
+    mk: 'Делата ќе бидат видливи кога ќе го активирате работниот профил.',
+    sq: 'Punimet do të shfaqen kur të aktivizoni profilin e punës.',
+    en: 'Your work will be visible when you activate your work profile.',
+  },
+  'Radovi su javni samo dok je radni profil aktivan.': {
+    'sr-Cyrl': 'Радови су јавни само док је радни профил активан.',
+    bs: 'Radovi su javni samo dok je radni profil aktivan.',
+    hr: 'Radovi su javni samo dok je radni profil aktivan.',
+    sl: 'Vaša dela so javna le, ko je delovni profil aktiven.',
+    mk: 'Делата се јавни само додека работниот профил е активен.',
+    sq: 'Punimet janë publike vetëm kur profili i punës është aktiv.',
+    en: 'Your work is public only while your work profile is active.',
+  },
+  'Izmenite fotografije': {
+    'sr-Cyrl': 'Измените фотографије', bs: 'Izmijenite fotografije', hr: 'Uredite fotografije', sl: 'Uredite fotografije',
+    mk: 'Уредете ги фотографиите', sq: 'Ndryshoni fotografitë', en: 'Edit photos',
+  },
+  'Sačuvaćete profil bez fotografija radova.': {
+    'sr-Cyrl': 'Сачуваћете профил без фотографија радова.',
+    bs: 'Sačuvat ćete profil bez fotografija radova.',
+    hr: 'Spremit ćete profil bez fotografija radova.',
+    sl: 'Profil boste shranili brez fotografij del.',
+    mk: 'Ќе го зачувате профилот без фотографии од делата.',
+    sq: 'Do ta ruani profilin pa fotografi të punimeve.',
+    en: 'You’re about to save your profile without work photos.',
+  },
+  'Nema mesta za sve fotografije. Uklonite neku od novih i ponovo učitajte profil.': {
+    'sr-Cyrl': 'Нема места за све фотографије. Уклоните неку од нових и поново учитајте профил.',
+    bs: 'Nema mjesta za sve fotografije. Uklonite neku od novih i ponovo učitajte profil.',
+    hr: 'Nema mjesta za sve fotografije. Uklonite neku od novih i ponovno učitajte profil.',
+    sl: 'Za vse fotografije ni prostora. Odstranite katero od novih in znova naložite profil.',
+    mk: 'Нема место за сите фотографии. Отстранете некоја од новите и повторно вчитајте го профилот.',
+    sq: 'Nuk ka vend për të gjitha fotografitë. Hiqni disa nga të rejat dhe ringarkoni profilin.',
+    en: 'There’s no room for all the photos. Remove some of the new ones and reload your profile.',
+  },
+  'Objavite radove': {
+    'sr-Cyrl': 'Објавите радове', bs: 'Objavite radove', hr: 'Objavite radove', sl: 'Objavite dela',
+    mk: 'Објавете ги делата', sq: 'Publikoni punimet', en: 'Publish work samples',
+  },
+  'Google Gemini proverava da li su nove fotografije prikladne za javni profil.': {
+    'sr-Cyrl': 'Google Gemini проверава да ли су нове фотографије прикладне за јавни профил.',
+    bs: 'Google Gemini provjerava jesu li nove fotografije prikladne za javni profil.',
+    hr: 'Google Gemini provjerava jesu li nove fotografije prikladne za javni profil.',
+    sl: 'Google Gemini preveri, ali so nove fotografije primerne za javni profil.',
+    mk: 'Google Gemini проверува дали новите фотографии се соодветни за јавниот профил.',
+    sq: 'Google Gemini kontrollon nëse fotografitë e reja janë të përshtatshme për profilin publik.',
+    en: 'Google Gemini checks whether the new photos are suitable for a public profile.',
+  },
   'Lični podaci': {
     'sr-Cyrl': 'Лични подаци', bs: 'Lični podaci', hr: 'Osobni podaci', sl: 'Osebni podatki',
     mk: 'Лични податоци', sq: 'Të dhënat personale', en: 'Personal details',

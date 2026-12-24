@@ -21,6 +21,7 @@ import type { PersonView } from './models.ts'
 import { back, Group, Portrait, Retry, Section, useContactChange } from './shared.tsx'
 import { PersonDialog } from './person-dialog'
 import { Bio, useWorkDrafts } from './work.tsx'
+import { WorkGallery } from './work-photos'
 import { editableDraft } from './worker.ts'
 
 function photo() { router.push('/profil/fotografija') }
@@ -148,6 +149,7 @@ function PublicProfile({ target }: { target: string }) {
           <Stats data={data} />
         </Group>
         {work && <Bio text={work.bio} />}
+        {!!work?.photoIds?.length && <WorkGallery ids={work.photoIds} active />}
         <Section title={t('Komentari')}>
           {comments.length ? comments.map(review => <View key={review.id} style={s.comment}>
             <View style={s.rating}>

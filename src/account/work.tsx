@@ -22,6 +22,7 @@ import { serviceHandoff } from './logic.ts'
 import { back, Group, Portrait, Retry, Section, useVisit } from './shared.tsx'
 import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces, type WorkPlace } from './worker.ts'
 import { CapacityBadge, CapacityDeclaration, CapacityHelp, capacityConfirmed } from './service-capacity'
+import { WorkGallery, WorkPhotoEditor } from './work-photos'
 
 export const useWorkDrafts = (enabled: boolean) =>
   useRead<WorkerDraft[]>('drafts.list', { role: 'WORKER', open: true }, enabled, 12_000)
@@ -175,6 +176,7 @@ export function WorkScreen() {
   const drafts = useWorkDrafts(focused)
   const action = useCommand()
   const [confirm, setConfirm] = useState<WorkProfile | null>(null)
+  const [gallery, setGallery] = useState<WorkProfile>()
   const work = result.data
   const list = drafts.isPending || drafts.isError ? undefined : drafts.data
   const draft = list && work !== undefined ? editableDraft(list, work) : undefined
@@ -206,7 +208,7 @@ export function WorkScreen() {
     if (!confirm || error || busy || stale) return
     if (!confirm.active && !capacityConfirmed(confirm.services)) return
     const receipt = await action.run(confirm.active ? 'work.pause' : 'work.resume',
-      { version: confirm.version, ...(!confirm.active && {confirmCapacity:true}) })
+      { version: confirm.version, ...(!confirm.active && {confirmCapacity:true,previousIds:confirm.photoIds ?? []}) })
     if (!receipt) return
     cache.setQueryData<WorkProfile | null>(['work.profile', {}], latest => changedWork(latest, confirm, receipt))
     invalidateInterview(cache, 'WORKER', true)
@@ -229,6 +231,7 @@ export function WorkScreen() {
         <OfferSummary work={work} edit={editControl} />
         <Notice text={confirm ? undefined : explain(t, action.error)} />
         <Bio text={work.bio} published={work.active} />
+        <WorkGallery ids={work.photoIds} active={work.active} onEdit={() => setGallery(work)} disabled={busy || stale} />
         <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
       </Reveal> : draft ? <>
         <DraftLink draft={draft} disabled={editBusy || stale} />
@@ -242,10 +245,17 @@ export function WorkScreen() {
         onPress={() => void drafts.refetch({ cancelRefetch: false })} />}
     </Group>}
     {!!list && list.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
+    {gallery?.userId === account.userId && <WorkPhotoEditor initial={gallery} current={error ? undefined : work}
+      refreshing={result.isFetching} onClose={() => setGallery(undefined)}
+      refresh={async () => {
+        const latest = await result.refetch({ cancelRefetch: false })
+        return !latest.isError && latest.data?.userId === account.userId ? latest.data : undefined
+      }} />}
     <Sheet visible={!!confirm} title={confirm?.active ? t('Pauzirajte profil') : t('Aktivirajte profil')}
       onClose={() => { if (!action.pending) { setConfirm(null); action.clear() } }}>
       <T>{confirm?.active ? t('Na pauzi se opis „O meni“ ne prikazuje i ne dobijate preporuke zadataka.') :
         t('Opis „O meni“ će opet biti javan i dobijaćete preporuke zadataka.')}</T>
+      {!!confirm?.photoIds?.length && <T>{t('Radovi su javni samo dok je radni profil aktivan.')}</T>}
       <T muted>{t('Postojeći dogovori i ocene ostaju sačuvani.')}</T>
       {(draft || !list) && <T muted>{t('Za sledeću izmenu profila biće vam potreban nov nacrt.')}</T>}
       {confirm && !confirm.active && !stale && !error && <View>

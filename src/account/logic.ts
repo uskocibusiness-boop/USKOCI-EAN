@@ -23,10 +23,12 @@ export function serviceHandoff({ modes, handoff }: WorkProfile['services'][numbe
 }
 
 // Older responses and the owner preview may contain the full matching profile.
-// Only the active public description belongs on a person's page.
+// Only the active public description and approved portfolio belong here.
 export function visibleWork(work: PersonView['work']) {
-  if (work?.active !== true || typeof work.bio !== 'string' || !work.bio.trim()) return null
-  return { bio: work.bio }
+  if (work?.active !== true) return null
+  const bio = typeof work.bio === 'string' && work.bio.trim() ? work.bio : null
+  const photoIds = Array.isArray(work.photoIds) ? [...new Set(work.photoIds.filter(id=>typeof id==='string' && id.trim()))].slice(0,6) : []
+  return photoIds.length ? { bio, photoIds } : bio ? { bio } : null
 }
 
 export function displayName(raw: string): string | null {

@@ -20,7 +20,7 @@ const ready={...empty,id:'88b2a2b6-79cd-4da4-b7a5-a2a03e686256',stage:'READY'}
 const person={id:owner,reviews:0,rating:null}
 const failed={isError:true,error:new Error('offline')}
 const loading={isPending:true,isFetching:true}
-const compiled=['work','profile'].map(name=>ts.transpileModule(
+const compiled=['work','profile','work-photos'].map(name=>ts.transpileModule(
   readFileSync(new URL('../../src/account/'+name+'.tsx',import.meta.url),'utf8'),
   {fileName:name+'.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}},
 ).outputText)
@@ -29,7 +29,7 @@ type Control={testID?:string;label?:string;detail?:string;disabled?:boolean;onPr
   end?:React.ReactNode;children?:React.ReactNode}
 // Keep the real screens and handlers. Native controls only record their props.
 function screen(which:'work'|'person'|'public',primary:object,drafts:object,language:'sr-Latn'|'sr-Cyrl'='sr-Latn',viewer=owner) {
-  const buttons=new Map<string,Control>(),requests:string[]=[],routes:string[]=[]
+  const buttons=new Map<string,Control>(),requests:string[]=[],routes:string[]=[],photos:string[][]=[]
   const noop=()=>null, box=(p:Control)=>p.children
   const control=(p:Control)=>{
     if(p.testID) buttons.set(p.testID,p)
@@ -48,6 +48,7 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     '@tanstack/react-query':{useQueryClient:noop},'@/auth/account':{useAccount:()=>({account:{userId:viewer,profile:{},preferences:{}}})},
     '@/data/requests':{useRead:read,useCommand:()=>({pending:false,clear:noop})},'@/data/rpc':{Failure:class extends Error{}},
     '@/data/errors':{explain:noop},'@/jobs/problem':{issue:noop},'@/i18n':{useT:()=>t,useLocale:()=>({t,language})},
+    '@/jobs/photos':{JobPhotos:({ids}:{ids:string[]})=>{photos.push(ids);return 'gallery'}},
     '@/ui/theme':{color:{}},'@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/art':{Art:noop},
     '@/ui/controls':{Row:control,Touch:control,IconButton:control,Button:control,T:box,LinkButton:control,Notice:noop},
     '@/ui/page':{Empty:()=> 'create',Rule:noop,Screen:(p:Control)=>React.createElement(React.Fragment,null,p.end,p.children),Sheet:noop},
@@ -62,6 +63,7 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     new Function('exports','require',compiled[i]!)(out,(key:string)=>mocks[key]??{})
     return out
   }
+  mocks['./work-photos']=load(2)
   const first=load(0)
   mocks['./work.tsx']=first
   const view=which==='work'?first.WorkScreen:which==='public'?load(1).PersonScreen:load(1).ProfileScreen
@@ -71,8 +73,29 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     assert.ok(p?.onPress && !p.disabled,id)
     p.onPress()
   }
-  return {buttons,press,requests,routes,text}
+  return {buttons,press,requests,routes,text,photos}
 }
+
+test('only active work samples appear between the public bio and ratings, including a profile without a bio',()=>{
+  const photoIds=['first','second']
+  const profile={...work,photoIds,mediaIds:['private'],publicMediaIds:['task']}
+  const view=(data:object,viewer:string)=>screen('public',{data:{person:{...person,name:'Ana'},work:data,
+    ratings:[{id:'r',comment:'Odličan rad.',score:5,asWorker:true}]}},{data:[]},'sr-Latn',viewer)
+  for (const viewer of [owner,empty.id]) {
+    const active=view(profile,viewer)
+    assert.match(active.text,/Profil je sačuvan.*gallery.*Odličan rad/)
+    assert.deepEqual(active.photos,[photoIds])
+    assert.ok(!active.buttons.has('work-photos-edit'))
+    assert.deepEqual(view({...profile,bio:null},viewer).photos,[photoIds])
+    for (const other of [{...profile,active:false},{...profile,photoIds:[]},{...profile,photoIds:undefined}])
+      assert.deepEqual(view(other,viewer).photos,[])
+  }
+  const paused=screen('work',{data:{...profile,active:false}},{data:[]})
+  assert.match(paused.text,/Profil je sačuvan.*gallery.*Radovi će biti vidljivi.*Profil je na pauzi/)
+  assert.ok(paused.buttons.has('work-photos-edit'))
+  assert.deepEqual(paused.photos,[photoIds])
+  assert.ok(!screen('work',{data:null},{data:[]}).buttons.has('work-photos-edit'))
+})
 
 test('samo radni profil prikazuje usluge i predaju, javni prikaz ostavlja opis i ocene',()=>{
   const localExchange={city:'Novi Sad',countryCode:'RS',note:'Skriveno'}
