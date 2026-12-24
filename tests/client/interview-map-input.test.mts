@@ -58,7 +58,13 @@ test('inline maps preserve pending input and only offer a saved route for review
     })
     return null
   }
-  function Screen(p:Widget) {return p.visible===false?null:h(React.Fragment,null,p.header,p.end,p.children,p.footer)}
+  const display={width:360,height:720,fontScale:1}
+  let fixedReviewActions=false
+  function Screen(p:Widget & {title?:string;keyboard?:boolean}) {
+    if(p.testID==='draft-review') fixedReviewActions=!!p.footer
+    if(p.visible && p.title==='Kako da vas nađu?') assert.equal(p.keyboard,true)
+    return p.visible===false?null:h(React.Fragment,null,p.header,p.end,p.children,p.footer)
+  }
   type Position={nativeEvent:{contentSize:{height:number};layoutMeasurement:{height:number};contentOffset:{y:number}}}
   type Thread=Widget & {ref?:React.Ref<{scrollToEnd:()=>void}>;onContentSizeChange?(w:number,h:number):void
     onScrollBeginDrag?():void;onScrollEndDrag?(e:Position):void;onMomentumScrollEnd?(e:Position):void}
@@ -111,7 +117,7 @@ test('inline maps preserve pending input and only offer a saved route for review
         return {remove:()=>{backListeners.delete(fn)}}
       }},
       AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
-      StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>({width:360,height:720})},
+      StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>display},
     'expo-router':{useIsFocused:()=>true,useFocusEffect:(callback:()=>void|(()=>void))=>React.useEffect(callback,[callback]),
       router:{dismissTo:(url:string)=>destinations.push(url),push:(url:string)=>destinations.push(url)}},
     'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,FadeInDown:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
@@ -373,6 +379,16 @@ test('inline maps preserve pending input and only offer a saved route for review
           assert.equal(find(submit).disabled,false)
         }
         await mount('tap')
+        if (full) {
+          await press('pin-note')
+          await actOn(()=>find('Ulaz, sprat ili napomena').onChangeText!('  Drugi ulaz  '))
+          await press('Sačuvajte')
+          assert.equal(saved.length,0,'editing the note does not confirm the pin')
+          await press(submit)
+          assert.equal(saved[0]![0]!.note,'Drugi ulaz')
+          saved.length=0
+          await mount('after-note')
+        }
         const stale=find(submit).onPress!
         await actOn(()=>{find(map).onPinTouch!(true);stale()})
         await actOn(()=>{find(map).onPinTouch!(false);t.mock.timers.tick(240);stale()})
@@ -760,6 +776,15 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(backListeners.size,0)
       await press('review-draft')
       assert.ok(widgets.has('accept-draft'))
+      assert.equal(backListeners.size,1)
+      assert.equal(fixedReviewActions,true)
+      Object.assign(display,{width:320,height:568,fontScale:2})
+      await show()
+      assert.equal(fixedReviewActions,false,'confirmation must scroll with a long declaration')
+      assert.ok(widgets.has('accept-draft'))
+      Object.assign(display,{width:360,height:720,fontScale:1})
+      await show()
+      assert.equal(fixedReviewActions,true)
       assert.equal(backListeners.size,1)
       await actOn(()=>{assert.equal([...backListeners][0]!(),true)})
       assert.ok(widgets.has('review-draft'))

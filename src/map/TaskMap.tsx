@@ -73,7 +73,10 @@ export function TaskMap(props: TaskMapProps) {
   }}>
     {seed ? <Canvas key={generation} options={props} visible={visible} seed={seed}
       consumed={consumed} remember={camera => { last.current = camera }} retry={() => {
-        setSeed(last.current ?? seed)
+        // A GPS selection may have changed while the native camera failed.
+        // Resume a picker at the current candidate, not the last rendered pin.
+        const pick=props.mode==='pick' && visible && !invalid ? nativeCamera(props.initialCamera,visible) : null
+        setSeed(pick ?? last.current ?? seed)
         setGeneration(n => n + 1)
       }} /> : invalid && <Text style={type.detail}>{t('Lokacija nije dostupna.')}</Text>}
   </View>
@@ -120,6 +123,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
   }, [])
 
   const complete = useCallback((snapshot: Snapshot, gesture: boolean) => {
+    if (live.current.status==='error') return
     const moving = pending.current
     const user = gesture || manual.current
     if (moving && !user && !sameCamera(snapshot.camera, moving.target)) return
@@ -167,6 +171,14 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
   }, [complete, report])
 
   useEffect(() => {
+    // A failed native map may never send the matching region-did-change.
+    // Release the gesture without converting it into a chosen point.
+    if (status==='error' && (manual.current || pending.current)) {
+      clearTimeout(timer.current)
+      manual.current=false
+      pending.current=null
+      live.current.options.onMoving?.(false)
+    }
     live.current.options.onStatus?.(status)
     if (status !== 'loading') return
     const timeout = setTimeout(() => setStatus('error'), 15_000)
@@ -244,8 +256,8 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     {activeArea && status !== 'ready' && <View style={[s.notice, activeArea]} accessibilityLiveRegion="polite">
       {status === 'loading' ? <ActivityIndicator accessibilityLabel={t('Učitavanje')} color={color.green} />
         : <View style={s.error}>
-          <Text style={type.detail}>{t('Mapa trenutno nije dostupna.')}</Text>
-          <LinkButton label={t('Pokušajte ponovo')} onPress={retry} />
+          <Text style={[type.detail,{textAlign:'center'}]}>{t('Mapa trenutno nije dostupna.')}</Text>
+          <LinkButton label={t('Pokušajte ponovo')} style={{alignSelf:'center'}} onPress={retry} />
         </View>}
     </View>}
     {status==='ready' && <Credits visible={visible} browse={options.mode==='browse'} />}

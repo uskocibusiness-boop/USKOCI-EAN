@@ -134,7 +134,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
   return <Sheet title={count ? t('Pretraga i filteri · {n}', { n: count }) : t('Pretraga i filteri')}
-    visible={visible} onClose={close} testID="task-filters"
+    visible={visible} onClose={close} keyboard testID="task-filters"
     footer={<View style={[s.footer, compact && s.column]}>
       <LinkButton label={t('Obrišite izbor')} onPress={reset} testID="filters-reset" style={s.clear}
         disabled={!count && !invalid && order === 'NEW' && !draft.query} />
@@ -144,7 +144,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     </View>}>
     {open!=='area' && <Field label={t('Šta tražite?')} hideLabel value={draft.query}
       onChangeText={query => change({ ...draft, query })} onSubmitEditing={event => accept(event.nativeEvent.text)}
-      placeholder={t('Naziv ili opis zadatka')} autoCorrect={false} returnKeyType="search" maxLength={120} testID="filter-query"
+      placeholder={compact ? t('Šta tražite?') : t('Naziv ili opis zadatka')} autoCorrect={false} returnKeyType="search" maxLength={120} testID="filter-query"
       suffix={draft.query ? <IconButton plain icon={XIcon} label={t('Obrišite pretragu')} testID="filter-clear-query"
         onPress={() => change({ ...draft, query: '' })} /> : <MagnifyingGlassIcon style={s.search} size={22} color={color.secondary} />} />}
     <View>

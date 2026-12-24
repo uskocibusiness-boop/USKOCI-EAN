@@ -65,7 +65,20 @@ async function fixture(granted=true,held?:string[]) {
   }
   const page=React.createContext('')
   const buttons=new Map<string,()=>void>()
-  function View(p:{testID?:string;children?:React.ReactNode;onLayout?:(event:unknown)=>void}) {
+  type Widget={testID?:string;children?:React.ReactNode;onLayout?:(event:unknown)=>void
+    accessibilityElementsHidden?:boolean;importantForAccessibility?:string;accessibilityValue?:{now:number}
+    onAccessibilityAction?(event:{nativeEvent:{actionName:string}}):void
+    ref?:React.Ref<{scrollTo:(position:{x:number})=>void}>}
+  const galleryViews=new Map<string,Widget>()
+  let offset=0
+  function View(p:Widget) {
+    React.useImperativeHandle(p.ref,()=>({scrollTo:({x}:{x:number})=>{offset=x}}),[])
+    React.useLayoutEffect(()=>{
+      const key=p.testID
+      if (!key?.startsWith('review-photo-')) return
+      galleryViews.set(key,p)
+      return ()=>{galleryViews.delete(key)}
+    })
     React.useLayoutEffect(()=>{
       if (p.testID==='review-photos') p.onLayout?.({nativeEvent:{layout:{width:320}}})
     },[])
@@ -157,7 +170,7 @@ async function fixture(granted=true,held?:string[]) {
   function render(){root.render(h(Host))}
   await act(async()=>render())
   return {
-    remote,server,calls,writes,buttons,choice,get photos(){return photos},
+    remote,server,calls,writes,buttons,choice,get photos(){return photos},galleryViews,get offset(){return offset},
     pick:()=>act(async()=>{const press=buttons.get('picker');assert.ok(press);press()}),
     add:(ids:string[])=>act(async()=>photos.add(ids)),
     show:(value:boolean)=>act(async()=>{visible=value;render()}),
@@ -317,6 +330,31 @@ test('a retry belongs to the actual page during a swipe, with no old index or st
   await act(async()=>first())
   assert.deepEqual(app.calls,['two'])
   assert.deepEqual(app.photos.ids,['two'])
+})
+
+test('a screen reader reaches the visible gallery page only and can move without changing the draft',async t=>{
+  const app=await fixture()
+  t.after(app.close)
+  await app.open('A',2,['one','two','three'])
+  const pages=()=>app.galleryViews.get('review-photo-pages')!
+  const move=(actionName:string)=>act(async()=>pages().onAccessibilityAction!({nativeEvent:{actionName}}))
+  const check=(index:number)=>{
+    assert.equal(app.offset,320*index)
+    assert.equal(pages().accessibilityValue?.now,index+1)
+    for (let i=0;i<3;i++) {
+      const item=app.galleryViews.get('review-photo-'+i)!
+      assert.equal(item.accessibilityElementsHidden,i!==index)
+      assert.equal(item.importantForAccessibility,i===index?'auto':'no-hide-descendants')
+    }
+  }
+  check(0)
+  await move('decrement');check(0)
+  await move('increment');check(1)
+  await move('increment');check(2)
+  await move('increment');check(2)
+  await move('decrement');check(1)
+  assert.deepEqual(app.writes,[])
+  assert.deepEqual(app.calls,[])
 })
 
 test('leaving unlocks chat, reopening reads only started IDs, late decisions never change the selection',async t=>{

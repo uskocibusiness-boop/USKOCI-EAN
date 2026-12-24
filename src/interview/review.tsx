@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { AppState, StyleSheet, View } from 'react-native'
+import { AppState, StyleSheet, useWindowDimensions, View } from 'react-native'
 import { router } from 'expo-router'
 import { ArrowRightIcon, CheckCircleIcon, PencilSimpleIcon } from '@/ui/icons'
 import { useAiChoice } from '@/privacy/ai'
@@ -66,6 +66,10 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const ai = useAiChoice()
   const a = d.facts
   const work = d.role === 'WORKER'
+  const {height,fontScale=1}=useWindowDimensions()
+  // Keep the declaration and its confirmation together. With large type a
+  // fixed profile footer can cover the whole list of services and cities.
+  const inline=height<450 || height/fontScale<(work ? 380 : 320)
   const editing=work && (d.baseProfileVersion ?? 0)>0
   const {account}=useAccount()
   const profile=useRead<WorkProfile|null>('work.profile',{},editing,15_000)
@@ -150,10 +154,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const label = missing >= 0 ? work ? t('Odaberite područje') : t('Odredite mesto na mapi') :
     confirmPoints ? t('Potvrdite mesto') : work ? t('Sačuvajte i aktivirajte profil') :
       changeTime ? t('Izmenite termin') : t('Objavi zadatak')
-  return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
-    end={<IconButton plain testID="edit-draft" disabled={disabled || superseded} label={t('Izmenite kroz razgovor')}
-      icon={PencilSimpleIcon} size={21} ink={color.green} onPress={()=>change()}/>}
-    onBack={onBack} style={{gap:8,paddingTop:6}} footer={<>
+  const actions=<>
       {held && !disabled && !changeTime && <T tone="small" ink={color.amber} accessibilityLiveRegion="polite">
         {refused ? t('Uklonite fotografiju koja nije odobrena.') : t('Dovršite proveru fotografija.')}
       </T>}
@@ -166,7 +167,11 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
         label={session.unreceived ? t('Pokušajte ponovo') : t('Proverite ishod')} loading={session.progress!=='idle'}/> :
         <Button label={label} disabled={blocked} loading={session.progress==='saving'} onPress={done}
           testID={missing>=0 ? 'choose-location' : changeTime ? 'correct-draft-time' : 'accept-draft'} />}
-    </>}>
+    </>
+  return <Screen testID="draft-review" title={work ? t('Pregledajte profil') : t('Pregledajte zadatak')}
+    end={<IconButton plain testID="edit-draft" disabled={disabled || superseded} label={t('Izmenite kroz razgovor')}
+      icon={PencilSimpleIcon} size={21} ink={color.green} onPress={()=>change()}/>}
+    onBack={onBack} style={{gap:8,paddingTop:6}} footer={inline ? undefined : actions}>
     {!work && <>
       <T tone="title">{a.title}</T>
       {!!a.description && !sameAsTitle(a.description) && <T style={s.body}>{a.description}</T>}
@@ -264,6 +269,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       <T tone="detail" muted>{work ? t('Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.') :
         t('Tačnu oznaku na mapi vide samo izabrani izvršioci dok dogovor traje.')}</T>
     </>}
+    {inline && actions}
     {ai.dialog}
     {index!=null && <PointEditor assist={assist} draft={d} index={index} previous={matched ? d.points[index] : points[index]}
       onClose={() => edit(undefined)} onSave={save} />}

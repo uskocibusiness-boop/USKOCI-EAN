@@ -188,7 +188,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
           </ScrollView>
         </View>}
     </Screen>
-    <Sheet title={t('Kako da vas nađu?')} visible={typing} onClose={() => openNote(false)}>
+    <Sheet keyboard title={t('Kako da vas nađu?')} visible={typing} onClose={() => openNote(false)}>
       <Field label={t('Ulaz, sprat ili napomena')} multiline maxLength={250} value={note}
         onChangeText={setNote} autoFocus placeholder={t('Na primer, drugi ulaz sa leve strane')} />
       <Button label={t('Sačuvajte')} onPress={() => {annotate(note.trim());openNote(false)}} />

@@ -218,10 +218,10 @@ function ReviewStatus({photos,disabled,id,index,visible}:Props & {id:string;inde
     accessibilityElementsHidden={!visible} importantForAccessibility={visible?'auto':'no-hide-descendants'}>
     {accepted ? <>
       <CheckCircleIcon weight="fill" size={18} color={color.green}/>
-      <T tone="small" ink={color.green} accessibilityLiveRegion="polite">{t('Uz objavu')}</T>
+      <T tone="small" style={s.statusText} ink={color.green} accessibilityLiveRegion="polite">{t('Uz objavu')}</T>
     </> : checks.checking.includes(id) && !denied ? <>
       <ActivityIndicator color={color.green} size="small"/>
-      <T tone="small" muted accessibilityLiveRegion="polite">{t('Provera fotografije je u toku.')}</T>
+      <T tone="small" style={s.statusText} muted accessibilityLiveRegion="polite">{t('Provera fotografije je u toku.')}</T>
     </> : <View style={s.note}>
       <PhotoNotice value={value} brief={!denied}/>
       {!denied && !busy && <>
@@ -260,7 +260,8 @@ export function ReviewPhotos({ photos, disabled }: Props) {
         showsHorizontalScrollIndicator={false} testID="review-photo-strip">
         {ids.map((id,i)=>{
           const name=t('Fotografija {n}',{n:i+1})
-          return <View key={id} style={{width}} testID={'review-photo-'+i}>
+          return <View key={id} style={{width}} testID={'review-photo-'+i}
+            accessibilityElementsHidden={index!==i} importantForAccessibility={index===i?'auto':'no-hide-descendants'}>
             <MediaPhoto mediaId={id} fit="contain" label={name} retryDownload style={[s.frame,{height:Math.min(width*.72,300)}]}/>
             <Touch quiet onPress={()=>photos.remove(id)} disabled={disabled || busy}
               testID={'draft-photo-remove-'+i} accessibilityLabel={t('Uklonite fotografiju')+', '+name}
@@ -271,7 +272,15 @@ export function ReviewPhotos({ photos, disabled }: Props) {
           </View>
         })}
       </ScrollView>
-      {ids.length>1 && <View style={s.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {ids.length>1 && <View style={s.dots} testID="review-photo-pages" accessible accessibilityRole="adjustable"
+        accessibilityLabel={t('Fotografija {n}',{n:index+1})} accessibilityValue={{min:1,max:ids.length,now:index+1}}
+        accessibilityActions={[{name:'increment'},{name:'decrement'}]}
+        onAccessibilityAction={({nativeEvent:{actionName}})=>{
+          const next=index+(actionName==='increment'?1:actionName==='decrement'?-1:0)
+          if (next===index || next<0 || next>=ids.length) return
+          select(next)
+          list.current?.scrollTo({x:width*next,animated:false})
+        }}>
         {ids.map((id,i)=><View key={id} style={[s.dot,index===i && s.active,
           blocked(checks.known[id]?.result) && {backgroundColor:color.amber}]}/>)}
       </View>}
@@ -303,5 +312,6 @@ const s = StyleSheet.create({
   cross:{backgroundColor:color.paper,width:23,height:23,borderRadius:12,alignItems:'center',justifyContent:'center'},
   asset:{alignSelf:'flex-end',maxWidth:'100%'},
   status:{marginTop:8,flexDirection:'row',gap:6,alignItems:'center',justifyContent:'flex-start',minHeight:22},
+  statusText:{flexShrink:1},
   photo:{width:188,maxWidth:'100%',height:153,borderRadius:18,backgroundColor:color.wash},
 })

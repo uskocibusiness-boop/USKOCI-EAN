@@ -69,6 +69,8 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 type Props={testID?:string;visible?:boolean;accessibilityRole?:string;children?:React.ReactNode
   header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onBlur?():void
+  style?:Record<string,number> | Record<string,number>[];placeholder?:string;accessibilityLabel?:string;disabled?:boolean
+  onBodyLayout?(height:number):void;onFocus?():void;onScrollBeginDrag?():void;onLayout?():void;onContentSizeChange?():void
   onChangeText?(value:string):void;onAccessibilityAction?(event:{nativeEvent:{actionName:string}}):void}
 const noop=()=>null
 const removable=()=>({remove:noop})
@@ -97,8 +99,10 @@ test('both interview headings leave space for Serbian capitals at small and larg
 test('only a real edit or live microphone looks down, send smiles then winks once and map questions stay friendly',async()=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+  let frames=0
+  const display={width:320,height:568,fontScale:1.6}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true,
-    requestAnimationFrame:()=>1,cancelAnimationFrame:noop})
+    requestAnimationFrame:()=>++frames,cancelAnimationFrame:noop})
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
   const nodes=new Set<Props>()
   function Text(p:Props) {
@@ -121,7 +125,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   })
   const changes=new Set<(state:string)=>void>()
   let voice:{render(phase:string):void;close(text?:string):void}
-  let reduced=false,question=false
+  let reduced=false,question=false,mapState='manual'
   const draft={id:'chat',version:1,stage:'ASK',facts:{},turns:[{requestId:'before',state:'DONE',text:'X',reply:'Još nešto?'}]}
   const session={text:'',preview:'',progress:'idle',busy:false,chatMediaIds:[] as string[],draft:undefined as typeof draft|undefined,
     sentId:undefined as string|undefined,pending:undefined as undefined|{kind:string;packet:{requestId:string;text:string}},
@@ -135,7 +139,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       AppState:{currentState:'active',addEventListener:(type:string,fn:(state:string)=>void)=>{
         if(type==='change')changes.add(fn)
         return {remove:()=>changes.delete(fn)}
-      }},useWindowDimensions:()=>({width:320,height:610})},
+      }},useWindowDimensions:()=>display},
     'react-native-reanimated':{__esModule:true,default:{View,createAnimatedComponent:()=>noop},FadeIn:anim,
       Easing:{out:noop,bezier:noop},useReducedMotion:()=>reduced,useSharedValue:(n:number)=>React.useMemo(()=>({get:()=>n,set:noop}),[]),
       withRepeat:noop,withTiming:noop,cancelAnimation:noop,useAnimatedProps:noop,useAnimatedStyle:(fn:()=>unknown)=>fn()},
@@ -149,10 +153,10 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'./network':{liveEndpoint:()=>true},
     './live':{liveDictation:(ports:typeof voice)=>{voice=ports;return {begin:async()=>ports.render('permission'),cancel:noop}}},
     './session':{useDraftSession:()=>session},'./submit':{fault:noop},'@/jobs/problem':{issue:noop},
-    './models':models,'./draft-summary':{reviewStep:noop},'./recovery':recovery,'./map-choice':{useMapChoice:()=>({state:'manual'})},
+    './models':models,'./draft-summary':{reviewStep:noop},'./recovery':recovery,'./map-choice':{useMapChoice:()=>({state:mapState})},
     './point-flow':{inlinePointTurn:noop,shouldPresentPoint:noop,mapQuestionAt:()=>question?'Kada?':undefined,
       visibleAfterMap:()=>question?{turnId:'before'}:undefined},
-    './photos':{AddPhotos:noop,PrivateChatPhoto:noop,ChatPhotosComposer:noop,
+    './photos':{AddPhotos:noop,PrivateChatPhoto:noop,ChatPhotosComposer:()=>h(View,{testID:'pending-photos'}),
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,reportChatError:noop})},
   }
   for(const [name,path] of Object.entries({'@/ui/revealed-text':'ui/revealed-text.ts','@/ui/theme':'ui/theme.ts','@/ui/assistant':'ui/assistant.tsx',
@@ -173,10 +177,42 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     for (role of ['NEED','WORKER'] as const) {
       await render()
       ask(role==='NEED'?'task':'work')
+      const thread=()=>[...nodes].find(n=>n.onScrollBeginDrag)!
+      const size=(id:string)=>Object.assign({},...[get(id).style].flat())
+      const layout=(height:number)=>render(()=>get('interview').onBodyLayout!(height))
+      const hero=role==='NEED'?'assistant-task':'assistant-work'
+      // Empty greetings start at the top. The large Android keyboard leaves
+      // 170 dp below the header, including the entire fixed composer.
+      await layout(454)
+      const before=frames
+      thread().onLayout!()
+      assert.equal(frames,before)
+      assert.ok(size(hero).height>0 && size(hero).height<100)
+      Object.assign(display,{width:411,height:923,fontScale:1})
+      await layout(809)
+      assert.equal(size(hero).height,240)
+      Object.assign(display,{width:320,height:568,fontScale:1.6})
+      await layout(454)
       get('dictation-begin');get('interview-keyboard')
       assert.ok(![...nodes].some(p=>p.testID==='interview-input'))
       await render(()=>get('interview-keyboard').onPress!())
       get('interview-input');ask('normal')
+      await layout(170)
+      assert.equal(size('interview-input').maxHeight,47)
+      assert.equal(get('interview-input').placeholder,'Poruka')
+      assert.equal(get('interview-input').accessibilityLabel,role==='NEED'?'Opišite zadatak':'Opišite čime se bavite')
+      assert.ok(size('assistant-normal').height<=40)
+      if(role==='NEED') {
+        await render(()=>{session.chatMediaIds=['pending'];mapState='loading'})
+        get('pending-photos')
+        assert.equal(get('interview-send').disabled,true)
+        assert.equal(typeof thread().onContentSizeChange,'function')
+        await render(()=>{mapState='manual'})
+        assert.equal(get('interview-send').disabled,false)
+        await render(()=>{session.chatMediaIds=[]})
+      }
+      await layout(454)
+      assert.equal(size('interview-input').maxHeight,144)
       await render(()=>get('interview-voice-mode').onPress!())
       get('dictation-begin');ask(role==='NEED'?'task':'work')
       assert.ok([...nodes].some(n=>n.accessibilityRole==='header' && n.children===(role==='NEED'?'Šta vam treba?':'Čime se bavite?')))

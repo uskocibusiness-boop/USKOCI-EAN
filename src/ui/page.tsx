@@ -46,10 +46,11 @@ type ScreenProps = {
   children: ReactNode; title?: string; onBack?: () => void; header?: ReactNode
   end?: ReactNode; footer?: ReactNode; wash?: boolean; style?: StyleProp<ViewStyle>
   scroll?: boolean; keyboard?: boolean; tab?: boolean; testID?: string
+  onBodyLayout?: (height: number) => void
 }
 
 export function Screen({ children, title, onBack, header, end, footer, wash, style, scroll = true,
-  keyboard, tab, testID }: ScreenProps) {
+  keyboard, tab, testID, onBodyLayout }: ScreenProps) {
   const insets = useSafeAreaInsets()
   const {width,fontScale} = useWindowDimensions()
   const bottom = tab ? 0 : insets.bottom
@@ -71,7 +72,11 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
   return <KeyboardAvoidingView testID={testID} enabled={!!keyboard} behavior="padding"
     style={[s.fill, { paddingTop:insets.top, paddingHorizontal:side, backgroundColor:wash ? color.wash : color.paper }]}>
     {header ?? (title && <Header title={title} back={onBack} end={end} />)}
-    {form ? <View style={s.fill} onLayout={e=>setRoom(e.nativeEvent.layout.height)}>{content}</View> : content}
+    {form || onBodyLayout ? <View style={s.fill} onLayout={event => {
+      const height = event.nativeEvent.layout.height
+      if (form) setRoom(height)
+      onBodyLayout?.(height)
+    }}>{content}</View> : content}
   </KeyboardAvoidingView>
 }
 
