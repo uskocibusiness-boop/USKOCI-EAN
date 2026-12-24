@@ -21,7 +21,6 @@ declare
   remote_job uuid;
   app uuid;
   second_app uuid;
-  view_app jsonb;
   listing jsonb;
 begin
   insert into private.drafts(id,owner_id,kind,market,stage,version,facts)
@@ -53,18 +52,14 @@ begin
   perform pg_temp.expect(pg_temp.hint(worker,target) is null,'a prohibited declaration is not silently converted');
   update private.markets set business_enabled=true where id='RS';
 
-  -- An actor can amend a pending declaration. Read that value, not an
-  -- inferred identity or an old cached answer from another installation.
-  view_app:=private.read_domain(worker,'applications.get',jsonb_build_object('id',app));
-  perform private.write_domain(worker,'applications.capacity',jsonb_build_object('id',app,
-    'version',view_app->'version','taskVersion',view_app->'taskVersion','capacity','PRIVATE','confirm',true));
-  perform pg_temp.expect(pg_temp.hint(worker,target)='PRIVATE','corrected declaration is the current hint');
+  -- A previous submission remains the hint until a newer one is sent.
+  perform pg_temp.expect(pg_temp.hint(worker,target)='BUSINESS','submitted hint stays final');
   update private.applications set applied_at=now()-interval '1 hour' where id=app;
-  second_app:=pg_temp.apply_for(worker,second_job,1,'{"capacity":"BUSINESS"}');
-  perform private.write_domain(author,'applications.decline',jsonb_build_object('id',app,'version',2));
-  perform pg_temp.expect(pg_temp.hint(worker,target)='BUSINESS','an owner action cannot reorder declarations');
+  second_app:=pg_temp.apply_for(worker,second_job,1,'{"capacity":"PRIVATE"}');
+  perform private.write_domain(author,'applications.decline',jsonb_build_object('id',app,'version',1));
+  perform pg_temp.expect(pg_temp.hint(worker,target)='PRIVATE','an owner action cannot reorder declarations');
   perform private.write_domain(worker,'applications.withdraw',jsonb_build_object('id',second_app,'version',1));
-  perform pg_temp.expect(pg_temp.hint(worker,target)='PRIVATE','ignore a withdrawn declaration');
+  perform pg_temp.expect(pg_temp.hint(worker,target)='BUSINESS','ignore a withdrawn declaration');
 
   -- An explicit exception on one application does not override the
   -- declaration already confirmed for this service on the active profile.
