@@ -46,7 +46,7 @@ test('the private introduction survives the first post without becoming a post o
     '@/auth/account':{useAccount:()=>({account:{userId:page.owner?'owner':'worker'}})},
     '@/data/client':{backend:()=>({auth:{getSession:async()=>({error:true})}})},'expo-crypto':{randomUUID:()=>'fixture'},
     '@/alerts/presence':{chatPresence:{enter:()=>noop,start:noop,showing:()=>false}},
-    '@/ui/page':{Empty:marker('empty'),Screen:widget,Sheet:widget},'@/ui/controls':{IconButton:widget,Row:widget,T:widget,Touch:widget},
+    '@/ui/page':{Empty:marker('empty'),Screen:widget,Sheet:widget,Rule:noop},'@/ui/controls':{IconButton:widget,Row:widget,T:widget,Touch:widget},
     '@/ui/art':{Art:noop},'@/account/shared':{Portrait:widget},'@/ui/theme':{color:{}},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},
     './models':models,'./reply':reply,'./refresh':refresh,'./composer':{Composer:marker('composer')},

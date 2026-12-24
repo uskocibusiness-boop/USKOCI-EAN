@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { ThreadCounts, useActivity } from '@/alerts/use-activity'
-import { ArrowsClockwiseIcon, DotsThreeIcon, FlagIcon, XCircleIcon } from '@/ui/icons'
+import { DotsThreeIcon } from '@/ui/icons'
 import { back, Retry, useVisit } from '@/account/shared'
 import { AgreementList } from '@/agreements/list'
 import { useAccount } from '@/auth/account'
@@ -59,10 +59,14 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
     </> : <>
       {job.state==='OPEN' && job.mode==='ON_SITE' &&
         <Row label={t('Prikažite na mapi')} art="map" onPress={()=>go('/zadaci?selectedId='+job.id)}/>}
-      {action && <Row testID={'task-'+action} label={title} icon={action==='reopen'?ArrowsClockwiseIcon:XCircleIcon}
-        danger={action==='cancel'} onPress={()=>choose(action)}/>}
-      {!job.mine && <Row icon={FlagIcon} label={t('Prijavite zadatak')} onPress={()=>go('/podrska?taskId='+job.id)}/>}
-      {job.mine && <Row art="support" label={t('Pomoć i podrška')} onPress={()=>go('/podrska?taskId='+job.id)}/>}
+      {action && action!=='cancel' && <Row testID={'task-'+action} label={title} art="applications"
+        onPress={()=>choose(action)}/>}
+      {!job.mine && <Row art="support" label={t('Prijavite zadatak')} onPress={()=>go('/podrska?taskId='+job.id)}/>}
+      {job.mine && <Row art="support" label={t('Pomoć i podrška')} onPress={()=>go('/podrska?taskId='+job.id+'&topic=SERVICE')}/>}
+      {action==='cancel' && <>
+        <Rule/>
+        <Row testID="task-cancel" art="cancelTask" label={title} danger onPress={()=>choose(action)}/>
+      </>}
     </>}
   </Sheet>
 }

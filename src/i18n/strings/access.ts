@@ -28,6 +28,15 @@ export const access = {
     sq: 'Na shkruani',
     en: 'Email support',
   },
+  'ili': {
+    'sr-Cyrl': 'или',
+    bs: 'ili',
+    hr: 'ili',
+    sl: 'ali',
+    mk: 'или',
+    sq: 'ose',
+    en: 'or',
+  },
   'Nastavi uz {provider}': {
     'sr-Cyrl': 'Настави уз {provider}',
     bs: 'Nastavi uz {provider}',

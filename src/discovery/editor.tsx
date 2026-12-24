@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
-import { BookmarkSimpleIcon, CaretDownIcon, MagnifyingGlassIcon, TrashIcon, XIcon } from '@/ui/icons'
+import { BookmarkSimpleIcon, CaretDownIcon, CheckCircleIcon, MagnifyingGlassIcon, TrashIcon, XIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'
@@ -105,13 +105,16 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   }
   const section = (id: Section, label: string, detail?: string) => {
     const expanded = open === id
-    const stack = compact || ((detail?.length ?? 0) + label.length) * 8 * fontScale > width - 138
+    // The selected controls show the value. Keep a custom range and the saved count available.
+    const showDetail = !!detail && (!expanded || id === 'saved' || (id === 'day' && !!draft.dates))
+    const stack = showDetail && id !== 'saved' && (compact || (detail.length + label.length) * 8 * fontScale > width - 138)
     return <Touch quiet testID={'filter-' + id} onPress={() => { Keyboard.dismiss(); show(expanded ? null : id) }}
-      accessibilityState={{expanded}} accessibilityLabel={detail ? label+', '+detail : label} style={s.header}>
+      accessibilityState={{expanded}} accessibilityLabel={detail ? label+', '+detail : label}
+      style={[s.header, expanded && !showDetail && s.openHeader]}>
       <Art name={illustrations[id]} size={27} />
       <View style={[s.texts,stack && s.stack]}>
         <T style={s.title} ink={expanded ? color.green : color.ink}>{label}</T>
-        {!!detail && <T tone="detail" ink={selected[id] ? color.green : color.secondary}
+        {showDetail && <T tone="detail" ink={selected[id] ? color.green : color.secondary}
           style={[s.detail,!stack && s.right,selected[id] && s.strong]}>{detail}</T>}
       </View>
       <Disclosure expanded={expanded} />
@@ -179,9 +182,14 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
       <Rule />
       {section('saved', t('Sačuvane pretrage'), cache.saved?.length ? String(cache.saved.length) : undefined)}
       {open === 'saved' && <Reveal>
-        <T muted tone="detail">{t('Na ovom uređaju čuvamo izabrane filtere bez položaja telefona i dela mape. Obaveštenja ostaju nepromenjena.')}</T>
-        <Button icon={BookmarkSimpleIcon} variant="soft" label={saved ? t('Pretraga je sačuvana') : t('Sačuvajte pretragu')}
-          onPress={() => void cache.change(draft, false)} disabled={!canSave || saved} testID="filter-save" style={s.save} />
+        <T muted tone="small">{draft.area?.kind === 'near' || draft.area?.kind === 'bounds'
+          ? t('Na ovom uređaju čuvamo izabrane filtere bez položaja telefona i dela mape. Obaveštenja ostaju nepromenjena.')
+          : t('Filteri ostaju na ovom uređaju. Obaveštenja se ne menjaju.')}</T>
+        {saved ? <View style={s.savedState}>
+          <CheckCircleIcon size={21} color={color.green} weight="fill" />
+          <T ink={color.green} tone="label" accessibilityLiveRegion="polite" style={s.savedText}>{t('Pretraga je sačuvana')}</T>
+        </View> : <Button icon={BookmarkSimpleIcon} variant="soft" label={t('Sačuvajte pretragu')}
+          onPress={() => void cache.change(draft, false)} disabled={!canSave} testID="filter-save" style={s.save} />}
         {cache.failed && <>
           <Notice text={t('Sačuvane pretrage nisu dostupne.')} />
           <LinkButton label={t('Pokušajte ponovo')} onPress={() => void cache.load()} />
@@ -203,6 +211,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
 const s = StyleSheet.create({
   search:{ marginRight:14 },
   header:{ flexDirection:'row',alignItems:'center',gap:11,minHeight:57,paddingVertical:10 },
+  openHeader:{ minHeight:48,paddingVertical:6 },
   texts:{ flex:1,minWidth:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8 },
   stack:{ flexDirection:'column',alignItems:'flex-start',gap:2 },
   strong:{ fontFamily:font.semibold },
@@ -214,6 +223,8 @@ const s = StyleSheet.create({
   apply:{ flex:1,paddingHorizontal:10 },
   choices: { paddingBottom: 9, gap: 9 },
   save: { marginVertical: 13 },
+  savedState: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingTop: 13 },
+  savedText: { flex: 1 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   description: { flex: 1, minWidth:0, minHeight: 48, justifyContent: 'center', gap: 4, paddingVertical: 11 },
   footer: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth:StyleSheet.hairlineWidth, borderColor:color.line, paddingTop:9 },

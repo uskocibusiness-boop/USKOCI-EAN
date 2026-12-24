@@ -1,33 +1,37 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { releaseVoice, swipedAway, voiceTouch } from '../../src/dictation/gesture.ts'
+import { reviewVoice } from '../../src/dictation/gesture.ts'
+import type { Phase, Session } from '../../src/dictation/session.ts'
 
-const at = (timestamp: number) => ({ timestamp, identifier: 1, pageX: 270, pageY: 520 })
-
-test('a quick tap keeps listening, a second tap or held release finishes only the active take', () => {
-  const first = voiceTouch('a',false,at(10))
-  const second = voiceTouch('a',true,at(540))
-  assert.equal(releaseVoice(first,at(409),'device',true),'latch')
-  assert.equal(releaseVoice(first,at(410),'device',true),'finish')
-  assert.equal(releaseVoice(second,at(575),'device',true),'finish')
-  assert.equal(releaseVoice(second,at(575),'confirmed',false),'finish')
-  assert.equal(releaseVoice(first,at(860),'capture',false),'finish')
-})
-
-test('a held release cancels setup and cannot submit interrupted or incomplete text', () => {
-  const first = voiceTouch('b',false,at(10))
-  for (const phase of ['checking','permission','speechPermission','starting','device'] as const) {
-    assert.equal(releaseVoice(first,at(80),phase,false),'latch')
-    assert.equal(releaseVoice(first,at(980),phase,false),'cancel')
+function session(phase: Phase) {
+  const stops: (boolean|undefined)[] = []
+  const current: Session = {
+    phase: () => phase, stop: now => stops.push(now),
+    cancel: () => assert.fail('unexpected cancellation'), begin: async () => {},
   }
-  for (const phase of ['partial','connection','waiting','denied','incomplete'] as const)
-    assert.equal(releaseVoice(first,at(900),phase,true),'ignore')
+  return { current, stops }
+}
+
+test('an explicit stop only requests an editable draft, including confirmed and partial text', () => {
+  for (const phase of ['capture','device','confirmed','partial'] as const) {
+    const {current,stops} = session(phase)
+    reviewVoice(current,phase,true)
+    assert.deepEqual(stops,[false])
+  }
 })
 
-test('a swipe up, changed finger or invalid timing cancels even after a final transcript', () => {
-  const touch = voiceTouch('c',false,at(100))
-  assert.equal(swipedAway(touch,{...at(800),pageX:132,pageY:500}),false)
-  assert.equal(swipedAway(touch,{...at(800),pageY:430}),true)
-  for (const event of [{...at(800),pageY:422},{...at(840),identifier:2},at(99),at(NaN)])
-    assert.equal(releaseVoice(touch,event,'confirmed',true),'cancel')
+test('preparing the microphone, a missing permission and waiting for a transcript have no stop action', () => {
+  for (const phase of ['permission','speechPermission','checking','starting','waiting','device',
+    'denied','speechDenied','unavailable','connection','incomplete'] as const) {
+    const {current,stops} = session(phase)
+    reviewVoice(current,phase,false)
+    assert.deepEqual(stops,[])
+  }
+})
+
+test('late events cannot confirm a changed transcript or a closed session', () => {
+  const {current,stops} = session('partial')
+  reviewVoice(current,'capture',true)
+  reviewVoice(null,'partial',true)
+  assert.deepEqual(stops,[])
 })

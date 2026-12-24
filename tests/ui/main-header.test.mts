@@ -16,7 +16,7 @@ type Props={
 }
 function style(p:Props) { return Object.assign({},...[p.style].flat().filter(Boolean)) }
 
-test('home centers the original logo between bell and profile, section search mounts neither',async()=>{
+test('home centers the original logo between bell and profile, section headers mount neither',async()=>{
   const doc={nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -32,7 +32,6 @@ test('home centers the original logo between bell and profile, section search mo
     if (p.testID) inputs.set(p.testID,p)
     return p.children??null
   }
-  const ArrowLeftIcon=()=>null
   const Logo=()=>null
   const Portrait=()=>null
   const modules:Record<string,unknown>={
@@ -43,7 +42,7 @@ test('home centers the original logo between bell and profile, section search mo
     'react-native-reanimated':{__esModule:true,default:{View:capture},useAnimatedStyle:empty,useReducedMotion:()=>true,
       useSharedValue:()=>({set:empty})},
     'expo-router':{router:{push:(path:string)=>pushed.push(path)},useIsFocused:()=>active},
-    '@/account/shared':{Portrait},'@/ui/icons':{ArrowLeftIcon,CaretRightIcon:empty},'@/i18n':{useT:()=>String},
+    '@/account/shared':{Portrait},'@/ui/icons':{CaretRightIcon:empty},'@/i18n':{useT:()=>String},
     '@/auth/account':{useAccount:()=>{accountReads++;return {account:{profile:{name,avatarId:hasAvatar?'portrait':null}}}}},
     '@/data/requests':{useRead:(op:string,_args:unknown,enabled:boolean,stale:number)=>{
       assert.equal(op,'alerts.unread')
@@ -53,7 +52,7 @@ test('home centers the original logo between bell and profile, section search mo
       bellReads++
       return {data:hasCount?{unread}:undefined}
     }},
-    './theme':{color:{}},'./art':{Logo},'./search':{SearchBar:capture},'./page':{Rule:empty},
+    './theme':{color:{}},'./art':{Logo},'./page':{Rule:empty},
     './controls':{IconButton:capture,Touch:capture,Row:(p:Props)=>capture({...p,testID:p.testID??p.label}),Notice:empty,T:(p:Props)=>{capture(p);return null}},
   }
   modules['@/data/client']={signOut:()=>{
@@ -74,9 +73,9 @@ test('home centers the original logo between bell and profile, section search mo
     fileName:'main-header.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
   }).outputText
   new Function('exports','require',code)(out,(name:string)=>modules[name]??{})
-  const render=async(title?:string,search?:React.ComponentProps<typeof out.MainHeader>['search'])=>{
+  const render=async(title?:string,actions?:React.ReactNode)=>{
     inputs.clear()
-    await act(async()=>root.render(h(out.MainHeader,{title,search})))
+    await act(async()=>root.render(h(out.MainHeader,{title,actions})))
   }
   const press=(key:string)=>act(async()=>{
     const button=inputs.get(key)
@@ -187,38 +186,21 @@ test('home centers the original logo between bell and profile, section search mo
     assert.ok(before.every(n=>n>0))
     for (const dimensions of devices) {
       ;[width,fontScale,left,right]=dimensions
-      for (const [title,testID] of [['Poruke','messages-search'],['Поруке','messages-search'],
-        ['Dogovori','agreements-search'],['Договори','agreements-search']]) {
-        const search={open:false,value:'ime',hint:'Ime ili zadatak',testID,
-          onChange:(v:string)=>{search.value=v},toggle:(v:boolean)=>{search.open=v}}
-        await render(title,search)
+      for (const title of ['Poruke','Поруке','Dogovori','Договори']) {
+        const action=title==='Dogovori' || title==='Договори' ? h(capture,{testID:'calendar'}) : undefined
+        await render(title,action)
         for (const id of ['home-header','account-menu','account-name','profile-menu','alerts']) assert.ok(!inputs.has(id))
         const section=inputs.get('section-header')!
         const children=React.Children.toArray(section.children) as React.ReactElement<Props>[]
-        assert.equal(children.length,2)
+        assert.equal(children.length,action?2:1)
         const heading=children[0].props
         assert.equal(heading.children,title)
         assert.equal(heading.accessibilityRole,'header')
         assert.equal(heading.numberOfLines,1)
         assert.equal(heading.adjustsFontSizeToFit,true)
         assert.equal(style(heading).minWidth,0)
-        assert.equal(children[1].props.testID,'open-search')
-        assert.ok(style(children[1].props).width>=48)
-        await press('open-search')
-        assert.ok(search.open)
-        await render(title,search)
-        const [back,field]=React.Children.toArray(inputs.get('section-search')!.children) as React.ReactElement<Props>[]
-        assert.equal(back.props.testID,'close-search')
-        assert.equal(back.props.icon,ArrowLeftIcon)
-        assert.equal((field.props.children as React.ReactElement<Props>).props.testID,testID)
-        if (width<=240 || width===320&&fontScale>1.6) assert.equal(inputs.get(testID)?.hint,'Traži')
-        if (width>=360) assert.equal(inputs.get(testID)?.hint,search.hint)
-        assert.equal(inputs.get(testID)?.text,'ime')
-        assert.equal(inputs.get(testID)?.autoFocus,true)
-        assert.ok(!inputs.has('section-header'))
-        await press('close-search')
-        assert.equal(search.value,'')
-        assert.equal(search.open,false)
+        assert.equal(inputs.has('calendar'),!!action)
+        assert.ok(!inputs.has('open-search'))
         assert.deepEqual([bellReads,accountReads],before)
       }
     }

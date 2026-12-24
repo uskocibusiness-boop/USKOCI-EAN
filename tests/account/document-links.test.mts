@@ -7,7 +7,7 @@ import { createTranslator, languages } from '../../src/region/index.ts'
 test('unfinished setup links only to the public privacy mailbox in every language',()=>{
   const translator=createTranslator(consent)
   for (const language of languages) {
-    const text=translator(language,'Za kopiju podataka ili brisanje naloga pišite na {email}.',{email:privacyEmail})
+    const text=translator(language,'Za kopiju podataka ili brisanje naloga pišite\u00a0na')+'\n'+privacyEmail
     const parts=documentParts(text)
     assert.equal(parts.map(part=>part.text).join(''),text)
     assert.deepEqual(parts.flatMap(part=>part.url??[]),['mailto:privatnost@uskoci.rs'])

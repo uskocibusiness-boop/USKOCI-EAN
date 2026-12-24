@@ -3,7 +3,7 @@ import {
   ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View, useWindowDimensions,
   type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle,
 } from 'react-native'
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, FadeIn, ZoomIn, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import type { Icon } from 'phosphor-react-native'
 import { CaretRightIcon, CheckIcon, EyeIcon, EyeSlashIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
@@ -78,13 +78,19 @@ export function Chip({ label, selected = false, onPress, style, disabled, icon: 
   </Touch>
 }
 
+const checkIn = ZoomIn.withInitialValues({transform:[{scale:.72}]}).duration(130).easing(Easing.out(Easing.cubic))
+const noticeIn = FadeIn.withInitialValues({opacity:.65}).duration(140)
+
 export function Check({ checked, onChange, label, testID, disabled }: {
   checked: boolean; onChange: (next: boolean) => void; label: string; testID?: string; disabled?: boolean
 }) {
+  const reduced = useReducedMotion()
   return <Touch accessibilityRole="checkbox" accessibilityState={{ checked }} accessibilityLabel={label} disabled={disabled}
     onPress={() => onChange(!checked)} style={s.checkRow} testID={testID} quiet>
     <View style={[s.box, checked && { backgroundColor: color.green, borderColor: color.green }]}>
-      {checked && <CheckIcon size={16} weight="bold" color={color.paper} />}
+      {checked && <Animated.View entering={reduced ? undefined : checkIn}>
+        <CheckIcon size={16} weight="bold" color={color.paper} />
+      </Animated.View>}
     </View>
     <T tone="detail" style={{ flex: 1 }}>{label}</T>
   </Touch>
@@ -114,16 +120,18 @@ export const Field = forwardRef<ComponentRef<typeof TextInput>, TextInputProps &
   </View>
 })
 
-export function Row({ label, detail, icon: Mark, art, danger, onPress, trailing, testID, disabled }: {
+export function Row({ label, detail, icon: Mark, art, leading, danger, onPress, trailing, testID, disabled }: {
   label: string; detail?: string; icon?: Icon; art?: Subject; danger?: boolean
-  onPress?: () => void; trailing?: ReactNode; testID?: string; disabled?: boolean
+  onPress?: () => void; leading?: ReactNode; trailing?: ReactNode; testID?: string; disabled?: boolean
 }) {
   const { width, fontScale } = useWindowDimensions()
   const style = [s.row, width / fontScale < 200 && { gap: 6 }]
   const maxScale = Math.max(1.6, width / 190)
   const ink = danger ? color.danger : color.ink
   const inner = <>
-    {art ? <Art name={art} size={32} /> : Mark ? <Mark color={ink} size={23} /> : null}
+    {(leading || art || Mark) && <View style={s.rowIcon} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {leading ?? (art ? <Art name={art} size={32} /> : Mark ? <Mark color={ink} size={23} /> : null)}
+    </View>}
     <View style={{ flex: 1, gap: 3 }}>
       <T ink={ink} maxFontSizeMultiplier={maxScale}>{label}</T>
       {detail ? <T tone="detail" maxFontSizeMultiplier={maxScale} muted>{detail}</T> : null}
@@ -135,12 +143,13 @@ export function Row({ label, detail, icon: Mark, art, danger, onPress, trailing,
 }
 
 export function Notice({ text, kind = 'error' }: { text?: string | null; kind?: 'error' | 'info' | 'warning' }) {
+  const reduced = useReducedMotion()
   if (!text) return null
   const [bg, fg] = kind === 'error' ? [color.blush, color.danger] :
     kind === 'warning' ? [color.warm, color.amber] : [color.tint, color.green]
-  return <View style={{ backgroundColor: bg, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 }}>
+  return <Animated.View entering={reduced ? undefined : noticeIn} style={{ backgroundColor: bg, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 }}>
     <T tone="detail" accessibilityLiveRegion="polite" ink={fg}>{text}</T>
-  </View>
+  </Animated.View>
 }
 
 const s = StyleSheet.create({
@@ -158,5 +167,6 @@ const s = StyleSheet.create({
   box: { width: 23, height: 23, borderRadius: 7, borderWidth: 1.2, borderColor: color.strongLine, alignItems: 'center', justifyContent: 'center' },
   field: { borderRadius: 15, borderWidth: 1.15, borderColor: color.strongLine, alignItems: 'center', flexDirection: 'row' },
   input: { flex: 1, minHeight: 53, paddingVertical: 13, paddingHorizontal: 15 },
+  rowIcon: { width:32, minHeight:32, alignItems:'center', justifyContent:'center', flexShrink:0 },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 55, paddingVertical: 13, gap: 14 },
 })

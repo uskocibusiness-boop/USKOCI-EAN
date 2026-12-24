@@ -3,7 +3,7 @@ import { AppState, BackHandler, Keyboard, ScrollView, StyleSheet, TextInput, use
   type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
 import Animated, { Easing, FadeIn, type SharedValue, useReducedMotion } from 'react-native-reanimated'
-import { MapPinIcon, InfoIcon, MicrophoneIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, TrashIcon, XIcon } from '@/ui/icons'
+import { PlusIcon, MicrophoneIcon, ArrowUpIcon, CheckCircleIcon, ClockCounterClockwiseIcon, DotsThreeIcon, FlagIcon, XIcon } from '@/ui/icons'
 import * as Haptics from 'expo-haptics'
 import { useLocale } from '@/i18n'
 import { back } from '@/account/shared'
@@ -11,15 +11,15 @@ import { Dictation } from '@/dictation'
 import { useAiChoice } from '@/privacy/ai'
 import { Art } from '@/ui/art'
 import { Assistant, AssistantFace } from '@/ui/assistant'
-import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Button, Check, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Header, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color, type } from '@/ui/theme'
 import { issue } from '@/jobs/problem'
-import { MapChoiceButtons, MapNotice, useMapChoice } from './map-choice'
+import { useMapChoice } from './map-choice'
 import { offerSearch } from './map-disclosure'
 import { InlinePoint } from './inline-point'
-import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
+import { inlinePointTurn, mapQuestionAt, routeOffer, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
 import { outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
@@ -106,7 +106,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     (!pending || (pending.kind==='interview' && !!session.issue && progress==='idle'))
   const {text,write,focus,correct} = session
   const [view,review] = useState<false | {id:string;turnId?:string}>(false)
-  const [menu,open] = useState<'menu'|'remove'|'info'|'map'|'sendMap'|'retryMap'>()
+  const [menu,open] = useState<'info'>()
   const [panning,pan] = useState(false)
   const [locationEditing,editLocation] = useState(false)
   const [speech,listening] = useState(false)
@@ -143,6 +143,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const lastPoint = useRef<string | undefined>(undefined)
   const offerMap = shouldPresentPoint(lastPoint.current,placeTurn,d?.turns.at(-1)?.requestId,session.sentId)
   useEffect(() => { lastPoint.current = placeTurn }, [placeTurn])
+  const shownRoute=useRef<string|undefined>(undefined)
+  const route=d && placeTurn ? routeOffer(d,placeTurn,offerMap) : undefined
+  const showLocation=useCallback((visible:boolean)=>{
+    if (visible && route) shownRoute.current=route
+    editLocation(visible)
+  },[route])
   const previous = useRef(d?.version)
   const fresh = previous.current != null && d?.version !== previous.current
   useEffect(()=>{ previous.current=d?.version ?? 0 },[d?.version])
@@ -296,8 +302,15 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const latest=useRef(turn)
   latest.current=turn
   // Voice consent and the map setting have independent lifetimes.
-  const searchOption=!work && (mapChoice.state==='choose' || mapChoice.failed)
-    ? {label:t('Automatska pretraga mesta'),detail:t('Za pretragu šaljemo servisu LocationIQ naziv mesta, adresu ili položaj pina. GPS nije potreban.')} : undefined
+  const undecided=!work && (mapChoice.state==='choose' || !!mapChoice.failed)
+  const offer=useMemo(()=>undecided && !pending && !speech && offerSearch(text,d,focus),
+    [undecided,pending,speech,text,d,focus])
+  const searchOption=offer ? {label:t('Želim predlog mesta na mapi'),
+    detail:t('LocationIQ dobija naziv mesta, adresu ili pin. Izbor možete promeniti u podešavanjima privatnosti.')} : undefined
+  // An inline check belongs to the visible message, never to a different draft or account.
+  const [checkedTurn,checkSearch]=useState<typeof turn>()
+  const inlineSearch=searchOption && ai.isAllowed('assistant') && !ai.dialog
+  const checked=!!inlineSearch && checkedTurn===turn
   const rememberMap=async(enabled:boolean,proceed?:()=>void)=>{
     if (latest.current!==turn || mapChoice.saving) return
     const stored=await mapChoice.select(enabled)
@@ -305,39 +318,31 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       || mapChoice.enabled!==enabled || !ai.isAllowed('assistant')) return
     proceed()
   }
-  const withAssistant=(action:(selected?:boolean)=>void,offer=false)=>{
+  const withAssistant=(action:(selected?:boolean)=>void,location=false)=>{
     if (!ai.ready || latest.current!==turn) return
     Keyboard.dismiss()
     ai.request('assistant',selected=>{
       if (latest.current!==turn) return
-      if (selected===undefined) action()
-      else void rememberMap(selected,()=>action(selected))
-    },offer ? searchOption : undefined)
+      const choice=selected ?? (location && inlineSearch ? checked : undefined)
+      if (choice===undefined) action()
+      else void rememberMap(choice,()=>action(choice))
+    },location ? searchOption : undefined)
   }
-  const retry=(decision?:boolean)=>{
+  const retry=()=>{
     // Status polling, reloading and non-AI mutations do not call Gemini.
     if (pending?.kind==='change' && session.unreceived) return void session.retry(false,ai.serviceApproval())
     if (!sending || !session.unreceived) return void session.retry()
     if (retryMap && mapChoice.state==='loading') return
-    withAssistant(()=>{
-      if (retryMap && decision===undefined && !mapChoice.enabled) open('retryMap')
-      else void session.retry(decision ?? mapChoice.enabled)
-    })
+    // Never ask for a revoked search again. The controller narrows the
+    // original packet on retry and keeps the same receipt identifier.
+    withAssistant(()=>void session.retry(!!retryMap && mapChoice.enabled))
   }
-  const send = (decision?:boolean, transcript?:string) => {
-    // The final speech callback and onBusy(false) share a render. Avoid waiting
-    // for React to commit the visible text or sending a stale previous message.
-    const content = (transcript ?? text).trim()
-    if (photos.busy || saving || session.busy || session.heldPhotos || mapChoice.saving || (speech && !transcript)
+  const send = () => {
+    const content = text.trim()
+    if (photos.busy || saving || session.busy || session.heldPhotos || mapChoice.saving || speech
       || (!content && !hasInput) || mapChoice.state==='loading') return
     stopTyping()
-    const askSearch=decision===undefined && !!searchOption && offerSearch(content,d,focus)
-    withAssistant(selected=>{
-      const allow=decision ?? selected
-      if (allow===undefined && askSearch) {
-        open('sendMap')
-        return
-      }
+    withAssistant(allow=>{
       const result = session.send(content,focus,allow ?? mapChoice.enabled,
         allow===undefined && mapChoice.state==='choose')
       if (!result) return
@@ -349,7 +354,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       void result.finally(()=>saveInput(false))
     // A greeting or remote task must not register a silent manual choice.
     // Ask once at the first relevant turn, alongside AI consent if needed.
-    },askSearch)
+    },offer)
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)
@@ -392,7 +397,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const restored=restoredTurn && !receiptNote && (!error || timedOut)
   const compose=!failedLoad && !previousProfile && !completed && !(checking && sending)
   const details=compose && !speech && (!!focus || (!work && (!!session.heldPhotos || !!session.chatMediaIds?.length || !!photos.chatError)))
-  const notes=(warning || restored || details) ? <>
+  const notes=(warning || restored || details || (compose && inlineSearch)) ? <>
     <Notice text={warning}/>
     {restored && <T muted tone="detail" accessibilityLiveRegion="polite" testID="interview-restored">
       {t('Odgovor nije stigao. Možete ponovo poslati poruku.')}
@@ -402,14 +407,35 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
     </View>}
     {details && !work && <ChatPhotosComposer photos={photos} disabled={locked}/>}
+    {compose && inlineSearch && searchOption && <>
+      <Check label={searchOption.label} testID="interview-map-option" checked={checked} disabled={locked}
+        onChange={enabled=>checkSearch(enabled?turn:undefined)}/>
+      {checked && <T tone="detail" muted testID="interview-map-disclosure">{searchOption.detail}</T>}
+    </>}
   </> : null
   const scrollNotes=short && !!notes
+  // An offered, unconfirmed location must not trap the user in this chat.
+  // A deliberate edit of a saved pin still finishes or closes first.
+  const lockNew=locked || panning || (locationEditing && !!d?.points.length)
+  const newChat={
+    testID:'interview-new-chat',label:t('Novi razgovor'),
+    disabled:lockNew || !session.newConversation,
+    onPress:async ()=>{
+      if (lockNew || !session.newConversation) return
+      Keyboard.dismiss()
+      if (!await session.newConversation()) return
+      focusPending.current=false
+      showKeyboard(false)
+      follow.current=true
+      manualScroll.current=false
+    }
+  }
   return <Screen keyboard testID="interview" scroll={false} onBodyLayout={measure}
     header={<Header title="" back={back} end={<View style={s.actions}>
       <IconButton icon={ClockCounterClockwiseIcon} plain label={t('AI razgovori')} disabled={locked}
         testID="interview-history" onPress={() => {Keyboard.dismiss();router.push('/nacrti')}} />
-      <IconButton label={t('Opcije razgovora')} icon={DotsThreeIcon} size={28} plain disabled={speech}
-        testID="draft-menu" onPress={() => {Keyboard.dismiss(); open('menu')}} />
+      {(width-134)/fontScale < 164 ? <IconButton {...newChat} icon={PlusIcon} ink={color.green} plain/> :
+        <LinkButton {...newChat}/>}
     </View>} />}
     footer={<>
       {!scrollNotes && notes}
@@ -434,7 +460,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               selectionColor={color.green} placeholderTextColor={color.secondary}
               onFocus={() => {showKeyboard(true);follow.current=true;if (!initial || scrollNotes) toBottom()}} placeholder={placeholder} />
             {sendButton || (!focus && <IconButton icon={MicrophoneIcon} label={t('Diktirajte tekst')} plain
-              testID="interview-voice-mode" disabled={locked} onPress={()=>{
+              testID="interview-voice-mode" style={s.go} ink={color.paper} disabled={locked} onPress={()=>{
                 focusPending.current=false
                 Keyboard.dismiss();stopTyping();showKeyboard(false);write('')
               }}/>)}
@@ -447,12 +473,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               else meter(undefined)
               listening(active)
             }}
-            onText={(phrase,sendNow) => {
+            onText={phrase => {
               const content=phrase.trim().slice(0,8192)
               if (!content) return
               write(content)
-              if (sendNow) send(undefined,content)
-              else openKeyboard()
+              openKeyboard()
             }} />}
         </>}
     </>}>
@@ -508,12 +533,10 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                   openKeyboard()
                 }}/>}
             </View>}
-            {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked || !!session.heldPhotos}
-              suggestMap={fresh && offerMap && (!!d.facts.mapRequest || d.stage==='READY' ||
-                d.facts.mapNext?.turnId===turn.requestId || d.facts.afterMap?.turnId===turn.requestId ||
-                d.missing.includes('pin'))} assist={mapChoice.enabled} onPan={pan}
-              active={!view && !menu && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
-              onEditing={editLocation} onDiscardEdit={session.dismiss} onSave={savePoints}/>}
+            {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked || !!session.heldPhotos || mapChoice.state==='loading'}
+              suggestMap={!!route && shownRoute.current!==route} assist={mapChoice.enabled} onPan={pan}
+              active={!view && !menu && !reportLink && !ai.dialog && !speech && (!hasInput || locationEditing) && !saving && !session.busy}
+              onEditing={showLocation} onDiscardEdit={session.dismiss} onSave={savePoints}/>}
             {!question && session.askingMap===turn.requestId && <PendingAnswer work={false} fresh={false}/>}
             {!question && !pending && !locationEditing && !session.askingMap && turn===reply &&
               session.mapNoReply===turn.requestId && d.facts.mapNext?.turnId===turn.requestId &&
@@ -556,32 +579,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         router.push(reportLink)
       }}/>
     </Sheet>
-    <Sheet title={menu==='map' || menu==='sendMap' || menu==='retryMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
-      visible={!!menu} onClose={close}>
-      {menu==='menu' ? <>
-        {!work && !completed && <Row icon={MapPinIcon} label={t('Mesto na mapi')} disabled={locked || mapChoice.state==='loading'}
-          detail={mapChoice.enabled?t('Automatska pretraga mesta'):mapChoice.state==='manual'?t('Ručno biranje mesta'):undefined}
-          testID="map-assist-options" onPress={() => open('map')} />}
-        <Row icon={InfoIcon} label={t('Kako radi AI pomoćnik?')} onPress={() => open('info')}/>
-        {d && <Row icon={TrashIcon} danger disabled={locked} label={t('Obrišite razgovor')} onPress={() => open('remove')}/>}
-      </> : menu==='map' || menu==='sendMap' || menu==='retryMap' ? <>
-        <MapNotice/>
-        <MapChoiceButtons submitting={menu!=='map'} current={mapChoice.enabled?'assist':mapChoice.state==='manual'?'manual':undefined}
-          select={enabled=>{
-            close()
-            void rememberMap(enabled,menu==='sendMap' ? ()=>send(enabled)
-              : menu==='retryMap' && retryMap ? ()=>retry(enabled) : undefined)
-          }}/>
-      </> : menu==='remove' ? <>
-        <T>{completed ? t('Objavljeni podaci ostaju nepromenjeni.') : t('Obrisaćete i sačuvani nacrt. Ova radnja je trajna.')}</T>
-        <Button variant="destructive" label={t('Obrišite razgovor')} onPress={() => {close();void session.mutate('drafts.remove')}} />
-        <Button variant="secondary" label={t('Odustanite')} onPress={close}/>
-      </> : <>
+    <Sheet title={t('Kako radi AI pomoćnik?')} visible={!!menu} onClose={close}>
         <T>{work ? t('Pomoćnik može da pogreši. Pre aktivacije profila proverite šta nudite, gde i u kom svojstvu.') :
           t('Pomoćnik sastavlja predlog iz vaših poruka. Može da pogreši. Pregledajte podatke i sami potvrdite objavu.')}</T>
         <T>{t('Pre objave proverite da u tekstu nema kontakta, tačne adrese ili podataka za ulazak.')}</T>
-        <T>{t('Dodirnite mikrofon za početak i još jednom za slanje. Možete i da ga držite dok govorite pa pustite za slanje.')}</T>
-      </>}
+        <T>{t('Dodirnite mikrofon za početak. Zaustavite diktiranje i proverite tekst pre slanja.')}</T>
     </Sheet>
     {ai.dialog}
   </Screen>

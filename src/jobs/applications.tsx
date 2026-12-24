@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
-import { BriefcaseIcon, CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
+import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
 import { accountId } from '@/account/logic'
 import { capacityLabel, ProviderDisclosure } from '@/account/service-capacity'
 import { PersonDialog } from '@/account/person-dialog'
@@ -25,10 +25,25 @@ import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, 
 import { useDeadline } from './use-deadline'
 import type { Application, Job } from './models'
 
+function notePreview(note:string|null) {
+  const text=note?.trim().replace(/\s+/g,' ')
+  if (!text || text.length<=180) return text
+  const excerpt=Array.from(text).slice(0,180).join('')
+  return excerpt.length===text.length ? text : excerpt.trimEnd()+'…'
+}
+
 const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
-  const badge=candidateBadge(item,job.state,expired,t) ?? applicationBadge(item,t)
+  const outcome=candidateBadge(item,job.state,expired,t)
+  const badge=outcome ?? applicationBadge(item,t)
+  // A share of a fixed budget may differ from the listed total. After selection
+  // the displayed amount belongs to the agreement, not the initial offer.
+  const pendingPrice=!outcome && job.mine && !item.mine && item.worker && !item.agreementId && item.taskId===job.id &&
+    item.currency===job.currency && item.selectionAmount!=null && item.selectionAmount>0
+  const priceLabel=pendingPrice && (job.priceMode==='MY_PRICE' ? t('Prihvata vašu cenu') :
+    job.priceMode==='OFFERS' ? t('Predlaže cenu') : undefined)
+  const note=!item.blocked && notePreview(item.note)
   return <View style={[card,statusFrame[badge.tone],linked && s.linked]}>
     <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
       router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
@@ -36,9 +51,14 @@ const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Applica
         more={<CaretRightIcon size={19} color={color.secondary}/>}/>:
         <T muted>{t('Kontakt nije dostupan')}</T>}
       {!item.blocked && <>
-        <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined} suffix={job.people>1?
-          <T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
-        {!!item.note && <T tone="detail" numberOfLines={3}>{item.note}</T>}
+        <Fact art="money">
+          {!!priceLabel && <T tone="label" muted>{priceLabel}</T>}
+          <PriceLine showIcon={false} price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
+            suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
+        </Fact>
+        {!!note && <Fact art="chat" small>
+          <T tone="detail" numberOfLines={3} accessibilityLabel={t('Poruka uz prijavu')+', '+note}>{note}</T>
+        </Fact>}
       </>}
       <Tag {...badge}/>
     </Touch>
@@ -260,7 +280,7 @@ export function ApplicationDetail({id}: {id:string}) {
         <Button variant="soft" icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
       {job && <>
         <Rule/>
-        {suggestion && <Row icon={BriefcaseIcon} label={t('Dopunite radni profil')} detail={suggestion}
+        {suggestion && <Row art="workProfile" label={t('Dopunite radni profil')} detail={suggestion}
           testID="application-suggest-service" onPress={openWork}/>}
         <Row art="overview" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={()=>router.push('/zadatak/'+job.id)}/>
       </>}

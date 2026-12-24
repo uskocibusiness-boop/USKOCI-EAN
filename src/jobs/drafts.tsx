@@ -10,7 +10,8 @@ import { useCommand } from '@/data/requests'
 import { useLocale } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { useAccount } from '@/auth/account'
-import { forgetInterview } from '@/interview/journal'
+import { forgetInterview, interviewJournal } from '@/interview/journal'
+import { useLocalHistory, type Conversation } from '@/interview/local-history'
 import { invalidateInterview } from '@/interview/home-resume'
 import { markets } from '@/region'
 import type { DraftSummary } from '@/interview/models'
@@ -23,12 +24,13 @@ function DraftIcon({work}:{work:boolean}) {
   return <Art name={work ? 'workProfile' : 'publish'} size={38}/>
 }
 
-function DraftLine({item,remove}: {item:DraftSummary;remove:()=>void}) {
+function DraftLine({item,remove}: {item:Conversation;remove:()=>void}) {
   const {t,language}=useLocale()
   const work=item.role==='WORKER'
   const published=item.stage==='PUBLISHED'
   const kind=work?t('Radni profil'):t('Zadatak')
-  const stage=published?(work?t('Potvrđeno'):t('Objavljen')):t('Nacrt')
+  const stage=item.local ? item.local.waiting?t('Proverite ishod'):t('Nacrt na uređaju · 24 h') :
+    published?(work?t('Potvrđeno'):t('Objavljen')):t('Nacrt')
   const when=timeAgo(item.updatedAt,language,markets[item.market].timeZone)
   const title=item.title||kind
   const changed=published ? when : t('Poslednja izmena {time}',{time:when})
@@ -41,8 +43,8 @@ function DraftLine({item,remove}: {item:DraftSummary;remove:()=>void}) {
         <T tone="small" muted>{stage} · {when}</T>
       </View>
     </Touch>
-    <IconButton plain icon={TrashSimpleIcon} size={21} testID={'remove-'+item.id} label={t('Obrišite razgovor')+', '+title}
-      onPress={remove}/>
+    {!item.local?.waiting && <IconButton plain icon={TrashSimpleIcon} size={21} testID={'remove-'+item.id} label={t('Obrišite razgovor')+', '+title}
+      onPress={remove}/>}
   </View>
 }
 
@@ -53,15 +55,29 @@ export function Drafts() {
   const query=useQueryClient()
   const action=useCommand()
   const focused=useIsFocused()
-  const [target,select]=useState<DraftSummary>()
+  const [target,select]=useState<Conversation>()
+  const [localState,setLocal]=useState<'removing'|'failed'>()
   useEffect(()=>{
     if (!focused) select(undefined)
   },[focused])
   const result=usePages<DraftSummary>('drafts.list',{},last=>({before:last.updatedAt,beforeId:last.id}),{size:50})
-  const close=()=>{if (!action.pending) select(undefined)}
+  const history=useLocalHistory(account.userId,account.profile?.market ?? 'RS',focused,result.items)
+  const reload=()=>{history.refresh();void result.refetch()}
+  const pending=action.pending || localState==='removing'
+  const close=()=>{if (!pending) select(undefined)}
   const remove=async()=>{
-    if (!target || !focused || action.pending) return
+    if (!target || !focused || pending) return
     const current=visit()
+    if (target.local) {
+      setLocal('removing')
+      const removed=await interviewJournal(account.userId,target.role).removeLocal(target.local).catch(()=>false)
+      if (current()) {
+        setLocal(removed ? undefined : 'failed')
+        history.refresh()
+        if (removed) select(undefined)
+      }
+      return
+    }
     const ok=await action.run('drafts.remove',{id:target.id,version:target.version})
     if (ok) {
       invalidateInterview(query,target.role)
@@ -70,17 +86,18 @@ export function Drafts() {
     }
   }
   return <Screen title={t('AI razgovori')} onBack={back} scroll={false}>
-    {result.isPending ? <ListLoading count={4} variant="messages"/> :
-      result.isError && !result.isFetchNextPageError ? <Retry error={result.error} reload={()=>void result.refetch()}/> :
-      <Reveal style={{flex:1}}><FlatList data={result.items} keyExtractor={x=>x.id} contentContainerStyle={s.list}
-        refreshing={result.isRefetching} onRefresh={()=>void result.refetch()} ItemSeparatorComponent={Rule}
+    {history.failed && <Retry error={{code:'INTERVIEW_DRAFT'}} reload={history.refresh}/>}
+    {result.isPending && !history.items.length ? <ListLoading count={4} variant="messages"/> :
+      result.isError && !history.items.length ? <Retry error={result.error} reload={reload}/> :
+      <Reveal style={{flex:1}}><FlatList data={history.items} keyExtractor={x=>x.id} contentContainerStyle={s.list}
+        refreshing={result.isRefetching} onRefresh={reload} ItemSeparatorComponent={Rule}
         onEndReached={result.more} onEndReachedThreshold={.4} testID="drafts"
         ListEmptyComponent={<Empty title={t('Još nema razgovora')} art="resume" action={t('Objavi zadatak')} onPress={()=>router.push('/nova')}/>}
-        renderItem={({item})=><DraftLine item={item} remove={()=>{action.clear();select(item)}}/>}
-        ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
-          <Retry error={result.error} reload={()=>void result.fetchNextPage()}/>:undefined}/></Reveal>}
+        renderItem={({item})=><DraftLine item={item} remove={()=>{action.clear();setLocal(undefined);select(item)}}/>}
+        ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isError?
+          <Retry error={result.error} reload={result.isFetchNextPageError ? ()=>void result.fetchNextPage() : reload}/>:undefined}/></Reveal>}
     <Sheet visible={focused && !!target} onClose={close} title={t('Obrišite razgovor')}
-      footer={<Button variant="destructive" testID="confirm-remove" label={t('Obrišite')} onPress={remove} loading={action.pending}/>}>
+      footer={<Button variant="destructive" testID="confirm-remove" label={t('Obrišite')} onPress={remove} loading={pending}/>}>
       {target && <>
         <View style={s.row}>
           <DraftIcon work={target.role==='WORKER'}/>
@@ -88,7 +105,7 @@ export function Drafts() {
         </View>
         <Notice kind="warning" text={target.stage==='PUBLISHED'?(target.role==='WORKER' ? t('Radni profil ostaje sačuvan.') :
           t('Objavljeni zadatak ostaje sačuvan.')):t('Brišete nacrt i ceo razgovor. Ovu radnju nije moguće opozvati.')}/>
-        <Notice text={issue(action.error,t,language)}/>
+        <Notice text={issue(localState==='failed' ? {code:'INTERVIEW_DRAFT'} : action.error,t,language)}/>
       </>}
     </Sheet>
   </Screen>

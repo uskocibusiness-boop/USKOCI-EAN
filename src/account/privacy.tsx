@@ -108,7 +108,8 @@ export function PrivacyScreen() {
       <AiPermissions />
       <Rule />
       <MapPrivacy />
-      <Rule />
+    </Group>
+    <Group>
       <Row icon={ProhibitIcon} label={t('Blokirane osobe')} onPress={() => router.push('/podesavanja/blokirani')} />
       <Rule />
       <Row icon={DownloadSimpleIcon} label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />

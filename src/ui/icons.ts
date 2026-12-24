@@ -54,6 +54,7 @@ export const LockSimpleIcon: Icon = require('phosphor-react-native/src/icons/Loc
 export const MagnifyingGlassIcon: Icon = require('phosphor-react-native/src/icons/MagnifyingGlass').MagnifyingGlassIcon
 export const MapPinIcon: Icon = require('phosphor-react-native/src/icons/MapPin').MapPinIcon
 export const MapTrifoldIcon: Icon = require('phosphor-react-native/src/icons/MapTrifold').MapTrifoldIcon
+export const NavigationArrowIcon: Icon = require('phosphor-react-native/src/icons/NavigationArrow').NavigationArrowIcon
 export const MicrophoneIcon: Icon = require('phosphor-react-native/src/icons/Microphone').MicrophoneIcon
 export const MinusIcon: Icon = require('phosphor-react-native/src/icons/Minus').MinusIcon
 export const PaperPlaneTiltIcon: Icon = require('phosphor-react-native/src/icons/PaperPlaneTilt').PaperPlaneTiltIcon

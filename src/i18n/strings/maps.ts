@@ -28,6 +28,11 @@ export const maps = {
     sq: 'Për të parë pjesë të reja të hartës ju duhet lidhje interneti.',
     en: 'Connect to the internet to load new areas of the map.',
   },
+  'Mapa se još učitava.': {
+    'sr-Cyrl': 'Мапа се још учитава.', bs: 'Karta se još učitava.', hr: 'Karta se još učitava.',
+    sl: 'Zemljevid se še nalaga.', mk: 'Картата сè уште се вчитува.',
+    sq: 'Harta po ngarkohet ende.', en: 'The map is still loading.',
+  },
   'Mapa trenutno nije dostupna.': {
     'sr-Cyrl': 'Мапа тренутно није доступна.', bs: 'Karta trenutno nije dostupna.',
     hr: 'Karta trenutačno nije dostupna.', sl: 'Zemljevid trenutno ni na voljo.',

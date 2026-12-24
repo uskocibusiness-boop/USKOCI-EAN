@@ -76,6 +76,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
   let attempts=0
   let lostReads=0
   let dirty = false
+  let writing = 0
   let timer:ReturnType<typeof setTimeout>|undefined
   const listeners = new Set<()=>void>()
   const active = () => alive && book.valid(id)
@@ -104,6 +105,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     if (!dirty || !id || state.pending || state.published || state.removed || state.loadFailed ||
         (state.progress==='loading' && !revalidated)) return
     clearTimer()
+    writing++
     try {
       if (!await book.compose(id,input()) && active() && (!running || revalidated)) {
         set({issue:io.failure('INTERVIEW_DRAFT'),loadFailed:true})
@@ -113,6 +115,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
         dirty = true
         set({issue:io.failure('INTERVIEW_STORAGE')})
       }
+    } finally {
+      writing--
     }
   }
   function edit(fields:Partial<Fields>) {
@@ -601,6 +605,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
     const op = entry?.operation
     const fields = entry?.input
+    // A named conversation in history can still be an unsent first message.
+    if (!state.draft && !state.pending && fields && !fields.fromServer && fields.version===0) serverId=undefined
     if (op) {
       if (dirty) discardEditor()
       set({pending:op})
@@ -742,6 +748,41 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }
     await load()
   })
+  function fresh() {
+    id=io.uuid()
+    serverId=undefined
+    attempts=lostReads=0
+    stream++
+    clearTimer()
+    state=initial
+  }
+  const canStartConversation = () => active() && !running && state.progress==='idle' && !state.pending &&
+    !state.loadFailed && !state.removed && !!(state.draft || state.text.trim() || state.chatMediaIds?.length)
+  async function newConversation(shown:State=state) {
+    if (shown!==state || !canStartConversation()) return false
+    let started=false
+    await run(async ()=>{
+      // A restored editor may show only the safe subset of an older
+      // revision. Switching must not rewrite that unedited vault entry.
+      const editor=dirty || writing ? {input:input()} : undefined
+      clearTimer()
+      set({progress:'saving'})
+      try {
+        if (!await book.archive(id,editor)) {
+          set({loadFailed:true,issue:io.failure('STALE')})
+          return
+        }
+      } catch {
+        dirty=!!editor
+        set({issue:io.failure('INTERVIEW_SWITCH')})
+        return
+      }
+      if (!active()) return
+      fresh()
+      started=true
+    })
+    return started
+  }
   const startNew = (shown:Pick<State,'pending'>=state) => run(async ()=>{
     const op=state.pending
     if (!active() || !uncertain() || shown.pending!==op || op?.kind!=='interview') return
@@ -752,9 +793,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       return
     }
     if (!active()) return
-    id = io.uuid()
-    clearTimer()
-    state = initial
+    fresh()
   })
   const uncertain = () => state.progress==='idle' && state.pending?.kind==='interview' &&
     (!!state.issue || state.unreceived)
@@ -768,7 +807,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     },
     flush,hidePreview,
     refocus:()=>run(load),
-    uncertain,checkAgain,watchReceipt,retry,startNew,send,mutate,resolvePhotos,
+    uncertain,checkAgain,watchReceipt,retry,startNew,canStartConversation,newConversation,send,mutate,resolvePhotos,
     write:(next:string|((previous:string)=>string),restoredRequestId?:string) => {
       const text=typeof next==='function' ? next(state.text) : next
       if (restoredRequestId) {

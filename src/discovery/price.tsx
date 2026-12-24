@@ -44,22 +44,29 @@ export function PriceEditor({ filters, update }: { filters: Filters; update: (ne
           update(priceChoice(filters, key))
         }} />)}
     </View>
-    {filters.withPrice && <Reveal style={s.panel}>
-      <View style={s.choices}>
-        {([undefined, 'TOTAL', 'PER_PERSON', 'HOURLY'] as const).map(basis => <Chip key={basis ?? 'all'}
-          label={basisName(basis, t)} selected={filters.basis === basis}
-          onPress={() => update({ ...filters, basis })} />)}
+    {filters.withPrice && <Reveal style={s.fields}>
+      <View style={s.group}>
+        <T tone="detail" muted accessibilityRole="header">{t('Način obračuna')}</T>
+        <View style={s.choices}>
+          {([undefined, 'TOTAL', 'PER_PERSON', 'HOURLY'] as const).map(basis => <Chip key={basis ?? 'all'}
+            label={basisName(basis, t)} selected={filters.basis === basis}
+            onPress={() => update({ ...filters, basis })} />)}
+        </View>
       </View>
-      {currencies.length > 1 && <View style={s.choices}>
-        {currencies.map(item => <Chip key={item} label={item} selected={item === currency}
-          onPress={() => {
-            if (item === currency) return
-            setAmount('')
-            setCurrency(item)
-            update({ ...filters, minimum: undefined })
-          }} />)}
+      {currencies.length > 1 && <View style={s.group}>
+        <T tone="detail" muted accessibilityRole="header">{t('Valuta')}</T>
+        <View style={s.choices}>
+          {currencies.map(item => <Chip key={item} label={item} selected={item === currency}
+            onPress={() => {
+              if (item === currency) return
+              setAmount('')
+              setCurrency(item)
+              update({ ...filters, minimum: undefined })
+            }} />)}
+        </View>
       </View>}
       <Field label={t('Najmanji iznos')} value={amount} keyboardType="decimal-pad" maxLength={24}
+        accessibilityLabel={t('Najmanji iznos') + ', ' + currency} returnKeyType="done"
         testID="filter-min-amount" suffix={<T style={{ marginRight: 14 }}>{currency}</T>}
         placeholder={t('Bez ograničenja')} error={validMinimum(filters) ? undefined : t('Proverite iznos.')}
         onChangeText={text => {
@@ -73,5 +80,7 @@ export function PriceEditor({ filters, update }: { filters: Filters; update: (ne
 
 const s = StyleSheet.create({
   panel: { gap: 12, paddingBottom: 8 },
+  fields: { gap: 12 },
+  group: { gap: 6 },
   choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
 })

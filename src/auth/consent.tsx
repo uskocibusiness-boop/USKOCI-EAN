@@ -1,7 +1,7 @@
 import { useEffect, useState, type Dispatch, type SetStateAction } from 'react'
-import { Linking, StyleSheet, Text, View } from 'react-native'
+import { Linking, StyleSheet, Text, View, useWindowDimensions } from 'react-native'
 import { documentParts, privacyEmail } from './document-links'
-import { CheckCircleIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
+import { CheckCircleIcon, CheckIcon, GlobeHemisphereEastIcon } from '@/ui/icons'
 import { languages, languageNames, marketName, type Language } from '@/region'
 import { useLocale } from '@/i18n'
 import type { MarketPolicy } from '@/data/models'
@@ -27,39 +27,66 @@ export function LanguageSheet({ visible, onClose, onSelect }: {
 
 export type EntryDocument = 'terms' | 'privacy'
 
-export function DocumentLinks({show,disabled,version}:{
-  show:(kind:EntryDocument)=>void; disabled?:boolean; version?:string
+// Each link owns a native text node. Nesting links in a checkbox would
+// flatten their accessibility targets and let a document tap toggle consent.
+function DocumentChoice({show,checked,onChange,locked,ready,version}:{
+  show:(kind:EntryDocument)=>void; checked:boolean; onChange:(checked:boolean)=>void
+  locked:boolean; ready:boolean; version?:string
 }) {
   const {t}=useLocale()
-  return <View style={s.links}>
-    <Touch quiet testID="open-terms" accessibilityRole="link" disabled={disabled}
-      style={s.document} onPress={()=>show('terms')}>
-      <T tone="small" ink={color.green} style={s.underlined}>{t('Uslovi korišćenja')}{version ? ' · '+version : ''}</T>
+  const {fontScale}=useWindowDimensions()
+  const start=t('Prihvatam')
+  const terms=t('Uslove korišćenja')+(version ? ' ('+version+')' : '')
+  const between=t('i potvrđujem da mi je dostupna')
+  const privacy=t('Politika privatnosti')
+  const disabled=locked || !ready
+  const toggle=disabled ? undefined : ()=>onChange(!checked)
+  return <View style={s.choice}>
+    <Touch quiet testID="confirm-terms" accessibilityRole="checkbox" accessibilityState={{checked}}
+      accessibilityLabel={[start,terms,between,privacy].join(' ')+'.'}
+      disabled={disabled} onPress={toggle} style={[s.checkTarget,{paddingTop:11*fontScale}]}>
+      <View style={[s.box,checked && s.checked]}>
+        {checked && <CheckIcon size={16} weight="bold" color={color.paper}/>}
+      </View>
     </Touch>
-    <Touch quiet testID="open-privacy" accessibilityRole="link" disabled={disabled}
-      style={s.document} onPress={()=>show('privacy')}>
-      <T tone="small" ink={color.green} style={s.underlined}>{t('Politika privatnosti')}</T>
-    </Touch>
+    <View style={s.sentence}>
+      <T tone="detail" style={s.phrase} accessible={false} importantForAccessibility="no" onPress={toggle}>{start}</T>
+      <T tone="detail" testID="open-terms" accessible accessibilityRole="link" accessibilityLabel={t('Uslovi korišćenja')}
+        accessibilityState={{disabled:locked}} style={s.phrase} onPress={locked?undefined:()=>show('terms')}>
+        <Text style={s.contact}>{terms}</Text>
+      </T>
+      <T tone="detail" style={s.phrase} accessible={false} importantForAccessibility="no" onPress={toggle}>{between}</T>
+      <T tone="detail" testID="open-privacy" accessible accessibilityRole="link" accessibilityLabel={privacy}
+        accessibilityState={{disabled:locked}} style={s.phrase} onPress={locked?undefined:()=>show('privacy')}>
+        <Text style={s.contact}>{privacy}</Text>.
+      </T>
+    </View>
   </View>
 }
 
-function DocumentLine({text,detail=false}:{text:string;detail?:boolean}) {
+function useDocumentLink() {
   const {t}=useLocale()
   const [failed,setFailed]=useState(false)
-  const parts=documentParts(text)
   function follow(url:string) {
     setFailed(false)
     void Linking.openURL(url).catch(()=>setFailed(true))
   }
+  const error=failed && <T accessibilityRole="alert" tone="small" muted>
+    {t('Nije moguće otvoriti vezu. Možete da kopirate adresu.')}
+  </T>
+  return {follow,error}
+}
+
+function DocumentLine({text,detail=false}:{text:string;detail?:boolean}) {
+  const {follow,error}=useDocumentLink()
+  const parts=documentParts(text)
   return <>
     <T tone={detail?'detail':'body'} selectable style={s.readingText}>
       {parts.map(({text:label,url},index)=>url ?
         <Text key={index} accessibilityRole="link" style={s.contact} onPress={()=>follow(url)}>{label}</Text>
         : label)}
     </T>
-    {failed && <T accessibilityRole="alert" tone="small" muted>
-      {t('Nije moguće otvoriti vezu. Možete da kopirate adresu.')}
-    </T>}
+    {error}
   </>
 }
 
@@ -67,8 +94,13 @@ function DocumentLine({text,detail=false}:{text:string;detail?:boolean}) {
 // Keep the public mailbox selectable even when no mail app is installed.
 export function PrivacyContact() {
   const {t}=useLocale()
+  const {follow,error}=useDocumentLink()
   return <View style={s.privacyContact} testID="pending-rights">
-    <DocumentLine detail text={t('Za kopiju podataka ili brisanje naloga pišite na {email}.',{email:privacyEmail})}/>
+    <T tone="detail">{t('Za kopiju podataka ili brisanje naloga pišite\u00a0na')}</T>
+    <T tone="detail" testID="pending-rights-email" accessibilityRole="link" selectable style={s.contact}
+      numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.7} maxFontSizeMultiplier={2}
+      onPress={()=>follow('mailto:'+privacyEmail)}>{privacyEmail}</T>
+    {error}
   </View>
 }
 
@@ -220,10 +252,8 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, onNameS
       </>)}
     <Check label={t('Imam najmanje 18 godina.')} testID="confirm-adult" checked={value.adult} disabled={locked}
       onChange={adult => onChange({ ...value, adult })} />
-    <Check label={t('Prihvatam uslove korišćenja.')} testID="confirm-terms" checked={agreed}
-      disabled={locked || !ready}
+    <DocumentChoice show={show} checked={agreed} locked={locked} ready={ready} version={proof?.termsVersion}
       onChange={next => onChange({ ...value,agreed:next,previewKey:next?previewKey:undefined })} />
-    <DocumentLinks show={show} disabled={locked} version={proof?.termsVersion}/>
     <Document kind={doc} onClose={() => show(null)} market={selected} />
   </View>
 }
@@ -235,8 +265,12 @@ const s = StyleSheet.create({
   readingText:{ lineHeight:25 },
   heading:{ marginTop:12 },
   dataRow:{ gap:4,paddingTop:11,borderTopWidth:StyleSheet.hairlineWidth,borderTopColor:color.line },
-  links:{ flexDirection:'row',flexWrap:'wrap',alignItems:'center',justifyContent:'center',columnGap:14 },
-  document:{ minHeight:44,justifyContent:'center',maxWidth:'100%',paddingHorizontal:3 },
-  underlined:{ textAlign:'center',textDecorationLine:'underline' },
+  choice:{ flexDirection:'row',alignItems:'flex-start' },
+  checkTarget:{ minHeight:46,width:44,marginLeft:-10,paddingLeft:10 },
+  box:{ width:23,height:23,borderRadius:7,borderWidth:1.2,borderColor:color.strongLine,
+    alignItems:'center',justifyContent:'center' },
+  checked:{ backgroundColor:color.green,borderColor:color.green },
+  sentence:{ flex:1,flexDirection:'row',flexWrap:'wrap',columnGap:4,paddingVertical:12 },
+  phrase:{ maxWidth:'100%' },
   option:{ maxWidth:'100%',minHeight:44,alignItems:'center',flexDirection:'row',gap:6 },
 })

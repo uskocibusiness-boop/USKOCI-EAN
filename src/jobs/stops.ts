@@ -1,4 +1,6 @@
 import type { AgreementDetail } from '../agreements/models.ts'
+import { validPoint } from '../map/geometry.ts'
+import type { MapPoint } from '../map/types.ts'
 import { localityName } from '../places/locality.ts'
 import type { Language } from '../region/index.ts'
 import type { ExactJobPlace, Job } from './models.ts'
@@ -35,4 +37,16 @@ export function stopText(point: Stop, fallback: string, language: Language) {
     locality: address && address!==locality ? locality : '',
     note: point.note?.trim() || '',
   }
+}
+
+/** Only the selected coordinates cross the app boundary, on an explicit tap.
+ * Public markers are approximate. They must never start turn-by-turn guidance. */
+export function googleMapsUrl(point:MapPoint,exact:boolean) {
+  if (!validPoint(point)) return null
+  const {latitude,longitude}=point
+  const coordinates=exact ? [latitude,longitude] : [latitude.toFixed(3),longitude.toFixed(3)]
+  const pair=encodeURIComponent(coordinates.join(','))
+  return exact
+    ? 'https://www.google.com/maps/dir/?api=1&destination='+pair+'&dir_action=navigate'
+    : 'https://www.google.com/maps/search/?api=1&query='+pair
 }

@@ -7,6 +7,7 @@ import { localDateTime, markets, type Language } from '@/region'
 import { Chip, IconButton, LinkButton, T, Touch } from '@/ui/controls'
 import { Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
+import { DayNumber, monthLayout } from '@/ui/day-number'
 import { dateLabel, firstDay, monthGrid, span } from './dates.ts'
 import type { Filters } from './filters.ts'
 
@@ -44,15 +45,15 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
         setOpen(!open)
       }} />
     {open && <Reveal>
-      <View style={s.month}>
+      <View style={s.title}>
         <IconButton label={t('Prethodni mesec')} icon={CaretLeftIcon} plain
           disabled={!grid.previous || grid.previous < firstDay(today)} onPress={() => { if (grid.previous) setMonth(grid.previous) }} />
-        <T tone="action" accessibilityLiveRegion="polite" style={s.title}>{grid.title}</T>
+        <T tone="card" accessibilityLiveRegion="polite" style={s.heading}>{grid.title}</T>
         <IconButton label={t('Sledeći mesec')} icon={CaretRightIcon} plain disabled={!grid.next}
           onPress={() => { if (grid.next) setMonth(grid.next) }} />
       </View>
-      <View style={s.days}>
-        {grid.week.map((day, i) => <View key={i} style={s.cell}>
+      <View style={s.cells}>
+        {grid.week.map((day, i) => <View key={i} style={[s.cell, s.dayName]}>
           <T muted tone="small" style={s.text} maxFontSizeMultiplier={1.25}>{day}</T>
         </View>)}
         {grid.cells.map((date, i) => {
@@ -67,10 +68,7 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
             }} testID={'calendar-' + date}>
             {inside && dates.fromDate !== dates.toDate && <View pointerEvents="none"
               style={[StyleSheet.absoluteFill,s.inside,date === dates.fromDate && s.begin,date === dates.toDate && s.end]} />}
-            <View style={[s.day, date === today && s.today, edge && s.edge]}>
-              <T tone={date === today || edge ? 'action' : 'detail'} ink={edge ? color.paper : inside || date === today ?
-                color.green : color.ink} style={s.text} maxFontSizeMultiplier={1.4}>{Number(date.slice(-2))}</T>
-            </View>
+            <DayNumber date={date} today={today} selected={edge} inRange={inside} />
           </Touch>
         })}
       </View>
@@ -82,17 +80,11 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
 const s = StyleSheet.create({
   section: { gap: 4, paddingBottom: 8 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
-  month: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 9 },
-  title: { textAlign: 'center', flexShrink: 1 },
-  days: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 4 },
-  cell: { width: '14.28571%', alignItems: 'center', justifyContent: 'center', minHeight: 29 },
-  date: { minHeight: 44 },
-  day: { minHeight: 40, minWidth: '100%', justifyContent: 'center', borderWidth:1, borderColor:'transparent', borderRadius:999 },
-  today: { borderColor:color.green },
-  inside: { top:2, bottom:2, backgroundColor: color.tint },
+  ...monthLayout,
+  heading: { textAlign: 'center', flex: 1 },
+  inside: { top: 6, bottom: 6, backgroundColor: color.tint },
   begin: { left:'50%' },
   end: { right:'50%' },
-  edge: { backgroundColor: color.green },
   text: { textAlign: 'center' },
   hint: { paddingVertical: 9 },
 })

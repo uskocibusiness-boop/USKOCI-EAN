@@ -5,13 +5,14 @@ import test from 'node:test'
 import React, { act, createElement } from 'react'
 import ts from 'typescript'
 import { waitForForeground } from '../../src/dictation/foreground.ts'
+import { levelFromDB } from '../../src/dictation/level.ts'
 
 // Use the real recorder component and foreground fence, with controlled OS
 // answers. No device, audio file, settings window or network call is involved.
 const require = createRequire(import.meta.url)
 const {createRoot} = require('react-dom/client')
-const code = ts.transpileModule(readFileSync(new URL('../../src/media/controls.tsx',import.meta.url),'utf8'),{
-  fileName:'controls.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+const code = (fileName:string) => ts.transpileModule(readFileSync(new URL('../../src/'+fileName,import.meta.url),'utf8'),{
+  fileName,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
 }).outputText
 const empty = () => null
 type Permission = {granted:boolean;canAskAgain:boolean}
@@ -20,7 +21,8 @@ const blocked = {granted:false,canAskAgain:false}
 const granted = {granted:true,canAskAgain:true}
 type Handler = (value:string) => void
 
-for (const os of ['android','ios']) test(os+' voice notes only ask when possible and never record on return from settings',async()=>{
+for (const os of ['android','ios']) test(os+' voice notes ask on tap, meter, stop to review, and discard interrupted recordings',async t=>{
+  t.mock.timers.enable({apis:['setInterval','Date'],now:1_000_000})
   const doc = {nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -55,9 +57,14 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
   let hold:Promise<Permission>|undefined
   let reads=0,requests=0,settings=0,starts=0,stops=0,uploads=0
   let auth!:Handler
+  let path='',duration=1,metering:number|undefined=-160,recording=true,reduced=false
+  let event!:(s:{isFinished:boolean;hasError:boolean;url?:string})=>void
+  let upload=async()=>'fixture'
+  const discarded:string[]=[],ready:[string,number][]=[],labels=new Map<string,string>()
   const recorder = {
-    uri:'fixture',prepareToRecordAsync:async()=>{},record:()=>{starts++},
-    stop:async()=>{stops++},getStatus:()=>({isRecording:true,durationMillis:1}),
+    uri:'fixture',prepareToRecordAsync:async(s:{isMeteringEnabled?:boolean})=>{assert.equal(s.isMeteringEnabled,true)},
+    record:()=>{starts++},stop:async()=>{stops++},
+    getStatus:()=>({isRecording:recording,durationMillis:duration,metering}),
   }
   const modules:Record<string,unknown> = {
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
@@ -65,7 +72,9 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
       StyleSheet:{create:(styles:unknown)=>styles},View,ActivityIndicator:empty},
     'expo-router':{useFocusEffect:(fn:React.EffectCallback)=>React.useEffect(fn,[fn])},
     'expo-crypto':{randomUUID:()=> 'fixture'},
-    'expo-audio':{RecordingPresets:{HIGH_QUALITY:{}},useAudioRecorder:()=>recorder,setAudioModeAsync:async()=>{},
+    'react-native-reanimated':{useReducedMotion:()=>reduced},
+    'react-native-svg':{__esModule:true,default:View,Path:({d}:{d:string})=>{path=d;return null}},
+    'expo-audio':{RecordingPresets:{HIGH_QUALITY:{}},useAudioRecorder:(_:unknown,cb:typeof event)=>{event=cb;return recorder},setAudioModeAsync:async()=>{},
       getRecordingPermissionsAsync:async()=>{reads++;return get()},
       requestRecordingPermissionsAsync:async()=>{
         requests++
@@ -78,15 +87,20 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
       auth=cb
       return {data:{subscription:{unsubscribe:empty}}}
     }}})},
-    '@/dictation/foreground':{waitForForeground},'@/i18n':{useT:()=>String},
-    '@/ui/controls':{IconButton:Button,Button,LinkButton:Button,Notice:empty,T:empty},'@/ui/page':{Sheet:View},
+    '@/dictation/foreground':{waitForForeground},'@/dictation/level':{levelFromDB},'@/i18n':{useT:()=>String},
+    '@/ui/controls':{IconButton:Button,Button,LinkButton:Button,Touch:Button,Notice:empty,
+      T:({testID,children}:{testID?:string;children:string})=>{if(testID)labels.set(testID,children);return null}},
+    '@/ui/page':{Sheet:View,useBack:empty},
     '@/ui/icons':{},'@/ui/theme':{color:{}},'../../supabase/functions/media/format':{},
-    './client':{mediaSession:async()=>({}),clearLocal:empty,uploadVoice:async()=>{uploads++}},
+    './client':{mediaSession:async()=>({}),clearLocal:empty,uploadVoice:async()=>{uploads++;return upload()},
+      discardMedia:async(id:string)=>{discarded.push(id)}},
   }
   const exports = {} as typeof import('../../src/media/controls.tsx')
-  new Function('exports','require',code)(exports,(name:string)=>modules[name])
+  modules['@/ui/recording']={}
+  new Function('exports','require',code('ui/recording.tsx'))(modules['@/ui/recording'],(name:string)=>modules[name])
+  new Function('exports','require',code('media/controls.tsx'))(exports,(name:string)=>modules[name])
   try {
-    await act(async()=>root.render(createElement(exports.VoiceRecorder,{onReady:()=>assert.fail('unexpected upload')})))
+    await act(async()=>root.render(createElement(exports.VoiceRecorder,{onReady:(id,duration)=>ready.push([id,duration])})))
     assert.deepEqual([reads,requests,settings,starts],[0,0,0,0])
     await press('record')
     assert.equal(buttons.has('voice-settings'),false,'temporary refusal does not open a settings prompt')
@@ -103,6 +117,7 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
     assert.deepEqual([reads,requests,settings,starts],[3,2,1,0])
     await press('record')
     assert.deepEqual([reads,requests,starts],[4,2,1],'a new press rechecks without asking again')
+    const staleStop=buttons.get('voice-stop')!,staleCancel=buttons.get('voice-cancel')!
     await press('cancel')
     assert.deepEqual([stops,uploads],[1,0])
 
@@ -118,6 +133,8 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
       await act(async()=>state('active'))
     }
     assert.deepEqual([requests,starts],[3,2])
+    await act(async()=>{staleStop();staleCancel()})
+    assert.equal(stops,1,'a previous recording cannot stop or cancel a new one')
     await press('cancel')
 
     for (const interrupt of [()=>{state('background');state('active')},()=>auth('SIGNED_OUT')]) {
@@ -136,7 +153,7 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
       assert.ok(!buttons.has('voice-record'))
       await act(async()=>{
         if (os==='ios') { state('inactive');state('background') }
-        else auth('SIGNED_OUT')
+        else state('background')
         release(late)
       })
       await act(async()=>state('active'))
@@ -144,6 +161,82 @@ for (const os of ['android','ios']) test(os+' voice notes only ask when possible
       assert.equal(buttons.has('voice-settings'),false,'an interrupted dialog cannot show an offer later')
       assert.deepEqual([settings,starts,uploads],[1,2,0])
     }
+    get=async()=>granted
+    hold=undefined
+    for (const [ms,db] of [[0,-14],[900,-160]] as const) {
+      duration=ms
+      metering=db
+      await press('record')
+      await press('stop')
+      assert.equal(uploads,0,'digital silence and zero duration never upload')
+      await press('dismiss')
+    }
+    duration=510
+    metering=-10
+    await press('record')
+    const quiet=path
+    duration=2150
+    await act(async()=>t.mock.timers.tick(100))
+    assert.equal(labels.get('voice-time'),'0:02 / 2:00')
+    assert.notEqual(path,quiet)
+    assert.deepEqual(ready,[])
+    await press('stop')
+    assert.deepEqual(ready,[['fixture',2150]])
+
+    for (const interrupt of [()=>state('background'),()=>auth('SIGNED_OUT'),()=>{
+      recording=false
+      t.mock.timers.tick(650)
+    },()=>event({isFinished:true,hasError:true})]) {
+      await press('record')
+      await act(async()=>{interrupt()})
+      assert.equal(uploads,1,'an interrupted recording never uploads')
+      assert.ok(buttons.has('voice-record'))
+      recording=true
+      await act(async()=>state('active'))
+      if (buttons.has('voice-dismiss')) await press('dismiss')
+    }
+    await press('record')
+    recording=false
+    await press('stop')
+    assert.equal(uploads,1,'a pause between two samples prevents upload')
+    recording=true
+    await press('dismiss')
+
+    let complete!:(value:string)=>void
+    upload=()=>new Promise(resolve=>{complete=resolve})
+    for(const interrupt of [async()=>press('cancel'),async()=>act(async()=>state('background')),
+      async()=>act(async()=>event({isFinished:true,hasError:true}))]) {
+      await press('record')
+      await press('stop')
+      assert.equal(labels.get('voice-waiting'),'Pripremamo snimak…')
+      await interrupt()
+      await act(async()=>{complete('late')})
+      await act(async()=>state('active'))
+      assert.equal(ready.length,1)
+      if (buttons.has('voice-dismiss')) await press('dismiss')
+    }
+    assert.deepEqual(discarded,['late','late','late'])
+
+    reduced=true
+    upload=async()=>'quiet'
+    duration=420
+    metering=-100
+    await press('record')
+    const still=path
+    metering=-4
+    await act(async()=>t.mock.timers.tick(120))
+    assert.equal(path,still,'reduced motion keeps a steady waveform')
+    await press('stop')
+    assert.deepEqual(ready.at(-1),['quiet',420])
+    metering=undefined
+    duration=119750
+    upload=async()=>'automatic'
+    await press('record')
+    await act(async()=>{
+      t.mock.timers.setTime(Date.now()+119750)
+      event({isFinished:true,hasError:false})
+    })
+    assert.deepEqual(ready.at(-1),['automatic',119750],'without a meter, a timed recording can still be reviewed')
   } finally {
     await act(async()=>root.unmount())
     for (const key of ['window','document','IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis,key)

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Keyboard, StyleSheet, View } from 'react-native'
 import { useVisit } from '@/account/shared'
 import { explain } from '@/data/errors'
 import { useCommand } from '@/data/requests'
 import { Failure } from '@/data/rpc'
 import { useT } from '@/i18n'
 import { discardMedia, MediaPhoto, PhotoButton } from '@/media'
-import { Button, Check, Chip, Field, LinkButton, Notice, T } from '@/ui/controls'
+import { Button, Check, Field, LinkButton, Notice, T, Touch } from '@/ui/controls'
+import { CaretDownIcon, CaretUpIcon, CheckCircleIcon, CircleIcon, ShieldCheckIcon } from '@/ui/icons'
 import { Sheet } from '@/ui/page'
+import { color } from '@/ui/theme'
 import { actionLabel, effectLabel, publicReasonLabel, reasonLabel, targetLabel, topicLabel } from './copy'
 import {
   outcome, publicReasons, reasons, topics, validText,
@@ -24,6 +26,7 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
   const visit = useVisit()
   const command = useCommand()
   const [topic,setTopic] = useState<Topic>(draft.action === 'create' ? draft.target.topic ?? 'SERVICE' : draft.item.topic)
+  const [choosing,setChoosing] = useState(false)
   const reportingReply = draft.action === 'create' && draft.target.kind === 'ASSISTANT'
   const [text,setText] = useState(() => reportingReply ? t('Prijavljujem neprimeren odgovor pomoćnika.') : '')
   const [reason,setReason] = useState<Reason>()
@@ -54,9 +57,22 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
   const valid = validText(action,text,photo) && (!decide || (!!reason && ack &&
     reasons(topic,target,flags).includes(reason) && (reason !== 'RULE_BREACH' || !!basis)))
   const disabled = uploading || !valid || blocked || (!!changed && !uncertain)
-  const label = reportingReply ? t('Prijavite odgovor pomoćnika') : actionLabel(action,t)
+  const compose = action === 'create' && !reportingReply
+  const label = reportingReply ? t('Prijavite odgovor pomoćnika') : compose && target ?
+    [t('Podrška'),targetLabel(target,t)].join(' · ') : actionLabel(action,t)
+  const topicName = (value: Topic) => value === 'REPORT' && target === 'PERSON' ? t('Prijava korisnika')
+    : value === 'REPORT' && target === 'AGREEMENT' ? t('Problem u dogovoru') : topicLabel(value,t)
+  const choose = (value: Topic) => {
+    if (locked || uploading) return
+    setChoosing(false)
+    if (topic === value) return
+    setTopic(value)
+    command.clear()
+  }
+  const Caret = choosing ? CaretUpIcon : CaretDownIcon
   const send = async () => {
     if (disabled || command.pending) return
+    setChoosing(false)
     const current = visit()
     // The outcome may be uncertain. Never discard media after sending until
     // the server has explicitly rejected the command. Abandoned files expire.
@@ -71,15 +87,17 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
     if (result && current()) onSent(result.id)
   }
   const remove = () => {
+    if (locked || uploading) return
     if (photo) void discardMedia(photo).catch(() => {})
     disposable.current = undefined
     setPhoto(undefined)
   }
   const hint = action === 'appeal' ? t('Navedite zašto tražite da druga osoba preispita odluku. Najmanje 5 znakova.')
     : decide ? t('Objasnite odluku podnosiocu u najmanje 12 znakova. Ne navodite lične podatke drugih osoba.')
-    : action === 'create' && !reportingReply ? t('Opišite šta se dogodilo u najmanje 5 znakova. Izostavite lozinke i kodove.')
+    : compose ? t('Najmanje 5 znakova. Izostavite lozinke i kodove.')
     : undefined
-  return <Sheet title={label} visible onClose={() => { if (!command.pending) onClose() }} testID="support-editor"
+  const prompt = topic === 'SERVICE' || topic === 'PRIVACY' ? t('Kako možemo da pomognemo?') : t('Opišite šta se dogodilo')
+  return <Sheet title={label} visible keyboard onClose={() => { if (!command.pending) onClose() }} testID="support-editor"
     footer={<>
       <Notice text={uncertain ? t('Ishod slanja nije potvrđen. Ponovite isti zahtev ili proverite svoje predmete.')
         : changed ? t('Podaci su se promenili. Osvežite prikaz pre potvrde.') : problem} />
@@ -90,15 +108,39 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
     {reportingReply && <T tone="detail" muted>
       {t('Podrška dobija do 600 znakova odgovora i vašu poruku. Ostatak razgovora se ne prilaže.')}
     </T>}
-    {action === 'create' && !reportingReply && <>
-      {target && <T tone="detail" muted>{t('Izabrani sadržaj je „{target}“.',{ target: targetLabel(target,t) })}</T>}
-      <T tone="action">{t('Kako možemo da pomognemo?')}</T>
-      <View style={s.choices}>{topics(target).map(key =>
-        <Chip key={key} label={topicLabel(key,t)} selected={topic === key} disabled={locked}
-          onPress={() => { setTopic(key); command.clear() }} />)}</View>
+    {compose && <>
+      <View>
+        <Touch quiet style={[s.row,s.topic]} testID="support-topic" disabled={locked || uploading}
+          accessibilityLabel={t('Tema zahteva')} accessibilityValue={{text:topicName(topic)}}
+          accessibilityState={{expanded:choosing}} onPress={() => {
+            if (locked || uploading) return
+            Keyboard.dismiss()
+            setChoosing(open => !open)
+          }}>
+          <T tone="action" ink={color.green} style={s.flex}>{choosing ? t('Tema zahteva') : topicName(topic)}</T>
+          <Caret size={21} color={color.green}/>
+        </Touch>
+        {choosing && <View accessibilityRole="radiogroup" accessibilityLabel={t('Tema zahteva')}>
+          {topics(target).map(value => {
+            const checked=value===topic
+            return <Touch key={value} quiet style={s.row} testID={'support-topic-'+value}
+              accessibilityRole="radio" accessibilityLabel={topicName(value)} accessibilityState={{checked}}
+              disabled={locked || uploading} onPress={() => choose(value)}>
+              <T style={s.flex} tone={checked ? 'action' : 'body'} ink={checked ? color.green : color.ink}>
+                {topicName(value)}
+              </T>
+              {checked ? <CheckCircleIcon size={23} weight="fill" color={color.green}/> :
+                <CircleIcon size={23} color={color.strongLine}/>}
+            </Touch>
+          })}
+        </View>}
+      </View>
       {topic === 'SAFETY' && <Notice kind="warning" text={t('Ako ste u neposrednoj opasnosti, pozovite lokalnu hitnu službu.')} />}
-      {topic === 'REPORT' && <T tone="detail" muted>{t('Prijavljena osoba ne vidi predmet ni podatke o podnosiocu.')}</T>}
-      {topic === 'PRIVACY' && <T tone="detail" muted>{t('Ovde možete tražiti ispravku ili uklanjanje svog sadržaja.')}</T>}
+      {topic === 'REPORT' && <View style={s.private}>
+        <ShieldCheckIcon size={19} color={color.green}/>
+        <T tone="small" muted style={s.flex}>{t('Prijavljena osoba ne vidi prijavu ni vaše podatke.')}</T>
+      </View>}
+      {topic === 'PRIVACY' && <T tone="small" muted>{t('Ovde možete tražiti ispravku ili uklanjanje svog sadržaja.')}</T>}
     </>}
     {closeOnly ? <T>{t('Posle zatvaranja ne možete dodavati poruke u ovaj predmet.')}</T> : <>
       {decide && <>
@@ -117,7 +159,10 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
           <Notice kind="info" text={t('Ova odluka ne menja vidljivost tuđeg sadržaja.')} />}
       </>}
       <Field multiline maxLength={3000} label={decide ? t('Obrazloženje') : t('Poruka')} hint={hint}
+        hideLabel={compose} placeholder={compose ? prompt : undefined} accessibilityHint={hint}
+        style={compose ? s.message : undefined} onFocus={() => setChoosing(false)}
         value={text} editable={!locked} testID="support-text" onChangeText={value => {
+          if (locked) return
           setText(value)
           setAck(false)
           command.clear()
@@ -135,6 +180,10 @@ export function Editor({ draft, blocked, stale, onClose, onSent }: Props) {
 }
 
 const s = StyleSheet.create({
-  choices: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  row: { flexDirection:'row', alignItems:'center', gap:10, minHeight:52, paddingHorizontal:14, paddingVertical:10 },
+  topic: { borderRadius:15, backgroundColor:color.tint },
+  flex: { flex:1 },
+  private: { flexDirection:'row', alignItems:'flex-start', gap:7 },
+  message: { minHeight:106, maxHeight:180 },
   photo: { width: '100%', height: 170, borderRadius: 14 },
 })

@@ -1,12 +1,14 @@
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useContext, useMemo, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
-import { ImageIcon, MicrophoneIcon } from '@/ui/icons'
+import { CheckIcon, EnvelopeSimpleIcon, ImageIcon, MicrophoneIcon } from '@/ui/icons'
+import { ThreadCounts } from '@/alerts/use-activity'
 import { useLocale, useT, type Translator } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
 import { Portrait, Retry } from '@/account/shared'
 import { Art } from '@/ui/art'
-import { Chip, Row, T, Touch } from '@/ui/controls'
+import { Row, T, Touch } from '@/ui/controls'
 import { MainHeader } from '@/ui/main-header'
 import { ListLoading } from '@/ui/loading'
 import { SearchBar } from '@/ui/search'
@@ -51,8 +53,11 @@ const ConversationLine = memo(function ConversationLine({ item, context, narrow,
   return <Touch testID={'thread-'+item.id} style={[s.row,narrow&&s.tight]} quiet onPress={() => router.push(threadLink(item))}
     accessibilityLabel={[primary,secondary,message,time,unread?t('Nepročitane poruke')+' '+item.unread:
       status==='read'?t('Pročitano'):status?t('Poslato'):''].filter(Boolean).join(', ')}>
-    {group ? <View style={[s.group,{width:size,height:size}]}><Art name="people" size={size-12}/></View> :
-      <Portrait flat size={size} name={name} avatarId={item.restricted?null:item.partner?.avatarId ?? null} />}
+    <View>
+      {group ? <View style={[s.group,{width:size,height:size}]}><Art name="people" size={size-12}/></View> :
+        <Portrait flat size={size} name={name} avatarId={item.restricted?null:item.partner?.avatarId ?? null} />}
+      {unread && <View pointerEvents="none" style={s.unreadRing}/>}
+    </View>
     <View style={s.summary}>
       <View style={s.line}>
         <T tone="action" style={[s.fill,s.name]} numberOfLines={stacked?2:1}>{primary}</T>
@@ -70,15 +75,20 @@ const ConversationLine = memo(function ConversationLine({ item, context, narrow,
   </Touch>
 })
 
-export function Inbox({ taskId, hasGroup=false, search }: { taskId?:string; hasGroup?:boolean; search?:{ open:boolean; value:string } }) {
+export function Inbox({ taskId, hasGroup=false }: { taskId?:string; hasGroup?:boolean }) {
   const t = useT()
   const [text,change] = useState('')
   const [unread,select] = useState(false)
   const { width,fontScale } = useWindowDimensions()
-  const stack = width<365 || fontScale>1.2
+  const {left,right}=useSafeAreaInsets()
+  const bar=Math.min(760,width-2*Math.max(left,right))
+  // Keep the full field beside a 48 dp control. Leave room for its longer label on tablets.
+  const wide=bar>=260+175*fontScale
+  const hint=t('Ime ili zadatak')
+  const short=!!taskId || bar<145+155*fontScale
   const narrow=width<360 || fontScale>1.25
   const stacked=width/fontScale<295
-  const term=(search?.value ?? text).slice(0,120)
+  const term=text.slice(0,120)
   const query = useTerm(term)
   const searching = query!==term.trim()
   const result = usePages<Conversation>('messages.list',{taskId,unread,query:query||undefined},
@@ -86,22 +96,28 @@ export function Inbox({ taskId, hasGroup=false, search }: { taskId?:string; hasG
   const filtered = !!query || unread
   const {rows:data,starter}=useMemo(()=>inboxChannels(result.items,taskId,hasGroup,filtered),
     [result.items,taskId,hasGroup,filtered])
+  const localUnread=useMemo(()=>taskId ? data.some(item=>item.unread>0) : undefined,[taskId,data])
   const filterKey=JSON.stringify([taskId,query,unread])
   const list=useResults(result,filterKey,data.length,searching)
   const renderRow=useCallback<ListRenderItem<Conversation>>(({item})=>
     <ConversationLine item={item} context={!!taskId} narrow={narrow} stacked={stacked}/>,[taskId,narrow,stacked])
   const divider=useCallback(()=><View style={[s.divider,{marginLeft:narrow?58:68}]}/>,[narrow])
-  const empty = filtered ? t('Nema razgovora za ovaj izbor') : t('Još nema poruka')
-  const explanation = query ? t('Proverite ime ili naslov zadatka.') :
-    unread ? t('Pročitali ste sve poruke.') : taskId ? t('Razgovor možete započeti uz prijavu ili dogovor.') :
+  const broaden=!!query && unread
+  const empty = broaden ? t('Nema nepročitanih poruka za ovu pretragu') : unread ? t('Nema nepročitanih poruka') :
+    query ? t('Nema razgovora za ovaj izbor') : t('Još nema poruka')
+  const explanation = unread ? undefined : query ? t('Proverite ime ili naslov zadatka.') :
+    taskId ? t('Razgovor možete započeti uz prijavu ili dogovor.') :
     t('Ovde ćete pronaći razgovore uz prijave i dogovore.')
+  function reset() {
+    select(false)
+    if (!broaden) change('')
+  }
   return <View style={s.fill}>
-    <View style={[s.tools,!search&&stack&&s.stack]}>
-      {!search ? <View style={stack?s.full:s.fill}><SearchBar text={text} change={change} limit={120}
-        testID="messages-search" hint={taskId?t('Ime osobe'):t('Ime ili zadatak')} /></View> :
-        <Chip testID="all-conversations" label={t('Svi razgovori')} selected={!unread} onPress={()=>select(false)}/>}
-      <Chip testID="unread-only" label={t('Nepročitane')} selected={unread}
-        onPress={()=>select(value=>!value)}/>
+    <View style={s.tools} testID="messages-tools">
+      <View style={s.fill}><SearchBar text={text} change={change} limit={taskId?120:100}
+        testID="messages-search" hint={short?t('Traži'):hint} accessibilityLabel={hint}/></View>
+      <UnreadFilter active={unread} wide={wide} filtered={!!term.trim()} toggle={()=>select(value=>!value)}
+        localUnread={localUnread}/>
     </View>
     {list.loading ? <View style={s.loading}><ListLoading variant="messages" count={3}/></View> :
       list.failed ? <Retry error={result.error} reload={list.reload}/> :
@@ -112,7 +128,7 @@ export function Inbox({ taskId, hasGroup=false, search }: { taskId?:string; hasG
         ListHeaderComponent={starter && !searching ? <Row testID="task-group" label={t('Zajednički razgovor')}
           art="people" onPress={()=>router.push('/razgovor/'+taskId)}/> : undefined}
         ListEmptyComponent={searching?undefined:<Empty title={empty} detail={explanation} art={filtered?undefined:'chat'}
-          action={filtered&&!search?.value?t('Svi razgovori'):undefined} onPress={()=>{change('');select(false)}}/>}
+          action={broaden?t('Uključite i pročitane razgovore'):filtered?t('Svi razgovori'):undefined} onPress={reset}/>}
         ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
           <Retry error={result.error} reload={list.next}/>:undefined}
         renderItem={renderRow}/>}
@@ -121,22 +137,49 @@ export function Inbox({ taskId, hasGroup=false, search }: { taskId?:string; hasG
 
 const key=(row:Conversation)=>row.id
 
+function UnreadFilter({active,wide,filtered,toggle,localUnread}:{
+  active:boolean; wide:boolean; filtered:boolean; toggle:()=>void; localUnread?:boolean
+}) {
+  const t=useT()
+  const counts=useContext(ThreadCounts)
+  // An unread message elsewhere must not light up this task's filter.
+  const hasUnread=localUnread ?? counts.size>0
+  const ink=active?color.paper:color.green
+  return <Touch testID="unread-only" accessibilityLabel={t('Nepročitane poruke')}
+    accessibilityState={{selected:active}} accessibilityLiveRegion="polite"
+    accessibilityHint={active?t('Uključite i pročitane razgovore'):t('Prikažite samo nepročitane poruke')}
+    style={s.filterTarget} onPress={toggle}>
+    <View style={[s.filter,!wide && s.compact,active && s.active]}>
+      <View>
+        <EnvelopeSimpleIcon size={23} color={ink} weight={active?'fill':'regular'}/>
+        {active ? <View style={s.selectedMark}><CheckIcon size={11} weight="bold" color={color.green}/></View> :
+          hasUnread && !filtered && <View testID="messages-unread-mark" style={s.unreadMark}/>}
+      </View>
+      {wide && <T tone="label" ink={ink} numberOfLines={1} maxFontSizeMultiplier={1.35}>{t('Nepročitane')}</T>}
+    </View>
+  </Touch>
+}
+
 export function Messages() {
   const t = useT()
-  const [open,toggle]=useState(false)
-  const [value,onChange]=useState('')
-  return <Screen testID="messages" tab scroll={false} header={<MainHeader title={t('Poruke')}
-    search={{open,toggle,value,onChange,hint:t('Ime ili zadatak'),testID:'messages-search'}}/>}>
-    <Inbox search={{open,value}} />
+  return <Screen testID="messages" tab scroll={false} header={<MainHeader title={t('Poruke')}/>}>
+    <Inbox/>
   </Screen>
 }
 
 const s=StyleSheet.create({
   fill:{flex:1},
-  full:{width:'100%'},
-  stack:{flexDirection:'column',alignItems:'flex-start'},
+  filterTarget:{minHeight:48,minWidth:48,alignItems:'center',justifyContent:'center'},
+  filter:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,minHeight:44,
+    borderRadius:22,paddingHorizontal:12,paddingVertical:6,backgroundColor:color.tint},
+  compact:{width:44,height:44,paddingHorizontal:0},
+  active:{backgroundColor:color.green},
+  selectedMark:{position:'absolute',right:-4,bottom:-4,width:16,height:16,alignItems:'center',justifyContent:'center',
+    borderRadius:8,backgroundColor:color.paper,borderWidth:1.5,borderColor:color.green},
+  unreadMark:{position:'absolute',right:-3,top:-2,width:9,height:9,borderRadius:5,
+    backgroundColor:color.orange,borderWidth:1.5,borderColor:color.tint},
   tools:{paddingHorizontal:18,paddingTop:5,paddingBottom:7,flexDirection:'row',alignItems:'center',
-    flexWrap:'wrap',gap:8,maxWidth:760,alignSelf:'center',width:'100%'},
+    gap:8,maxWidth:760,alignSelf:'center',width:'100%'},
   list:{flexGrow:1,paddingHorizontal:18,paddingBottom:20,maxWidth:760,width:'100%',alignSelf:'center'},
   loading:{paddingHorizontal:18,paddingTop:6},
   row:{flexDirection:'row',gap:12,paddingVertical:13,alignItems:'center'},
@@ -148,5 +191,6 @@ const s=StyleSheet.create({
   time:{fontVariant:['tabular-nums']},
   divider:{height:StyleSheet.hairlineWidth,backgroundColor:color.line},
   group:{borderRadius:28,backgroundColor:color.tint,alignItems:'center',justifyContent:'center'},
+  unreadRing:{position:'absolute',top:-3,right:-3,bottom:-3,left:-3,borderRadius:32,borderWidth:1.5,borderColor:color.green},
   dot:{alignItems:'center',justifyContent:'center',minWidth:22,minHeight:22,borderRadius:20,paddingHorizontal:6,backgroundColor:color.green},
 })

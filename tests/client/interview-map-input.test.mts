@@ -59,8 +59,11 @@ test('inline maps preserve pending input and only offer a saved route for review
     return null
   }
   const display={width:360,height:720,fontScale:1}
+  let closeEditor:(()=>void)|undefined
+  let readingPreference=false
   let fixedReviewActions=false
-  function Screen(p:Widget & {title?:string;keyboard?:boolean}) {
+  function Screen(p:Widget & {title?:string;keyboard?:boolean;onBack?:()=>void}) {
+    if(p.testID==='point-editor') closeEditor=p.onBack
     if(p.testID==='draft-review') fixedReviewActions=!!p.footer
     if(p.visible && p.title==='Kako da vas nađu?') assert.equal(p.keyboard,true)
     return p.visible===false?null:h(React.Fragment,null,p.header,p.end,p.children,p.footer)
@@ -140,7 +143,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/places/names':require('../../src/places/names.ts'),
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
     './journal':{interviewJournal:journal.scope},'./session':{useDraftSession:()=>session},'./submit':{fault},
-    './map-choice':{useMapChoice:()=>({state:mapEnabled?'enabled':'manual',enabled:mapEnabled})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
+    './map-choice':{useMapChoice:()=>({state:readingPreference?'loading':mapEnabled?'assist':'manual',enabled:mapEnabled && !readingPreference})},'./pending':{AnswerFace:noop,PendingAnswer:noop},
     '@/data/edge':{invoke:async(route:string,body:{mode:string})=>{
       lookups.push([route,body])
       if(body.mode==='REVERSE' && reverse)return reverse()
@@ -166,6 +169,30 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
   try {
+    await t.test('the direct new conversation action stays distinct from history and locks during work',async()=>{
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:'new-chat'})))
+      let starts=0
+      await show()
+      assert.ok(find('interview-new-chat').disabled)
+      assert.ok(!widgets.has('draft-menu'))
+      Object.assign(session,{newConversation:async()=>{starts++;return true}})
+      await show()
+      assert.equal(find('interview-new-chat').label,'Novi razgovor')
+      await press('interview-new-chat')
+      assert.equal(starts,1)
+      assert.deepEqual(destinations,[])
+      assert.deepEqual(writes,[])
+      Object.assign(display,{width:320,fontScale:1.6})
+      session.busy=true
+      await show()
+      assert.equal(find('interview-new-chat').label,'Novi razgovor')
+      assert.ok(find('interview-new-chat').disabled && find('interview-history').disabled)
+      await actOn(()=>find('interview-new-chat').onPress!())
+      assert.equal(starts,1)
+      Object.assign(display,{width:360,fontScale:1})
+      Object.assign(session,{busy:false,newConversation:undefined})
+      await actOn(()=>root.render(null))
+    })
     await t.test('a newer revision first shows held private photos, before typing, sending or choosing another pin',async()=>{
       session.heldPhotos={ids:['private']}
       session.text='Tekst uz ranije izabranu fotografiju'
@@ -556,8 +583,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show('unknown-anchor',{...query,suggestions:[{...hit,placeId:'unknown'}]})
       collapsed()
       await show('revoked',{...query,suggestions:[hit]},false)
-      collapsed()
-      await press('inline-point-0')
+      assert.ok(widgets.has('map-inline'),'manual mode offers a viewport without showing the revoked result')
+      assert.notDeepEqual(find('map-inline').initialCamera?.center,{latitude:hit.latitude,longitude:hit.longitude})
       assert.equal(find('confirm-inline-pin').disabled,true)
       assert.notEqual(find('map-address').children,hit.privateLabel)
       await show('outage',{...query,suggestions:['unavailable']})
@@ -989,7 +1016,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show()
       for (const id of ['accept-draft','review-draft','interview-input','interview-send','edit-draft'])
         assert.ok(!widgets.has(id),id)
-      assert.ok(widgets.has('answer-options-offer') && widgets.has('draft-menu'))
+      assert.ok(widgets.has('answer-options-offer') && widgets.has('interview-new-chat'))
+      assert.ok(!widgets.has('draft-menu'))
       assert.equal(find('previous-profile-input').selectable,true)
       assert.equal(find('previous-profile-input').children,session.text)
       assert.equal(find('open-current-profile').label,'Otvorite radni profil')
@@ -1233,6 +1261,86 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(writes.length,1)
       mapEnabled=false
     })
+    await t.test('a recovered two-stop reply waits for device settings, keeps the exact second proposal and resumes at the first unfinished stop',async()=>{
+      const id='restore-in-order'
+      const first={...reading,latitude:45.26,longitude:19.82,resolutionId:'start-1',privateLabel:'Probna 12'}
+      const second={...reading,latitude:45.28,longitude:19.83,resolutionId:'end-2',privateLabel:'Probna pijaca'}
+      const draft:Draft={id,role:'NEED',market:'RS',stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,
+        points:[],pointHints:[],resultId:null,mediaIds:[],missing:['pin'],
+        turns:[{requestId:'route',text:'Prevoz',state:'DONE',reply:'',mapAck:true,placesChanged:true,at:''}],
+        facts:{services:[{id:'service',label:'Prevoz',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad'],
+          mapRequest:{turnId:'route',queries:['Probna 12','Probna pijaca'],suggestions:[first,second]},
+          mapNext:{turnId:'route',topic:'time'}}}
+      const show=(key:string,d:Draft=draft)=>actOn(()=>{
+        Object.assign(session,{draft:d,issue:undefined,loadFailed:false,sentId:undefined,restoredRequestId:undefined,
+          text:'',chatMediaIds:[],busy:false,progress:'idle',heldPhotos:undefined,pending:undefined})
+        root.render(h(Interview,{key,role:'NEED'}))
+      })
+      const from=lookups.length
+      writes.length=0
+      mapEnabled=true
+      readingPreference=true
+      await show('before')
+      assert.ok(!widgets.has('map-inline'))
+      assert.ok(find('inline-point-0').disabled)
+      readingPreference=false
+      await show('before')
+      assert.equal(find('map-address').children,first.privateLabel)
+      await press('inline-expand')
+      assert.ok(widgets.has('map-pick') && closeEditor)
+      await actOn(()=>closeEditor!())
+      assert.ok(!widgets.has('map-pick'))
+      await press('confirm-inline-pin')
+      assert.equal(find('map-address').children,second.privateLabel)
+      assert.equal(find('map-inline').pinRole,'end')
+      assert.equal(writes.length,0)
+      await press('inline-collapse')
+      await show('before')
+      assert.ok(!widgets.has('map-inline'))
+      await show('resumed')
+      assert.equal(find('map-address').children,second.privateLabel)
+      assert.equal(find('map-inline').pinRole,'end')
+      await press('confirm-inline-pin')
+      assert.equal(writes.length,1)
+      assert.deepEqual((writes[0]![1] as {points:Confirmed[]}).points.map(p=>p.resolutionId),['start-1','end-2'])
+      assert.equal(lookups.length,from,'opening or resuming does not call the geocoder again')
+      mapEnabled=false
+    })
+    await t.test('an approximate second stop resumes as an unconfirmed map, never as a destination at the city center',async()=>{
+      const id='pending-end'
+      const pin:Confirmed={...reading,confirmed:true,latitude:45.26,longitude:19.82,resolutionId:'confirmed-origin'}
+      const draft:Draft={id,role:'NEED',market:'RS',stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,
+        points:[],pointHints:[pin,null],resultId:null,mediaIds:[],missing:['address'],
+        turns:[{requestId:'route',text:'Prevoz',state:'DONE',reply:'Označite odredište.',placesChanged:true,at:''}],
+        facts:{services:[{id:'service',label:'Prevoz',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad'],
+          mapRequest:{turnId:'route',queries:[null,'Probna ulica'],suggestions:[null,'several']},
+          mapNext:{turnId:'route',topic:'time'}}}
+      const show=(d:Draft,key=id)=>actOn(()=>{
+        Object.assign(session,{draft:d,sentId:undefined,text:'',chatMediaIds:[]})
+        root.render(h(Interview,{key,role:'NEED'}))
+      })
+      const from=lookups.length
+      writes.length=0
+      await show(draft)
+      assert.equal(find('map-inline').pinRole,'end')
+      assert.ok(find('confirm-inline-pin').disabled)
+      await press('inline-collapse')
+      const aside:Draft={...draft,version:2,turns:[...draft.turns,
+        {requestId:'price',state:'DONE',text:'Cena?',reply:'Imate li još detalja?',at:''}]}
+      await show(aside)
+      assert.ok(!widgets.has('map-inline'),'a side question is not a new route')
+      await show({...draft,id:'manual-start',pointHints:[],facts:{...draft.facts,mapRequest:undefined,awaitingAddress:true}},'manual-start')
+      assert.ok(!widgets.has('map-inline'),'a city alone is not a verified street')
+      await press('inline-point-0')
+      assert.equal(find('map-inline').pinRole,'start')
+      assert.ok(find('confirm-inline-pin').disabled)
+      await actOn(()=>find('map-inline').onPick!({latitude:45.26,longitude:19.82}))
+      await press('confirm-inline-pin')
+      assert.equal(find('map-inline').pinRole,'end')
+      assert.ok(find('confirm-inline-pin').disabled)
+      assert.equal(lookups.length,from)
+      assert.equal(writes.length,0)
+    })
     await t.test('a proposal held for job clarification stays private until explicit confirmation, including on reopen',async()=>{
       const id='held-point'
       const city='Novi Sad', label='SPENS'
@@ -1261,8 +1369,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(find('map-address').children,label)
       assert.ok(!find('confirm-inline-pin').disabled && !widgets.has('review-draft'))
       await show(ready)
-      assert.ok(!widgets.has('map-inline') && !widgets.has('review-draft'))
-      await press('inline-point-0')
+      assert.ok(widgets.has('map-inline') && !widgets.has('review-draft'),'returning reopens the pending map only')
       assert.equal(find('map-address').children,label)
       assert.equal(writes.length,0)
       const confirm=find('confirm-inline-pin')

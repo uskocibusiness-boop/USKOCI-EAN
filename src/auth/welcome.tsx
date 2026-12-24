@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react'
-import { ActivityIndicator, Platform, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated from 'react-native-reanimated'
+import Svg, { Defs, Image as SvgImage, Mask, Rect } from 'react-native-svg'
 import { useIntroReveal } from '@/entry/intro'
 import { Image } from 'expo-image'
 import { build } from '@/data/client'
@@ -13,8 +14,7 @@ import { providerOptions, type Provider } from './providers'
 import { AccessHelp } from './access-help'
 import { color } from '@/ui/theme'
 
-const options = providerOptions(build.target, build.signIn)
-const unavailable = options.filter(provider => build.signIn?.[provider] !== true)
+const options = providerOptions(build.target, build.signIn).filter(provider => build.signIn?.[provider] === true)
 const providerNames = {google:'Google', apple:'Apple'}
 const symbols = {
   apple: require('../../assets/auth/apple.png'),
@@ -38,6 +38,7 @@ export function Welcome({ signIn, signUp, disabled, children }: {
   const { t } = useLocale()
   const { width, height, fontScale } = useWindowDimensions()
   const { compact, stacked, artwork, slogan, leading, logo, space, gap, choicesWidth } = entryLayout(width,height,fontScale)
+  const short = compact && options.length > 0
   const titleMotion = useIntroReveal('title')
   const choiceMotion = useIntroReveal('choices')
   const actionMotion = useIntroReveal('actions')
@@ -60,10 +61,10 @@ export function Welcome({ signIn, signUp, disabled, children }: {
           </View>)}
       </Animated.View>
     </View>
-    <Animated.View style={[s.actions,actionMotion]}>
-      <Button label={t('Prijavi se')} disabled={disabled} onPress={signIn} style={s.pill} testID="welcome-login"/>
+    <Animated.View style={[s.actions,short && s.shortActions,actionMotion]}>
+      <Button label={t('Prijavi se')} disabled={disabled} onPress={signIn} style={[s.pill,short && s.shortPill]} testID="welcome-login"/>
       <Touch accessibilityLabel={t('Napravi nalog')} disabled={disabled}
-        onPress={signUp} style={s.secondary} testID="welcome-new">
+        onPress={signUp} style={[s.secondary,short && s.shortPill]} testID="welcome-new">
         <T tone="action" ink={color.green} style={s.center}>{t('Napravi nalog')}</T>
       </Touch>
       {children}
@@ -71,10 +72,28 @@ export function Welcome({ signIn, signUp, disabled, children }: {
   </>
 }
 
+function ProviderMark({ provider }: { provider: Provider }) {
+  if (provider === 'google') return <View style={s.mark}>
+    <Image source={symbols.google} style={s.googleMark} contentFit="contain" accessible={false}/>
+  </View>
+  // The bundled Apple tile has a white logo on black. Its luminance gives
+  // the original silhouette on the light button, including the clear space.
+  return <Svg width={44} height={44} viewBox="12 4 108 108" accessible={false}>
+    <Defs>
+      <Mask id="apple" maskType="luminance" maskUnits="userSpaceOnUse" x={0} y={0} width={132} height={132}>
+        <SvgImage href={symbols.apple} width={132} height={132}/>
+      </Mask>
+    </Defs>
+    <Rect width={132} height={132} fill="#000" mask="url(#apple)"/>
+  </Svg>
+}
+
 export function ProviderButtons({ disabled, onBusy, helpOnFailure }: {
   disabled: boolean; onBusy: (busy:boolean) => boolean; helpOnFailure: boolean
 }) {
   const { t } = useLocale()
+  const { width, height, fontScale } = useWindowDimensions()
+  const { compact } = entryLayout(width,height,fontScale)
   const [opening, setOpening] = useState<Provider>()
   const [failed, setFailed] = useState(false)
   const busy = useRef(false)
@@ -95,38 +114,20 @@ export function ProviderButtons({ disabled, onBusy, helpOnFailure }: {
     }
   }
   if (!options.length) return null
-  const missing=unavailable[0]
-  const heading=unavailable.length===options.length
-    ? t('Prijavite se e-poštom.')+'\n'+t('Google i Apple još nisu dostupni.')
-    : missing ? t('Prijava preko naloga {provider} još nije dostupna.',{provider:providerNames[missing]})
-      : undefined
-  return <View style={s.providers}>
-    {heading && <T tone="small" muted style={s.center}>{heading}</T>}
-    <View style={s.social}>{options.map(provider => {
-      const apple = provider === 'apple'
-      const name = providerNames[provider]
-      const supported = build.signIn?.[provider] === true
-      const mark=<View style={[s.mark,!supported && s.badge]}>
-        <Image source={symbols[provider]} style={apple ? s.appleMark : s.googleMark} contentFit="contain" accessible={false}/>
-      </View>
-      if (!supported) return <View key={provider} testID={'welcome-'+provider} accessible
-        accessibilityRole="button" accessibilityState={{disabled:true}}
-        accessibilityLabel={t('Prijava preko naloga {provider} još nije dostupna.',{provider:name})}
-        accessibilityHint={t('Prijavite se e-poštom.')}
-        style={[s.network,s.unavailable]}>
-        {mark}
-        <T tone="action" muted style={s.shrink}>{name}</T>
-      </View>
-      return <Touch key={provider} testID={'welcome-'+provider} disabled={disabled || !!opening}
-        accessibilityLabel={t('Prijavite se putem naloga {provider}',{provider:name})}
+  return <View style={[s.providers,compact && s.shortProviders]}>
+    <View style={s.divider} testID="welcome-or">
+      <View style={s.line}/>
+      <T tone={compact?'small':'detail'} muted>{t('ili')}</T>
+      <View style={s.line}/>
+    </View>
+    <View style={s.social}>{options.map(provider =>
+      <Touch key={provider} testID={'welcome-'+provider} disabled={disabled || !!opening}
+        accessibilityLabel={t('Prijavite se putem naloga {provider}',{provider:providerNames[provider]})}
         accessibilityState={{busy:opening===provider}}
-        onPress={()=>void signInWith(provider)} style={[s.network,apple && s.apple]}>
-        {opening===provider ? <ActivityIndicator color={apple ? color.paper : color.green}/> : mark}
-        <T tone="action" style={[s.shrink,s.center,apple ? s.appleText : s.googleText]}>
-          {t('Nastavi uz {provider}',{provider:name})}
-        </T>
+        onPress={()=>void signInWith(provider)} style={[s.network,compact && s.shortNetwork]}>
+        {opening===provider ? <ActivityIndicator color={color.green}/> : <ProviderMark provider={provider}/>}
       </Touch>
-    })}</View>
+    )}</View>
     {failed && <T ink={color.danger} tone="detail" accessibilityLiveRegion="polite" style={s.center}>
       {t('Prijava nije uspela. Pokušajte ponovo ili se prijavite e-poštom.')}
     </T>}
@@ -144,22 +145,21 @@ const s = StyleSheet.create({
   choice: { gap:6,alignItems:'center',alignSelf:'stretch' },
   shortChoice: { flexDirection:'row',gap:14,paddingHorizontal:6 },
   actions: { gap:8 },
+  shortActions: { gap:6 },
   pill: { borderRadius:28 },
+  shortPill: { minHeight:48,paddingVertical:11 },
   secondary: { minHeight:53,borderRadius:28,borderWidth:1.3,borderColor:color.green,alignItems:'center',
     justifyContent:'center',paddingVertical:12,paddingHorizontal:16 },
-  providers: { gap:8 },
-  social: { gap:8 },
-  network: { flexDirection:'row',gap:Platform.OS==='ios'?9:7,minHeight:50,paddingVertical:9,
-    paddingHorizontal:Platform.OS==='ios'?16:12,borderRadius:28,alignItems:'center',justifyContent:'center',
-    backgroundColor:color.paper,borderWidth:1,borderColor:'#747775' },
-  googleText: { fontFamily:'GoogleSans-Medium',fontSize:14,lineHeight:20,letterSpacing:0,color:'#1F1F1F' },
-  appleText: { color:color.paper,fontFamily:Platform.OS==='ios'?'System':'sans-serif-medium' },
-  unavailable: { backgroundColor:color.wash,borderColor:color.line },
-  apple: { backgroundColor:'#000',borderColor:'#000' },
-  mark: { width:26,height:26,overflow:'hidden',alignItems:'center',justifyContent:'center' },
-  badge: { borderRadius:13 },
-  appleMark: { width:44,height:44,flexShrink:0,top:2 },
-  googleMark: { width:40,height:40,flexShrink:0 },
+  providers: { gap:12,paddingTop:4 },
+  shortProviders: { gap:6,paddingTop:0 },
+  divider: { flexDirection:'row',alignItems:'center',gap:12 },
+  line: { height:1,flex:1,backgroundColor:color.line },
+  social: { flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:12 },
+  network: { width:56,height:56,borderRadius:13,alignItems:'center',justifyContent:'center',
+    backgroundColor:color.paper,borderWidth:1.2,borderColor:color.line },
+  shortNetwork: { width:48,height:48,borderRadius:12 },
+  mark: { width:28,height:28,overflow:'hidden',alignItems:'center',justifyContent:'center' },
+  googleMark: { width:44,height:44,flexShrink:0 },
   shrink: { flexShrink:1 },
   stack: { flexDirection:'column',alignSelf:'stretch' },
   equal: { flex:1 },

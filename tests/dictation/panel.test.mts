@@ -29,7 +29,8 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  let modal=false,delay=false,wake!:()=>void,granted=false
  let delayedReset=false,reset!:()=>void
  type Listener=(value:string)=>void
- const callbacks=new Map<string,Set<Listener>>(),received:[string,boolean][]=[],busy:boolean[]=[],calls:string[]=[]
+ const callbacks=new Map<string,Set<Listener>>(),received:string[]=[],busy:boolean[]=[],calls:string[]=[]
+ let path=''
  const state={currentState:'active',addEventListener:(name:string,callback:(value:string)=>void)=>{
   const listeners=callbacks.get(name)??new Set<Listener>()
   callbacks.set(name,listeners)
@@ -48,7 +49,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
   release(){this.released=true}
   buffer(){
    const rate=os==='ios'?44100:48000
-   const data=new Int16Array(rate/5).fill(11).buffer
+   const data=new Int16Array(rate/5).fill(1200).buffer
    this.listeners.audioStreamBuffer?.({channels:1,sampleRate:rate,data})
    assert.equal(new Int16Array(data)[0],0)
   }
@@ -88,8 +89,9 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
     }},
   'expo-crypto':{randomUUID:()=>String(++uuid)},'expo-router':{useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
   '@/ui/icons':new Proxy({},{get:()=>no}),'@/ui/theme':{color:{}},'@/ui/page':{useBack:no},
-  '@/ui/controls':{Button:T,LinkButton:T,IconButton:T,T},'@/ui/assistant':{Assistant:no},
-  '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'@/i18n':{useLocale:()=>({language:'sr-Latn',t:(s:string)=>s})},
+  'react-native-svg':{__esModule:true,default:View,Path:({d}:{d:string})=>{path=d;return null}},
+  '@/ui/controls':{Button:T,LinkButton:T,IconButton:T,Touch:View,T},'@/ui/assistant':{Assistant:no},
+  '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'@/i18n':{useT:()=>String,useLocale:()=>({language:'sr-Latn',t:(s:string)=>s})},
   '@/data/client':{build:{target,url:'https://fixture.supabase.co',publishableKey:'fixture'},backend:()=>({auth:{
    onAuthStateChange:(cb:typeof authChange)=>{authChange=cb;return {data:{subscription:{unsubscribe:no}}}},
    getSession:async()=>{sessionReads++;return {data:{session:{user:{id:'fixture'},access_token:'fixture'}}}}
@@ -101,15 +103,15 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
   return result
  }
  mods['@/ui/revealed-text']=load(code('../ui/revealed-text.ts'))
+ mods['@/ui/recording']=load(code('../ui/recording.tsx'))
  mods['./capture']=load(microphone)
  const {Dictation}=load(panel) as typeof import('../../src/dictation/index.tsx')
  let voiceAllowed=false,requests=0,keyboards=0
  const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,onKeyboard:()=>{keyboards++},conversationKey:key,voiceAllowed:()=>voiceAllowed,
-   requestVoice:()=>{requests++},onText:(t,send)=>received.push([t,send]),onBusy:v=>busy.push(v)})))
+   requestVoice:()=>{requests++},onText:(...args)=>{assert.equal(args.length,1);received.push(args[0])},onBusy:v=>busy.push(v)})))
  const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
- const click=(id:string,method='onPress',ms=0,y=520)=>act(async()=>get(id)[method]({nativeEvent:{pageX:280,pageY:y,timestamp:ms,touches:[{}],identifier:1}}))
- const press=()=>click('begin','onResponderGrant',0)
- const up=(ms:number)=>click('stop','onResponderRelease',ms)
+ const click=(id:string)=>act(async()=>{get(id).onPress()})
+ const press=()=>click('begin')
  await render('one')
  assert.deepEqual([grants,sessionReads,streams,calls.length],[0,0,0,0])
  await press()
@@ -120,13 +122,12 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  }else{
    assert.equal(requests,1)
    assert.deepEqual([grants,sessionReads,streams,calls.length,busy.length],[0,0,0,0,0])
-   await click('begin','onResponderRelease',560)
    await render('one')
-   await act(async()=>get('begin').onAccessibilityAction({nativeEvent:{actionName:'activate'}}))
+   await press()
    assert.equal(requests,2,'a dismissal needs a new explicit action')
    voiceAllowed=true
    await render('one')
-   await click('begin','onResponderRelease',950)
+   assert.equal(get('begin').onResponderRelease,undefined)
    assert.deepEqual([grants,sessionReads,streams,calls.length,busy.length],[0,0,0,0,0])
    await press()
    assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[0,1,0,0,0])
@@ -140,7 +141,9 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
      await act(async()=>status('active'))
      modal=false
    }
-   await click('stop','onResponderMove',410,410)
+   get('waiting')
+   assert.ok(!controls.has('dictation-stop'))
+   await click('cancel')
    await act(async()=>wake())
    assert.equal(sessionReads,0)
    assert.equal(stream.isStreaming,false)
@@ -149,10 +152,10 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    // A short empty take ends before the socket is ready. Typing and
    // dictating are both available while the transient hint is visible.
    await press()
-   await up(510)
+   await click('stop')
    const idle=()=>{
      assert.equal(get('empty').children,'Govor nije prepoznat.')
-     assert.equal(get('begin').onStartShouldSetResponder(),true)
+     assert.ok(!get('begin').disabled)
      assert.equal(controls.has('dictation-cancel'),false)
      assert.equal(controls.has('dictation-panel'),false)
      assert.equal(busy.at(-1),false)
@@ -171,7 +174,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    for(const interrupt of [true,false]){
      delayedReset=true
      await press()
-     await up(510)
+     await click('stop')
      delayedReset=false
      idle()
      const previous=streams
@@ -184,7 +187,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
      if(interrupt)await act(async()=>status('active'))
    }
    await act(async()=>{socket.event('ready');stream.buffer()})
-   await up(610)
+   await click('stop')
    const done=socket.onmessage!
    await act(async()=>done({data:'{"kind":"error","code":"EMPTY"}'}))
    idle()
@@ -195,41 +198,47 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    assert.deepEqual(received,[])
    await act(async()=>stream.buffer())
    assert.equal(socket.sent.length,0)
-   await click('stop','onResponderMove',410,410)
+   const staleStop=get('stop').onPress,staleCancel=get('cancel').onPress
+   await click('cancel')
    assert.equal(socket.sent.length,1)
    assert.equal(socket.sent[0],'cancel')
    assert.ok(stream.released)
    await press()
-   await up(79)
+   await act(async()=>{staleStop();staleCancel()})
+   assert.ok(stream.isStreaming,'the previous take cannot stop a fresh microphone')
+   const silence=path
+   assert.equal((silence.match(/M/g)??[]).length,28)
+   assert.match(get('time').children,/^0:00 \/ /)
    await act(async()=>{stream.buffer();socket.event('ready');socket.event('preview','Prvi');socket.event('preview','Други')})
+   assert.notEqual(path,silence,'a measured input changes the waveform')
    assert.equal(get('preview').children,'Drugi')
-   await click('stop','onResponderGrant',1000)
-   await up(1060)
+   await click('stop')
+   assert.equal(get('waiting').children,'Pripremamo tekst…')
+   assert.equal(controls.has('dictation-stop'),false)
    assert.equal(socket.sent.at(-1),'release')
    assert.equal(socket.sent.filter(v=>typeof v!=='string').reduce((sum,v)=>sum+v.byteLength,0),6400)
    await act(async()=>socket.event('final','Порука'))
-   assert.deepEqual(received,[['Poruka',true]])
+   assert.deepEqual(received,['Poruka'])
    await press()
    await act(async()=>stream.buffer())
-   await up(630)
+   await click('stop')
    assert.equal(socket.sent.length,0)
    await act(async()=>socket.event('ready'))
    assert.equal(socket.sent.at(-1),'release')
    await act(async()=>socket.event('final','Pustio'))
-   assert.deepEqual(received.at(-1),['Pustio',true])
+   assert.equal(received.at(-1),'Pustio')
    await press()
-   await up(120)
    await act(async()=>{socket.event('ready');stream.buffer();socket.event('preview','Provera')})
-   await click('edit')
+   await click('stop')
    await act(async()=>socket.event('final','Ispravka'))
-   assert.deepEqual(received.at(-1),['Ispravka',false])
+   assert.equal(received.at(-1),'Ispravka')
    await press()
    await act(async()=>{socket.event('ready');stream.buffer();socket.event('preview','Delimicno');status('background')})
    assert.equal(socket.sent.at(-1),'cancel')
    await act(async()=>status('active'))
    assert.equal(received.length,3)
    await click('edit')
-   assert.deepEqual(received.at(-1),['Delimicno',false])
+   assert.equal(received.at(-1),'Delimicno')
    if(os==='android'){
      await press()
      await act(async()=>{
@@ -248,7 +257,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    }
    await press()
    await act(async()=>{socket.event('ready');stream.buffer()})
-   await up(610)
+   await click('stop')
    const late=socket.onmessage!
    await act(async()=>{authChange('SIGNED_OUT',null);late({data:JSON.stringify({kind:'final',text:'Late'})})})
    assert.equal(received.length,4)
@@ -276,10 +285,10 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    assert.equal(requests,3,'revocation gates the next recording')
    assert.deepEqual([grants,sessionReads,streams,calls.length],before)
  }
- if(target!=='local')assert.deepEqual(received.map(a=>a[1]),[true,true,false,false])
+ if(target!=='local')assert.deepEqual(received,['Poruka','Pustio','Ispravka','Delimicno'])
  await act(async()=>root.render(null))
 }
-test('React microphone gestures, permission denial, silence, delayed ready, editing, interruption and logout',async t=>{
+test('tap to dictate, metering, denial, silence, delayed ready, editable text, interruption and logout',async t=>{
  t.mock.timers.enable({apis:['setTimeout']})
  const tick=(ms:number)=>t.mock.timers.tick(ms)
  const doc={nodeType:9,addEventListener:no,removeEventListener:no,activeElement:null,body:null,defaultView:{}}

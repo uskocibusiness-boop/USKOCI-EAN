@@ -20,10 +20,11 @@ type Props = {
   onDiscardEdit?: () => void
 }
 
-// A withdrawn choice or an unrecognised anchor leaves the manual row intact.
+// Manual picking uses only the local area, never an unapproved provider
+// result. A malformed suggestion must not look like a successful lookup.
 function canOpen(draft:Draft,index:number,assist:boolean) {
   const hit=draft.facts.mapRequest?.suggestions?.[index]
-  return !hit || typeof hit!=='object' || (assist && !!suggestedPin(draft,index))
+  return !assist || !hit || typeof hit!=='object' || !!suggestedPin(draft,index)
 }
 
 /** Keep the small map with the answer which introduced it. No device
@@ -67,10 +68,10 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       offer.current={id,version,pending:index==null}
     if (!offer.current?.pending || !active || locked || !labels?.length ||
         draft.market !== 'RS' || draft.role !== 'NEED') return
-    offer.current.pending=false
-    if (index!=null) return
+    if (index!=null) {offer.current.pending=false;return}
     const first=automaticStop(draft,points)
     if (first===undefined || !canOpen(draft,first,assist)) return
+    offer.current.pending=false
     Keyboard.dismiss()
     search(true)
     edit({ ...flow, index:first })
@@ -108,7 +109,9 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
       edit(change.save ? {...change.next,index} : {...cancelReplacement(),index:undefined})
     } else {
       const next=change.next
-      edit(next.index!=null && !canOpen(draft,next.index,assist) ? {...next,index:undefined} : next,true)
+      // Closing the enlarged first map must not suppress the next proposal.
+      if (next.index!=null) search(true)
+      edit(next,true)
     }
     if (change.save) onSave(change.save)
   }

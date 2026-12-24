@@ -1,11 +1,11 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { router, useIsFocused } from 'expo-router'
 import {
-  ArrowLeftIcon, BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon,
+  BellIcon, CaretRightIcon, XIcon, GearSixIcon,
   BriefcaseIcon, ListChecksIcon, PaperPlaneTiltIcon, CalendarBlankIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
@@ -16,35 +16,14 @@ import { useRead } from '@/data/requests'
 import { Logo } from './art'
 import { IconButton, Row, T, Touch } from './controls'
 import { Rule } from './page'
-import { SearchBar } from './search'
 import { color } from './theme'
 
-type Search = {
-  open:boolean; toggle:(open:boolean)=>void; value:string; onChange:(value:string)=>void; hint:string; testID:string
-}
-
-export function MainHeader({ title, search }: { title?:string; search?:Search }) {
+export function MainHeader({ title, actions }: { title?:string; actions?:ReactNode }) {
   if (!title) return <HomeHeader />
-  if (search?.open) return <HeaderSearch search={search} />
   return <View style={s.header} testID="section-header">
     <T tone="title" accessibilityRole="header" style={s.grow} numberOfLines={1}
       adjustsFontSizeToFit minimumFontScale={.7} maxFontSizeMultiplier={1.6}>{title}</T>
-    {search && <IconButton label={search.hint} icon={MagnifyingGlassIcon} size={25} plain testID="open-search" style={s.action}
-      onPress={() => search.toggle(true)}/>}
-  </View>
-}
-
-function HeaderSearch({ search }: { search:Search }) {
-  const t = useT()
-  const {width,fontScale} = useWindowDimensions()
-  const {left,right} = useSafeAreaInsets()
-  // Allow for the back action and the field's inset and magnifier.
-  const textWidth = Math.min(760,width-2*Math.max(left,right))-120
-  return <View style={[s.header,s.search]} testID="section-search">
-    <IconButton label={t('Nazad')} testID="close-search" icon={ArrowLeftIcon} plain style={s.action}
-      onPress={() => { search.onChange('');search.toggle(false) }}/>
-    <View style={s.grow}><SearchBar text={search.value} change={search.onChange} testID={search.testID}
-      hint={textWidth<160*fontScale ? t('Traži') : search.hint} autoFocus /></View>
+    {actions}
   </View>
 }
 
@@ -155,8 +134,6 @@ const s = StyleSheet.create({
   homeBell:{width:56,height:56,paddingTop:14},
   homeAccount:{minHeight:48,flexDirection:'column',alignItems:'center',justifyContent:'center',gap:1},
   grow:{flex:1,minWidth:0},
-  action:{width:48,height:48},
-  search:{paddingLeft:6,gap:4},
   menuCompact:{paddingHorizontal:10},
   veil:{flex:1,backgroundColor:color.veil,alignItems:'flex-end'},
   menu:{width:'100%',transformOrigin:'right top',maxWidth:390,flexShrink:1,borderRadius:26,overflow:'hidden',backgroundColor:color.paper},

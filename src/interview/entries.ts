@@ -19,6 +19,7 @@ export function unconfirmedFirstTurn(op:Journal) {
 // permission to repeat the failed request.
 export type Fields = { text:string; focus?:InterviewFocus; chatMediaIds?:string[]; restoredRequestId?:string }
 export type Input = Fields & { version:number; fromServer:boolean }
+export type LocalConversation = {id:string;role:Role;at:number;title:string;waiting:boolean}
 type Entry = { operation?:Journal; question?:MapTicket; input?:Input; route?:PendingRoute; at:number }
 type Store = {
   getItem(key:string):Promise<string|null>
@@ -126,6 +127,31 @@ export function createEntries(store:Store, now = Date.now) {
     }
     return {
       valid,
+      // The first message may exist only on this device. Read its title on
+      // demand, never copy it into the index or the server's query cache.
+      localConversations: () => queue(async () => {
+        const rows:LocalConversation[]=[]
+        if (!valid()) return rows
+        for (const {id,at,localFirst:first} of await index()) {
+          if (first===false || expired(at) || !valid(id)) continue
+          const entry=await read(id)
+          if (!entry || expired(entry.at) || !localFirst(entry)) continue
+          const packet=entry.operation && unconfirmedFirstTurn(entry.operation)
+          const source=packet || entry.input
+          if (!source || (!source.text.trim() && !source.chatMediaIds?.length)) continue
+          rows.push({id,role,at:entry.at,title:source.text.trim().slice(0,100),waiting:!!packet})
+        }
+        return rows.filter(row=>valid(row.id))
+      }),
+      removeLocal: ({id,at}:LocalConversation) => queue(async () => {
+        if (!valid(id)) return false
+        const entry=await read(id)
+        // The user may have sent this message since opening history.
+        if (!valid(id) || !entry || entry.at!==at || entry.operation || !localFirst(entry)) return false
+        await drop(id)
+        account.deleted.add(id)
+        return true
+      }),
       claimQuestion(id:string,question:MapTicket) {
         const key='map:'+question.requestId
         if (role!=='NEED' || !valid(id) || account.sending.has(key)) return
@@ -242,6 +268,18 @@ export function createEntries(store:Store, now = Date.now) {
             entry.question.requestId!==question.requestId) return false
         // Consume before the sole recovery attempt. Preserve newer edits.
         await put(id,{input:entry.input,route:entry.route},false,entry.at)
+        return valid(id)
+      }),
+      // Save even if the debounce timer or a previous write is still in
+      // flight. A newer editor or a receipt on another screen always wins.
+      archive: (id:string,editor?:{input:Input|undefined}) => queue(async ()=>{
+        if (!valid(id)) return false
+        const current=await read(id)
+        const stored=JSON.stringify(current?.input)
+        if (!valid(id) || current?.operation || stored!==JSON.stringify(seen?.id===id ? seen.input : undefined)) return false
+        if (editor && stored!==JSON.stringify(editor.input))
+          await put(id,{input:editor.input,route:current?.route,question:current?.question},false)
+        await unpin(id)
         return valid(id)
       }),
       detach: (id:string, expected?:Journal) => queue(async ()=>{

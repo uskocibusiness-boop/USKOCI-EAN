@@ -1,6 +1,14 @@
 import type { FeatureStrings } from './types.ts'
 
 export const priceFilters = {
+  'Način obračuna': {
+    'sr-Cyrl': 'Начин обрачуна', bs: 'Način obračuna', hr: 'Način obračuna', sl: 'Način obračuna',
+    mk: 'Начин на пресметка', sq: 'Mënyra e llogaritjes', en: 'Pricing basis',
+  },
+  'Valuta': {
+    'sr-Cyrl': 'Валута', bs: 'Valuta', hr: 'Valuta', sl: 'Valuta',
+    mk: 'Валута', sq: 'Monedha', en: 'Currency',
+  },
   'Po satu po osobi': {
     'sr-Cyrl': 'По сату по особи', bs: 'Po satu po osobi', hr: 'Po satu po osobi', sl: 'Na uro na osebo',
     mk: 'На час по лице', sq: 'Në orë për person', en: 'Per hour per person',

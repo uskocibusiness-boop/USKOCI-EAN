@@ -181,10 +181,10 @@ test('the entry screen keeps the two illustrations together across phone sizes',
 
 test('normal text fits a short portrait with safe insets and a configured sign-in provider',()=>{
   for(const [w,h,chrome] of [[274,578,102],[320,568,72],[360,640,90],[390,845,100],[412,923,114]]) {
-    const {space,logo,artwork,leading,gap}=entryLayout(w,h,1)
+    const {space,logo,artwork,leading,gap,compact}=entryLayout(w,h,1)
     const branding=space+Math.ceil(logo*724/2322)
-    const intro=2*leading+gap+artwork+6+2*22
-    const actions=2*53+9+8+50
+    const intro=2*leading+gap+artwork+6+2*(compact?20:22)
+    const actions=compact?2*48+2*6+18+6+48:2*53+2*8+4+21+12+56
     assert.ok(branding+intro+actions+30<=h-chrome,'portrait '+w+'×'+h)
   }
 })

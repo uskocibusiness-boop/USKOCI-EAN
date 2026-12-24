@@ -52,6 +52,15 @@ export const filters = {
     sq: 'Në këtë pajisje ruajmë filtrat e zgjedhur pa vendndodhjen e telefonit dhe pjesën e shfaqur të hartës. Njoftimet mbeten të pandryshuara.',
     en: 'We save your filters on this device without your phone’s location or the visible map area. Notification settings stay the same.',
   },
+  'Filteri ostaju na ovom uređaju. Obaveštenja se ne menjaju.': {
+    'sr-Cyrl': 'Филтери остају на овом уређају. Обавештења се не мењају.',
+    bs: 'Filteri ostaju na ovom uređaju. Obavještenja se ne mijenjaju.',
+    hr: 'Filtri ostaju na ovom uređaju. Obavijesti se ne mijenjaju.',
+    sl: 'Filtri ostanejo v tej napravi. Obvestila se ne spremenijo.',
+    mk: 'Филтрите остануваат на овој уред. Известувањата не се менуваат.',
+    sq: 'Filtrat ruhen në këtë pajisje. Njoftimet nuk ndryshojnë.',
+    en: 'Filters stay on this device. Notifications stay the same.',
+  },
   'Pretraga je sačuvana': {
     'sr-Cyrl': 'Претрага је сачувана', bs: 'Pretraga je sačuvana', hr: 'Pretraga je spremljena',
     sl: 'Iskanje je shranjeno', mk: 'Пребарувањето е зачувано', sq: 'Kërkimi u ruajt', en: 'Search saved',

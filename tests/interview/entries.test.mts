@@ -18,6 +18,17 @@ function fixture() {
   return {entries,vault,memory,scope:entries.scope('a','NEED'),advance:()=>{ time+=24*3600_000 }}
 }
 
+test('device history uses the same private draft and expiry without putting its caption in the index',async()=>{
+  const {scope,vault,advance}=fixture()
+  await scope.compose('first',input)
+  assert.ok(await scope.archive('first'))
+  assert.equal((await scope.localConversations())[0].title,input.text.slice(0,100))
+  assert.ok(!(await vault.getItem('draft.a.NEED.index'))?.includes('Потребно'))
+  advance()
+  assert.deepEqual(await scope.localConversations(),[])
+  assert.equal(await scope.load('first'),undefined)
+})
+
 test('unsent input is private to the account, role and explicit draft, without an outgoing receipt',async()=>{
   const {entries,scope,vault} = fixture()
   assert.equal(await scope.compose('first',input),true)

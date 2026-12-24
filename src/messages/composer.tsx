@@ -10,7 +10,7 @@ import { Failure } from '@/data/rpc'
 import { useCommand } from '@/data/requests'
 import { issue } from '@/jobs/problem'
 import { discardMedia, MediaPhoto, PhotoButton, VoicePlayer, VoiceRecorder } from '@/media'
-import { IconButton, Notice } from '@/ui/controls'
+import { Button, IconButton, Notice } from '@/ui/controls'
 import { color, type } from '@/ui/theme'
 import type { Outgoing } from './models'
 import { Quote } from './quote'
@@ -26,8 +26,9 @@ type ComposerProps = {
 function useDraft() {
   const [text,change]=useState('')
   const [file,attach]=useState<Attachment>()
+  const [duration,setDuration]=useState<number>()
   const command=useCommand()
-  return {text,change,file,attach,command}
+  return {text,change,file,attach,command,duration,setDuration}
 }
 
 // Keep only the draft and its original request ID through a failed refresh.
@@ -52,6 +53,7 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
   const {run,pending,error,clear}=command
   const cache=useQueryClient()
   const canSend=!!text.trim() || !!file
+  const reviewVoice=file?.kind==='MESSAGE_VOICE'
   const disabled=pending || choosing || recording
   const uncertain=error instanceof Failure && error.uncertain
   const rejected=error instanceof Failure && error.code==='REPLY_UNAVAILABLE'
@@ -113,13 +115,13 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
       <IconButton label={t('Uklonite citat')} testID="cancel-reply" plain icon={XIcon} size={20}
         disabled={pending} onPress={cancelReply}/>
     </View>}
-    <View style={s.composer}>
+    <View style={reviewVoice?s.review:s.composer}>
       {!recording && !file && !text.trim() && <PhotoButton kind="MESSAGE_PHOTO" compact disabled={pending}
         onBusyChange={upload} onReady={mediaId => { Keyboard.dismiss();attach({kind:'MESSAGE_PHOTO',mediaId}) }} />}
-      {file ? <View style={s.preview}>
+      {file ? <View style={reviewVoice?s.voicePreview:s.preview}>
         <IconButton label={t('Uklonite prilog')} testID="remove-attachment" disabled={pending} plain size={20} icon={XIcon} onPress={remove}/>
         {file.kind==='MESSAGE_PHOTO' ? <MediaPhoto mediaId={file.mediaId} label={t('Fotografija')}
-          style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId}/>}
+          style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId} durationMs={draft.duration}/>}
       </View> : !recording && <TextInput ref={input} style={[s.input,short && {maxHeight:58,paddingVertical:5}]} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
         testID="message-input" multiline autoCapitalize="sentences" textAlignVertical="center"
         editable={!choosing && !recording} accessibilityLabel={hint} placeholder={hint}
@@ -130,7 +132,13 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
       </View> : !canSend ? <VoiceRecorder disabled={choosing||pending} onBusy={active => {
         if (active) Keyboard.dismiss()
         voice(active)
-      }} onReady={mediaId => attach({kind:'MESSAGE_VOICE',mediaId})} /> :
+      }} onReady={(mediaId,duration) => {
+        if (!mediaId || !Number.isFinite(duration) || duration<=0) return
+        draft.setDuration(duration)
+        attach({kind:'MESSAGE_VOICE',mediaId})
+      }} /> : reviewVoice ?
+        <Button testID="message-send" disabled={disabled||blocked} icon={PaperPlaneTiltIcon}
+          label={uncertain?t('Pošaljite ponovo'):t('Pošaljite glasovnu poruku')} onPress={() => void send()}/> :
         <IconButton testID="message-send" disabled={disabled||blocked} label={uncertain?t('Pošaljite ponovo'):t('Pošaljite')} icon={PaperPlaneTiltIcon} ink={color.paper}
           plain onPress={() => void send()} style={s.send}/>}
     </View>
@@ -140,7 +148,9 @@ const s=StyleSheet.create({
   response:{flexDirection:'row',alignItems:'center',gap:6,marginHorizontal:-6},
   grow:{flex:1},
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:7,justifyContent:'center',marginHorizontal:-7 },
-  spinner:{width:46,height:46,alignItems:'center',justifyContent:'center'},
+  review:{gap:6},
+  voicePreview:{flexDirection:'row',gap:12,alignItems:'center',borderRadius:18,backgroundColor:color.tint,padding:5},
+  spinner:{width:46,height:46,alignItems:'center',justifyContent:'center',alignSelf:'center'},
   preview:{ flex:1,flexDirection:'row',gap:7,alignItems:'center',flexWrap:'wrap' },
   input:{ ...type.body,borderWidth:1,borderColor:color.line,paddingHorizontal:14,paddingVertical:10,
     minHeight:46,maxHeight:128,borderRadius:22,flex:1,backgroundColor:color.wash },

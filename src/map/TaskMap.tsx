@@ -19,7 +19,7 @@ import { Pins } from './pins.tsx'
 import { styleJson } from './style.ts'
 import type { CameraReason, MapBounds, MapCamera, MapMarker, TaskMapProps } from './types.ts'
 
-type Status = 'loading' | 'ready' | 'error'
+type Phase = 'loading' | 'slow' | 'ready' | 'error'
 type Snapshot = { camera: MapCamera; frame?: MapBounds }
 type Move = { target: MapCamera; reason: Exclude<CameraReason, 'initial' | 'layout'> }
 const none: readonly MapMarker[] = []
@@ -96,7 +96,10 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
   const reduced = useReducedMotion()
   const network = useNetInfo()
   const offline = network.isConnected === false || network.isInternetReachable === false
-  const [status, setStatus] = useState<Status>('loading')
+  const [phase, setPhase] = useState<Phase>('loading')
+  // At the deadline keep offering the existing manual fallback to callers.
+  // The current map may still finish. A native or camera failure needs a retry.
+  const status = phase === 'slow' ? 'error' : phase
   const [zoom, setZoom] = useState(seed.zoom)
   const [browsed, setBrowsed] = useState(false)
   const [initial] = useState<InitialViewState>(() => ({
@@ -151,7 +154,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
       pending.current = null
       clearTimeout(timer.current)
       live.current.options.onMoving?.(false)
-      setStatus('error')
+      setPhase('error')
     }
     // Some native versions suppress the idle event for an already centered point. One bounded read, no polling.
     timer.current = setTimeout(async () => {
@@ -182,7 +185,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     }
     live.current.options.onStatus?.(status)
     if (status !== 'loading') return
-    const timeout = setTimeout(() => setStatus('error'), 15_000)
+    const timeout = setTimeout(() => setPhase(current => current === 'loading' ? 'slow' : current), 15_000)
     return () => clearTimeout(timeout)
   }, [status])
 
@@ -224,7 +227,8 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
       accessibilityLabel={pick ? t('Mapa za izbor mesta') : t('Mapa zadataka')}
       compass={false} attribution={false} logo={false} scaleBar={false} touchPitch={false} touchRotate={false}
       pointerEvents={interactive ? 'auto' : 'none'} dragPan={interactive} touchZoom={interactive}
-      onDidFinishLoadingMap={() => setStatus('ready')} onDidFailLoadingMap={() => setStatus('error')}
+      onDidFinishLoadingMap={() => setPhase(current => current === 'error' ? current : 'ready')}
+      onDidFailLoadingMap={() => setPhase('error')}
       onRegionWillChange={event => {
         if (!event.nativeEvent.userInteraction || !interactive) return
         clearTimeout(timer.current)
@@ -258,7 +262,9 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     {activeArea && status !== 'ready' && <View style={[s.notice, activeArea]} accessibilityLiveRegion="polite">
       {status === 'loading' ? <ActivityIndicator accessibilityLabel={t('Učitavanje')} color={color.green} />
         : <View style={s.error}>
-          <Text style={[type.detail,{textAlign:'center'}]}>{t('Mapa trenutno nije dostupna.')}</Text>
+          <Text style={[type.detail,{textAlign:'center'}]}>
+            {phase === 'slow' ? t('Mapa se još učitava.') : t('Mapa trenutno nije dostupna.')}
+          </Text>
           <LinkButton label={t('Pokušajte ponovo')} style={{alignSelf:'center'}} onPress={retry} />
         </View>}
     </View>}

@@ -9,12 +9,14 @@ import * as agreements from '../../src/agreements/models.ts'
 import * as theme from '../../src/ui/theme.ts'
 import * as format from '../../src/jobs/format.ts'
 import * as offer from '../../src/jobs/offer.ts'
+import * as applicantOrder from '../../src/jobs/applicant-order.ts'
+import {applications} from '../../src/i18n/strings/applications.ts'
 import * as region from '../../src/region/index.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;footer?:React.ReactNode;keyboard?:boolean;
+type Control={scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
   onPress?():void;onChangeText?(v:string):void;disabled?:boolean;checked?:boolean;visible?:boolean}
 
 test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
@@ -34,7 +36,9 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     assert.ok(item?.onPress && !item.disabled,id)
     await item.onPress()
   })
-  const t=(key:string,args?:Record<string,string>)=>key.replace(/\{(\w+)\}/g,(_,v:string)=>args?.[v]??'')
+  let language='sr-Latn',route=''
+  const t=(key:string,args?:Record<string,string>)=>(language==='en' && Object.hasOwn(applications,key)
+    ? applications[key as keyof typeof applications].en : key).replace(/\{(\w+)\}/g,(_,v:string)=>args?.[v]??'')
   const person={id:'worker',name:'Osoba iz prijave',rating:4.8,reviews:3,avatarId:null}
   const task={title:'Usluga po dogovoru',state:'OPEN',timeKind:'FLEXIBLE',durationMinutes:75,
     mode:'ON_SITE',places:[{city:'Kikinda'}],exactPlaces:[{privateLabel:'Skriveni broj'}],people:3}
@@ -45,18 +49,21 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:widget,ScrollView:widget,Modal:widget,KeyboardAvoidingView:widget,Pressable:widget,
+      FlatList:({data,renderItem}:{data:object[];renderItem:(row:{item:object})=>React.ReactNode})=>
+        data.length?renderItem({item:data[0]}):null,
       StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop,isVisible:()=>false,addListener:()=>({remove:noop})},
       useWindowDimensions:()=>({width:320,height:590,fontScale:1.6})},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:20,bottom:10,left:0,right:0})},
     'react-native-reanimated':{useReducedMotion:()=>true},
-    'expo-router':{useIsFocused:()=>true,router:{replace:noop}},'@tanstack/react-query':{useQueryClient:noop},
+    'expo-router':{useIsFocused:()=>true,router:{replace:noop,push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:noop},
+    '@/data/pages':{usePages:()=>({data,items:[data]})},'./applicant-order':applicantOrder,'@/account/logic':{accountId:noop},
     '@/auth/account':{useAccount:()=>({account:{userId:'me'}})},
     '@/account/shared':{useVisit:()=>()=>()=>true,Portrait:noop},'./shared':{Portrait:noop},'./capacity':status,
     '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Check:widget,
       LinkButton:widget,Row:widget,Notice:widget},
     '@/ui/theme':theme,'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:widget},
-    '@/i18n':{useLocale:()=>({t,language:'sr-Latn'}),useT:()=>t},'@/i18n/quantities':{countText:()=> '2 osobe'},
+    '@/i18n':{useLocale:()=>({t,language}),useT:()=>t},'@/i18n/quantities':{countText:()=> '2 osobe',timeAgo:noop},
     '@/data/requests':{useRead:()=>({data}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
       calls.push([op,body]);return {id:'receipt'}
     }})},
@@ -75,12 +82,53 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
   mocks['@/account/person-dialog']=load('account/person-dialog')
   mocks['@/account/service-capacity']=load('account/service-capacity')
   mocks['./card']=load('jobs/card')
-  const application=load('jobs/applications').ApplicationDetail!
+  const {ApplicationDetail:application,Applications}=load('jobs/applications')
   const agreement=load('agreements/action').ActionSheet!
   const show=()=>act(async()=>root.render(h(application,{id:'a'})))
   const action=(name:string,restricted=false)=>act(async()=>root.render(h(agreement,{key:name,action:name,
     g:{id:'g',version:3,task,person,events:[],state:'AWAITING',owner:true,restricted},close:()=>{closed++},reload:noop})))
   try {
+    await context.test('u listi se vide izvor cene i odlomak, a dodir otvara celu prijavu',async check=>{
+      check.after(()=>{language='sr-Latn';data=row})
+      const note='Mogu danas.\n\n\nPonesem i alat. '+'🟩'.repeat(185)+' Kraj.'
+      const candidate={...row,taskId:'task',task:null,mine:false,note,minimum:123398}
+      const list=(priceMode:string,changes={})=>act(async()=>{
+        data={...candidate,...changes}
+        root.render(h(Applications,{job:{...task,id:'task',mine:true,currency:'RSD',priceMode},expired:false}))
+      })
+      await list('MY_PRICE')
+      assert.match(text(),/Osoba iz prijave/)
+      assert.match(text(),/Prihvata vašu cenu/)
+      assert.match(text(),/1\.?233,99 RSD/)
+      assert.ok(get('provider-info'))
+      const preview=[...active].find(p=>p.numberOfLines===3 && String(p.children).startsWith('Mogu'))
+      assert.match(String(preview?.children),/^Mogu danas\. Ponesem i alat\. 🟩+…$/u)
+      await press('candidate-a')
+      assert.equal(route,'/prijava/a')
+      data={...row,note}
+      await show()
+      assert.ok([...active].some(p=>p.children===note))
+      const proposed={amount:123400,minimum:123400,selectionAmount:123400,note:'  '}
+      await list('OFFERS',proposed)
+      assert.match(text(),/Predlaže cenu/)
+      assert.match(text(),/1\.?234 RSD/)
+      language='en'
+      await list('MY_PRICE')
+      assert.match(text(),/Accepts your price/)
+      await list('OFFERS',proposed)
+      assert.match(text(),/Proposed price/)
+      assert.doesNotMatch(text(),/Accepts your price|Mogu danas/)
+      for (const state of [{state:'DECLINED'},{selectionAmount:null},{taskId:'other'}]) {
+        await list('MY_PRICE',state)
+        assert.doesNotMatch(text(),/Accepts your price|Proposed price/)
+      }
+      await list('MY_PRICE',{agreementId:'g',state:'SELECTED'})
+      assert.doesNotMatch(text(),/Accepts your price|Proposed price/)
+      await press('candidate-a')
+      assert.equal(route,'/dogovor/g')
+      await list('MY_PRICE',{blocked:true})
+      assert.ok(!get('candidate-a') && !text().includes('Mogu danas'))
+    })
     await context.test('ponuda i izbor prikazuju istu cenu, uslove, svojstvo i javno mesto',async()=>{
       await show()
       assert.equal(get('application')?.scrollFooterOnShortScreen,true)

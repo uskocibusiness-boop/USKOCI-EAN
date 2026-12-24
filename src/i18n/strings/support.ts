@@ -90,11 +90,17 @@ export const support = {
     sq: 'Dërgimi nuk u konfirmua. Përsëritni të njëjtën kërkesë ose kontrolloni çështjet tuaja.',
     en: 'We couldn’t confirm delivery. Retry the same request or check your cases.',
   },
-  'Izabrani sadržaj je „{target}“.': {
-    'sr-Cyrl': 'Изабрани садржај је „{target}“.', bs: 'Odabrani sadržaj je „{target}“.',
-    hr: 'Odabrani sadržaj je „{target}“.', sl: 'Izbrana vsebina je »{target}«.',
-    mk: 'Избраната содржина е „{target}“.', sq: 'Përmbajtja e zgjedhur është “{target}”.',
-    en: 'You selected “{target}”.',
+  'Tema zahteva': {
+    'sr-Cyrl': 'Тема захтева', bs: 'Tema zahtjeva', hr: 'Tema zahtjeva', sl: 'Tema zahtevka',
+    mk: 'Тема на барањето', sq: 'Tema e kërkesës', en: 'Request topic',
+  },
+  'Prijava korisnika': {
+    'sr-Cyrl': 'Пријава корисника', bs: 'Prijava korisnika', hr: 'Prijava korisnika',
+    sl: 'Prijava uporabnika', mk: 'Пријава на корисник', sq: 'Raportim i përdoruesit', en: 'Report a user',
+  },
+  'Problem u dogovoru': {
+    'sr-Cyrl': 'Проблем у договору', bs: 'Problem u dogovoru', hr: 'Problem u dogovoru',
+    sl: 'Težava z dogovorom', mk: 'Проблем со договорот', sq: 'Problem me marrëveshjen', en: 'Agreement issue',
   },
   'Javni odgovor': {
     'sr-Cyrl': 'Јавни одговор', bs: 'Javni odgovor', hr: 'Javni odgovor', sl: 'Javni odgovor',
@@ -171,14 +177,18 @@ export const support = {
     'sr-Cyrl': 'Одлука је донета', bs: 'Odluka je donesena', hr: 'Odluka je donesena',
     sl: 'Odločitev je sprejeta', mk: 'Одлуката е донесена', sq: 'Vendimi është marrë', en: 'Decision made',
   },
-  'Opišite šta se dogodilo u najmanje 5 znakova. Izostavite lozinke i kodove.': {
-    'sr-Cyrl': 'Опишите шта се догодило у најмање 5 знакова. Изоставите лозинке и кодове.',
-    bs: 'Opišite šta se dogodilo u najmanje 5 znakova. Izostavite lozinke i kodove.',
-    hr: 'Opišite što se dogodilo u najmanje 5 znakova. Izostavite lozinke i kodove.',
-    sl: 'Z vsaj 5 znaki opišite, kaj se je zgodilo. Izpustite gesla in kode.',
-    mk: 'Опишете што се случило со најмалку 5 знаци. Изоставете ги лозинките и кодовите.',
-    sq: 'Përshkruani çfarë ndodhi me të paktën 5 karaktere. Mos përfshini fjalëkalime ose kode.',
-    en: 'Describe what happened in at least 5 characters. Leave out passwords and codes.',
+  'Opišite šta se dogodilo': {
+    'sr-Cyrl': 'Опишите шта се догодило', bs: 'Opišite šta se dogodilo', hr: 'Opišite što se dogodilo',
+    sl: 'Opišite, kaj se je zgodilo', mk: 'Опишете што се случило', sq: 'Përshkruani çfarë ndodhi',
+    en: 'Describe what happened',
+  },
+  'Najmanje 5 znakova. Izostavite lozinke i kodove.': {
+    'sr-Cyrl': 'Најмање 5 знакова. Изоставите лозинке и кодове.',
+    bs: 'Najmanje 5 znakova. Izostavite lozinke i kodove.', hr: 'Najmanje 5 znakova. Izostavite lozinke i kodove.',
+    sl: 'Vsaj 5 znakov. Izpustite gesla in kode.',
+    mk: 'Најмалку 5 знаци. Изоставете ги лозинките и кодовите.',
+    sq: 'Të paktën 5 karaktere. Mos përfshini fjalëkalime ose kode.',
+    en: 'At least 5 characters. Leave out passwords and codes.',
   },
   'Osvežite prikaz': {
     'sr-Cyrl': 'Освежите приказ', bs: 'Osvježite prikaz', hr: 'Osvježite prikaz', sl: 'Osvežite prikaz',
@@ -292,14 +302,14 @@ export const support = {
     'sr-Cyrl': 'Пријава садржаја', bs: 'Prijava sadržaja', hr: 'Prijava sadržaja', sl: 'Prijava vsebine',
     mk: 'Пријава на содржина', sq: 'Raportim i përmbajtjes', en: 'Report content',
   },
-  'Prijavljena osoba ne vidi predmet ni podatke o podnosiocu.': {
-    'sr-Cyrl': 'Пријављена особа не види предмет ни податке о подносиоцу.',
-    bs: 'Prijavljena osoba ne vidi predmet ni podatke o podnosiocu.',
-    hr: 'Prijavljena osoba ne vidi predmet ni podatke o podnositelju.',
-    sl: 'Prijavljena oseba ne vidi primera ali podatkov o prijavitelju.',
-    mk: 'Пријавеното лице не го гледа случајот ниту податоците за подносителот.',
-    sq: 'Personi i raportuar nuk e sheh çështjen ose të dhënat e raportuesit.',
-    en: 'The person you report can’t see the case or the reporter’s details.',
+  'Prijavljena osoba ne vidi prijavu ni vaše podatke.': {
+    'sr-Cyrl': 'Пријављена особа не види пријаву ни ваше податке.',
+    bs: 'Prijavljena osoba ne vidi prijavu ni vaše podatke.',
+    hr: 'Prijavljena osoba ne vidi prijavu ni vaše podatke.',
+    sl: 'Prijavljena oseba ne vidi prijave ali vaših podatkov.',
+    mk: 'Пријавеното лице не ја гледа пријавата ниту вашите податоци.',
+    sq: 'Personi i raportuar nuk e sheh raportimin ose të dhënat tuaja.',
+    en: 'The person you report can’t see the report or your details.',
   },
   'Prikažite ranije poruke': {
     'sr-Cyrl': 'Прикажите раније поруке', bs: 'Prikažite ranije poruke', hr: 'Prikažite ranije poruke',

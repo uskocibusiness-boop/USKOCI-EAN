@@ -9,6 +9,7 @@ import { IconButton, LinkButton, T, Touch } from '@/ui/controls'
 import { Reveal } from '@/ui/loading'
 import { Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
+import { DayNumber, monthLayout } from '@/ui/day-number'
 import { dayText, movePeriod, periodGrid, stepBySwipe, type Period } from './dates.ts'
 import type { ScheduleDays } from './models.ts'
 
@@ -87,10 +88,7 @@ export function Calendar({ day, mode, grid, marks, today, onSelect, onStep, onPi
             !!mark?.worker && (t('Uskačem') + ' ' + mark.worker)].filter(Boolean).join(', ')
           return <Touch key={date} quiet testID={'schedule-day-' + date} style={[s.cell, s.date]}
             accessibilityLabel={label} accessibilityState={{ selected }} onPress={() => onSelect(date)}>
-            <View style={[s.circle, date === today && s.today, selected && s.selected]}>
-              <T tone={date === today || selected ? 'action' : 'detail'} maxFontSizeMultiplier={1.35}
-                ink={selected ? color.paper : outside ? color.secondary : color.ink}>{Number(date.slice(-2))}</T>
-            </View>
+            <DayNumber date={date} today={today} selected={selected} muted={outside} />
             <View style={s.marks}>
               {!!mark?.owner && <View style={[s.dot, s.own]} />}
               {!!mark?.worker && <View style={s.dot} />}
@@ -130,19 +128,11 @@ const s = StyleSheet.create({
     borderBottomWidth: 3, borderBottomColor: 'transparent' },
   active: { borderBottomColor: color.green },
   byLabel: { flexGrow: 1, flexShrink: 1 },
-  title: { flexDirection: 'row', alignItems: 'center', gap: 4, marginVertical: 5 },
+  ...monthLayout,
   pickDate: { flexDirection: 'row', alignItems: 'center', justifyContent:'center', minHeight:46, gap:6 },
   shrink: { flexShrink:1 },
   center: { textAlign: 'center' },
   stretch: { flex: 1 },
-  cells: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 3 },
-  cell: { width: '14.28571%', alignItems: 'center', justifyContent: 'center' },
-  dayName: { minHeight: 27 },
-  date: { minHeight: 48, paddingVertical: 1 },
-  circle: { minHeight: 36, width: '96%', maxWidth: 38, borderRadius: 25, alignItems: 'center',
-    justifyContent: 'center', borderWidth: 1.5, borderColor: 'transparent' },
-  today: { borderColor: color.green, backgroundColor:color.tint },
-  selected: { backgroundColor: color.green },
   marks: { flexDirection: 'row', gap: 4, height: 10, alignItems: 'center' },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: color.green },
   own: { backgroundColor: color.orange, borderRadius: 1.5 },

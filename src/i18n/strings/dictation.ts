@@ -1,6 +1,15 @@
 import type { FeatureStrings } from './types.ts'
 
 export const dictation = {
+  'Dodirnite mikrofon za početak. Zaustavite diktiranje i proverite tekst pre slanja.': {
+    'sr-Cyrl': 'Додирните микрофон за почетак. Зауставите диктирање и проверите текст пре слања.',
+    bs: 'Dodirnite mikrofon za početak. Zaustavite diktiranje i provjerite tekst prije slanja.',
+    hr: 'Dodirnite mikrofon za početak. Zaustavite diktiranje i provjerite tekst prije slanja.',
+    sl: 'Za začetek tapnite mikrofon. Ustavite narekovanje in pred pošiljanjem preverite besedilo.',
+    mk: 'Допрете го микрофонот за да започнете. Запрете го диктирањето и проверете го текстот пред да го испратите.',
+    sq: 'Prekni mikrofonin për të filluar. Ndaloni diktimin dhe kontrolloni tekstin para dërgimit.',
+    en: 'Tap the microphone to start. Stop dictation and review the text before sending.',
+  },
   'Diktirajte tekst': {
     'sr-Cyrl': 'Диктирајте текст',
     bs: 'Diktirajte tekst',

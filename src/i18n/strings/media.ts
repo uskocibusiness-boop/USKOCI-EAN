@@ -1,6 +1,26 @@
 import type { FeatureStrings } from './types.ts'
 
 export const media = {
+  'Snimanje': {
+    'sr-Cyrl': 'Снимање', bs: 'Snimanje', hr: 'Snimanje', sl: 'Snemanje',
+    mk: 'Снимање', sq: 'Regjistrimi', en: 'Recording',
+  },
+  'Pripremamo snimak…': {
+    'sr-Cyrl': 'Припремамо снимак…', bs: 'Pripremamo snimak…', hr: 'Pripremamo snimku…',
+    sl: 'Pripravljamo posnetek…', mk: 'Ја подготвуваме снимката…', sq: 'Po përgatisim regjistrimin…',
+    en: 'Preparing recording…',
+  },
+  'Pošaljite glasovnu poruku': {
+    'sr-Cyrl': 'Пошаљите гласовну поруку', bs: 'Pošaljite glasovnu poruku', hr: 'Pošaljite glasovnu poruku',
+    sl: 'Pošljite glasovno sporočilo', mk: 'Испратете гласовна порака', sq: 'Dërgoni mesazhin zanor',
+    en: 'Send voice message',
+  },
+  'Snimak je prazan. Pokušajte ponovo.': {
+    'sr-Cyrl': 'Снимак је празан. Покушајте поново.', bs: 'Snimak je prazan. Pokušajte ponovo.',
+    hr: 'Snimka je prazna. Pokušajte ponovno.', sl: 'Posnetek je prazen. Poskusite znova.',
+    mk: 'Снимката е празна. Обидете се повторно.', sq: 'Regjistrimi është bosh. Provoni sërish.',
+    en: 'The recording is empty. Try again.',
+  },
   'Dodajte fotografiju': {
     'sr-Cyrl': 'Додајте фотографију', bs: 'Dodajte fotografiju', hr: 'Dodajte fotografiju',
     sl: 'Dodajte fotografijo', mk: 'Додајте фотографија', sq: 'Shtoni një fotografi', en: 'Add photo',

@@ -14,8 +14,8 @@ import * as choiceState from '../../src/privacy/ai-state.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 type Control={testID?:string;disabled?:boolean;visible?:boolean;children?:React.ReactNode
-  header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onText?(text:string,send:boolean):void
-  checked?:boolean;onChange?(checked:boolean):void;requestVoice?():void;voiceAllowed?():boolean;select?(allowed:boolean):void}
+  header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onText?(text:string):void
+  checked?:boolean;onChange?(checked:boolean):void;requestVoice?():void;voiceAllowed?():boolean}
 const nodes=new Map<string,Control>()
 function capture(props:Control) {
   React.useLayoutEffect(()=>{
@@ -84,8 +84,7 @@ test('interview consent gates an actual send or replay, never status, history or
         if(slow && !await new Promise<boolean>(resolve=>{release=resolve})) return false
         choice=enabled?'assist':'manual';maps.push(choice)
         return true
-      },get enabled(){return choice==='assist'}}),
-      MapNotice:noop,MapChoiceButtons:(p:Control)=>h(Button,{...p,testID:'map'})},
+      },get enabled(){return choice==='assist'}})},
   }
   function load(file:string) {
     const source=readFileSync(new URL('../../src/'+file,import.meta.url),'utf8')
@@ -151,9 +150,13 @@ test('interview consent gates an actual send or replay, never status, history or
     await grant()
     assert.ok(control('voice').voiceAllowed!())
     assert.equal(sent.length,2,'allowing voice starts no turn')
-    await act(async()=>control('voice').onText!('Prepis',true))
+    await act(async()=>control('voice').onText!('Prepis'))
+    await render()
+    assert.equal(sent.length,2,'voice text is never sent automatically')
+    assert.equal(session.text,'Prepis')
+    await click('interview-send')
     assert.deepEqual(sent.at(-1),['Prepis',undefined,false])
-    assert.ok(!nodes.has('map'),'a voice greeting is sent without a second prompt')
+    assert.ok(!nodes.has('interview-map-option'),'a voice greeting is sent without a second prompt')
     assert.deepEqual(maps,[])
     assert.ok(!nodes.has('ai-allow'),'one voice-first choice includes the follow-up message')
     await revoke()
@@ -161,7 +164,7 @@ test('interview consent gates an actual send or replay, never status, history or
     choice='choose'
     await render()
     await click('interview-send')
-    assert.ok(!nodes.has('map'))
+    assert.ok(!nodes.has('interview-map-option'))
     await act(async()=>control('ai-optional').onChange!(true))
     await click('ai-cancel')
     assert.deepEqual(maps,[],'cancel does not enable the search')
@@ -171,14 +174,24 @@ test('interview consent gates an actual send or replay, never status, history or
     await grant()
     assert.equal(sent.length,4)
     assert.deepEqual(sent.at(-1),['Bulevar oslobođenja 45, Novi Sad',undefined,true])
-    assert.ok(!nodes.has('map'),'only one decision sheet is used')
+    await render() // The fake map store has no subscription.
+    assert.ok(!nodes.has('interview-map-option'),'the shared choice also hides the inline option')
     assert.deepEqual(maps,['assist'])
     choice='choose'
     session.text='Temerinska 40, Novi Sad'
     await render()
+    assert.equal(control('interview-map-option').checked,false,'the check is opt-in before sending')
+    assert.ok(!nodes.has('ai-allow'))
+    await act(async()=>control('interview-map-option').onChange!(true))
+    assert.equal(control('interview-map-option').checked,true)
+    assert.equal(sent.length,4,'checking the inline option never submits')
+    session.text='Temerinska 41, Novi Sad'
+    await render()
+    assert.equal(control('interview-map-option').checked,false,'another address cannot inherit a pending check')
+    session.text='Temerinska 40, Novi Sad'
+    await render()
     await click('interview-send')
-    assert.equal(sent.length,4,'if the assistant already has permission only the location choice remains')
-    await act(async()=>control('map').select!(false))
+    assert.deepEqual(maps,['assist','manual'])
     assert.deepEqual(sent.at(-1),['Temerinska 40, Novi Sad',undefined,false])
     await revoke()
     session.text=''
@@ -196,9 +209,12 @@ test('interview consent gates an actual send or replay, never status, history or
     assert.equal(retries.length,1)
     await click('interview-retry')
     await grant()
-    assert.equal(retries.length,1)
-    await act(async()=>control('map').select!(true))
-    assert.deepEqual(retries,[false,true])
+    assert.deepEqual(retries,[false,false],'replaying after opt-out stays manual without a second prompt')
+    assert.deepEqual(maps,['assist','manual'])
+    choice='assist'
+    await render()
+    await click('interview-retry')
+    assert.deepEqual(retries,[false,false,true],'a valid choice can be re-used on a previously authorized packet')
     assert.equal(checks,0)
     await revoke()
     await click('interview-retry')
@@ -209,8 +225,8 @@ test('interview consent gates an actual send or replay, never status, history or
     owner='b'
     focused=true
     await render()
-    assert.ok(!nodes.has('map') && !access.isAllowed('assistant'))
-    assert.deepEqual(retries,[false,true])
+    assert.ok(!nodes.has('interview-map-option') && !access.isAllowed('assistant'))
+    assert.deepEqual(retries,[false,false,true])
     session.pending=undefined
     session.unreceived=false
     session.busy=false
@@ -228,8 +244,9 @@ test('interview consent gates an actual send or replay, never status, history or
     assert.equal(sent.length,5,'no unapproved transmission when storage fails')
     assert.equal(session.text,'Lenke Dunđerski 8.')
     await render()
+    assert.equal(control('interview-map-option').checked,false)
+    await act(async()=>control('interview-map-option').onChange!(true))
     await click('interview-send')
-    await act(async()=>control('map').select!(true))
     session.text='Dopuna dok se čuva.'
     await render()
     await act(async()=>release!(true))

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, t
 import { FlatList, Keyboard, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type ListRenderItem } from 'react-native'
 import { router } from 'expo-router'
 import {
-  ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon, UserIcon,
+  ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon,
 } from '@/ui/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useT } from '@/i18n'
@@ -13,7 +13,7 @@ import { MediaPhoto, VoicePlayer } from '@/media'
 import { Art } from '@/ui/art'
 import { ListLoading } from '@/ui/loading'
 import { IconButton, LinkButton, Row, T, Touch } from '@/ui/controls'
-import { Empty, Loading, Screen, Sheet } from '@/ui/page'
+import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
 import { color, lift } from '@/ui/theme'
 import { agreementGroup, contextLink, delivery, postSelection, postTime, type Post, type Thread } from './models'
 import { Bubble, SubmissionBubble } from './bubble'
@@ -186,6 +186,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const path=contextLink(thread)
   const groupPath=navigation && agreementGroup(thread,id,groupId)
   const him=thread.partner
+  const canReportPost=posts.some(p=>!p.mine)
   const waiting=thread.waitingForOwner === true && !thread.restricted
   const reportAction=target && !target.mine ?
     <Row danger icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>open('/podrska?messageId='+target.id)}/> : null
@@ -244,12 +245,14 @@ function Conversation({id,navigation,groupId}:RoomProps) {
           {groupPath && <Row art="people" label={t('Zajednički razgovor')} onPress={()=>open(groupPath)}/>}
           {path && !navigation && <Row label={thread.agreementId?t('Pogledajte dogovor'):t('Pogledajte zadatak')}
             art={thread.agreementId?'agreements':'overview'} onPress={()=>open(path)} />}
-          {him?.name && <Row icon={UserIcon} label={him.name} onPress={()=>open('/osoba/'+him.id)}/>}
+          {!thread.restricted && him?.name && <Row leading={<Portrait name={him.name} avatarId={him.avatarId} flat size={32}/>}
+            label={him.name} onPress={()=>open('/osoba/'+him.id)}/>}
           {group && <T tone="detail" muted>{t('Učesnici razgovora')}</T>}
-          {thread.members?.map(person=><Row key={person.id} label={person.name || t('Bivši korisnik')}
-            icon={UserIcon} detail={person.owner?t('Objavio zadatak'):undefined}
+          {!thread.restricted && thread.members?.map(person=><Row key={person.id} label={person.name || t('Bivši korisnik')}
+            leading={person.name?<Portrait name={person.name} avatarId={null} flat size={32}/>:undefined} detail={person.owner?t('Objavio zadatak'):undefined}
             disabled={!person.name} onPress={()=>open('/osoba/'+person.id)}/>)}
-          {posts.some(p=>!p.mine) && <Row icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>report(true)}/>}
+          {(canReportPost || !!him?.id) && <Rule/>}
+          {canReportPost && <Row icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>report(true)}/>}
           {him?.id && <Row icon={FlagIcon} label={t('Prijavite osobu')} onPress={()=>open('/podrska?personId='+him.id)}/>}
         </>}
     </Sheet>

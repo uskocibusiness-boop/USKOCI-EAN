@@ -89,6 +89,8 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     retry:(allowMap=false,approval?:ServiceApproval)=>controller.retry(state,allowMap,approval),
     checkAgain:uncertain && unreceived ? ()=>controller.checkAgain(state) : undefined,
     startNew:uncertain ? ()=>controller.startNew(state) : undefined,
+    newConversation:active && foreground && controller.canStartConversation() ?
+      ()=>controller.newConversation(state) : undefined,
     recovering:progress==='loading' || progress==='checking',
     busy:progress!=='idle' || !!pending || loadFailed}
 }

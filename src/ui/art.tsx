@@ -19,6 +19,7 @@ export const art = {
   cluster: require('../../assets/art/cluster.png'),
   location: require('../../assets/art/location.png'),
   tasks: require('../../assets/art/tasks.webp'),
+  cancelTask: require('../../assets/art/cancel-task.webp'),
   overview: require('../../assets/art/overview.webp'),
   order: require('../../assets/art/order.webp'),
   savedSearch: require('../../assets/art/saved-search.webp'),

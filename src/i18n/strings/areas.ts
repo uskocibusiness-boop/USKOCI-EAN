@@ -37,9 +37,32 @@ export const areas = {
     'sr-Cyrl': 'Град или општина', bs: 'Grad ili općina', hr: 'Grad ili općina', sl: 'Mesto ali občina',
     mk: 'Град или општина', sq: 'Qyteti ose bashkia', en: 'City or municipality',
   },
-  'Moja blizina': {
-    'sr-Cyrl': 'Моја близина', bs: 'U mojoj blizini', hr: 'U mojoj blizini', sl: 'V moji bližini',
-    mk: 'Во моја близина', sq: 'Pranë meje', en: 'Near me',
+  'Promenite mesto': {
+    'sr-Cyrl': 'Промените место', bs: 'Promijenite mjesto', hr: 'Promijenite mjesto', sl: 'Spremenite kraj',
+    mk: 'Променете го местото', sq: 'Ndryshoni vendin', en: 'Change location',
+  },
+  'Uklonite mesto': {
+    'sr-Cyrl': 'Уклоните место', bs: 'Uklonite mjesto', hr: 'Uklonite mjesto', sl: 'Odstranite kraj',
+    mk: 'Отстранете го местото', sq: 'Hiqni vendin', en: 'Clear location',
+  },
+  'Uklonite ograničenje sa mape': {
+    'sr-Cyrl': 'Уклоните ограничење са мапе', bs: 'Uklonite ograničenje s karte', hr: 'Uklonite ograničenje s karte',
+    sl: 'Odstranite omejitev območja na zemljevidu', mk: 'Отстранете го ограничувањето од картата',
+    sq: 'Hiqni kufizimin e zonës në hartë', en: 'Clear map area filter',
+  },
+  'Udaljenost od centra mesta': {
+    'sr-Cyrl': 'Удаљеност од центра места', bs: 'Udaljenost od centra mjesta', hr: 'Udaljenost od središta mjesta',
+    sl: 'Oddaljenost od središča kraja', mk: 'Оддалеченост од центарот на местото',
+    sq: 'Largësia nga qendra e vendit', en: 'Distance from the town centre',
+  },
+  'Udaljenost od moje lokacije': {
+    'sr-Cyrl': 'Удаљеност од моје локације', bs: 'Udaljenost od moje lokacije', hr: 'Udaljenost od moje lokacije',
+    sl: 'Oddaljenost od moje lokacije', mk: 'Оддалеченост од мојата локација',
+    sq: 'Largësia nga vendndodhja ime', en: 'Distance from my location',
+  },
+  'Ručni unos': {
+    'sr-Cyrl': 'Ручни унос', bs: 'Ručni unos', hr: 'Ručni unos', sl: 'Ročni vnos', mk: 'Рачен внес',
+    sq: 'Vendoseni vetë', en: 'Enter distance',
   },
   'Za pretragu se koristi približan položaj. Ne čuvamo ga u sačuvanim pretragama.': {
     'sr-Cyrl': 'За претрагу се користи приближан положај. Не чувамо га у сачуваним претрагама.',

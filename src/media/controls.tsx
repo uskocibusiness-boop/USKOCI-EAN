@@ -8,21 +8,23 @@ import {
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
-import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon, StopIcon, XIcon } from '@/ui/icons'
+import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon } from '@/ui/icons'
 import { backend } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { explain } from '@/data/errors'
 import { waitForForeground } from '@/dictation/foreground'
+import { levelFromDB } from '@/dictation/level'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { Button, IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
-import { Sheet } from '@/ui/page'
+import { Sheet, useBack } from '@/ui/page'
+import { RecordingBar } from '@/ui/recording'
 import { color } from '@/ui/theme'
 import { clearLocal, discardMedia, loadPrivateFile, mediaSession, PhotoBytesExceeded, pickPhotos, uploadVoice } from './client'
 import { usePhotoVisibility, visiblePhotos } from './visible-photos'
 import { voiceLimit, type PhotoKind } from '../../supabase/functions/media/format'
 
-type Ready = { onReady: (id: string) => void; disabled?: boolean }
+type Ready = { onReady: (id: string, durationMs: number) => void; disabled?: boolean }
 const clock = (ms: number) => {
   const seconds = Math.max(0, Math.floor(ms / 1000))
   return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2,'0')
@@ -160,6 +162,7 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', ret
 
 const settings: RecordingOptions = {
   ...RecordingPresets.HIGH_QUALITY,
+  isMeteringEnabled: true,
   directory: 'cache', sampleRate: 44100, numberOfChannels: 1, bitRate: 96000,
   android: { outputFormat: 'mpeg4', audioEncoder: 'aac', maxFileSize: voiceLimit },
 }
@@ -170,13 +173,16 @@ type Capture = {
   session?: Awaited<ReturnType<typeof mediaSession>>
   file: string
   started: number
+  duration: number
+  signal?: boolean
 }
 
 export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: (busy: boolean) => void }) {
   const t = useT()
-  const [mode, setMode] = useState<'idle' | 'working' | 'recording'>('idle')
-  const [problem, setProblem] = useState<'permission' | 'settings' | 'recording'>()
+  const [mode, setMode] = useState<'idle' | 'working' | 'recording' | 'preparing'>('idle')
+  const [problem, setProblem] = useState<'permission' | 'settings' | 'recording' | 'empty'>()
   const capture = useRef<Capture | null>(null)
+  const wave = useRef<((level: number) => void) | null>(null)
   const started = useRef(false)
   const event = useRef<(status: RecordingStatus) => void>(() => {})
   const recorder = useAudioRecorder(settings, status => event.current(status))
@@ -189,7 +195,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     if (capture.current !== job) return
     capture.current = null
     started.current = false
-    if (job.phase !== 'checking' && job.phase !== 'permission')
+    if (job.phase !== 'checking' && job.phase !== 'permission' && job.phase !== 'upload')
       void setAudioModeAsync({ allowsRecording: false }).catch(() => {})
     setMode('idle')
     callbacks.current.onBusy?.(false)
@@ -209,38 +215,65 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
   useBoundary(dialog => {
     if (!dialog || AppState.currentState === 'background')
       setProblem(value => value === 'recording' ? value : undefined)
-    // On iOS a permission sheet is inactive. A trip to the background cancels the request.
-    void cancel(dialog && (Platform.OS !== 'ios' || AppState.currentState === 'inactive'))
+    // Only a foreground permission dialog may temporarily cover the recorder.
+    void cancel(dialog && AppState.currentState !== 'background')
   })
+  useBack(mode !== 'idle' ? () => void cancel() : undefined)
+  useEffect(() => { if (disabled) void cancel() }, [disabled])
+
+  // Expo provides dBFS on supported platforms. Do not reject a quiet voice
+  // for falling below the visible waveform or require hardware metering.
+  function sample(job: Capture) {
+    try {
+      const status = recorder.getStatus()
+      if (status.mediaServicesDidReset || !status.isRecording) return false
+      if (Number.isFinite(status.durationMillis)) job.duration = status.durationMillis
+      if (typeof status.metering === 'number' && Number.isFinite(status.metering)) {
+        job.signal = job.signal || status.metering > -160
+        wave.current?.(levelFromDB(status.metering))
+      }
+      return true
+    } catch { return false }
+  }
 
   useEffect(() => {
     if (mode !== 'recording') return
     const timer = setInterval(() => {
       const job = capture.current
       if (!job || job.phase !== 'recording') return
-      const status = recorder.getStatus()
-      if (status.isRecording) setElapsed(status.durationMillis)
+      if (sample(job)) setElapsed(Math.floor(job.duration / 1000))
       else if (Date.now() - job.started > 500) {
         // An audio-focus interruption may pause Android's native recorder
         // without causing a navigation event. Do not resume or send it.
         setProblem('recording')
         void cancel()
       }
-    },400)
+    },100)
     return () => clearInterval(timer)
   },[mode,recorder])
 
   async function finish(job: Capture, automatic = false) {
     if (job.phase !== 'recording' || capture.current !== job) return
+    if (AppState.currentState !== 'active' || (!automatic && !sample(job))) {
+      setProblem('recording')
+      return cancel()
+    }
     job.phase = 'stopping'
-    setMode('working')
+    setMode('preparing')
     try {
       if (!automatic) await recorder.stop()
-      if (job.controller.signal.aborted || !job.session) return
+      if (job.controller.signal.aborted || !job.session || AppState.currentState !== 'active') return
+      if (job.duration <= 0 || job.signal === false) {
+        setProblem('empty')
+        return
+      }
       job.phase = 'upload'
+      await setAudioModeAsync({ allowsRecording:false }).catch(() => {})
+      if (job.controller.signal.aborted || AppState.currentState !== 'active') return
       const id = await uploadVoice(job.file,job.session,job.controller.signal)
-      if (job.controller.signal.aborted) void discardMedia(id).catch(() => {})
-      else callbacks.current.onReady(id)
+      if (job.controller.signal.aborted || AppState.currentState !== 'active') void discardMedia(id).catch(() => {})
+      else if (id) callbacks.current.onReady(id, job.duration)
+      else setProblem('recording')
     } catch {
       if (!job.controller.signal.aborted) setProblem('recording')
     } finally { release(job) }
@@ -248,7 +281,15 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
 
   event.current = status => {
     const job = capture.current
-    if (!job || job.phase !== 'recording' || (status.url && status.url !== job.file)) return
+    if (!job || (status.url && status.url !== job.file) || job.controller.signal.aborted) return
+    if (job.phase === 'stopping' || job.phase === 'upload') {
+      if (status.hasError || status.mediaServicesDidReset) {
+        job.controller.abort()
+        setProblem('recording')
+      }
+      return
+    }
+    if (job.phase !== 'recording') return
     if (status.isFinished && !status.hasError && Date.now() - job.started >= 118_000) {
       void finish(job,true)
     } else if (status.isFinished || status.hasError) {
@@ -259,12 +300,12 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
   }
 
   async function start() {
-    if (disabled || started.current) return
+    if (disabled || started.current || AppState.currentState !== 'active') return
     started.current = true
     callbacks.current.onBusy?.(true)
     setProblem(undefined)
     setMode('working')
-    const job: Capture = { controller: new AbortController(), phase: 'checking', file: '', started: 0 }
+    const job: Capture = { controller: new AbortController(), phase: 'checking', file: '', started: 0, duration: 0 }
     capture.current = job
     try {
       job.session = await mediaSession()
@@ -298,6 +339,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
       setElapsed(0)
       recorder.record({ forDuration: 119.75 })
       job.phase = 'recording'
+      sample(job)
       setMode('recording')
     } catch {
       if (!job?.controller.signal.aborted) setProblem('recording')
@@ -306,28 +348,25 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     }
   }
 
-  return <View style={styles.column}>
-    <View style={styles.row}>
-      {mode === 'idle' && <IconButton icon={MicrophoneIcon} label={t('Snimite glasovnu poruku')}
-        onPress={start} disabled={disabled} testID="voice-record" />}
-      {mode === 'working' && <ActivityIndicator color={color.green} style={styles.compact} />}
-      {mode === 'recording' && <>
-        <IconButton icon={XIcon} label={t('Otkažite snimanje')} onPress={() => void cancel()}
-          testID="voice-cancel" />
-        <View style={styles.dot} />
-        <T tone="action" ink={color.danger}>{clock(elapsed)} / 2:00</T>
-        <IconButton icon={StopIcon} ink={color.danger} label={t('Završite snimanje')}
-          testID="voice-stop" onPress={() => { if (capture.current) void finish(capture.current) }} />
-      </>}
-    </View>
-    {problem === 'settings' ? <Sheet visible title={t('Glasovna poruka')} onClose={() => setProblem(undefined)}
+  const take = capture.current
+  return <View style={mode === 'idle' ? styles.column : styles.recording}>
+    {mode === 'idle' ? <IconButton icon={MicrophoneIcon} label={t('Snimite glasovnu poruku')}
+      plain size={26} style={styles.microphone} ink={color.paper} onPress={start} disabled={disabled} testID="voice-record" />
+      : <RecordingBar id="voice" cancel={() => { if (take === capture.current) void cancel() }}
+        label={mode === 'recording' ? t('Snimanje') : mode === 'preparing' ? t('Pripremamo snimak…') : t('Učitavanje')}
+        active={mode === 'recording' ? {
+          meter: wave, seconds: elapsed, limit: 120,
+          stop: () => { if (take) void finish(take) },
+        } : undefined}/>}
+    {problem && <Sheet visible title={t('Glasovna poruka')} onClose={() => setProblem(undefined)}
       testID="voice-permission" unmountOnClose>
-      <T>{t('Dozvolite mikrofon za snimanje glasovne poruke.')}</T>
-      <Button label={t('Otvorite podešavanja telefona')} variant="secondary" testID="voice-settings"
-        onPress={() => { setProblem(undefined); void Linking.openSettings().catch(() => {}) }} />
-      <LinkButton label={t('Odustanite')} testID="voice-dismiss" onPress={() => setProblem(undefined)} />
-    </Sheet> : problem && <Notice text={problem === 'permission'
-      ? t('Dozvolite mikrofon za snimanje glasovne poruke.') : t('Snimanje je prekinuto. Pokušajte ponovo.')} />}
+      <T>{problem === 'recording' ? t('Snimanje je prekinuto. Pokušajte ponovo.')
+        : problem === 'empty' ? t('Snimak je prazan. Pokušajte ponovo.') : t('Dozvolite mikrofon za snimanje glasovne poruke.')}</T>
+      {problem === 'settings' && <Button label={t('Otvorite podešavanja telefona')} variant="secondary" testID="voice-settings"
+        onPress={() => { setProblem(undefined); void Linking.openSettings().catch(() => {}) }} />}
+      <LinkButton label={problem === 'settings' ? t('Odustanite') : t('Zatvorite')}
+        testID="voice-dismiss" onPress={() => setProblem(undefined)} />
+    </Sheet>}
   </View>
 }
 
@@ -417,5 +456,6 @@ const styles = StyleSheet.create({
   compact: { minHeight: 46, width: 46, paddingHorizontal: 0, borderRadius: 23 },
   label: { maxWidth: '100%', flexShrink: 1, textAlign: 'center' },
   placeholder: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: color.danger },
+  microphone: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.green },
+  recording: { flex: 1 },
 })

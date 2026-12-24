@@ -32,8 +32,24 @@ function needsDetail(draft:Draft,index:number) {
   return result==='several' || result==='missing'
 }
 
-/** A known city is enough to offer a manual pin. Keep the collapsed row
- * beside the clarification, even when the initial city predates visible history. */
+// A route can survive a restart, a price edit or an unrelated question.
+// Use only its own identity to decide whether we already displayed it.
+// This local comparison key is never persisted or exposed in the view.
+export function routeOffer(draft:Draft,anchor:string,newTurn:boolean) {
+  const {locations,mapRequest,mapNext,afterMap,awaitingAddress,locationChange}=draft.facts
+  if (draft.points.length || !locations?.length || expiredMapTurn(draft) || pastDeadline(mapRequest?.expiresAt)) return
+  const pending=!!mapRequest || draft.stage==='READY' || !!mapNext || !!afterMap || !!locationChange ||
+    draft.missing.includes('pin') || awaitingAddress
+  if (!pending) return
+  // A recovered interaction has no local sentId. Ignore unrelated historical
+  // rows in legacy drafts that have no current offer or unresolved pin.
+  if (!newTurn && !mapNext && !locationChange && draft.stage!=='READY' &&
+      !draft.missing.includes('pin') && !awaitingAddress && mapRequest?.turnId!==anchor) return
+  return JSON.stringify([draft.id,locations,mapRequest?.turnId,locationChange?.turnId])
+}
+
+/** A known city can offer a manual pin beside the clarification, even
+ * when the original location turn predates the visible history. */
 export function inlinePointTurn(d?: Draft): string | undefined {
   if (!d || d.role !== 'NEED' || d.market !== 'RS' || (d.stage !== 'ASK' && d.stage !== 'READY')) return
   const labels = d.facts.locations
@@ -127,11 +143,13 @@ export function automaticStop(draft:Draft,points:Points) {
   const first=points.findIndex(p=>!p)
   if (first<0) return
   if (!needsDetail(draft,first)) return first
-  // A real ambiguous first search can be resolved on the map. Do not
-  // advance a legacy, unrelated or still incomplete address question.
+  // Keep a city-only clarification optional. Once the user has picked
+  // a departure, resume the next stop in manual mode even without a number.
   const {mapRequest,mapNext}=draft.facts
-  if (points.length===2 && first===0 && mapRequest && mapNext?.turnId===mapRequest.turnId) {
-    const hit=mapRequest.suggestions?.[0]
+  if (expiredMapTurn(draft) || pastDeadline(mapRequest?.expiresAt)) return
+  if (first>0 && mapNext) return first
+  if (points.length>1 && mapRequest && mapNext?.turnId===mapRequest.turnId) {
+    const hit=mapRequest.suggestions?.[first]
     if (hit==='several' || hit==='missing') return first
   }
 }

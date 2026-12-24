@@ -151,6 +151,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     'expo-router':{useIsFocused:()=>true,useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
     'expo-image':{Image:noop},'expo-crypto':{randomUUID:()=> 'sample'},'@/ui/page':{Screen:View,Sheet:noop,Header:noop,useBack:noop},
     '@/ui/controls':{T:Text,IconButton:View,LinkButton:View,Button:View,Notice:noop,Touch:View},
+    'react-native-svg':{__esModule:true,default:View,Path:noop},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:View},
     '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'}),useT:()=>String},
     '@/privacy/ai':{useAiChoice:()=>({ready:true,isAllowed:()=>true,request:(_:string,run:()=>void)=>run()})},
@@ -165,7 +166,8 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,reportChatError:noop})},
   }
   for(const [name,path] of Object.entries({'@/ui/revealed-text':'ui/revealed-text.ts','@/ui/theme':'ui/theme.ts','@/ui/assistant':'ui/assistant.tsx',
-    './pending':'interview/pending.tsx','@/dictation':'dictation/index.tsx','./chat':'interview/chat.tsx'})){
+    './pending':'interview/pending.tsx','@/ui/recording':'ui/recording.tsx',
+    '@/dictation':'dictation/index.tsx','./chat':'interview/chat.tsx'})){
     const result={}
     new Function('exports','require','setTimeout','clearTimeout',source(path))(result,(key:string)=>modules[key]??{},later,
       (cb:()=>void)=>timers.delete(cb))
@@ -249,11 +251,16 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await render(()=>get('interview-input').onBlur!());ask('normal')
       await edit('Još nešto');await render(()=>changes.forEach(f=>f('background')));ask('normal')
       await edit('');ask(role==='NEED'?'task':'work')
-      await render(()=>get('dictation-begin').onAccessibilityAction!({nativeEvent:{actionName:'activate'}}));ask('normal')
+      await render(()=>get('dictation-begin').onPress!());ask('normal')
+      get('dictation-waiting')
       await render(()=>voice.render('capture'));ask('attention')
+      get('dictation-time');get('dictation-stop');get('dictation-cancel')
       await render(()=>voice.render('waiting'));ask('normal')
+      get('dictation-waiting')
       await render(()=>voice.render('confirmed'));ask('normal')
       await render(()=>voice.close('Prepis'));ask('normal')
+      assert.equal(session.text,'Prepis')
+      assert.equal(session.sentId,undefined)
       await edit('Novi tekst');ask('attention')
       await render(()=>get('interview-send').onPress!());ask('smile')
       await advance(480);ask('wink')

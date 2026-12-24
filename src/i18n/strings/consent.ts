@@ -1,14 +1,14 @@
 import type { FeatureStrings } from './types.ts'
 
 export const consent = {
-  'Za kopiju podataka ili brisanje naloga pišite na {email}.': {
-    'sr-Cyrl': 'За копију података или брисање налога пишите на {email}.',
-    bs: 'Za kopiju podataka ili brisanje naloga pišite na {email}.',
-    hr: 'Za kopiju podataka ili brisanje računa pišite na {email}.',
-    sl: 'Za kopijo podatkov ali izbris računa pišite na {email}.',
-    mk: 'За копија од податоците или бришење на сметката пишете на {email}.',
-    sq: 'Për një kopje të të dhënave ose për fshirjen e llogarisë, shkruani në {email}.',
-    en: 'To get a copy of your data or delete your account, email {email}.',
+  'Za kopiju podataka ili brisanje naloga pišite\u00a0na': {
+    'sr-Cyrl': 'За копију података или брисање налога пишите\u00a0на',
+    bs: 'Za kopiju podataka ili brisanje naloga pišite\u00a0na',
+    hr: 'Za kopiju podataka ili brisanje računa pišite\u00a0na',
+    sl: 'Za kopijo podatkov ali izbris računa pišite\u00a0na',
+    mk: 'За копија од податоците или бришење на сметката пишете\u00a0на',
+    sq: 'Për një kopje të të dhënave ose për fshirjen e llogarisë, shkruani\u00a0në',
+    en: 'To get a copy of your data or delete your account, email',
   },
   'Nije moguće otvoriti vezu. Možete da kopirate adresu.': {
     'sr-Cyrl': 'Није могуће отворити везу. Можете да копирате адресу.',
@@ -137,11 +137,19 @@ export const consent = {
     sl: 'Imam vsaj 18 let.', mk: 'Имам најмалку 18 години.', sq: 'Jam të paktën 18 vjeç.',
     en: 'I’m at least 18 years old.',
   },
-  'Prihvatam uslove korišćenja.': {
-    'sr-Cyrl': 'Прихватам услове коришћења.', bs: 'Prihvatam uslove korištenja.',
-    hr: 'Prihvaćam uvjete korištenja.', sl: 'Sprejemam pogoje uporabe.',
-    mk: 'Ги прифаќам условите за користење.', sq: 'Pranoj kushtet e përdorimit.',
-    en: 'I accept the terms of use.',
+  'Prihvatam': {
+    'sr-Cyrl': 'Прихватам', bs: 'Prihvatam', hr: 'Prihvaćam', sl: 'Sprejemam',
+    mk: 'Ги прифаќам', sq: 'Pranoj', en: 'I accept the',
+  },
+  'Uslove korišćenja': {
+    'sr-Cyrl': 'Услове коришћења', bs: 'Uslove korištenja', hr: 'Uvjete korištenja', sl: 'Pogoje uporabe',
+    mk: 'Условите за користење', sq: 'Kushtet e përdorimit', en: 'Terms of use',
+  },
+  'i potvrđujem da mi je dostupna': {
+    'sr-Cyrl': 'и потврђујем да ми је доступна', bs: 'i potvrđujem da mi je dostupna',
+    hr: 'i potvrđujem da su mi dostupna', sl: 'in potrjujem, da mi je na voljo',
+    mk: 'и потврдувам дека ми е достапна', sq: 'dhe konfirmoj se kam qasje te',
+    en: 'and confirm I can access the',
   },
   'Politika privatnosti': {
     'sr-Cyrl': 'Политика приватности', bs: 'Politika privatnosti', hr: 'Pravila privatnosti',
