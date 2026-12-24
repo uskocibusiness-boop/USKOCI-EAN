@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'U navodnicima je ref. Desno od naziva su načini rada. Broj je dubina. Nadređena usluga je prethodni red sa za jedan manjom dubinom. Svaki naziv je zaseban izbor osim korena (-).'
+export const catalogGuide = 'Broj je dubina, zatim oznake načina rada, pa ref u navodnicima. Nadređena usluga je najbliži prethodni red za jedan nivo iznad. Svaki naziv je zaseban izbor osim korena (-).'
 
 export interface Index {
   version: number
@@ -61,14 +61,14 @@ export function indexCatalog(catalog: Catalog): Index {
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     const ref=catalogRef(node).replace(/[\r\n\u2028\u2029]+/g,' ')
-    return JSON.stringify(ref)+' '+(flags || '-')
+    return (flags || '-')+JSON.stringify(ref)
   }
   // Each service appears exactly once. In preorder its parent is the
   // nearest previous entry one level up, even in an unbalanced tree.
   const stack=[{node:children.get(null)![0]!,depth:0}]
   while (stack.length) {
     const {node,depth}=stack.pop()!
-    outline.push(depth+' '+entry(node))
+    outline.push(depth+entry(node))
     const branch=children.get(node.id) ?? []
     for (let i=branch.length-1;i>=0;i--) stack.push({node:branch[i]!,depth:depth+1})
   }

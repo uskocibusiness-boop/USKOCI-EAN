@@ -16,6 +16,22 @@ const first={nodes:[...seedCatalog.nodes,sub,leaf],version:4}
 const extra={...sub,id:'122e23a4-35ef-41d6-9b87-ab7a915b5980',label:'Časovi valcera'}
 const later={nodes:[extra,...first.nodes].reverse(),version:5}
 
+test('depth and modes stay separate from quotes, digits and mode-like letters in a service name',()=>{
+  const root=seedCatalog.nodes.find(n=>n.kind==='ROOT')!
+  const nodes:CatalogNode[]=[root]
+  for(let level=1;level<=10;level++)nodes.push({
+    ...sub,id:'test-'+level,parentId:nodes.at(-1)!.id,
+    label:level+' ORX "Čas" \\ O',modes:['ON_SITE','REMOTE'],exchange:level===10,
+  })
+  const catalog={version:6,nodes}
+  const tree=treeOf(modelRequest({...base,catalog}).request)
+  assert.deepEqual(tree.rows[0],[root.label,null,''])
+  assert.deepEqual(tree.rows[10],[nodes[10]!.label,nodes[9]!.label,'ORX'])
+  const before=tree.rows.map(([ref,,mode],level)=>level+' '+JSON.stringify(ref)+' '+(mode||'-')).join('\n')
+  const now=indexCatalog(catalog).tree.split('\n').slice(1).join('\n')
+  assert.equal(Buffer.byteLength(before)-Buffer.byteLength(now),nodes.length*2)
+})
+
 test('adding a first child keeps the branch and its siblings together for both interviews and review',()=>{
   for(const catalog of [{version:3,nodes:[...seedCatalog.nodes,extra,sub]},later]){
     const index=indexCatalog(catalog)

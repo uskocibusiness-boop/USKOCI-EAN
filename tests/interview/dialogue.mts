@@ -27,9 +27,9 @@ export function treeOf(body: GeminiRequest) {
   const seen=new Set<string>()
   const path:string[]=[]
   for (const line of lines.slice(offset+1,offset+1+count)) {
-    const parsed=/^(\d+) ("(?:\\.|[^"\\])*") ([ORX]+|-)$/.exec(line)
+    const parsed=/^(\d+)([ORX]+|-)("(?:\\.|[^"\\])*")$/.exec(line)
     assert.ok(parsed,line)
-    const level=Number(parsed[1]), ref=JSON.parse(parsed[2]!) as string, mode=parsed[3]!
+    const level=Number(parsed[1]), ref=JSON.parse(parsed[3]!) as string, mode=parsed[2]!
     assert.ok(level<=path.length)
     assert.equal(level===0,rows.length===0)
     assert.equal(mode==='-',level===0)
