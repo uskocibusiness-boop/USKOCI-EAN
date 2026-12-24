@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AppState, View } from 'react-native'
-import { useQueryClient } from '@tanstack/react-query'
+import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useLocale } from '@/i18n'
 import { signOut } from '@/data/client'
@@ -207,12 +207,13 @@ export function AccountGate({ session, children, start }: {
   const logout = <LinkButton label={t('Odjavite se')} style={{ alignSelf: 'center' }}
     onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
   if (!a || expired || a.userId !== session.user.id) {
-    if (result.isPending && !result.isPaused) return !late ? <Loading full /> :
-      <Screen style={{justifyContent:'center'}}>
-        <Empty title={t('Učitavanje')} detail={t('Proverite vezu sa internetom.')} />
-      </Screen>
+    if (result.isPending && !result.isPaused) {
+      return <Loading full detail={late ? t('Otvaramo aplikaciju…') : undefined} />
+    }
+    const detail = result.error instanceof Failure ? explain(t, result.error)
+      : result.isPaused && !onlineManager.isOnline() ? t('Proverite vezu sa internetom.') : undefined
     return <Screen style={{ justifyContent: 'center' }}>
-      <Empty title={t('Nalog nije učitan')} detail={explain(t, result.error) ?? t('Proverite vezu sa internetom.')}
+      <Empty title={t('Nalog nije učitan')} detail={detail}
         action={t('Pokušajte ponovo')} onPress={() => void result.refetch()} />
       <Notice text={problem} />{logout}
     </Screen>

@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
+import {createRequire} from 'node:module'
+import test from 'node:test'
+import * as query from '@tanstack/react-query'
+import React, {act,createElement as h} from 'react'
+import ts from 'typescript'
+
+const require=createRequire(import.meta.url)
+const {createRoot}=require('react-dom/client')
+const noop=()=>null
+const pass=({children}:React.PropsWithChildren)=>children
+const t=(s:string)=>s
+class Failure extends Error {
+  code:string
+  constructor(code:string){super(code);this.code=code}
+}
+
+// Exercise both startup gates with a real React Query observer and delayed local replies.
+test('a slow launch stays neutral through both reads, a failed read offers recovery',async ctx=>{
+  ctx.mock.timers.enable({apis:['Date','setTimeout'],now:10_000})
+  const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
+  doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
+  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
+  const visible=new Map<string,undefined|(()=>void)>()
+  const item=(name?:string)=>({label,children,onPress}:{label?:string;children?:string;onPress?:()=>void})=>{
+    const key=name??label??children!
+    React.useLayoutEffect(()=>{visible.set(key,onPress);return ()=>{visible.delete(key)}})
+    return null
+  }
+  const account={userId:'a',ready:true,profile:{id:'a',status:'ACTIVE'},preferences:{}}
+  const session={user:{id:'a'}}
+  const reads:PromiseWithResolvers<unknown>[]=[]
+  const checks:PromiseWithResolvers<unknown>[]=[]
+  let changed!:(event:string,s:typeof session|null)=>void
+  const controls={T:item(),LinkButton:item(),Button:item(),Notice:noop}
+  const modules:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),'@tanstack/react-query':query,
+    'react-native':{View:pass,ActivityIndicator:item('spinner'),AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
+      StyleSheet:{create:(v:unknown)=>v}},
+    'react-native-gesture-handler':{GestureHandlerRootView:pass},'react-native-reanimated':{useReducedMotion:()=>false},
+    'react-native-safe-area-context':{SafeAreaProvider:pass},'expo-status-bar':{StatusBar:noop},
+    '@react-native-community/netinfo':{__esModule:true,default:{addEventListener:()=>noop}},
+    'expo-router':{Stack:Object.assign(item('routes'),{Screen:noop})},
+    '@supabase/supabase-js':{isAuthRetryableFetchError:(e:unknown)=>e==='offline'},
+    '@/data/client':{configured:true,backend:()=>({auth:{
+      onAuthStateChange:(cb:typeof changed)=>{changed=cb;return {data:{subscription:{unsubscribe:noop}}}},
+      getSession:()=>{const r=Promise.withResolvers();checks.push(r);return r.promise},
+      startAutoRefresh:noop,stopAutoRefresh:noop}})},
+    '@/i18n':{LocaleProvider:pass,initialLanguage:async()=>'sr-Latn',useT:()=>t,useLocale:()=>({t,setLanguage:noop})},
+    '@/entry/intro':{Intro:pass,useIntroReady:noop},'@/entry/guide-origin':{useGuideOrigin:noop},
+    '@/data/read-retry':{watchBusyReads:()=>noop},'@/alerts/runtime':{useAlertRuntime:noop,useNotificationEntry:noop},
+    '@/auth/use-mail-language':{useMailLanguage:noop},'@/auth/access':{Access:item('access')},
+    '@/data/rpc':{Failure},'./rpc':{Failure,read:()=>{const r=Promise.withResolvers();reads.push(r);return r.promise}},
+    '@/ui/controls':controls,'./controls':controls,'./art':{Logo:item('logo')},'./theme':{color:{}},'@/ui/theme':{color:{}},
+    './registration':{clearAfterActivation:async()=>{}},'./changes':{Changes:noop},
+  }
+  function load(src:string){
+    const code=ts.transpileModule(readFileSync(new URL('../../src/'+src,import.meta.url),'utf8'),{
+      fileName:src,compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+    }).outputText
+    const out:Record<string,React.ComponentType<any>>={}
+    new Function('exports','require',code)(out,(key:string)=>modules[key]??{})
+    return out
+  }
+  modules['@/ui/page']={...load('ui/page.tsx'),Screen:pass}
+  modules['@/data/errors']=load('data/errors.ts')
+  modules['@/data/requests']=load('data/requests.ts')
+  modules['@/auth/account']=load('auth/account.tsx')
+  const App=load('app/_layout.tsx').default!
+  const tick=(ms:number)=>act(async()=>{ctx.mock.timers.tick(ms)})
+  const busy=()=>assert.deepEqual([...visible.keys()].sort(),['Otvaramo aplikaciju…','logo','spinner'].sort())
+  const retry='Pokušajte ponovo'
+  try {
+    await act(async()=>root.render(h(App)))
+    await tick(7999)
+    assert.deepEqual([...visible.keys()].sort(),['logo','spinner'])
+    await tick(1)
+    assert.ok(visible.has('Otvaramo aplikaciju…') && visible.has('spinner'))
+    assert.equal(checks.length,0)
+    await act(async()=>changed('INITIAL_SESSION',session))
+    await tick(51_000)
+    busy()
+    assert.equal(reads.length,1)
+    await act(async()=>reads[0]!.reject(new Failure('NETWORK')))
+    await tick(1)
+    assert.ok(visible.has('Nalog nije učitan') && visible.has(retry) && !visible.has('routes'))
+    await act(async()=>{visible.get(retry)!()})
+    await tick(1)
+    busy()
+    assert.equal(reads.length,2)
+    await act(async()=>reads[1]!.resolve(account))
+    await tick(1)
+    assert.deepEqual([...visible.keys()],['routes'])
+
+    await act(async()=>root.render(h(App,{key:'refresh'})))
+    await act(async()=>changed('INITIAL_SESSION',null))
+    await tick(0)
+    await tick(8100)
+    busy()
+    await act(async()=>checks[0]!.resolve({error:'offline'}))
+    assert.ok(visible.has('Proverite vezu sa internetom.') && !visible.has(retry))
+    await tick(60_000)
+    await act(async()=>{visible.get(retry)!()})
+    busy()
+    await act(async()=>checks[1]!.resolve({data:{session:null}}))
+    assert.deepEqual([...visible.keys()],['access'])
+    assert.deepEqual([checks.length,reads.length],[2,2])
+  } finally {
+    await act(async()=>root.unmount())
+  }
+})

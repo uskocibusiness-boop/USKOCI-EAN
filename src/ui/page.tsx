@@ -281,11 +281,13 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
   </Modal>
 }
 
-export function Loading({ full = false }: { full?: boolean }) {
+export function Loading({ full = false, detail, onRetry }: { full?: boolean; detail?: string; onRetry?: () => void }) {
   const t = useT()
   return <View style={[full && [s.fill, { backgroundColor: color.paper }], s.center]} accessibilityLiveRegion="polite">
     {full && <Logo width={152} />}
     <ActivityIndicator accessibilityLabel={t('Učitavanje')} color={color.green} />
+    {detail && <T muted style={{ textAlign: 'center' }}>{detail}</T>}
+    {onRetry && <Button variant="soft" label={t('Pokušajte ponovo')} onPress={onRetry} />}
   </View>
 }
 

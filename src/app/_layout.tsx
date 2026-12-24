@@ -146,12 +146,12 @@ function Application() {
   return <Intro skip={reduced || !configured} account={session?.user.id ?? null} loaded={session !== undefined}>
     {!configured ? <Screen><Empty title="USKOČI" detail={t('Za ovu instalaciju nije podešen server.')} /></Screen> :
       session !== undefined ? <AccessFlow session={session} start={start} /> :
-        !late && !problem ? <Loading full /> :
+        !problem || checking ? <Loading full detail={late ? t('Otvaramo aplikaciju…') : undefined}
+          onRetry={late && !checking ? retry : undefined} /> :
           <Screen style={{justifyContent:'center'}}>
-            <Empty title={problem ? t('Nalog nije učitan') : t('Učitavanje')}
-              detail={problem === 'network' ? t('Proverite vezu sa internetom. Ponovo ćemo proveriti prijavu.') :
-                t('Ako se prijava ne učita, ponovo otvorite aplikaciju.')}
-              action={checking || !retry ? undefined : t('Pokušajte ponovo')} onPress={checking ? undefined : retry} />
+            <Empty title={t('Nalog nije učitan')}
+              detail={problem === 'network' ? t('Proverite vezu sa internetom.') : undefined}
+              action={retry ? t('Pokušajte ponovo') : undefined} onPress={retry} />
           </Screen>}
   </Intro>
 }
