@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'U navodnicima je ref. Desno od naziva su načini rada. Broj je dubina u stablu. Sledeći dublji redovi su specijalnosti iznad navedene usluge. Svaki naziv je zaseban izbor osim korena (-).'
+export const catalogGuide = 'U navodnicima je ref. Desno od naziva su načini rada. Broj je dubina. Nadređena usluga je prethodni red sa za jedan manjom dubinom. Svaki naziv je zaseban izbor osim korena (-).'
 
 export interface Index {
   version: number
