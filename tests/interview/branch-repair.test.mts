@@ -30,7 +30,7 @@ test('a negative handoff carries no delivery option and cannot invalidate on-sit
     const input:InterviewInput={...base,role:'WORKER',businessEnabled:true,facts:old.facts,
       text:(action==='ACCEPT'?'Prihvatam opis.':'Bez opisa.')+' Dodaj i privatno krečenje zidova u Rumi.'}
     const addition={replaceIndex:null,ref:wrong,newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE',
-      places:['Ruma'],handoff:{ship:false,exchangeCity:null}}
+      places:['Ruma'],handoff:{ship:false}}
     let calls=0
     const result=await runInterview(input,async req=>{
       calls++
@@ -49,15 +49,15 @@ test('a negative handoff carries no delivery option and cannot invalidate on-sit
   }
 })
 
-test('WORKER distinguishes missing pickup mode from an unavailable service mode in the same conversation',async()=>{
+test('WORKER distinguishes a shipping conflict from an unavailable service mode in the same conversation',async()=>{
   const input:InterviewInput={...base,role:'WORKER',history,businessEnabled:true,
     text:'Radim po porudžbini kao trgovac. Kupci lično dolaze po torte u Novi Sad.'}
-  const selected={ref:ref('Priprema torti i kolača'),newLevels:[],capacity:'BUSINESS',handoff:{ship:false,exchangeCity:'Novi Sad'}}
-  const correct={...selected,modes:['REMOTE']}
+  const service={ref:ref('Priprema torti i kolača'),newLevels:[],capacity:'BUSINESS'}
+  const correct={...service,modes:['ON_SITE'],places:['Novi Sad']}
   const decision=(row:object)=>({intent:'OFFER',status:'READY',reply:'Možete da pogledate profil.',
     profile:{services:[row],bio:{action:'SKIP'}}})
   for (const modes of [[],['ON_SITE']]) {
-    const first=decision({...selected,modes})
+    const first=decision({...service,modes,handoff:{ship:true}})
     let calls=0
     const result=await runInterview(input,async req=>{
       calls++
@@ -65,7 +65,7 @@ test('WORKER distinguishes missing pickup mode from an unavailable service mode 
     },undefined,undefined,feedback=>{
       assert.equal(feedback.section,'serviceMode')
       assert.equal(feedback.reason,'HANDOFF_MODE')
-      assert.ok(!JSON.stringify(feedback).includes(selected.handoff.exchangeCity))
+      assert.ok(!JSON.stringify(feedback).includes(correct.places[0]!))
       return async req=>{
         calls++
         const turn=contextOf(req)
@@ -78,8 +78,9 @@ test('WORKER distinguishes missing pickup mode from an unavailable service mode 
     })
     assert.equal(calls,2)
     assert.equal(result.status,'READY')
-    assert.deepEqual(result.facts.services[0]?.modes,['REMOTE'])
-    assert.equal(result.facts.services[0]?.handoff?.localExchange?.city,selected.handoff.exchangeCity)
+    assert.deepEqual(result.facts.services[0]?.modes,['ON_SITE'])
+    assert.equal(result.facts.services[0]?.handoff,undefined)
+    assert.deepEqual(result.facts.services[0]?.areas??result.facts.areas,correct.places)
     assert.equal(result.facts.services[0]?.capacity,'BUSINESS')
   }
 })

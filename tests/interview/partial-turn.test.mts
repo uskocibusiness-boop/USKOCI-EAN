@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {questionPreview} from '../../supabase/functions/_shared/interview/reply-stream.ts'
-import {assertSchema,checkedDecision} from './schema.mts'
+import {assertSchema,checkedDecision,replayDecision} from './schema.mts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
 
 const message={intent:'TALK',status:'ASK',reply:'Zdravo! Kako mogu da pomognem?'}
@@ -159,10 +159,10 @@ test('a premature profile proposal is available only for reconsideration, never 
   assert.equal(result.facts.services[0]?.capacity,undefined)
 })
 
-async function send(input:InterviewInput,payload:Record<string,unknown>){
+async function send(input:InterviewInput,payload:Record<string,unknown>,decision=checkedDecision){
   let calls=0
   const out=await runInterview(input,async req=>{
-    const wire=checkedDecision(req.generationConfig.responseJsonSchema,payload)
+    const wire=decision(req.generationConfig.responseJsonSchema,payload)
     calls++
     return envelope(wire)
   },undefined,async()=>assert.fail('unexpected map search'),()=>assert.fail('unnecessary correction'))
@@ -314,17 +314,17 @@ test('an amount and its billing basis may arrive separately in either order, eve
   }
 })
 
-test('editing a workshop handoff does not drop the other delivery option for either role',async()=>{
+test('editing a legacy workshop handoff does not drop the other delivery option for either role',async()=>{
   for(const role of ['WORKER','NEED'] as const) {
     const worker=role==='WORKER'
     const input={...base,role,businessEnabled:true,text:'Popravka odeće u radionici u Nišu, i poštom i lično.'}
     const step=worker?profile:edit
     const saved=await send(input,{...step,services:[{
       ref:ref('Popravka odeće'),modes:['REMOTE'],newLevels:[],handoff:{ship:true,exchangeCity:'Niš'},...(worker && {capacity:'BUSINESS'}),
-    }]})
+    }]},replayDecision)
     const revise=async(text:string,patch:Record<string,unknown>)=>{
       const target=worker?{replaceIndex:0}:{modes:['REMOTE']}
-      const next=await send({...input,text,facts:saved.facts},{...step,services:[{...target,...patch}]})
+      const next=await send({...input,text,facts:saved.facts},{...step,services:[{...target,...patch}]},replayDecision)
       return next.facts.services[0]?.handoff
     }
     const local=(city:string)=>({countryCode:'RS',city})

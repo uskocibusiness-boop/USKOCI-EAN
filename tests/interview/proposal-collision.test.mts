@@ -82,7 +82,7 @@ test('a concurrent registration of the same remote job keeps the agreed handoff'
   const ask=(row:object)=>({intent:'REQUEST',status:'ASK',task:{services:[row]},
     missing:['payment'],reply:'Koji budžet ste planirali?'})
   const before=await runInterview({...base,catalog:prior},async req=>{
-    const answer=ask({ref:specialty.label,newLevels:[exact.label],modes:['REMOTE'],handoff:{ship:true,exchangeCity:null}})
+    const answer=ask({ref:specialty.label,newLevels:[exact.label],modes:['REMOTE'],handoff:{ship:true}})
     assertSchema(req.generationConfig.responseJsonSchema,answer)
     return envelope(answer)
   })

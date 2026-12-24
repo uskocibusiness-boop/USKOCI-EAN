@@ -172,7 +172,9 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
   if ('handoff' in raw) {
     const choice=raw.handoff
     fields(choice,['ship','exchangeCity'],'handoff')
-    const {ship,exchangeCity}=choice
+    // A new shipping-only selection has no city. Older replies and drafts
+    // can still carry both options, including an explicit withdrawal.
+    const {ship,exchangeCity=null}=choice
     requireValue(typeof ship==='boolean' && (exchangeCity===null || typeof exchangeCity==='string'),'handoff')
     // A cleared handoff has no delivery option to validate against the
     // mode. Its presence still withdraws an earlier choice on a remote edit.

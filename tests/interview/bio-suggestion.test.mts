@@ -4,7 +4,7 @@ import {runInterview,type InterviewInput} from '../../supabase/functions/_shared
 import {questionPreview} from '../../supabase/functions/_shared/interview/reply-stream.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
-import {checkedDecision} from './schema.mts'
+import {checkedDecision, replayDecision} from './schema.mts'
 
 const actor:InterviewInput={...base,role:'WORKER',previewQuestion:true,
   text:'Držim privatne časove engleskog na daljinu. Govorim i o prevođenju. Predloži mi opis.'}
@@ -181,7 +181,7 @@ test('a saved pickup with a remote handoff error can be repaired with the new of
   const input={...actor,businessEnabled:true,text:first}
   // Earlier model picked the wrong direction while proposing a biography.
   // Keep the actual stored example as the starting point of the next turn.
-  const previous=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+  const previous=await runInterview(input,async req=>envelope(replayDecision(req.generationConfig.responseJsonSchema,{
     intent:'OFFER',status:'ASK',reply:question,missing:['details'],profile:{
       services:[{...service,ref:ref('Pranje tepiha'),capacity:'BUSINESS',handoff:{ship:false,exchangeCity:city}}],
       places:[city],bio:{action:'SUGGEST',text:original},

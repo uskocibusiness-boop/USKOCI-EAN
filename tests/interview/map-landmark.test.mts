@@ -8,7 +8,7 @@ import { GeoFault } from '../../supabase/functions/_shared/places/geo-provider.t
 import { automaticStop } from '../../src/interview/point-flow.ts'
 import type {Draft} from '../../src/interview/models.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
-import { checkedDecision } from './schema.mts'
+import { checkedDecision, replayDecision } from './schema.mts'
 
 const city='Novi Sad'
 const confirm='Da li je pin na pravom mestu?'
@@ -172,7 +172,7 @@ test('a rejected search in a remote job only corrects the map action, never the 
   const item={ref:ref('Pranje tepiha'),newLevels:[],modes:['REMOTE'],handoff:{ship:false,exchangeCity:city}}
   const request={...input,text:'Preuzimanje tepiha kod Futoške pijace.'}
   const prior=await runInterview({...request,text:'Mogu sam da predam tepih u Novom Sadu.',requestId:'earlier'},
-    async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+    async req=>envelope(replayDecision(req.generationConfig.responseJsonSchema,
       {intent:'REQUEST',status:'ASK',services:[item],reply:'Kolike su dimenzije tepiha?'})))
   const turn={...request,facts:prior.facts}
   const p=provider('one')

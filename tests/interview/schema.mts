@@ -43,6 +43,21 @@ export function checkedDecision(schema:unknown, value:object) {
   return wire
 }
 
+// Explicitly replay older provider fixtures to verify that stored decisions
+// remain readable. A fresh response with an exchange city must fail today's
+// schema. Validate the previous wire shape independently before replay.
+export function replayDecision(schema:unknown,value:object) {
+  if (!JSON.stringify(value).includes('"exchangeCity":')) return checkedDecision(schema,value)
+  assert.throws(()=>checkedDecision(schema,value),/unexpected exchangeCity/)
+  const old=JSON.parse(JSON.stringify(schema),(key,node)=>{
+    if (key!=='handoff' || !node?.properties?.ship) return node
+    node.properties.exchangeCity={type:['string','null']}
+    node.required=['ship','exchangeCity']
+    return node
+  })
+  return checkedDecision(old,value)
+}
+
 // Replay a response sent with the previous contract. Legacy summaries
 // still have to be handled by the decoder even though a split profile no
 // longer offers the ambiguous field to the provider.

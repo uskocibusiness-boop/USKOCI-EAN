@@ -164,9 +164,9 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   assert.equal(remote.properties.modes.minItems,1)
   const handoff=remote.properties.handoff
   assert.equal(handoff.type,'object')
-  assert.deepEqual(handoff.required,['ship','exchangeCity'])
+  assert.deepEqual(handoff.required,['ship'])
   assert.equal(handoff.properties.ship.type,'boolean')
-  assert.deepEqual(handoff.properties.exchangeCity.type,['string','null'])
+  assert.ok(!('exchangeCity' in handoff.properties))
   assert.equal(handoff.additionalProperties,false)
   assert.ok(!('ship' in remote.properties) && !('exchangeCity' in remote.properties))
   assert.ok(!JSON.stringify(schema.properties).includes('"quote"'))

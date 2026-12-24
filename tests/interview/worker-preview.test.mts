@@ -17,7 +17,7 @@ async function firstTurn(){
 const row={replaceIndex:null,newLevels:[],ref:ref('Štamparske usluge'),modes:['ON_SITE'],capacity:'PRIVATE',places:['Kikinda']}
 const intent='OFFER', status='ASK'
 const reply='U koje gradove šaljete pošiljke?'
-const ineligible={services:[{...row,handoff:{ship:true,exchangeCity:null}}]}
+const ineligible={services:[{...row,handoff:{ship:true}}]}
 const valid={services:[row]}
 
 for(const profileFirst of [true,false]) for (const next of ['READY','ASK']) {

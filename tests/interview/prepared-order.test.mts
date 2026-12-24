@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, envelope, ref, treeOf } from './dialogue.mts'
-import { checkedDecision } from './schema.mts'
+import { replayDecision } from './schema.mts'
 
 test('made-to-order customer pickup stays on the same service for both sides, without a site visit',async()=>{
   const label='Priprema torti i kolača', exchangeCity='Novi Sad'
@@ -12,7 +12,7 @@ test('made-to-order customer pickup stays on the same service for both sides, wi
       :'Tražim ponude za tortu za deset osoba, preuzimam u Novom Sadu. Termin je fleksibilan.'
     const result=await runInterview({...base,role,businessEnabled:true,text},async request=>{
       assert.equal(treeOf(request).rows.find(([name])=>name===label)?.[2],'ORX')
-      return envelope(checkedDecision(request.generationConfig.responseJsonSchema,{
+      return envelope(replayDecision(request.generationConfig.responseJsonSchema,{
         status:'READY',reply:'Pregledajte detalje.',intent:worker?'OFFER':'REQUEST',
         services:[{ref:ref(label),newLevels:[],modes:['REMOTE'],handoff:{ship:false,exchangeCity},...(worker&&{capacity:'BUSINESS'})}],
         ...(worker?{bio:{action:'SKIP'}}:{title:'Priprema torte',description:['Tražim tortu za deset osoba.'],

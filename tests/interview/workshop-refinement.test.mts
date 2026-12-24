@@ -4,7 +4,7 @@ import { runInterview, type InterviewInput, type InterviewFacts, type Catalog } 
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
 import { seedCatalog } from './seed.mts'
-import { checkedDecision } from './schema.mts'
+import { replayDecision } from './schema.mts'
 import { indexCatalog, refFor } from '../../supabase/functions/_shared/interview/catalog.ts'
 
 const branch=ref('Restauracija predmeta')
@@ -24,7 +24,7 @@ async function change(role:'NEED'|'WORKER',values:object,prior?:InterviewFacts,m
   let calls=0
   const result=await runInterview(input,async request=>{
     calls++
-    return envelope(checkedDecision(request.generationConfig.responseJsonSchema,body))
+    return envelope(replayDecision(request.generationConfig.responseJsonSchema,body))
   })
   assert.equal(calls,1)
   assert.equal(result.status,body.status)

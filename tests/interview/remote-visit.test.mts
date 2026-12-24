@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { runInterview, type GeminiTransport, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
-import { checkedDecision } from './schema.mts'
+import { checkedDecision, replayDecision } from './schema.mts'
 import { finalCopy } from '../../supabase/functions/_shared/interview/response.ts'
 import { serviceFromModel } from '../../supabase/functions/_shared/interview/services.ts'
 import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
@@ -20,11 +20,12 @@ const ready={intent:'REQUEST',status:'READY',reply:'Možete pregledati detalje.'
 const details={title:'Pranje tepiha',description:'Treba mi pranje tepiha dimenzija 2 × 3 m.',
   people:1,payment:{mode:'OFFERS'},time:{kind:'FLEXIBLE'}}
 const exchange={...ready,...details,services:[{...item,handoff:{ship:false,exchangeCity:city}}]}
-test('omitting handoff keeps it unchanged, but an incomplete replacement cannot silently change one option',()=>{
+test('omitting handoff keeps it unchanged, but an invalid replacement cannot silently change one option',()=>{
   const catalog=indexCatalog(request.catalog!)
   const input={ref:item.ref,...remote}
   assert.equal(serviceFromModel(catalog,request,input).handoff,undefined)
-  for(const handoff of [{ship:false},{exchangeCity:city},{ship:true,exchangeCity:city,other:true},null]) {
+  assert.equal(serviceFromModel(catalog,request,{...input,handoff:{ship:false}}).handoff,undefined)
+  for(const handoff of [{ship:null},{exchangeCity:city},{ship:true,exchangeCity:city,other:true},null]) {
     assert.throws(()=>serviceFromModel(catalog,request,{...input,handoff}),{section:'handoff'})
   }
 })
@@ -34,11 +35,11 @@ const pickup={intent:'REQUEST',status:'ASK',services:[visit],reply:action,
   description:'Treba mi pranje tepiha dimenzija 2 × 3 m, uz preuzimanje i vraćanje uveče.'}
 const point={city,latitude:45,longitude:20,privateLabel:'Privatna lokacija',area:'Centar',resolutionId:'r',placeId:'p'}
 const provider=(proposal:object):GeminiTransport=>async request=>
-  envelope(checkedDecision(request.generationConfig.responseJsonSchema,proposal))
+  envelope(replayDecision(request.generationConfig.responseJsonSchema,proposal))
 const noSearch=async()=>assert.fail('no geocoder call for a handoff or an unconfirmed mode')
 const original=()=>runInterview(request,provider(exchange),undefined,noSearch)
 
-test('independent workshop drop-off and shipping stay on the service, not the map',async()=>{
+test('legacy workshop drop-off and shipping remain readable without a map',async()=>{
   const first=await original()
   assert.equal(first.status,'READY')
   assert.equal(first.facts.locations,undefined)
