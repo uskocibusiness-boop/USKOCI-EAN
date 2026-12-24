@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {runInterview, type CatalogNode} from '../../supabase/functions/_shared/interview/index.ts'
 import {catalogRef,indexCatalog,refFor,serviceMatches} from '../../supabase/functions/_shared/interview/catalog.ts'
-import {checkedReference} from '../../supabase/functions/_shared/interview/services.ts'
+import {checkedReference,serviceFromModel} from '../../supabase/functions/_shared/interview/services.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {base,envelope,task,treeOf,contextOf} from './dialogue.mts'
 import {seedCatalog} from './seed.mts'
@@ -14,6 +14,19 @@ const leaf:CatalogNode={...sub,id:'b90912d5-f2c6-417d-85a2-b380c95dfc28',label:'
 const first={nodes:[...seedCatalog.nodes,sub,leaf],version:4}
 const extra={...sub,id:'122e23a4-35ef-41d6-9b87-ab7a915b5980',label:'Časovi valcera'}
 const later={nodes:[extra,...first.nodes].reverse(),version:5}
+
+test('an exact descendant in the selected branch retains its ID even if a level was omitted',()=>{
+  const current=indexCatalog(first)
+  const choose=(row:CatalogNode,...labels:string[])=>serviceFromModel(current,base,{ref:refFor(current,row.id),path:labels.map(label=>({label})),modes:['ON_SITE']})
+  assert.deepEqual(choose(parent,leaf.label),{id:leaf.id,label:leaf.label,modes:['ON_SITE']})
+  const plan=choose(parent,leaf.label,'Partnerska bačata')
+  assert.equal(plan.parentId,leaf.id)
+  assert.deepEqual(plan.path?.map(step=>step.label),['Partnerska bačata'])
+  assert.throws(()=>choose(leaf,parent.label))
+  assert.throws(()=>choose(parent,'Nova grana',leaf.label))
+  assert.throws(()=>choose(parent,leaf.label,leaf.label))
+  assert.throws(()=>choose(parent,'Časovi engleskog jezika'))
+})
 
 test('short references point only to the matching name in the exact accepted tree',()=>{
   const one=indexCatalog(first), two=indexCatalog(later)

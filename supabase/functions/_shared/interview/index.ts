@@ -214,6 +214,25 @@ function correctionFor(error:unknown):Correction|undefined {
   }
 }
 
+// A bad branch can be detected before later fields were decoded. Reuse
+// only a complete group matching this turn's wire shape. Unexpected nested
+// data simply omits the hint, never rejects a turn or adds a model call.
+function proposalShape(value:unknown,spec:unknown):boolean {
+  if (!isPlain(spec)) return false
+  if (Array.isArray(spec.anyOf)) return spec.anyOf.some(option=>proposalShape(value,option))
+  const kind=value===null?'null':Array.isArray(value)?'array':Number.isSafeInteger(value)?'integer':typeof value
+  if (!(Array.isArray(spec.type)?spec.type:[spec.type]).includes(kind) ||
+      (Array.isArray(spec.enum) && !spec.enum.includes(value))) return false
+  if (Array.isArray(value)) return !(typeof spec.minItems==='number' && value.length<spec.minItems) &&
+    !(typeof spec.maxItems==='number' && value.length>spec.maxItems) && value.every(v=>proposalShape(v,spec.items))
+  if (typeof value==='number') return !(typeof spec.minimum==='number' && value<spec.minimum) &&
+    !(typeof spec.maximum==='number' && value>spec.maximum)
+  if (!isPlain(value)) return true
+  const keys=spec.properties
+  return isPlain(keys) && (!Array.isArray(spec.required) || spec.required.every(k=>Object.hasOwn(value,k))) &&
+    Object.entries(value).every(([k,v])=>Object.hasOwn(keys,k) && proposalShape(v,keys[k]))
+}
+
 export async function runInterview(input: InterviewInput, transport?: GeminiTransport,
   account?: (usage: Usage)=>void, search?: SearchMap,
   correct?: (feedback: Correction, usage: Usage) => GeminiTransport|undefined,
@@ -239,11 +258,12 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Recheck,deliveredQuestion?:string) => {
     const {request}=modelRequest(context,feedback,deliveredQuestion)
-    const raw=await send(request)
+    const raw=await send(request,feedback?.previousChanges ? ()=>
+      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined)
     const usage=metering(raw)
     account?.(usage)
     try {
-      return {decision:responsePayload(raw),usage}
+      return {decision:responsePayload(raw),usage,fields:request.generationConfig.responseJsonSchema.properties}
     } catch (error) {
       const truncated=truncationStats(raw)
       if (truncated) console.info(JSON.stringify({event:'interview_truncated',retry:!!feedback,...truncated}))
@@ -334,10 +354,14 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     // A structurally valid draft can still lack required fields. Let Gemini
     // reconsider just its proposed changes, without committing them, echoing
     // a premature reply, resending tool calls or putting values in telemetry.
-    const changes=previous?.[input.role==='NEED'?'task':'profile']
-    const incomplete=error instanceof IncompleteDraft && previous?.status==='READY' &&
-      previous.intent===(input.role==='NEED'?'REQUEST':'OFFER') && !isPlain(previous.reply)
-    const repairContext=incomplete && isPlain(changes) ? {...feedback,previousChanges:changes} : feedback
+    const group=input.role==='NEED'?'task':'profile'
+    const changes=previous?.[group]
+    const incomplete=error instanceof IncompleteDraft && previous?.status==='READY' && !isPlain(previous.reply)
+    const branch=error instanceof InvalidModelResponse &&
+      ['serviceRef','serviceKind','servicePath','serviceLabel','serviceMode'].includes(error.section)
+    const reuse=(incomplete || branch) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
+      isPlain(changes) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
+    const repairContext=reuse ? {...feedback,previousChanges:changes} : feedback
     const repaired=await decide(retry,repairContext,asked)
     const next=repaired.decision
     if (asked && next?.status==='ASK' && next.intent===previous?.intent && next.map==null && !next.lookup) {

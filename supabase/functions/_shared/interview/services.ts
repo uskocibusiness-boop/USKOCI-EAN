@@ -151,7 +151,7 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
     }
   }
   if (path.length) {
-    const bound=resolvePath(index,node.id,path,modes as Mode[])
+    const bound=resolvePath(index,node.id,path,modes as Mode[],'selection')
     if (!bound) throw new InvalidModelResponse('servicePath','INVALID_BRANCH')
     value=bound
   } else {

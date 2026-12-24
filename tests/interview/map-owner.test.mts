@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {runInterview} from '../../supabase/functions/_shared/interview/index.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
-import {checkedDecision} from './schema.mts'
+import {assertSchema,checkedDecision} from './schema.mts'
 
 const city='Novi Sad'
 const street='Bulevar Primera 17'
@@ -16,6 +16,18 @@ const reply='Koji je orijentir u blizini?'
 const answer={intent:'REQUEST',status:'ASK',missing:['time'],services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],
   title:'Prevoz dve kutije',description:'Potreban mi je prevoz dve kutije.',duration:null,payment:null,time:null,
   reply:{action:'SEARCH',stops:[stop(street)],next:'time'}}
+
+test('after a confirmed stop small talk needs no edits and only the open terms get a nullable slot',()=>{
+  const terms={...input,confirmedPlaces:1,facts:{services:[],locations:[city]}}
+  const schema=modelRequest(terms).request.generationConfig.responseJsonSchema
+  const ask={intent:'REQUEST',status:'ASK',reply:'Kad vam odgovara?'}
+  const payment={mode:'MY_PRICE',currency:'RSD',minor:250000,basis:'TOTAL'}
+  assertSchema(schema,{...ask,task:null})
+  assertSchema(schema,{...ask,task:{payment,time:null}})
+  assertSchema(schema,{...ask,task:{payment:null,time:{kind:'FLEXIBLE'}}})
+  const known=modelRequest({...terms,facts:{...terms.facts,priceMode:'OFFERS'}}).request
+  assertSchema(known.generationConfig.responseJsonSchema,{...ask,task:{time:{kind:'FLEXIBLE'}}})
+})
 
 test('previous map words do not force a new generation, leak coordinates or authorize a search',async()=>{
   for (const [text,phrase,copy] of [

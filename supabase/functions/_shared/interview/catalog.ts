@@ -63,36 +63,28 @@ export function indexCatalog(catalog: Catalog): Index {
     codes.set(node.id,typeof id==='number' ? id : next++)
   }
   const index: Index = { version:catalog.version, byId,names,rows,codes,tree:'' }
-  // The model sees the actual branches, including any newly accepted
-  // descendants. No second glossary, candidate filter or positional IDs.
-  type Branch = [ref:string, modes:string, children?:Branch[]]
-  const branches = new Map<string,Branch>()
+  // Preorder puts each specialty immediately below its parent. Each
+  // rendering belongs to one immutable snapshot shared by both roles.
+  const children = new Map<string|null,CatalogNode[]>()
   for (const node of rows) {
+    if (node.parentId!==null && !byId.has(node.parentId)) throw Error('INCOMPLETE_CATALOG')
+    const list=children.get(node.parentId)
+    if (list) list.push(node)
+    else children.set(node.parentId,[node])
+  }
+  const outline=[`Katalog ${catalog.version} (${rows.length})`]
+  const stack=[{node:children.get(null)![0]!,depth:0}]
+  while (stack.length) {
+    const {node,depth}=stack.pop()!
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
-    branches.set(node.id,[refFor(index,node.id)!,flags])
+    const ref=refFor(index,node.id)!.replace(/[\r\n\u2028\u2029]+/g,' ')
+    outline.push('  '.repeat(depth)+(flags || '-')+' '+ref)
+    const sub=children.get(node.id)
+    if (sub) for (let i=sub.length-1;i>=0;i--) stack.push({node:sub[i]!,depth:depth+1})
   }
-  let root:Branch|undefined
-  for (const node of rows) {
-    const branch=branches.get(node.id)!
-    if (node.parentId===null) {root=branch;continue}
-    const parent=branches.get(node.parentId)
-    if (!parent) throw Error('INCOMPLETE_CATALOG')
-    const children=parent[2]??=[]
-    children.push(branch)
-  }
-  // One root, exactly one link per non-root. Disconnected components
-  // can only be cycles. Check before encoding the full, ordered tree.
-  if (!root) throw Error('INCOMPLETE_CATALOG')
-  const stack=[root]
-  let visited=0
-  while (stack.length) {
-    const node=stack.pop()!
-    visited++
-    if (node[2]) for (const child of node[2]) stack.push(child)
-  }
-  if (visited!==rows.length) throw Error('CATALOG_CYCLE')
-  index.tree = JSON.stringify({version:catalog.version,count:rows.length,root})
+  if (outline.length!==rows.length+1) throw Error('CATALOG_CYCLE')
+  index.tree=outline.join('\n')
   compiled.set(catalog,index)
   return index
 }
@@ -151,6 +143,7 @@ export function availableModes(index: Index, node: CatalogNode): Mode[] {
 
 export function resolvePath(
   index: Index, parentId: string, path: NonNullable<ServicePlan['path']>, modes: Mode[],
+  source: 'stored'|'selection'='stored',
 ): ServicePlan | undefined {
   if (!path.length || path.length > 8 || path.at(-1)?.kind !== 'SERVICE') return
   const anchor = index.byId.get(parentId)
@@ -165,7 +158,11 @@ export function resolvePath(
     seen.add(label)
     const match = index.names.get(label)
     if (match) {
-      if (tail.length || match.kind !== 'SERVICE' || match.parentId !== parent.id) return
+      if (tail.length || match.kind !== 'SERVICE' || match.id===parent.id) return
+      // A current selection may name a descendant directly. A saved
+      // proposal predates this snapshot and must retain its exact ancestry.
+      if (match.parentId!==parent.id && (source!=='selection' || key(match.label)!==label ||
+          !lineage(index,match).includes(parent))) return
       parent = match
     } else {
       if (!validLabel(step.label)) return

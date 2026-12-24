@@ -185,7 +185,7 @@ export function modelTransport(
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
-  return async request => {
+  return async (request,withoutChanges) => {
     if (sent) throw new Error('ALREADY_SENT')
     sent = true
     if (images.length > 6) throw new Error('MESSAGE_SIZE')
@@ -194,13 +194,22 @@ export function modelTransport(
     const prefixBytes=bytes.encode(prefix).length
     const known=prefixCounts.get(id)
     const estimate=known?.exact ?? known?.upper ?? prefixBytes
-    let fitted=fitHistory(request,images.length,prefixBytes-estimate)
+    // A discarded proposal may use spare room only. It must never displace
+    // an exchange or trigger a prefix count that the baseline did not need.
+    let baseline:GeminiRequest|undefined
+    const fit=(credit:number)=>{
+      const full=fitHistory(request,images.length,credit)
+      if (!withoutChanges || (full.request===request && full.ceiling<=turnCeiling)) return full
+      const required=fitHistory(baseline??=withoutChanges(),images.length,credit)
+      return full.ceiling<=turnCeiling && full.request.contents.length===required.request.contents.length ? full : required
+    }
+    let fitted=fit(prefixBytes-estimate)
     if (fitted.ceiling>turnCeiling) {
       const minimum=fitted.ceiling-estimate
       if (!prefix || minimum>=turnCeiling || known?.exact!==undefined) throw Error('MESSAGE_SIZE')
       const counted=await countPrefix(key,model,prefix,send)
       if (counted>turnCeiling-minimum) throw Error('MESSAGE_SIZE')
-      fitted=fitHistory(request,images.length,prefixBytes-counted)
+      fitted=fit(prefixBytes-counted)
       if (fitted.ceiling>turnCeiling) throw Error('MESSAGE_SIZE')
     }
     const body = !images.length ? fitted.text : JSON.stringify({

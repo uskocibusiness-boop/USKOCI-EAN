@@ -17,18 +17,24 @@ export function envelope(data: unknown, finishReason = 'STOP', metadata: unknown
 
 export function treeOf(body: GeminiRequest) {
   const prefix = body.systemInstruction.parts[0]!.text
-  const tree = prefix.split('\n').filter(line=>line.startsWith('{') && line.includes('"root":'))
-  assert.equal(tree.length,1,'expected one complete catalog')
-  type Branch=[string,string,Branch[]?]
-  const {version,count,root}=JSON.parse(tree[0]!) as {version:number,count:number,root:Branch}
+  const lines=prefix.split('\n')
+  const offset=lines.findIndex(line=>/^Katalog \d+ \(\d+\)$/.test(line))
+  assert.ok(offset>=0,'expected a complete catalog')
+  const [,v,n]=lines[offset]!.match(/^Katalog (\d+) \((\d+)\)$/)!
+  const version=Number(v),count=Number(n)
   const rows:[string,number|null,string][]=[]
-  function collect([ref,modes,children]:Branch,parent:number|null) {
-    const code=Number(ref.split('|')[0])
+  const parents:number[]=[]
+  for(const line of lines.slice(offset+1,offset+1+count)) {
+    const match=/^( *)([ORX]+|-) (\d+\|.+)$/.exec(line)
+    assert.ok(match)
+    const depth=match[1]!.length/2
+    assert.ok(Number.isInteger(depth) && depth<=parents.length)
+    const ref=match[3]!,code=Number(ref.split('|')[0])
     assert.ok(Number.isSafeInteger(code))
-    rows.push([ref,parent,modes])
-    children?.forEach(child=>collect(child,code))
+    rows.push([ref,depth ? parents[depth-1]! : null,match[2]==='-'?'':match[2]!])
+    parents.length=depth
+    parents.push(code)
   }
-  collect(root,null)
   assert.equal(rows.length,count)
   return {version,count,rows}
 }

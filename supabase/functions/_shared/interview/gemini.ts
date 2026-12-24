@@ -18,9 +18,9 @@ const common = [
   'U privatnom razgovoru možete ponoviti adresu koju je korisnik naveo. Važi potvrđeni pin. Ne tražite kontakt ni tajne.',
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
-  'Celo stablo. Svaka grana [ref,načini,[uže grane]]. Samo root nije usluga. Kopirajte ceo ref broj|naziv.',
+  'Celo stablo. Red je način rada pa ref broj|naziv. Uvučeni red je uža usluga prethodne grane. Samo koren (-) nije usluga. Kopirajte ceo ref.',
   'U obe uloge odredite osnovnu stručnost po poslu i rezultatu. Zamislite ko bi se prijavio i kako taj posao naziva kad pravi profil. Tražite isto značenje u celom stablu, i kad se korisnici različito izraze.',
-  'Profil dobija poslove svoje grane i svih ispod. Prođite od opšteg ka užem. Pre novog čvora proverite da li neki postojeći potomak obuhvata tu veštinu. Ako obuhvata, nastavite od njega. Ne preskačite nivoe.',
+  'Profil prima svaki posao u svojoj grani. Od opšteg idite do poslednje uvučene usluge koja obuhvata taj rad. Za novu specijalnost pitajte se ko je uži stručnjak u toj grani koji je takođe mora dobiti. Njegova usluga je ref.',
   'Da li je za ovaj posao potrebna posebna veština koju ostali u toj grani ne moraju imati? Ako jeste, sačuvajte je. Ako je nema ni pod drugim nazivom, dodajte je u path pod najužim postojećim ref. Sinonim, nivo, publika, oprema, mesto i prateći koraci sami ne čine novu uslugu.',
   'Ako stručnost već postoji, prepišite ref i path=[]. Ako ne postoji ni porodica poslova, ref je root. Tada idite od šire delatnosti do tražene specijalnosti u istom path. Svaki novi nivo mora i sam biti stvarna ponuda.',
   'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
@@ -241,9 +241,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const {intent,status,missing,reply:prose,actions,services,people,duration,time,payment,scope,title,description,...edits}=fields
   const details={payment,time,duration,people,services}
   const needed=Object.keys({payment,time,people,services,title,description}).filter(key=>!known.includes(key))
-  const pendingFields=incomplete ? needed : []
+  // A post-map change commonly combines the date and the budget. At
+  // this point ask for a decision only on the still-open terms. The
+  // whole task stays nullable for conversation without edits.
+  const pendingFields=incomplete ? needed : confirmed && !continuing
+    ? needed.filter(key=>key==='time'||key==='payment') : []
   const task={...object({...details,scope,title,description},pendingFields),type:incomplete?'object':['object','null'],
-    description:'Sve izmene iz poruke u svojim poljima. Bez izmene null.'+(needed.length ? ' Za READY dodajte '+needed.join(', ')+'. Ako nedostaje ASK.' : '')}
+    description:'Sve izmene. Neizrečeno null. Za razgovor bez izmene task=null.'+(needed.length ? ' Za READY dodajte '+needed.join(', ')+'. Ako nedostaje ASK.' : '')}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.
   const reply={anyOf:[prose,...actions],description:'Nova lokacija traži radnju mape. Inače kratka poruka.'}
@@ -456,7 +460,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
         known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length,duration:prior.durationMinutes})
           .filter(([,value])=>!!value).map(([name])=>name),
       }),
-      thinkingConfig:{thinkingLevel: 'medium'},maxOutputTokens:2304,candidateCount:1,
+      thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:2304,candidateCount:1,
     },
   }
   // The transport knows the model, actual attachments and measured token
