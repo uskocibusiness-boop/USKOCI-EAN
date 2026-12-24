@@ -131,7 +131,7 @@ begin
   perform pg_temp.expect(pg_temp.nav(host)->'decisions'='[]','active agreements are not decisions');
   perform pg_temp.nav_action(a,first_deal,'submit');
   perform pg_temp.nav_action(host,second_deal,'propose');
-  select jsonb_build_object('agreementId',id,'until',due_at) into first_due from private.agreements where id=first_deal;
+  select jsonb_build_object('agreementId',id,'until',null) into first_due from private.agreements where id=first_deal;
   select jsonb_build_object('agreementId',id,'until',cancel_until) into cancel_due from private.agreements where id=second_deal;
   perform pg_temp.expect(pg_temp.nav(host)->'decisions'=jsonb_build_array(first_due)
     and pg_temp.nav(a)->'decisions'='[]' and pg_temp.nav(b)->'decisions'=jsonb_build_array(cancel_due),
@@ -154,7 +154,18 @@ begin
   perform pg_temp.nav_action(host,first_deal,'confirm');
   perform pg_temp.nav_action(b,second_deal,'submit');
   update private.agreements set submitted_at=now()-interval '49 hours',due_at=now()-interval '1 hour' where id=second_deal;
-  perform pg_temp.expect(pg_temp.nav(host)->'decisions'='[]','an overdue automatic confirmation no longer requests a decision');
+  perform pg_temp.expect(pg_temp.nav(host)->'decisions'=jsonb_build_array(
+      jsonb_build_object('agreementId',second_deal,'until',null)),
+    'the owner still has a choice while a maintenance pass is overdue');
+  -- Demonstrate both outcomes from the same real pending state.
+  begin
+    perform pg_temp.nav_action(host,second_deal,'object');
+    perform pg_temp.expect(pg_temp.nav(host)->'decisions'='[]','a real objection retires the badge');
+    raise sqlstate 'P1981';
+  exception when sqlstate 'P1981' then null;
+  end;
+  perform private.transition_agreement(null,'tick',jsonb_build_object('id',second_deal));
+  perform pg_temp.expect(pg_temp.nav(host)->'decisions'='[]','automatic completion retires the badge');
 end $decisions$;
 
 -- A filtered first page must never stand in for a global count. Insert
