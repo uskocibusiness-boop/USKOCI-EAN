@@ -11,8 +11,12 @@ import type { Journal } from './entries.ts'
  * for the still-pending stop, never for an older or replaced route. */
 export function expiredMapTurn(d:Draft) {
   const {mapNext,mapRequest,showPointsAt,locationChange}=d.facts
-  if (d.role!=='NEED' || d.stage!=='ASK' || d.points.length || mapRequest || !mapNext) return
-  const id=showPointsAt ?? mapNext.turnId
+  if (d.role!=='NEED' || d.points.length || mapRequest) return
+  // READY replacements have no follow-up. Their locationChange receipt
+  // survives expiry until the owner confirms the replacement.
+  const anchor=d.stage==='ASK' ? mapNext?.turnId : d.stage==='READY' ? locationChange?.turnId : undefined
+  if (!anchor) return
+  const id=showPointsAt ?? anchor
   if (locationChange && locationChange.turnId!==id) return
   const changed=d.turns.findLast(t=>t.state==='DONE' && t.placesChanged)
   if (changed?.requestId===id && mapAnswer(changed)) return id

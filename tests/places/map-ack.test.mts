@@ -33,6 +33,21 @@ test('purging a verified suggestion leaves its own manual row without an automat
   assert.equal(inlinePointTurn({...aside,facts:{...aside.facts,mapNext:topic,showPointsAt:turnId}}),turnId)
 })
 
+test('a purged READY move belongs to its own map answer, never to the old reply or a guessed centre',()=>{
+  const previous:Turn={...turn,mapAck:undefined,reply:'Prethodno mesto.'}
+  const change:Turn={...turn,requestId:'b',text:'Nova adresa i termin.'}
+  const updated:Draft={...draft,version:3,stage:'READY',missing:[],turns:[previous,change],
+    facts:{...draft.facts,mapRequest:undefined,mapNext:undefined,locationChange:{turnId:'b',stops:[1]}}}
+  assert.equal(expiredMapTurn(updated),'b')
+  assert.equal(inlinePointTurn(updated),'b')
+  assert.equal(automaticStop(updated,[null]),undefined)
+  assert.equal(expiredMapTurn({...updated,points:[point]}),undefined)
+  assert.equal(expiredMapTurn({...updated,facts:{...updated.facts,mapRequest:draft.facts.mapRequest}}),undefined)
+  assert.equal(expiredMapTurn({...updated,facts:{...updated.facts,locationChange:undefined}}),undefined)
+  assert.equal(expiredMapTurn({...updated,turns:[...updated.turns,{...change,requestId:'c'}]}),undefined)
+  assert.equal(expiredMapTurn({...updated,turns:[change,previous]}),undefined)
+})
+
 test('a mapped reply needs an attested NEED turn and an opted-in sender, except read-only watchers',async()=>{
   assert.equal(restoredOutcome(draft,packet)?.state,'DONE')
   assert.equal(verifiedTurn(draft,packet,'DONE'),true)
