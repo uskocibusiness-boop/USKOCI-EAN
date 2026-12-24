@@ -52,6 +52,7 @@ test('job photos in the task and shared agreement description',async suite=>{
   const dimensions={width:320,height:568,fontScale:1.65}
   const t=(text:string,vars?:{n:number})=>text.replace('{n}',String(vars?.n))
   const mocks:Record<string,unknown>={
+    '@tanstack/react-query':{useQueryClient:noop},
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:widget,Modal:widget,ScrollView:widget,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>dimensions},
     'react-native-reanimated':{useReducedMotion:()=>true},'expo-router':{useIsFocused:()=>focused},

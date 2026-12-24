@@ -27,7 +27,7 @@ function GuidePager({ close }: { close: () => void }) {
     {art:'publish',title:t('Objavi zadatak'),text:t('Opišite šta vam treba i proverite detalje pre objave.')},
     {art:'money',title:t('Uskoči i zaradi'),text:t('Pronađite posao u blizini ili na daljinu i prijavite se.')},
     {art:'chat',title:t('Poruke'),text:t('Pre izbora osobe otvorite njenu prijavu i pitajte je za detalje.')},
-    {art:'workProfile',title:t('Moj profil'),text:t('Na Početnoj dodirnite ime gore levo za prijave, raspored i radni profil.')},
+    {art:'workProfile',title:t('Moj profil'),text:t('Na Početnoj dodirnite svoju sliku ili ime za prijave, raspored i radni profil.')},
   ]
   const { width, height, fontScale } = useWindowDimensions()
   const size = Math.round(Math.max(76,Math.min(176,width * .44,height * .21 / Math.max(1,fontScale * .8))))
@@ -143,7 +143,7 @@ const s = StyleSheet.create({
   caption: { width:'100%', maxWidth:380, gap:8, alignItems:'center' },
   center: { textAlign:'center' },
   dots: { flexDirection:'row', justifyContent:'center', paddingBottom:6 },
-  target: { width:44, height:44, alignItems:'center', justifyContent:'center' },
+  target: { width:48, height:48, alignItems:'center', justifyContent:'center' },
   dot: { width:9, height:9, borderRadius:6, backgroundColor:color.strongLine },
   active: { width:24, backgroundColor:color.green },
 })

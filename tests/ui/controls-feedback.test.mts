@@ -78,6 +78,21 @@ test('shared controls show feedback in the same render and keep one decorative s
       assert.equal(box().accessibilityState?.checked,false)
       assert.ok(!cue()&&!message())
     })
+    await t.test('standalone controls reserve space for touches instead of extending into adjacent controls',async()=>{
+      await act(async()=>root.render(h(React.Fragment,null,
+        h(api.IconButton,{label:'Nazad',onPress:empty,icon:Mark}),
+        h(api.Chip,{label:'Svi',onPress:empty}),
+        h(api.LinkButton,{label:'Da',onPress:empty}),
+        h(Check,{label:'Izbor',checked:false,onChange:empty}))))
+      const controls=[...nodes].filter(p=>p.onPress)
+      assert.equal(controls.length,4)
+      for(const p of controls) {
+        const style=Object.assign({},...[p.style].flat(Infinity))
+        assert.ok((style.height??style.minHeight)>=48)
+        if (p.accessibilityRole!=='checkbox') assert.ok((style.width??style.minWidth)>=48)
+        assert.ok(!('hitSlop' in p))
+      }
+    })
     await t.test('art, line and custom icons are centered, non-shrinking and hidden from announcements',async()=>{
       await act(async()=>root.render(h(React.Fragment,null,
         h(Row,{label:'Podrška',art:'support',onPress:empty}),

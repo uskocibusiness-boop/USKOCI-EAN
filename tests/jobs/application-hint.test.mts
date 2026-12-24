@@ -124,6 +124,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
       let current:Job={...job,people:3,free:3,priceMode:'OFFERS'}
       let actor='first',focused=true
       Object.assign(mocks,{
+        '@tanstack/react-query':{useQueryClient:noop},
         './apply':{Apply},'./sections':{ownerTabs:['overview'],Sections:noop},
         './photos':{JobPhotos:({ids}:{ids:string[]})=>h(widget,{children:ids.join(',')})},'./use-deadline':{useDeadline:()=>false},
         './description':{Description:noop},'./stops':{ownerStops:noop},'@/questions':{PublicQuestions:noop},

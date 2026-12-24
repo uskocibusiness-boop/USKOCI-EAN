@@ -30,8 +30,8 @@ export function AccessHeader({ back, disabled, standalone, testID }: {
   return <View style={[s.header,s.tools,{paddingHorizontal:margin}]}>
     <IconButton plain testID={testID} disabled={disabled} label={t('Nazad')} icon={ArrowLeftIcon} onPress={back}/>
     {!standalone && <>
-      <Logo width={Math.max(70,Math.min(142,width-2*margin-104))}/>
-      <View style={{width:46}}/>
+      <Logo width={Math.max(70,Math.min(142,width-2*margin-108))}/>
+      <View style={{width:48}}/>
     </>}
   </View>
 }

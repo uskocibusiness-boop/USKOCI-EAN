@@ -1,6 +1,9 @@
 import type { FeatureStrings } from './types.ts'
 
 export const discovery = {
+  'Lista': {
+    'sr-Cyrl':'Листа', bs:'Lista', hr:'Popis', sl:'Seznam', mk:'Список', sq:'Lista', en:'List',
+  },
   'Svi': {
     'sr-Cyrl':'Сви', bs:'Svi', hr:'Svi', sl:'Vse', mk:'Сите', sq:'Të gjitha', en:'All',
   },

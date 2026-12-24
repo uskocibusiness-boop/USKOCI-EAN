@@ -29,6 +29,8 @@ function preview(width:number,fontScale:number) {
   let frame:Record<string,unknown>,route:string
   const presses:(()=>void)[]=[]
   const texts:Props[]=[]
+  const cues:string[]=[]
+  const mark=(name:string)=>()=>{cues.push(name);return null}
   const images:{name:string;size:number}[]=[]
   const close:(Props&{label:string})[]=[]
   const box=(p:Props)=>{
@@ -44,7 +46,9 @@ function preview(width:number,fontScale:number) {
     '@/ui/controls':{T:(p:Props)=>{texts.push(p);return box(p)},Touch:box,
       IconButton:(p:Props&{label:string})=>{close.push(p);return null}},
     '@/ui/theme':theme,'@/ui/home-layout':layout,'@/ui/page':{Rule:empty},
-    '@/ui/icons':{CheckIcon:empty},'@/ui/art':{Art:(p:typeof images[number])=>{images.push(p);return null}},'@/account/shared':{Portrait:empty},
+    '@/ui/icons':{CheckIcon:empty,ArrowBendUpLeftIcon:mark('reply'),PaperPlaneTiltIcon:mark('sent'),
+      ClockIcon:mark('waiting'),ListChecksIcon:mark('inspect')},
+    '@/ui/art':{Art:(p:typeof images[number])=>{images.push(p);return null}},'@/account/shared':{Portrait:empty},
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':quantities,'@/region':region,
     '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map())},'@/alerts/activity':activity,
     '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/deadline':deadlines,
@@ -66,6 +70,7 @@ function preview(width:number,fontScale:number) {
   function check(view:Card,props:Record<string,unknown>,tone:keyof typeof statusFrame,label:string,destination:string,
     title=props.sameJob?job.owner.name:job.title) {
     texts.length=0
+    cues.length=0
     close.length=0
     frame={}
     presses.length=0
@@ -85,7 +90,7 @@ function preview(width:number,fontScale:number) {
     assert.equal(route,destination)
     return visible
   }
-  return {task:cards.JobCard!,person:cards.PersonName!,images,application,agreement,check,texts,close,detail:agreementsView.AgreementTag!}
+  return {task:cards.JobCard!,person:cards.PersonName!,images,application,agreement,check,texts,cues,close,detail:agreementsView.AgreementTag!}
 }
 
 for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
@@ -107,6 +112,30 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
       'green','Dogovoreno','/dogovor/a','Kontakt nije dostupan')
     check(agreement,{item:{...item,state:'CANCEL_PENDING',cancelUntil:'2020-01-01T00:00:00Z'}},'gray','Predlog istekao','/dogovor/a')
     check(agreement,{item:{...item,state:'DONE',mayReview:true}},'green','Ocenite saradnju','/dogovor/a')
+  })
+  test(`pending agreements distinguish who should reply without a second button at ${width} dp, font ${scale}`,()=>{
+    const {agreement,check,cues}=preview(width,scale)
+    for (const sameJob of [false,true]) {
+      const pending={...item,state:'CANCEL_PENDING',cancelUntil:'2099-01-01T00:00:00Z'}
+      for (const owner of [false,true]) {
+        check(agreement,{item:{...item,state:'AWAITING',owner},sameJob},'amber',
+          owner?'Proverite završetak':'Čeka se potvrda','/dogovor/a')
+        assert.deepEqual(cues,[owner?'inspect':'waiting'])
+        for(const cancelByMe of [false,true]) {
+          check(agreement,{item:{...pending,owner,cancelByMe},sameJob},'amber',
+            cancelByMe?'Poslali ste predlog prekida':'Odgovorite na predlog prekida','/dogovor/a')
+          assert.deepEqual(cues,[cancelByMe?'sent':'reply'])
+        }
+      }
+      check(agreement,{item:{...pending,cancelByMe:false,person:null,restricted:true},sameJob},'amber',
+        'Odgovorite na predlog prekida','/dogovor/a',sameJob?'Kontakt nije dostupan':job.title)
+      assert.deepEqual(cues,['reply'])
+      check(agreement,{item:{...pending,cancelByMe:null},sameJob},'amber','Predlog prekida','/dogovor/a')
+      assert.deepEqual(cues,[])
+      check(agreement,{item:{...pending,cancelByMe:false,cancelUntil:'2020-01-01T00:00:00Z'},sameJob},
+        'gray','Predlog istekao','/dogovor/a')
+      assert.deepEqual(cues,[])
+    }
   })
   test(`map title and dismiss action remain separate at ${width} dp, font ${scale}`,()=>{
     const {task,check,close,texts}=preview(width,scale)

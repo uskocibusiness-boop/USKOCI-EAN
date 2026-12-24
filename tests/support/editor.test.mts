@@ -138,7 +138,8 @@ test('a single support topic with an editable message and keyboard-aware send',a
     await suite.test('the menu distinguishes the owner’s support request from a report on someone else’s task',async()=>{
       for (const mine of [true,false]) {
         await act(async()=>root.render(h(TaskOptions,{job:{id:taskId,mine},visible:true,close:noop,reload:noop})))
-        await press(mine?'Pomoć i podrška':'Prijavite zadatak')
+        assert.equal(get('task-support').label,mine?'Pomoć i podrška':'Prijavite nepravilnost')
+        await press('task-support')
         assert.equal(route.split('?')[0],'/podrska')
         await open(Object.fromEntries(new URLSearchParams(route.split('?')[1])))
         assert.equal(get('support-editor').title,'Podrška · Zadatak')

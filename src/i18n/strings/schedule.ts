@@ -1,6 +1,24 @@
 import type { FeatureStrings } from './types.ts'
 
 export const schedule = {
+  'Datum početka': {
+    'sr-Cyrl': 'Датум почетка',
+    bs: 'Datum početka',
+    hr: 'Datum početka',
+    sl: 'Datum začetka',
+    mk: 'Датум на почеток',
+    sq: 'Data e fillimit',
+    en: 'Start date',
+  },
+  'Prošli termini za podsetnik nisu dostupni.': {
+    'sr-Cyrl': 'Прошли термини за подсетник нису доступни.',
+    bs: 'Prošli termini za podsjetnik nisu dostupni.',
+    hr: 'Prošli termini za podsjetnik nisu dostupni.',
+    sl: 'Pretekli termini za opomnik niso na voljo.',
+    mk: 'Поминатите термини за потсетник не се достапни.',
+    sq: 'Nuk mund të zgjidhni orare të kaluara për kujtesën.',
+    en: 'Past reminder times are unavailable.',
+  },
   'U toku': {
     'sr-Cyrl': 'У току', bs: 'U toku', hr: 'U tijeku', sl: 'V teku', mk: 'Во тек', sq: 'Në vazhdim', en: 'In progress',
   },

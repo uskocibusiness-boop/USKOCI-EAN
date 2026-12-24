@@ -49,22 +49,29 @@ function ResumeLine({draft,margin}:{draft:Resume;margin:number}) {
   </Touch>
 }
 
-function Rail<T extends {id:string}>({ heading,link,to,items,render }: {
-  heading:string; link:string; to:string; items:T[]; render:(item:T,align:boolean)=>ReactNode
+function Rail<T extends {id:string}>({ heading,link,to,items,render,previews }: {
+  heading:string; link:string; to:string; items:T[]; previews?:boolean
+  render:(item:T,align:boolean,visible:boolean)=>ReactNode
 }) {
   const { width,fontScale }=useWindowDimensions()
+  const [position,setPosition]=useState(0)
   if (!items.length) return null
   const {size,gap,margin,interval}=homeLayout(width,fontScale,items.length)
+  const shown=width>=660 && fontScale<=1.25 ? 2 : 1
+  const first=Math.max(0,Math.min(position,items.length-shown))
   return <View>
     <View style={[s.line,{paddingHorizontal:margin}]}>
       <T tone="section" style={{flexShrink:1}} accessibilityRole="header">{heading}</T>
-      <Touch quiet style={s.link} onPress={() => router.push(to)}>
+      <Touch quiet style={s.link} accessibilityLabel={link} onPress={() => router.push(to)}>
         <T tone="action" ink={color.green} style={{fontSize:fontScale>1.2?14:15}}>{link}</T>
       </Touch>
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.rail,{paddingHorizontal:margin,gap}]} scrollEnabled={items.length>1}
-      snapToInterval={interval} decelerationRate="fast" disableIntervalMomentum directionalLockEnabled>
-      {items.map(item => <View key={item.id} style={{width:size}}>{render(item,items.length>1)}</View>)}
+      onScroll={previews && items.length>shown ? e=>setPosition(Math.round(e.nativeEvent.contentOffset.x/interval)) : undefined}
+      scrollEventThrottle={100} snapToInterval={interval} decelerationRate="fast" disableIntervalMomentum directionalLockEnabled>
+      {items.map((item,i) => <View key={item.id} style={{width:size}}>
+        {render(item,items.length>1,i>=first && i<first+shown)}
+      </View>)}
     </ScrollView>
   </View>
 }
@@ -109,10 +116,10 @@ export default function Home() {
         <Reveal style={{gap:16}}>
           <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
             render={(item,align) => <AgreementCard item={item} compact align={align}/>}/>
-          <Rail heading={t('Za mene')} link={t('Svi zadaci')} to="/zadaci?forMe=1" items={suggestions}
+          <Rail heading={t('Za mene')} link={t('Sve preporuke')} to="/zadaci?forMe=1" items={suggestions}
             render={(job,align) => <JobCard job={job} compact align={align}/>}/>
-          <Rail heading={t('Moji zadaci')} link={t('Svi zadaci')} to="/moji-zadaci" items={feed.tasks}
-            render={(job,align) => <JobCard job={job} own compact align={align}/>}/>
+          <Rail heading={t('Moji zadaci')} link={t('Svi moji zadaci')} to="/moji-zadaci" items={feed.tasks} previews
+            render={(job,align,visible) => <JobCard job={job} own compact align={align} showApplicantPhotos={visible}/>}/>
           <Rail heading={t('Moje prijave')} link={t('Sve prijave')} to="/moje-prijave" items={feed.applications}
             render={(item,align) => <ApplicationCard item={item} compact align={align}/>}/>
         </Reveal>}
@@ -122,7 +129,7 @@ export default function Home() {
 const s = StyleSheet.create({
   content:{paddingBottom:26,gap:18,alignSelf:'center',width:'100%',maxWidth:720},
   line:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:9,flexWrap:'wrap'},
-  link:{minHeight:46,justifyContent:'center',alignItems:'flex-start',flexShrink:1},
+  link:{minHeight:48,justifyContent:'center',alignItems:'flex-start',flexShrink:1},
   rail:{paddingTop:6,paddingBottom:8},
   launch: { flexDirection: 'row', paddingTop: 10, maxWidth: 720, alignSelf: 'center', width: '100%' },
   resume:{flexDirection:'row',alignItems:'center',gap:10,minHeight:50,borderRadius:17,

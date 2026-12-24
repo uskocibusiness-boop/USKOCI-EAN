@@ -85,6 +85,7 @@ export function EarningsScreen() {
       <Art name="money" size={57} />
       <View style={s.text}>
         <T tone="card">{t('Predloženi iznosi')}</T>
+        <T tone="detail" muted>{t('Pregled dogovora ne potvrđuje uplatu.')}</T>
         <View style={s.private}>
           <LockSimpleIcon size={15} color={color.secondary} />
           <T muted tone="small" style={{ flexShrink: 1 }}>{t('Vidljivo samo vama')}</T>
@@ -94,7 +95,6 @@ export function EarningsScreen() {
     <EarningsGroup active={false} />
     <EarningsGroup active />
     <T tone="detail" muted>{t('Svaka valuta ima svoj zbir. Satnice su prikazane zasebno jer broj sati nije potvrđen.')}</T>
-    <T tone="detail" muted>{t('Pregled dogovora ne potvrđuje uplatu.')}</T>
   </Screen>
 }
 

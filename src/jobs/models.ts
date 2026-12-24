@@ -39,6 +39,7 @@ export type JobCardData = JobTime & Price & {
   closesAt: string | null
   state: JobState
   pending: number | null
+  pendingApplicants?: { initial: string | null; avatarId: string | null }[]
   applied: ApplicationState | null
   meters?: number | null
 }

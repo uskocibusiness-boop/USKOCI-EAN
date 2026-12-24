@@ -100,8 +100,11 @@ export function ActionSheet({g,action,close,reload}:{
       {g.restricted ? <T>{t('Druga strana neće videti ovu belešku.')}</T> :
         <>
           {!detail.trim() && <T muted tone="detail">{t('Beleška ostaje privatna ako ne izaberete deljenje.')}</T>}
-          {!!detail.trim() && <Check testID="agreement-share-note" checked={shareDetail} disabled={pending}
-            label={t('Podelite belešku sa drugom stranom')} onChange={toggle}/>}
+          {!!detail.trim() && <>
+            <Check testID="agreement-share-note" checked={shareDetail} disabled={pending}
+              label={t('Podelite belešku sa drugom stranom')} onChange={toggle}/>
+            {!shareDetail && <T muted tone="detail" accessibilityLiveRegion="polite">{t('Druga strana neće videti ovu belešku.')}</T>}
+          </>}
         </>}
     </View>
     return <PersonDialog person={person} heading={label} subtitle={title} testID="agreement-form" label={send} submitID="agreement-submit"
@@ -110,7 +113,9 @@ export function ActionSheet({g,action,close,reload}:{
       <View style={s.edit}>
         {responding && g.cancelUntil && <T tone="action">{t('Rok za odgovor je {date}',{date:formatDateTime(g.cancelUntil,g.task.zone,language)})}</T>}
         <T>{details(action,g,t)}</T>
-        {ending && g.task.people>1 && <T tone="detail">{t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
+        {(ending || (action==='propose' && g.covers>1)) && g.task.people>1 && <T tone="detail">{g.covers>1
+          ? t('Prekid obuhvata celu ekipu. Ostali dogovori ostaju isti.')
+          : t('Ostali dogovori na ovom zadatku ostaju isti.')}</T>}
       </View>
       {!!proposal && <View style={s.proposal}>
         <T tone="action" ink={color.green}>{t('Poruka uz predlog')}</T>

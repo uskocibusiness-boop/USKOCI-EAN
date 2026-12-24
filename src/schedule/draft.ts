@@ -61,6 +61,14 @@ export function removal(item: Scheduled) {
   return { id: item.entry.id, version: item.entry.version, agreementId: item.id, confirm: true }
 }
 
+// A previously saved instant may be kept while editing the note. It must
+// never schedule another notification or authorize a different past time.
+export function reminderStatus(start: string, minutes: Reminder, previous?: string | null, now = Date.now()) {
+  const at = instantMillis(start) - minutes * 60_000
+  const unchanged = !!previous && at === instantMillis(previous)
+  return { at, unchanged, expired: at <= now }
+}
+
 export function prepare(item: Scheduled, draft: Draft, now = Date.now()) {
   if (!canEdit(item)) return { error: 'UNAVAILABLE' } as const
   if (!validDate(draft.start.date) || Array.from(draft.note).length > 1000)
@@ -78,9 +86,8 @@ export function prepare(item: Scheduled, draft: Draft, now = Date.now()) {
   if (from && to && instantMillis(to) <= instantMillis(from)) return { error: 'END_BEFORE_START' } as const
   const lead = draft.timed ? draft.reminder : null
   if (from && lead !== null) {
-    const proposed = instantMillis(from) - lead * 60_000
-    const previous = item.entry?.remindAt
-    if (proposed <= now && (!previous || proposed !== instantMillis(previous))) return { error: 'REMINDER_PAST' } as const
+    const reminder = reminderStatus(from, lead, item.entry?.remindAt, now)
+    if (reminder.expired && !reminder.unchanged) return { error: 'REMINDER_PAST' } as const
   }
   return { body: {
     agreementId: item.id, agreementVersion: item.version,

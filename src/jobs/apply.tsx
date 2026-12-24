@@ -78,13 +78,15 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
     </View>}
     {covers>job.free && <Notice kind="warning" text={t('Nedovoljno slobodnih mesta')}/>}
     {open && <Field testID="apply-offer" value={offer} editable={!pending&&!expired} maxLength={25} inputMode="decimal"
-      label={t('Ukupan iznos ponude')} suffix={<T tone="detail" style={s.currency} muted>{job.currency}</T>}
+      label={covers>1?t('Ukupan iznos za celu ekipu'):t('Ukupan iznos ponude')}
+      suffix={<T tone="detail" style={s.currency} muted>{job.currency}</T>}
       onChangeText={value=>{amount(value);clear()}} onBlur={()=>check(true)}
       error={checked && offer.trim() && !price ? t('Proverite iznos i valutu.') : undefined}/>}
     {price && <View style={[s.quotation,narrow && s.tightQuote]} accessibilityLiveRegion="polite">
       <PriceLine price={price} showIcon={!narrow || fontScale < 1.5} minimum={price.minimum} suffix={job.people>1?
         <T tone="detail" muted>· {countText('person',covers,language)}</T>:undefined}/>
       <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
+      {covers>1 && <T tone="detail" muted>{t('Jedan dogovor važi za celu ekipu. Prekid oslobađa sva mesta iz ove prijave.')}</T>}
     </View>}
     <CapacityChoice available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>
     <Field label={t('Poruka uz prijavu (opciono)')} multiline maxLength={1000} editable={!pending&&!expired}

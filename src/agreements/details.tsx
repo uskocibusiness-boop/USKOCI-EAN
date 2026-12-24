@@ -84,8 +84,8 @@ function Status({g}: {g:AgreementDetail}) {
   else if (pending) {
     if (g.dueAt) text=t('Ako do tada nema primedbe, aplikacija označava dogovor kao završen.')
     else text=g.owner
-      ? t('Proverite da li je sve urađeno. Potrebna je vaša potvrda.')
-      : t('Čeka se potvrda osobe koja je objavila zadatak.')
+      ? t('Proverite posao. Posle primedbe samo vi možete potvrditi završetak.')
+      : t('Posle primedbe nema automatskog završetka. Čeka se potvrda autora zadatka.')
   } else if (g.autoDone) text=t('Rok za proveru je istekao')
   if (g.state==='DONE' && !text && !clock) return <AgreementTag item={g} detail/>
   return <View style={[s.status,alert && {backgroundColor:color.warm}]}>
@@ -94,6 +94,9 @@ function Status({g}: {g:AgreementDetail}) {
       t('Rok za odgovor je {date}',{date:format(clock)})}</T>}
     {g.state==='CANCELLED' && <CancellationInfo item={g} detail/>}
     {text && <T muted tone="detail">{text}</T>}
+    {(problem || (pending && !g.dueAt)) && <LinkButton testID="agreement-problem-help"
+      style={{alignSelf:'flex-start'}} label={t('Pomoć i podrška')}
+      onPress={()=>router.push('/podrska?agreementId='+g.id+'&topic=SERVICE')}/>}
     {!!last?.detail && (pending || problem || decision) && <T selectable>{last.detail}</T>}
   </View>
 }
@@ -169,7 +172,7 @@ function Detail({g,section,choose,reload,access}:{
       {g.person ? <PersonName person={g.person} link prominent detail={job.people>1?countText('person',g.covers,language):undefined}/> :
         <T muted>{t('Kontakt nije dostupan')}</T>}
       <JobFacts job={job} agreed={g} extra={dateActive ?
-        <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Moj raspored')}
+        <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Lični unos u rasporedu')}
           onPress={()=>go('/raspored?agreementId='+g.id)}/>:undefined}/>
       {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')+(unreadDirect?' · '+countMark(unreadDirect):'')}
         testID="agreement-private" onPress={()=>go('/razgovor/'+g.applicationId)}/>}

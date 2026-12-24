@@ -31,6 +31,14 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
   const row=(id:string,ms?:number)=>({id,closesAt:ms===undefined?null:new Date(now+ms).toISOString()})
   const suggestions=[row('first',2000),row('second',4000),row('third',6000),row('flexible')]
   const feed={suggestions,tasks:[row('own',1000)],applications:[],agreements:[]}
+  const links=new Map<string,()=>void>(),routes:string[]=[]
+  function Touch({accessibilityLabel,children,onPress}:{accessibilityLabel:string;children:React.ReactNode;onPress:()=>void}) {
+    if (React.isValidElement<{children:string}>(children)) {
+      assert.equal(accessibilityLabel,children.props.children)
+      links.set(accessibilityLabel,onPress)
+    }
+    return null
+  }
   function Card({job}:{job:{id:string}}) {
     React.useEffect(()=>{cards.add(job.id);return ()=>{cards.delete(job.id)}},[job.id])
     return null
@@ -40,9 +48,9 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     'react-native':{AppState:{addEventListener:(_:string,cb:(s:string)=>void)=>{
       events.add(cb);return {remove:()=>events.delete(cb)}
     }},View:box,ScrollView:box,RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>({width:360,fontScale:1})},
-    'expo-router':{useIsFocused:()=>focused},'@/i18n':{useT:()=>(key:string)=>key},'./deadline.ts':deadline,
+    'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>key},'./deadline.ts':deadline,
     '@/data/requests':{useRead:()=>({data:feed})},'@/account/shared':{},'@/account/logic':{},
-    '@/ui/page':{Screen:box},'@/ui/art':{},'@/ui/icons':{},'@/ui/controls':{T:noop,Touch:noop},
+    '@/ui/page':{Screen:box},'@/ui/art':{},'@/ui/icons':{},'@/ui/controls':{T:noop,Touch},
     '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':{homeLayout:()=>({})},
     '@/ui/loading':{Reveal:box},'@/entry/guide':{GuideInvitation:noop},'@/updates/play-notice':{PlayNotice:noop},
     '@/agreements/card':{},'@/jobs/card':{JobCard:Card},'@/jobs/application-card':{},
@@ -54,6 +62,10 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
   const state=async(s:string)=>act(async()=>{for(const cb of events)cb(s)})
   try {
     await draw()
+    assert.deepEqual([...links.keys()],['Sve preporuke','Svi moji zadaci'])
+    links.get('Sve preporuke')!()
+    links.get('Svi moji zadaci')!()
+    assert.deepEqual(routes,['/zadaci?forMe=1','/moji-zadaci'])
     assert.deepEqual([...cards],['first','second','third','flexible','own'])
     await tick(2000)
     assert.deepEqual([...cards],['second','third','flexible','own'])

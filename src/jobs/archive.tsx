@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import { FlatList, StyleSheet } from 'react-native'
+import { useCallback, useState } from 'react'
+import { FlatList, StyleSheet, type ViewToken } from 'react-native'
 import { router } from 'expo-router'
 import { PlusIcon } from '@/ui/icons'
 import { back, Retry } from '@/account/shared'
@@ -13,9 +13,16 @@ import { ApplicationCard } from './application-card'
 import { JobCard } from './card'
 import type { Application, JobCardData } from './models'
 
+const visibleCard = {itemVisiblePercentThreshold: 12, minimumViewTime: 120}
+
 export function Archive({mine}: {mine:boolean}) {
   const {t,language}=useLocale()
   const [active,select]=useState(true)
+  // A virtualized list can have many more mounted than visible cards.
+  const [visible,setVisible]=useState<Set<string>>(()=>new Set())
+  const trackCards=useCallback(({viewableItems}:{viewableItems:ViewToken[]})=>{
+    setVisible(new Set(viewableItems.map(row=>row.key)))
+  },[])
   const result=usePages<JobCardData|Application>(mine?'tasks.mine':'applications.mine',{active},last=>({
     before:'appliedAt' in last?last.updatedAt:last.publishedAt,beforeId:last.id,
   }))
@@ -39,7 +46,9 @@ export function Archive({mine}: {mine:boolean}) {
             onPress={mine?create:()=>router.push('/zadaci')}/>}
           ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
             <Retry error={result.error} reload={()=>void result.fetchNextPage()}/>:undefined}
-          renderItem={({item})=>'appliedAt' in item?<ApplicationCard item={item}/>:<JobCard job={item} own/>}/>
+          viewabilityConfig={visibleCard} onViewableItemsChanged={mine?trackCards:undefined}
+          extraData={visible}
+          renderItem={({item})=>'appliedAt' in item?<ApplicationCard item={item}/>:<JobCard job={item} own showApplicantPhotos={visible.has(item.id)}/>}/>
       </Reveal>}
   </Screen>
 }

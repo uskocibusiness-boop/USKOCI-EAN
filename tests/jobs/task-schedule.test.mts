@@ -1,0 +1,290 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import test from 'node:test'
+import React, { act, createElement as h } from 'react'
+import ts from 'typescript'
+import * as region from '../../src/region/index.ts'
+import * as deadline from '../../src/jobs/deadline.ts'
+import * as offer from '../../src/jobs/offer.ts'
+import * as capacity from '../../src/jobs/apply-capacity.ts'
+import * as format from '../../src/jobs/format.ts'
+import * as agreements from '../../src/agreements/models.ts'
+import * as ledger from '../../src/account/ledger.ts'
+import * as drafts from '../../src/schedule/draft.ts'
+import * as dates from '../../src/schedule/dates.ts'
+import * as plan from '../../src/schedule/day-plan.ts'
+import * as theme from '../../src/ui/theme.ts'
+import { reportTarget } from '../../src/support/model.ts'
+
+const require = createRequire(import.meta.url)
+const { createRoot } = require('react-dom/client')
+const noop = () => null
+type Props = {
+  testID?: string; title?: string; label?: string; text?: string; children?: React.ReactNode
+  header?: React.ReactNode; footer?: React.ReactNode; end?: React.ReactNode
+  visible?: boolean; disabled?: boolean; onPress?(): void; onBack?(): void; onChangeText?(v: string): void
+  day?: string; mode?: string; onChange?(checked:boolean):void; onClose?():void; selected?:boolean
+}
+
+test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', async context => {
+  context.mock.timers.enable({ apis:['setTimeout','Date'], now: Date.UTC(2027,0,5,8) })
+  const doc = { nodeType:9, addEventListener:noop, removeEventListener:noop, activeElement:null, body:null, defaultView:{} }
+  doc.defaultView = { document:doc, HTMLIFrameElement:class{} }
+  Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
+  const root = createRoot({ nodeType:1, nodeName:'DIV', tagName:'DIV', ownerDocument:doc, addEventListener:noop, removeEventListener:noop })
+  const nodes = new Set<Props>()
+  function view(p: Props) {
+    React.useLayoutEffect(() => {
+      if (p.visible === false) return
+      nodes.add(p)
+      return () => {nodes.delete(p)}
+    })
+    return p.visible === false ? null : h(React.Fragment, null,
+      ...React.Children.toArray([p.header??p.end,p.children,p.footer]).filter(React.isValidElement))
+  }
+  const find = (id:string) => [...nodes].find(n => n.testID === id)
+  const get = (id:string) => { const value=find(id); assert.ok(value,id); return value }
+  const press = (id:string) => act(async () => {
+    const node=get(id)
+    assert.ok(node.onPress && !node.disabled,id)
+    await node.onPress()
+  })
+  const copy = () => [...nodes].flatMap(n => [n.text,...React.Children.toArray(n.children)])
+    .filter(value => typeof value === 'string').join(' ')
+  const route: string[] = []
+  const writes: string[] = []
+  const invalidations: unknown[] = []
+  const id='11111111-1111-4111-8111-111111111111'
+  const task={id,title:'Primer',version:1,state:'OPEN',mode:'REMOTE',zone:'Europe/Belgrade',currency:'RSD',
+    startsAt:'2027-01-06T23:30:00Z',free:3,people:3,workActive:true,capacities:['PRIVATE'],priceMode:'OFFERS',closesAt:null}
+  let data: object=task
+  let params: Record<string,string>={}
+  let returns=0
+  const listeners=new Set<(state:string)=>void>()
+  const appState={addEventListener:(_:string, callback:(state:string)=>void)=>{
+    listeners.add(callback)
+    return {remove:()=>listeners.delete(callback)}
+  }}
+  const preferences={reminders:true}
+  const controls={Chip:view,Check:view,Button:view,LinkButton:view,IconButton:view,Row:view,Notice:view,Field:view,T:view,Touch:view}
+  const card={Fact:view,JobFacts:({extra}:{extra?:React.ReactNode})=>extra??null,PersonName:noop,PriceLine:noop,Slots:noop,Tag:noop}
+  const translate=(s:string,values?:Record<string,string>)=>s.replace(/\{(\w+)\}/g,(_,key:string)=>values?.[key]??'')
+  const mocks:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:view,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},AppState:appState,
+      useWindowDimensions:()=>({width:320,height:570,fontScale:2})},
+    'expo-router':{router:{push:(path:string)=>route.push(path)},useIsFocused:()=>true,useLocalSearchParams:()=>params},
+    '@tanstack/react-query':{useQueryClient:()=>({invalidateQueries:(args:unknown)=>invalidations.push(args)})},
+    '@/auth/account':{useAccount:()=>({account:{preferences,userId:'me',profile:{market:'RS'}}})},
+    '@/account/shared':{Group:view,back:()=>{returns++},useVisit:()=>()=>()=>true},'@/account/service-capacity':{ProviderDisclosure:noop},
+    '@/data/requests':{useRead:()=>({data,fetchStatus:'idle'}),useCommand:()=>({clear:noop,run:async(op:string)=>writes.push(op)})},
+    '@/alerts/use-activity':{useActivity:()=>({byTask:new Map(),byThread:new Map()})},
+    '@/i18n':{useT:()=>translate,useLocale:()=>({t:translate,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop,countText:noop},
+    '@/region':region,'@/ui/controls':controls,'@/ui/page':{Screen:view,Sheet:view,Rule:noop},
+    '@/ui/loading':{Reveal:view},'@/ui/theme':theme,'@/ui/icons':new Proxy({},{get:()=>noop}),
+    './deadline.ts':deadline,'./offer':offer,'./apply-capacity':capacity,'./format':format,'./problem':{issue:noop},
+    './card':card,'@/jobs/card':card,'./capacity-choice':{CapacityChoice:noop,ApplyDeclaration:noop},
+    './description':{Description:noop},'@/jobs/description':{Description:noop},'./stops':{ownerStops:noop},
+    '@/questions':{PublicQuestions:noop},'@/ui/art':{Art:noop},'./shared.tsx':{Group:view},'./ledger.ts':ledger,
+    '@/jobs/stops':{agreementStops:noop},'./models':agreements,
+    './refresh':{detailFreshness:noop,observeAccess:()=>noop,agreementAccess:()=>'active',hideAgreement:noop},
+    './action':{actionLabel:()=>''},'./dates.ts':dates,'./day-plan.ts':plan,'./agenda.tsx':{Agenda:view},
+    './calendar.tsx':{Calendar:(p:Props)=>h(view,{...p,testID:'calendar'}),Periods:noop,Legend:noop,DatePicker:(p:Props)=>h(view,{...p,testID:'pick-date'})},
+    './draft.ts':drafts,
+  }
+  function load(file:string) {
+    const source=readFileSync(new URL('../../src/'+file,import.meta.url),'utf8')
+    const code=ts.transpileModule(source,{fileName:file,compilerOptions:{target:ts.ScriptTarget.ES2022,
+      module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX}}).outputText
+    const out:Record<string,React.ComponentType<{id:string}>>={}
+    new Function('exports','require',code)(out,(name:string)=>mocks[name]??{})
+    return out
+  }
+  mocks['./use-deadline']=mocks['@/jobs/use-deadline']=load('jobs/use-deadline.ts')
+  mocks['./sections']=mocks['@/jobs/sections']=load('jobs/sections.tsx')
+  mocks['./apply']=load('jobs/apply.tsx')
+  const job=load('jobs/details.tsx').JobDetail!
+  const schedule=load('schedule/screen.tsx').ScheduleScreen!
+  mocks['./card']={AgreementTag:noop,CancellationInfo:noop}
+  const agreement=load('agreements/details.tsx').AgreementPage!
+  const earnings=load('account/earnings.tsx').EarningsScreen!
+  const show=(screen:typeof job,value:object,key:string)=>act(async()=>{
+    data=value
+    root.render(h(screen,{id,key}))
+  })
+  const target=()=>reportTarget(Object.fromEntries(new URLSearchParams(route.at(-1)?.split('?')[1])))
+  const fields=load('schedule/fields.tsx').EntryFields! as React.ComponentType<Record<string,unknown>>
+  try {
+
+    await context.test('preklapanje vodi na lokalni dan dogovora i traži sveže stanje po povratku',async()=>{
+      await show(job,{...task,calendarConflict:true},'conflict')
+      assert.equal(find('apply'),undefined)
+      assert.match(copy(),/Lični unos to ne menja/)
+      await press('task-schedule')
+      assert.equal(route.at(-1),'/raspored?date=2027-01-07')
+      assert.deepEqual(invalidations,[{queryKey:['tasks.get',{id}],exact:true,refetchType:'none'}])
+      params=Object.fromEntries(new URLSearchParams(route.at(-1)?.split('?')[1]))
+      await show(schedule,{},'planner')
+      assert.equal(get('calendar').mode,'DAY')
+      assert.equal(get('calendar').day,'2027-01-07')
+      get('schedule').onBack!()
+      assert.equal(returns,1)
+      await show(job,task,'returned')
+      assert.ok(get('apply'))
+      params={date:'2027-02-29'}
+      await show(schedule,{},'planner')
+      assert.equal(get('calendar').mode,'WEEK')
+      assert.equal(get('calendar').day,'2027-01-05')
+      await show(job,{...task,calendarConflict:true,startsAt:null},'unknown-day')
+      await press('task-schedule')
+      assert.equal(route.at(-1),'/raspored')
+    })
+    await context.test('nedostupno svojstvo vodi podršci, prijava nepravilnosti ostaje odvojena',async()=>{
+      await show(job,{...task,capacities:[]},'capacity')
+      assert.equal(find('apply'),undefined)
+      await press('task-capacity-help')
+      assert.deepEqual(target(),{kind:'TASK',fields:{taskId:id},topic:'SERVICE'})
+      await press('detail-more')
+      assert.equal(get('task-support').label,'Prijavite nepravilnost')
+      await press('task-support')
+      assert.deepEqual(target(),{kind:'TASK',fields:{taskId:id},topic:'REPORT'})
+      await show(job,{...task,workActive:false},'profile')
+      assert.equal(find('task-capacity-help'),undefined)
+      const profile=[...nodes].find(node=>node.label==='Otvorite radni profil')
+      assert.ok(profile?.onPress)
+      await act(async()=>profile.onPress!())
+      assert.equal(route.at(-1),'/radni-profil')
+    })
+    await context.test('ponuda za više ljudi je zbir za celu ekipu',async()=>{
+      await show(job,task,'offer')
+      await press('apply')
+      assert.equal(get('apply-offer').label,'Ukupan iznos ponude')
+      await press('apply-plus')
+      assert.equal(get('apply-offer').label,'Ukupan iznos za celu ekipu')
+      await act(async()=>get('apply-offer').onChangeText!('3800'))
+      assert.match(copy(),/Jedan dogovor važi za celu ekipu/)
+      await press('apply-minus')
+      assert.equal(get('apply-offer').label,'Ukupan iznos ponude')
+      assert.doesNotMatch(copy(),/celu ekipu/)
+    })
+    await context.test('odustajanje od otkazivanja vraća opcije bez izmene',async()=>{
+      await show(job,{...task,mine:true},'cancel')
+      await press('detail-more')
+      await press('task-cancel')
+      assert.equal(get('task-options').title,'Otkazujete zadatak?')
+      assert.equal(get('task-back').label,'Nazad')
+      assert.equal(get('task-confirm').label,'Otkažite zadatak')
+      assert.match(copy(),/ne možete poništiti/)
+      await press('task-back')
+      assert.ok(get('task-cancel'))
+      assert.equal(find('task-confirm'),undefined)
+      assert.deepEqual(writes,[])
+    })
+    await context.test('posle primedbe nema automatskog završetka, obe strane mogu do podrške',async()=>{
+      const detail={id,task,version:1,events:[],reviews:[],owner:false,state:'AWAITING',dueAt:null}
+      await show(agreement,detail,'resubmitted')
+      assert.match(copy(),/nema automatskog završetka/)
+      assert.equal(get('agreement-schedule').label,'Lični unos u rasporedu')
+      await press('agreement-problem-help')
+      assert.deepEqual(target(),{kind:'AGREEMENT',fields:{agreementId:id},topic:'SERVICE'})
+      await press('agreement-schedule')
+      assert.equal(route.at(-1),'/raspored?agreementId='+id)
+      await show(agreement,{...detail,owner:true},'review')
+      assert.match(copy(),/samo vi možete potvrditi/)
+      await press('agreement-problem-help')
+      await show(agreement,{...detail,state:'PROBLEM'},'problem')
+      assert.ok(get('agreement-problem-help'))
+      await show(agreement,{...detail,dueAt:task.startsAt},'first')
+      assert.match(copy(),/Ako do tada nema primedbe/)
+      assert.equal(find('agreement-problem-help'),undefined)
+    })
+    await context.test('objašnjenje da pregled ne potvrđuje uplatu prethodi iznosima',async()=>{
+      const totals=[{currency:'RSD',minor:123400,count:2,hourlyCount:1}]
+      await show(earnings,{totals,items:[]},'earnings')
+      assert.match(copy(),/Predloženi iznosi Pregled dogovora ne potvrđuje uplatu\. Vidljivo samo vama Završeni dogovori/)
+      assert.match(copy(),/1\.?234 RSD .*Po satu/)
+      assert.equal(copy().match(/ne potvrđuje uplatu/g)?.length,1)
+    })
+    await context.test('oba datuma imaju svoj naslov, istek sprečava i zakašnjeli dodir',async()=>{
+      const date='2027-01-05'
+      const item={zone:task.zone}
+      let draft:drafts.Draft={timed:true,start:{date,time:'09:16'},end:{date,time:'09:30'},reminder:15,note:''}
+      const render=(value:object=item)=>act(async()=>{
+        root.render(h(fields,{item:value,draft,disabled:false,onChange:(next:drafts.Draft)=>{draft=next}}))
+      })
+      await render()
+      await press('schedule-date')
+      assert.equal(get('pick-date').title,'Datum početka')
+      await act(async()=>get('pick-date').onClose!())
+      await press('schedule-end-date')
+      assert.equal(get('pick-date').title,'Datum završetka')
+      await act(async()=>get('pick-date').onClose!())
+      assert.equal(get('schedule-remind-0').disabled,false)
+      assert.equal(get('schedule-remind-15').disabled,false)
+      assert.equal(get('schedule-remind-60').disabled,true)
+      assert.equal(get('schedule-remind-1440').disabled,true)
+      const stale=get('schedule-remind-15').onPress!
+      await act(async()=>{
+        listeners.forEach(fn=>fn('background'))
+        context.mock.timers.tick(60_000)
+        listeners.forEach(fn=>fn('active'))
+      })
+      assert.equal(get('schedule-remind-15').disabled,true)
+      assert.match(copy(),/Vreme podsetnika je prošlo/)
+      await press('schedule-remind-0')
+      assert.equal(draft.reminder,0)
+      await act(async()=>stale())
+      assert.equal(draft.reminder,0)
+      await render()
+      await act(async()=>context.mock.timers.tick(15*60_000))
+      assert.equal(get('schedule-remind-0').disabled,true)
+      assert.equal(get('schedule-remind').disabled,false)
+      await act(async()=>get('schedule-remind').onChange!(false))
+      await render()
+      assert.equal(draft.reminder,null)
+      assert.equal(get('schedule-remind').disabled,true)
+      const entry={remindAt:'2027-01-05T08:01:00Z',processedAt:'2027-01-05T08:01:01Z',notifiedAt:null}
+      draft={...draft,reminder:15}
+      await render({...item,entry})
+      assert.match(copy(),/Podsetnik je preskočen/)
+      assert.doesNotMatch(copy(),/Vreme podsetnika je prošlo/)
+      assert.equal(get('schedule-remind-15').disabled,true)
+      assert.equal(get('schedule-remind-60').disabled,true)
+      await act(async()=>get('schedule-remind').onChange!(false))
+      await render({...item,entry})
+      assert.equal(get('schedule-remind').disabled,true)
+      draft={...draft,reminder:null,start:{date,time:''}}
+      await render()
+      assert.equal(get('schedule-remind').disabled,false)
+      await act(async()=>get('schedule-remind').onChange!(true))
+      assert.equal(draft.reminder,0)
+      preferences.reminders=false
+      await render({...item,entry})
+      assert.equal(get('schedule-remind-15').disabled,true)
+      assert.equal(get('schedule-remind').disabled,false)
+    })
+    await context.test('ponovno otvaranje prikazuje popunu mesta i stvarni rok ako postoji',async()=>{
+      const closed={...task,mine:true,state:'CLOSED'}
+      await show(job,closed,'unlimited')
+      await press('detail-more')
+      await press('task-reopen')
+      assert.match(copy(),/do popune mesta\./)
+      assert.match(copy(),/Ranije prijave se ne obnavljaju/)
+      assert.doesNotMatch(copy(),/najkasnije/)
+      await show(job,{...closed,closesAt:task.startsAt},'finite')
+      await press('detail-more')
+      await press('task-reopen')
+      assert.ok(copy().includes(region.formatDateTime(task.startsAt,task.zone,'sr-Latn',true)))
+      assert.match(copy(),/najkasnije/)
+      const stale=get('task-confirm').onPress!
+      await act(async()=>context.mock.timers.tick(Date.parse(task.startsAt)-Date.now()))
+      assert.equal(find('task-confirm'),undefined)
+      await act(async()=>stale())
+      assert.deepEqual(writes,[])
+    })
+  } finally {
+    await act(async()=>root.unmount())
+    assert.equal(listeners.size,0)
+  }
+})

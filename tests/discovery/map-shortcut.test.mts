@@ -5,12 +5,59 @@ import test from 'node:test'
 import React from 'react'
 import ts from 'typescript'
 import * as navigation from '../../src/discovery/navigation.ts'
+import * as results from '../../src/discovery/results.ts'
+import * as quantities from '../../src/i18n/quantities.ts'
+import * as region from '../../src/region/index.ts'
 
 const require=createRequire(import.meta.url)
 const {renderToStaticMarkup}=require('react-dom/server')
 const source=ts.transpileModule(readFileSync(new URL('../../src/discovery/list.tsx',import.meta.url),'utf8'),{
   fileName:'list.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
 }).outputText
+
+test('the collapsed handle names the list even with zero results and one tap restores navigation',()=>{
+  type Box={children?:React.ReactNode}
+  type Handle=Box&{accessibilityLabel:string;accessibilityHint?:string;onPress:()=>void}
+  let level=0
+  const handles:Handle[]=[]
+  const view=({children}:Box)=>children
+  const modules:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:view,StyleSheet:{create:(s:unknown)=>s}},'@/ui/theme':{color:{}},
+    '@/ui/icons':{CaretUpIcon:()=>null},'@/ui/controls':{Touch:(p:Handle)=>{handles.push(p);return p.children},T:view},
+    '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},'@/i18n/quantities':quantities,
+    '@/region':region,'./results.ts':results,'./navigation.ts':navigation,
+  }
+  const exported={} as {Summary:React.ComponentType<Record<string,unknown>>}
+  new Function('exports','require',source+'\nexports.Summary=Summary')(exported,(name:string)=>modules[name]??{})
+  for (const total of [0,3,10000]) {
+    const count=quantities.countText('task',total,'sr-Latn')
+    const render=(listOnly=false)=>renderToStaticMarkup(React.createElement(exported.Summary,{
+      results:{first:{total},result:{}},level,listOnly,setLevel:(next:number)=>{level=next},
+    }))
+    handles.length=0
+    assert.equal(render(),'Lista · '+total.toLocaleString(region.localeTags['sr-Latn']))
+    assert.equal(handles[0]!.accessibilityLabel,'Lista. '+count+'. Podignite listu do pola')
+    assert.equal(handles[0]!.accessibilityHint,'Podignite listu da vratite donju navigaciju.')
+    handles[0]!.onPress()
+    assert.equal(level,1)
+    assert.equal(render(),count)
+    assert.equal(handles[1]!.accessibilityHint,undefined)
+    handles[1]!.onPress()
+    assert.equal(level,2)
+    assert.equal(render(),count)
+    handles[2]!.onPress()
+    assert.equal(level,0)
+    assert.equal(render(true),count)
+    assert.equal(handles.length,3)
+  }
+  for (const isError of [false,true]) {
+    const fallback=renderToStaticMarkup(React.createElement(exported.Summary,{
+      results:{result:{isError}},level:0,listOnly:false,
+    }))
+    assert.equal(fallback,isError?'Zadaci':'Učitavanje')
+  }
+})
 
 test('the icon stays centered until the top or a tap and never appears on remote or lowered lists',()=>{
   type Box={children?:React.ReactNode;style?:Record<string,unknown>[]}

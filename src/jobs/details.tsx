@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { ThreadCounts, useActivity } from '@/alerts/use-activity'
@@ -11,6 +12,7 @@ import { useLocale } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { Inbox } from '@/messages/inbox'
 import { PublicQuestions } from '@/questions'
+import { formatDateTime, localDateTime } from '@/region'
 import { Button, IconButton, Notice, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Rule, Screen, Sheet } from '@/ui/page'
@@ -40,9 +42,13 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   const heading=!confirm?t('Opcije zadatka'):confirm==='cancel'?t('Otkazujete zadatak?'):
     confirm==='close'?t('Zatvarate prijave?'):t('Ponovo otvarate prijave?')
   const title=action==='close'?t('Zatvorite prijave'):action==='reopen'?t('Ponovo otvorite prijave'):t('Otkažite zadatak')
-  const text=action==='close'?t('Preostale prijave se zatvaraju. Postojeći dogovori ostaju otvoreni.'):
-    action==='reopen'?t('Zadatak će biti vidljiv dok ima slobodnih mesta i traje rok.'):
-      t('Zadatak se uklanja iz pretrage. Sve prijave se zatvaraju.')
+  const text=confirm==='close'?t('Preostale prijave se zatvaraju. Postojeći dogovori ostaju otvoreni.'):
+    confirm==='reopen' ? job.closesAt
+      ? t('Prijave će biti otvorene do popune mesta, najkasnije do {date}.',{
+          date:formatDateTime(job.closesAt,job.zone,language,true),
+        })
+      : t('Prijave će biti otvorene do popune mesta.')
+    : t('Zadatak se uklanja iz pretrage. Sve prijave se zatvaraju. Otkazivanje ne možete poništiti.')
   function go(path:string) { close();router.push(path) }
   async function submit() {
     if (!visible || pending || !confirm || confirm!==taskAction(job)) return
@@ -63,13 +69,14 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
     {confirm ? <>
       <Fact art="tasks"><T tone="action">{job.title}</T></Fact>
       <T muted>{text}</T>
+      {confirm==='reopen' && <T tone="detail" muted>{t('Ranije prijave se ne obnavljaju. Svako se može prijaviti samo jednom.')}</T>}
       <Notice text={issue(error,t,language)}/>
     </> : <>
       {showMap &&
         <Row testID="task-map" label={t('Prikažite na mapi')} art="map" onPress={()=>go('/zadaci?selectedId='+job.id)}/>}
       {action && action!=='cancel' && <Row testID={'task-'+action} label={title} art="applications"
         onPress={()=>choose(action)}/>}
-      <Row testID="task-support" art="support" label={job.mine?t('Pomoć i podrška'):t('Prijavite zadatak')}
+      <Row testID="task-support" art="support" label={job.mine?t('Pomoć i podrška'):t('Prijavite nepravilnost')}
         onPress={()=>go('/podrska?taskId='+job.id+(job.mine?'&topic=SERVICE':''))}/>
       {action==='cancel' && <>
         <Rule/>
@@ -101,6 +108,7 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
 
 function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?:string;reload:()=>void}) {
   const {t}=useLocale()
+  const cache=useQueryClient()
   const initial=ownerTabs.find(key=>key===tab)??'overview'
   const [section,view]=useState<SectionName>(initial)
   const focused=useIsFocused()
@@ -116,6 +124,11 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   const current=job.mine?section:'overview'
   useEffect(()=>view(initial),[initial,applicationId])
   const options=()=>open('menu')
+  function checkOnReturn(path:string) {
+    // Refetch this task when it regains focus, even after a brief visit.
+    void cache.invalidateQueries({queryKey:['tasks.get',{id:job.id}],exact:true,refetchType:'none'})
+    router.push(path)
+  }
   const availability=applyStatus(job)
   // A revision returns the applicant to the current task. Only an explicit
   // reopen in this visit may resume typing, never the prior consent to send.
@@ -132,15 +145,24 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   switch (availability) {
     case 'agreed': footer=<Button label={t('Pogledajte dogovor')} onPress={()=>router.push('/dogovor/'+job.agreementId)}/>; break
     case 'applied': footer=<Button label={t('Moja prijava')} onPress={()=>router.push('/prijava/'+job.applicationId)}/>; break
-    case 'profile': footer=<Button label={t('Otvorite radni profil')} onPress={()=>router.push('/radni-profil')}/>; break
-    case 'conflict': footer=<Notice kind="warning" text={t('Termin se preklapa sa drugim zadatkom u rasporedu.')}/>; break
-    case 'unavailable': footer=<Notice kind="warning" text={t('Proverite u kom svojstvu možete da radite ovaj posao.')}/>; break
+    case 'profile': footer=<Button label={t('Otvorite radni profil')} onPress={()=>checkOnReturn('/radni-profil')}/>; break
+    case 'conflict': footer=<>
+      <Notice kind="warning" text={t('Termin se preklapa sa aktivnim dogovorom. Lični unos to ne menja.')}/>
+      <Button testID="task-schedule" variant="soft" label={t('Pogledajte raspored')} onPress={()=>
+        checkOnReturn(job.startsAt?'/raspored?date='+localDateTime(job.startsAt,job.zone).date:'/raspored')}/>
+    </>; break
+    case 'unavailable': footer=<>
+      <Notice kind="warning" text={t('Za ovaj zadatak trenutno ne možete da se prijavite ni privatno ni kao trgovac.')}/>
+      <Button testID="task-capacity-help" variant="soft" label={t('Pomoć i podrška')}
+        onPress={()=>checkOnReturn('/podrska?taskId='+job.id+'&topic=SERVICE')}/>
+    </>; break
     case 'available': footer=<Button testID="apply" label={job.priceMode==='OFFERS'?t('Pošaljite ponudu'):t('Prijavite se za zadatak')}
       onPress={()=>open('apply')}/>; break
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
     counts={{applications:job.pending,agreements:job.agreementCount,messages:activity.byTask.get(job.id)}}/>:undefined
   return <Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
+    scrollFooterOnShortScreen={availability==='conflict' || availability==='unavailable'}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
     {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
         <AgreementList taskId={job.id}/>

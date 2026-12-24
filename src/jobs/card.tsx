@@ -1,7 +1,7 @@
 import { memo, type ReactNode } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
-import { CheckIcon, XIcon } from '@/ui/icons'
+import { CaretRightIcon, CheckIcon, UserIcon, XIcon } from '@/ui/icons'
 import { useLocale, useT } from '@/i18n'
 import { timeAgo } from '@/i18n/quantities'
 import { localeTags } from '@/region'
@@ -13,6 +13,7 @@ import { cardTitleLayout, stackCardSlots } from '@/ui/home-layout'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
 import type { JobCardData, Price } from './models'
+import { useDeadline } from './use-deadline'
 import { amountText, applicationBadge, jobState, jobTimeLabel, ownerSummary, placeText, priceUnit } from './format'
 
 export function Tag({ label, tone = 'green', tick }: {
@@ -42,9 +43,9 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
   const basis = priceUnit(price.basis,t)
   const value = <View style={s.flex}>
-    <T tone={price.amount == null ? 'action' : 'price'} style={[{ flexShrink: 1 }, small && { fontSize: 17 }]}>{amount}</T>
-    {basis ? <T tone={small ? 'small' : 'detail'} muted>{basis}</T> : null}
-    {proposal && price.amount != null && <T tone="small" muted>· {t('predlog')}</T>}
+    <T tone={price.amount == null ? 'action' : 'price'} style={[s.personDetail, small && { fontSize: 17 }]}>{amount}</T>
+    {basis ? <T tone={small ? 'small' : 'detail'} muted style={s.personDetail}>{basis}</T> : null}
+    {proposal && price.amount != null && <T tone="small" muted style={s.personDetail}>· {t('predlog')}</T>}
     {suffix}
   </View>
   return showIcon ? <Fact art="money" small={small}>{value}</Fact> : value
@@ -102,7 +103,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra,
   const { width, fontScale } = useWindowDimensions()
   const lines = compact && fontScale <= 1.25 ? 2 : undefined
   return <View style={{ gap: compact ? 5 : 9 }}>
-    {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed && !compact}
+    {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />}
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
       <T tone={compact ? 'detail' : 'body'} muted numberOfLines={lines}>
@@ -136,30 +137,76 @@ export function JobFoot({ job, compact, own }: { job: JobCardData; compact?: boo
   return stacked ? <View style={{ gap: 6 }}>{row}{people}</View> : row
 }
 
-export const JobCard = memo(function JobCard({ job, selected, compact, align, own, onPress, onDismiss }: {
-  job: JobCardData; selected?: boolean; compact?: boolean; align?: boolean; own?: boolean; onPress?: () => void; onDismiss?: () => void
+// Only a live owner card can open the queue directly. Keep the main task
+// and its applicants as sibling targets, including with a pre-preview server.
+function ApplicantRow({ job, compact, photos }: {
+  job: JobCardData; compact?: boolean; photos: boolean
+}) {
+  const { language,t } = useLocale()
+  const { width,fontScale } = useWindowDimensions()
+  const expired = useDeadline(job.closesAt,true)
+  const total = job.pending ?? 0
+  const summary = ownerSummary(job,language,t)
+  const faces = job.pendingApplicants?.slice(0, Math.min(3,total)) ?? []
+  const rest = total - faces.length
+  const small = width < 360 || fontScale > 1.25
+  const dimension = small ? 26 : 30
+  const extra = rest > 0 && faces.length > 0
+  return <View style={{ paddingHorizontal: width < 360 ? 14 : compact ? 16 : 18,
+    paddingBottom: compact ? 11 : 13, gap: 5 }}>
+    <Rule />
+    <View style={s.queue}>
+      {expired ? <T tone="detail" muted>{t('Istekao rok')}</T> :
+        <Touch quiet testID={'task-applicants-' + job.id} accessibilityLabel={job.title + ', ' + summary}
+          onPress={() => router.push('/zadatak/' + job.id + '?tab=applications')} style={s.applicants}>
+          {!!faces.length && <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {faces.map(({initial,avatarId},i) =>
+              <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
+                {initial ? <Portrait name={initial} avatarId={photos ? avatarId : null} flat size={dimension} /> :
+                  <View style={[s.unknown,{width:dimension,height:dimension}]}>
+                    <UserIcon size={16} color={color.secondary} />
+                  </View>}
+              </View>)}
+            {extra && <T tone="label" ink={color.green} maxFontSizeMultiplier={1.2}>{'+' + rest}</T>}
+          </View>}
+          <View style={s.count}>
+            <T tone="detail" ink={color.green} style={s.personDetail}>{summary}</T>
+            <CaretRightIcon size={14} color={color.green} weight="bold" />
+          </View>
+        </Touch>}
+      <Slots job={job} />
+    </View>
+  </View>
+}
+
+export const JobCard = memo(function JobCard({ job, selected, compact, align, own, showApplicantPhotos = false, onPress, onDismiss }: {
+  job: JobCardData; selected?: boolean; compact?: boolean; align?: boolean; own?: boolean; showApplicantPhotos?: boolean
+  onPress?: () => void; onDismiss?: () => void
 }) {
   const t = useT()
   const { width, fontScale } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
   const paired = compact && align && !selected
+  const queue = own && job.mine && !selected && job.state === 'OPEN' && !job.restricted &&
+    job.free > 0 && (job.pending ?? 0) > 0
   const badge = !own && !job.mine && job.applied ?
     applicationBadge({state:job.applied,mine:true,task:job},t) : {
       label: job.mine && !own ? t('Moj oglas') : jobState(job.state,t),
       tone: job.state === 'OPEN' ? 'green' : 'gray',
     } as const
   return <View style={[card, statusFrame[badge.tone], compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
-    <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}]} testID={'task-' + job.id}>
+    <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}, queue && {paddingBottom:10}]} testID={'task-' + job.id}>
       <View style={onDismiss && s.dismissible}>
         <T tone="card" accessibilityLabel={job.title + ', ' + badge.label}
           {...(onDismiss ? {} : cardTitleLayout(fontScale, paired ? 2 : 3, paired))}>{job.title}</T>
       </View>
       <JobFacts job={job} compact={compact} />
-      {!selected && <View style={{ gap: 10, marginTop: 'auto' }}>
+      {!selected && !queue && <View style={{ gap: 10, marginTop: 'auto' }}>
         <Rule />
         <JobFoot job={job} compact={compact} own={own} />
       </View>}
     </Touch>
+    {queue && <ApplicantRow job={job} compact={compact} photos={showApplicantPhotos} />}
     {onDismiss && <IconButton onPress={onDismiss} label={t('Zatvorite')} icon={XIcon} plain
       style={{ position: 'absolute', right: 4, top: 4 }} />}
   </View>
@@ -167,6 +214,13 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
 
 const s = StyleSheet.create({
   body: { padding: 18, gap: 14, flexGrow: 1 },
+  queue: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 9 },
+  applicants: { flexDirection: 'row', flexWrap: 'wrap', flexGrow: 1, alignItems: 'center',
+    minHeight: 48, maxWidth: '100%', columnGap: 7, rowGap: 4 },
+  faces: { flexDirection: 'row', alignItems: 'center', gap: 1 },
+  ring: { padding: 2, backgroundColor: color.paper, borderRadius: 24 },
+  unknown: { borderRadius: 20, backgroundColor: color.wash, alignItems: 'center', justifyContent: 'center' },
+  count: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
   dismissible: { paddingRight: 38 },
   selected: { borderColor: color.green, boxShadow: '0px 5px 20px rgba(18,55,36,.15)' },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },

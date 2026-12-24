@@ -43,16 +43,16 @@ function useToday(zone: string) {
   return day
 }
 
-function Planner() {
+function Planner({ initialDay }: { initialDay?: string }) {
   const { t, language } = useLocale()
   const { account } = useAccount()
   const { width, fontScale } = useWindowDimensions()
   const compact = width / Math.max(1, fontScale) < 350
   const focused = useIsFocused()
   const today = useToday(markets[account.profile.market].timeZone)
-  const [selection, setDay] = useState<string>()
+  const [selection, setDay] = useState(initialDay)
   const day = selection ?? today
-  const [mode, change] = useState<Period>('WEEK')
+  const [mode, change] = useState<Period>(initialDay ? 'DAY' : 'WEEK')
   const [picker, show] = useState<'ACTIVE' | 'FLEXIBLE' | 'DATE'>()
   const grid = useMemo(() => periodGrid(day, mode, language), [day, mode, language])
   const marks = useRead<ScheduleDays>('schedule.days', { date: grid.start }, focused, 0)
@@ -106,10 +106,11 @@ function Planner() {
 export function ScheduleScreen() {
   const { agreementId, date } = useLocalSearchParams<{ agreementId?: string; date?: string }>()
   const { t } = useLocale()
-  if (agreementId === undefined) return <Planner />
+  const day = validDate(date) ? date : undefined
+  if (agreementId === undefined) return <Planner key={day} initialDay={day} />
   const id = accountId(agreementId)
   if (!id) return <Screen onBack={back} title={t('Moj raspored')}><Empty title={t('Ovaj sadržaj više nije dostupan.')} /></Screen>
-  return <EditEntry key={id} id={id} day={validDate(date) ? date : undefined} />
+  return <EditEntry key={id} id={id} day={day} />
 }
 
 const s = StyleSheet.create({

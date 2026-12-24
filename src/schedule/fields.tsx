@@ -1,17 +1,18 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { router } from 'expo-router'
+import { router, useIsFocused } from 'expo-router'
 import { clockText } from '@/account/logic'
 import { Group } from '@/account/shared'
 import { useAccount } from '@/auth/account'
 import { useLocale, useT, type Translator } from '@/i18n'
-import { formatDateTime, instantMillis, localDateTime } from '@/region'
+import { useWakeAt } from '@/jobs/use-deadline'
+import { formatDateTime, localDateTime } from '@/region'
 import { Check, Chip, Field, LinkButton, Row, T } from '@/ui/controls'
 import { Reveal } from '@/ui/loading'
 import { Rule } from '@/ui/page'
 import { DatePicker } from './calendar.tsx'
 import { dayText } from './dates.ts'
-import { inspectClock, moveStart, reminders, type Clock, type Draft, type Reminder } from './draft.ts'
+import { inspectClock, moveStart, reminders, reminderStatus, type Clock, type Draft, type Reminder } from './draft.ts'
 import type { Scheduled } from './models.ts'
 
 function reminderText(minutes: Reminder, t: Translator) {
@@ -51,21 +52,40 @@ function ReminderOptions({ item, draft, onChange, disabled }: Props) {
   const { reminder } = draft
   const active = reminder !== null
   const enabled = account.preferences.reminders
-  const time = active && selected ? instantMillis(selected.instant) - reminder * 60_000 : undefined
   const prior = item.entry
-  const processed = prior?.processedAt && prior.remindAt && time === instantMillis(prior.remindAt)
+  const focused = useIsFocused()
+  const now = Date.now()
+  const options = reminders.map(minutes => ({
+    minutes, status: selected && reminderStatus(selected.instant, minutes, prior?.remindAt, now),
+  }))
+  const current = options.find(option => option.minutes === reminder)?.status
+  const processed = prior?.processedAt && current?.unchanged
+  const available = options.some(option => !option.status?.expired)
+  const next = Math.min(...options.map(({ minutes, status }) =>
+    status && status.at > now && (active || minutes === 0) ? status.at : Infinity))
+  useWakeAt(next, focused && enabled)
+  function choose(minutes: Reminder | null) {
+    if (disabled) return
+    if (minutes !== null && (!enabled || (selected && reminderStatus(selected.instant, minutes).expired))) return
+    onChange({ ...draft, reminder: minutes })
+  }
   return <Group>
-    <Check label={t('Podsetite me')} checked={active} disabled={disabled || (!active && !enabled)}
-      onChange={yes => onChange({ ...draft, reminder: yes ? 0 : null })} testID="schedule-remind" />
+    <Check label={t('Podsetite me')} checked={active} disabled={disabled || (!active && (!enabled || !available))}
+      onChange={yes => choose(yes ? 0 : null)} testID="schedule-remind" />
     {active && <Reveal style={s.section}>
       <View style={s.chips}>
-        {reminders.map(value => <Chip key={value} selected={value === reminder} label={reminderText(value, t)}
-          onPress={() => onChange({ ...draft, reminder: value })} disabled={disabled || !enabled} />)}
+        {options.map(({ minutes, status }) => <Chip key={minutes} selected={minutes === reminder} label={reminderText(minutes, t)}
+          testID={'schedule-remind-' + minutes} onPress={() => choose(minutes)}
+          disabled={disabled || !enabled || !!status?.expired} />)}
       </View>
-      {time !== undefined && <T tone="detail" muted>{formatDateTime(time, item.zone, language)}</T>}
+      {current && <T tone="detail" muted>{formatDateTime(current.at, item.zone, language)}</T>}
       {processed && <T tone="detail" muted>{prior?.notifiedAt ? t('Podsetnik je poslat u aplikaciji.')
         : t('Podsetnik je preskočen.')}</T>}
     </Reveal>}
+    {enabled && selected && !processed && (!available || (active && options.some(o => o.status?.expired))) &&
+      <T tone="detail" muted accessibilityLiveRegion="polite">{current?.expired && !current.unchanged
+        ? t('Vreme podsetnika je prošlo. Izaberite kasnije vreme.')
+        : t('Prošli termini za podsetnik nisu dostupni.')}</T>}
     {!enabled && <View style={s.section}>
       <T tone="detail" muted>{t('Podsetnici su isključeni u podešavanjima.')}</T>
       <LinkButton label={t('Obaveštenja')} disabled={disabled} onPress={() => router.push('/podesavanja/obavestenja')} />
@@ -82,7 +102,7 @@ export function EntryFields(props: Props) {
   const { start, end, timed } = draft
   return <>
     <Group>
-      <Row art="calendar" label={t('Datum')} detail={dayText(start.date, language)} onPress={() => setPicker('start')}
+      <Row art="calendar" label={timed ? t('Datum početka') : t('Datum')} detail={dayText(start.date, language)} onPress={() => setPicker('start')}
         disabled={disabled} testID="schedule-date" />
       <Rule />
       <Check label={t('Dodajte vreme')} checked={timed} disabled={disabled} testID="schedule-time"
@@ -105,6 +125,7 @@ export function EntryFields(props: Props) {
       value={draft.note} testID="schedule-note" onChangeText={note => onChange({ ...draft, note })} />
     {timed && <ReminderOptions {...props} />}
     {picker && <DatePicker day={picker === 'end' && end ? end.date : start.date}
+      title={picker === 'end' ? t('Datum završetka') : timed ? t('Datum početka') : undefined}
       today={localDateTime(Date.now(), item.zone).date} onClose={() => setPicker(undefined)}
       onChange={day => {
         setPicker(undefined)

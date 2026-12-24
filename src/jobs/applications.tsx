@@ -53,7 +53,8 @@ const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Applica
       {!item.blocked && <>
         <Fact art="money">
           {!!priceLabel && <T tone="label" muted>{priceLabel}</T>}
-          <PriceLine showIcon={false} price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
+          <PriceLine showIcon={false} proposal={!priceLabel || job.priceMode!=='OFFERS'}
+            price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
             suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
         </Fact>
         {!!note && <Fact art="chat" small>
@@ -191,9 +192,10 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
     testID="offer-confirmation" submitID="confirm-offer" onSubmit={submit} onClose={close}>
     {select ? <>
       <View style={s.quote}>
-        <PriceLine price={{...item,amount:item.selectionAmount}} suffix={
+        <PriceLine proposal price={{...item,amount:item.selectionAmount}} suffix={
           <T muted tone="detail">· {countText('person',item.covers,language)}</T>}/>
         {job && <JobFacts job={job} hidePrice/>}
+        {item.covers>1 && <T tone="detail" muted>{t('Jedan dogovor važi za celu ekipu. Prekid oslobađa sva mesta iz ove prijave.')}</T>}
       </View>
       {!!item.note && <T selectable>{item.note}</T>}
       <ProviderDisclosure capacity={item.capacity} selecting/>

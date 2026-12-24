@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { initialDraft, inspectClock, moveStart, prepare, removal } from '../../src/schedule/draft.ts'
+import { initialDraft, inspectClock, moveStart, prepare, reminders, reminderStatus, removal } from '../../src/schedule/draft.ts'
 import { sameRevision, type Scheduled } from '../../src/schedule/models.ts'
 
 const now = Date.parse('2026-12-01T10:00:00Z')
@@ -75,6 +75,26 @@ test('Prošle podsetnike nije moguće napraviti nanovo. Već obrađena satnica o
   assert.equal(sameRevision(saved, { ...saved, version: 6 }), false)
   assert.equal(sameRevision(saved, { ...saved, entry: { ...entry, version: 2 } }), false)
   assert.equal(sameRevision(saved, { ...saved, entry: { ...entry, id: 'another' } }), false)
+})
+
+test('Isti prag važi za izbor i čuvanje podsetnika, uključujući ponovljeni sat', () => {
+  for (const offset of ['+02:00', '+01:00']) for (const minutes of reminders) {
+    const start = { date: '2027-10-31', time: '02:30', offset }
+    const draft = { ...initialDraft(item, undefined, now), timed: true, start, reminder: minutes }
+    const instant = start.date + 'T' + start.time + ':00' + offset
+    const due = Date.parse(instant) - minutes * 60_000
+    assert.deepEqual(reminderStatus(instant, minutes, null, due - 1), { at: due, expired: false, unchanged: false })
+    assert.equal(prepare(item, draft, due - 1).body?.reminderMinutes, minutes)
+    for (const at of [due, due + 1]) {
+      assert.equal(reminderStatus(instant, minutes, null, at).expired, true)
+      assert.equal(prepare(item, draft, at).error, 'REMINDER_PAST')
+      const entry = { id: 'saved', date: start.date, version: 2, startsAt: instant, endsAt: null,
+        remindAt: new Date(due).toISOString(), note: 'A', processedAt: null, notifiedAt: null }
+      assert.equal(prepare({ ...item, entry }, { ...draft, note: 'B' }, at).body?.note, 'B')
+      const moved = { ...draft, start: { ...start, time: '02:29' } }
+      assert.equal(prepare({ ...item, entry }, moved, at).error, 'REMINDER_PAST')
+    }
+  }
 })
 
 test('Fleksibilan dan daje samo datum. Izbor iz kalendara i lični unos imaju prednost', () => {

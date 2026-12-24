@@ -9,6 +9,7 @@ import { CaretUpIcon, MapTrifoldIcon, XIcon } from '@/ui/icons'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
+import { localeTags } from '@/region'
 import { JobCard } from '@/jobs/card'
 import type { JobCardData } from '@/jobs/models'
 import { LinkButton, Notice, T, Touch } from '@/ui/controls'
@@ -50,11 +51,13 @@ function Summary({ listOnly: remote, level, setLevel, measure, results }: Props)
   const { first, result } = results
   const count = first ? countText('task', first.total, language) : result.isError ? t('Zadaci') : t('Učitavanje')
   const action = level === 2 ? t('Prikažite mapu') : level === 0 ? t('Podignite listu do pola') : t('Prikažite celu listu')
-  const label = <T tone="action" style={s.count} accessibilityLiveRegion="polite">{count}</T>
+  const list = !remote && level === 0 && first ? t('Lista') : undefined
+  const title = list && first ? list + ' · ' + first.total.toLocaleString(localeTags[language]) : count
+  const label = <T tone="action" style={s.count} accessibilityLiveRegion="polite">{title}</T>
   if (remote) return <View style={s.remoteHeader} onLayout={e => measure(e.nativeEvent.layout.height)}>{label}</View>
   return <Touch quiet style={s.header} onLayout={e => measure(e.nativeEvent.layout.height)}
     onPress={() => setLevel(nextLevel(level))} testID="results-handle"
-    accessibilityLabel={count + '. ' + action}
+    accessibilityLabel={(list ? list + '. ' : '') + count + '. ' + action}
     accessibilityHint={level === 0 ? t('Podignite listu da vratite donju navigaciju.') : undefined}>
     <View style={s.notch} testID="sheet-grip" />
     <View style={s.summary}>
@@ -212,7 +215,7 @@ const s = StyleSheet.create({
   bar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 1, backgroundColor: color.paper },
   rounded: { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   header: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingTop: 6,
-    paddingBottom: 5, paddingHorizontal: 52, gap: 6 },
+    paddingBottom: 5, paddingHorizontal: 16, gap: 6 },
   shortcut: { position:'absolute', left:'50%', marginLeft:-shortcut.target/2, width:shortcut.target, height:shortcut.target },
   mapTarget: { width:shortcut.target, height:shortcut.target, alignItems:'center', justifyContent:'center' },
   map: { width:40, height:40, borderRadius:20, alignItems:'center', justifyContent:'center',

@@ -17,7 +17,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
 type Control={scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
-  onPress?():void;onChangeText?(v:string):void;disabled?:boolean;checked?:boolean;visible?:boolean}
+  onPress?():void;onChangeText?(v:string):void;onChange?(v:boolean):void;disabled?:boolean;checked?:boolean;visible?:boolean}
 
 test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
@@ -99,6 +99,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       await list('MY_PRICE')
       assert.match(text(),/Osoba iz prijave/)
       assert.match(text(),/Prihvata vašu cenu/)
+      assert.match(text(),/· predlog/)
       assert.match(text(),/1\.?233,99 RSD/)
       assert.ok(get('provider-info'))
       const preview=[...active].find(p=>p.numberOfLines===3 && String(p.children).startsWith('Mogu'))
@@ -111,7 +112,10 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       const proposed={amount:123400,minimum:123400,selectionAmount:123400,note:'  '}
       await list('OFFERS',proposed)
       assert.match(text(),/Predlaže cenu/)
+      assert.doesNotMatch(text(),/· predlog/)
       assert.match(text(),/1\.?234 RSD/)
+      await list('MY_PRICE',{agreementId:'g',state:'SELECTED'})
+      assert.match(text(),/· predlog/)
       language='en'
       await list('MY_PRICE')
       assert.match(text(),/Accepts your price/)
@@ -140,9 +144,11 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.deepEqual(calls,[])
       await press('offer-select')
       assert.equal(text().match(/1\.?233,99/g)?.length,2)
+      assert.equal(text().match(/· predlog/g)?.length,2)
       assert.match(text(),/Kikinda.*1 h 15 min/)
       assert.match(text(),/Sav materijal je uključen/)
       assert.match(text(),/prava potrošača prema trgovcu/)
+      assert.match(text(),/Jedan dogovor važi za celu ekipu\. Prekid oslobađa sva mesta iz ove prijave\./)
       assert.doesNotMatch(text(),/Skriveni broj/)
       await press('confirm-offer')
       assert.deepEqual(calls,[['applications.select',{id:'a',version:5,taskVersion:8,capacity:'BUSINESS',amount:123399,confirm:true}]])
@@ -186,6 +192,11 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.ok(get('agreement-submit')?.disabled)
       await act(async()=>get('agreement-note')!.onChangeText!('Još jedan deo'))
       assert.equal(get('agreement-share-note')?.checked,false)
+      assert.match(text(),/Druga strana neće videti ovu belešku\./)
+      await act(async()=>get('agreement-share-note')!.onChange!(true))
+      assert.doesNotMatch(text(),/Druga strana neće videti ovu belešku\./)
+      await act(async()=>get('agreement-share-note')!.onChange!(false))
+      assert.match(text(),/Druga strana neće videti ovu belešku\./)
       await press('agreement-submit')
       assert.deepEqual(calls.slice(count),[['agreements.object',{id:'g',version:3,confirm:true,detail:'Još jedan deo',shareDetail:false}]])
       assert.equal(closed,before+1)
@@ -216,9 +227,28 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.doesNotMatch(text(),/Osoba iz prijave/)
       await act(async()=>get('agreement-note')!.onChangeText!('Razlog'))
       assert.ok(!get('agreement-share-note'))
+      assert.match(text(),/Druga strana neće videti ovu belešku\./)
       await press('agreement-form-back')
       assert.equal(closed,before+1)
       assert.equal(calls.length,count)
+    })
+    await context.test('prekid oslobađa samo mesta koja pokriva jedna prijava',async()=>{
+      const before=calls.length
+      for (const name of ['accept','cancel','propose']) for (const covers of [1,2]) {
+        const g={id:'g',version:3,task,person,covers,events:[],owner:true,restricted:false,
+          state:name==='accept'?'CANCEL_PENDING':'ACTIVE',cancelByMe:false}
+        await act(async()=>root.render(h(agreement,{key:name+covers,action:name,g,close:noop,reload:noop})))
+        assert.equal(text().includes('Prekid obuhvata celu ekipu.'),covers===2)
+        if (name!=='propose') {
+          assert.match(text(),/Ostali dogovori/)
+          assert.match(text(),/pitanja rada i plaćanja rešavate međusobno/)
+        } else {
+          assert.match(text(),/Dogovor ostaje otvoren/)
+          assert.equal(text().includes('Ostali dogovori'),covers===2)
+        }
+        await press('agreement-form-back')
+      }
+      assert.equal(calls.length,before)
     })
   } finally {await act(async()=>root.unmount())}
 })
