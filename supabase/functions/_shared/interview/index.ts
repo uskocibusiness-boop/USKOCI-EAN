@@ -300,9 +300,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Recheck,deliveredQuestion?:string) => {
-    const {request,exactSchema}=modelRequest(context,feedback,deliveredQuestion)
+    const {request}=modelRequest(context,feedback,deliveredQuestion)
     const raw=await send(request,feedback?.previousChanges ? ()=>
-      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined,exactSchema)
+      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined)
     const usage=metering(raw)
     account?.(usage)
     try {
@@ -418,9 +418,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const oneArea=feedback.offerArea && feedback.areaChoices?.length && isPlain(changes) &&
       Array.isArray(changes.services) && changes.services.filter(row=>
         isPlain(row) && Array.isArray(row.places) && row.places.length).length===1
-    // A premature READY has already passed taskTerms. Show its changes
+    // A service or readiness error follows taskTerms. Show its changes
     // in the same named slots the correction will use, separate from known.
-    const previousChanges=!reuse ? undefined : feedback.absent?.length && Array.isArray(changes)
+    const previousChanges=!reuse ? undefined : (branch || feedback.absent?.length) && Array.isArray(changes)
       ? taskTerms(changes,changes.length) : changes
     const repairContext={...feedback,previousChanges,
       ...(oneArea && {oneArea:true})}

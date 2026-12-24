@@ -85,7 +85,7 @@ for (const role of ['NEED','WORKER'] as const) for (const [section,error] of Obj
         assert.equal(JSON.stringify(req).includes(reply),false)
         return envelope(checkedDecision(req.generationConfig.responseJsonSchema,need?next:{
           intent:'OFFER',status:'ASK',reply:'Da li želite da dopunite opis?',
-          profile:{services:[{...service,capacity:'PRIVATE'}]},missing:['details'],
+          profile:{services:[{...service,capacity:'PRIVATE'}],bio:null},missing:['details'],
         }))
       }
     })
@@ -179,40 +179,18 @@ for(const room of ['none','history','enough'] as const) {
 }
 
 for (const role of ['NEED','WORKER'] as const) {
-  test(role+' only the repair of an unknown reference can offer the exact live snapshot to the decoder',async()=>{
-    const need=role==='NEED'
-    const input:InterviewInput={...base,role,history,text:'Držanje časova engleskog jezika na daljinu.'}
-    const row={...service,...(!need&&{capacity:'PRIVATE'})}
-    const first={...row,ref:'Nepostojeći ključ'}
-    const bad={intent:need?'REQUEST':'OFFER',reply:'Za koji uzrast?',status:'ASK',
-      [need?'task':'profile']:{services:[first]}}
-    const good={...bad,[need?'task':'profile']:{services:[row]}}
-    let count=0
-    const provider=()=>modelTransport('fixture','gemini-catalog',async()=>true,async(url,init)=>{
-      assert.ok(String(url).endsWith(':generateContent'))
-      const b=JSON.parse(String(init?.body))
-      const shape=b.generationConfig.responseJsonSchema
-      assert.deepEqual(contextOf(b).history,history)
-      assert.deepEqual(treeOf(b),treeOf(modelRequest(input).request))
-      if(++count===1)return Response.json(envelope(checkedDecision(shape,bad)))
-      assert.throws(()=>checkedDecision(shape,bad))
-      const labels=base.catalog!.nodes.map(x=>x.label).sort()
-      const refs:string[][]=[]
-      const visit=(o:unknown)=>{
-        if (!o||typeof o!=='object') return
-        if ('ref' in o && o.ref && typeof o.ref==='object' && 'enum' in o.ref && Array.isArray(o.ref.enum))
-          refs.push([...o.ref.enum].sort())
-        Object.values(o).forEach(visit)
-      }
-      visit(shape)
-      assert.ok(refs.length>0)
-      for(const choices of refs) assert.deepEqual(choices,labels)
-      assert.deepEqual(contextOf(b).previousChanges,{services:[first]})
-      return Response.json(envelope(checkedDecision(shape,good)))
-    },[],undefined,undefined,65_536)!
-    const result=await runInterview(input,provider(),undefined,undefined,provider)
-    assert.equal(result.facts.services[0]?.label,'Časovi engleskog jezika')
-    assert.equal(count,2)
+  test(role+' a correction keeps the whole tree in context without duplicating it in the response grammar',async()=>{
+    const input:InterviewInput={...base,role,history,requestId:'turn',locationAllowed:true,text:'Koja vrsta usluge odgovara tom poslu?'}
+    const first=modelRequest(input).request
+    const repair=modelRequest(input,{issue:'INVALID_MODEL_RESPONSE',section:'serviceRef',reason:'REFERENCE_NAME'}).request
+    assert.deepEqual(treeOf(repair),treeOf(first))
+    assert.equal(treeOf(first).count,base.catalog!.nodes.length)
+    assert.deepEqual(contextOf(repair).history,history)
+    // Grammar size must not grow with the service tree. A large enum may
+    // fail at the provider even if the same request without a map fits.
+    assert.ok(!JSON.stringify(repair.generationConfig.responseJsonSchema).includes(service.ref))
+    const skip=role==='NEED'?{intent:'REQUEST',task:null}:{intent:'OFFER',profile:null}
+    checkedDecision(repair.generationConfig.responseJsonSchema,{...skip,status:'ASK',reply:'Šta želite da uradite?'})
   })
 }
 
