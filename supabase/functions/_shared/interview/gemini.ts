@@ -23,10 +23,9 @@ const common = [
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   catalogGuide,
-  'Koji tačno posao osoba želi ili nudi? Isti posao pod drugim imenom u oba razgovora ima isti ref. Razlike u opremi, nivou znanja, publici, mestu i pratećim koracima same nisu nova usluga.',
-  'Ako u stablu nedostaje ta veština, upišite je u newLevels. To ima smisla kad neko može da radi samo nju i ne želi ostale poslove šire vrste. Svaku imenujte samostalno, kao radnju, srpskom latinicom, po uzoru na srodne usluge. Bez interpunkcije, kontakta, mesta i uslova.',
-  'Zatim prepišite ref postojećeg posla. Za novu užu veštinu uzmite ref najbliže postojeće šire usluge. Pratite značenje, čak i ako korisnik nije rekao ime te grane. Zadatak dobijaju i svi preci. Ne preskačite poznat nivo, jer biste izostavili njegove izvođače.',
-  'Ako raniji predlog pripada nekoj od grana known.narrower, smestite ga pod nju uz iste uslove. Za profil koristite replaceIndex. Ne pitajte za klasifikaciju i ne pominjite stablo.',
+  'Za isti posao u zadatku i profilu birajte istu stručnost po značenju. Ko bi ga obavio? Dođite do najuže postojeće grane koja obuhvata tu veštinu čak i ako je korisnik nije imenovao. To je ref. Ako preskočite međunivo, ljudi koji nude celu tu oblast neće dobiti posao.',
+  'Zatim proverite da li traže ili nude specijalnost unutar ref. Ako neko može pružati samo tu veštinu, a ona nedostaje, u newLevels upišite kratak samostalan naziv po uzoru na srodne usluge. Samo nove nivoe od šire ka užoj, bez sinonima i ponavljanja. Oprema, publika, iskustvo, mesto i prateći koraci sami nisu usluge.',
+  'U known.services svaki red sa newLevels je predlog. Proverite pokriva li ga neka od njegovih užih grana iz narrower. Tada u services upišite precizniji ref i samo preostale nove nivoe uz iste uslove. Za profil koristite replaceIndex. Ne pitajte za klasifikaciju i ne pominjite stablo.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
 ].join('\n')
@@ -40,7 +39,7 @@ const instructions: Record<Role,string> = {
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
     'Vi ste na strani korisnika koji TRAŽI izvršioca. Dopuna može menjati više stvari odjednom. Pre pisanja opisa prenesite i promenu cene u payment, termina u time i trajanja u duration ako su dati.',
     'Tokom ASK čuvajte u scope obim i uslove bez posebnog polja, i uz sliku ili adresu. Pri promeni cela važeća beleška. Za uklanjanje clear scope.',
-    'Za pregled (READY ili next READY) iz celog razgovora i known.scope sastavite title i description. Poslednja odluka o tome ko dolazi ima prednost nad ranijim opisom. Pri izmeni zadržite važeće detalje i uskladite opis s izmenom, uključujući ko preuzima ili dostavlja. Pišite prirodno iz prvog lica, bez nazivanja osobe naručiocem.',
+    'Za pregled (READY ili next READY) iz celog razgovora i known.scope sastavite title i description. Poslednja odluka o tome ko dolazi ima prednost nad ranijim opisom. Pri izmeni zadržite važeće detalje i uskladite opis s izmenom, uključujući ko preuzima ili dostavlja. Pišite kao da korisnik u prvom licu objašnjava posao izvršiocu. Bez opštih naziva oblasti, krutih fraza ili nazivanja osobe naručiocem.',
     'Odvojite ŠTA od GDE. U javnom opisu sažmite šta, koliko, opremu, posebne zahteve i ko dolazi. Bez cene, datuma ili broja izvršilaca. Sve što služi pronalaženju mesta ide isključivo na privatnu mapu. Ne prenosite deo rečenice koji otkriva lokaciju ni uz preuzimanje i dostavu.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
@@ -114,9 +113,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const locations=list(areaOptions?.length ? choice(...areaOptions) : text)
   const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
+    ref:{...text,description:'Prepišite naziv najuže odgovarajuće usluge iz navodnika. Pratite podvrste u [ ]. Koren samo ako oblast ne postoji.'},
     newLevels:{...list(text),maxItems:8,
-      description:'Samo nove usluge ispod ref, obično jedan pun naziv bez zagrada, 3 do 84 znaka. Više samo ako nedostaje i međunivo, od šire ka užoj. Za postojeću [].'},
-    ref:{...text,description:'Tačan naziv iz navodnika. Za novu veštinu ref je najbliža postojeća usluga koja je obuhvata. Proverite i njene podvrste u [ ]. Koren samo za novu delatnost.'},
+      description:'Za samu ref ili sinonim []. Za novu specijalnost jedan konkretan naziv radnje, srpska latinica, 3–84 znaka, bez zagrada, kontakta, mesta i uslova. Više samo kad nedostaje i međunivo.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -126,7 +125,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // The service list itself is optional. A mode alone can only refer to
   // a saved selection. Otherwise every proposed service needs an identity.
   const rowIndex=offerCount ? {...num,maximum:offerCount-1} : undefined
-  const selection=offerCount ? ['newLevels','modes'] : ['newLevels','ref','modes']
+  const selection=offerCount ? ['newLevels','modes'] : ['ref','newLevels','modes']
   const service=need ? {anyOf:[
     object({...branch,modes:{...list(choice('ON_SITE')),maxItems:1}},selection),
     object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...editTransfer},selection),
@@ -139,7 +138,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     capacity:{type:['string','null'],enum:[null,'BUSINESS','PRIVATE'],
       description:'Ako se izjasne da rade privatno PRIVATE, u okviru poslovanja BUSINESS. Bez izjave null.'},
     places:{...servicePlaces,description:'Samo posebne oblasti ove usluge uživo. Bez promene izostavite.'},
-  },[...(rowIndex?['replaceIndex']:[]),'newLevels','ref','modes','capacity'])
+  },[...(rowIndex?['replaceIndex']:[]),'ref','newLevels','modes','capacity'])
   // A saved position belongs to this exact version of the draft. New
   // identities still require their full catalogue selection and modes.
   const item=!need && rowIndex ? {anyOf:[service,object({
