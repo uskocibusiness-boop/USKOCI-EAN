@@ -63,8 +63,7 @@ export function indexCatalog(catalog: Catalog): Index {
     codes.set(node.id,typeof id==='number' ? id : next++)
   }
   const index: Index = { version:catalog.version, byId,names,rows,codes,tree:'' }
-  // Preorder puts each specialty immediately below its parent. Each
-  // rendering belongs to one immutable snapshot shared by both roles.
+  // One immutable snapshot is shared by both roles.
   const children = new Map<string|null,CatalogNode[]>()
   for (const node of rows) {
     if (node.parentId!==null && !byId.has(node.parentId)) throw Error('INCOMPLETE_CATALOG')
@@ -74,16 +73,27 @@ export function indexCatalog(catalog: Catalog): Index {
   }
   const outline=[`Katalog ${catalog.version} (${rows.length})`]
   const stack=[{node:children.get(null)![0]!,depth:0}]
-  while (stack.length) {
-    const {node,depth}=stack.pop()!
+  let listed=0
+  function entry(node:CatalogNode) {
+    listed++
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     const ref=refFor(index,node.id)!.replace(/[\r\n\u2028\u2029]+/g,' ')
-    outline.push('  '.repeat(depth)+(flags || '-')+' '+ref)
-    const sub=children.get(node.id)
-    if (sub) for (let i=sub.length-1;i>=0;i--) stack.push({node:sub[i]!,depth:depth+1})
+    return (flags || '-')+' '+ref
   }
-  if (outline.length!==rows.length+1) throw Error('CATALOG_CYCLE')
+  while (stack.length) {
+    const {node,depth}=stack.pop()!
+    const childrenHere=children.get(node.id) ?? []
+    const leaves=childrenHere.filter(child=>!children.has(child.id))
+    // A parent and its terminal specialties share a line. Every branch
+    // with further subdivisions keeps its own indented row.
+    outline.push('  '.repeat(depth)+entry(node)+(leaves.length?' → '+leaves.map(entry).join(' ; '):''))
+    for(let i=childrenHere.length-1;i>=0;i--) {
+      const child=childrenHere[i]!
+      if (children.has(child.id)) stack.push({node:child,depth:depth+1})
+    }
+  }
+  if (listed!==rows.length) throw Error('CATALOG_CYCLE')
   index.tree=outline.join('\n')
   compiled.set(catalog,index)
   return index

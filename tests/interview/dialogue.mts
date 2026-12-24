@@ -24,16 +24,23 @@ export function treeOf(body: GeminiRequest) {
   const version=Number(v),count=Number(n)
   const rows:[string,number|null,string][]=[]
   const parents:number[]=[]
-  for(const line of lines.slice(offset+1,offset+1+count)) {
-    const match=/^( *)([ORX]+|-) (\d+\|.+)$/.exec(line)
-    assert.ok(match)
-    const depth=match[1]!.length/2
-    assert.ok(Number.isInteger(depth) && depth<=parents.length)
-    const ref=match[3]!,code=Number(ref.split('|')[0])
+  function append(row:string,parent:number|null) {
+    const match=/^([ORX]+|-) (\d+\|.+)$/.exec(row)
+    assert.ok(match,row)
+    const ref=match[2]!,code=Number(ref.split('|')[0])
     assert.ok(Number.isSafeInteger(code))
-    rows.push([ref,depth ? parents[depth-1]! : null,match[2]==='-'?'':match[2]!])
+    rows.push([ref,parent,match[1]==='-'?'':match[1]!])
+    return code
+  }
+  for(const line of lines.slice(offset+1)) {
+    if(rows.length===count) break
+    const depth=(line.length-line.trimStart().length)/2
+    assert.ok(Number.isInteger(depth) && depth<=parents.length)
+    const [branch,leaves]=line.trimStart().split(' → ')
+    const code=append(branch!,depth ? parents[depth-1]! : null)
     parents.length=depth
     parents.push(code)
+    if (leaves) for(const leaf of leaves.split(' ; ')) append(leaf,code)
   }
   assert.equal(rows.length,count)
   return {version,count,rows}

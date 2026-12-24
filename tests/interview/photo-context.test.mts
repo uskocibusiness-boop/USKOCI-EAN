@@ -105,7 +105,9 @@ const history=Array.from({length:4},(_,i)=>[
   {role:'assistant' as const,text:'Питање '+i+' '+('Која боја? '.repeat(10)).trim()},
 ]).flat()
 const photos=Array.from({length:6},(_,i)=>({mimeType:'image/jpeg' as const,data:'image-'+i}))
-const current={...base,text:'Потребно кречење и припрема зидова. '.repeat(40).trim(),
+// The compact catalogue made the old 40-line sample fit below the cold
+// prefix threshold. Keep this fixture over that boundary even without history.
+const current={...base,text:'Потребно кречење и припрема зидова. '.repeat(56).trim(),
   facts:{services:[],description:'Сачуван опис.'},history,requestId:'synthetic',locationAllowed:true,chatImageCount:6}
 
 test('a necessary prefix count preserves all eight recent messages and six images, trimming only to the exact limit',async()=>{

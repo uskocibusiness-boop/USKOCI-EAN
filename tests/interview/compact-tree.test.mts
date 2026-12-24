@@ -47,6 +47,10 @@ test('short references point only to the matching name in the exact accepted tre
     const tree=treeOf(request)
     const ids=tree.rows.map(r=>r[0].split('|')[0])
     assert.equal(tree.count,first.nodes.length)
+    for(const row of first.nodes) {
+      const found=tree.rows.find(r=>r[0]===refFor(one,row.id))
+      assert.equal(found?.[1],row.parentId ? one.codes.get(row.parentId) : null,row.label)
+    }
     assert.equal(new Set(ids).size,first.nodes.length)
     assert.ok(ids.every(id=>/^\d+$/.test(id!)))
     assert.equal(tree.rows.find(row=>row[0]===code)![1],Number(refFor(one,sub.id)!.split('|')[0]))
