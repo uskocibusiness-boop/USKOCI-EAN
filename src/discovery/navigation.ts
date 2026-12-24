@@ -20,7 +20,7 @@ export function toolbarSize(width: number, fontScale: number) {
   const room = (width - 30 - 48 - 9 - 8) / 2
   return {
     stacked: room - 16 - 31 - 5 < 73 * fontScale,
-    rows: fontScale > 1.4 && room - 12 < 68 * fontScale,
+    rows: room - 12 < 73 * fontScale,
     chipLimit: Math.max(100, Math.min(360, width - 60)),
   }
 }

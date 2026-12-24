@@ -48,6 +48,8 @@ export function dateLabel(range: DateSpan, language: Language) {
     })
     dateFormats.set(language, text)
   }
-  const first = text.format(noon(range.fromDate))
-  return range.fromDate === range.toDate ? first : first + ' – ' + text.format(noon(range.toDate))
+  const first = noon(range.fromDate)
+  if (range.fromDate === range.toDate) return text.format(first)
+  const last = noon(range.toDate)
+  return text.formatRange?.(first,last) ?? text.format(first) + ' – ' + text.format(last)
 }

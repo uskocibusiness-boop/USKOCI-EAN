@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/react-query'
 import type { JobCardData } from '../../src/jobs/models.ts'
-import { defaults, searchBody, type SearchBody } from '../../src/discovery/filters.ts'
+import { searchPlaces } from '../../src/places/index.ts'
+import { chooseCity, defaults, searchBody, type SearchBody } from '../../src/discovery/filters.ts'
 import { discoveryKey, freshness, initialSearch, openFrame, panPreview, reconcileFrames, type StampedPage } from '../../src/discovery/search-cache.ts'
 
 const now = Date.now()
@@ -183,6 +184,49 @@ test('the live drawing can cross a stale boundary only while panning in the same
     assert.equal(panPreview(bounded,discoveryKey({...all,...change}),data,false,now+25,data),undefined)
   }
   assert.equal(panPreview(bounded,key,data,true,now+1,data),undefined)
+})
+
+test('a live city or radius drawing survives the first pan only until the new search answers',async()=>{
+  const chosen=chooseCity({...defaults,mode:'ALL'},searchPlaces('Novi Sad')[0]!)
+  for(const source of [searchBody(chosen),searchBody({...chosen,area:{kind:'near',radiusKm:5,
+      center:{latitude:45.25,longitude:19.85}}})]){
+    const cache=client()
+    const previous=page({pins:[pin('a',19.854,45.251)],items:[job('a')],total:1,onSite:1})
+    const target={...all,bounds:{west:19.83,east:19.87,south:45.23,north:45.27}}
+    const key=discoveryKey(source)
+    store(cache,source,previous)
+    const visible=cache.getQueryData<InfiniteData<StampedPage,null>>(key)!
+    assert.equal(read(cache,target),undefined)
+    assert.equal(panPreview(target,key,visible,false,now+1),undefined)
+    assert.equal(panPreview(target,key,visible,true,now+1,visible),undefined)
+    assert.equal(panPreview(target,key,visible,false,now+1,{...visible}),undefined)
+    assert.equal(panPreview(target,key,visible,false,now+freshness,visible),undefined)
+    for(const changed of [{forMe:true},{query:'drugo'},{withPrice:true},{day:'TODAY' as const},
+        {mode:'ON_SITE' as const},{order:'CLOSING' as const}])
+      assert.equal(panPreview({...target,...changed},key,visible,false,now+1,visible),undefined)
+    const closed={pages:[{...previous,items:[job('a','ON_SITE','2026-12-20T09:00:01Z')]}],pageParams:[null]}
+    assert.equal(panPreview(target,key,closed,false,now+1000,closed),undefined)
+    let finish!:(p:StampedPage)=>void
+    const waiting=new Promise<StampedPage>(resolve=>{finish=resolve})
+    const options=(body:SearchBody)=>({
+      queryKey:discoveryKey(body),staleTime:freshness,initialPageParam:null,getNextPageParam:()=>undefined,
+      queryFn:()=>waiting,placeholderData:(last:typeof visible|undefined,old:{queryKey:readonly unknown[]}|undefined)=>
+        panPreview(body,old?.queryKey,last,false,now+1,visible),
+    })
+    const observer=new InfiniteQueryObserver(cache,options(source))
+    const stop=observer.subscribe(()=>{})
+    try {
+      observer.setOptions(options(target))
+      const pending=observer.getCurrentResult()
+      assert.equal(pending.isPlaceholderData,true)
+      assert.deepEqual(pending.data?.pages[0]?.pins,previous.pins)
+      assert.equal(cache.getQueryData(discoveryKey(target)),undefined)
+      finish(page({pins:[],items:[],total:0,onSite:0}))
+      await observer.refetch({cancelRefetch:false})
+      assert.equal(observer.getCurrentResult().isPlaceholderData,false)
+      assert.deepEqual(observer.getCurrentResult().data?.pages[0]?.pins,[])
+    } finally {stop();cache.clear()}
+  }
 })
 
 test('a later partial overlap cannot restore a missing job or conceal a new one when panning back',()=>{

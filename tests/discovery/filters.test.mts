@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, defaults, filterCount, fromRoute, chooseAudience,
+  appliedOrder, chooseArea, chooseCity, chooseMarket, chooseMode, clearedFilters, defaults, filterCount, fromRoute, chooseAudience,
   restoreFilters, roundedCenter, sameSaved, sameSearch, savedFilters, searchBody, toggleMode, validBounds,
   validRadius, type Filters,
 } from '../../src/discovery/filters.ts'
@@ -11,6 +11,16 @@ const city = searchPlaces('Kragujevac')[0]
 const point = { latitude: 44.012345678, longitude: 20.901234567 }
 const bounds = { west: 20.4, east: 21.2, north: 44.5, south: 43.6 }
 const id = 'ddee1199-0000-4000-8000-000000000000'
+
+test('clearing the draft removes the last mode restriction without changing the first visit',()=>{
+  assert.equal(fromRoute({}).filters.mode,'ON_SITE')
+  assert.equal(filterCount(clearedFilters),0)
+  assert.deepEqual(searchBody(clearedFilters),{mode:'ALL',order:'NEW',limit:20,forMe:false,withPrice:false})
+  assert.equal(filterCount(chooseCity(clearedFilters,city)),1)
+  assert.equal(filterCount(chooseAudience(clearedFilters,true)),1)
+  assert.equal(filterCount(chooseMode(clearedFilters,'REMOTE')),1)
+  assert.equal(filterCount({...clearedFilters,query:'  ',order:'CLOSING'}),0)
+})
 
 test('the initial mode is onsite and two independent controls never leave a search without a mode', () => {
   assert.equal(defaults.mode, 'ON_SITE')

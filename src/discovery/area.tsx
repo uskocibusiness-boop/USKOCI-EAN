@@ -51,7 +51,7 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
   }
   const city = (place:Place) => pick(selected?.id===place.id ? filters : chooseCity(filters, place), true)
   const radius = area?.kind === 'city' || area?.kind === 'near' ? area.radiusKm : undefined
-  const choices = available.items.length ? <View testID="filter-place-options">
+  const choices = selected && !searching ? null : available.items.length ? <View testID="filter-place-options">
     {available.items.map(item => {
       const checked = selected?.id===item.id
       const parent = item.parent ? placeById(item.parent) : null
@@ -75,7 +75,7 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
         selected={market === item.id} onPress={() => pick(chooseMarket(filters, item.id))} />)}
     </View>}
     <Field label={t('Grad ili opština')} hideLabel value={text} onChangeText={edit}
-      placeholder={selected ? placeName(selected,language) : t('Grad ili opština')}
+      placeholder={t('Grad ili opština')} autoCapitalize="words" submitBehavior="submit"
       autoCorrect={false} autoComplete="off" returnKeyType="search" maxLength={80} testID="filter-place"
       onSubmitEditing={event=>{
         const value = event.nativeEvent.text
@@ -85,7 +85,7 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
       suffix={text ? <IconButton plain testID="filter-clear-place" label={t('Obrišite pretragu')}
         icon={XIcon} onPress={()=>edit('')}/> : <MagnifyingGlassIcon style={s.search} size={21} color={color.secondary}/>} />
     {searching ? choices : <>
-      {area && <LinkButton label={t('Sva mesta')} onPress={() => pick(chooseArea(filters))} />}
+      {area && <LinkButton label={t('Sva mesta')} testID="filter-all-places" onPress={() => pick(chooseArea(filters))} />}
       {area?.kind === 'city' && <Check label={t('Uključite okolinu')} checked={radius !== undefined}
         onChange={checked => update(chooseArea(filters, { ...area, radiusKm: checked ? 10 : undefined }), true)} />}
       {area && area.kind !== 'bounds' && radius !== undefined && <>

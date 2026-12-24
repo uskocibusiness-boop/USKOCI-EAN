@@ -18,6 +18,9 @@ test('very large Serbian labels keep whole words on narrow screens without widen
   for (const [width,scale] of [[320,1], [320,1.3], [360,1.2], [390,1.55], [480,2]]) {
     assert.equal(toolbarSize(width,scale).rows,false)
   }
+  for (const [width,scale] of [[280,1.2],[320,1.4],[360,1.7]]) {
+    assert.equal(toolbarSize(width,scale).rows, true)
+  }
   for (const width of [320,360]) {
     assert.equal(toolbarSize(width,2).rows,true)
     const {all,mine,radius}=audienceSize(width,2,3)

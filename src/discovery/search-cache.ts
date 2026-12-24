@@ -1,5 +1,5 @@
 import { hashKey, type InfiniteData, type QueryClient } from '@tanstack/react-query'
-import { sameSearch, validBounds, type Filters, type Scope, type SearchBody, type SearchPage } from './filters.ts'
+import { pickedCity, sameSearch, validBounds, validRadius, type Filters, type Scope, type SearchBody, type SearchPage } from './filters.ts'
 import { visiblePin } from './focus.ts'
 import { validPoint } from '../map/geometry.ts'
 import { instantMillis } from '../region/index.ts'
@@ -89,6 +89,19 @@ function usable(page: StampedPage, now: number) {
   return page.requested <= now && page.requested + nextClosing([page]) > now
 }
 
+// The first pan drops the city or radius restriction. Only the visible
+// layer may bridge that transition. Counts, cards and cursors still need a
+// server answer. This comparison must never be used to seed the cache.
+function samePanFilters(before:SearchBody,next:SearchBody) {
+  if (next.placeId || next.radiusKm || (next.center && next.order!=='NEAR')) return false
+  const city=before.placeId && pickedCity({kind:'city',placeId:before.placeId})
+  const radius=before.center && validPoint(before.center) && validRadius(before.radiusKm)
+  const nearby=before.order==='NEAR' && validBounds(before.bounds)
+  if (!city && !radius && !nearby) return false
+  return audience({...before,placeId:undefined,radiusKm:undefined,center:undefined}) ===
+    audience({...next,center:undefined})
+}
+
 // While a new area is in flight keep only the map drawing. Never treat
 // the previous count, cards or cursor as the result of a different query.
 export function panPreview<Data extends FrameData>(next: SearchBody, key: readonly unknown[] | undefined,
@@ -98,9 +111,10 @@ export function panPreview<Data extends FrameData>(next: SearchBody, key: readon
   const before = key[2] as SearchBody
   // An older drawing may survive a continuous on-screen pan only. It
   // cannot be revived from history, after a tab switch or on a new filter.
-  if (!before || before.ids || !validBounds(next.bounds) || audience(before) !== audience(next) ||
-    previous.pages.some(page => page.requested > now)) return
-  if (previous !== visible && (now - previous.pages[0].requested >= freshness ||
+  if (!before || before.ids || !validBounds(next.bounds) || previous.pages.some(page => page.requested > now)) return
+  const same = audience(before) === audience(next)
+  if (!same && (previous !== visible || !samePanFilters(before,next))) return
+  if ((!same || previous !== visible) && (now - previous.pages[0].requested >= freshness ||
     previous.pages.some(page => !usable(page, now)))) return
   // The live layer is projected through openFrame even when offline.
   // Keep unrelated pins drawn while dropping only the known closed ones.

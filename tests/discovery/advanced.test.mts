@@ -22,6 +22,16 @@ test('the calendar starts on Monday, handles leap days, and orders a reversed ra
   assert.throws(() => span('2027-02-29'))
 })
 
+test('short date chips show both ends and avoid repeating the same month and year in either script', () => {
+  for (const language of ['sr-Latn','sr-Cyrl'] as const) {
+    const range = dateLabel(span('2028-05-12','2028-05-26'), language)
+    assert.match(range,/12.*26/)
+    assert.equal(range.match(/2028/g)?.length,1)
+    assert.match(dateLabel(span('2028-05-12'), language), /12.*2028/)
+    assert.match(dateLabel(span('2028-12-31','2029-01-01'), language), /2028.*2029/)
+  }
+})
+
 test('one day and a multi-day filter cross daylight changes as civil dates, without a conflicting shortcut', () => {
   const dates = span('2027-03-27', '2027-03-29')
   const body = searchBody({ ...defaults, dates })

@@ -21,7 +21,8 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
   const { account } = useAccount()
   const zone = markets[filters.market ?? account.profile.market].timeZone
   const [today] = useState(() => localDateTime(Date.now(), zone).date)
-  const [month, setMonth] = useState(firstDay(filters.dates?.fromDate ?? today))
+  const initialMonth = firstDay(filters.dates && filters.dates.fromDate > today ? filters.dates.fromDate : today)
+  const [month, setMonth] = useState(initialMonth)
   const [open, setOpen] = useState(!!filters.dates)
   const [anchor, start] = useState<string>()
   const grid = useMemo(() => monthGrid(month, language), [month, language])
@@ -36,7 +37,12 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
           update({ ...filters, day, dates: undefined })
         }} />)}
     </View>
-    <LinkButton label={open ? t('Zatvorite kalendar') : t('Izaberite datume')} onPress={() => setOpen(!open)} />
+    <LinkButton testID="filter-calendar" label={open ? t('Zatvorite kalendar') : t('Izaberite datume')}
+      onPress={() => {
+        start(undefined)
+        if (!open) setMonth(initialMonth)
+        setOpen(!open)
+      }} />
     {open && <Reveal>
       <View style={s.month}>
         <IconButton label={t('Prethodni mesec')} icon={CaretLeftIcon} plain
@@ -53,14 +59,18 @@ export function Dates({ filters, update }: { filters: Filters; update: (next: Fi
           if (!date) return <View key={i} style={s.cell} />
           const edge = date === dates?.fromDate || date === dates?.toDate
           const inside = !!dates && date >= dates.fromDate && date <= dates.toDate
-          return <Touch key={date} quiet style={[s.cell, s.date, inside && s.inside, date===today && s.today, edge && s.edge]}
+          return <Touch key={date} quiet style={[s.cell, s.date]}
             accessibilityLabel={(date===today ? t('Danas') + ', ' : '') + dateLabel(span(date), language)} accessibilityState={{ selected: inside }}
             disabled={date < today} onPress={() => {
               update({ ...filters, day: undefined, dates: span(anchor ?? date, date) })
               start(anchor ? undefined : date)
             }} testID={'calendar-' + date}>
-            <T tone={date === today || edge ? 'action' : 'detail'} ink={edge ? color.paper : inside || date === today ?
-              color.green : color.ink} style={s.text} maxFontSizeMultiplier={1.4}>{Number(date.slice(-2))}</T>
+            {inside && dates.fromDate !== dates.toDate && <View pointerEvents="none"
+              style={[StyleSheet.absoluteFill,s.inside,date === dates.fromDate && s.begin,date === dates.toDate && s.end]} />}
+            <View style={[s.day, date === today && s.today, edge && s.edge]}>
+              <T tone={date === today || edge ? 'action' : 'detail'} ink={edge ? color.paper : inside || date === today ?
+                color.green : color.ink} style={s.text} maxFontSizeMultiplier={1.4}>{Number(date.slice(-2))}</T>
+            </View>
           </Touch>
         })}
       </View>
@@ -76,10 +86,13 @@ const s = StyleSheet.create({
   title: { textAlign: 'center', flexShrink: 1 },
   days: { flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6, rowGap: 4 },
   cell: { width: '14.28571%', alignItems: 'center', justifyContent: 'center', minHeight: 29 },
-  date: { minHeight: 44, paddingVertical: 5, borderWidth:1, borderColor:'transparent' },
-  today: { borderColor:color.green, borderRadius:19 },
-  inside: { backgroundColor: color.tint },
-  edge: { backgroundColor: color.green, borderRadius: 19 },
+  date: { minHeight: 44 },
+  day: { minHeight: 40, minWidth: '100%', justifyContent: 'center', borderWidth:1, borderColor:'transparent', borderRadius:999 },
+  today: { borderColor:color.green },
+  inside: { top:2, bottom:2, backgroundColor: color.tint },
+  begin: { left:'50%' },
+  end: { right:'50%' },
+  edge: { backgroundColor: color.green },
   text: { textAlign: 'center' },
   hint: { paddingVertical: 9 },
 })

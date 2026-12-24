@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, withTiming } from 'react-native-reanimated'
-import { BookmarkSimpleIcon, CaretDownIcon, MagnifyingGlassIcon, TrashIcon } from '@/ui/icons'
+import { BookmarkSimpleIcon, CaretDownIcon, MagnifyingGlassIcon, TrashIcon, XIcon } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useLocale, type Translator } from '@/i18n'
 import type { MapPoint } from '@/map/types'
@@ -14,7 +14,7 @@ import { color, font } from '@/ui/theme'
 import { AreaEditor, areaLabel } from './area.tsx'
 import { Dates, when } from './calendar.tsx'
 import { PriceEditor, priceLabel } from './price.tsx'
-import { appliedOrder, chooseAudience, chooseMode, defaults, sameSaved, sameSearch, validMinimum, validRadius, type Filters } from './filters.ts'
+import { appliedOrder, chooseAudience, chooseMode, clearedFilters, defaults, filterCount, sameSaved, sameSearch, validMinimum, validRadius, type Filters } from './filters.ts'
 import { useSavedSearches } from './queries.ts'
 import { orderName, SortOptions } from './sorting.tsx'
 import { AudienceChoice, ModeChoice } from './toolbar.tsx'
@@ -81,6 +81,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   }, [visible])
   // Keep Sheet mounted for its exit snapshot without rebuilding the hidden form on every map update.
   if (!visible) return <Sheet title={t('Pretraga i filteri')} visible={false} onClose={close}><View/></Sheet>
+  const count = filterCount(draft)
   const remote = draft.mode === 'REMOTE'
   const order = appliedOrder(draft)
   const radius = !remote && draft.area && draft.area.kind !== 'bounds' ? draft.area.radiusKm : undefined
@@ -116,23 +117,36 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
       <Disclosure expanded={expanded} />
     </Touch>
   }
-  const reset = () => { change(defaults); move(false); locate(undefined); show(null) }
-  const accept = () => {
-    if (invalid) return
-    if (unchanged) { refresh(); return }
-    apply({ ...draft, query: draft.query.trim() }, focus && !remote, remote ? undefined : point)
+  const reset = () => {
+    Keyboard.dismiss()
+    change(clearedFilters)
+    move(false)
+    locate(undefined)
+    show(null)
+  }
+  const accept = (query = draft.query) => {
+    if (!active.current || invalid) return
+    if (unchanged && query.trim() === draft.query.trim()) {
+      if (!refreshing) refresh()
+      return
+    }
+    apply({ ...draft, query: query.trim() }, focus && !remote, remote ? undefined : point)
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
-  return <Sheet title={t('Pretraga i filteri')} visible={visible} onClose={close} testID="task-filters"
+  return <Sheet title={count ? t('Pretraga i filteri · {n}', { n: count }) : t('Pretraga i filteri')}
+    visible={visible} onClose={close} testID="task-filters"
     footer={<View style={[s.footer, compact && s.column]}>
-      <LinkButton label={t('Obrišite izbor')} onPress={reset} style={s.clear} />
-      <Button label={unchanged ? t('Osvežite zadatke') : t('Prikažite zadatke')} onPress={accept}
+      <LinkButton label={t('Obrišite izbor')} onPress={reset} testID="filters-reset" style={s.clear}
+        disabled={!count && !invalid && order === 'NEW' && !draft.query} />
+      <Button label={unchanged ? t('Osvežite zadatke') : t('Prikažite zadatke')} onPress={() => accept()}
         style={!compact ? s.apply : undefined} disabled={invalid} loading={unchanged && refreshing}
         testID="filters-apply" />
     </View>}>
-    {open!=='area' && <Field label={t('Šta tražite?')} value={draft.query} onChangeText={query => change({ ...draft, query })}
-      placeholder={t('Naziv ili opis zadatka')} autoCorrect={false} maxLength={120} testID="filter-query"
-      suffix={<MagnifyingGlassIcon style={{ marginRight: 14 }} size={22} color={color.secondary} />} />}
+    {open!=='area' && <Field label={t('Šta tražite?')} hideLabel value={draft.query}
+      onChangeText={query => change({ ...draft, query })} onSubmitEditing={event => accept(event.nativeEvent.text)}
+      placeholder={t('Naziv ili opis zadatka')} autoCorrect={false} returnKeyType="search" maxLength={120} testID="filter-query"
+      suffix={draft.query ? <IconButton plain icon={XIcon} label={t('Obrišite pretragu')} testID="filter-clear-query"
+        onPress={() => change({ ...draft, query: '' })} /> : <MagnifyingGlassIcon style={s.search} size={22} color={color.secondary} />} />}
     <View>
       {!remote && <>
         {section('area', t('Mesto'), draft.market && !draft.area ? marketName(draft.market, language) :
@@ -187,7 +201,8 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
 }
 
 const s = StyleSheet.create({
-  header:{ flexDirection:'row',alignItems:'center',gap:11,minHeight:55,paddingVertical:9 },
+  search:{ marginRight:14 },
+  header:{ flexDirection:'row',alignItems:'center',gap:11,minHeight:57,paddingVertical:10 },
   texts:{ flex:1,minWidth:0,flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:8 },
   stack:{ flexDirection:'column',alignItems:'flex-start',gap:2 },
   strong:{ fontFamily:font.semibold },
@@ -201,7 +216,7 @@ const s = StyleSheet.create({
   save: { marginVertical: 13 },
   saved: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   description: { flex: 1, minWidth:0, minHeight: 48, justifyContent: 'center', gap: 4, paddingVertical: 11 },
-  footer: { flexDirection: 'row', alignItems: 'center', gap: 11 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth:StyleSheet.hairlineWidth, borderColor:color.line, paddingTop:9 },
   column: { flexDirection: 'column-reverse', gap: 0, alignItems: 'stretch' },
-  clear: { alignSelf: 'center' },
+  clear: { alignSelf: 'center', paddingHorizontal: 2 },
 })

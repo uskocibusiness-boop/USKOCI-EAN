@@ -34,6 +34,8 @@ export type Filters = {
 export const defaults: Filters = {
   mode: 'ON_SITE', query: '', forMe: false, withPrice: false, order: 'NEW',
 }
+// First visit opens the map. Clearing all filters explicitly includes both modes.
+export const clearedFilters: Filters = { ...defaults, mode: 'ALL' }
 export type Pin = MapPoint & Partial<Price> & { id: string; count: number; bounds?: MapBounds }
 export type SearchCursor = { id: string; key: string }
 export type SearchPage = {
