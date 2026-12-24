@@ -32,6 +32,74 @@ test('unsent input is private to the account, role and explicit draft, without a
   await assert.rejects(scope.load('..last'),/INTERVIEW_DRAFT/)
   await assert.rejects(scope.load('index'),/INTERVIEW_DRAFT/)
 })
+test('a slow vault saves only the latest waiting edit before the durable send receipt',async()=>{
+  const {vault}=fixture()
+  let release!:()=>void, started!:()=>void
+  const wait=new Promise<void>(resolve=>{release=resolve})
+  const writing=new Promise<void>(resolve=>{started=resolve})
+  const saved:string[]=[]
+  const scope=createEntries({...vault,async setItem(key,value) {
+    if (key.endsWith('.first')) {
+      const entry=JSON.parse(value)
+      saved.push(entry.input?.text ?? entry.operation.packet.text)
+      if (saved.length===1) { started(); await wait }
+    }
+    await vault.setItem(key,value)
+  }}).scope('a','NEED')
+  const first=scope.compose('first',{...input,text:'A'})
+  await writing
+  const edits=Array.from({length:32},(_,i)=>scope.compose('first',{...input,text:'A'.repeat(i+2)}))
+  const receipt:Journal={kind:'interview',packet:{...op.packet,chatMediaIds:undefined,text:'A'.repeat(33)}}
+  const sent=scope.begin(receipt)
+  const later=scope.compose('first',input)
+  release()
+  assert.ok((await Promise.all([first,...edits,sent])).every(Boolean))
+  assert.equal(await later,false)
+  assert.deepEqual(saved,['A',receipt.packet.text,receipt.packet.text])
+  assert.equal((await scope.load())?.operation?.kind,'interview')
+})
+
+test('a waiting caption can only replace text for the very same attachments, focus and recovery',async()=>{
+  const {scope}=fixture()
+  const first={...input,chatMediaIds:['one'],focus:{field:'description' as const},restoredRequestId:'previous'}
+  const second={...first,text:'Novo'}
+  const changed={...second,chatMediaIds:['two']}
+  const focused={...changed,focus:{field:'description' as const}}
+  const edited={...focused,restoredRequestId:undefined}
+  const a=scope.compose('first',first)
+  const b=scope.compose('first',second)
+  const c=scope.compose('first',changed)
+  const d=scope.compose('first',focused)
+  const e=scope.compose('first',edited)
+  assert.equal(a,b)
+  assert.notEqual(b,c)
+  assert.notEqual(c,d)
+  assert.notEqual(d,e)
+  assert.ok((await Promise.all([a,b,c,d,e])).every(Boolean))
+  assert.deepEqual((await scope.load())?.input,{...input,text:'Novo',chatMediaIds:['two'],focus:edited.focus})
+  assert.equal(await scope.compose('first',first,second),false)
+  assert.deepEqual((await scope.load())?.input?.chatMediaIds,['two'])
+})
+
+test('waiting writes keep read order, screen ownership, versions and private photo checks',async()=>{
+  const {entries,scope}=fixture()
+  const other=entries.scope('a','NEED')
+  const a=scope.compose('first',input)
+  const snapshot=scope.load('first')
+  const b=scope.compose('first',{...input,text:'B'})
+  const c=other.compose('first',{...input,text:'C'})
+  const version={...input,version:2,fromServer:true}
+  const newer=scope.compose('first',version)
+  const older=scope.compose('first',{...version,version:1})
+  const photo={...version,chatMediaIds:['photo']}
+  const add=scope.compose('first',photo,version)
+  const stale=scope.compose('first',version,version)
+  assert.equal((await snapshot)?.input?.text,input.text)
+  assert.notEqual(b,c)
+  assert.deepEqual(await Promise.all([a,b,c,newer,older,add,stale]),[true,true,true,true,false,true,false])
+  assert.deepEqual((await scope.load())?.input,photo)
+})
+
 test('one owner wins, then a delayed ACK or input from another screen cannot erase the newer request',async()=>{
   const {scope,entries} = fixture()
   const other = entries.scope('a','NEED')

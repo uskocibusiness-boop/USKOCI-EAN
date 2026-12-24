@@ -40,7 +40,10 @@ const requestOf = (op:Journal) => op.kind === 'interview' ? op.packet.requestId 
 export function createEntries(store:Store, now = Date.now) {
   const accounts = new Map<string,Account>()
   let tail = Promise.resolve()
+  type Autosave = {owner:object;id:string;input:Input;result:Promise<boolean>}
+  let waiting:Autosave|undefined
   function queue<T>(work:()=>Promise<T>) {
+    waiting=undefined
     const next = tail.then(work)
     tail = next.then(()=>{},()=>{})
     return next
@@ -175,15 +178,32 @@ export function createEntries(store:Store, now = Date.now) {
           entry?.operation || entry?.input ? entry.at : now())
         return valid(id)
       }),
-      compose: (id:string, input?:Input, expected?:Input) => queue(async () => {
-        if (!valid(id)) return false
-        const current = await read(id)
-        if (current?.operation || (input && current?.input && input.version < current.input.version)) return false
-        // A second screen may have removed or replaced these private photos.
-        if (expected && (!current || expired(current.at) || JSON.stringify(current.input)!==JSON.stringify(expected))) return false
-        if (input || current) await put(id,{input,route:current?.route,question:current?.question})
-        return true
-      }),
+      compose: (id:string, input?:Input, expected?:Input) => {
+        // Only adjacent text snapshots in this editor may share a pending
+        // write. A read, receipt, another screen or a started write ends it.
+        const typing=input && !expected
+        if (typing && waiting?.owner===valid && waiting.id===id &&
+            waiting.input.chatMediaIds===input.chatMediaIds && waiting.input.focus===input.focus &&
+            waiting.input.restoredRequestId===input.restoredRequestId &&
+            waiting.input.version===input.version && waiting.input.fromServer===input.fromServer) {
+          waiting.input=input
+          return waiting.result
+        }
+        let slot:Autosave|undefined
+        const result=queue(async () => {
+          if (waiting===slot) waiting=undefined
+          const latest=slot?.input ?? input
+          if (!valid(id)) return false
+          const current = await read(id)
+          if (current?.operation || (latest && current?.input && latest.version < current.input.version)) return false
+          // A second screen may have removed or replaced these private photos.
+          if (expected && (!current || expired(current.at) || JSON.stringify(current.input)!==JSON.stringify(expected))) return false
+          if (latest || current) await put(id,{input:latest,route:current?.route,question:current?.question})
+          return true
+        })
+        if (typing) waiting=slot={owner:valid,id,input,result}
+        return result
+      },
       begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queue(async () => {
         const id = idOf(op)
         if (!valid(id) || (op.kind==='interview' && (op.watchOnly || op.packet.role!==role))) return false

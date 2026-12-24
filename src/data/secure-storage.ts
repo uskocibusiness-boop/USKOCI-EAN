@@ -8,7 +8,7 @@ type Header = { slot: 0 | 1; count: number }
 
 // Keep each native value comfortably below 2 KiB, even for multi-byte names.
 // Commit the pointer after all parts, so an interrupted refresh retains the old session.
-export function chunkedStorage(store: Store): Store {
+export function chunkedStorage(store: Store, replaceSinglePart?: (key: string) => boolean): Store {
   const head = async (key: string): Promise<Header | null> => {
     const raw = await store.getItem(key)
     if (!raw) return null
@@ -39,6 +39,13 @@ export function chunkedStorage(store: Store): Store {
     setItem: (key, value) => serialize(async () => {
       if (value.length > 256 * 512) throw new Error('STORAGE_LIMIT')
       const prev = await head(key)
+      // A one-part draft can be replaced by a single native key update.
+      // The existing pointer stays valid for both old and new app versions.
+      // Never clear the live part if that update fails.
+      if (prev?.count === 1 && value.length <= 512 && replaceSinglePart?.(key)) {
+        await store.setItem(part(key, prev.slot, 0), value)
+        return
+      }
       const slot = prev?.slot === 0 ? 1 : 0
       const chunks: string[] = []
       let cursor = 0

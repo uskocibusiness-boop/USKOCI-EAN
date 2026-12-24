@@ -39,3 +39,46 @@ test('session operations serialize and a missing part never yields a partial tok
   await vault.removeItem('s')
   assert.equal(data.size, 0)
 })
+
+test('short draft updates keep the same legacy pointer and survive interrupted writes', async () => {
+  const data = new Map<string,string>()
+  const writes: string[] = []
+  let fail = ''
+  const store = {
+    async getItem(key: string) { return data.get(key) ?? null },
+    async setItem(key: string, value: string) {
+      writes.push(key)
+      if (key === fail) throw Error('suspended')
+      data.set(key,value)
+    },
+    async removeItem(key: string) { data.delete(key) },
+  }
+  const prior = chunkedStorage(store)
+  const next = chunkedStorage(store, key => key.startsWith('draft.'))
+  const key = 'draft.account.NEED.first'
+  await prior.setItem(key,'one')
+  writes.length = 0
+  const latest = '🌍'.repeat(256)
+  await next.setItem(key,latest)
+  assert.deepEqual(writes,[key+'.0.0'])
+  assert.equal(await prior.getItem(key),latest)
+  fail = key+'.0.0'
+  await assert.rejects(next.setItem(key,'lost'),/suspended/)
+  assert.equal(await next.getItem(key),latest)
+  fail = key
+  await assert.rejects(next.setItem(key,'x'.repeat(513)),/suspended/)
+  assert.equal(await prior.getItem(key),latest)
+  assert.equal(data.size,2)
+  fail = ''
+  await next.setItem(key,latest+'b')
+  assert.equal(await prior.getItem(key),latest+'b')
+  assert.equal(data.get(key),'1.2')
+  await next.setItem(key,'next')
+  assert.equal(await prior.getItem(key),'next')
+  await next.removeItem(key)
+  assert.equal(data.size,0)
+  await next.setItem('auth','before')
+  await next.setItem('auth','after')
+  assert.equal(data.get('auth'),'1.1')
+  assert.equal(await prior.getItem('auth'),'after')
+})

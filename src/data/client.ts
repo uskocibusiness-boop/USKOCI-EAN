@@ -21,7 +21,7 @@ export const vault = chunkedStorage({
     keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
   }),
   removeItem: key => SecureStore.deleteItemAsync(key),
-})
+}, key => key.startsWith('draft.'))
 
 // Fence sessions by endpoint as well as native application identifier.
 export const authStorageKey = 'uskoci.' + build.url.split('//')[1].split(':')[0] + '.auth'
