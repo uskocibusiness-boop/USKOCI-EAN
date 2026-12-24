@@ -24,9 +24,9 @@ const common = [
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo. Način rada pa ref "broj|naziv". Uže usluge su desno od strelice i uvučene ispod. Svaka nasleđuje delatnost svojih predaka. Samo koren (-) nije usluga. Kopirajte jednu vrednost između navodnika.',
   'Birajte po tome šta izvođač ZAISTA radi, a ne po predmetu ili istoj reči. Svaki predak određuje delatnost. Proverite ceo put od vrha. Ako delatnost ne odgovara, izaberite drugu granu.',
-  'Profil prima i sve poslove ispod svoje usluge. Pre dodavanja pregledajte neposredne podusluge. Ako izvođač koji nudi sve iz jedne od njih treba da dobije baš taj posao, siđite u nju i ponovite. Za široku ponudu ne sužavajte obim.',
+  'Široka ponuda važi za sve što obuhvata. Za specifičan posao odredite kojoj užoj struci pripada čak i kada korisnik nije izgovorio ime te struke. Ako preskočite međunivo, stručnjak iz njega neće dobiti posao.',
   'Isti rad pod drugim nazivom ima isti ref u obe uloge. Nova specijalnost je posebna veština koju neki pružaju bez ostalih poslova iste grane. Nivo znanja, publika, oprema, mesto i prateći koraci sami nisu nova usluga.',
-  'Ako stručnost već postoji, prepišite ref i path=[]. Ako ne postoji ni porodica poslova, ref je root. Tada idite od šire delatnosti do tražene specijalnosti u istom path. Svaki novi nivo mora i sam biti stvarna ponuda.',
+  'Postojeća usluga: path=[] i njen ref. Za novu u path prvo navedite tačan naziv najbliže postojeće šire usluge, pa nove nivoe do tražene veštine. U ref prepišite oznaku te postojeće usluge. Kada nijedne šire nema, samo novi nivoi i ref korena. Svaki nivo mora i sam biti stvarna ponuda.',
   'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
@@ -113,9 +113,11 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME.'
     : 'Samo za ON_SITE uz grad ili kraj pitajte adresu ili orijentir.'
   const branch={
-    ref:{...text,description:'Najdublji broj|naziv koji obuhvata rad. Ako neka njegova uža grana takođe pokriva posao, izaberite nju.'},
+    // Name the closest existing specialty before copying its catalog code.
+    // Only new levels survive normalization into a stored proposal.
     path:{...list(object({label:text},['label'])),maxItems:8,
-      description:'Za postojeću veštinu []. Inače samo novi nivoi posle ref, od šireg ka užem.'},
+      description:'Postojeća usluga []. Nova: najbliža postojeća šira usluga po imenu ako postoji, pa novi nivoi do traženog posla.'},
+    ref:{...text,description:'broj|naziv te postojeće usluge iz stabla. Koren samo za sasvim novu delatnost.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -125,7 +127,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // The service list itself is optional. A mode alone can only refer to
   // a saved selection. Otherwise every proposed service needs an identity.
   const rowIndex=offerCount ? {...num,maximum:offerCount-1} : undefined
-  const selection=offerCount ? ['path','modes'] : ['ref','path','modes']
+  const selection=offerCount ? ['path','modes'] : ['path','ref','modes']
   const service=need ? {anyOf:[
     object({...branch,modes:{...list(choice('ON_SITE')),maxItems:1}},selection),
     object({...branch,modes:{...list(choice('REMOTE')),minItems:1,maxItems:1},...editTransfer},selection),
@@ -138,7 +140,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     capacity:{type:['string','null'],enum:[null,'BUSINESS','PRIVATE'],
       description:'Ako se izjasne da rade privatno PRIVATE, u okviru poslovanja BUSINESS. Bez izjave null.'},
     places:{...list(text),description:'Samo posebne oblasti ove usluge uživo. Bez promene izostavite.'},
-  },[...(rowIndex?['replaceIndex']:[]),'ref','path','modes','capacity'])
+  },[...(rowIndex?['replaceIndex']:[]),'path','ref','modes','capacity'])
   // A saved position belongs to this exact version of the draft. New
   // identities still require their full catalogue selection and modes.
   const item=!need && rowIndex ? {anyOf:[service,object({
@@ -323,7 +325,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : role==='WORKER' && section==='capacity' ? 'Proverite izjavu za svaki način svake usluge, uključujući nov način već upisane usluge. Zadržite sve izmene i prihvaćen opis. Bez izjave za novi način dodajte ga odvojeno sa capacity=null. Tada ASK, missing=["capacity"], pitajte samo za preostalo svojstvo. Ne prenosite ga sa drugog načina.'
     : reason==='REFERENCE_PAIR' ? 'Naziv postoji, ali nije uparen sa svojim brojem. Proverite da odgovara poslu i prenesite zajedno broj i naziv iz istih navodnika u ref.'
     : reason==='REFERENCE_NAME' ? 'Naziv iz ref nije u katalogu. Ako je nova usluga, ime joj je u path, a ref prepišite sa najbliže postojeće šire usluge. Inače izaberite njen postojeći ref.'
-    : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen broj|naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U path samo novi nivoi. Ako je sam posao nejasan, pitajte.'
+    : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen broj|naziv u ref. Ne prelazite na širu uslugu zbog greške formata. Za novu veštinu u path prvo ime te postojeće usluge, pa novi nivoi. Za postojeću path=[]. Ako je sam posao nejasan, pitajte.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za predaju u radionici treba samo javni grad ili naselje u exchangeCity, bez adrese. Za slanje ship. Ako način ili mesto predaje nije poznato, ASK i razjasnite ga. Ako izvršilac mora doći do korisnika, ON_SITE bez oba polja.'
