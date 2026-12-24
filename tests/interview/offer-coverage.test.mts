@@ -8,7 +8,7 @@ const broad='Fizička pomoć', narrow='Pomoć pri nošenju stvari', lesson='Čas
 const site=(name:string,places?:string[],index?:number)=>({ref:ref(name),modes:['ON_SITE'],newLevels:[],capacity:'PRIVATE',
   ...(places && {places}),...(index!=null && {replaceIndex:index})})
 const mixed={...site(lesson,['Srbija']),modes:['ON_SITE','REMOTE']}
-const data={intent:'OFFER',services:[],bio:{action:'KEEP'},status:'READY',missing:[],reply:'Pogledajte profil.'}
+const data={intent:'OFFER',services:[],bio:{action:'SKIP'},status:'READY',missing:[],reply:'Pogledajte profil.'}
 const scope='Radim sve fizičke poslove u Novom Sadu, a engleski držim uživo širom Srbije i onlajn. Oboje privatno.'
 async function turn(text:string,patch:Record<string,unknown>,facts?:InterviewFacts){
   let known:any, rows:any
@@ -141,9 +141,12 @@ test('a profile draft can suggest an optional professional summary without claim
   const suggestion='Pomažem pri različitim fizičkim poslovima i držim časove engleskog jezika.'
   const a=await turn(scope,{services:[site(broad,['Novi Sad']),mixed],bio:{action:'SUGGEST',text:suggestion},
     reply:'Da li Vam odgovara ovaj opis ili želite da ga sami napišete?'})
-  assert.equal(a.status,'READY')
+  assert.equal(a.status,'ASK')
+  assert.equal(a.facts.bioSuggestion,suggestion)
   assert.equal(a.facts.bio,undefined)
   const b=await turn('Ostavi profil bez opisa.',{},a.facts)
+  assert.equal(b.status,'READY')
+  assert.equal(b.facts.bioSuggestion,undefined)
   assert.equal(b.facts.bio,undefined)
   assert.deepEqual(b.facts.services,a.facts.services)
 })

@@ -50,7 +50,7 @@ test('profile changes are explicit, sparse and distinct from an aside or an unsa
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   assertSchema(schema,{...message,profile:null})
   assert.throws(()=>assertSchema(schema,message))
-  assert.throws(()=>assertSchema(schema,{...profile,profile:{bio:{action:'KEEP',text:'Nedozvoljeno'}}}))
+  assert.throws(()=>assertSchema(schema,{...profile,profile:{bio:{action:'SKIP',text:'Nedozvoljeno'}}}))
   const services=[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE'],capacity:'PRIVATE'}]
   const change={...profile,profile:{services},status:'READY'}
   assertSchema(schema,change)

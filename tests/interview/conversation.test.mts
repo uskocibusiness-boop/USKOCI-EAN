@@ -151,7 +151,7 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
     const service=row.properties
     assert.ok(service.ref && service.newLevels && !('parent' in service))
     // Identify the work before selecting its closest existing anchor.
-    assert.deepEqual(Object.keys(service).slice(0,2),['ref','newLevels'])
+    assert.deepEqual(Object.keys(service).slice(0,2),['newLevels','ref'])
     assert.equal(service.newLevels.maxItems,8)
     assert.ok(row.required.includes('newLevels') && row.required.includes('modes'))
     assert.equal(row.additionalProperties,false)
@@ -250,7 +250,7 @@ test('a proposed profile correction stays in the conversation until accepted', a
     assert.equal(delta.properties.removeIndices.items.maximum,last)
     assert.equal(delta.properties.removeIndices.maxItems,prior.services.length)
     const [unchanged,edit]=delta.properties.bio.anyOf
-    assert.deepEqual(unchanged.properties.action.enum,['KEEP','ACCEPT'])
+    assert.deepEqual(unchanged.properties.action.enum,['ACCEPT','SKIP'])
     assert.ok(!('text' in unchanged.properties))
     assert.deepEqual(edit.properties.action.enum,['WRITE','SUGGEST'])
     assert.deepEqual(edit.required,['action','text'])
@@ -265,7 +265,7 @@ test('a proposed profile correction stays in the conversation until accepted', a
   assert.equal(accepted.facts.bio,suggestion)
   assert.equal(accepted.facts.bioSuggestion,undefined)
   assert.deepEqual(accepted.facts.territoryIds,first.facts.territoryIds)
-  const declined=await respond({status:'READY',services:[],places:[],bio:{action:'KEEP'}},{...current,text:'Ne menjajte opis.'})
+  const declined=await respond({status:'READY',services:[],places:[],bio:{action:'SKIP'}},{...current,text:'Ne menjajte opis.'})
   assert.equal(declined.facts.bio,original)
   assert.equal(declined.facts.bioSuggestion,undefined)
   assert.deepEqual(declined.facts.services,first.facts.services)
@@ -274,6 +274,6 @@ test('a proposed profile correction stays in the conversation until accepted', a
   assert.equal(first.facts.bio,original)
   for (const bio of [suggestion,{action:'SUGGEST'},{action:'WRITE'}])
     await assert.rejects(respond({status:'READY',services:[],places:[],bio},current))
-  const removed=await respond({bio:{action:'KEEP'},clear:['bio']},{...current,text:'Uklonite opis.'})
+  const removed=await respond({bio:{action:'SKIP'},clear:['bio']},{...current,text:'Uklonite opis.'})
   assert.equal(removed.facts.bio,undefined)
 })

@@ -33,7 +33,8 @@ for (const status of ['ASK','READY']) test('the exact proposed text is displayed
   assert.equal(first.facts.bioSuggestion,suggestion)
   preview.validatedOffer(first)
   preview.validatedOffer(first)
-  assert.deepEqual(shown,status==='ASK'?[first.reply]:[])
+  assert.equal(first.status,'ASK')
+  assert.deepEqual(shown,[first.reply])
   const current={...actor,text:'Da, prihvatam taj predlog.',facts:structuredClone(first.facts)}
   const done=await runInterview(current,async req=>{
     const schema=req.generationConfig.responseJsonSchema
@@ -63,9 +64,10 @@ test('an aside retains a proposal, explicit decisions replace or dismiss it inde
   assert.equal(aside.facts.bioSuggestion,suggestion)
   const replacement='Držim časove engleskog jezika na daljinu.'
   const next=await offer('Predložite kraću verziju.',{bio:{action:'SUGGEST',text:replacement},reply:question})
+  assert.equal(next.status,'ASK')
   assert.equal(next.facts.bio,saved.bio)
   assert.equal(next.facts.bioSuggestion,replacement)
-  const kept=await offer('Ne menjajte moj raniji opis.',{bio:{action:'KEEP'}})
+  const kept=await offer('Ne menjajte moj raniji opis.',{bio:{action:'SKIP'}})
   assert.equal(kept.facts.bio,saved.bio)
   assert.equal(kept.facts.bioSuggestion,undefined)
   const changed=await offer('Dodajte da radim na daljinu.',{bio:{action:'WRITE',text:replacement}})
@@ -132,4 +134,38 @@ test('narrowing an offer retires only an unaccepted suggestion, including after 
   assert.equal(refreshed.facts.bioSuggestion,'Radim u Kikindi.')
   const equivalent=await send(before,{places:['Novi Sad']})
   assert.equal(equivalent.facts.bioSuggestion,old)
+})
+
+test('accepting the suggested biography and adding a second service preserves both local scopes in one turn',async()=>{
+  const proposed='Držim individualne časove uz vežbe prilagođene učeniku.'
+  const initial=await runInterview({...actor,text:'Privatno držim engleski u Novom Sadu. Predložite opis.'},async req=>
+    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+      intent:'OFFER',status:'ASK',reply:question,missing:['details'],
+      profile:{services:[{...service,modes:['ON_SITE']}],places:['Novi Sad'],bio:{action:'SUGGEST',text:proposed}},
+    })))
+  for(const previous of [undefined,'Držim časove jezika.']) {
+    const facts=structuredClone(initial.facts)
+    if(previous) facts.bio=previous
+    let calls=0
+    const done=await runInterview({...actor,facts,text:'Može taj predlog. Dodajte i španski privatno u Kikindi.'},async req=>{
+      calls++
+      const {known}=contextOf(req)
+      assert.equal(known.bio,previous)
+      assert.equal(known.bioSuggestion,proposed)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,profile:{
+        services:[{...service,replaceIndex:null,ref:ref('Časovi španskog jezika'),modes:['ON_SITE'],places:['Kikinda']}],
+        bio:{action:'ACCEPT'},
+      }}))
+    })
+    assert.equal(calls,1)
+    assert.equal(done.status,'READY')
+    assert.equal(done.facts.bio,proposed)
+    assert.equal(done.facts.bioSuggestion,undefined)
+    assert.deepEqual(done.facts.services.map(s=>[s.label,s.areas]),[
+      ['Časovi engleskog jezika',['Novi Sad']],['Časovi španskog jezika',['Kikinda']],
+    ])
+    assert.equal(done.facts.territoryIds?.length,2)
+    assert.equal(facts.bio,previous)
+    assert.equal(facts.bioSuggestion,proposed)
+  }
 })

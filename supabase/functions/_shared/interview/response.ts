@@ -228,13 +228,14 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
   if ('bio' in patch) {
     const edit = patch.bio
     check(isPlain(edit),'bio')
-    fields(edit,edit.action==='KEEP'?['action']:['action','text'],'bio')
-    check(edit.action==='KEEP' || !clear.includes('bio'),'bio')
+    const skip=edit.action==='SKIP'
+    fields(edit,skip?['action']:['action','text'],'bio')
+    check(skip || !clear.includes('bio'),'bio')
     if (edit.action==='SUGGEST') facts.bioSuggestion=publicField(edit.text,1500,'bio')
     else {
       if (edit.action==='WRITE') facts.bio=publicField(edit.text,1500,'bio')
       else if (edit.action==='ACCEPT') facts.bio=publicField(facts.bioSuggestion,1500,'bio')
-      else check(edit.action==='KEEP','bio')
+      else check(skip,'bio')
       delete facts.bioSuggestion
     }
   }
@@ -700,7 +701,10 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (facts.bioSuggestion && !('bio' in patch) && bioContext(initial)!==bioContext(facts))
       delete facts.bioSuggestion
   }
-  if (status === 'READY') {
+  // A suggestion is Gemini's invitation to choose a bio. Its text is
+  // not included in the review until the user takes that decision.
+  const stage=!need && facts.bioSuggestion ? 'ASK' : status
+  if (stage === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')
     ready(index,input,facts)
   }
@@ -708,5 +712,5 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   const proposal=!need && isPlain(patch.bio) && patch.bio.action==='SUGGEST' && facts.bioSuggestion
   const message=proposal && !reply.includes(proposal) ? proposal+'\n\n'+reply : reply
   if (proposal) check(message.length<=4000,'bio')
-  return {source:'GEMINI',reply:message,usage,status,missing,facts}
+  return {source:'GEMINI',reply:message,usage,status:stage,missing,facts}
 }
