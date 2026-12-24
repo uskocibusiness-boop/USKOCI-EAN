@@ -1,4 +1,4 @@
-import { labels,languages } from './labels.mjs'
+import { caseStatus,decisionLines,eventTitle,labels,languages,replyTitle } from './labels.mjs'
 
 const root = '/prava/'
 const topics = { podrska:'SERVICE',prigovor:'SAFETY',privatnost:'PRIVACY' }
@@ -322,7 +322,7 @@ function compose() {
   const area = field(form,'text',action==='appeal'?t.reason:t.message,'textarea',message)
   area.minLength = action==='reply'?1:5
   area.oninput = () => {message=area.value}
-  form.append(line(submit(t[action],'submit-message')))
+  form.append(line(submit(action==='reply'?replyTitle(current,t):t[action],'submit-message')))
   panel.append(form)
 }
 function cases() {
@@ -332,7 +332,7 @@ function cases() {
   }
   panel.append(node('p',listing.length?t.letter:t.empty))
   for (const item of listing) {
-    panel.append(choice(t[item.topic]??t.podrska,item.number+' · '+t[item.status]+' · '+stamp(item.at),
+    panel.append(choice(t[item.topic]??t.podrska,item.number+' · '+caseStatus(item,t)+' · '+stamp(item.at),
       null,()=>void run(()=>openCase(item.id))))
   }
   if (listing.more) {
@@ -340,13 +340,17 @@ function cases() {
   }
 }
 function detail() {
-  panel.append(node('p',t[current.topic]??t.podrska),node('p',t[current.status],'subtle'))
+  panel.append(node('p',t[current.topic]??t.podrska),node('p',caseStatus(current,t),'subtle'))
+  for (const text of decisionLines(current.notice,t)) panel.append(node('p',text))
   if (current.older) {
     panel.append(button(t.older,()=>void run(()=>openCase(current.id,current.events[0].position))))
   }
   for (const entry of current.events) {
     const event = node('article',undefined,entry.role==='AGENT'?'agent':undefined)
-    event.append(node('small',t[entry.role]+' · '+stamp(entry.at)),node('p',entry.text))
+    const title=eventTitle(current,entry,t)
+    event.append(node('small',t[entry.role]+' · '+stamp(entry.at)))
+    if (title) event.append(node('strong',title))
+    if (entry.text) event.append(node('p',entry.text))
     panel.append(event)
   }
   if (current.canReply || current.appealable) compose()

@@ -4,6 +4,25 @@ export const languages = {
 }
 
 const entries = {
+  WARN: ["Upozorenje podrške","Упозорење подршке","Upozorenje podrške","Upozorenje podrške","Opozorilo podpore","Предупредување од поддршката","Paralajmërim nga mbështetja","Warning from support"],
+  SUSPEND: ["Obaveštenje o ograničenju naloga","Обавештење о ограничењу налога","Obavještenje o ograničenju računa","Obavijest o ograničenju računa","Obvestilo o omejitvi računa","Известување за ограничување на сметката","Njoftim për kufizimin e llogarisë","Account restriction notice"],
+  supportMessage: ["Poruka podrške","Порука подршке","Poruka podrške","Poruka podrške","Sporočilo podpore","Порака од поддршката","Mesazh nga mbështetja","Message from support"],
+  respond: ["Odgovorite","Одговорите","Odgovorite","Odgovorite","Odgovorite","Одговорете","Përgjigjuni","Reply"],
+  request: ["Podrška traži dopunu","Подршка тражи допуну","Podrška traži dopunu","Podrška traži dopunu","Podpora prosi za dopolnitev","Поддршката бара дополнување","Mbështetja kërkon më shumë të dhëna","Support needs more information"],
+  imposed: ["Ograničenje je uvedeno.","Ограничење је уведено.","Ograničenje je uvedeno.","Ograničenje je uvedeno.","Omejitev je uvedena.","Ограничувањето е воведено.","Kufizimi u vendos.","A restriction was applied."],
+  lifted: ["Ograničenje je ukinuto.","Ограничење је укинуто.","Ograničenje je ukinuto.","Ograničenje je ukinuto.","Omejitev je odpravljena.","Ограничувањето е укинато.","Kufizimi u hoq.","The restriction has been lifted."],
+  ABUSE: ["Uznemiravanje ili vređanje","Узнемиравање или вређање","Uznemiravanje ili vrijeđanje","Uznemiravanje ili vrijeđanje","Nadlegovanje ali žaljenje","Вознемирување или навредување","Ngacmim ose fyerje","Harassment or abuse"],
+  PERSONAL_DATA: ["Otkrivanje privatnih podataka","Откривање приватних података","Otkrivanje privatnih podataka","Otkrivanje privatnih podataka","Razkritje zasebnih podatkov","Откривање приватни податоци","Zbulim i të dhënave private","Disclosure of private information"],
+  SPAM: ["Neželjene ili ponovljene poruke","Нежељене или поновљене поруке","Neželjene ili ponovljene poruke","Neželjene ili ponovljene poruke","Neželena ali ponavljajoča se sporočila","Несакани или повторени пораки","Mesazhe të padëshiruara ose të përsëritura","Unwanted or repeated messages"],
+  DANGER: ["Ugrožavanje bezbednosti","Угрожавање безбедности","Ugrožavanje sigurnosti","Ugrožavanje sigurnosti","Ogrožanje varnosti","Загрозување на безбедноста","Rrezikim i sigurisë","Threat to safety"],
+  DECEPTION: ["Obmanjujući sadržaj","Обмањујући садржај","Obmanjujući sadržaj","Obmanjujući sadržaj","Zavajajoča vsebina","Содржина што доведува во заблуда","Përmbajtje mashtruese","Misleading content"],
+  PERSON: ["Javni profil i fotografija se skrivaju. Pristup nalogu ostaje.","Јавни профил и фотографија се скривају. Приступ налогу остаје.","Javni profil i fotografija se skrivaju. Pristup računu ostaje.","Javni profil i fotografija se skrivaju. Pristup računu ostaje.","Javni profil in fotografija se skrijeta. Dostop do računa ostane.","Јавниот профил и фотографијата се кријат. Пристапот до сметката останува.","Profili publik dhe fotografia fshihen nga pamja. Qasja në llogari mbetet.","The public profile and photo are hidden. Account access continues."],
+  TASK: ["Zadatak se uklanja iz pretrage i ne prima nove prijave.","Задатак се уклања из претраге и не прима нове пријаве.","Zadatak se uklanja iz pretrage i ne prima nove prijave.","Zadatak se uklanja iz pretraživanja i ne prima nove prijave.","Naloga se odstrani iz iskanja in ne sprejema novih prijav.","Задачата се отстранува од пребарувањето и не прима нови пријави.","Detyra hiqet nga kërkimi dhe nuk pranon aplikime të reja.","The task is removed from search and no longer accepts applications."],
+  MESSAGE: ["Poruka i njen prilog se skrivaju.","Порука и њен прилог се скривају.","Poruka i njen prilog se skrivaju.","Poruka i njezin privitak se skrivaju.","Sporočilo in priponka se skrijeta.","Пораката и прилогот се кријат.","Mesazhi dhe bashkëngjitja nuk shfaqen.","The message and its attachment are hidden."],
+  QUESTION: ["Pitanje se skriva zajedno sa odgovorom.","Питање се скрива заједно са одговором.","Pitanje se skriva zajedno s odgovorom.","Pitanje se skriva zajedno s odgovorom.","Vprašanje se skrije skupaj z odgovorom.","Прашањето се крие заедно со одговорот.","Pyetja dhe përgjigjja nuk shfaqen.","The question and its answer are hidden."],
+  ANSWER: ["Odgovor se skriva. Pitanje ostaje vidljivo.","Одговор се скрива. Питање остаје видљиво.","Odgovor se skriva. Pitanje ostaje vidljivo.","Odgovor se skriva. Pitanje ostaje vidljivo.","Odgovor se skrije. Vprašanje ostane vidno.","Одговорот се крие. Прашањето останува видливо.","Përgjigjja nuk shfaqet. Pyetja mbetet e dukshme.","The answer is hidden. The question stays visible."],
+  REVIEW: ["Ocena se skriva i izuzima iz proseka.","Оцена се скрива и изузима из просека.","Ocjena se skriva i izuzima iz prosjeka.","Ocjena se skriva i izuzima iz prosjeka.","Ocena se skrije in ne šteje v povprečje.","Оцената се крие и се исклучува од просекот.","Vlerësimi nuk shfaqet dhe përjashtohet nga mesatarja.","The review is hidden and excluded from the average."],
+  AGREEMENT: ["Kontakt se ograničava. Završetak, prigovor i prekid ostaju dostupni.","Контакт се ограничава. Завршетак, приговор и прекид остају доступни.","Kontakt se ograničava. Završetak, prigovor i prekid ostaju dostupni.","Kontakt se ograničava. Dovršetak, prigovor i prekid ostaju dostupni.","Stik je omejen. Zaključek, ugovor in prekinitev ostanejo na voljo.","Контактот се ограничува. Завршувањето, приговорот и прекинот остануваат достапни.","Kontakti kufizohet. Përfundimi, kundërshtimi dhe ndërprerja mbeten të mundshme.","Contact is restricted. Both parties can still complete, dispute or end the agreement."],
   home: ["Privatnost i podrška","Приватност и подршка","Privatnost i podrška","Privatnost i podrška","Zasebnost in pomoč","Приватност и поддршка","Privatësia dhe ndihma","Privacy and support"],
   language: ["Jezik","Језик","Jezik","Jezik","Jezik","Јазик","Gjuha","Language"],
   local: ["Lokalna proba · Samo izmišljeni podaci","Локална проба · Само измишљени подаци","Lokalna proba · Samo izmišljeni podaci","Lokalna proba · Samo izmišljeni podaci","Lokalni preizkus · Samo izmišljeni podatki","Локален тест · Само измислени податоци","Provë lokale · Vetëm të dhëna të sajuara","Local test · Fictional data only"],
@@ -80,4 +99,42 @@ const entries = {
 export function labels(locale) {
   const index = Object.keys(languages).indexOf(locale)
   return Object.fromEntries(Object.entries(entries).map(([key,row]) => [key,row[Math.max(0,index)]]))
+}
+
+// An inbox row has no version. Its opening marker is only supplied while the
+// first event is current. History pages retain it for that event alone.
+function initialMessage(item) {
+  return item.topic==='SERVICE' && item.status==='WAITING' &&
+    (item.version===1 || (item.version==null && item.initialNotice?.version===1))
+}
+function openingTitle(item,t) {
+  const first=item.initialNotice
+  if (first?.version===1 && (first.kind==='WARN' || first.kind==='SUSPEND')) return t[first.kind]
+  return t.supportMessage
+}
+export function caseStatus(item,t) {
+  return initialMessage(item) ? openingTitle(item,t) : t[item.status]
+}
+export function replyTitle(item,t) {
+  return item.status==='WAITING' && !initialMessage(item) ? t.reply : t.respond
+}
+export function eventTitle(item,entry,t) {
+  if (entry.role!=='AGENT') return
+  if (entry.kind==='REQUEST') {
+    return entry.position===1 && item.topic==='SERVICE' ? openingTitle(item,t) : t.request
+  }
+  if (entry.kind==='DECIDE') {
+    if (entry.position!==1 || !item.notice) return t.DECIDED
+    const first=item.initialNotice
+    return first?.version===1 && (first.kind==='WARN' || first.kind==='SUSPEND')
+      ? t.imposed+' '+openingTitle(item,t) : t.imposed
+  }
+}
+export function decisionLines(notice,t) {
+  if (!notice || typeof notice.active!=='boolean') return []
+  const effect=['PERSON','TASK','MESSAGE','QUESTION','ANSWER','REVIEW','AGREEMENT'].includes(notice.targetKind)
+    ? t[notice.targetKind] : undefined
+  const reason=['ABUSE','PERSONAL_DATA','SPAM','DANGER','DECEPTION'].includes(notice.basis)
+    ? t[notice.basis] : undefined
+  return [notice.active ? effect : t.lifted,reason].filter(Boolean)
 }

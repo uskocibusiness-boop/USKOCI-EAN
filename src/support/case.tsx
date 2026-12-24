@@ -15,7 +15,7 @@ import { color } from '@/ui/theme'
 import { casePage, useAccessState, useExpired } from './access'
 import { actionLabel, effectLabel, entryLabel, publicReasonLabel, reasonLabel, statusLabel, targetLabel, topicLabel } from './copy'
 import { Editor } from './editor'
-import { actions, type ActiveDraft, type Entry } from './model'
+import { actions, type ActiveDraft, type Detail, type Entry } from './model'
 
 function Unavailable() {
   const t = useT()
@@ -62,7 +62,7 @@ function History({ id,userId }: { id: string; userId: string }) {
       waiting ? <Loading /> : <>
         <View style={s.group}>
           <T tone="card">{topicLabel(item.topic,t)}</T>
-          <T tone="action" ink={color.green}>{statusLabel(item.status,item.mine,t)}</T>
+          <T tone="action" ink={color.green}>{statusLabel(item.status,item.mine,t,item)}</T>
           {item.targetKind && <T tone="detail" muted>{targetLabel(item.targetKind,t)}</T>}
           {item.notice && item.targetKind && <>
             <Notice kind={item.notice.active ? 'warning' : 'info'}
@@ -86,7 +86,7 @@ function History({ id,userId }: { id: string; userId: string }) {
         {!item.mine && <Notice kind="info" text={t('Pristup je zabeležen. Odgovor vidi podnosilac predmeta.')} />}
         {item.hasEarlier && item.events[0] &&
           <LinkButton label={t('Prikažite ranije poruke')} onPress={() => setBefore(item.events[0].version)} />}
-        {item.events.map(event => <HistoryEvent key={event.id} event={event} mine={item.mine} notice={!!item.notice} />)}
+        {item.events.map(event => <HistoryEvent key={event.id} event={event} item={item} />)}
         {!latest && <Button label={t('Povratak na najnovije poruke')} variant="soft" onPress={reload} />}
         {options.length > 0 && <Rule />}
         {options.map((action,index) => <Button key={action} label={actionLabel(action,t)}
@@ -108,18 +108,15 @@ function History({ id,userId }: { id: string; userId: string }) {
   </Screen>
 }
 
-function HistoryEvent({ event, mine, notice }: { event: Entry; mine: boolean; notice: boolean }) {
+function HistoryEvent({ event, item }: { event: Entry; item: Detail }) {
   const { language,t } = useLocale()
   const date = new Intl.DateTimeFormat(localeTags[language],{
     day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   }).format(new Date(event.createdAt))
   return <View style={[s.entry,event.role === 'AGENT' && event.kind !== 'CLAIM' && s.staff]}>
     <T tone="label" muted>{date}</T>
-    <T tone="action">{notice && event.kind === 'DECIDE'
-      ? event.version === 1 ? t('Ograničenje je uvedeno.') :
-        event.outcome === 'ACCEPTED' ? t('Ograničenje je ukinuto.') : t('Ograničenje ostaje.')
-      : entryLabel(event,mine,t)}</T>
-    {!!event.reason && !notice && <T tone="detail" ink={color.green}>{reasonLabel(event.reason,t)}</T>}
+    <T tone="action">{entryLabel(event,item.mine,t,item)}</T>
+    {!!event.reason && !item.notice && <T tone="detail" ink={color.green}>{reasonLabel(event.reason,t)}</T>}
     {!!event.text && <T>{event.text}</T>}
     {event.mediaId && <MediaPhoto mediaId={event.mediaId} label={t('Fotografija uz poruku')}
       fit="contain" style={s.photo} />}

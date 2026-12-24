@@ -216,6 +216,22 @@ export const support = {
     hr: 'Podrška je preuzela predmet', sl: 'Podpora je prevzela primer', mk: 'Поддршката го презеде случајот',
     sq: 'Mbështetja e mori përsipër çështjen', en: 'Support took the case',
   },
+  'Upozorenje podrške': {
+    'sr-Cyrl': 'Упозорење подршке', bs: 'Upozorenje podrške', hr: 'Upozorenje podrške',
+    sl: 'Opozorilo podpore', mk: 'Предупредување од поддршката', sq: 'Paralajmërim nga mbështetja',
+    en: 'Warning from support',
+  },
+  'Obaveštenje o ograničenju naloga': {
+    'sr-Cyrl': 'Обавештење о ограничењу налога', bs: 'Obavještenje o ograničenju računa',
+    hr: 'Obavijest o ograničenju računa', sl: 'Obvestilo o omejitvi računa',
+    mk: 'Известување за ограничување на сметката', sq: 'Njoftim për kufizimin e llogarisë',
+    en: 'Account restriction notice',
+  },
+  'Poruka podrške': {
+    'sr-Cyrl': 'Порука подршке', bs: 'Poruka podrške', hr: 'Poruka podrške',
+    sl: 'Sporočilo podpore', mk: 'Порака од поддршката', sq: 'Mesazh nga mbështetja',
+    en: 'Message from support',
+  },
   'Podrška traži dopunu': {
     'sr-Cyrl': 'Подршка тражи допуну', bs: 'Podrška traži dopunu', hr: 'Podrška traži dopunu',
     sl: 'Podpora prosi za dopolnitev', mk: 'Поддршката бара дополнување',

@@ -59,7 +59,7 @@ function PersonalInbox({ userId,target }: { userId: string; target: Report }) {
   }
   const row = ({ item }: { item: Summary }) => {
     const topic = [topicLabel(item.topic,t),item.targetKind && targetLabel(item.targetKind,t)].filter(Boolean).join(' · ')
-    const progress = statusLabel(item.status,!office,t)
+    const progress = statusLabel(item.status,!office,t,item)
     const openLabel = item.canClaim ? t('Preuzmite predmet') : item.unread ? t('Nepročitano') : ''
     return <Touch style={s.row} quiet disabled={claim.pending} onPress={() => void open(item)}
       accessibilityLabel={[topic,item.number,progress,openLabel].filter(Boolean).join(', ')} testID="support-case">

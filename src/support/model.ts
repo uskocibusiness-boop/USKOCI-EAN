@@ -11,6 +11,7 @@ export type Report = { kind: TargetKind | null; fields: Record<string,string>; t
 export type Summary = {
   id: string; number: string; topic: Topic; targetKind: TargetKind | null; status: Status
   version: number; updatedAt: string; canClaim: boolean; unread: boolean
+  initialNotice?: { kind: 'WARN' | 'SUSPEND' | 'MESSAGE'; version: 1 }
 }
 export type Inbox = { items: Summary[]; hasMore: boolean; staff: boolean; staffUntil: string | null }
 export type Entry = {

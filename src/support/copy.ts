@@ -1,5 +1,5 @@
 import type { Translator } from '@/i18n'
-import type { Action, Entry, PublicReason, Reason, Status, TargetKind, Topic } from './model'
+import type { Action, Detail, Entry, PublicReason, Reason, Status, Summary, TargetKind, Topic } from './model'
 
 export function publicReasonLabel(code: PublicReason,t: Translator) {
   switch (code) {
@@ -47,11 +47,22 @@ export function targetLabel(target: TargetKind, t: Translator) {
   }
 }
 
-export function statusLabel(status: Status, mine: boolean, t: Translator) {
+function openingLabel(opening: Summary['initialNotice'], t: Translator) {
+  if (opening?.version === 1) {
+    if (opening.kind === 'WARN') return t('Upozorenje podrške')
+    if (opening.kind === 'SUSPEND') return t('Obaveštenje o ograničenju naloga')
+  }
+  return t('Poruka podrške')
+}
+
+export function statusLabel(status: Status, mine: boolean, t: Translator,
+  item: Pick<Summary,'topic'|'version'|'initialNotice'>) {
   switch (status) {
     case 'RECEIVED': return t('Primljeno')
     case 'IN_REVIEW': return t('U razmatranju')
-    case 'WAITING': return mine ? t('Potrebna je vaša dopuna') : t('Čeka se dopuna')
+    case 'WAITING':
+      if (item.topic === 'SERVICE' && item.version === 1) return openingLabel(item.initialNotice,t)
+      return mine ? t('Potrebna je vaša dopuna') : t('Čeka se dopuna')
     case 'DECIDED': return t('Odluka je doneta')
     case 'APPEAL': return t('Žalba je primljena')
     case 'CLOSED': return t('Završeno')
@@ -79,14 +90,26 @@ export function actionLabel(action: Action | 'create', t: Translator) {
   }
 }
 
-export function entryLabel(item: Entry, mine: boolean, t: Translator) {
+export function entryLabel(item: Entry, mine: boolean, t: Translator,
+  detail: Pick<Detail,'topic'|'notice'|'initialNotice'>) {
   switch (item.kind) {
     case 'OPEN': return t('Predmet je otvoren')
     case 'APPEAL': return t('Žalba je primljena')
-    case 'REQUEST': return t('Podrška traži dopunu')
+    case 'REQUEST':
+      return detail.topic === 'SERVICE' && item.role === 'AGENT' && item.version === 1
+        ? openingLabel(detail.initialNotice,t) : t('Podrška traži dopunu')
     case 'CLAIM': return t('Podrška je preuzela predmet')
     case 'CLOSE': return t('Predmet je zatvoren')
-    case 'DECIDE': return item.outcome === 'ACCEPTED' ? t('Prihvaćeno') : t('Odbijeno')
+    case 'DECIDE':
+      if (detail.notice && item.version === 1) {
+        const opening=detail.initialNotice
+        const title=t('Ograničenje je uvedeno.')
+        return opening?.version === 1 && (opening.kind === 'WARN' || opening.kind === 'SUSPEND')
+          ? title+' '+openingLabel(opening,t) : title
+      }
+      if (!item.outcome) return t('Odluka je doneta')
+      if (detail.notice) return item.outcome === 'ACCEPTED' ? t('Ograničenje je ukinuto.') : t('Ograničenje ostaje.')
+      return item.outcome === 'ACCEPTED' ? t('Prihvaćeno') : t('Odbijeno')
     case 'COMMENT': return item.role === 'AGENT' ? t('Podrška') : mine ? t('Vi') : t('Podnosilac')
   }
 }
