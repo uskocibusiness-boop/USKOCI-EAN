@@ -24,6 +24,7 @@ type Store = {
   getItem(key:string):Promise<string|null>
   setItem(key:string,value:string):Promise<void>
   removeItem(key:string):Promise<void>
+  withDraftHeaders?<T>(work:()=>Promise<T>):Promise<T>
 }
 type Account = { deleted:Set<string>; sending:Set<string> }
 type Index = { id:string; at:number; localFirst?:boolean }[]
@@ -47,6 +48,9 @@ export function createEntries(store:Store, now = Date.now) {
     const next = tail.then(work)
     tail = next.then(()=>{},()=>{})
     return next
+  }
+  function queueReceipt<T>(work:()=>Promise<T>) {
+    return queue(()=>store.withDraftHeaders ? store.withDraftHeaders(work) : work())
   }
   const expired = (at:number) => !Number.isFinite(at) || now()-at >= 24 * 3600_000
 
@@ -204,7 +208,7 @@ export function createEntries(store:Store, now = Date.now) {
         if (typing) waiting=slot={owner:valid,id,input,result}
         return result
       },
-      begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queue(async () => {
+      begin: (op:Journal, replay=false, editor?:{input:Input|undefined}) => queueReceipt(async () => {
         const id = idOf(op)
         if (!valid(id) || (op.kind==='interview' && (op.watchOnly || op.packet.role!==role))) return false
         const existing = await read(id)
@@ -224,7 +228,7 @@ export function createEntries(store:Store, now = Date.now) {
         await put(id,{operation:op,input:op.kind==='change' ? input : undefined,route})
         return valid(id)
       }),
-      settle: (op:Journal, input?:Input, question?:MapTicket) => queue(async () => {
+      settle: (op:Journal, input?:Input, question?:MapTicket) => queueReceipt(async () => {
         const id = idOf(op)
         if (!valid(id)) return false
         const entry=await read(id)

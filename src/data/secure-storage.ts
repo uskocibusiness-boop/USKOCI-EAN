@@ -2,6 +2,7 @@ type Store = {
   getItem(key: string): Promise<string | null>
   setItem(key: string, value: string): Promise<void>
   removeItem(key: string): Promise<void>
+  withDraftHeaders?<T>(work: () => Promise<T>): Promise<T>
 }
 
 type Header = { slot: 0 | 1; count: number }
@@ -19,6 +20,14 @@ export function chunkedStorage(store: Store, replaceSinglePart?: (key: string) =
     return { slot, count }
   }
   const part = (key: string, slot: number, n: number) => `${key}.${slot}.${n}`
+  // The journal serializes a read/compare/write. Within that operation only,
+  // reuse a draft's slot and part count for the next write. Never cache values.
+  let headers: Map<string, Header | null> | undefined
+  const previous = async (key: string) => {
+    const h = headers?.get(key)
+    headers?.delete(key)
+    return h === undefined ? head(key) : h
+  }
   const clear = (key: string, h: Header) => Promise.all(Array.from({ length: h.count },
     (_, i) => store.removeItem(part(key, h.slot, i))))
   let tail = Promise.resolve()
@@ -28,17 +37,26 @@ export function chunkedStorage(store: Store, replaceSinglePart?: (key: string) =
     return result
   }
   return {
+    async withDraftHeaders(work) {
+      const current = new Map<string, Header | null>()
+      headers = current
+      try { return await work() }
+      finally { if (headers === current) headers = undefined }
+    },
     getItem: key => serialize(async () => {
+      const current = headers && replaceSinglePart?.(key) ? headers : undefined
+      current?.delete(key)
       const h = await head(key)
-      if (!h) return null
+      if (!h) { current?.set(key, null); return null }
       const values = await Promise.all(Array.from({ length: h.count }, (_, i) =>
         store.getItem(part(key, h.slot, i))))
       if (values.some(value => value === null)) throw new Error('STORAGE_UNREADABLE')
+      current?.set(key, h)
       return values.join('')
     }),
     setItem: (key, value) => serialize(async () => {
       if (value.length > 256 * 512) throw new Error('STORAGE_LIMIT')
-      const prev = await head(key)
+      const prev = await previous(key)
       // A one-part draft can be replaced by a single native key update.
       // The existing pointer stays valid for both old and new app versions.
       // Never clear the live part if that update fails.
@@ -66,7 +84,7 @@ export function chunkedStorage(store: Store, replaceSinglePart?: (key: string) =
       if (prev) await clear(key, prev).catch(() => {})
     }),
     removeItem: key => serialize(async () => {
-      const prev = await head(key).catch(() => null)
+      const prev = await previous(key).catch(() => null)
       await store.removeItem(key)
       if (prev) await clear(key, prev)
     }),

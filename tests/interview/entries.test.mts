@@ -211,3 +211,56 @@ test('a local first turn yields to a later edit after detach, expiry or acknowle
     assert.equal((await data.load())?.id,'named')
   }
 })
+
+test('the send journal reads each native pointer once and older clients still resume and erase it',async()=>{
+  const data=new Map<string,string>()
+  const reads:string[]=[]
+  const raw={
+    async getItem(key:string) { reads.push(key); return data.get(key)??null },
+    async setItem(key:string,value:string) { data.set(key,value) },
+    async removeItem(key:string) { data.delete(key) },
+  }
+  const vault=chunkedStorage(raw,k=>k.startsWith('draft.'))
+  const book=createEntries(vault).scope('a','NEED')
+  const packet:Journal={kind:'interview',packet:{draftId:'first',requestId:'one',role:'NEED',version:0,text:'Dopuna'}}
+  const keys=['first','index','last'].map(k=>'draft.a.NEED.'+k)
+  assert.equal(await book.begin(packet),true)
+  assert.deepEqual(reads.sort(),keys)
+  const older=createEntries(chunkedStorage(raw))
+  assert.deepEqual((await older.scope('a','NEED').load())?.operation,packet)
+  assert.equal(await book.settle(packet),true)
+  assert.equal(data.size,2) // The empty index and its one part remain until sign-out.
+  assert.equal(await book.compose('first',{...input,text:packet.packet.text}),true)
+  reads.length=0
+  assert.equal(await book.begin(packet),true)
+  assert.deepEqual(reads.filter(k=>keys.includes(k)).sort(),keys)
+  assert.equal(await book.begin(packet,true),true)
+  await older.forgetAccount('a')
+  assert.equal(data.size,0)
+})
+
+test('a failed multi-part receipt preserves the last complete editor across a vault restart',async()=>{
+  const data=new Map<string,string>()
+  let blocked=false
+  const raw={
+    async getItem(key:string) { return data.get(key)??null },
+    async setItem(key:string,value:string) {
+      if (blocked && key==='draft.a.NEED.first.1.1') throw Error('SUSPENDED')
+      data.set(key,value)
+    },
+    async removeItem(key:string) { data.delete(key) },
+  }
+  const book=()=>createEntries(chunkedStorage(raw,k=>k.startsWith('draft.'))).scope('a','NEED')
+  const current=book()
+  const editor={...input,text:'a'.repeat(400)}
+  const send:Journal={kind:'interview',packet:{...op.packet,text:editor.text}}
+  assert.equal(await current.compose('first',editor),true)
+  blocked=true
+  await assert.rejects(current.begin(send),/SUSPENDED/)
+  const old=await book().load()
+  assert.equal(old?.operation,undefined)
+  assert.deepEqual(old?.input,editor)
+  blocked=false
+  assert.equal(await current.begin(send),true)
+  assert.deepEqual((await book().load())?.operation,send)
+})

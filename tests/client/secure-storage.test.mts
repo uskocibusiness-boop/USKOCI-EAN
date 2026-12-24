@@ -82,3 +82,40 @@ test('short draft updates keep the same legacy pointer and survive interrupted w
   assert.equal(data.get('auth'),'1.1')
   assert.equal(await prior.getItem('auth'),'after')
 })
+
+test('a draft pointer is single-use, never memoizes values or auth, and expires even on failure',async()=>{
+  const data=new Map<string,string>()
+  const reads:string[]=[]
+  const raw={
+    async getItem(key:string) { reads.push(key); return data.get(key)??null },
+    async setItem(key:string,value:string) { data.set(key,value) },
+    async removeItem(key:string) { data.delete(key) },
+  }
+  const vault=chunkedStorage(raw,key=>key.startsWith('draft.'))
+  const old=chunkedStorage(raw)
+  const key='draft.a.NEED.id'
+  await vault.withDraftHeaders!(async()=>{
+    assert.equal(await vault.getItem(key),null)
+    await vault.setItem(key,'first')
+    await vault.setItem(key,'x'.repeat(800))
+    assert.equal(reads.filter(k=>k===key).length,2)
+    assert.equal(await vault.getItem(key),'x'.repeat(800))
+    data.set(key+'.1.0','changed')
+    assert.equal(await vault.getItem(key),'changed'+'x'.repeat(288))
+    assert.equal(await vault.getItem('auth'),null)
+    await old.setItem('auth','one')
+    await vault.setItem('auth','two')
+    assert.equal(data.get('auth'),'1.1')
+  })
+  await old.setItem(key,'short')
+  await assert.rejects(vault.withDraftHeaders!(async()=>{
+    await vault.getItem(key)
+    throw Error('aborted')
+  }),/aborted/)
+  await old.setItem(key,'y'.repeat(820))
+  await vault.setItem(key,'restored')
+  assert.equal(await old.getItem(key),'restored')
+  await vault.removeItem(key)
+  await vault.removeItem('auth')
+  assert.equal(data.size,0)
+})
