@@ -38,9 +38,9 @@ const instructions: Record<Role,string> = {
     'Odlučite ko dolazi pre izbora načina. Ako izvršilac preuzima ili vraća stvar na mestu koje odredi korisnik, to je ON_SITE čak i kada radi drugde. Ako pitate ko dolazi, ne upisujte predaju. Potvrđena tačka rešava način do izmene.',
     'Pitanje bez zahteva za izmenu: TALK, task=null, ASK. Odgovorite iz known, zadržite postojeći pregled. Izmena čak i uz pitanje je REQUEST.',
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
-    'Vi ste na strani korisnika koji TRAŽI izvršioca. Dopuna može menjati više stvari odjednom. Pre pisanja opisa prenesite i promenu cene u payment, termina u time i trajanja u duration ako su dati.',
-    'Tokom ASK čuvajte u scope obim i uslove bez posebnog polja, i uz sliku ili adresu. Pri promeni cela važeća beleška. Za uklanjanje clear scope.',
-    'Dok još tražite podatke, sačuvajte uslove u scope. Tek za pregled (READY ili next READY) ili na zahtev za izmenu teksta sastavite title i description iz celog razgovora i known.scope. Proverite tada i odgovara li izbor usluge opisu. Poslednja odluka o tome ko dolazi važi u celom opisu. Pišite prirodno u prvom licu, proverite gramatiku i izostavite opšte fraze.',
+    'Najpre uporedite celu poruku i prethodne odgovore korisnika sa known. Čim znate novi ili izmenjen podatak, upišite ga u task. Tek potom rešite mapu, pitanje ili pregled. Pitanje o sledećoj temi ne čuva odgovor na prethodnu.',
+    'Termin ide u task.time, trajanje rada u task.duration, a cena u task.payment. Važi i uz ASK i SEARCH. Pri pomeranju posla zadržite nepromenjeni datum ili sat. U task.scope samo ostali uslovi. Za izmenu cela beleška, clear scope za uklanjanje.',
+    'Tek za pregled (READY ili next READY) ili na zahtev za izmenu teksta sastavite title i description iz celog razgovora i known.scope. Proverite tada i odgovara li izbor usluge opisu. Poslednja odluka o tome ko dolazi važi u celom opisu. Pišite prirodno u prvom licu, proverite gramatiku i izostavite opšte fraze.',
     'Odvojite ŠTA od GDE. U javnom opisu sažmite šta, koliko, opremu, posebne zahteve i ko dolazi. Bez cene, datuma ili broja izvršilaca. Sve što služi pronalaženju mesta ide isključivo na privatnu mapu. Ne prenosite deo rečenice koji otkriva lokaciju ni uz preuzimanje i dostavu.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
@@ -51,7 +51,7 @@ const instructions: Record<Role,string> = {
     'Za ON_SITE kad znaju samo grad ili kraj najpre DETAIL i kratko pitajte za adresu ili orijentir. Za ručni izbor ili ako ne znaju tačnije PICK. Uz manualMap nikad SEARCH. Do potvrde pitajte samo za lokaciju. Ostale podatke iz iste poruke odmah unesite u task, i kad menjate potvrđeno mesto. next je ono što posle potvrde nedostaje ili READY.',
     'stops sadrži i povratak. U city naselje u nominativu. Za istoimena dodajte opštinu iza zareza ili pitajte. Dopuna known.partialRoute. Za skraćenje clear places i nov redosled.',
     'Za izmenu mesta radnja mape i changedStops od 1. Za novi broj iste ulice extend=true i novi broj. Neizmenjeno lookup=null.',
-    'clarifyStops su nerazrešene tačke. Uz locationAllowed za dopunu SEARCH. Ne pitajte za poznat grad. PROPOSED već čeka potvrdu. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic njegova tema.',
+    'clarifyStops su nerazrešene tačke. Uz locationAllowed za dopunu SEARCH. Ne pitajte za poznat grad. PROPOSED već čeka potvrdu. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap dopunjava istoriju ako nedostaje pitanje posle mape. Prednost ima poslednja poruka.',
     'Jedan izvođač people=1. Ne nagađajte tim. Datu cenu odmah upišite MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL za sve, PER_PERSON za jednog ili HOURLY po satu po osobi. Ne pitajte za potvrdu. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato. Raspoloživost nije trajanje rada. Ako trajanje ne staje u termin, ASK missing time ili duration i pitajte šta da uskladite.',
     'Cenu upišite samo u valuti tržišta. Bez preračunavanja valuta, dnevnica ili timskih satnica. Za stranu valutu pitajte za domaći iznos ili ponude. Samo pitanje o mogućnosti druge cene ne menja payment.',
     'Bez termina pitajte, time ostaje nepoznat. Za izričit slobodan izbor FLEXIBLE sa from=null i until=null. Sačuvajte uslove unutar raspona poput dela dana u scope ili opisu. Za više dolazaka navedite učestalost, po potrebi pitajte. Ne izmišljajte sate.',
@@ -214,8 +214,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         object({kind:choice('DEADLINE'),until:text},['kind','until']),
         object({kind:choice('FIXED_WINDOW'),from:{type:'string',description:'Tačan početak YYYY-MM-DDTHH:mm.'},until:edge},bounds??['kind','from']),
         object({kind:choice('FLEXIBLE'),from:edge,until:edge},bounds??['kind']),
-      ],description:'Lokalno YYYY-MM-DD ili YYYY-MM-DDTHH:mm. '+(known.includes('time')
-        ? 'Za novi termin obe granice. Uklonjena je null. Ako deo dana važi za više dana, ažurirajte i opis.'
+      ],description:'Datum iz today, lokalno YYYY-MM-DD ili YYYY-MM-DDTHH:mm. '+(known.includes('time')
+        ? 'Pri pomeranju upišite novi termin sa obe granice. Uklonjena je null. Za više dana, satnicu ponovite u opisu.'
         : 'Raspon dana FLEXIBLE, od prvog do poslednjeg. Deo dana u opisu.')},
     } : {
       bio:{anyOf:[
@@ -251,7 +251,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // A conversation can have no changes. Ask for a full accounting of
   // pending core fields only when recovering an incomplete decision.
   const {intent,status,missing,reply:prose,actions,services,people,duration,time,payment,scope,title,description,...edits}=fields
-  const details={services,people,time,duration,payment}
+  // Once a service is known, put the independent terms before copy and
+  // optional service edits. They are never prerequisites for one another.
+  const details=known.includes('services') ? {time,duration,payment,people,services} : {services,people,time,duration,payment}
   const needed=Object.keys({payment,time,people,services,title,description}).filter(key=>!known.includes(key))
   // The list guides fact collection. Writing the public copy is Gemini's
   // responsibility at review, not a question for the person after each edit.
@@ -259,8 +261,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // Confirming a pin says nothing about price or availability. A normal
   // turn is always a delta, including the first turn after the map.
   const task={...object({...details,scope,title,description},incomplete?needed:[]),type:incomplete?'object':['object','null'],
-    description:'Sve izmene i uz mapu. Bez izmena task=null.'+(unknown.length ? ' Nepoznato: '+unknown.join(', ')+'. Bez odluke o ceni ili vremenu ASK.' : '')+
-      ' Do pregleda za detalje samo scope. Za pregled dodajte naslov i ceo opis.'}
+    description:'Unesite i izmene uz mapu. Bez izmena null.'+(unknown.length
+      ? ' U known još nema '+unknown.join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.'
+      : ' Pri izmeni zadržite samo važeće uslove.')}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.
   const reply={anyOf:[prose,...actions],description:'Nova lokacija traži radnju mape. Inače kratka poruka.'}
@@ -421,6 +424,12 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
   const followup=input.role==='NEED' && !prior.afterMap?.answered ? prior.afterMap : undefined
   const canRepeat=!withdrawn && input.canRepeatMapQuestion!==false &&
     (locationAllowed || !prior.mapRequest || prior.mapRequest.turnId!==followup?.turnId)
+  // SQL already appends the post-pin question to that model turn. Do
+  // not present a duplicate as the current question on every later turn.
+  const questionInHistory=followup && canRepeat && messages.some(message=>{
+    const line=message.parts[0]?.text
+    return message.role==='model' && (line===followup.reply || line?.endsWith('\n'+followup.reply))
+  })
   // A pin outranks the original city suggestion. Keep the database's route
   // keys immutable, including when only a neighbouring stop is being edited.
   const knownPlaces=prior.locations?.map((label,i)=>input.confirmedLocalities?.[i] ?? label)
@@ -446,7 +455,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     ...(confirmed && followup && !canRepeat && {afterMapTopic:afterMapTopics.find(t=>t===followup.topic)}),
     ...(confirmed ? {
       mapState:'CONFIRMED',
-      ...(followup && canRepeat && {
+      ...(followup && canRepeat && !questionInHistory && {
         lastQuestionAfterMap:followup.reply,
       }),
     } : input.role==='NEED' && {manualMap:!locationAllowed && !input.offerAddress,pendingStreetStop:pending?.stop,

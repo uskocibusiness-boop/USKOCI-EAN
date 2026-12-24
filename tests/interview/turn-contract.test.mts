@@ -44,6 +44,27 @@ test('a withheld lookup never reappears through an old or planned question, but 
   }
 })
 
+test('the same map follow-up in history is not promoted over a later question',()=>{
+  const reply='Kada vam odgovara?'
+  const afterMap={turnId:'chosen',reply,topic:'time'}
+  const next='Koliko nudite?'
+  for (const lead of ['', 'Ovde je mapa.\n']) {
+    const history:InterviewInput['history']=[
+      {role:'user',text:'Kod hale',sharedLocation:true},{role:'assistant',text:lead+reply},
+      {role:'user',text:'U nedelju'},{role:'assistant',text:next},
+    ]
+    const input={...base,text:'Pošaljite ponude.',locationAllowed:true,canRepeatMapQuestion:true,
+      confirmedPlaces:1,requestId:'next',facts:{services:[],locations:['Novi Sad'],afterMap}}
+    for (const count of [2,4]) {
+      const {request}=modelRequest({...input,history:history.slice(0,count)})
+      assert.equal(contextOf(request).lastQuestionAfterMap,undefined)
+      assert.equal(JSON.stringify(request.contents).split(reply).length,2)
+      assert.equal(request.contents.at(-2)?.parts[0]?.text,count===4?next:lead+reply)
+    }
+    assert.equal(contextOf(modelRequest({...input,history:[]}).request).lastQuestionAfterMap,reply)
+  }
+})
+
 test('an aside does not answer the actual question the user saw after the map',async()=>{
   const next='Koliko ljudi treba da pomogne?'
   const input={...base,requestId:'first',text:'Označiću sam.'}
