@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test, type TestContext } from 'node:test'
 import { setImmediate as settle } from 'node:timers/promises'
-import { QueryClient, QueryObserver } from '@tanstack/react-query'
+import { InfiniteQueryObserver, QueryClient, QueryObserver } from '@tanstack/react-query'
 import { invalidateInterview } from '../../src/interview/home-resume.ts'
 
 const home=['home.feed',{}]
@@ -142,3 +142,32 @@ test('a hidden work read cannot restore a superseded profile and draft after the
   await settle()
   assert.deepEqual(keys.map(k=>cache.getQueryData([k,{}])),[2,2,2,1])
 })
+
+for (const visible of [false,true]) {
+  test('the first For me page from before profile confirmation cannot replace its new results, visible '+visible,async t=>{
+    const {cache}=setup(t)
+    const key=['tasks.search','discovery',{mode:'ALL',forMe:true,limit:20}]
+    const reads:{signal:AbortSignal;finish:(n:number)=>void}[]=[]
+    const options={queryKey:key,initialPageParam:null,getNextPageParam:()=>undefined,
+      staleTime:20_000,queryFn:({signal}:{signal:AbortSignal})=>new Promise<number>(finish=>{
+        reads.push({signal,finish})
+      })}
+    const observer=new InfiniteQueryObserver(cache,options)
+    t.after(observer.subscribe(()=>{}))
+    if (!visible) observer.setOptions({...options,enabled:false})
+    invalidateInterview(cache,'WORKER')
+    assert.equal(reads[0].signal.aborted,false)
+    invalidateInterview(cache,'WORKER',true)
+    reads[0].finish(0)
+    await settle()
+    if (!visible) {
+      assert.equal(reads.length,1)
+      observer.setOptions({...options,enabled:true})
+    }
+    assert.equal(reads.length,2)
+    reads[1].finish(2)
+    await settle()
+    assert.deepEqual(observer.getCurrentResult().data?.pages,[2])
+    assert.equal(cache.getQueryState(key)?.isInvalidated,false)
+  })
+}

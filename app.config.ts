@@ -36,7 +36,7 @@ if ((!local || dev) && (!url || (!local && !/^https:\/\/[a-z0-9-]+\.supabase\.co
     || !/^sb_publishable_[\w-]+$/.test(publishableKey ?? ''))) {
   throw new Error('Provide a publishable client key and the matching endpoint');
 }
-if (!/^[1-9]\d{0,9}$/.test(androidNumber) || versionCode > 2100000000) throw new Error('Invalid version code');
+if (!appStore && (!/^[1-9]\d{0,9}$/.test(androidNumber) || versionCode > 2100000000)) throw new Error('Invalid version code');
 if (!/^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/.test(appVersion)) {
   throw new Error('USKOCI_APP_VERSION must be a release label like 1.0.1');
 }

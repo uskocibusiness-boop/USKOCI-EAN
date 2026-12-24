@@ -189,6 +189,19 @@ test('the Play release uses the intended build number, version label and explici
   assert.equal(config('play',{...play,USKOCI_VERSION_CODE:'2100000000'}).android?.versionCode,2100000000)
 })
 
+test('one store never validates the unused build-number input of the other store', () => {
+  const ios = config('appstore',{ ...example, USKOCI_IOS_BUILD_NUMBER:'7',USKOCI_VERSION_CODE:'' })
+  assert.equal(ios.ios?.buildNumber,'7')
+  assert.equal(ios.android,undefined)
+  const android = config('play',{ ...play, USKOCI_VERSION_CODE:'52',USKOCI_IOS_BUILD_NUMBER:'' })
+  assert.equal(android.android?.versionCode,52)
+  assert.equal(android.ios,undefined)
+  for (const t of ['staging','local']) {
+    assert.throws(()=>config(t,{ ...example,USKOCI_VERSION_CODE:'' }),/Invalid version code/)
+    assert.throws(()=>config(t,{ ...example,USKOCI_IOS_BUILD_NUMBER:'' }),/Invalid iOS build number/)
+  }
+})
+
 test('mistyped release options cannot quietly change sign-in methods or the store version', () => {
   for (const value of ['0','00','-4','+3','4e1','45.0',' 48','46 ','47.5','2100000001','']) {
     assert.throws(()=>config('play',{...play,USKOCI_VERSION_CODE:value}),/Invalid version code/)

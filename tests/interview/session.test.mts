@@ -144,6 +144,22 @@ test('only a task receipt with an explicit pending flag sends a hint, never bloc
     page.close()
   }
 })
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' refreshes home once after confirmation even if journal cleanup fails',async t=>{
+    const app=fixture()
+    const draft=app.record({...previous,role})
+    draft.stage='READY'
+    const page=await app.open(role,draft.id)
+    t.after(page.close)
+    app.io.commit=async op=>{ app.commits.push(op); return {id:taskId} }
+    page.book.settle=async()=>{ throw Error('storage unavailable') }
+    await page.mutate(role==='WORKER'?'work.accept':'tasks.publish')
+    assert.equal(page.snapshot().published,taskId)
+    assert.equal(app.commits.length,1)
+    assert.deepEqual(app.changed,[true])
+  })
+}
+
 test('an ambiguous publication is checked on retry or re-entry and only a confirmed task prompts dispatch',async()=>{
   for (const mode of ['retry','reopen','profile'] as const) {
     const app=fixture()

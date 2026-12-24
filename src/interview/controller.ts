@@ -433,7 +433,12 @@ export function createDraftController(userId:string, role:Role, existing:string|
       if (publishes(op.op)) set({published:result.id})
       else await reread()
     }
-    if (publishes(op.op)) restore()
+    if (publishes(op.op)) {
+      // The receipt is authoritative. Returning to Home must not depend on
+      // storage cleanup finishing successfully on this device.
+      io.invalidate(true)
+      restore()
+    }
     // Only one screen can consume this exact journal entry. A concurrent
     // recovery must not send a second hint even if both saw the result.
     const question=op.question && op.question.requestId===op.requestId && acknowledgedRoute(state.draft,op)
@@ -444,7 +449,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
         op.draftId===id && op.body.draftId===id) {
       void signalMatches(userId,dispatchId,io.session,()=>book.valid(op.draftId),io.dispatch)
     }
-    io.invalidate(publishes(op.op))
+    if (!publishes(op.op)) io.invalidate(false)
   }
   async function execute(op:Journal, mode:'new'|'replay'|'check'|Outcome,allowMap=false,approval?:ServiceApproval) {
     const check = mode!=='new' && mode!=='replay'

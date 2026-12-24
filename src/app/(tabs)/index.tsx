@@ -18,6 +18,7 @@ import { ListLoading, Reveal } from '@/ui/loading'
 import type { Agreement } from '@/agreements/models'
 import { AgreementCard } from '@/agreements/card'
 import { JobCard } from '@/jobs/card'
+import { useOpenSuggestions } from '@/jobs/use-deadline'
 import { ApplicationCard } from '@/jobs/application-card'
 import type { JobCardData, Application } from '@/jobs/models'
 
@@ -75,6 +76,7 @@ export default function Home() {
   const [manual,refresh] = useState(false)
   const result = useRead<Feed>('home.feed',{},focused,45_000)
   const feed=result.data
+  const suggestions=useOpenSuggestions(feed?.suggestions,focused)
   const narrow = width < 355
   const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
   const { margin,gap } = homeLayout(width,fontScale,2)
@@ -107,7 +109,7 @@ export default function Home() {
         <Reveal style={{gap:16}}>
           <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
             render={(item,align) => <AgreementCard item={item} compact align={align}/>}/>
-          <Rail heading={t('Za mene')} link={t('Svi zadaci')} to="/zadaci?forMe=1" items={feed.suggestions}
+          <Rail heading={t('Za mene')} link={t('Svi zadaci')} to="/zadaci?forMe=1" items={suggestions}
             render={(job,align) => <JobCard job={job} compact align={align}/>}/>
           <Rail heading={t('Moji zadaci')} link={t('Svi zadaci')} to="/moji-zadaci" items={feed.tasks}
             render={(job,align) => <JobCard job={job} own compact align={align}/>}/>

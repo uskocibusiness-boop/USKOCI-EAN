@@ -6,6 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { Failure } from '@/data/rpc'
 import { useCommand, useRead } from '@/data/requests'
+import { invalidateInterview } from '@/interview/home-resume'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { issue } from '@/jobs/problem'
@@ -204,10 +205,10 @@ export function WorkScreen() {
     if (!confirm || error || busy || stale) return
     if (!confirm.active && !capacityConfirmed(confirm.services)) return
     const receipt = await action.run(confirm.active ? 'work.pause' : 'work.resume',
-      { version: confirm.version, ...(!confirm.active && {confirmCapacity:true}) },
-      ['work.profile', 'work.person', 'home.feed', 'tasks.search', 'tasks.get', 'applications.get', 'drafts.list'])
+      { version: confirm.version, ...(!confirm.active && {confirmCapacity:true}) })
     if (!receipt) return
     cache.setQueryData<WorkProfile | null>(['work.profile', {}], latest => changedWork(latest, confirm, receipt))
+    invalidateInterview(cache, 'WORKER', true)
     setConfirm(null)
   }
   const update = <LinkButton label={t('Učitajte sačuvane podatke')} onPress={retry} disabled={busy} />
