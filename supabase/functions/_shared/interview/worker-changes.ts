@@ -1,4 +1,4 @@
-import { lineage, type Index } from './catalog.ts'
+import { lineage, refFor, type Index } from './catalog.ts'
 import { checkedReference, cleanPlace, keepNarrowedHandoff, priorSelection, savedServiceEdit, serviceIdentity as identity, requireValue as check, serviceFromModel, storedService } from './services.ts'
 import { AreaGap, bindCoverage } from './coverage.ts'
 import { isMarketCode } from '../region/markets.ts'
@@ -126,7 +126,13 @@ export function mergeWorkerServices(index: Index, input: InterviewInput, raw: un
     const {replaceIndex,places,...values} = item
     if (!('replaceIndex' in item)) {
       const addition=serviceFromModel(index,input,values)
-      setArea(input,addition,places,clarifying,null)
+      try { setArea(input,addition,places,clarifying,null) }
+      catch (error) {
+        // Multiple new rows have no prior index. Only a confirmed catalog
+        // reference can identify the affected offer in registry feedback.
+        if (error instanceof AreaGap && addition.id) error.offerRef=refFor(index,addition.id)
+        throw error
+      }
       additions.push(addition)
       continue
     }

@@ -679,7 +679,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       delete facts.radiusKm
       delete facts.areas
     }
-    check(!changingOne || (!shared && !patch.radiusKm && !facts.radiusKm),'places')
+    if (changingOne && shared && !patch.radiusKm && !facts.radiusKm)
+      throw new InvalidModelResponse('places','AREA_CONFLICT')
+    check(!changingOne || (!patch.radiusKm && !facts.radiusKm),'places')
     // Once each local row has a scope, a simultaneous summary can only
     // repeat their union. Never let it assign a city, even during ASK.
     let summary:string[]|undefined
@@ -687,11 +689,13 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       check(isMarketCode(input.market) && Array.isArray(patch.places),'places')
       summary=bindCoverage(input.market,patch.places.map(cleanPlace)).territoryIds
     }
-    check(shared || !changingAll || summary || !initial.services.some(s=>s.territoryIds),'places')
+    if (!shared && changingAll && !summary && initial.services.some(s=>s.territoryIds))
+      throw new InvalidModelResponse('places',changingOne?'AREA_CONFLICT':'AREA_SCOPE')
     const areaAccepted=workerFields(index,input,facts,summary ? {...patch,places:[]} : patch,clear)
     syncOfferCoverage(input,facts,shared && areaAccepted)
-    if (summary) check(facts.territoryIds?.length===summary.length &&
-      summary.every(id=>facts.territoryIds!.includes(id)),'places')
+    if (summary && (facts.territoryIds?.length!==summary.length ||
+        !summary.every(id=>facts.territoryIds!.includes(id))))
+      throw new InvalidModelResponse('places','AREA_CONFLICT')
     // A change to the underlying offer can make a pending suggestion
     // obsolete. Preserve explicit edits, already approved text and history.
     if (facts.bioSuggestion && !('bio' in patch) && bioContext(initial)!==bioContext(facts))

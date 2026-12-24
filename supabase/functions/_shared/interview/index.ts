@@ -77,12 +77,22 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   const need=input.role==='NEED'
   const key=need?'task':'profile'
   if (!(key in decision)) return decision
-  const {[key]:delta,...envelope}=decision
+  const {[key]:change,...envelope}=decision
   const keys=need?['services','people','duration','time','payment','scope','title','description']
     :['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']
   check(!keys.some(k=>k in envelope),'shape')
-  if (delta===null) return envelope
-  fields(delta,keys)
+  if (change===null) return envelope
+  const split=!need && input.facts?.services.some(row=>row.territoryIds)
+  fields(change,split?[...keys,'replaceAllPlaces']:keys)
+  let delta=change
+  // The external decision is a single explicit operation. Translate it to
+  // the existing draft protocol without inferring a reset from a list.
+  if (split && 'replaceAllPlaces' in change) {
+    const {replaceAllPlaces,clear=[],...rest}=change
+    check(!('places' in rest) && Array.isArray(clear) &&
+      Array.isArray(replaceAllPlaces) && replaceAllPlaces.length>0,'places')
+    delta={...rest,places:replaceAllPlaces,clear:[...new Set([...clear,'places'])]}
+  }
   if (need && Array.isArray(delta.description))
     return {...envelope,...delta,description:descriptionValue(delta.description)}
   if (!need && 'services' in delta) {
@@ -207,7 +217,7 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
 function correctionFor(error:unknown):Correction|undefined {
   if (error instanceof AreaGap) return {issue:'INVALID_COVERAGE',areaChoices:error.choices,
     ...(error.offerIndex===undefined ? {areaOptions:error.resolved}
-      : {offerArea:{replaceIndex:error.offerIndex,places:error.resolved}})}
+      : {offerArea:{replaceIndex:error.offerIndex,places:error.resolved,...(error.offerRef && {ref:error.offerRef})}})}
   if (error instanceof InvalidModelResponse)
     return {issue:'INVALID_MODEL_RESPONSE',section:error.section,reason:error.reason}
   if (error instanceof IncompleteDraft) return {issue:'INCOMPLETE_FIELDS',section:error.section,
@@ -367,7 +377,12 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     const incomplete=error instanceof IncompleteDraft && previous?.status==='READY' && !isPlain(previous.reply)
     const branch=error instanceof InvalidModelResponse &&
       ['serviceRef','serviceKind','servicePath','serviceLabel','serviceMode'].includes(error.section)
-    const reuse=(incomplete || branch) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
+    // A conflict between two scope representations can be corrected
+    // from the provider's own proposal. Never echo unknown area strings
+    // from an AreaGap, or any browser- or client-supplied decision.
+    const coverage=input.role==='WORKER' && error instanceof InvalidModelResponse &&
+      (error.reason==='AREA_CONFLICT' || error.reason==='AREA_SCOPE')
+    const reuse=(incomplete || branch || coverage) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
       isPlain(changes) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
     const repairContext=reuse ? {...feedback,previousChanges:changes} : feedback
     const repaired=await decide(retry,repairContext,asked)

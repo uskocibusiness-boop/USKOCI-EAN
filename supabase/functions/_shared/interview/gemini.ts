@@ -68,7 +68,7 @@ const instructions: Record<Role,string> = {
     'Izričito sve vrste vežite za širu uslugu i kad navedu primer. Za određene veštine izaberite njih, bez nadređene ponude. Važi i kad još nema podvrsta u stablu. Ne tražite šifru, naziv ili potvrdu klasifikacije.',
     'Ako već postoje ponude, za svaki poslati red navedite replaceIndex. Suženje ili zamena znači ceo red sa brojem iz known.services. Ako nije jasno da li šira ponuda ostaje, pitajte pre izmene. Zadržite važeći način, svojstvo i oblast. Samo za dodavanje uz postojeće replaceIndex=null. Za izmenu uslova dovoljni su indeks i promene. Za povlačenje removeIndices. Svaki broj koristite samo jednom.',
     'excludedRefs su izuzeci unutar posla koji nastavljaju da nude. Suženje ponude ne isključuje njenog pretka. clear exclusions za reset uz preostale izuzetke.',
-    'Ista oblast svih terenskih usluga ide samo u places profila. Za različite oblasti unesite places posebno uz svaku terensku uslugu. Pri prvom razdvajanju prepišite prethodni zajednički obuhvat na postojeće redove i uključite dopune. Ne dodajte zbirnu oblast. Za povratak na isto područje svih clear places i nova places profila.',
+    'Ista oblast svih terenskih usluga ide samo u places profila. Za različite oblasti unesite places posebno uz svaku terensku uslugu. Pri prvom razdvajanju prepišite prethodni zajednički obuhvat na postojeće redove i uključite dopune. Ne dodajte zbirnu oblast. Ako known već ima mesta uz usluge, nastavite tako. Samo kad izričito traže isto područje za sve ponude pređite na replaceAllPlaces, bez pojedinačnih mesta.',
     'Novi posao ne preuzima način rada drugih ponuda. Proverite oznaku O, R ili OR za taj ref. Za svaki posao primenite izjavu osobe. Rad privatno je PRIVATE, kao trgovac ili u okviru delatnosti BUSINESS. Zajednička izjava važi za sve poslove i načine koje obuhvata. Zanimanje i mesto rada nisu izjava. Ako nedostaje pitajte da li rade privatno ili kao trgovac. Ne pitajte za pravnu formu.',
     'Pri dodavanju načina rada zadržite raniji i dodajte novi red. Samo za način bez izjave capacity=null uz ASK i missing=["capacity"]. Pri zameni koristite replaceIndex. Ako menjate svojstvo samo jednog od dva načina, razdvojite ih u dva reda. Za još nepoznat način modes=[].',
     'Ispravite pogrešno svojstvo uz replaceIndex. Ako businessEnabled=false i žele poslovno, sačuvajte nameru u razgovoru i objasnite ograničenje samo za taj izbor, bez READY. Nikad ne upisujte PRIVATE umesto poslovnog. ACCEPT prihvata tekst opisa u nacrt, ne aktivira profil.',
@@ -99,11 +99,11 @@ const publicCopy={
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean
-  offerCount: number; remote: boolean; areaOptions?: string[]; separateArea?: boolean; continuingReply: boolean
+  offerCount: number; remote: boolean; areaOptions?: string[]; separateArea?: boolean; perOffer:boolean; continuingReply: boolean
   incomplete: boolean; known: readonly string[]; boundedTime: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,separateArea,continuingReply,incomplete,known,boundedTime}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,separateArea,perOffer,continuingReply,incomplete,known,boundedTime}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -112,6 +112,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     : proposed ? 'Mesto čeka potvrdu. Za usputno pitanje samo odgovor.'
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME.'
     : 'Samo za ON_SITE uz grad ili kraj pitajte adresu ili orijentir.'
+  const locations=list(areaOptions?.length ? choice(...areaOptions) : text)
   const branch={
     // Name the closest existing specialty before copying its catalog code.
     // Only new levels survive normalization into a stored proposal.
@@ -145,7 +146,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // identities still require their full catalogue selection and modes.
   const item=!need && rowIndex ? {anyOf:[service,object({
     replaceIndex:rowIndex,modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2},
-    capacity:choice('BUSINESS','PRIVATE'),places:list(text),...editTransfer,
+    capacity:choice('BUSINESS','PRIVATE'),places:{...list(text),description:'Ceo novi obuhvat samo ovog reda. Zadržite i dosadašnja mesta kada proširuju.'},...editTransfer,
   },['replaceIndex'])]} : service
   // A pending search is a tool request, not a list of speculative replies.
   // Only a manual choice or a request for more detail carries text here.
@@ -182,12 +183,15 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         : 'Tražena stručnost. Pre dodavanja otkrijte kojoj užoj vrsti u toj grani pripada. Ne pravite paralelnu granu za njenog člana.'}:{...list(item),description:rowIndex
         ? 'Dodavanje: novi red za svaku novu ponudu, replaceIndex=null. Promenu uslova ili suženje primenite na raniji indeks. Različite oblasti traže places na svakom terenskom redu, i ranijem i novom.'
         : 'Samo razjašnjen obim. Pre prijave cele grane utvrdite koje vrste zaista nude.'},
-    ...(!need && !separateArea && {places:{...list(areaOptions?.length ? choice(...areaOptions) : text),
+    ...(!need && !separateArea && (perOffer ? {
+      replaceAllPlaces:{...locations,minItems:1,
+        description:'Samo ako osoba traži ISTA mesta za SVE terenske usluge umesto zasebnih. Za pojedinačne promene izostavite, pišite u services.'},
+    } : {places:{...locations,
       description:areaOptions
         ? 'Samo potpun izbor sigurnih mesta, i ranijih i novih. Kada nijedno nije sigurno, [].'
-        : 'Samo promenjena zajednička mesta, i uz ASK. Za samo ime naselja uvek „X“, čak i uz okrug ili drugu opštinu. „Opština X“ isključivo za traženu opštinu. Za gradsku opštinu „Opština X (grad)“, za istoimeno naselje „X (opština)“. Zadržite raniji „(područje)“ samo uz neizmenjena mesta. Okruge samo po izričitom imenu. Deo zemlje nije okrug. Izostavite za rad na daljinu i predaju u radionici.'}}),
+        : 'Samo promenjena zajednička mesta, i uz ASK. Za samo ime naselja uvek „X“, čak i uz okrug ili drugu opštinu. „Opština X“ isključivo za traženu opštinu. Za gradsku opštinu „Opština X (grad)“, za istoimeno naselje „X (opština)“. Zadržite raniji „(područje)“ samo uz neizmenjena mesta. Okruge samo po izričitom imenu. Deo zemlje nije okrug. Izostavite za rad na daljinu i predaju u radionici.'}})),
     clear:list(need?choice('price','schedule','places','durationMinutes','people','description','title','scope')
-      :choice('places','bio','exclusions','radiusKm')),
+      :separateArea?choice('bio','exclusions','radiusKm'):choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
       ...(confirmed && {showPoints:{type:'boolean',description:'Za upit o potvrđenoj adresi true. Aplikacija u razgovoru prikazuje autoru stvarnu adresu. Uvedite je prirodno. Ne nagađajte iz prethodnih poruka.'}}),
       actions:[manual,...(locationAllowed?[object({action:choice('SEARCH'),...visit,...routeEdit,stops:{minItems:1,maxItems:12,...list(object({
@@ -321,7 +325,9 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='durationRequired' ? 'Za satnicu je potrebno ukupno trajanje. Ako ga ne znate, pitajte samo za njega. Čekanje nije ukupno trajanje.'
     : section==='duration' ? 'Dužina rada je pozitivan ceo broj minuta. Ako nije poznata, duration=null.'
     : section==='schedule' ? 'Granica je datum YYYY-MM-DD ili lokalno YYYY-MM-DDTHH:mm. Raspon dana je FLEXIBLE, from i until samo datumi, dnevni uslov u opisu. Za nepostojeći ili dvostruki sat tražite drugi termin. Ako nije jasno, ASK i time=null.'
-    : role==='WORKER' && (section==='places'||section==='coverage') ? 'Za rad na terenu dopunite područje rada u places. Za različite oblasti koristite places svake usluge. Za isto područje svih clear places i zajedničke places. Zadržite sigurna ranija mesta. Ako nešto nedostaje pitajte za naselje ili oblast, bez adrese. Za isključivo udaljeni rad clear places.'
+    : reason==='AREA_CONFLICT' ? 'Oblasti su poslate i zajedno i po usluzi. Vratite zasebno svaku promenu sa svim mestima tog reda u services. Zadržite dotadašnje gradove pri proširenju. Bez zajedničkog područja ili clear places. Dodajte i nove ponude kao posebne redove.'
+    : reason==='AREA_SCOPE' ? 'Ovaj profil ima zasebna mesta po ponudi. Primenite izmenu na odgovarajući replaceIndex. Samo za novu ponudu replaceIndex=null. Za izričito novo zajedničko područje upišite samo replaceAllPlaces.'
+    : role==='WORKER' && (section==='places'||section==='coverage') ? 'Za rad na terenu dopunite područje rada u places. Za različite oblasti koristite places svake usluge. Za isto područje svih koristite zajedničke places ili replaceAllPlaces gde je ponuđeno. Zadržite sigurna ranija mesta. Ako nešto nedostaje pitajte za naselje ili oblast, bez adrese. Za isključivo udaljeni rad clear places.'
     : role==='WORKER' && section==='offerIndex' ? 'Za suženje i zamenu koristite broj iz known.services kao replaceIndex. Izostavite ga iz removeIndices. Sve izmene jednog reda spojite u jednu. Samo za dodatnu ponudu replaceIndex=null.'
     : role==='WORKER' && section==='offerConflict' ? 'Različite izjave za isti posao i isti način. Za promenu izmenite postojeći red. Ako nije jasno koja izjava važi, razjasnite to jednim pitanjem.'
     : role==='WORKER' && section==='exclusions' ? 'Izuzetak obuhvata i sve podusluge. Za uži posao zamenite široku ponudu bez isključivanja njenog pretka. Ako je izuzetak već upisan, tražite odluku osobe pre uklanjanja.'
@@ -341,7 +347,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='serviceLabel' ? 'Ako zahteva REVIEW poštujte to. Proverite da li već postoji ista usluga. Inače kratak naziv same delatnosti samo slovima bez interpunkcije. Kvalifikacije i uslove stavite u opis. Ako je obim nejasan, pitajte bez izbora usluge.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
   return 'Prethodni pokušaj nije sačuvan. Vratite sve izmene iz poslednje poruke, uključujući izmene poznatih podataka. Neizmenjeno izostavite. Bez priče o tehničkoj proveri. '+rule+
-    (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ne uključujte mesta drugih usluga. Ako nijedno mesto nove ponude nije poznato, sačekajte razjašnjenje pre njenog dodavanja.' : '')
+    (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako nijedno mesto nove ponude nije poznato, sačekajte razjašnjenje pre njenog dodavanja.' : '')
 }
 
 /** A confirmed map is an event in the original interview, never a made-up
@@ -440,6 +446,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       clarifyStops,...(locationAllowed && !confirmed && !pending && {editableStops:editableProposals(input)})}),
     // Capability facts, separate from the user's words and the draft.
     ...(input.role==='WORKER' && {profileState:{
+      ...(split && {coverage:'Zasebno po usluzi. Kod dopune sačuvajte postojeća mesta na odgovarajućem indeksu. Ne pravite zbir.'}),
       stage:'DRAFT', activation:'Korisnik sam čuva i aktivira profil na pregledu.',
       matches:'Za mene na Početnoj i u Zadacima posle aktivacije. Obaveštenja zavise od podešavanja. Prijava je posebna radnja. Bez uvida u broj zadataka.',
     }}),
@@ -467,7 +474,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
         remote:prior.services.length===1 && prior.services[0]!.modes.includes('REMOTE'),
         locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,
-        separateArea:!!correction?.offerArea && split,
+        perOffer:split,separateArea:correction?.reason==='AREA_CONFLICT' || (!!correction?.offerArea && split),
         boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
         continuingReply:!!correction && !!deliveredQuestion,
         incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',

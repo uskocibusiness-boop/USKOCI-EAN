@@ -29,7 +29,7 @@ export function checkedDecision(schema:unknown, value:object) {
   }
   if (properties.profile && !('profile' in wire)) {
     const changes:Record<string,unknown>={}
-    for(const key of ['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']) {
+    for(const key of ['services','places','replaceAllPlaces','clear','bio','excludedRefs','radiusKm','removeIndices']) {
       if (!Object.hasOwn(wire,key)) continue
       changes[key]=wire[key]
       delete wire[key]
@@ -38,6 +38,16 @@ export function checkedDecision(schema:unknown, value:object) {
   }
   assertSchema(schema,wire)
   return wire
+}
+
+// Replay a response sent with the previous contract. Legacy summaries
+// still have to be handled by the decoder even though a split profile no
+// longer offers the ambiguous field to the provider.
+export function previousAreaDecision(schema:unknown,data:Record<string,unknown>) {
+  assert.throws(()=>checkedDecision(schema,data),/unexpected places/)
+  const {places,...delta}=data
+  const wire=checkedDecision(schema,delta)
+  return {...wire,profile:{...(wire.profile as object|null),places}}
 }
 
 // Validate simulated provider output against the actual contract for this

@@ -9,7 +9,7 @@ type ModelField = 'service'|'serviceRef'|'serviceKind'|'serviceMode'|'handoff'|'
 
 type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING_ACTION'
   | 'DATE_FORMAT' | 'DATE_VALUE' | 'CLOCK_REQUIRED' | 'CLOCK_AMBIGUOUS' | 'CLOCK_MISSING'
-  | 'INVALID_BRANCH' | 'STALE_BRANCH'
+  | 'INVALID_BRANCH' | 'STALE_BRANCH' | 'AREA_CONFLICT' | 'AREA_SCOPE'
   | 'REFERENCE_FORMAT' | 'REFERENCE_NAME' | 'REFERENCE_PAIR'
 
 // Classify an invalid model value without retaining its contents or source text.

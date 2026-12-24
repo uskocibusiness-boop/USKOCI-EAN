@@ -15,6 +15,7 @@ export class AreaGap extends Error {
   readonly choices?: string[][]
   readonly resolved: string[]
   readonly offerIndex?: number|null
+  offerRef?: string
   constructor(market:MarketCode,label:string,resolved:string[],offerIndex?:number|null) {
     super('INVALID_COVERAGE')
     this.resolved=resolved

@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {base,contextOf,envelope,ref,treeOf} from './dialogue.mts'
-import {checkedDecision} from './schema.mts'
+import {checkedDecision,previousAreaDecision} from './schema.mts'
 import {runInterview,type InterviewFacts} from '../../supabase/functions/_shared/interview/index.ts'
 
 const broad='Fizička pomoć', narrow='Pomoć pri nošenju stvari', lesson='Časovi engleskog jezika'
 const site=(name:string,places?:string[],index?:number)=>({ref:ref(name),modes:['ON_SITE'],path:[],capacity:'PRIVATE',
   ...(places && {places}),...(index!=null && {replaceIndex:index})})
 const mixed={...site(lesson,['Srbija']),modes:['ON_SITE','REMOTE']}
-const data={intent:'OFFER',services:[],places:[],bio:{action:'KEEP'},status:'READY',missing:[],reply:'Pogledajte profil.'}
+const data={intent:'OFFER',services:[],bio:{action:'KEEP'},status:'READY',missing:[],reply:'Pogledajte profil.'}
 const scope='Radim sve fizičke poslove u Novom Sadu, a engleski držim uživo širom Srbije i onlajn. Oboje privatno.'
 async function turn(text:string,patch:Record<string,unknown>,facts?:InterviewFacts){
   let known:any, rows:any
@@ -16,7 +16,8 @@ async function turn(text:string,patch:Record<string,unknown>,facts?:InterviewFac
     known=contextOf(req).known
     rows=treeOf(req).rows
     const candidate={...data,...patch}
-    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,candidate))
+    const decide=facts?.services.some(row=>row.territoryIds) && 'places' in patch ? previousAreaDecision : checkedDecision
+    return envelope(decide(req.generationConfig.responseJsonSchema,candidate))
   })
   return {facts:result.facts,known,rows,status:result.status}
 }
@@ -87,7 +88,7 @@ test('only an explicit common area covers teaching when it moves from online to 
   const c=await turn('I časovi su u Novom Sadu.',{services:[{replaceIndex:1,places:['Novi Sad']}]},b.facts)
   assert.deepEqual(c.facts.services.map(s=>s.areas),[['Novi Sad'],['Novi Sad']])
   assert.deepEqual(c.facts.areas,['Novi Sad'])
-  const common=await turn('Sve usluge uživo pružam u Novom Sadu.',{clear:['places'],places:['Novi Sad']},a.facts)
+  const common=await turn('Sve usluge uživo pružam u Novom Sadu.',{replaceAllPlaces:['Novi Sad']},a.facts)
   const d=await turn(text,patch,common.facts)
   assert.deepEqual(d.known.places,['Novi Sad'])
   assert.deepEqual(d.facts.areas,['Novi Sad'])
@@ -97,7 +98,7 @@ test('an explicit shared change resets different areas, a mere repeat or empty l
   const a=await split()
   const b=await turn('Fizičku pomoć i dalje radim.',{services:[site(broad,[],0)]},a.facts)
   assert.deepEqual(b.facts.services,a.facts.services)
-  const c=await turn('Od sada sve radim samo u Subotici.',{clear:['places'],places:['Subotica']},a.facts)
+  const c=await turn('Od sada sve radim samo u Subotici.',{replaceAllPlaces:['Subotica']},a.facts)
   assert.deepEqual(c.facts.areas,['Subotica'])
   assert.ok(c.facts.services.every(s=>!s.territoryIds && !s.areas))
 })
@@ -115,7 +116,7 @@ test('multiple cities for each named offer and online-only teaching stay indepen
       {...site(lesson),modes:['REMOTE']}]})
   assert.deepEqual(a.facts.services.map(s=>s.areas),[['Novi Sad','Kikinda'],['Sombor'],undefined])
   assert.equal(a.facts.services[2]?.territoryIds,undefined)
-  const b=await turn('Sve terenske usluge radim širom Srbije.',{places:['Cela Srbija'],clear:['places']},a.facts)
+  const b=await turn('Sve terenske usluge radim širom Srbije.',{replaceAllPlaces:['Cela Srbija']},a.facts)
   assert.deepEqual(b.facts.areas,['Srbija'])
   assert.ok(b.facts.services.every(s=>!s.territoryIds && !s.areas))
   assert.deepEqual(b.facts.services[2]?.modes,['REMOTE'])
@@ -149,8 +150,8 @@ test('a profile draft can suggest an optional professional summary without claim
 
 test('a failed attempt to replace all locations cannot convert their union into shared coverage',async()=>{
   const a=await split()
-  const b=await turn('Od sada sve u mom kraju.',{status:'ASK',missing:['places'],clear:['places'],
-    places:['Nepoznat kraj'],reply:'Na koje mesto mislite?'},a.facts)
+  const b=await turn('Od sada sve u mom kraju.',{status:'ASK',missing:['places'],
+    replaceAllPlaces:['Nepoznat kraj'],reply:'Na koje mesto mislite?'},a.facts)
   assert.deepEqual(b.facts.services,a.facts.services)
   const c=await turn('Ne menjaj mesta. Opiši me.',{},b.facts)
   assert.deepEqual(c.facts.services.map(s=>s.areas),[['Novi Sad'],['Srbija']])

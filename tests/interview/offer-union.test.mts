@@ -2,13 +2,14 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {runInterview,type InterviewFacts} from '../../supabase/functions/_shared/interview/index.ts'
 import {base,envelope,ref} from './dialogue.mts'
-import {checkedDecision} from './schema.mts'
+import {checkedDecision,previousAreaDecision} from './schema.mts'
 
 async function turn(text:string, data:Record<string,unknown>, facts?:InterviewFacts) {
   let calls=0
   const result=await runInterview({...base,role:'WORKER',text,facts,businessEnabled:true}, async req=>{
     calls++
-    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+    const decide=facts && 'places' in data ? previousAreaDecision : checkedDecision
+    return envelope(decide(req.generationConfig.responseJsonSchema,
       {intent:'OFFER',status:'READY',reply:'Pregledajte podatke.',...data}))
   })
   assert.equal(calls,1)
