@@ -36,12 +36,12 @@ const instructions: Record<Role,string> = {
   NEED: [
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
     'Jedna usluga i jedan način. Samo ako način nije jasan pitajte uživo ili na daljinu, ASK missing modes. Tada za novu uslugu modes=[], ranija ostaje.',
-    'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
+    'Odlučite ko dolazi pre izbora načina. Ako izvršilac preuzima ili vraća stvar na mestu koje odredi korisnik, to je ON_SITE čak i kada radi drugde. Ako pitate ko dolazi, ne upisujte predaju. Potvrđena tačka rešava način do izmene.',
     'Pitanje bez zahteva za izmenu: TALK, task=null, ASK. Odgovorite iz known, zadržite postojeći pregled. Izmena čak i uz pitanje je REQUEST.',
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
     'Vi ste na strani korisnika koji TRAŽI izvršioca. Dopuna može menjati više stvari odjednom. Pre pisanja opisa prenesite i promenu cene u payment, termina u time i trajanja u duration ako su dati.',
     'Tokom ASK čuvajte u scope obim i uslove bez posebnog polja, i uz sliku ili adresu. Pri promeni cela važeća beleška. Za uklanjanje clear scope.',
-    'Za prvi pregled (READY ili next READY) iz celog razgovora i known.scope sastavite title i description. Pri izmeni očuvajte važeće detalje. Pišite prirodno iz prvog lica, bez nazivanja osobe naručiocem.',
+    'Za prvi pregled (READY ili next READY) iz celog razgovora i known.scope sastavite title i description. Pri izmeni zadržite važeće detalje i uskladite opis s izmenom, uključujući ko preuzima ili dostavlja. Pišite prirodno iz prvog lica, bez nazivanja osobe naručiocem.',
     'Opišite šta treba uraditi, obim, opremu i posebne zahteve. Ne duplirajte datum, cenu ili broj izvođača. Lokacija ima svoj prikaz. U javnom tekstu izostavite i naziv objekta, ulice i kraja, čak i ako ste ih u razgovoru upravo potvrdili.',
     'Tek bez cene pitajte za budžet ili ponude. OFFERS samo kad zatraže ponude. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
@@ -99,11 +99,11 @@ const publicCopy={
 type FormState = {
   locationAllowed: boolean; confirmed: boolean; pending: boolean
   proposed: boolean; continuing: boolean; clarifying: boolean
-  offerCount: number; areaOptions?: string[]; separateArea?: boolean; continuingReply: boolean
+  offerCount: number; remote: boolean; areaOptions?: string[]; separateArea?: boolean; continuingReply: boolean
   incomplete: boolean; known: readonly string[]; boundedTime: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,areaOptions,separateArea,continuingReply,incomplete,known,boundedTime}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,separateArea,continuingReply,incomplete,known,boundedTime}: FormState) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -154,9 +154,13 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const routeEdit=known.includes('places') || known.includes('partialRoute') || proposed || confirmed || clarifying ? {changedStops:{
     ...list({type:'integer',minimum:1,maximum:12}),maxItems:12,
     description:'Brojevi izmenjenih stanica od 1.'}} : {}
-  const manual=object({action:choice('DETAIL','PICK'),...routeEdit,stops:{...list(object(locality,['city'])),maxItems:12},
+  // Only a change from a saved remote service needs a visit decision.
+  // Put it on the tool itself so the model need not restate that service.
+  const visit=remote ? {mode:{...choice('ON_SITE'),description:'Izvršilac sada dolazi na korisnikovu lokaciju. Ako ne dolazi ili pitate ko dolazi, odgovorite porukom bez mape.'}} : {}
+  const visitKeys=Object.keys(visit)
+  const manual=object({action:choice('DETAIL','PICK'),...visit,...routeEdit,stops:{...list(object(locality,['city'])),maxItems:12},
     next,question:{...text,description:'Pitanje za adresu (DETAIL) ili pin (PICK).'}},
-    ['action','stops','next','question'])
+    ['action',...visitKeys,'stops','next','question'])
   // When editing even a single boundary, account for both bounds. Null in
   // the replacement removes a bound. An omitted time keeps the whole slot.
   const edge={type:['string','null']}
@@ -174,7 +178,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:'Otvorena tema pitanja, samo za ASK.'},
     services:need?{...list(item),maxItems:1,
       description:offerCount
-        ? 'Promenu načina pošaljite i uz mapu. Za istu uslugu samo path=[] i novi modes, bez ref. Za ON_SITE bez predaje.'
+        ? (remote ? 'Za dolazak u istoj usluzi uz mapu dovoljno je reply.mode=ON_SITE. Izostavite services. ' : '')+'Za ostale izmene načina iste usluge samo path=[] i novi modes, bez ref. Za ON_SITE bez predaje.'
         : 'Izaberite traženu stručnost.'}:{...list(item),description:rowIndex
         ? 'Za suženje zamenite širu ponudu na njenom indeksu. Koristite tačan uži ref ili ref najuže postojeće grane sa užom uslugom u path.'
         : 'Samo razjašnjen obim. Pre prijave cele grane utvrdite koje vrste zaista nude.'},
@@ -186,12 +190,12 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       :choice('places','bio','exclusions','radiusKm')),
     ...(need ? {
       ...(confirmed && {showPoints:{type:'boolean',description:'Za upit o potvrđenoj adresi true. Aplikacija u razgovoru prikazuje autoru stvarnu adresu. Uvedite je prirodno. Ne nagađajte iz prethodnih poruka.'}}),
-      actions:[manual,...(locationAllowed?[object({action:choice('SEARCH'),...routeEdit,stops:{minItems:1,maxItems:12,...list(object({
+      actions:[manual,...(locationAllowed?[object({action:choice('SEARCH'),...visit,...routeEdit,stops:{minItems:1,maxItems:12,...list(object({
         ...locality,lookup:{anyOf:[{type:'null'},object({
           phrase:{...text,description:'Samo objekat ili ulica i broj iz poruke.'},
           ...(clarifying && {extend:{...flag,description:'Samo dopuna iste tačke.'}}),
         },['phrase'])]},
-      },['city','lookup']))},next},['action','stops','next'])]:[]),
+      },['city','lookup']))},next},['action',...visitKeys,'stops','next'])]:[]),
       ...(pending?[object({action:choice('RESUME'),city:text,next},['action','city','next'])]:[])],
       scope:{...text,description:'Privremena beleška za ASK. Za prvi pregled umesto nje obavezno title i description.'},
       ...publicCopy,
@@ -329,7 +333,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za predaju u radionici treba samo javni grad ili naselje u exchangeCity, bez adrese. Za slanje ship. Ako način ili mesto predaje nije poznato, ASK i razjasnite ga. Ako izvršilac mora doći do korisnika, ON_SITE bez oba polja.'
-    : section==='remoteMap' ? 'Mapa ne menja raniji REMOTE. Ako izvršilac dolazi po predmet ili ga vraća na zadato mesto, uz radnju mape upišite i task.services sa modes=["ON_SITE"], bez ship i exchangeCity. Za istu poznatu uslugu path=[] bez ref. Ako korisnik predaje sam ili šalje, REMOTE i tekst bez mape. Ako nije jasno ko dolazi, pitajte bez mape.'
+    : section==='remoteMap' ? 'Dolazak izvršioca na dogovorenu tačku zahteva ON_SITE. Ako se menja samo način iste usluge, uz radnju mape upišite reply.mode=ON_SITE gde je ponuđen, bez task.services. Inače u task.services izaberite ON_SITE bez ship i exchangeCity. Za samostalnu predaju ili slanje samo REMOTE i tekst bez mape. Ako nije jasno ko dolazi, pitajte bez mape.'
     : section==='places' ? 'Za rad na daljinu uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u stops.'
     : section==='outputLimit' ? 'Prethodni izlaz nije završen. Odgovorite kratko, svaki podatak samo jednom. Za ispravku teksta zadržite uslove u nekoliko jednostavnih rečenica.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
@@ -459,6 +463,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:event?.generation ?? {
       responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
+        remote:prior.services.length===1 && prior.services[0]!.modes.includes('REMOTE'),
         locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
         clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,
         separateArea:!!correction?.offerArea && split,

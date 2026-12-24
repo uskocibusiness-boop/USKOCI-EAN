@@ -49,7 +49,14 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
   const next={...request,facts,requestId:'collect',
     text:'Ipak mi treba da dođu po tepih i da ga vrate uveče. Preuzimanje kod Futoške pijace.'}
   const stale={intent:'REQUEST',status:'ASK',reply:action}
-  await assert.rejects(runInterview(next,provider(stale),undefined,noSearch),{section:'remoteMap'})
+  // The current wire format requires the visit decision. Also reject stale
+  // replies supplied by an older provider before a private geocoder call.
+  const legacy=async()=>envelope(stale)
+  await assert.rejects(runInterview(next,legacy,undefined,noSearch),{section:'remoteMap'})
+  const changed={...pickup,reply:{...action,mode:'ON_SITE'}}
+  const {services:_,...single}=changed
+  await assert.rejects(runInterview(next,provider({...changed,services:[{...item,exchangeCity:city}]}),
+    undefined,noSearch),{section:'remoteMap'})
   for (const retry of [false,true]) {
     const calls:string[]=[]
     const saved=await runInterview(next,async r=>{
@@ -57,13 +64,15 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
       assert.deepEqual(known[0].modes,['REMOTE'])
       assert.equal(known[0].exchangeCity,city)
       calls.push('model')
-      return provider(retry?stale:pickup)(r)
+      if (retry) return legacy()
+      assert.throws(()=>checkedDecision(r.generationConfig.responseJsonSchema,stale))
+      return provider(single)(r)
     },undefined,async query=>{calls.push(query);return point},issue=>{
       assert.equal(issue.section,'remoteMap')
       return async r=>{
         calls.push('repair')
         assert.match(r.systemInstruction.parts.map(p=>p.text).join('\n'),/task\.services/)
-        return provider(pickup)(r)
+        return provider(changed)(r)
       }
     },undefined,async outcome=>{
       calls.push(outcome.result)
@@ -85,6 +94,34 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
     assert.equal(cancel.facts.mapRequest,undefined)
     assert.equal(cancel.facts.locations,undefined)
     assert.equal(cancel.facts.services[0]?.handoff?.localExchange?.city,city)
+  }
+})
+
+test('a manual visit decision needs no second service row or location lookup',async()=>{
+  const {facts}=await original()
+  for (const action of ['DETAIL','PICK']) {
+    const question='Koja lokacija Vam odgovara?'
+    const change={intent:'REQUEST',status:'ASK',task:null,reply:{
+      action,question,mode:'ON_SITE',stops:[{city}],next:'READY',
+    }}
+    const answer=await runInterview({...request,facts,locationAllowed:false,text:'Ipak mi treba preuzimanje kod mene.'},
+      provider(change),undefined,noSearch)
+    assert.deepEqual(answer.facts.services[0]?.modes,['ON_SITE'])
+    assert.equal(answer.facts.services[0]?.id,facts.services[0]?.id)
+    assert.equal(answer.facts.services[0]?.handoff,undefined)
+    assert.equal(answer.facts.priceMode,'OFFERS')
+    assert.equal(answer.reply,question)
+    // All other terms are known. The independent point proof at the
+    // database boundary still keeps the draft waiting on the owner.
+    assert.deepEqual(answer.facts.locations,[city])
+    assert.equal(!!answer.facts.awaitingAddress,action==='DETAIL')
+    assert.equal(answer.status,'READY')
+    const partial={...facts}
+    delete partial.schedule
+    const ask=await runInterview({...request,facts:partial,locationAllowed:false},
+      provider({...change,reply:{...change.reply,next:'time'}}),undefined,noSearch)
+    assert.equal(ask.status,'ASK')
+    assert.equal(ask.facts.mapNext?.topic,'time')
   }
 })
 

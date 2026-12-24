@@ -178,8 +178,10 @@ test('a rejected search in a remote job only corrects the map action, never the 
   const p=provider('one')
   let repairs=0
   const stale={intent:'REQUEST',status:'ASK',reply:lookup(stop('Futoška pijaca'))}
-  const fixed=await runInterview(turn,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
-    stale)),undefined,p.search,issue=>{
+  const fixed=await runInterview(turn,async req=>{
+    assert.throws(()=>checkedDecision(req.generationConfig.responseJsonSchema,stale))
+    return envelope(stale)
+  },undefined,p.search,issue=>{
       assert.equal(issue.section,'remoteMap')
       repairs++
       return async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
@@ -190,8 +192,10 @@ test('a rejected search in a remote job only corrects the map action, never the 
   assert.equal(repairs,1)
   for(const action of ['PICK','DETAIL']) {
     const manual={...stale,reply:{action,next:'time',stops:[],question:'Možete li označiti mesto?'}}
-    await assert.rejects(runInterview(turn,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
-      manual)),undefined,p.search),{section:'remoteMap'})
+    await assert.rejects(runInterview(turn,async req=>{
+      assert.throws(()=>checkedDecision(req.generationConfig.responseJsonSchema,manual))
+      return envelope(manual)
+    },undefined,p.search),{section:'remoteMap'})
   }
   assert.deepEqual(p.calls,[])
   assert.equal(prior.facts.description,undefined)

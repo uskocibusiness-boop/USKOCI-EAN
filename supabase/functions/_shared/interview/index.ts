@@ -55,7 +55,7 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   const resume=action.action==='RESUME'
   check(input.role==='NEED' && decision.intent==='REQUEST' && (decision.status==='ASK'||decision.status==='READY') &&
     (manual || ((resume || action.action==='SEARCH') && input.locationAllowed && !!input.requestId)),'mapAction')
-  fields(action,['action','next',...(resume?['city']:['stops','changedStops']),...(manual?['question']:[])])
+  fields(action,['action','next',...(resume?['city']:['stops','changedStops','mode']),...(manual?['question']:[])])
   const {next,question,changedStops,...map}=action
   if (changedStops!==undefined) {
     const stops=action.stops
@@ -125,7 +125,15 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     check(clean(map.city,120),'resumeCity')
     return {...turn,places:[{city:map.city}],afterMap:map.afterMap,lookup:[{stop:1,phrase:'',extend:true}]}
   }
-  fields(map,['action','stops','afterMap'])
+  fields(map,['action','stops','afterMap','mode'])
+  if ('mode' in map) {
+    // An explicit visit choice is the existing mode-only service delta.
+    // Never overwrite a supplied change or infer a mode from the address.
+    check(map.mode==='ON_SITE' && input.facts?.services.length===1 &&
+      input.facts.services[0]!.modes.includes('REMOTE'),'mapAction')
+    if (turn.services===undefined || (Array.isArray(turn.services) && turn.services.length===0))
+      turn.services=[{path:[],modes:[map.mode]}]
+  }
   check(action==='DETAIL' || action==='SEARCH' || action==='PICK','mapAction')
   check(Array.isArray(map.stops) && map.stops.length<=12,'mapStops')
   const lookup:Record<string,unknown>[]=[]
