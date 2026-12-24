@@ -48,7 +48,7 @@ const instructions: Record<Role,string> = {
     'mapAck u istoriji je već prikazana mapa. Ne ponavljajte stare radnje. SEARCH samo za novu lokaciju u tekućoj poruci. Potvrđenu prikažite preko showPoints. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME.',
     'reply je ili Vaša poruka ili jedna radnja na mapi. Za REMOTE samo poruka i clear places kad napuštate teren. Nikad ne najavljujte rezultat pretrage.',
     'Za ON_SITE uz locationAllowed i adresu ili objekat SEARCH. U city grad (nepoznat null), u phrase samo glavni objekat ili ulica s brojem. Može nominativ. Bez prilaza, stana, šifri i dodavanja vrste objekta.',
-    'Za ON_SITE kad znaju samo grad ili kraj najpre DETAIL i kratko pitajte za adresu ili orijentir. Za ručni izbor ili ako ne znaju tačnije PICK. Uz manualMap nikad SEARCH. Do potvrde samo o lokaciji. next je ono što posle potvrde nedostaje ili READY.',
+    'Za ON_SITE kad znaju samo grad ili kraj najpre DETAIL i kratko pitajte za adresu ili orijentir. Za ručni izbor ili ako ne znaju tačnije PICK. Uz manualMap nikad SEARCH. Do potvrde pitajte samo za lokaciju. Ostale podatke iz iste poruke odmah unesite u task, i kad menjate potvrđeno mesto. next je ono što posle potvrde nedostaje ili READY.',
     'stops sadrži i povratak. U city naselje u nominativu. Za istoimena dodajte opštinu iza zareza ili pitajte. Dopuna known.partialRoute. Za skraćenje clear places i nov redosled.',
     'Za izmenu mesta radnja mape i changedStops od 1. Za novi broj iste ulice extend=true i novi broj. Neizmenjeno lookup=null.',
     'clarifyStops su nerazrešene tačke. Uz locationAllowed za dopunu SEARCH. Ne pitajte za poznat grad. PROPOSED već čeka potvrdu. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap je otvoreno pitanje, afterMapTopic njegova tema.',
@@ -92,7 +92,7 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 const publicCopy={
   title:{type:['string','null'],description:'Radnja i predmet, bez lokacije.'},
   description:{...list({...text,description:'Javna rečenica o poslu, bez lokacije, orijentira i kontakta.'}),type:['array','null'],minItems:1,maxItems:6,
-    description:'Ceo javni opis i uslovi, uključujući deo dana. Lica i mesta ostaju privatni. Sačuvajte ko dolazi ili šta se preuzima, izostavite gde, čak i kad je u pitanju javni objekat.'},
+    description:'Ceo opis i uslovi, deo dana, ko dolazi i šta preuzima. Lica i mesta ostaju privatni, čak i javni objekat.'},
 }
 
 type FormState = {
@@ -115,7 +115,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
     ref:{...text,description:'Ko bi sve ovo radio? Prepišite naziv najuže postojeće grane koja obuhvata tu veštinu. Obavezno razmotrite svaku podvrstu unutar [ ]. Koren samo za novu oblast.'},
-    newLevels:{...list({...text,description:'Samostalan naziv usluge, 3 do 84 znaka. Srpska latinica i brojevi, bez zagrada i posebnih znakova. Strani stručni naziv bez akcenata.'}),maxItems:8,
+    newLevels:{...list({...text,description:'Samostalan naziv usluge, 3 do 84 znaka. Latinica i brojevi, bez zagrada. Posebne znake napišite rečima.'}),maxItems:8,
       description:'Za postojeću uslugu []. Za novu specijalnost kratak naziv posla poput srodnih u katalogu. Više samo kada nedostaje i međunivo. Bez mesta i uslova.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
@@ -208,7 +208,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         {type:'null'},
         object({mode:choice('OFFERS')},['mode']),
         object({mode:choice('MY_PRICE'),currency:text,minor:{...num,minimum:1},basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode','currency']),
-      ],description:'Samo odluka korisnika o ceni. Njegov iznos MY_PRICE, njegov zahtev za ponudama OFFERS. Bez odluke izostavite ili null i pitajte.'},
+      ],description:'Iznos korisnika MY_PRICE, njegov zahtev za ponudama OFFERS. Bez odluke izostavite i pitajte.'},
       time:{anyOf:[
         {type:'null'},
         object({kind:choice('DEADLINE'),until:text},['kind','until']),
@@ -259,7 +259,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // Confirming a pin says nothing about price or availability. A normal
   // turn is always a delta, including the first turn after the map.
   const task={...object({...details,scope,title,description},incomplete?needed:[]),type:incomplete?'object':['object','null'],
-    description:'Samo izmene. Bez izmena task=null.'+(unknown.length ? ' Nepoznato: '+unknown.join(', ')+'. Bez odluke o ceni ili vremenu ASK.' : '')+
+    description:'Sve izmene i uz mapu. Bez izmena task=null.'+(unknown.length ? ' Nepoznato: '+unknown.join(', ')+'. Bez odluke o ceni ili vremenu ASK.' : '')+
       ' Do pregleda za detalje samo scope. Za pregled dodajte naslov i ceo opis.'}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.

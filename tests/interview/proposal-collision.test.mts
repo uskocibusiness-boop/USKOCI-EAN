@@ -20,12 +20,12 @@ async function draft(ref:string) {
   return (await runInterview(input,async()=>envelope(wire([first,other])))).facts
 }
 
-for(const [before,after] of [[child,parent],[parent,child]] as const) {
-  test(`explicit selection after concurrent registration under ${after} keeps the original offer`,async()=>{
+for(const [before,after,canonical] of [[child,parent,name],[parent,child,name],[child,parent,'Zamena sarki laptopa']] as const) {
+  test(`explicit selection after concurrent registration of ${canonical} under ${after} keeps the original offer`,async()=>{
     const facts=await draft(before)
-    const catalog=catalogAfter(name,after)
+    const catalog=catalogAfter(canonical,after)
     const copy=structuredClone(facts)
-    const edit={replaceIndex:0,ref:name,newLevels:[],capacity:null,modes:[]}
+    const edit={replaceIndex:0,ref:canonical,newLevels:[],capacity:null,modes:[]}
     const result=await runInterview({...input,facts,catalog},async req=>{
       const answer=wire([edit])
       assertSchema(req.generationConfig.responseJsonSchema,answer)
@@ -42,6 +42,22 @@ for(const [before,after] of [[child,parent],[parent,child]] as const) {
     assert.deepEqual(facts,copy)
   })
 }
+
+test('a pending spelling change under a more specific parent retains the same proposal',async()=>{
+  const facts=await draft(parent)
+  const edit={replaceIndex:0,ref:child,newLevels:['Zamena sarki laptopa'],capacity:null,modes:[]}
+  const result=await runInterview({...input,facts},async req=>{
+    const answer=wire([edit])
+    assertSchema(req.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  const selected=result.facts.services[0]!
+  assert.equal(selected.parentId,base.catalog!.nodes.find(n=>n.label===child)!.id)
+  assert.equal(selected.capacity,'BUSINESS')
+  assert.deepEqual(selected.modes,['ON_SITE'])
+  assert.deepEqual(selected.areas,['Kikinda'])
+  assert.deepEqual(result.facts.services[1],facts.services[1])
+})
 
 test('an unrelated registration with the same label cannot transfer a proposal declaration',async()=>{
   const facts=await draft(child)

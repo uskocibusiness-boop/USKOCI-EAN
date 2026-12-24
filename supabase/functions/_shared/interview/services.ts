@@ -80,14 +80,15 @@ export function priorSelection(index: Index, old: ServicePlan, fields: Record<st
   const {path}=fields
   if (path!==undefined) {
     if (!Array.isArray(path) || path.length!==old.path.length ||
-        !old.path.every((p,i)=>isPlain(path[i]) && p.label===path[i].label)) return old
+        !old.path.every((p,i)=>isPlain(path[i]) && typeof path[i].label==='string' &&
+          key(p.label)===key(path[i].label))) return old
   } else if (old.proposedAt!==0 || old.path.length!==1) return old
   const node=checkedReference(index,fields.ref)
   const anchor=index.byId.get(old.parentId ?? '')
   if (node.kind!=='SERVICE' || anchor?.kind!=='SERVICE') return old
   const descends=lineage(index,node).includes(anchor)
   if (path!==undefined) return descends ? {...old,parentId:node.id} : old
-  if (node.label!==old.label) return old
+  if (key(node.label)!==key(old.label)) return old
   // An identical single leaf may have been registered concurrently one
   // or more levels higher. Require an explicit choice of that leaf and
   // comparable service parents. Neither a sibling nor the root suffices.
