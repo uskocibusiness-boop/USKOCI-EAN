@@ -114,3 +114,20 @@ test('only a saved service can take a mode-only patch, and uncertainty can omit 
   assert.equal(after.facts.services[0]?.id,before.facts.services[0]?.id)
   assert.deepEqual(after.facts.services[0]?.modes,['REMOTE'])
 })
+
+test('editing the class size lets Gemini replace both public fields while retaining a single teacher',async()=>{
+  const start=await runInterview({...base,text},async req=>envelope(checkedDecision(
+    req.generationConfig.responseJsonSchema,{...proposal,title})))
+  const input={...base,facts:start.facts,text:'Ipak smo nas četvoro. I dalje je jedan instruktor.'}
+  const next=await runInterview(input,async req=>{
+    const schema=req.generationConfig.responseJsonSchema
+    const task=(schema.properties as {task:{description:string}}).task
+    assert.match(task.description,/title i description zajedno/)
+    return envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',
+      title:'Čas plesa na daljinu',description:'Želimo da nas četvoro zajedno učimo ples.',missing:['time']}))
+  })
+  assert.equal(next.facts.title,'Čas plesa na daljinu')
+  assert.equal(next.facts.description,'Želimo da nas četvoro zajedno učimo ples.')
+  assert.equal(next.facts.people,1)
+  assert.deepEqual(next.facts.price,start.facts.price)
+})

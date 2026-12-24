@@ -40,7 +40,7 @@ const instructions: Record<Role,string> = {
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
     'U task upišite svaki nov ili izmenjen uslov u njegovo polje, i uz pretragu mesta i izradu opisa.',
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
-    'Kad znate posao, obim, predaju ako je potrebna, broj ljudi, termin i cenu ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Posle izmena uskladite i zastareli tekst.',
+    'Kad znate posao, obim, predaju ako je potrebna, broj ljudi, termin i cenu ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Pri izmeni proverite i naslov i opis iz known. U task vratite svako polje koje više ne važi, i kad ga korisnik nije posebno pomenuo.',
     'Pišite u prvom licu kao naručilac. Opišite posao, obim, opremu i ko šta preuzima. Sačuvajte broj predmeta ili učenika. Broj izvršilaca navedite samo u people. Naziv objekta, čak i javnog, pripada samo mapi. U tekstu sačuvajte vrstu prostora i ko ga obezbeđuje ako je poznato.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
@@ -93,7 +93,7 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 // Both paths to the public preview use the same copy instructions. Only
 // the regular interview can leave one of the fields unchanged with null.
 export const reviewCopy={
-  title:{...text,description:'Radnja i predmet bez mesta. Količina i materijal idu u opis.'},
+  title:{...text,description:'Samo radnja i predmet, bez mesta. Broj polaznika i količina idu u opis, termin, trajanje i cena su na kartici.'},
   description:{...list({...text,description:'Rečenica naručioca bez naziva objekta, ulice, orijentira ili kontakta.'}),minItems:1,maxItems:6,
     description:'U prvom licu. Prenesite obim i posebne uslove. Bez imena i mesta. Izostavite broj izvršilaca, cenu i termin sa kartice.'},
 }
@@ -302,6 +302,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     type:['array','null'],minItems:1,
     items:{anyOf:Object.entries(changes).map(([field,spec])=>object({[field]:spec},[field]))},
     description:'Po jedna stavka za svako novo ili izmenjeno polje, redom iz poruke. Ne ponavljajte isto polje. Obuhvatite i promene uz mapu ili opis. Bez promene null.'+
+      (known.includes('title') && known.includes('description')
+        ? ' Pri izmeni obima proverite title i description zajedno. Ako su oba zastarela, upišite obe izmene kao zasebne stavke.' : '')+
       (unknown.length ? ' U known još nema '+unknown.join(', ')+'. Unesite što su rekli i pitajte samo za nepoznato.' : ''),
   }
   // Ordinary replies stream at the root. A question about an unknown
