@@ -23,9 +23,9 @@ const common = [
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   catalogGuide,
-  'Za isti posao u zadatku i profilu birajte istu stručnost po značenju. Ko bi ga obavio? Dođite do najuže postojeće grane koja obuhvata tu veštinu čak i ako je korisnik nije imenovao. To je ref. Ako preskočite međunivo, ljudi koji nude celu tu oblast neće dobiti posao.',
-  'Zatim proverite da li traže ili nude specijalnost unutar ref. Ako neko može pružati samo tu veštinu, a ona nedostaje, u newLevels upišite kratak samostalan naziv po uzoru na srodne usluge. Samo nove nivoe od šire ka užoj, bez sinonima i ponavljanja. Oprema, publika, iskustvo, mesto i prateći koraci sami nisu usluge.',
-  'U known.services svaki red sa newLevels je predlog. Proverite pokriva li ga neka od njegovih užih grana iz narrower. Tada u services upišite precizniji ref i samo preostale nove nivoe uz iste uslove. Za profil koristite replaceIndex. Ne pitajte za klasifikaciju i ne pominjite stablo.',
+  'Zadatak i pružalac iste usluge moraju se sresti u istoj grani. Razlikujte samu veštinu od teme časa, vrste klijenta, vrste opreme, mesta i drugih uslova. Te detalje čuvajte u opisu.',
+  'Najpre utvrdite šta bi stručnjak morao da zna. U toj oblasti siđite kroz [ ] do poslednje grane čiju bi celu ponudu taj posao interesovao. Pritom sami prepoznajte kojoj široj vrsti pripada konkretan stil, tehnika ili zanat. Prepišite njen ref.',
+  'Postojeća veština, čak i drugim rečima: newLevels=[]. Samo za zasebnu specijalnost koju neko može samostalno nuditi dodajte nazive nivoa koji nedostaju, od šireg do užeg. I novu uslugu smestite unutar odgovarajuće podvrste, ne pored nje. O klasifikaciji ne razgovarajte sa korisnikom.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
 ].join('\n')
@@ -113,9 +113,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const locations=list(areaOptions?.length ? choice(...areaOptions) : text)
   const servicePlaces=list(offerNames?.length ? choice(...offerNames) : text)
   const branch={
-    ref:{...text,description:'Prepišite naziv najuže odgovarajuće usluge iz navodnika. Pratite podvrste u [ ]. Koren samo ako oblast ne postoji.'},
-    newLevels:{...list(text),maxItems:8,
-      description:'Za samu ref ili sinonim []. Za novu specijalnost jedan konkretan naziv radnje, srpska latinica, 3–84 znaka, bez zagrada, kontakta, mesta i uslova. Više samo kad nedostaje i međunivo.'},
+    ref:{...text,description:'Ko bi sve ovo radio? Prepišite naziv najuže postojeće grane koja obuhvata tu veštinu. Obavezno razmotrite svaku podvrstu unutar [ ]. Koren samo za novu oblast.'},
+    newLevels:{...list({...text,description:'Samostalan naziv usluge, 3 do 84 znaka. Srpska latinica i brojevi, bez zagrada i posebnih znakova. Strani stručni naziv bez akcenata.'}),maxItems:8,
+      description:'Za postojeću uslugu []. Za novu specijalnost kratak naziv posla poput srodnih u katalogu. Više samo kada nedostaje i međunivo. Bez mesta i uslova.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -332,7 +332,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : role==='WORKER' && section==='exclusions' ? 'Izuzetak obuhvata i sve podusluge. Za uži posao zamenite široku ponudu bez isključivanja njenog pretka. Ako je izuzetak već upisan, tražite odluku osobe pre uklanjanja.'
     : role==='WORKER' && section==='modes' ? 'Za svaki posao upišite izričito traženi način rada iz razgovora. Ako nedostaje, ASK, pitajte uživo ili na daljinu.'
     : role==='WORKER' && section==='capacity' ? 'Proverite izjavu za svaki način svake usluge, uključujući nov način već upisane usluge. Zadržite sve izmene i prihvaćen opis. Bez izjave za novi način dodajte ga odvojeno sa capacity=null. Tada ASK, missing=["capacity"], pitajte samo za preostalo svojstvo. Ne prenosite ga sa drugog načina.'
-    : section==='serviceLabel' ? 'Popravite samo zapis novih naziva. Svaki je samostalan naziv radnje, 3 do 84 znaka. Bez zagrada, šifre, adrese, kontakta ili komentara. Kopirajte ref iz stabla, nikad u newLevels.'
+    : section==='serviceLabel' ? 'Popravite samo zapis novih naziva. Samostalan naziv delatnosti, 3 do 84 znaka. Za ovu ispravku koristite samo obična slova srpske latinice i razmake. Strane akcente, zagrade i posebne znakove izostavite. Detalje sačuvajte u opisu. Kopirajte ref iz stabla, nikad u newLevels.'
     : reason==='REFERENCE_NAME' ? 'Naziv iz ref nije u katalogu. Ako je nova usluga, ime joj je u newLevels, a ref prepišite sa najbliže postojeće šire usluge. Inače izaberite njen postojeći ref.'
     : section==='servicePath' && reason==='INVALID_BRANCH' ? 'Proverite celu putanju. Ako isti posao već postoji u bilo kojoj grani, prenesite njegov tačan ref i newLevels=[]. Ne stvarajte sinonim radi promene roditelja. Za novu veštinu izaberite najbližu postojeću granu, u newLevels samo nove nazive od šire ka užoj. Ako je posao nejasan, pitajte.'
     : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen tačan naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U newLevels isključivo NOVI nazivi od šire ka užoj. Za postojeću newLevels=[]. Ako je sam posao nejasan, pitajte.'
@@ -343,7 +343,6 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='places' ? 'Za rad na daljinu uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u stops.'
     : section==='outputLimit' ? 'Prethodni izlaz nije završen. Odgovorite kratko, svaki podatak samo jednom. Za ispravku teksta zadržite uslove u nekoliko jednostavnih rečenica.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'
-    : section==='serviceLabel' ? 'Ako zahteva REVIEW poštujte to. Proverite da li već postoji ista usluga. Inače kratak naziv same delatnosti samo slovima bez interpunkcije. Kvalifikacije i uslove stavite u opis. Ako je obim nejasan, pitajte bez izbora usluge.'
     : 'Ako nešto nedostaje, ASK uz prirodno pitanje.'
   return 'Prethodni pokušaj nije sačuvan. Vratite sve izmene iz poslednje poruke, uključujući izmene poznatih podataka. Neizmenjeno izostavite. Bez priče o tehničkoj proveri. '+rule+
     (offerArea ? ' correction.offerArea su potvrđena imena iz registra samo za places te usluge. replaceIndex označava red, null novu ponudu. Ako postoji ref, pripada samo toj ponudi. Ne uključujte mesta drugih usluga. Ako ponuđeno mesto nove usluge tek treba razjasniti, za sada sačuvajte njene poznate podatke bez mesta ako nema zajedničkog obuhvata.' : '')
@@ -460,11 +459,14 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     ...(correction && {correction:feedback,previousChanges,...(deliveredQuestion && {deliveredQuestion})}),
   }
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
+  const checkPlacement=!event && privateContext.known.services.some(row=>'narrower' in row && row.narrower?.length)
   const request: GeminiRequest = {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(unapplied ? [{
       text:'unappliedText je prethodna nesačuvana poruka, nije izmena ni potvrda. Ako se text na nju oslanja, razjasnite šta ostaje. Važe known i poslednja jasna odluka u text.',
     }] : []),...(revisiting && !event ? [{
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i newLevels=[]. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
+    }] : []),...(checkPlacement ? [{
+      text:'U known.services je predlog novog posla. Sada proverite da li je newLevels vrsta neke od usluga u narrower. Ako jeste, ispravite u services i taj ref uz ostatak novih nivoa i sačuvajte sve ostale uslove. Za profil koristite replaceIndex. Ako je već ispravno, izostavite nepromenjene podatke.',
     }] : []),...(event ? [{text:event.instruction}] : []),...(correction ? [{
       text:repairInstructions(correction,input.role)+(previousChanges
         ? ' previousChanges je Vaš nepotvrđeni predlog. Proverite ga prema razgovoru i ponovo uključite sve tačne izmene. Samo known je sačuvano.' : ''),

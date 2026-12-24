@@ -61,14 +61,22 @@ test('a provisional service sees the existing narrower alternatives without chan
     {ref:refFor(tree,parent.id),path:[{label:'Časovi salse'}],modes:['ON_SITE']})
   for (const role of ['NEED','WORKER'] as const) {
     const input={...base,role,catalog:first,facts:{services:[{...fresh,proposedAt:first.version}]}}
-    const known=contextOf(modelRequest(input).request).known
+    const request=modelRequest(input).request
+    const known=contextOf(request).known
     assert.equal(known.services[0].ref,refFor(tree,parent.id))
     assert.deepEqual(known.services[0].newLevels,['Časovi salse'])
     assert.equal(known.services[0].path,undefined)
     assert.ok(known.services[0].narrower.includes(refFor(tree,sub.id)))
     assert.ok(!known.services[0].narrower.includes(refFor(tree,leaf.id)))
     const saved={...input,facts:{services:[{id:parent.id,label:parent.label,modes:parent.modes}]}}
-    assert.equal(contextOf(modelRequest(saved).request).known.services[0].narrower,undefined)
+    const existing=modelRequest(saved).request
+    assert.equal(contextOf(existing).known.services[0].narrower,undefined)
+    assert.equal(request.systemInstruction.parts[0]!.text,existing.systemInstruction.parts[0]!.text)
+    assert.equal(request.systemInstruction.parts.length,existing.systemInstruction.parts.length+1)
+    assert.match(request.systemInstruction.parts.at(-1)!.text,/narrower/)
+    assert.equal(JSON.stringify(request.systemInstruction).includes(fresh.label),false)
+    const branchEnd={...input,facts:{services:[{...fresh,parentId:leaf.id,proposedAt:first.version}]}}
+    assert.deepEqual(modelRequest(branchEnd).request.systemInstruction,existing.systemInstruction)
     assert.equal(input.facts.services[0]!.parentId,parent.id)
   }
 })
