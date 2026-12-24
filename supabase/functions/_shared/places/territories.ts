@@ -236,14 +236,28 @@ export function qualifiedSettlement(label:string): Territory | undefined {
   return matches.length===1 ? matches[0] : undefined
 }
 
+function addressValue(address: Record<string,unknown>, name: string) {
+  const field = address[name]
+  return typeof field === 'string' && field.length <= 160 ? field.trim() : ''
+}
+
+// A hamlet may be absent from the official settlement list. Keep a
+// registered village or town in that case, never substitute the map city.
+// Use the same source field for coverage and the public locality label.
+export function settlementFields(market: MarketCode, address: Record<string,unknown>) {
+  const hamlet = addressValue(address,'hamlet')
+  if (market === 'RS' && hamlet && !territoryChoices(hamlet,market).length && !administration(hamlet,market).length) {
+    const next = addressValue(address,'village') || addressValue(address,'town')
+    if (next && territoryChoices(next,market).some(t => t.kind === 'PLACE')) return ['village','town']
+  }
+  return ['hamlet','village','town']
+}
+
 /** Uses the address fields of an already verified reverse-geocoding result.
  * Never look up an address on the network, guess the nearest municipality,
  * or promote an unverified country to a supported work market. */
 export function resolveTerritory(market: MarketCode, address: Record<string,unknown>): string | null {
-  const value = (name: string) => {
-    const field = address[name]
-    return typeof field === 'string' && field.length <= 160 ? field.trim() : ''
-  }
+  const value = (name:string) => addressValue(address,name)
   if (!isMarketCode(market) || value('country_code').toUpperCase() !== market) return null
   const country = whole(market)
   const pending: (readonly Territory[])[] = []
@@ -275,7 +289,7 @@ export function resolveTerritory(market: MarketCode, address: Record<string,unkn
     if (units.length > 1) pending.push(units)
     else if (!narrow(units)) return country
   }
-  const finer = value('hamlet') || value('village') || value('town')
+  const [finer,...broader] = settlementFields(market,address).map(value).filter(Boolean)
   if (finer) {
     const city = value('city')
     if (city && !narrow(administration(city,market))) return country
@@ -291,6 +305,14 @@ export function resolveTerritory(market: MarketCode, address: Record<string,unkn
     if (!narrow(found,market === 'RS' && !!finer && (best !== country || pending.length > 0))) return country
   }
   for (const units of pending) if (!narrow(units)) return country
+  if (market === 'RS' && broader.length && territoryById(best)?.kind === 'PLACE') {
+    // A town can also denote the municipality containing a smaller place.
+    // Two unrelated registered localities cannot identify one settlement.
+    for (const name of broader) {
+      const parents = [...territoryChoices(name,market),...administration(name,market)]
+      if (parents.length && !parents.some(t => territoryContains(t.id,best))) return country
+    }
+  }
   const suburb = value('suburb')
   if (suburb && (best === belgrade || best === nis || best === geonames(785842))) {
     const parts = administration(suburb,market).filter(t => t.parentId === best)

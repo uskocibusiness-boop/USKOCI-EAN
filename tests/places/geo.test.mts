@@ -463,3 +463,16 @@ test('never infer the requested number from a street, the display label, an entr
     assert.equal(ref.calls.length,1)
   }
 })
+
+test('reverse search saves the same registered settlement as the work profile when an extra hamlet is unknown', async () => {
+  const address={country_code:'rs',city:'Grad Novi Sad',town:'Futog',hamlet:'Nezavedeni zaseok',road:'Primer ulica'}
+  const ref=harness(async()=>Response.json({...hit,address}))
+  const result=await ref.run(reverse)
+  assert.equal(ref.requests.length,1)
+  assert.equal(ref.calls.at(-1)?.[1].territoryId,'rs:n:802883')
+  assert.equal(ref.calls.at(-1)?.[1].city,'Futog')
+  assert.equal(ref.calls.at(-1)?.[1].placeId,null)
+  assert.equal('city' in result && result.city,'Futog')
+  assert.equal(JSON.stringify(ref.calls).includes(address.hamlet),false)
+  assert.equal(JSON.stringify(ref.calls).includes(address.road),false)
+})

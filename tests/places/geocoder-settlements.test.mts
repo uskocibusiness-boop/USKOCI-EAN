@@ -64,3 +64,18 @@ test('a registered village can share its label with its administration or start 
   assert.equal(match({ municipality:'Grad Novi Sad', town:'Град Нови Сад' }),'rs:o:89010')
   assert.equal(match({ city:'Grad Novi Sad', town:'Futog' }),'rs:n:802883')
 })
+
+test('an unknown hamlet cannot hide a known settlement or replace it with the anchor city', () => {
+  const hamlet='Nezavedeni zaseok'
+  assert.equal(match({hamlet,town:'Futog',city:'Grad Novi Sad'}),'rs:n:802883')
+  assert.equal(match({hamlet,village:'Буковац',municipality:'Град Нови Сад'}),'rs:n:802760')
+  assert.equal(match({hamlet,village:'Veliko Selo',municipality:'Palilula',city:'Beograd'}),'rs:n:704873')
+  assert.equal(match({hamlet,village:'Bukovac'}),'country:RS')
+  assert.equal(match({hamlet,city:'Novi Sad',suburb:'Detelinara'}),'rs:o:89010')
+  assert.equal(match({hamlet,town:'Futog',municipality:'Subotica'}),'country:RS')
+  assert.equal(match({hamlet,village:'Futog',town:'Novi Sad',city:'Grad Novi Sad'}),'rs:n:802883')
+  assert.equal(match({hamlet,village:'Futog',town:'Veternik',city:'Grad Novi Sad'}),'country:RS')
+  assert.equal(match({hamlet:'Futog',village:'Futog',city:'Novi Sad'}),'rs:n:802883')
+  assert.equal(match({hamlet:'Futog',town:'Veternik',city:'Grad Novi Sad'}),'country:RS')
+  assert.equal(match({hamlet:'Bukovac',town:'Futog',city:'Grad Novi Sad'}),'country:RS')
+})

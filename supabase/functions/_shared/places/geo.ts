@@ -5,7 +5,7 @@ import { anchorFor } from './anchor.ts'
 import { sources } from './data.ts'
 import { GeoFault, locationIQ, resultLimit, type GeoInput, type GeoTransport } from './geo-provider.ts'
 import { searchKey } from './names.ts'
-import { fullLocalName, qualifiedSettlement, resolveTerritory, territoryById, territoryChoices, territoryContains } from './territories.ts'
+import { fullLocalName, qualifiedSettlement, resolveTerritory, settlementFields, territoryById, territoryChoices, territoryContains } from './territories.ts'
 
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
@@ -122,7 +122,7 @@ function locality(address: Row, token: string, market: MarketCode) {
     }
     return null
   }
-  const name = pick(['hamlet','village','town','city'])
+  const name = pick([...settlementFields(market,address),'city'])
   if (!name) throw new GeoFault('GEO_UNRESOLVED')
   const short = name.replace(/^(?:(?:Gradska |Градска )?(?:Opština|Општина)|Grad|Град)\s+/iu,'')
   // Keep a prefix that is part of a settlement's name, after all privacy checks.
