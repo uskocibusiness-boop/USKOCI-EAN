@@ -37,16 +37,22 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
   const checks:PromiseWithResolvers<unknown>[]=[]
   let changed!:(event:string,s:typeof session|null)=>void
   const controls={T:item(),LinkButton:item(),Button:item(),Notice:noop}
+  let hardware:(()=>void)|undefined
+  const exits:PromiseWithResolvers<void>[]=[]
+  const enterName=item('enter-name')
+  const backButton=item('setup-back')
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'@tanstack/react-query':query,
-    'react-native':{View:pass,ActivityIndicator:item('spinner'),AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
+    'react-native':{Keyboard:{dismiss:noop},View:pass,ActivityIndicator:item('spinner'),AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
       StyleSheet:{create:(v:unknown)=>v}},
     'react-native-gesture-handler':{GestureHandlerRootView:pass},'react-native-reanimated':{useReducedMotion:()=>false},
     'react-native-safe-area-context':{SafeAreaProvider:pass},'expo-status-bar':{StatusBar:noop},
     '@react-native-community/netinfo':{__esModule:true,default:{addEventListener:()=>noop}},
     'expo-router':{Stack:Object.assign(item('routes'),{Screen:noop})},
     '@supabase/supabase-js':{isAuthRetryableFetchError:(e:unknown)=>e==='offline'},
-    '@/data/client':{configured:true,backend:()=>({auth:{
+    '@/data/client':{configured:true,signOut:()=>{
+      const exit=Promise.withResolvers<void>();exits.push(exit);return exit.promise
+    },backend:()=>({auth:{
       onAuthStateChange:(cb:typeof changed)=>{changed=cb;return {data:{subscription:{unsubscribe:noop}}}},
       getSession:()=>{const r=Promise.withResolvers();checks.push(r);return r.promise},
       startAutoRefresh:noop,stopAutoRefresh:noop}})},
@@ -61,7 +67,13 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     }},
     '@/ui/controls':controls,'./controls':controls,'./art':{Logo:item('logo')},'./theme':{color:{}},'@/ui/theme':{color:{}},
     './registration':{clearAfterActivation:async()=>{}},'./changes':{Changes:noop},
-    './consent':{LanguageSheet:noop,Consent:noop,PrivacyContact:item('privacy-contact'),emptyConsent:{}},
+    './welcome':{
+      AccessTitle:({title}:{title:string})=>h(controls.T,{label:title}),
+      AccessHeader:({back}:{back:()=>void})=>h(backButton,{onPress:back}),
+    },
+    './consent':{LanguageSheet:noop,PrivacyContact:item('privacy-contact'),emptyConsent:{},
+      Consent:({identityOnly,onChange,value}:{identityOnly?:boolean;onChange:(v:object)=>void;value:object})=>
+        identityOnly ? h(enterName,{onPress:()=>onChange({...value,name:'Proba'})}) : null},
     './document-service':{useConsentDocuments:()=>({docs:{},preview:{}})},
     '@/interview/journal':{forgetAccountInterviews:async()=>{}},
   }
@@ -73,7 +85,10 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     new Function('exports','require',code)(out,(key:string)=>modules[key]??{})
     return out
   }
-  modules['@/ui/page']={...load('ui/page.tsx'),Screen:pass,useBack:noop}
+  modules['@/ui/page']={...load('ui/page.tsx'),useBack:(back?:()=>void)=>{if(back)hardware=back},
+    Screen:({header,children}:React.PropsWithChildren<{header?:React.ReactNode}>)=>h(React.Fragment,null,header,children),
+    Sheet:({visible,children,onClose}:React.PropsWithChildren<{visible:boolean;onClose:()=>void}>)=>
+      visible?h(React.Fragment,null,children,h(item('sheet-close'),{onPress:onClose})):null}
   modules['./access-help']=modules['@/auth/access-help']=load('auth/access-help.tsx')
   modules['@/data/errors']=load('data/errors.ts')
   modules['@/data/requests']=load('data/requests.ts')
@@ -187,8 +202,37 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
       await act(async()=>reads.at(-1)!.resolve({...account,ready:false,markets:[{id:'RS'}],
         profile:status==='PENDING'?null:{...account.profile,status,market:'RS'}}))
       await tick(1)
-      assert.equal(visible.has(help),status==='SUSPENDED'||status==='PENDING',status)
-      assert.equal(visible.has('privacy-contact'),status==='PENDING',status)
+      assert.equal(visible.has(help),status==='SUSPENDED',status)
+      assert.ok(!visible.has('privacy-contact'))
+      assert.equal(visible.has('Privatnost i moja prava'),status==='PENDING',status)
+      if (status==='PENDING') {
+        assert.ok(visible.has('Završi prijavu') && visible.has('Nastavi'))
+        assert.ok(!visible.has('Odjavite se'))
+        await act(async()=>visible.get('Privatnost i moja prava')!())
+        assert.ok(visible.has('privacy-contact'))
+        await act(async()=>hardware!())
+        assert.ok(!visible.has('privacy-contact'))
+        assert.equal(exits.length,0)
+        const back=visible.get('setup-back')!
+        await act(async()=>{back();back()})
+        assert.equal(exits.length,1)
+        assert.ok(!visible.has('Prekini prijavu'))
+        await act(async()=>exits[0]!.reject(new Failure('NETWORK')))
+        assert.ok(visible.has('Nastavi') && visible.has(help))
+        await act(async()=>visible.get('enter-name')!())
+        await act(async()=>hardware!())
+        assert.ok(visible.has('Prekini prijavu'))
+        assert.ok(!visible.has('Ostani ovde'))
+        await act(async()=>visible.get('sheet-close')!())
+        assert.ok(!visible.has('Prekini prijavu') && visible.has('Nastavi'))
+        assert.equal(exits.length,1)
+        await act(async()=>visible.get('setup-back')!())
+        const leave=visible.get('Prekini prijavu')!
+        await act(async()=>{leave();leave()})
+        assert.equal(exits.length,2)
+        await act(async()=>{changed('SIGNED_OUT',null);exits[1]!.resolve()})
+        assert.ok(visible.has('access') && !visible.has('Nastavi'))
+      }
       assert.ok(!visible.has('routes'))
     }
   } finally {

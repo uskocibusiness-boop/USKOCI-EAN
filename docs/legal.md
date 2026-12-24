@@ -25,7 +25,7 @@ Parametri su zemlja, jezik, verzija uslova, tekst uslova, UUID stvarnog odobrenj
 
 ## Isporuka i pristup
 
-Dve nezavisne radnje potvrđuju najmanje 18 godina i prihvatanje uslova. Pored njih aplikacija prikazuje kratko obaveštenje sa pristupom punoj politici. Oznaku `privacySeen` postavlja po raspoređivanju tog prikaza. To je signal klijenta o prikazu dokumenta. Ne dokazuje čitanje, stvarni uzrast ili slobodan pristanak za druge svrhe. Odvojene dozvole uređaja i drugi neophodni izbori vode se zasebno.
+Dve nezavisne radnje potvrđuju najmanje 18 godina i prihvatanje uslova. U prijavi za RS TRIAL sažetak je na početku Politike privatnosti. Obe veze u izjavi samostalno otvaraju dokumente i ne menjaju izbor. Izjava o čitanju pripada korisniku. U režimu LIVE aplikacija prikazuje sažetak neposredno uz potvrde i postavlja oznaku `privacySeen` po raspoređivanju tog prikaza. To je signal klijenta o prikazu dokumenta. Ne dokazuje čitanje, stvarni uzrast ili slobodan pristanak za druge svrhe. Odvojene dozvole uređaja i drugi neophodni izbori vode se zasebno.
 
 Pre slanja registracije klijent ponovo dobavlja važeće izdanje. Dok korisnik potvrđuje e-poštu, lokalno zaštićeno stanje čuva referencu i otiske. Tekst se ne šalje u Auth metapodatke. Posle prijave `account.accept` proverava državu, jezik, obe verzije, otiske i potvrde u transakciji, čak i pri ponavljanju zahteva. Vreme u `private.acceptance_proofs` označava prijem na serveru. Ranije i probne potvrde ne dobijaju naknadno izmišljene dokaze. Promena jezika profila ne menja postojeći dokaz.
 

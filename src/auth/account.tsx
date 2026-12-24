@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
-import { AppState, View } from 'react-native'
+import { AppState, Keyboard, View } from 'react-native'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
 import { useLocale } from '@/i18n'
@@ -11,7 +11,7 @@ import type { Account, ActiveAccount } from '@/data/models'
 import { commit, Failure } from '@/data/rpc'
 import { useRead } from '@/data/requests'
 import { Button, LinkButton, Notice, T } from '@/ui/controls'
-import { Empty, Loading, Screen, useBack } from '@/ui/page'
+import { Empty, Loading, Screen, Sheet, useBack } from '@/ui/page'
 import { ClosureAction, ExportAction } from '@/account/rights-actions'
 import { displayName } from '@/account/logic'
 import { Consent, emptyConsent, LanguageSheet, PrivacyContact, type ConsentValue } from './consent'
@@ -20,6 +20,7 @@ import { useConsentDocuments, verifyChoice } from './document-service'
 import { clearAfterActivation, clearRegistration, readRegistration, sameDocuments } from './registration'
 import { Changes } from './changes'
 import { AccessHelp } from './access-help'
+import { AccessHeader, AccessTitle } from './welcome'
 
 const Current = createContext<{
   account: ActiveAccount; session: Session
@@ -50,6 +51,8 @@ function Activation({ account, session, open }: {
     (account.markets.some(m => m.id === 'RS') ? 'RS' : account.markets[0]?.id ?? 'RS'),
     name: account.profile?.name ?? '' })
   const [busy, wait] = useState(!account.profile)
+  const [rights, showRights] = useState(false)
+  const [confirmExit, ask] = useState(false)
   const [problem, setProblem] = useState<string>()
   const pending = useRef(false)
   const initialized = useRef(false)
@@ -121,18 +124,65 @@ function Activation({ account, session, open }: {
     }).catch(() => wait(false))
   }, [])
 
+  // Google has already opened a local session. Leaving the unfinished form
+  // must return to the signed-out entry point, without submitting consent.
+  async function leave() {
+    if (busy || pending.current) return
+    pending.current = true
+    ask(false)
+    wait(true)
+    try { await signOut() }
+    catch (error) { if (mounted.current) setProblem(explain(t,error)) }
+    finally { pending.current = false; if (mounted.current) wait(false) }
+  }
+  function back() {
+    if (busy || pending.current) return
+    if (rights) { showRights(false); return }
+    if (confirmExit) { ask(false); return }
+    Keyboard.dismiss()
+    if (value.name.trim() || value.adult || value.agreed) ask(true)
+    else void leave()
+  }
+  useBack(account.profile ? undefined : back)
   if (busy) return <Loading full />
-  return <Screen keyboard title={account.profile ? t('Važeći uslovi') : t('Završite podešavanje')}
-    footer={<>
-      <Notice text={problem} />
-      <Button label={t('Nastavite')} disabled={!value.adult || !documents.agreed}
-        onPress={() => void activate(value, language)} />
-      <LinkButton danger label={t('Odjavite se')} onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
-    </>}>
+  const form = <>
     <Consent identityOnly fixed={!!account.profile} markets={account.markets} value={value} onChange={setValue} />
     <Consent value={value} markets={account.markets} onChange={setValue} documents={documents} />
-    {account.profile ? <RightsLinks open={open} /> : value.market === 'RS' && <PrivacyContact />}
-    {(!account.profile || !!problem || !selected || documents.docs.isError || documents.preview.isError) && <AccessHelp />}
+    {(!!problem || !selected || documents.docs.isError || documents.preview.isError) && <AccessHelp />}
+  </>
+  const submit = <>
+    <Notice text={problem} />
+    <Button label={account.profile ? t('Nastavite') : t('Nastavi')} disabled={!value.adult || !documents.agreed}
+      style={account.profile ? undefined : { borderRadius: 28 }} testID="setup-continue"
+      onPress={() => void activate(value, language)} />
+  </>
+  if (!account.profile) return <Screen keyboard testID="setup"
+    header={<AccessHeader standalone testID="setup-logout" disabled={busy} back={back} />}
+    style={{ justifyContent: 'center', maxWidth: 470, gap: 18 }}>
+    <AccessTitle title={t('Završi prijavu')} />
+    {form}
+    <View style={{ gap: 6 }}>
+      {submit}
+      {value.market === 'RS' && <LinkButton testID="open-pending-rights" label={t('Privatnost i moja prava')}
+        textStyle={{ textAlign: 'center', fontSize: 15 }} style={{ alignSelf: 'center' }}
+        onPress={() => { Keyboard.dismiss(); showRights(true) }} />}
+    </View>
+    <Sheet testID="logout-prompt" visible={confirmExit} title={t('Nazad na početak?')} onClose={() => ask(false)}>
+      <T>{t('Unos sa ovog ekrana neće biti sačuvan.')}</T>
+      <Button variant="destructive" testID="logout-confirm" label={t('Prekini prijavu')} onPress={leave} />
+    </Sheet>
+    <Sheet testID="setup-rights" title={t('Privatnost i moja prava')} visible={rights} onClose={() => showRights(false)}>
+      <PrivacyContact />
+    </Sheet>
+  </Screen>
+  return <Screen keyboard scrollFooterOnShortScreen title={t('Važeći uslovi')}
+    footer={<>
+      {submit}
+      <LinkButton danger label={t('Odjavite se')} style={{ alignSelf: 'center' }}
+        onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
+    </>}>
+    {form}
+    <RightsLinks open={open} />
   </Screen>
 }
 
@@ -158,7 +208,8 @@ function Limited({ account, session }: { account: Account; session: Session }) {
         onPress={() => { void cache.invalidateQueries({ queryKey:['account.self'] }) }} />
       <AccessHelp />
       <Notice text={problem} />
-      <LinkButton danger label={t('Odjavite se')} onPress={() => void signOut().catch(e => fail(explain(t,e)))} />
+      <LinkButton danger label={t('Odjavite se')} style={{ alignSelf: 'center' }}
+        onPress={() => void signOut().catch(e => fail(explain(t,e)))} />
       <LanguageSheet visible={languages} onClose={() => show(false)} />
     </Screen>
   }

@@ -145,11 +145,25 @@ export const consent = {
     'sr-Cyrl': 'Услове коришћења', bs: 'Uslove korištenja', hr: 'Uvjete korištenja', sl: 'Pogoje uporabe',
     mk: 'Условите за користење', sq: 'Kushtet e përdorimit', en: 'Terms of use',
   },
-  'i potvrđujem da mi je dostupna': {
-    'sr-Cyrl': 'и потврђујем да ми је доступна', bs: 'i potvrđujem da mi je dostupna',
-    hr: 'i potvrđujem da su mi dostupna', sl: 'in potrjujem, da mi je na voljo',
-    mk: 'и потврдувам дека ми е достапна', sq: 'dhe konfirmoj se kam qasje te',
-    en: 'and confirm I can access the',
+  'i potvrđujem da sam pročitao/la': {
+    'sr-Cyrl': 'и потврђујем да сам прочитао/ла', bs: 'i potvrđujem da sam pročitao/la',
+    hr: 'i potvrđujem da sam pročitao/la', sl: 'in potrjujem, da sem prebral/-a',
+    mk: 'и потврдувам дека ја прочитав', sq: 'dhe konfirmoj se kam lexuar',
+    en: 'and confirm I have read the',
+  },
+  'Politiku privatnosti': {
+    'sr-Cyrl': 'Политику приватности', bs: 'Politiku privatnosti', hr: 'Pravila privatnosti',
+    sl: 'Politiko zasebnosti', mk: 'Политиката за приватност', sq: 'Politikën e privatësisë', en: 'Privacy policy',
+  },
+  'Ime i prezime': {
+    'sr-Cyrl': 'Име и презиме', bs: 'Ime i prezime', hr: 'Ime i prezime', sl: 'Ime in priimek',
+    mk: 'Име и презиме', sq: 'Emri dhe mbiemri', en: 'Full name',
+  },
+  'Za profil je dovoljno i samo ime.': {
+    'sr-Cyrl': 'За профил је довољно и само име.', bs: 'Za profil je dovoljno i samo ime.',
+    hr: 'Za profil je dovoljno i samo ime.', sl: 'Za profil zadošča že ime.',
+    mk: 'За профилот е доволно само име.', sq: 'Për profilin mjafton vetëm emri.',
+    en: 'You can use just your first name on your profile.',
   },
   'Politika privatnosti': {
     'sr-Cyrl': 'Политика приватности', bs: 'Politika privatnosti', hr: 'Pravila privatnosti',

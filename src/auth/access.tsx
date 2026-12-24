@@ -17,7 +17,7 @@ import { clearRegistration, readConfirmation, rememberResend, saveRegistration }
 import { createRecovery } from './recovery'
 import { clearChoice } from './document-policy'
 import { useConsentDocuments, verifyChoice } from './document-service'
-import { AccessHeader, ProviderButtons, Welcome } from './welcome'
+import { AccessHeader, AccessTitle, ProviderButtons, Welcome } from './welcome'
 import { AccessHelp } from './access-help'
 
 type Step = 'welcome' | 'signup' | 'login' | 'confirm' | 'forgot' | 'recover' | 'reset'
@@ -56,7 +56,11 @@ export function Access() {
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null)
   const form = useRef<ComponentRef<typeof ScrollView>>(null)
   const [token, code] = useState('')
-  const [error, setError] = useState<string>()
+  const [problem, report] = useState<{text:string; support:boolean}>()
+  const error = problem?.text
+  function setError(text?:string, support=false) {
+    report(text ? {text,support} : undefined)
+  }
   const [info, setInfo] = useState<string>()
   const [unconfirmed, setUnconfirmed] = useState(false)
   const [pending, setPending] = useState(false)
@@ -190,7 +194,7 @@ export function Access() {
     setError(undefined)
     setInfo(undefined)
     try { await action() }
-    catch (err) { setError(explain(t, err)) }
+    catch (err) { setError(explain(t, err),true) }
     finally { busy.current = false; setPending(false) }
   }
 
@@ -246,7 +250,7 @@ export function Access() {
         if (!result.data.session) go('login')
         return
       }
-      if (!password || (!login && password.length < 10)) {
+      if (!password || (!login && Array.from(password).length < 10)) {
         setError(login ? t('Upišite lozinku.') : t('Lozinka mora imati najmanje 10 znakova.'))
         return
       }
@@ -306,9 +310,9 @@ export function Access() {
     reset ? t('Sačuvajte lozinku') : title
   const canRegister = registration.adult && documents.agreed
   const docked = signup && dockSignup
-  const formHelp = !welcome && (!signup || !!error || marketList.isError || marketList.isPaused ||
-    documents.docs.isError || documents.preview.isError)
-  const providers = (welcome || login) && <ProviderButtons disabled={locked} helpOnFailure={welcome && !error} onBusy={active => {
+  const formHelp = !welcome && (problem?.support || (signup && (marketList.isError || marketList.isPaused ||
+    documents.docs.isError || documents.preview.isError)))
+  const providers = (welcome || login) && <ProviderButtons disabled={locked} helpOnFailure={welcome ? !error : !formHelp} onBusy={active => {
     if (active && busy.current) return false
     if (active) { touched.current = true; setError(undefined) }
     busy.current = active
@@ -322,17 +326,18 @@ export function Access() {
       <Notice text={error}/>
       {submitButton}
     </View>}
-    header={!welcome && <AccessHeader back={back} disabled={locked}/>}>
+    header={!welcome && <AccessHeader back={back} disabled={locked} standalone={login} testID="entry-back"/>}>
     <ScrollView key={step} ref={form} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       contentContainerStyle={[s.body,{paddingHorizontal:margin}]}>
       <Animated.View entering={welcome || reduced ? undefined : appear}
-        style={[s.content,(compact || signup) && s.compact,welcome && s.welcome]}>
+        style={[s.content,login && s.login,(compact || signup) && s.compact,welcome && s.welcome]}>
         {welcome ? <Welcome signIn={() => go('login')} signUp={openSignup} disabled={locked}>
           <Notice text={error}/>
           {providers}
           {!!error && <AccessHelp disabled={locked} />}
         </Welcome> : <>
-          <T accessibilityRole="header" tone="title" style={s.title}>{title}</T>
+          {login ? <AccessTitle title={title} /> :
+          <T accessibilityRole="header" tone={signup ? 'display' : 'title'} style={s.title}>{title}</T>}
           {step === 'forgot' && <T muted>{t('Poslaćemo vam kod na adresu koju koristite za USKOČI.')}</T>}
           {verifying && <>
             {step === 'confirm' ? <>
@@ -390,9 +395,10 @@ export function Access() {
 const s = StyleSheet.create({
   body:{ flexGrow:1,width:'100%',maxWidth:470,alignSelf:'center',paddingTop:8,paddingBottom:12 },
   content:{ gap:15 },
+  login:{ flexGrow:1,justifyContent:'center' },
   welcome:{ flexGrow:1,gap:10,justifyContent:'center' },
   compact:{ gap:10 },
-  title:{ textAlign:'left',marginBottom:6 },
+  title:{ textAlign:'center',marginBottom:8 },
   actions:{ gap:3 },
   signupFooter:{ gap:10,width:'100%',maxWidth:426,alignSelf:'center' },
   submit:{ borderRadius:28 },

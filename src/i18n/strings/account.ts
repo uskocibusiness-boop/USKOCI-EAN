@@ -10,10 +10,27 @@ export const account = {
     sq: 'Kontrolloni kushtet në fuqi dhe konfirmoni se jeni në moshë madhore.',
     en: 'Review the current terms and confirm you’re an adult.',
   },
-  'Završite podešavanje': {
-    'sr-Cyrl': 'Завршите подешавање', bs: 'Dovršite postavljanje', hr: 'Dovršite postavljanje',
-    sl: 'Dokončajte nastavitev', mk: 'Довршете го поставувањето', sq: 'Përfundoni konfigurimin',
-    en: 'Finish setup',
+  'Završi prijavu': {
+    'sr-Cyrl': 'Заврши пријаву', bs: 'Završi prijavu', hr: 'Dovrši prijavu',
+    sl: 'Dokončaj prijavo', mk: 'Заврши ја најавата', sq: 'Përfundo hyrjen', en: 'Finish signing in',
+  },
+  'Nastavi': {
+    'sr-Cyrl': 'Настави', bs: 'Nastavi', hr: 'Nastavi', sl: 'Nadaljuj',
+    mk: 'Продолжи', sq: 'Vazhdo', en: 'Continue',
+  },
+  'Nazad na početak?': {
+    'sr-Cyrl': 'Назад на почетак?', bs: 'Nazad na početak?', hr: 'Natrag na početak?',
+    sl: 'Nazaj na začetek?', mk: 'Назад на почеток?', sq: 'Kthehu në fillim?', en: 'Back to the start?',
+  },
+  'Unos sa ovog ekrana neće biti sačuvan.': {
+    'sr-Cyrl': 'Унос са овог екрана неће бити сачуван.',
+    bs: 'Unos s ovog ekrana neće biti sačuvan.', hr: 'Unos s ovog zaslona neće biti spremljen.',
+    sl: 'Vnos s tega zaslona ne bo shranjen.', mk: 'Внесеното на овој екран нема да се зачува.',
+    sq: 'Të dhënat në këtë ekran nuk do të ruhen.', en: 'Changes on this screen won’t be saved.',
+  },
+  'Prekini prijavu': {
+    'sr-Cyrl': 'Прекини пријаву', bs: 'Prekini prijavu', hr: 'Prekini prijavu',
+    sl: 'Prekini prijavo', mk: 'Прекини ја најавата', sq: 'Ndërprit hyrjen', en: 'Stop signing in',
   },
   'Odjavite se': {
     'sr-Cyrl': 'Одјавите се', bs: 'Odjavite se', hr: 'Odjavite se', sl: 'Odjavite se', mk: 'Одјавете се',

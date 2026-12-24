@@ -48,6 +48,8 @@ test('both documents open independently of age and acceptance, including a locke
   const pair:policy.DocumentPair={...policy.currentRef(live,'sr-Latn')!,notice:'Obaveštenje',terms:'A',privacy:'B',
     termsHash:'1'.repeat(64),privacyHash:'2'.repeat(64)}
   let language:region.Language='sr-Latn',market=trial,locked=false,available=true
+  const previewState=()=>available ? {data:{language:preview.previewLanguage(language),notice:'Kratko obaveštenje',
+    version:'1.6',pages:{privacy:{title:'Politika',paragraphs:['Privatnost']},terms:{title:'Uslovi',paragraphs:['Uslovi']}}}} : {isError:true}
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:view,Text:capture,useWindowDimensions:()=>({width:320,height:568,fontScale:1.6}),
@@ -60,7 +62,7 @@ test('both documents open independently of age and acceptance, including a locke
     '@/ui/page':{Loading:noop,Sheet:(p:Item & {visible:boolean})=>p.visible?view(p):null},
     '@/region':region,'@/i18n':{useLocale:()=>({language,t:(key:string)=>translate(language,key)})},
     './document-policy':policy,'./document-preview':preview,'./document-links':links,
-    './document-service':{useDocuments:()=>({data:pair}),useDocumentPreview:()=>({})},
+    './document-service':{useDocuments:()=>({data:pair}),useDocumentPreview:previewState},
   }
   const code=ts.transpileModule(readFileSync(new URL('../../src/auth/consent.tsx',import.meta.url),'utf8'),{
     fileName:'consent.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
@@ -70,7 +72,7 @@ test('both documents open independently of age and acceptance, including a locke
   let value=form.emptyConsent
   const show=async()=>act(async()=>{
     const stamp=market===trial && available?'a'.repeat(64):undefined
-    const docs={docs:{data:pair},preview:{},...policy.consentState(value,market,language,market===live?pair:undefined,stamp)}
+    const docs={docs:{data:pair},preview:previewState(),draft:market===trial?previewState().data:undefined,...policy.consentState(value,market,language,market===live?pair:undefined,stamp)}
     const onChange:React.Dispatch<React.SetStateAction<policy.ConsentValue>>=next=>{value=typeof next==='function'?next(value):next}
     root.render(h(React.Fragment,null,
       h(form.Consent,{value,markets:[market],onChange,locked,documents:docs as ReturnType<typeof import('../../src/auth/document-service.ts').useConsentDocuments>}),
@@ -80,12 +82,13 @@ test('both documents open independently of age and acceptance, including a locke
     for (language of region.languages) {
       value=form.emptyConsent
       await show()
+      assert.ok(!items.has('trial-notice'))
       const box=get('confirm-terms')
       assert.equal(box.accessibilityRole,'checkbox')
       assert.equal(box.accessibilityState?.checked,false)
       assert.equal(get('confirm-adult').checked,false)
       if(language==='sr-Latn') assert.equal(box.accessibilityLabel,
-        'Prihvatam Uslove korišćenja i potvrđujem da mi je dostupna Politika privatnosti.')
+        'Prihvatam Uslove korišćenja i potvrđujem da sam pročitao/la Politiku privatnosti.')
       for (const kind of ['terms','privacy']) {
         const link=get('open-'+kind)
         assert.equal(link.accessibilityRole,'link')
@@ -96,9 +99,12 @@ test('both documents open independently of age and acceptance, including a locke
         assert.equal(span.style?.textDecorationLine,'underline')
         assert.ok(box.accessibilityLabel?.includes(String(span.children)))
         await press('open-'+kind)
+        assert.equal(items.has('trial-notice'),kind==='privacy')
+        if(kind==='privacy')assert.equal(get('trial-notice').children,'Kratko obaveštenje')
         assert.equal(value,form.emptyConsent)
         await act(async()=>get('document-'+kind).onClose!())
         assert.ok(!items.has('document-'+kind))
+        assert.ok(!items.has('trial-notice'))
       }
       const email=get('pending-rights-email')
       assert.equal(email.children,links.privacyEmail)

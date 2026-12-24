@@ -21,14 +21,27 @@ const symbols = {
   google: require('../../assets/auth/google.png'),
 }
 
-export function AccessHeader({ back, disabled }: { back: () => void; disabled: boolean }) {
+export function AccessHeader({ back, disabled, standalone, testID }: {
+  back: () => void; disabled: boolean; standalone?: boolean; testID?: string
+}) {
   const { t } = useLocale()
   const { width, height, fontScale } = useWindowDimensions()
   const { margin } = entryLayout(width,height,fontScale)
   return <View style={[s.header,s.tools,{paddingHorizontal:margin}]}>
-    <IconButton plain disabled={disabled} label={t('Nazad')} icon={ArrowLeftIcon} onPress={back}/>
-    <Logo width={Math.max(70,Math.min(142,width-2*margin-104))}/>
-    <View style={{width:48}}/>
+    <IconButton plain testID={testID} disabled={disabled} label={t('Nazad')} icon={ArrowLeftIcon} onPress={back}/>
+    {!standalone && <>
+      <Logo width={Math.max(70,Math.min(142,width-2*margin-104))}/>
+      <View style={{width:46}}/>
+    </>}
+  </View>
+}
+
+export function AccessTitle({ title }: { title: string }) {
+  const { width, height, fontScale } = useWindowDimensions()
+  const { compact } = entryLayout(width, height, fontScale)
+  return <View style={{ alignItems: 'center', gap: compact ? 10 : 20, marginBottom: 6 }}>
+    <Logo width={compact ? 136 : 168} />
+    <T tone="display" accessibilityRole="header" style={{ textAlign: 'center' }}>{title}</T>
   </View>
 }
 

@@ -132,6 +132,28 @@ function phone(google:boolean,onSignup:()=>void=noop) {
   return {calls,start}
 }
 
+test('signup requires ten characters without character classes, existing sign-in is unaffected',async()=>{
+  for (const signup of [true,false]) {
+    const app=phone(false)
+    const current=app.start()
+    try {
+      await current.show()
+      await current.press(signup?'welcome-new':'welcome-login')
+      await current.fill('email',email)
+      if (signup) {
+        await current.press('fill-consent')
+        await current.fill('password','abcdefgh😀')
+        await act(async()=>current.select('access-submit').onPress!())
+        assert.deepEqual(app.calls,[])
+        assert.ok(!current.controls.has('access-help'))
+      }
+      await current.fill('password',signup?'abcdefghij':'abcdef')
+      await current.press('access-submit')
+      assert.deepEqual(app.calls,[signup?'signup':'password'])
+    } finally { await current.close() }
+  }
+})
+
 test('sign-in help keeps drafts private and usable without an email app',async()=>{
   const app=phone(true)
   const urls:string[]=[]
@@ -143,7 +165,11 @@ test('sign-in help keeps drafts private and usable without an email app',async()
     await current.press('welcome-google')
     assert.equal(current.select('access-help').label,'Pomoć pri prijavi')
     await current.press('welcome-login')
+    assert.ok(!current.controls.has('access-help'))
+    await current.press('access-submit')
+    assert.ok(!current.controls.has('access-help'),'ordinary field validation is not a support incident')
     await current.press('welcome-google')
+    assert.ok(current.controls.has('access-help'))
     await current.fill('email',email)
     await current.fill('password','fixture password')
     await current.press('access-help')
@@ -158,12 +184,14 @@ test('sign-in help keeps drafts private and usable without an email app',async()
     assert.ok(!current.controls.has('access-help-address'))
     assert.equal(current.select('email').value,email)
     assert.equal(current.select('password').value,'fixture password')
-    await current.press('Zaboravili ste lozinku?')
     await current.press('access-help')
     assert.ok(!current.controls.has(fallback))
     await current.press('access-help-write')
     assert.deepEqual(urls,['mailto:podrska@uskoci.rs','mailto:podrska@uskoci.rs'])
     assert.ok(!current.controls.has(fallback))
+    await current.press('sheet-close')
+    await current.press('Zaboravili ste lozinku?')
+    assert.ok(!current.controls.has('access-help'))
     assert.deepEqual(app.calls,[])
   } finally {await current.close()}
 })
@@ -218,7 +246,7 @@ for(const action of ['signup','recover']) test(`${action}: resend waits a minute
   try {
     await current.show()
     await current.press(action==='signup'?'welcome-new':'welcome-login')
-    assert.equal(current.controls.has('access-help'),action!=='signup')
+    assert.ok(!current.controls.has('access-help'))
     await current.fill('email',email)
     if(action==='signup') {
       await current.fill('password','fixture password')
@@ -226,7 +254,7 @@ for(const action of ['signup','recover']) test(`${action}: resend waits a minute
     } else await current.press('Zaboravili ste lozinku?')
     await current.press('access-submit')
     assert.deepEqual(app.calls,[action])
-    assert.ok(current.controls.has('access-help'))
+    assert.ok(!current.controls.has('access-help'))
     assert.equal(current.select('resend').label,'Novi kod za 60 s')
     if(action==='signup') {
       await current.close()

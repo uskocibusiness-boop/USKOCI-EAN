@@ -37,8 +37,8 @@ function DocumentChoice({show,checked,onChange,locked,ready,version}:{
   const {fontScale}=useWindowDimensions()
   const start=t('Prihvatam')
   const terms=t('Uslove korišćenja')+(version ? ' ('+version+')' : '')
-  const between=t('i potvrđujem da mi je dostupna')
-  const privacy=t('Politika privatnosti')
+  const between=t('i potvrđujem da sam pročitao/la')
+  const privacy=t('Politiku privatnosti')
   const disabled=locked || !ready
   const toggle=disabled ? undefined : ()=>onChange(!checked)
   return <View style={s.choice}>
@@ -56,7 +56,7 @@ function DocumentChoice({show,checked,onChange,locked,ready,version}:{
         <Text style={s.contact}>{terms}</Text>
       </T>
       <T tone="detail" style={s.phrase} accessible={false} importantForAccessibility="no" onPress={toggle}>{between}</T>
-      <T tone="detail" testID="open-privacy" accessible accessibilityRole="link" accessibilityLabel={privacy}
+      <T tone="detail" testID="open-privacy" accessible accessibilityRole="link" accessibilityLabel={t('Politika privatnosti')}
         accessibilityState={{disabled:locked}} style={s.phrase} onPress={locked?undefined:()=>show('privacy')}>
         <Text style={s.contact}>{privacy}</Text>.
       </T>
@@ -122,9 +122,9 @@ function DocumentBody({paragraphs}:{paragraphs:string[]}) {
   })}</View>
 }
 
-export function Document({ kind, market, onClose, history, loadingMarket, retryMarket }: {
+export function Document({ kind, market, onClose, history, loadingMarket, retryMarket, entry }: {
   kind: DocumentKind | null; market?: MarketPolicy; onClose: () => void; history?: DocumentRef
-  loadingMarket?:boolean; retryMarket?:()=>void
+  loadingMarket?:boolean; retryMarket?:()=>void; entry?:boolean
 }) {
   const {t,language} = useLocale()
   const terms = kind === 'terms'
@@ -143,6 +143,7 @@ export function Document({ kind, market, onClose, history, loadingMarket, retryM
     {loadingMarket ? <Loading/> : !history && previewMarket(market) ? preview.isPending && !preview.isPaused ? <Loading/> :
       page && preview.data ? <>
         <T tone="small" muted>{[languageNames[preview.data.language],preview.data.version].filter(Boolean).join(' · ')}</T>
+        {entry && kind==='privacy' && <T testID="trial-notice" tone="detail" muted>{preview.data.notice}</T>}
         <DocumentBody paragraphs={page.paragraphs}/>
       </> : <>
         <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>
@@ -197,7 +198,8 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, onNameS
     setLanguage(next)
   }
   if (identityOnly) return <>
-    {!fixed && <Field label={t('Ime')} value={value.name} testID="display-name" maxLength={60}
+    {!fixed && <Field label={t('Ime i prezime')} value={value.name} testID="display-name" maxLength={60}
+      hint={t('Za profil je dovoljno i samo ime.')}
       autoComplete="given-name" autoCapitalize="words" autoCorrect={false} editable={!locked}
       returnKeyType={onNameSubmit ? 'next' : 'done'} onSubmitEditing={onNameSubmit}
       submitBehavior={onNameSubmit ? 'submit' : 'blurAndSubmit'}
@@ -222,9 +224,8 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, onNameS
   const trial=localTrial(selected)
   return <View>
     {!selected && <Notice kind="warning" text={t('Izaberite dostupnu zemlju naloga.')} />}
-    {previewMarket(selected) && <View testID="trial-notice" style={{paddingVertical:4}}>
-      {draft ? <T tone="small" muted>{draft.notice}</T> :
-        preview.isPending && !preview.isPaused ? <Loading/> : <>
+    {previewMarket(selected) && !draft && <View style={{paddingVertical:4}}>
+      {preview.isPending && !preview.isPaused ? <Loading/> : <>
           <Notice kind="warning" text={t('Dokument trenutno nije dostupan. Pokušajte ponovo kasnije.')}/>
           <LinkButton label={t('Pokušajte ponovo')} onPress={()=>void preview.refetch()}/>
         </>}
@@ -254,7 +255,7 @@ export function Consent({ value, onChange, markets, fixed, identityOnly, onNameS
       onChange={adult => onChange({ ...value, adult })} />
     <DocumentChoice show={show} checked={agreed} locked={locked} ready={ready} version={proof?.termsVersion}
       onChange={next => onChange({ ...value,agreed:next,previewKey:next?previewKey:undefined })} />
-    <Document kind={doc} onClose={() => show(null)} market={selected} />
+    <Document entry kind={doc} onClose={() => show(null)} market={selected} />
   </View>
 }
 
