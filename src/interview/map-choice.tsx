@@ -94,7 +94,7 @@ export function useMapChoice(role: Role) {
 export function MapNotice() {
   const {t} = useLocale()
   return <View style={s.copy} testID="map-privacy">
-    <T tone="detail" style={s.center}>{t('Gemini čita poruke. Ako uključite pretragu, LocationIQ dobija naziv mesta ili adresu i proverava položaj oznake. GPS nije potreban.')}</T>
+    <T tone="detail" muted>{t('Za pretragu šaljemo servisu LocationIQ naziv mesta, adresu ili položaj pina. GPS nije potreban.')}</T>
   </View>
 }
 
@@ -125,16 +125,19 @@ export function MapPrivacy() {
   </>
 }
 
-export function MapChoiceButtons({select,submitting}:{select:(enabled:boolean)=>void;submitting?:boolean}) {
+export function MapChoiceButtons({select,submitting,current}:{select:(enabled:boolean)=>void;submitting?:boolean;current?:Choice}) {
   const {t} = useLocale()
+  if (!submitting && current==='assist')
+    return <Button testID="map-assist-disable" label={t('Isključite pretragu')} onPress={()=>select(false)}/>
   return <>
     <Button testID="map-assist-enable" label={submitting ? t('Pošaljite i uključite pretragu') : t('Uključite pretragu')} onPress={() => select(true)} />
-    <LinkButton testID="map-assist-manual" style={s.link} label={submitting ? t('Pošaljite bez pretrage') : t('Označiću ručno')} onPress={() => select(false)} />
+    {(submitting || !current) && <LinkButton testID="map-assist-manual" style={s.link}
+      label={submitting ? t('Pošaljite bez pretrage') : t('Označiću ručno')} onPress={() => select(false)} />}
   </>
 }
 
 const s = StyleSheet.create({
-  copy:{alignSelf:'center',maxWidth:340,gap:10},
+  copy:{alignSelf:'stretch'},
   center:{textAlign:'center'},
   link:{alignSelf:'center'},
 })

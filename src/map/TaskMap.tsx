@@ -98,6 +98,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
   const offline = network.isConnected === false || network.isInternetReachable === false
   const [status, setStatus] = useState<Status>('loading')
   const [zoom, setZoom] = useState(seed.zoom)
+  const [browsed, setBrowsed] = useState(false)
   const [initial] = useState<InitialViewState>(() => ({
     center: [seed.center.longitude, seed.center.latitude], zoom: seed.zoom, pitch: 0, bearing: 0,
   }))
@@ -229,6 +230,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
         clearTimeout(timer.current)
         pending.current = null
         manual.current = true
+        if (options.mode === 'browse' && !browsed) setBrowsed(true)
         options.onMoving?.(true)
       }}
       onRegionDidChange={event => {
@@ -260,7 +262,8 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
           <LinkButton label={t('Pokušajte ponovo')} style={{alignSelf:'center'}} onPress={retry} />
         </View>}
     </View>}
-    {status==='ready' && <Credits visible={visible} browse={options.mode==='browse'} />}
+    {status==='ready' && <Credits visible={visible} browse={options.mode==='browse'}
+      floor={options.creditsBottom} browsed={browsed}/>}
   </>
 }
 

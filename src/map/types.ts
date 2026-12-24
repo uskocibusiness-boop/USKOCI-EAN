@@ -31,6 +31,8 @@ export type TaskMapProps = Readonly<{
   /** Each key is consumed once. Keep the previous key when the screen rerenders. */
   command?: MapCommand | null
   insets?: MapInsets
+  /** Fixed clearance above the collapsed list. Raised sheets cover the source button. */
+  creditsBottom?: number
   markers?: readonly MapMarker[]
   selectedId?: string | null
   /** Ephemeral device position. Excluded from task clusters, selection and automatic centering. */

@@ -77,8 +77,28 @@ function phone() {
   const render=()=>interact(()=>root.render(h(React.Fragment,null,h(Conversation),state.settings && h(target.MapPrivacy))))
   const node=(id:string)=>{const button=nodes.get(id);assert.ok(button,id);return button}
   const click=(id:string)=>interact(()=>node(id).onPress!())
-  return {state,nodes,node,reads,writes,storage,render,click,choice:()=>current,end:()=>interact(()=>root.unmount())}
+  const menu=(current?:'assist'|'manual',submitting?:boolean)=>interact(()=>root.render(h(target.MapChoiceButtons,
+    {current,submitting,select:on=>writes.push(on?'assist':'manual')})))
+  return {state,nodes,node,reads,writes,storage,render,click,menu,choice:()=>current,end:()=>interact(()=>root.unmount())}
 }
+
+test('an optional map choice keeps both sending paths and offers only the opposite setting on return',async()=>{
+  const p=phone()
+  const actions=()=>Array.from(p.nodes.keys()).sort()
+  await p.menu()
+  assert.deepEqual(actions(),['map-assist-enable','map-assist-manual'])
+  await p.menu('assist')
+  assert.deepEqual(actions(),['map-assist-disable'])
+  await p.click('map-assist-disable')
+  await p.menu('manual')
+  assert.deepEqual(actions(),['map-assist-enable'])
+  await p.menu('manual',true)
+  assert.deepEqual(actions(),['map-assist-enable','map-assist-manual'])
+  await p.click('map-assist-manual')
+  await p.click('map-assist-enable')
+  assert.deepEqual(p.writes,['manual','manual','assist'])
+  await p.end()
+})
 
 test('the map setting is opt-in, reversible and separate from AI grants and confirmed pins',async()=>{
   const p=phone()

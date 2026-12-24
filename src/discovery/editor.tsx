@@ -30,7 +30,7 @@ type Props = {
 }
 
 const illustrations: Record<Section,Subject> = {
-  area:'map', mode:'remote', day:'calendar', price:'money', order:'tasks', saved:'document',
+  area:'map', mode:'remote', day:'calendar', price:'money', order:'order', saved:'savedSearch',
 }
 
 function Disclosure({ expanded }: { expanded:boolean }) {
@@ -99,7 +99,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     if (next.area?.kind !== 'near') locate(undefined)
   }
   const selected: Record<Section,boolean> = {
-    area:!!(draft.area || draft.market), mode:draft.mode !== 'ALL' || draft.forMe,
+    area:!!(draft.market || (draft.area && draft.area.kind !== 'bounds')), mode:draft.mode !== 'ALL' || draft.forMe,
     day:!!(draft.day || draft.dates), price:!!(draft.withPrice || draft.offersOnly || draft.minimum || draft.basis),
     order:order !== 'NEW', saved:!!saved,
   }
@@ -137,7 +137,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     visible={visible} onClose={close} keyboard testID="task-filters"
     footer={<View style={[s.footer, compact && s.column]}>
       <LinkButton label={t('Obrišite izbor')} onPress={reset} testID="filters-reset" style={s.clear}
-        disabled={!count && !invalid && order === 'NEW' && !draft.query} />
+        disabled={!count && !invalid && order === 'NEW' && !draft.query && draft.area?.kind !== 'bounds'} />
       <Button label={unchanged ? t('Osvežite zadatke') : t('Prikažite zadatke')} onPress={() => accept()}
         style={!compact ? s.apply : undefined} disabled={invalid} loading={unchanged && refreshing}
         testID="filters-apply" />
@@ -149,8 +149,8 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
         onPress={() => change({ ...draft, query: '' })} /> : <MagnifyingGlassIcon style={s.search} size={22} color={color.secondary} />} />}
     <View>
       {!remote && <>
-        {section('area', t('Mesto'), draft.market && !draft.area ? marketName(draft.market, language) :
-          areaLabel(draft.area, language, t))}
+        {section('area', t('Mesto'), draft.market && (!draft.area || draft.area.kind === 'bounds') ? marketName(draft.market, language) :
+          draft.area?.kind === 'bounds' ? undefined : areaLabel(draft.area, language, t))}
         {missingArea && open!=='area' && <Notice kind="info" text={t('Prvo izaberite mesto.')} />}
         {open === 'area' && <AreaEditor filters={draft} update={update} typing={setTypingPlace} remotePoint={position => { if (active.current) locate(position) }} />}
         {open !== 'area' && badRadius && <Notice text={t('Unesite broj od 1 do 500.')} />}

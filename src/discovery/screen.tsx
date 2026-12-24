@@ -261,7 +261,7 @@ export function DiscoveryScreen() {
         {surface === 'waiting' && focused && !full && hasRoom &&
           <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')}
             style={[StyleSheet.absoluteFill, { top, bottom }]} />}
-        {surface === 'map' && <TaskMap mode="browse" initialCamera={seed} command={command} insets={{ top, bottom }}
+        {surface === 'map' && <TaskMap mode="browse" creditsBottom={safe + stops[0]} initialCamera={seed} command={command} insets={{ top, bottom }}
           onCommandHandled={key => setCommand(current => current?.key === key ? undefined : current)}
           interactive={focused && !full && !panel} markers={markers} selectedId={selectedId} me={me}
           onStatus={status => { setMapState(status); if (status !== 'ready') setMoving(false) }}

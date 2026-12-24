@@ -22,6 +22,16 @@ test('clearing the draft removes the last mode restriction without changing the 
   assert.equal(filterCount({...clearedFilters,query:'  ',order:'CLOSING'}),0)
 })
 
+test('panning keeps viewport results without adding a selected place or incrementing the filter badge', () => {
+  const viewport = chooseArea(clearedFilters,{ kind:'bounds', bounds })
+  assert.deepEqual(searchBody(viewport).bounds,bounds)
+  assert.equal(filterCount(viewport),0)
+  assert.equal(filterCount({...viewport,day:'TODAY'}),1)
+  assert.equal(filterCount(chooseArea(viewport,{kind:'near',center:point,radiusKm:10})),1)
+  assert.equal(filterCount(chooseCity(viewport,city)),1)
+  assert.equal(savedFilters(viewport).area,undefined)
+})
+
 test('the initial mode is onsite and two independent controls never leave a search without a mode', () => {
   assert.equal(defaults.mode, 'ON_SITE')
   assert.equal(filterCount(defaults), 1)

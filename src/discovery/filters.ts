@@ -156,7 +156,7 @@ export function appliedOrder(filters: Filters): Order {
 
 export function filterCount(f: Filters) {
   return Number(f.mode !== 'ALL') + Number(!!f.query.trim()) + Number(!!(f.withPrice || f.offersOnly)) + Number(f.forMe) +
-    Number(!!(f.day || f.dates)) + Number(!!f.market) + Number(f.mode !== 'REMOTE' && !!f.area)
+    Number(!!(f.day || f.dates)) + Number(!!f.market) + Number(f.mode !== 'REMOTE' && !!f.area && f.area.kind !== 'bounds')
 }
 
 export function validBounds(b?: MapBounds): b is MapBounds {

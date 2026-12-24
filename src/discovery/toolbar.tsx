@@ -143,9 +143,10 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
   const customPrice = !!(filters.offersOnly || filters.minimum || filters.basis)
   const priceChip = <Capsule testID="chip-priced" label={priced ? priceLabel(filters,language,t) : t('Sa iznosom')}
     active={priced} onPress={() => apply(priceChoice(filters, priced ? 'ANY' : 'PRICE'))} />
-  const area = filters.mode === 'REMOTE' ? undefined : filters.area
+  // Panning changes the viewport, not the user's explicit place filters.
+  const area = filters.mode === 'REMOTE' || filters.area?.kind === 'bounds' ? undefined : filters.area
   const city = pickedCity(area)
-  const areaLabel = city ? placeName(city, language) : area?.kind === 'near' ? t('U blizini') : t('Deo mape')
+  const areaLabel = city ? placeName(city, language) : t('U blizini')
   return <View style={s.root} pointerEvents="box-none"
     onLayout={event => measure(event.nativeEvent.layout.height)}>
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.backing, backing]} />
@@ -166,7 +167,7 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.rail}
           accessibilityLabel={t('Brzi filteri')} contentContainerStyle={s.chips}>
           <AudienceChoice forMe={filters.forMe} change={forMe => apply(chooseAudience(filters,forMe))} />
-          {area && <Capsule testID="chip-place" label={area.kind !== 'bounds' && area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
+          {area && <Capsule testID="chip-place" label={area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
             active onPress={() => apply(chooseArea(filters))} />}
           {filters.query && <Capsule testID="chip-query" label={filters.query} active onPress={() => apply({ ...filters, query: '' })} />}
           {filters.market && <Capsule testID="chip-market" label={marketName(filters.market, language)} active

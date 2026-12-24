@@ -64,14 +64,14 @@ export const geo = {
     sq: 'Çaktivizoni kërkimin',
     en: 'Turn off search',
   },
-  'Gemini čita poruke. Ako uključite pretragu, LocationIQ dobija naziv mesta ili adresu i proverava položaj oznake. GPS nije potreban.': {
-    'sr-Cyrl': 'Gemini чита поруке. Ако укључите претрагу, LocationIQ добија назив места или адресу и проверава положај ознаке. GPS није потребан.',
-    bs: 'Gemini čita poruke. Ako uključite pretragu, LocationIQ dobija naziv mjesta ili adresu i provjerava položaj oznake. GPS nije potreban.',
-    hr: 'Gemini čita poruke. Ako uključite pretraživanje, LocationIQ prima naziv mjesta ili adresu i provjerava položaj oznake. GPS nije potreban.',
-    sl: 'Gemini bere sporočila. Če vklopite iskanje, LocationIQ prejme ime kraja ali naslov in preveri položaj oznake. GPS ni potreben.',
-    mk: 'Gemini ги чита пораките. Ако го вклучите пребарувањето, LocationIQ добива име на место или адреса и ја проверува положбата на ознаката. GPS не е потребен.',
-    sq: 'Gemini lexon mesazhet. Kur aktivizoni kërkimin, LocationIQ merr emrin e vendit ose adresën dhe verifikon pozicionin e shenjës. Nuk nevojitet GPS.',
-    en: 'Gemini reads your messages. With search on, LocationIQ gets a place name or address and checks the pin position. No GPS access is needed.',
+  'Za pretragu šaljemo servisu LocationIQ naziv mesta, adresu ili položaj pina. GPS nije potreban.': {
+    'sr-Cyrl': 'За претрагу шаљемо сервису LocationIQ назив места, адресу или положај пина. GPS није потребан.',
+    bs: 'Za pretragu šaljemo servisu LocationIQ naziv mjesta, adresu ili položaj oznake. GPS nije potreban.',
+    hr: 'Za pretraživanje šaljemo usluzi LocationIQ naziv mjesta, adresu ili položaj oznake. GPS nije potreban.',
+    sl: 'Za iskanje ponudniku LocationIQ pošljemo ime kraja, naslov ali položaj oznake. GPS ni potreben.',
+    mk: 'За пребарување на LocationIQ му го испраќаме името на местото, адресата или положбата на ознаката. Не е потребен GPS.',
+    sq: 'Për kërkimin, i dërgojmë LocationIQ emrin e vendit, adresën ose pozicionin e shenjës. Nuk kërkohet GPS.',
+    en: 'To find the place, we send the place name, address or pin position to LocationIQ. No GPS access is needed.',
   },
   'Bez pretrage sami birate mesto. Promena važi za ovaj nalog na ovom uređaju i ne menja potvrđene pinove.': {
     'sr-Cyrl': 'Без претраге сами бирате место. Промена важи за овај налог на овом уређају и не мења потврђене пинове.',

@@ -297,7 +297,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   latest.current=turn
   // Voice consent and the map setting have independent lifetimes.
   const searchOption=!work && (mapChoice.state==='choose' || mapChoice.failed)
-    ? {label:t('Automatska pretraga mesta'),detail:t('Gemini čita poruke. Ako uključite pretragu, LocationIQ dobija naziv mesta ili adresu i proverava položaj oznake. GPS nije potreban.')} : undefined
+    ? {label:t('Automatska pretraga mesta'),detail:t('Za pretragu šaljemo servisu LocationIQ naziv mesta, adresu ili položaj pina. GPS nije potreban.')} : undefined
   const rememberMap=async(enabled:boolean,proceed?:()=>void)=>{
     if (latest.current!==turn || mapChoice.saving) return
     const stored=await mapChoice.select(enabled)
@@ -559,17 +559,19 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     <Sheet title={menu==='map' || menu==='sendMap' || menu==='retryMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
       visible={!!menu} onClose={close}>
       {menu==='menu' ? <>
-        {!work && !completed && <Row icon={MapPinIcon} label={t('Automatska pretraga mesta')} disabled={locked}
+        {!work && !completed && <Row icon={MapPinIcon} label={t('Mesto na mapi')} disabled={locked || mapChoice.state==='loading'}
+          detail={mapChoice.enabled?t('Automatska pretraga mesta'):mapChoice.state==='manual'?t('Ručno biranje mesta'):undefined}
           testID="map-assist-options" onPress={() => open('map')} />}
         <Row icon={InfoIcon} label={t('Kako radi AI pomoćnik?')} onPress={() => open('info')}/>
         {d && <Row icon={TrashIcon} danger disabled={locked} label={t('Obrišite razgovor')} onPress={() => open('remove')}/>}
       </> : menu==='map' || menu==='sendMap' || menu==='retryMap' ? <>
         <MapNotice/>
-        <MapChoiceButtons submitting={menu!=='map'} select={enabled=>{
-          close()
-          void rememberMap(enabled,menu==='sendMap' ? ()=>send(enabled)
-            : menu==='retryMap' && retryMap ? ()=>retry(enabled) : undefined)
-        }}/>
+        <MapChoiceButtons submitting={menu!=='map'} current={mapChoice.enabled?'assist':mapChoice.state==='manual'?'manual':undefined}
+          select={enabled=>{
+            close()
+            void rememberMap(enabled,menu==='sendMap' ? ()=>send(enabled)
+              : menu==='retryMap' && retryMap ? ()=>retry(enabled) : undefined)
+          }}/>
       </> : menu==='remove' ? <>
         <T>{completed ? t('Objavljeni podaci ostaju nepromenjeni.') : t('Obrisaćete i sačuvani nacrt. Ova radnja je trajna.')}</T>
         <Button variant="destructive" label={t('Obrišite razgovor')} onPress={() => {close();void session.mutate('drafts.remove')}} />
