@@ -499,7 +499,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       text:'Stablo se promenilo. Za svaki revisit ponovo izaberite istu veštinu po značenju u novom stablu. Kada postoji vratite njen ref i newLevels=[]. U profilu koristite replaceIndex. Očuvajte svojstvo, način i predaju. Ne pominjite korisniku tehničku izmenu.',
     }] : []),...(checkPlacement ? [{
       text:input.role==='NEED'
-        ? 'Uporedite opis posla i known.scope sa užim uslugama u known.services[0].narrower. Ako tražena veština spada u neku od njih, sada u task dopunite services tim užim ref i eventualnom novom specijalnošću. Zadržite druge uslove. Bez promene izostavite.'
+        ? 'Za REQUEST prvo u task unesite sve nove uslove iz text (time, duration, payment, people). Zatim prema poslu i known.scope proverite known.services[0].narrower i po potrebi suzite services preko ref i newLevels.'
         : 'U known.services je predlog novog posla. Proverite da li je newLevels vrsta neke od usluga u narrower. Tada uz replaceIndex ispravite u services i taj ref uz ostatak novih nivoa i sačuvajte ostale uslove. Bez promene izostavite.',
     }] : []),...(event ? [{text:event.instruction}] : []),...(correction ? [{
       text:repairInstructions(correction,input.role)+(previousChanges
