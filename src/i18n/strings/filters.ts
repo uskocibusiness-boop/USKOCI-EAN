@@ -124,6 +124,10 @@ export const filters = {
     mk: 'Барем еден начин на работа останува вклучен.', sq: 'Të paktën një mënyrë pune mbetet aktive.',
     en: 'At least one work arrangement stays selected.',
   },
+  'Pretraga': {
+    'sr-Cyrl': 'Претрага', bs: 'Pretraga', hr: 'Pretraga', sl: 'Iskanje',
+    mk: 'Пребарување', sq: 'Kërkim', en: 'Search',
+  },
   'Filteri · {n}': {
     'sr-Cyrl': 'Филтери · {n}', bs: 'Filteri · {n}', hr: 'Filtri · {n}', sl: 'Filtri · {n}',
     mk: 'Филтри · {n}', sq: 'Filtrat · {n}', en: 'Filters · {n}',

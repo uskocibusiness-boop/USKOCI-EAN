@@ -59,7 +59,9 @@ function summary(f: Filters, language: Language, t: Translator) {
 export function FilterEditor({ visible, initial, close, apply, refresh, refreshing }: Props) {
   const { t, language } = useLocale()
   const { width, fontScale } = useWindowDimensions()
-  const compact = width / Math.max(1,fontScale) < 344
+  const textWidth = width / Math.max(1,fontScale)
+  const compact = textWidth < 344
+  const shortLabels = textWidth < 250
   const { account } = useAccount()
   const cache = useSavedSearches(account.userId)
   const [draft, change] = useState<Filters>(initial)
@@ -136,7 +138,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     apply({ ...draft, query: query.trim() }, focus && !remote, remote ? undefined : point)
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
-  const title = !count ? t('Pretraga i filteri') : width / Math.max(1,fontScale) < 250
+  const title = !count ? t('Pretraga i filteri') : shortLabels
     ? t('Filteri · {n}', { n: count }) : t('Pretraga i filteri · {n}', { n: count })
   return <Sheet title={title}
     visible={visible} onClose={close} keyboard testID="task-filters"
@@ -149,7 +151,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
     </View>}>
     {open!=='area' && <Field label={t('Šta tražite?')} hideLabel value={draft.query}
       onChangeText={query => change({ ...draft, query })} onSubmitEditing={event => accept(event.nativeEvent.text)}
-      placeholder={compact ? t('Šta tražite?') : t('Naziv ili opis zadatka')} autoCorrect={false} returnKeyType="search" maxLength={120} testID="filter-query"
+      placeholder={shortLabels ? t('Pretraga') : compact ? t('Šta tražite?') : t('Naziv ili opis zadatka')} autoCorrect={false} returnKeyType="search" maxLength={120} testID="filter-query"
       suffix={draft.query ? <IconButton plain icon={XIcon} label={t('Obrišite pretragu')} testID="filter-clear-query"
         onPress={() => change({ ...draft, query: '' })} /> : <MagnifyingGlassIcon style={s.search} size={22} color={color.secondary} />} />}
     <View>

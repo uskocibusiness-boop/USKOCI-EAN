@@ -71,6 +71,8 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
   try {
     await render(filters.clearedFilters,'basic')
     assert.ok(get('task-filters')?.keyboard)
+    assert.equal(get('filter-query')?.placeholder,'Pretraga')
+    assert.equal(get('filter-query')?.label,'Šta tražite?')
     for(const [id,summary] of [['mode','Na lokaciji i na daljinu'],['day','Bilo kada'],['order','Najnoviji'],['price','Sve cene i ponude']] as const) {
       const key='filter-'+id
       assert.equal(visible(summary),1)
@@ -105,6 +107,7 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
     marketList.push({currency:'EUR'})
     size={width:411,fontScale:1}
     await render({...filters.defaults,withPrice:true},'currencies')
+    assert.equal(get('filter-query')?.placeholder,'Naziv ili opis zadatka')
     await press('filter-price')
     assert.equal(visible('Valuta'),1)
     assert.equal(get('filter-min-amount')?.placeholder,'Bez ograničenja')

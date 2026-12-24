@@ -7,6 +7,8 @@ import test from 'node:test'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
 import * as model from '../../src/support/model.ts'
+import * as offer from '../../src/jobs/offer.ts'
+import * as deadline from '../../src/jobs/deadline.ts'
 import * as theme from '../../src/ui/theme.ts'
 
 const require=createRequire(import.meta.url)
@@ -57,10 +59,10 @@ test('a single support topic with an editable message and keyboard-aware send',a
     'expo-router':{router:{push:(path:string)=>{route=path}}},
     '@/account/shared':{useVisit:()=>()=>()=>here},'@/i18n':{useT:()=>String,useLocale:()=>({t:String,language:'sr-Latn'})},
     '@/data/requests':{useCommand:()=>command},'@/data/rpc':{Failure},'@/data/errors':{explain:noop},
-    '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/theme':theme,'@/ui/page':{Sheet:widget},
+    '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/theme':theme,'@/ui/page':{Sheet:widget,Rule:noop},
     '@/ui/controls':{T:widget,Row:widget,Check:widget,Touch:widget,Button:widget,IconButton:widget,Notice:widget,Field:widget,LinkButton:widget},
     '@/media':{PhotoButton:widget,MediaPhoto:widget,discardMedia:async(id:string)=>{discarded.push(id)}},
-    './model':model,'./offer':{taskAction:noop},
+    './model':model,'./offer':offer,'./deadline.ts':deadline,'./card':{Fact:widget},'./problem':{issue:noop},
   }
   function load(file:string,expose='') {
     const source=readFileSync(new URL('../../src/'+file,import.meta.url),'utf8')
@@ -85,6 +87,43 @@ test('a single support topic with an editable message and keyboard-aware send',a
     await render()
   }
   try {
+    await suite.test('owner actions stay separate from map and help, and require a fresh decision',async()=>{
+      const task={id:taskId,mine:true,state:'OPEN',mode:'ON_SITE',free:1,people:1,version:3,
+        title:'Montaža police',places:[{}],closesAt:null}
+      let exits=0
+      const menu=async(patch:object={},fresh=true)=>{
+        if (fresh) key++
+        await act(async()=>root.render(h(TaskOptions,{key,job:{...task,...patch},visible:true,
+          close:()=>{exits++},reload:noop})))
+      }
+      await menu()
+      assert.equal(get('task-options').title,'Opcije zadatka')
+      assert.deepEqual([...active].filter(p=>p.onPress).map(p=>p.testID),['task-map','task-support','task-cancel'])
+      await press('task-map')
+      assert.equal(route,'/zadaci?selectedId='+taskId)
+      await menu()
+      await press('task-cancel')
+      assert.ok(words().includes(task.title) && get('task-confirm'))
+      await press('task-back')
+      assert.ok(!find('task-confirm') && get('task-map'))
+      await press('task-cancel')
+      await menu({state:'CLOSED'},false)
+      assert.ok(!find('task-confirm') && get('task-reopen') && !find('task-map'))
+      await menu({people:2})
+      assert.ok(get('task-close') && !find('task-cancel'))
+      await menu({mine:false})
+      assert.ok(get('task-map') && !find('task-cancel'))
+      for (const patch of [{mode:'REMOTE'},{places:[]},{restricted:true},{closesAt:'2000-01-01T00:00:00Z'}]) {
+        await menu(patch)
+        assert.ok(!find('task-map') && get('task-support'))
+      }
+      assert.deepEqual(calls,[])
+      await menu()
+      await press('task-cancel')
+      await press('task-confirm')
+      assert.equal(exits,2)
+      assert.deepEqual(calls.splice(0),[['tasks.cancel',{id:taskId,version:3,confirm:true}]])
+    })
     await suite.test('the menu distinguishes the owner’s support request from a report on someone else’s task',async()=>{
       for (const mine of [true,false]) {
         await act(async()=>root.render(h(TaskOptions,{job:{id:taskId,mine},visible:true,close:noop,reload:noop})))

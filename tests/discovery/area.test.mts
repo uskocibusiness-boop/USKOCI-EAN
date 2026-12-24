@@ -48,14 +48,14 @@ test('choose a centre before distance, preserve manual edits and never switch lo
     modules['./'+fileName]=out
   }
   const {AreaEditor}=modules['./area.tsx'] as typeof import('../../src/discovery/area.tsx')
-  let current=filters.defaults, fontScale=1.6
+  let current=filters.defaults, fontScale=1
   const show=()=>root.render(h(AreaEditor,{filters:current,typing:value=>{typing=value},
     update:next=>{current=next;show()},remotePoint:()=>{locations++}}))
   try {
     await act(async()=>show())
     assert.ok(get('filter-place') && get('filter-near') && !get('filter-radius-10'))
     assert.equal(get('filter-place')?.placeholder,'Grad ili opština')
-    fontScale=2
+    fontScale=1.6
     await act(async()=>show())
     assert.equal(get('filter-place')?.placeholder,'Mesto')
     assert.equal(get('filter-place')?.label,'Grad ili opština')

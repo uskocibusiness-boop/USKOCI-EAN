@@ -121,7 +121,7 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
           selected={market === item.id} onPress={() => pick(chooseMarket(filters, item.id))} />)}
       </View>}
       <Field label={t('Grad ili opština')} hideLabel value={text} onChangeText={edit}
-        placeholder={width / Math.max(1,fontScale) < 200 ? t('Mesto') : t('Grad ili opština')} autoCapitalize="words" submitBehavior="submit"
+        placeholder={width / Math.max(1,fontScale) < 250 ? t('Mesto') : t('Grad ili opština')} autoCapitalize="words" submitBehavior="submit"
         autoCorrect={false} autoComplete="off" returnKeyType="search" maxLength={80} testID="filter-place"
         onSubmitEditing={event=>{
           const value = event.nativeEvent.text

@@ -1,6 +1,10 @@
 import type { FeatureStrings } from './types.ts'
 
 export const jobs = {
+  'Opcije zadatka': {
+    'sr-Cyrl': 'Опције задатка', bs: 'Opcije zadatka', hr: 'Opcije zadatka', sl: 'Možnosti opravila',
+    mk: 'Опции за задачата', sq: 'Opsionet e detyrës', en: 'Task options',
+  },
   'Tražite ponude': {
     'sr-Cyrl': 'Тражите понуде',
     bs: 'Tražite ponude',

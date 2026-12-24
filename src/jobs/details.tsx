@@ -22,6 +22,7 @@ import { JobPhotos } from './photos'
 import { ownerStops } from './stops'
 import { jobState } from './format'
 import { applyStatus, taskAction, taskReads, type TaskAction } from './offer'
+import { deadlinePassed } from './deadline.ts'
 import { useDeadline } from './use-deadline'
 import { issue } from './problem'
 import { ownerTabs, Sections, type SectionName } from './sections'
@@ -33,6 +34,8 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   const {run,error,pending,clear}=useCommand()
   const [requested,choose]=useState<TaskAction>()
   const action=taskAction(job)
+  const showMap=job.state==='OPEN' && job.mode==='ON_SITE' && !job.restricted &&
+    job.places.length>0 && !deadlinePassed(job.closesAt)
   const confirm=requested===action ? requested : undefined
   const title=action==='close'?t('Zatvorite prijave'):action==='reopen'?t('Ponovo otvorite prijave'):t('Otkažite zadatak')
   const text=action==='close'?t('Preostale prijave se zatvaraju. Postojeći dogovori ostaju otvoreni.'):
@@ -47,22 +50,25 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
     if (receipt) close()
     else reload()
   }
-  return <Sheet visible={visible} title={confirm?title:t('Opcije')} testID="task-options" onClose={()=>{if (!pending) close()}}
-    footer={confirm && <Button label={title} loading={pending} disabled={confirm!==action} onPress={submit}
-      testID="task-confirm" variant={confirm==='reopen'?'primary':'destructive'}/>}>
+  return <Sheet visible={visible} title={confirm?title:t('Opcije zadatka')} testID="task-options"
+    scrollFooterOnShortScreen onClose={()=>{if (!pending) close()}}
+    footer={confirm && <View style={s.decisions}>
+      <LinkButton style={s.middle} testID="task-back" disabled={pending} label={t('Odustanite')}
+        onPress={()=>{clear();choose(undefined)}}/>
+      <Button label={title} loading={pending} disabled={confirm!==action} onPress={submit}
+        testID="task-confirm" variant={confirm==='reopen'?'primary':'destructive'}/>
+    </View>}>
     {confirm ? <>
       <Fact art="tasks"><T tone="action">{job.title}</T></Fact>
       <Notice kind={confirm==='reopen'?'info':'warning'} text={text}/>
       <Notice text={issue(error,t,language)}/>
-      <LinkButton style={s.middle} disabled={pending} label={t('Odustanite')}
-        onPress={()=>{clear();choose(undefined)}}/>
     </> : <>
-      {job.state==='OPEN' && job.mode==='ON_SITE' &&
-        <Row label={t('Prikažite na mapi')} art="map" onPress={()=>go('/zadaci?selectedId='+job.id)}/>}
+      {showMap &&
+        <Row testID="task-map" label={t('Prikažite na mapi')} art="map" onPress={()=>go('/zadaci?selectedId='+job.id)}/>}
       {action && action!=='cancel' && <Row testID={'task-'+action} label={title} art="applications"
         onPress={()=>choose(action)}/>}
-      {!job.mine && <Row art="support" label={t('Prijavite zadatak')} onPress={()=>go('/podrska?taskId='+job.id)}/>}
-      {job.mine && <Row art="support" label={t('Pomoć i podrška')} onPress={()=>go('/podrska?taskId='+job.id+'&topic=SERVICE')}/>}
+      <Row testID="task-support" art="support" label={job.mine?t('Pomoć i podrška'):t('Prijavite zadatak')}
+        onPress={()=>go('/podrska?taskId='+job.id+(job.mine?'&topic=SERVICE':''))}/>
       {action==='cancel' && <>
         <Rule/>
         <Row testID="task-cancel" art="cancelTask" label={title} danger onPress={()=>choose(action)}/>
@@ -160,6 +166,7 @@ export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicat
 
 const s=StyleSheet.create({
   overview:{gap:15},
+  decisions:{gap:8},
   middle:{alignSelf:'center'},
   meta:{flexDirection:'row',alignItems:'center',justifyContent:'space-between',gap:12,flexWrap:'wrap'},
   time:{flexShrink:1},

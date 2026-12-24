@@ -35,7 +35,7 @@ function header(width:number,fontScale:number,locale:Locale,badge:number,owner=t
     select:key=>selected.push(key),counts:owner?{agreements:badge,applications:badge,messages:badge}:{},options:()=>{}})
   const rows=children(tree)
   const list=children(rows.at(-1)!).find(n=>n.props.accessibilityRole==='tablist')!
-  return {tabs:children(list),wide:rows.length>1,selected,t}
+  return {tabs:children(list),wide:rows.length>1,nav:rows.length>1 ? children(rows[0]!) : [],selected,t}
 }
 
 test('task handshake is taller without moving the neighboring labels or hiding a sleeve behind the count',()=>{
@@ -63,6 +63,16 @@ test('task handshake is taller without moving the neighboring labels or hiding a
   }
   const {tabs}=header(360,1,'sr-Latn',5,false)
   assert.deepEqual(tabs.map(n=>n.props.accessibilityLabel),['Pregled','Poruke'])
+})
+
+test('task name, back and menu stay above the icons even in wide portrait and landscape',()=>{
+  for(const width of [320,368,393,411,600,840])for(const fontScale of [1,1.6,2]) {
+    const {nav,tabs}=header(width,fontScale,'sr-Latn',0)
+    assert.deepEqual(nav.map(item=>item.props.accessibilityRole ?? item.type),['button','header','button'])
+    assert.equal(nav[1]!.props.children,'Zadatak')
+    assert.equal(tabs.length,4)
+    assert.equal(header(width,fontScale,'sr-Latn',0,false).wide,false)
+  }
 })
 
 test('localized owner tabs leave room for the full name, touch target, handshake and a 99+ count',()=>{

@@ -25,7 +25,7 @@ export function DayNumber({ date, today, selected, muted, inRange }: DayProps) {
 export function CalendarHeading({ title, style }: { title: string; style: StyleProp<TextStyle> }) {
   const { width } = useWindowDimensions()
   return <T tone="card" accessibilityLiveRegion="polite" style={style}
-    maxFontSizeMultiplier={Math.max(1.35,width/205)}>{title}</T>
+    maxFontSizeMultiplier={Math.max(1.35,width/220)}>{title}</T>
 }
 
 export const monthLayout = StyleSheet.create({

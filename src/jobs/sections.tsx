@@ -24,14 +24,13 @@ export function Sections({current,select,sections,options,counts}: {
   const labels:Record<SectionName,string>={
     overview:t('Pregled'),agreements:t('Dogovori'),applications:t('Prijave'),messages:t('Poruke'),
   }
-  // Keep the same four destinations and their badges in view. Give them
-  // the full width when the back and menu buttons would squeeze the labels.
+  // Keep task navigation above the four sections at every width and font size.
+  const wideTabs=sections.length>2
   const longNames=labels.agreements.length>9
-  const wideTabs=sections.length>2 && (width<(longNames?440:368) || fontScale>1.15)
   // At full width the widest labels in Uskoci Sans take up to 7 em
   // (Marrëveshjet) or 5.5 em (Договори) in four equal columns.
   const tabWidth=(width-(wideTabs?8:100))/sections.length
-  const labelFloor=wideTabs ? Math.min(.8,(width-8)/4/(13*Math.min(fontScale,1.25)*(longNames?7:5.5))) : .8
+  const labelFloor=wideTabs ? Math.min(.8,tabWidth/(13*Math.min(fontScale,1.25)*(longNames?7:5.5))) : .8
   const previous=<IconButton label={t('Nazad')} icon={ArrowLeftIcon} plain onPress={back} />
   const menu=options && <IconButton icon={DotsThreeIcon} plain size={26} testID="detail-more" label={t('Opcije')} onPress={options} />
   return <View style={s.header}>
