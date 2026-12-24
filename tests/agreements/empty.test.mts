@@ -13,7 +13,7 @@ const source=readFileSync(new URL('../../src/agreements/list.tsx',import.meta.ur
 const code=ts.transpileModule(source,{fileName:'list.tsx',compilerOptions:{
   module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,
 }}).outputText
-type Props={taskId?:string;role?:'OWNER'|'WORKER';text?:string;active?:boolean}
+type Props={taskId?:string;selection?:{role?:'OWNER'|'WORKER';state?:string;text?:string};active?:boolean}
 type List={data:object[];ListEmptyComponent:React.ReactNode;renderItem:(row:{item:object})=>React.ReactNode}
 
 function render(props:Props,state:'empty'|'loading'|'typing'|'failed'|'populated'='empty',language?:'sr-Cyrl'|'en') {
@@ -28,6 +28,7 @@ function render(props:Props,state:'empty'|'loading'|'typing'|'failed'|'populated
     '@/ui/loading':{Reveal:({children}:{children:React.ReactNode})=>children,ListLoading:()=>'loading'},
     '@/account/shared':{Retry:()=>'retry'},
     '@/ui/search':{SearchBar:()=>null},
+    'react-native-safe-area-context':{useSafeAreaInsets:()=>({left:0,right:0})},
     '@/ui/theme':{color:{}},
     '@/ui/page':{Empty:({title,detail}:{title:string;detail?:string})=>[title,detail].filter(Boolean).join('\n')},
     './card':{AgreementCard:({sameJob}:{sameJob:boolean})=>sameJob?'task row':'overview row'},
@@ -37,32 +38,30 @@ function render(props:Props,state:'empty'|'loading'|'typing'|'failed'|'populated
   return renderToStaticMarkup(React.createElement(out.AgreementList,props))
 }
 
-test('only the owner confirms the choice in a task application',()=>{
+test('empty task lists show a single short message in each script',()=>{
   const task={taskId:'demo'}
-  assert.equal(render(task),'Još nema dogovora za ovaj zadatak.\nDogovor nastaje kad u prijavi potvrdite izbor osobe.')
-  assert.equal(render(task,'empty','sr-Cyrl'),'Још нема договора за овај задатак.\nДоговор настаје кад у пријави потврдите избор особе.')
-  assert.match(render(task,'empty','en'),/when you confirm your choice on the application/)
+  assert.equal(render(task),'Još nema dogovora za ovaj zadatak.')
+  assert.equal(render(task,'empty','sr-Cyrl'),'Још нема договора за овај задатак.')
+  assert.equal(render(task,'empty','en'),'No agreements for this task yet.')
   assert.equal(render(task,'populated'),'task row')
 })
 
-test('empty states distinguish both roles and never explain a new agreement in past or search results',()=>{
-  assert.equal(render({text:'  '}),'Nemate aktivnih dogovora.\nDogovor nastaje kad autor zadatka potvrdi izbor osobe koja se prijavila.')
-  assert.match(render({role:'WORKER'},'empty','en'),/when the person who posted the task accepts your application/)
+test('filtered and unfiltered empty results do not add onboarding text',()=>{
+  assert.equal(render({selection:{text:'  '}}),'Nemate aktivnih dogovora.')
   assert.equal(render({active:false}),'Još nema prethodnih dogovora')
   assert.equal(render({},'populated'),'overview row')
   for (const active of [true,false]) {
-    assert.equal(render({active,text:'polica'}),'Nema dogovora za ovu pretragu.')
+    assert.equal(render({active,selection:{text:'polica'}}),'Nema dogovora za ovu pretragu.')
     for (const role of ['OWNER','WORKER'] as const) {
-      const detail=role==='OWNER'?'Dogovor nastaje kad u prijavi potvrdite izbor osobe.':
-        'Dogovor nastaje kad autor zadatka prihvati vašu prijavu.'
-      assert.equal(render({active,role}),'Nema dogovora u ovoj ulozi.'+(active?'\n'+detail:''))
-      assert.equal(render({active,role,text:'polica'}),'Nema dogovora za ovu pretragu.')
+      assert.equal(render({active,selection:{role}}),'Nema dogovora u ovoj ulozi.')
+      assert.equal(render({active,selection:{role,state:active?'PROBLEM':'DONE'}}),'Nema dogovora za ovu pretragu.')
+      assert.equal(render({active,selection:{role,text:'polica'}}),'Nema dogovora za ovu pretragu.')
     }
   }
 })
 
 test('a pending search or a failed read never claims the list is empty',()=>{
-  assert.equal(render({text:'polica'},'typing'),'loading')
+  assert.equal(render({selection:{text:'polica'}},'typing'),'loading')
   assert.equal(render({taskId:'demo'},'loading'),'loading')
   assert.equal(render({taskId:'demo'},'failed'),'retry')
 })

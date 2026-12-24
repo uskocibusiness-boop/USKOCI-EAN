@@ -101,32 +101,25 @@ export const agreements = {
     sq: 'Ende nuk ka marrëveshje të mëparshme',
     en: 'No past agreements yet',
   },
-  'Dogovor nastaje kad autor zadatka potvrdi izbor osobe koja se prijavila.': {
-    'sr-Cyrl': 'Договор настаје кад аутор задатка потврди избор особе која се пријавила.',
-    bs: 'Dogovor nastaje kad autor zadatka potvrdi izbor osobe koja se prijavila.',
-    hr: 'Dogovor nastaje kad autor zadatka potvrdi odabir osobe koja se prijavila.',
-    sl: 'Dogovor nastane, ko avtor naloge potrdi izbiro osebe, ki se je prijavila.',
-    mk: 'Договорот се склучува кога авторот на задачата ќе го потврди изборот на пријавеното лице.',
-    sq: 'Marrëveshja lidhet kur autori i detyrës konfirmon zgjedhjen e aplikantit.',
-    en: 'An agreement starts when the person who posted the task confirms their choice of applicant.',
+  'Filteri dogovora': {
+    'sr-Cyrl': 'Филтери договора', bs: 'Filteri dogovora', hr: 'Filtri dogovora', sl: 'Filtri dogovorov',
+    mk: 'Филтри за договори', sq: 'Filtrat e marrëveshjeve', en: 'Agreement filters',
   },
-  'Dogovor nastaje kad u prijavi potvrdite izbor osobe.': {
-    'sr-Cyrl': 'Договор настаје кад у пријави потврдите избор особе.',
-    bs: 'Dogovor nastaje kad u prijavi potvrdite izbor osobe.',
-    hr: 'Dogovor nastaje kad u prijavi potvrdite odabir osobe.',
-    sl: 'Dogovor nastane, ko v prijavi potrdite izbiro osebe.',
-    mk: 'Договорот се склучува кога во пријавата ќе го потврдите изборот на лицето.',
-    sq: 'Marrëveshja lidhet kur konfirmoni zgjedhjen e personit në aplikim.',
-    en: 'An agreement starts when you confirm your choice on the application.',
+  'Sve uloge': {
+    'sr-Cyrl': 'Све улоге', bs: 'Sve uloge', hr: 'Sve uloge', sl: 'Vse vloge',
+    mk: 'Сите улоги', sq: 'Të gjitha rolet', en: 'All roles',
   },
-  'Dogovor nastaje kad autor zadatka prihvati vašu prijavu.': {
-    'sr-Cyrl': 'Договор настаје кад аутор задатка прихвати вашу пријаву.',
-    bs: 'Dogovor nastaje kad autor zadatka prihvati vašu prijavu.',
-    hr: 'Dogovor nastaje kad autor zadatka prihvati vašu prijavu.',
-    sl: 'Dogovor nastane, ko avtor naloge sprejme vašo prijavo.',
-    mk: 'Договорот се склучува кога авторот на задачата ќе ја прифати вашата пријава.',
-    sq: 'Marrëveshja lidhet kur autori i detyrës pranon aplikimin tuaj.',
-    en: 'An agreement starts when the person who posted the task accepts your application.',
+  'Sva stanja': {
+    'sr-Cyrl': 'Сва стања', bs: 'Sva stanja', hr: 'Sva stanja', sl: 'Vsa stanja',
+    mk: 'Сите состојби', sq: 'Të gjitha gjendjet', en: 'All statuses',
+  },
+  'Stanje dogovora': {
+    'sr-Cyrl': 'Стање договора', bs: 'Stanje dogovora', hr: 'Stanje dogovora', sl: 'Stanje dogovora',
+    mk: 'Состојба на договорот', sq: 'Gjendja e marrëveshjes', en: 'Agreement status',
+  },
+  'Prikažite dogovore': {
+    'sr-Cyrl': 'Прикажите договоре', bs: 'Prikažite dogovore', hr: 'Prikažite dogovore', sl: 'Pokažite dogovore',
+    mk: 'Прикажете договори', sq: 'Shfaq marrëveshjet', en: 'Show agreements',
   },
   'Uloga u dogovoru': {
     'sr-Cyrl': 'Улога у договору',

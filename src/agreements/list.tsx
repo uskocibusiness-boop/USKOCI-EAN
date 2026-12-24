@@ -2,12 +2,12 @@ import { useEffect, useState } from 'react'
 import { FlatList, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
-import { CalendarBlankIcon, CheckIcon, SlidersHorizontalIcon } from '@/ui/icons'
+import { CalendarBlankIcon, SlidersHorizontalIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
 import { useResults } from '@/messages/use-results'
 import { Retry } from '@/account/shared'
-import { IconButton, Row, Touch } from '@/ui/controls'
+import { Button, Chip, IconButton, LinkButton, T } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet } from '@/ui/page'
 import { SwitchTabs } from '@/ui/switch-tabs'
 import { MainHeader } from '@/ui/main-header'
@@ -15,32 +15,94 @@ import { SearchBar } from '@/ui/search'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import { AgreementCard } from './card'
+import type { AgreementState } from '@/jobs/models'
 import type { Agreement } from './models'
 
-type Role = 'OWNER'|'WORKER'|undefined
+type Role = 'OWNER' | 'WORKER'
+type Filters = { role?: Role; state?: AgreementState }
+type Selection = Filters & { text?: string }
+const current: AgreementState[] = ['ACTIVE','AWAITING','PROBLEM','CANCEL_PENDING']
+const previous: AgreementState[] = ['DONE','CANCELLED']
 
-export function AgreementList({ taskId, role, text='', active=true }: {
-  taskId?:string; role?:Role; text?:string; active?:boolean
+function AgreementFilters({ active, value, apply }: {
+  active:boolean; value:Filters; apply:(filters:Filters)=>void
+}) {
+  const t = useT()
+  const [draft, edit] = useState<Filters>()
+  const close = () => edit(undefined)
+  const roleName = (role?:Role) => role === 'OWNER' ? t('Vi ste objavili') :
+    role === 'WORKER' ? t('Vi uskačete') : t('Sve uloge')
+  const stateName = (state?:AgreementState) => {
+    switch (state) {
+      case 'ACTIVE': return t('U toku')
+      case 'AWAITING': return t('Čeka se potvrda')
+      case 'PROBLEM': return t('Prijavljen problem')
+      case 'CANCEL_PENDING': return t('Predlog prekida')
+      case 'DONE': return t('Završeno')
+      case 'CANCELLED': return t('Prekinuto')
+      default: return t('Sva stanja')
+    }
+  }
+  const count = Number(!!value.role) + Number(!!value.state)
+  const label = [t('Filteri dogovora'), value.role && roleName(value.role),
+    value.state && stateName(value.state)].filter(Boolean).join(', ')
+  return <>
+    <IconButton plain testID="agreements-filters" label={label} icon={SlidersHorizontalIcon} badge={count}
+      ink={color.green} style={s.filter} onPress={()=>{Keyboard.dismiss();edit({ role:value.role, state:value.state })}} />
+    <Sheet title={t('Filteri dogovora')} visible={!!draft} onClose={close} testID="agreements-filter-sheet"
+      scrollFooterOnShortScreen footer={<>
+        <Button label={t('Prikažite dogovore')} testID="agreements-filter-apply"
+          onPress={()=>{if (draft) apply(draft); close()}} />
+        <LinkButton label={t('Obrišite izbor')} testID="agreements-filter-reset" style={{alignSelf:'center'}}
+          disabled={!draft?.role && !draft?.state && !count} onPress={()=>{apply({});close()}} />
+      </>}>
+      <T tone="card" accessibilityRole="header">{t('Uloga u dogovoru')}</T>
+      <View style={s.options}>
+        {([undefined,'OWNER','WORKER'] as const).map(role=>
+          <Chip key={role??'all'} testID={'agreements-filter-role-'+(role??'all')} label={roleName(role)}
+            selected={draft?.role===role} onPress={()=>edit({...draft,role})} />)}
+      </View>
+      <T tone="card" accessibilityRole="header">{t('Stanje dogovora')}</T>
+      <View style={s.options}>
+        {[undefined,...(active ? current : previous)].map(state=>
+          <Chip key={state??'all'} testID={'agreements-filter-state-'+(state??'all')} label={stateName(state)}
+            selected={draft?.state===state} onPress={()=>edit({...draft,state})} />)}
+      </View>
+    </Sheet>
+  </>
+}
+
+export function AgreementList({ taskId, active=true, selection, update }: {
+  taskId?:string; active?:boolean; selection?:Selection; update?:(value:Selection)=>void
 }) {
   const [local,change]=useState('')
   const [focused,focus]=useState(false)
-  const term=(taskId ? local : text).slice(0,100)
-  const query = useTerm(term)
+  const { role,state,text=local }=selection??{}
+  const term=text.slice(0,100)
+  const query=useTerm(term)
   const searching=term.trim()!==query
-  const {width}=useWindowDimensions()
-  const result = usePages<Agreement>('agreements.list',{ taskId,role,active,query:query||undefined },
-    row => ({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
-  const filterKey=JSON.stringify([taskId,active,query,role])
+  const {width,fontScale}=useWindowDimensions()
+  const {left,right}=useSafeAreaInsets()
+  const short=!!taskId || Math.min(760,width-2*Math.max(left,right))<145+155*fontScale
+  const result=usePages<Agreement>('agreements.list',{ taskId,role,state,active,query:query||undefined },
+    row=>({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
+  const filterKey=JSON.stringify([taskId,active,query,role,state])
   const list=useResults(result,filterKey,result.items.length,searching)
-  const t = useT()
-  // The owner has nothing to search until the first agreement exists.
-  // Keep the input mounted while typing, including an empty result or retry.
-  const taskSearch=!!taskId && !!(result.items.length || term || query || focused)
+  const t=useT()
+  const filtered=!!(role || state || query)
+  // Leave a genuinely empty tab clear. Keep the editor on a miss, during a retry and while clearing.
+  const showTools=!!(result.items.length || term || filtered || focused)
+  const hint=t('Ime ili zadatak')
   return <>
-    {taskSearch && <View style={s.tools}><View style={s.fill}>
-      <SearchBar text={local} change={change} onFocusChange={focus} testID="task-agreements-search"
-        hint={t('Traži')} accessibilityLabel={t('Ime ili zadatak')}/>
-    </View></View>}
+    {showTools && <View style={s.tools} testID="agreements-tools">
+      <View style={s.fill}>
+        <SearchBar text={text} change={update ? next=>update({role,state,text:next}) : change} onFocusChange={focus}
+          testID={taskId?'task-agreements-search':'agreements-search'}
+          hint={short?t('Traži'):hint} accessibilityLabel={hint}/>
+      </View>
+      {update && <AgreementFilters key={String(active)} active={active} value={{role,state}}
+        apply={filters=>update({...filters,text})}/>}
+    </View>}
     {list.loading ? <ListLoading/> : list.failed ? <Retry reload={list.reload} error={result.error} /> :
       <Reveal style={s.fill}>
         <FlatList testID="agreements-list" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
@@ -50,14 +112,12 @@ export function AgreementList({ taskId, role, text='', active=true }: {
           onEndReached={list.more} onEndReachedThreshold={.4}
           ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
             <Retry error={result.error} reload={list.next} /> : undefined}
-          ListEmptyComponent={<Empty art={query || role ? undefined : 'agreements'}
-            title={query ? t('Nema dogovora za ovu pretragu.') : role ? t('Nema dogovora u ovoj ulozi.') :
+          ListEmptyComponent={<Empty art={filtered ? undefined : 'agreements'}
+            title={query || state ? t('Nema dogovora za ovu pretragu.') : role ? t('Nema dogovora u ovoj ulozi.') :
               taskId ? t('Još nema dogovora za ovaj zadatak.') :
               active ? t('Nemate aktivnih dogovora.') : t('Još nema prethodnih dogovora')}
-            detail={query || !active ? undefined : taskId || role==='OWNER' ?
-              t('Dogovor nastaje kad u prijavi potvrdite izbor osobe.') : role==='WORKER' ?
-              t('Dogovor nastaje kad autor zadatka prihvati vašu prijavu.') :
-              t('Dogovor nastaje kad autor zadatka potvrdi izbor osobe koja se prijavila.')} />}
+            action={filtered ? t('Obrišite izbor') : undefined}
+            onPress={filtered ? ()=>{ Keyboard.dismiss(); update ? update({}) : change('') } : undefined} />}
           renderItem={({item}) => <AgreementCard item={item} sameJob={!!taskId}/>}/>
       </Reveal>}
   </>
@@ -65,42 +125,23 @@ export function AgreementList({ taskId, role, text='', active=true }: {
 
 export function Agreements() {
   const {view}=useLocalSearchParams<{view?:string}>()
-  const {width,fontScale}=useWindowDimensions()
-  const {left,right}=useSafeAreaInsets()
-  const short=Math.min(760,width-2*Math.max(left,right))<145+155*fontScale
-  const t = useT()
-  const [active,choose] = useState(view!=='previous')
-  const [text,type] = useState('')
-  const [role,select] = useState<Role>()
-  const [sheet,open] = useState(false)
-  useEffect(() => choose(view!=='previous'),[view])
-  const hint=t('Ime ili zadatak')
-  const roleName=role==='OWNER'?t('Vi ste objavili'):role==='WORKER'?t('Vi uskačete'):undefined
+  const [active,choose]=useState(view!=='previous')
+  const [selection,update]=useState<Selection>({})
+  const t=useT()
+  const switchTab=(next:boolean)=>{
+    if (next===active) return
+    choose(next)
+    // The role and search carry over, the two sets of states are disjoint.
+    update(({text,role})=>({text,role}))
+  }
+  useEffect(()=>{switchTab(view!=='previous')},[view])
   return <Screen tab testID="agreements" scroll={false} header={<MainHeader title={t('Dogovori')}
     actions={<IconButton testID="agreements-schedule" plain style={s.action} icon={CalendarBlankIcon}
       label={t('Moj raspored')} onPress={() => router.push('/raspored')} />} />}>
-    <View style={s.tools} testID="agreements-tools">
-      <View style={s.fill}><SearchBar text={text} change={type} testID="agreements-search"
-        hint={short?t('Traži'):hint} accessibilityLabel={hint}/></View>
-      <Touch testID="agreements-role" style={s.action} accessibilityState={{selected:!!role}}
-        accessibilityLabel={[t('Uloga u dogovoru'),roleName].filter(Boolean).join(', ')}
-        onPress={()=>{Keyboard.dismiss();open(true)}}>
-        <View style={[s.filter,!!role && s.selected]}>
-          <SlidersHorizontalIcon size={23} color={role?color.paper:color.green}/>
-          {role && <View style={s.mark}><CheckIcon size={11} weight="bold" color={color.green}/></View>}
-        </View>
-      </Touch>
-    </View>
     <View style={s.tabs}>
-      <SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={choose} prefix="agreements"/>
+      <SwitchTabs first={t('Aktivni')} second={t('Prethodni')} active={active} change={switchTab} prefix="agreements"/>
     </View>
-    <AgreementList active={active} text={text} role={role} />
-    <Sheet title={t('Uloga u dogovoru')} visible={sheet} onClose={() => open(false)}>
-      {([undefined,'OWNER','WORKER'] as const).map(key => <Row key={key??'both'}
-        label={key==='OWNER'?t('Vi ste objavili'):key==='WORKER'?t('Vi uskačete'):t('Svi dogovori')}
-        trailing={role===key?<CheckIcon color={color.green} size={23}/>:<View/>}
-        onPress={() => {select(key);open(false)}} />)}
-    </Sheet>
+    <AgreementList active={active} selection={selection} update={update} />
   </Screen>
 }
 const s = StyleSheet.create({
@@ -108,10 +149,8 @@ const s = StyleSheet.create({
   tools:{paddingHorizontal:18,paddingTop:5,paddingBottom:7,flexDirection:'row',alignItems:'center',
     gap:8,maxWidth:760,alignSelf:'center',width:'100%'},
   action:{width:48,height:48,alignItems:'center',justifyContent:'center'},
-  filter:{width:44,height:44,borderRadius:22,alignItems:'center',justifyContent:'center',backgroundColor:color.tint},
-  selected:{backgroundColor:color.green},
-  mark:{position:'absolute',right:2,bottom:2,width:16,height:16,alignItems:'center',justifyContent:'center',
-    borderRadius:8,backgroundColor:color.paper,borderWidth:1.5,borderColor:color.green},
+  filter:{width:48,height:48,borderRadius:24,backgroundColor:color.tint},
+  options:{flexDirection:'row',flexWrap:'wrap',gap:8},
   tabs:{paddingHorizontal:12,paddingBottom:1,alignSelf:'center',width:'100%',maxWidth:760},
   list:{ flexGrow:1,paddingHorizontal:16,paddingTop:13,paddingBottom:18,gap:12,maxWidth:760,width:'100%',alignSelf:'center' },
   narrow:{paddingHorizontal:12,gap:10,paddingTop:10},

@@ -7,7 +7,7 @@ import ts from 'typescript'
 
 const require=createRequire(import.meta.url)
 const noop=()=>null
-type Props={testID?:string;label?:string;placeholder?:string;header?:React.ReactNode;children?:React.ReactNode
+type Props={footer?:React.ReactNode;onClose?():void;selected?:boolean;badge?:number;testID?:string;label?:string;placeholder?:string;header?:React.ReactNode;children?:React.ReactNode
   style?:{width:number;height:number};accessibilityRole?:string;visible?:boolean;accessibilityLabel?:string
   accessibilityState?:{selected?:boolean};ref?:React.Ref<{focus():void}>;value?:string;maxLength?:number
   onPress?():void;onChangeText?(text:string):void;onFocus?():void;onBlur?():void}
@@ -21,13 +21,14 @@ test('agreement screens use the real header, tabs and persistent search input',a
   const controls=new Map<string,Props & {area:string}>()
   const routes:string[]=[]
   const display={width:320,fontScale:2}
-  let request:{taskId?:string;active?:boolean;role?:string;query?:string}={}
+  let request:{taskId?:string;active?:boolean;role?:string;state?:string;query?:string}={}
   let items:{id:string}[]=[],focusCalls=0,mounts=0
   const state={loading:false,failed:false}
   function view(p:Props) {
     const parent=React.useContext(area)
     const region=p.testID || p.accessibilityRole || parent
-    return p.visible===false ? null : h(area.Provider,{value:region},p.header,p.children)
+    return p.visible===false ? null : h(area.Provider,{value:region},p.header,p.children,p.footer,
+      p.onClose && h(control,{testID:'sheet-close',onPress:p.onClose}))
   }
   function control(p:Props) {
     const parent=React.useContext(area)
@@ -52,7 +53,7 @@ test('agreement screens use the real header, tabs and persistent search input',a
     'react-native-reanimated':{__esModule:true,default:{View:noop},useReducedMotion:()=>true,useAnimatedStyle:noop,
       useSharedValue:()=>({set:noop})},
     'expo-router':{useLocalSearchParams:()=>({}),router:{push:(route:string)=>routes.push(route)}},
-    '@/i18n':{useT:()=>String},'@/ui/controls':{Touch:control,IconButton:control,Row:control},'./controls':{T:noop,Touch:control,IconButton:control},
+    '@/i18n':{useT:()=>String},'@/ui/controls':{Touch:control,IconButton:control,Chip:control,T:noop,Button:control,LinkButton:control},'./controls':{T:noop,Touch:control,IconButton:control},
     './theme':{color:{},type:{}},'@/ui/theme':{color:{}},'@/ui/page':{Screen:view,Sheet:view},
     '@/ui/icons':{MagnifyingGlassIcon:noop,CheckIcon:noop},'@/account/shared':{Retry:noop},
     '@/ui/loading':{Reveal:view,ListLoading:noop},'@/messages/use-results':{useResults:()=>state},
@@ -75,56 +76,95 @@ test('agreement screens use the real header, tabs and persistent search input',a
   const render=()=>act(async()=>root.render(h(Agreements)))
   const press=(id:string)=>act(async()=>controls.get(id)!.onPress!())
   try {
-    await t.test('calendar stays above the search and its role filter even on a narrow screen',async()=>{
+    await t.test('an empty tab keeps the calendar and tabs, without a redundant row',async()=>{
       await render()
-      assert.ok(!controls.has('open-search'))
       assert.equal(controls.get('agreements-schedule')?.area,'section-header')
-      assert.equal(controls.get('agreements-role')?.area,'agreements-tools')
-      assert.equal(controls.get('agreements-search')?.area,'agreements-tools')
-      for (const id of ['agreements-schedule','agreements-role']) {
+      for (const id of ['agreements-current','agreements-previous']) assert.equal(controls.get(id)?.area,'tablist')
+      for (const id of ['agreements-search','agreements-filters']) assert.ok(!controls.has(id))
+      await press('agreements-schedule')
+      assert.deepEqual(routes,['/raspored'])
+      await press('agreements-previous')
+      assert.equal(request.active,false)
+      assert.ok(!controls.has('agreements-search'))
+      await press('agreements-current')
+      assert.equal(request.active,true)
+    })
+    await t.test('filters apply together and a dismissed sheet does not change the list',async()=>{
+      items=[{id:'one'}]
+      await render()
+      for (const id of ['agreements-filters','agreements-search']) assert.equal(controls.get(id)?.area,'agreements-tools')
+      for (const id of ['agreements-schedule','agreements-filters']) {
         assert.equal(controls.get(id)?.style?.width,48)
         assert.equal(controls.get(id)?.style?.height,48)
       }
-      for (const id of ['agreements-current','agreements-previous']) assert.equal(controls.get(id)?.area,'tablist')
-      await press('agreements-schedule')
-      assert.deepEqual(routes,['/raspored'])
-      await press('agreements-role')
-      await press('Vi ste objavili')
-      assert.ok(controls.get('agreements-role')?.accessibilityState?.selected)
-      assert.equal(controls.get('agreements-role')?.accessibilityLabel,'Uloga u dogovoru, Vi ste objavili')
+      const open=()=>press('agreements-filters')
+      const apply=()=>press('agreements-filter-apply')
+      const role=(s:string)=>press('agreements-filter-role-'+s)
+      const status=(s:string)=>press('agreements-filter-state-'+s)
+      await open()
+      for (const key of ['ACTIVE','AWAITING','PROBLEM','CANCEL_PENDING']) assert.ok(controls.has('agreements-filter-state-'+key))
+      assert.ok(!controls.has('agreements-filter-state-DONE'))
+      await role('OWNER')
+      await status('AWAITING')
+      assert.equal(request.state,undefined)
+      assert.equal(request.role,undefined)
+      await press('sheet-close')
+      assert.ok(!controls.has('agreements-filter-apply'))
+      await open()
+      assert.ok(controls.get('agreements-filter-state-all')?.selected)
+      assert.ok(controls.get('agreements-filter-role-all')?.selected)
+      await role('OWNER')
+      await status('AWAITING')
+      items=[]
+      await apply()
+      assert.equal(controls.get('agreements-filters')?.badge,2)
+      assert.equal(controls.get('agreements-filters')?.label,'Filteri dogovora, Vi ste objavili, Čeka se potvrda')
       assert.equal(request.role,'OWNER')
+      assert.equal(request.state,'AWAITING')
       assert.equal(controls.get('agreements-search')?.placeholder,'Traži')
       assert.equal(controls.get('agreements-search')?.accessibilityLabel,'Ime ili zadatak')
       assert.equal(controls.get('agreements-search')?.maxLength,100)
       await act(async()=>controls.get('agreements-search')!.onChangeText!('Polica'))
-      await press('agreements-role')
-      await press('Vi uskačete')
+      await open()
+      await role('WORKER')
+      await apply()
+      assert.equal(request.state,'AWAITING')
       await press('agreements-previous')
       assert.equal(request.active,false)
       assert.equal(request.role,'WORKER')
+      assert.equal(request.state,undefined)
       assert.equal(request.query,'Polica')
+      assert.equal(controls.get('agreements-filters')?.badge,1)
+      await open()
+      for (const key of ['DONE','CANCELLED']) assert.ok(controls.has('agreements-filter-state-'+key))
+      assert.ok(!controls.has('agreements-filter-state-AWAITING'))
+      await status('CANCELLED')
+      await apply()
+      assert.equal(request.state,'CANCELLED')
       await press('agreements-schedule')
       assert.deepEqual(routes,['/raspored','/raspored'])
       Object.assign(display,{width:390,fontScale:1})
       await render()
       assert.equal(controls.get('agreements-search')?.placeholder,'Ime ili zadatak')
       assert.equal(controls.get('agreements-search')?.value,'Polica')
+      await open()
+      await press('agreements-filter-reset')
+      assert.equal(request.state,undefined)
+      assert.equal(request.role,undefined)
+      assert.equal(request.query,'Polica')
       await press('Obrišite pretragu')
       assert.equal(focusCalls,1)
       assert.equal(mounts,1)
       assert.equal(request.query,undefined)
-      assert.equal(request.role,'WORKER')
-      assert.equal(controls.get('agreements-schedule')?.area,'section-header')
-      await press('agreements-role')
-      await press('Svi dogovori')
-      assert.equal(request.role,undefined)
-      assert.equal(controls.get('agreements-role')?.accessibilityState?.selected,false)
+      assert.equal(controls.get('agreements-search')?.value,'')
+      await act(async()=>controls.get('agreements-search')!.onBlur!())
+      assert.ok(!controls.has('agreements-search'))
     })
     await t.test('one task hides a useless search but keeps the editor on a miss, error and retry',async()=>{
       const show=()=>act(async()=>root.render(h(AgreementList,{taskId:'demo'})))
       const id='task-agreements-search'
       await show()
-      for (const key of [id,'agreements-schedule','agreements-role']) assert.ok(!controls.has(key))
+      for (const key of [id,'agreements-schedule','agreements-filters']) assert.ok(!controls.has(key))
       items=[{id:'one'}]
       await show()
       assert.equal(controls.get(id)?.placeholder,'Traži')
