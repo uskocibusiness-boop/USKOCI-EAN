@@ -5,17 +5,16 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { scheduleOnRN } from 'react-native-worklets'
 import { router, useIsFocused } from 'expo-router'
 import {
-  ArrowLeftIcon, BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon, SignOutIcon,
+  ArrowLeftIcon, BellIcon, CaretRightIcon, MagnifyingGlassIcon, XIcon, GearSixIcon,
   BriefcaseIcon, ListChecksIcon, PaperPlaneTiltIcon, CalendarBlankIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
-import { signOut } from '@/data/client'
-import { explain } from '@/data/errors'
+import { Logout } from '@/account/logout'
 import { Portrait } from '@/account/shared'
 import { useRead } from '@/data/requests'
 import { Logo } from './art'
-import { IconButton, Notice, Row, T, Touch } from './controls'
+import { IconButton, Row, T, Touch } from './controls'
 import { Rule } from './page'
 import { SearchBar } from './search'
 import { color } from './theme'
@@ -58,7 +57,6 @@ function HomeHeader() {
   const { width, fontScale } = useWindowDimensions()
   const t = useT()
   const [visible, open] = useState(false)
-  const [error, setError] = useState<string>()
   const closing = useRef(false)
   const progress = useSharedValue(0)
   const shade = useAnimatedStyle(() => ({opacity:progress.get()}))
@@ -108,7 +106,7 @@ function HomeHeader() {
       <Logo target width={logo} />
       <Touch accessibilityLabel={[t('Meni profila'),name].filter(Boolean).join(', ')}
         accessibilityState={{expanded:visible}} testID="account-menu"
-        onPress={() => { setError(undefined); open(true) }} style={[s.homeAccount,slot]}>
+        onPress={() => open(true)} style={[s.homeAccount,slot]}>
         <Portrait flat size={46} avatarId={account.profile.avatarId} name={name} />
         {!!shortName && <T tone="label" ink={color.green} testID="account-name" numberOfLines={1}
           adjustsFontSizeToFit minimumFontScale={.8} maxFontSizeMultiplier={bar<270 ? 1.1 : 1.25}
@@ -142,9 +140,7 @@ function HomeHeader() {
             <Row label={t('Moj raspored')} icon={CalendarBlankIcon} onPress={() => go('/raspored')} />
             <Row label={t('Podešavanja')} testID="menu-settings" icon={GearSixIcon} onPress={() => go('/podesavanja')} />
             <Rule />
-            <Row label={t('Odjavite se')} icon={SignOutIcon} testID="logout"
-              onPress={() => void signOut().catch(err => setError(explain(t, err)))} />
-            <Notice text={error} />
+            <Logout testID="logout" />
           </ScrollView>
         </Animated.View>}
       </Animated.View>

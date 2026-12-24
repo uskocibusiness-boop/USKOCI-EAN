@@ -1,19 +1,19 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import {
   BellIcon, BookOpenIcon, CaretRightIcon, DevicesIcon, EnvelopeSimpleIcon, GlobeHemisphereEastIcon, InfoIcon, KeyIcon, LifebuoyIcon,
-  ShieldCheckIcon, SignOutIcon, TranslateIcon, TrashIcon,
+  ShieldCheckIcon, TranslateIcon, TrashIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
 import { LanguageSheet } from '@/auth/consent'
-import { signOut } from '@/data/client'
+import { Logout } from './logout'
 import { explain } from '@/data/errors'
 import { SettingsGuide } from '@/entry/guide'
-import { useLocale, useT } from '@/i18n'
+import { useLocale } from '@/i18n'
 import { languageNames, marketName } from '@/region'
-import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
-import { Rule, Screen, Sheet } from '@/ui/page'
+import { LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { back, Group, Portrait, Section, useProfileChange } from './shared.tsx'
 
@@ -73,36 +73,11 @@ export function AccountScreen() {
       <Row icon={DevicesIcon} label={t('Aktivne sesije')} onPress={() => router.push('/podesavanja/pristup')} />
     </Section>
     <Group>
-      <Logout />
+      <Logout testID="account-logout" />
       <Rule />
       <Row icon={TrashIcon} label={t('Brisanje naloga')} danger onPress={() => router.push('/podesavanja/brisanje')} />
     </Group>
   </Screen>
-}
-
-function Logout() {
-  const t = useT()
-  const [confirm, show] = useState(false)
-  const [pending, wait] = useState(false)
-  const [error, fail] = useState<unknown>()
-  const lock = useRef(false)
-  async function logout() {
-    if (lock.current) return
-    lock.current = true
-    wait(true)
-    fail(undefined)
-    try { await signOut() }
-    catch (e) { fail(e) }
-    finally { lock.current = false; wait(false) }
-  }
-  return <>
-    <Row icon={SignOutIcon} label={t('Odjavite se')} onPress={() => show(true)} testID="account-logout" />
-    <Sheet visible={confirm} title={t('Odjavite se')} onClose={() => { if (!pending) { show(false); fail(undefined) } }}>
-      <T>{t('Odjavićete se samo na ovom uređaju.')}</T>
-      <Notice text={explain(t, error)} />
-      <Button label={t('Odjavite se')} onPress={logout} loading={pending} testID="logout-confirm" />
-    </Sheet>
-  </>
 }
 
 const s = StyleSheet.create({

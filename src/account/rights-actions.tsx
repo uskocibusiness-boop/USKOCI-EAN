@@ -242,7 +242,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
   }
 
   const action = phase === 'CLOSING' ?
-    <Button label={t('Odjavite se')} onPress={proceed} loading={pending} /> :
+    <Button variant="destructive" label={t('Odjavite se')} onPress={proceed} loading={pending} /> :
     phase === 'CHECK' ?
       <Button label={t('Proverite status naloga')} onPress={proceed} loading={pending} testID="close-status" /> :
       <Button label={t('Zatražite brisanje naloga')} variant="destructive" testID="close-request"

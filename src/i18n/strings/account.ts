@@ -19,6 +19,10 @@ export const account = {
     'sr-Cyrl': 'Одјавите се', bs: 'Odjavite se', hr: 'Odjavite se', sl: 'Odjavite se', mk: 'Одјавете се',
     sq: 'Dilni', en: 'Sign out',
   },
+  'Ostanite prijavljeni': {
+    'sr-Cyrl': 'Останите пријављени', bs: 'Ostanite prijavljeni', hr: 'Ostanite prijavljeni',
+    sl: 'Ostanite prijavljeni', mk: 'Останете најавени', sq: 'Qëndroni të identifikuar', en: 'Stay signed in',
+  },
   'Nalog nije učitan': {
     'sr-Cyrl': 'Налог није учитан', bs: 'Račun nije učitan', hr: 'Račun nije učitan',
     sl: 'Računa ni bilo mogoče naložiti', mk: 'Сметката не се вчита', sq: 'Llogaria nuk u ngarkua',

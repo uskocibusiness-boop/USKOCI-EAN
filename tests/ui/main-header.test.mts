@@ -9,7 +9,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const empty=()=>null
 type Props={
-  children?: React.ReactNode; testID?:string; style?:unknown; visible?:boolean; onPress?:()=>void
+  danger?:boolean; variant?:string; disabled?:boolean; loading?:boolean; onClose?:()=>void; children?: React.ReactNode; testID?:string; style?:unknown; visible?:boolean; onPress?:()=>void
   accessibilityLabel?:string; badge?:number; width?:number; target?:boolean; numberOfLines?:number; ellipsizeMode?:string
   size?:number; adjustsFontSizeToFit?:boolean; minimumFontScale?:number; maxFontSizeMultiplier?:number; avatarId?:string|null
   hint?:string; icon?:unknown; accessibilityRole?:string; accessibilityHint?:string; label?:string; text?:string; autoFocus?:boolean
@@ -23,6 +23,9 @@ test('home centers the original logo between bell and profile, section search mo
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:empty,removeEventListener:empty})
   const inputs=new Map<string,Props>()
   const pushed:string[]=[]
+  let attempts=0,complete:((value?:unknown)=>void)|undefined,problem:string|undefined
+  const notice=(p:Props)=>{problem=p.text;return null}
+  const sheet=(p:Props)=>p.visible?capture(p):null
   let bellReads=0,accountReads=0,activeRead=false,hasCount=true,hasAvatar=true
   let width=360,fontScale=1,left=0,right=0,unread=0,name='',active=true
   function capture(p:Props) {
@@ -53,6 +56,19 @@ test('home centers the original logo between bell and profile, section search mo
     './theme':{color:{}},'./art':{Logo},'./search':{SearchBar:capture},'./page':{Rule:empty},
     './controls':{IconButton:capture,Touch:capture,Row:(p:Props)=>capture({...p,testID:p.testID??p.label}),Notice:empty,T:(p:Props)=>{capture(p);return null}},
   }
+  modules['@/data/client']={signOut:()=>{
+    attempts++
+    return new Promise<void>((resolve,reject)=>{complete=error=>error ? reject(error) : resolve()})
+  }}
+  modules['@/data/errors']={explain:(_t:unknown,e?:string)=>e}
+  modules['@/ui/page']={Sheet:sheet}
+  modules['@/ui/controls']={...modules['./controls'] as object,Button:capture,LinkButton:capture,Notice:notice}
+  const account={}
+  const signOutCode=ts.transpileModule(readFileSync(new URL('../../src/account/logout.tsx',import.meta.url),'utf8'),{
+    fileName:'logout.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+  }).outputText
+  new Function('exports','require',signOutCode)(account,(id:string)=>modules[id]??{})
+  modules['@/account/logout']=account
   const out={} as typeof import('../../src/ui/main-header.tsx')
   const code=ts.transpileModule(readFileSync(new URL('../../src/ui/main-header.tsx',import.meta.url),'utf8'),{
     fileName:'main-header.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
@@ -122,6 +138,32 @@ test('home centers the original logo between bell and profile, section search mo
     await press('account-menu')
     assert.equal(style(inputs.get('profile-menu')!).transformOrigin,'right top')
     assert.equal(inputs.get('profile-open')!.accessibilityHint,name)
+    assert.equal(inputs.get('logout')!.danger,true)
+    await press('logout')
+    assert.equal(attempts,0)
+    assert.equal(inputs.get('logout-confirm')!.variant,'destructive')
+    await press('logout-cancel')
+    await render()
+    assert.equal(inputs.has('logout-prompt'),false)
+    assert.equal(attempts,0)
+    await press('logout')
+    await act(async()=>{
+      inputs.get('logout-confirm')!.onPress!()
+      inputs.get('logout-confirm')!.onPress!()
+      inputs.get('logout-prompt')!.onClose!()
+    })
+    assert.equal(attempts,1)
+    assert.equal(inputs.get('logout-confirm')!.loading,true)
+    assert.equal(inputs.get('logout-cancel')!.disabled,true)
+    await act(async()=>complete!('connection'))
+    assert.equal(problem,'connection')
+    assert.equal(inputs.get('logout-confirm')!.loading,false)
+    await press('logout-confirm')
+    assert.equal(attempts,2)
+    await act(async()=>complete!())
+    await render()
+    assert.equal(inputs.has('logout-prompt'),false)
+    assert.equal(problem,undefined)
     await press('profile-open')
     await press('alerts')
     await press('account-menu')
