@@ -7,7 +7,7 @@ import { checkedDecision } from './schema.mts'
 
 const task={
   title:'Krečenje zidova',description:'Potrebno je okrečiti hodnik od 12 m².',people:1,
-  services:[{ref:ref('Krečenje zidova'),path:[],modes:['ON_SITE']}],
+  services:[{ref:ref('Krečenje zidova'),newLevels:[],modes:['ON_SITE']}],
   status:'READY',payment:{mode:'MY_PRICE',currency:'RSD',minor:600000,basis:'TOTAL'},time:{kind:'FLEXIBLE'},
 }
 const input={...base,facts:{services:[],locations:['Novi Sad']}}
@@ -137,7 +137,7 @@ const incomplete=(section:string)=>({message:'INCOMPLETE_FIELDS',section})
 
 test('a ride with a fixed departure and a wait has neither an invented end nor an invented total duration',async()=>{
   const description='Potreban mi je prevoz, čekanje od 15 minuta i povratak.'
-  const first=await respond({...task,services:[{ref:ref('Prevoz i selidbe'),path:[{label:'Prevoz putnika'}],modes:['ON_SITE']}],
+  const first=await respond({...task,services:[{ref:ref('Prevoz i selidbe'),newLevels:['Prevoz putnika'],modes:['ON_SITE']}],
     title:'Prevoz sa povratkom',description,status:'ASK',missing:['places'],time:fixed,
     reply:'Odakle krećete i kuda idete?'},{facts:{services:[]},text:'Sutra u 9 želim prevoz. Sačekajte me 15 minuta i vratite me. Ukupno 6.000 dinara.'})
   assert.deepEqual(first.facts.schedule,atNine)
@@ -233,7 +233,7 @@ test('the model resolves its own arithmetic error or asks about an explicit conf
   for(const conflict of [false,true]){
     const text='Sutra od 15 do 17 trebaju mi dvojica za selidbu, za obojicu 5500 dinara.'+(conflict?' Biće tri sata rada.':'')
     const data={...defaults,people:2,time,duration:{minutes:180},payment:{mode:'MY_PRICE',currency:'RSD',minor:550000,basis:'TOTAL'},
-      services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],missing:['places']}
+      services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],newLevels:[]}],missing:['places']}
     let calls=0
     const proposal=(answer:object)=>(async (req:Parameters<typeof contextOf>[0])=>{
       calls++

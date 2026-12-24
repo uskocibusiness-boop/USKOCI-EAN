@@ -144,7 +144,7 @@ for(const phase of ['headers','body'] as const) {
     const out=await execute(async (_url,init)=>{
       const request=JSON.parse(String(init?.body))
       if (++calls===1) return proposal(init,{
-        intent:'REQUEST',status:'ASK',services:task.services.map(s=>({...s,path:[]})),
+        intent:'REQUEST',status:'ASK',services:task.services.map(s=>({...s,newLevels:[]})),
         reply:{action:'SEARCH',next:'payment',stops:[{city:'Novi Sad',lookup:{phrase:'Plavog parka'}}]},
       })
       assert.deepEqual(JSON.parse(request.contents[0].parts[0].text),{

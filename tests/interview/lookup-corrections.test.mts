@@ -25,7 +25,7 @@ async function trial(first:string|null,second:string,old:MapSuggestion='several'
   const calls:string[]=[]
   const map={action:'SEARCH',stops:[stop(first),stop(second,extend)],next:'READY'}
   const task={intent:'REQUEST',status:'ASK',missing:[],changedStops:[2],reply:map,
-    services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],title:'Prevoz kutija',
+    services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],newLevels:[]}],title:'Prevoz kutija',
     description:'Treba mi prevoz tri kutije.',people:1,time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'}}
   const result=await runInterview({...input,facts:prior(old)},async req=>
     envelope(checkedDecision(req.generationConfig.responseJsonSchema,task)),

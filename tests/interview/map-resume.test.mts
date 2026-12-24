@@ -23,7 +23,7 @@ function replyFor(result:MapOutcome['result'],question:string):MapAnswer {
   }
 }
 function first(phrase:string) {
-  return {...decision,services:task.services.map(row=>({...row,path:[]})),
+  return {...decision,services:task.services.map(row=>({...row,newLevels:[]})),
     reply:{action:'SEARCH',next:'time',stops:[{city:null,lookup:{phrase}}]}}
 }
 function begin(text:string):InterviewInput {return {...base,text,requestId:'a',locationAllowed:true}}

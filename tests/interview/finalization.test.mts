@@ -23,7 +23,7 @@ function compile(file:string) {
 const edge=compile('_shared/edge.ts'), entry=compile('interview/index.ts')
 const street='Ulica Izmišljena'
 const decision={intent:'REQUEST',status:'ASK',reply:'Koliko zidova treba okrečiti?',
-  services:task.services.map(s=>({...s,path:[]}))}
+  services:task.services.map(s=>({...s,newLevels:[]}))}
 const search={action:'SEARCH',next:'details',stops:[{city:'Novi Sad',lookup:{phrase:street}}]}
 const mapText={found:'Možete li da potvrdite mesto na mapi?',unavailable:'Želite li da sami označite mesto?',
   missing:'Koji je obližnji orijentir?',several:'U kom je to delu grada?'}

@@ -11,7 +11,7 @@ const city='Novi Sad'
 const name='Trg Kapljica'
 const input={...base,requestId:'new',locationAllowed:true}
 const stop=(phrase:string,town=city,extend=false)=>({city:town,lookup:{phrase,...(extend && {extend})}})
-const service={ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}
+const service={ref:ref('Prevoz robe'),modes:['ON_SITE'],newLevels:[]}
 
 function prior(street:string,outcome:MapSuggestion='missing'):InterviewFacts {
   return {locations:[city],services:[],mapRequest:{turnId:'initial',queries:[street+', '+city],suggestions:[outcome]}}

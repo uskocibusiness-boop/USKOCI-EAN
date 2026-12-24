@@ -6,7 +6,7 @@ import {runInterview} from '../../supabase/functions/_shared/interview/index.ts'
 
 async function split() {
   const input={...base,role:'WORKER' as const,businessEnabled:true,text:'Fizička pomoć u Novom Sadu. Časovi engleskog u Srbiji, radim privatno.'}
-  const site=(label:string,area:string)=>({ref:ref(label),path:[],modes:['ON_SITE'],capacity:'PRIVATE',places:[area]})
+  const site=(label:string,area:string)=>({ref:ref(label),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE',places:[area]})
   const a=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
     {intent:'OFFER',status:'READY',reply:'Pogledajte profil.',missing:[],services:[site('Fizička pomoć','Novi Sad'),site('Časovi engleskog jezika','Srbija')]})))
   assert.deepEqual(a.facts.services.map(row=>row.areas),[['Novi Sad'],['Srbija']])
@@ -14,7 +14,7 @@ async function split() {
 }
 test('a clarification about a new on-site service keeps the two previous areas and uses a single registered locality',async()=>{
   const input={...await split(),text:'Berem voće privatno u mestu Bela Crkva u Južnobanatskom okrugu.'}
-  const service={replaceIndex:null,ref:ref('Berba voća'),path:[],modes:['ON_SITE'],capacity:'PRIVATE'}
+  const service={replaceIndex:null,ref:ref('Berba voća'),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE'}
   const candidate={...first,services:[{...service,places:['Bela Crkva (Nepotpun naziv)']}]}
   const result=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,candidate)),
     undefined,undefined,()=>async req=>{
@@ -62,7 +62,7 @@ test('repairing one area never offers another trade’s territory as a profile-w
 
 test('an additional offer retains only its own verified names during a correction',async()=>{
   const input={...await split(),text:'Radim i berbu voća u Subotici i na severu zemlje.'}
-  const service={replaceIndex:null,ref:ref('Berba voća'),path:[],modes:['ON_SITE'],capacity:'PRIVATE'}
+  const service={replaceIndex:null,ref:ref('Berba voća'),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE'}
   const candidate={...first,services:[{...service,places:['Subotica','Nejasna oblast']}]}
   const result=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,candidate)),
     undefined,undefined,()=>async req=>{
@@ -95,7 +95,7 @@ test('changing a split profile to one common area cannot import its previous uni
 test('a job and an independent area edit stay separate in a single turn',async()=>{
   const input={...await split(),text:'Fizički posao i u Bečeju, a u Somboru samo berem voće, privatno.'}
   const rows=[{replaceIndex:0,places:['Novi Sad','Bečej']},
-    {replaceIndex:null,ref:ref('Berba voća'),path:[],modes:['ON_SITE'],capacity:'PRIVATE',places:['Sombor']}]
+    {replaceIndex:null,ref:ref('Berba voća'),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE',places:['Sombor']}]
   const result=await runInterview(input,async req=>{
     const wire=req.generationConfig.responseJsonSchema
     assert.throws(()=>checkedDecision(wire,{...first,places:['Sombor']}))
@@ -122,7 +122,7 @@ test('an explicit reset is one operation even when only one scoped row remains',
 test('conflicting scopes keep the uncommitted proposal in one model retry, without another global field',async()=>{
   const input={...await split(),text:'Fizički posao i u Bečeju, a u Somboru samo berem voće, privatno.'}
   const services=[{replaceIndex:0,places:['Novi Sad','Bečej']},
-    {replaceIndex:null,ref:ref('Berba voća'),path:[],modes:['ON_SITE'],capacity:'PRIVATE',places:['Sombor']}]
+    {replaceIndex:null,ref:ref('Berba voća'),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE',places:['Sombor']}]
   const mixed={...first,replaceAllPlaces:['Novi Sad','Bečej'],services}
   let retries=0
   const result=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,mixed)),

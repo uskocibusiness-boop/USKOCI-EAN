@@ -8,7 +8,7 @@ import {checkedDecision} from './schema.mts'
 
 const actor:InterviewInput={...base,role:'WORKER',previewQuestion:true,
   text:'Držim privatne časove engleskog na daljinu. Govorim i o prevođenju. Predloži mi opis.'}
-const service={ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}
+const service={ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE'],capacity:'PRIVATE'}
 const suggestion='Držim časove engleskog jezika i govorim o prevođenju.'
 const different='Držim časove engleskog jezika i govorim o prevođenje.'
 const question='Da li Vam odgovara ovaj opis?'
@@ -92,7 +92,7 @@ test('an older version without a stored suggestion uses the same edit contract a
 })
 
 test('narrowing an offer retires only an unaccepted suggestion, including after reopening',async()=>{
-  const broad={ref:ref('Molerski radovi'),path:[],modes:['ON_SITE'],capacity:'PRIVATE'}
+  const broad={ref:ref('Molerski radovi'),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE'}
   const narrow={...broad,replaceIndex:0,ref:ref('Krečenje zidova')}
   const old='Radim sve molerske poslove.'
   const current='Krečim zidove.'

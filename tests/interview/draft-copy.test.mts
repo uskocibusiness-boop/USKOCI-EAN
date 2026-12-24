@@ -10,7 +10,7 @@ const description='Želimo da nas dvoje zajedno učimo ples putem video-poziva.'
 const title='Čas plesa za dvoje'
 const proposal={
   intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',
-  services:[{ref:ref('Časovi plesa'),path:[],modes:['REMOTE']}],
+  services:[{ref:ref('Časovi plesa'),newLevels:[],modes:['REMOTE']}],
   payment:{mode:'MY_PRICE',minor:300000,currency:'RSD',basis:'TOTAL'},people:1,
   description,missing:['time'],
 }
@@ -85,13 +85,13 @@ test('an explicit revision, malformed field or preview cannot silently discard a
 
 test('only a saved service can take a mode-only patch, and uncertainty can omit the service',async()=>{
   const question={intent:'REQUEST',status:'ASK',reply:'Koju vrstu časa tražite?'}
-  const modeOnly={...question,services:[{modes:['REMOTE'],path:[]}]}
+  const modeOnly={...question,services:[{modes:['REMOTE'],newLevels:[]}]}
   const initial=modelRequest(base).request.generationConfig.responseJsonSchema
   checkedDecision(initial,question)
   checkedDecision(initial,{...question,services:[]})
   assert.throws(()=>checkedDecision(initial,modeOnly),/missing ref/)
   const before=await runInterview({...base,text},async req=>{
-    const unknownMode={...question,services:[{ref:ref('Časovi plesa'),modes:[],path:[]}],missing:['modes']}
+    const unknownMode={...question,services:[{ref:ref('Časovi plesa'),modes:[],newLevels:[]}],missing:['modes']}
     return envelope(checkedDecision(req.generationConfig.responseJsonSchema,unknownMode))
   })
   const after=await runInterview({...base,text:'Na daljinu',facts:before.facts},async req=>{

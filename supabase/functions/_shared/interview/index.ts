@@ -71,12 +71,24 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   return {...decision,reply:manual?question:'',map:{...map,afterMap}}
 }
 
+// Translate the model's missing names to the durable draft format exactly
+// once. Existing names still resolve by ID against this turn's catalog.
+function draftServices(delta:Record<string,unknown>) {
+  if (!Array.isArray(delta.services)) return delta
+  return {...delta,services:delta.services.map(row=>{
+    if (!isPlain(row) || !('newLevels' in row)) return row
+    const {newLevels,...service}=row
+    check(!('path' in service) && Array.isArray(newLevels) && newLevels.length<=8,'servicePath')
+    return {...service,path:newLevels.map(label=>({label}))}
+  })}
+}
+
 // Profile and task deltas have disjoint allowlists. In particular a
 // nested change can never override the reply, status or map authorization.
 function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
   const need=input.role==='NEED'
   const key=need?'task':'profile'
-  if (!(key in decision)) return decision
+  if (!(key in decision)) return draftServices(decision)
   const {[key]:change,...envelope}=decision
   const keys=need?['services','people','duration','time','payment','scope','title','description']
     :['services','places','clear','bio','excludedRefs','radiusKm','removeIndices']
@@ -93,6 +105,7 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
       Array.isArray(replaceAllPlaces) && replaceAllPlaces.length>0,'places')
     delta={...rest,places:replaceAllPlaces,clear:[...new Set([...clear,'places'])]}
   }
+  delta=draftServices(delta)
   if (need && Array.isArray(delta.description))
     return {...envelope,...delta,description:descriptionValue(delta.description)}
   if (!need && 'services' in delta) {

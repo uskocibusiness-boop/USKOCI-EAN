@@ -6,13 +6,13 @@ import {modelTransport,reservationSize,turnCeiling} from '../../supabase/functio
 import {base,contextOf,envelope,ref,treeOf} from './dialogue.mts'
 import {checkedDecision} from './schema.mts'
 
-const service={ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}
+const service={ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE']}
 const wrong=ref('Krečenje zidova')
 const branches={
   serviceRef:{ref:'999|Časovi engleskog jezika'},
   serviceKind:{ref:ref('USKOČI')},
-  servicePath:{ref:wrong,path:[{label:'Časovi engleskog jezika'}]},
-  serviceLabel:{path:[{label:'..'}]},
+  servicePath:{ref:wrong,newLevels:['Časovi engleskog jezika']},
+  serviceLabel:{newLevels:['..']},
   serviceMode:{ref:wrong},
 }
 const history:InterviewInput['history']=[{role:'user',text:'Važno je da se radi polako.'},{role:'assistant',text:'Za koji nivo?'}]

@@ -8,7 +8,7 @@ const reply='Da li donosite boju ili treba da je obezbedi osoba koja dolazi?'
 const scope='Hodnik, 12 m². Plafon se ne radi.'
 const answer={intent:'REQUEST',status:'ASK',reply}
 const ready={intent:'REQUEST',status:'READY',reply:'Pogledajte pripremljeni zadatak.'}
-const service={ref:ref('Krečenje zidova'),path:[],modes:['ON_SITE']}
+const service={ref:ref('Krečenje zidova'),newLevels:[],modes:['ON_SITE']}
 const description='Potrebno mi je krečenje hodnika od 12 m², bez plafona. Boju sam već nabavila.'
 async function send(input:InterviewInput,decision:object,knownScope?:string) {
   let count=0
@@ -99,9 +99,9 @@ test('echoing old public copy cannot erase an amendment, but an explicit edit wo
 
 test('changing service allows new public copy or consciously retaining a still accurate title',async()=>{
   const starting={...task,title:'Privatan čas',description:'Treba mi čas engleskog na daljinu.',
-    services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],places:[]}
+    services:[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE']}],places:[]}
   const before=(await respond(starting)).facts
-  const services=[{ref:ref('Časovi italijanskog jezika'),path:[],modes:['REMOTE']}]
+  const services=[{ref:ref('Časovi italijanskog jezika'),newLevels:[],modes:['REMOTE']}]
   const description='Treba mi čas italijanskog na daljinu.'
   const changed=await send({...base,facts:before,text:'Ipak italijanski. Da li mogu posle da izmenim cenu?'},
     {...ready,reply:'Da, pre objave možete promeniti cenu.',task:{services,description:[description]}})

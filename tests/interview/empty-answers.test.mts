@@ -5,7 +5,7 @@ import {runInterview,type InterviewInput} from '../../supabase/functions/_shared
 import {base,contextOf,envelope,ref} from './dialogue.mts'
 import {checkedDecision} from './schema.mts'
 
-const service=(name:string)=>({ref:ref(name),path:[],modes:['ON_SITE']})
+const service=(name:string)=>({ref:ref(name),newLevels:[],modes:['ON_SITE']})
 const quote={mode:'MY_PRICE',currency:'RSD'}
 const turn=(input:InterviewInput,patch:object)=>runInterview(input,async req=>{
   const output={intent:'REQUEST',status:'ASK',reply:'Koji je obim posla?',...patch}

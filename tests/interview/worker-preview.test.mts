@@ -8,13 +8,13 @@ import {checkedDecision} from './schema.mts'
 const actor:InterviewInput={...base,role:'WORKER',previewQuestion:true,text:'Privatno držim časove na daljinu i u Novom Sadu.'}
 async function firstTurn(){
   const services=['Časovi kineskog jezika','Časovi engleskog jezika'].map(name=>
-    ({path:[],ref:ref(name),modes:['ON_SITE','REMOTE'],capacity:'PRIVATE'}))
+    ({newLevels:[],ref:ref(name),modes:['ON_SITE','REMOTE'],capacity:'PRIVATE'}))
   const initial=await runInterview(actor,async request=>envelope(checkedDecision(request.generationConfig.responseJsonSchema,{
     intent:'OFFER',status:'ASK',profile:{services,places:['Novi Sad']},reply:'Šta još želite da dodate?',missing:['details'],
   })))
   return {...actor,facts:initial.facts,text:'Dodajem i štamparske usluge privatno, samo lično u Kikindi.'}
 }
-const row={replaceIndex:null,path:[],ref:ref('Štamparske usluge'),modes:['ON_SITE'],capacity:'PRIVATE',places:['Kikinda']}
+const row={replaceIndex:null,newLevels:[],ref:ref('Štamparske usluge'),modes:['ON_SITE'],capacity:'PRIVATE',places:['Kikinda']}
 const intent='OFFER', status='ASK'
 const reply='U koje gradove šaljete pošiljke?'
 const ineligible={services:[{...row,ship:true}]}

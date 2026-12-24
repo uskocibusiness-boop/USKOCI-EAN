@@ -5,7 +5,7 @@ import {checkedDecision,previousAreaDecision} from './schema.mts'
 import {runInterview,type InterviewFacts} from '../../supabase/functions/_shared/interview/index.ts'
 
 const broad='Fizička pomoć', narrow='Pomoć pri nošenju stvari', lesson='Časovi engleskog jezika'
-const site=(name:string,places?:string[],index?:number)=>({ref:ref(name),modes:['ON_SITE'],path:[],capacity:'PRIVATE',
+const site=(name:string,places?:string[],index?:number)=>({ref:ref(name),modes:['ON_SITE'],newLevels:[],capacity:'PRIVATE',
   ...(places && {places}),...(index!=null && {replaceIndex:index})})
 const mixed={...site(lesson,['Srbija']),modes:['ON_SITE','REMOTE']}
 const data={intent:'OFFER',services:[],bio:{action:'KEEP'},status:'READY',missing:[],reply:'Pogledajte profil.'}
@@ -159,7 +159,7 @@ test('a failed attempt to replace all locations cannot convert their union into 
 
 test('a concurrent narrower service ID preserves its location when editing the declaration',async()=>{
   const original={...base.catalog!,nodes:base.catalog!.nodes.filter(s=>s.label!==narrow)}
-  const proposal={...site('Selidbe, prevoz i fizička pomoć',['Novi Sad']),path:[{label:narrow}]}
+  const proposal={...site('Selidbe, prevoz i fizička pomoć',['Novi Sad']),newLevels:[narrow]}
   const first=await runInterview({...base,role:'WORKER',catalog:original,
     text:'Nudim nošenje u Novom Sadu i časove engleskog širom Srbije, privatno.'},async req=>{
     const answer={...data,services:[proposal,site(lesson,['Srbija'])]}

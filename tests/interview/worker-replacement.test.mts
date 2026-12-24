@@ -12,9 +12,9 @@ const latin={id:'424ad2fc-f51d-4abd-92c9-9ea4747d061c',parentId:parent.id,kind:'
   modes:parent.modes,label:'Časovi latino plesa'}
 const input={...base,role:'WORKER' as const,businessEnabled:true,
   catalog:{version:base.catalog!.version+1,nodes:[...base.catalog!.nodes,latin]}}
-const broad={ref:ref(dance),modes:['ON_SITE'],capacity:'BUSINESS',places:['Subotica'],path:[]}
-const italian={ref:ref(language),modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',places:['Kikinda'],path:[]}
-const salsa={ref:catalogRef(latin),modes:['ON_SITE'],capacity:'BUSINESS',path:[{label:specialty}]}
+const broad={ref:ref(dance),modes:['ON_SITE'],capacity:'BUSINESS',places:['Subotica'],newLevels:[]}
+const italian={ref:ref(language),modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',places:['Kikinda'],newLevels:[]}
+const salsa={ref:catalogRef(latin),modes:['ON_SITE'],capacity:'BUSINESS',newLevels:[specialty]}
 const wire=(row:object)=>({intent:'OFFER',status:'READY',profile:{services:[row]},reply:'Pregledajte izmene.'})
 const start=async()=>{
   const before=await respond({status:'READY',services:[broad,italian]},input)

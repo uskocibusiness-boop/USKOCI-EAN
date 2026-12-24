@@ -10,8 +10,8 @@ import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog
 // merge. They cannot establish which mode the live model will choose.
 const city='Novi Sad'
 const landmark='Futoška pijaca'
-const remote={modes:['REMOTE'],path:[]}
-const visit={modes:['ON_SITE'],path:[]}
+const remote={modes:['REMOTE'],newLevels:[]}
+const visit={modes:['ON_SITE'],newLevels:[]}
 const item={ref:ref('Pranje tepiha'),...remote}
 const request={...base,requestId:'wash',locationAllowed:true,
   text:'Sam ostavljam jedan tepih dva puta tri u radionici u Novom Sadu. Očekujem ponude i fleksibilan sam.'}
@@ -150,7 +150,7 @@ test('a pickup or return can ask for the visit address. Ambiguous work waits wit
   assert.equal(detail.facts.awaitingAddress,true)
   assert.equal(detail.facts.mapRequest,undefined)
   const uncertain=await runInterview({...request,text:'Treba mi pranje tepiha.'},provider({intent:'REQUEST',status:'ASK',
-    services:[{ref:item.ref,path:[],modes:[]}],missing:['modes'],reply:'Da li biste doneli tepih ili želite preuzimanje?'}),undefined,noSearch)
+    services:[{ref:item.ref,newLevels:[],modes:[]}],missing:['modes'],reply:'Da li biste doneli tepih ili želite preuzimanje?'}),undefined,noSearch)
   assert.deepEqual(uncertain.facts.services[0]?.modes,[])
   assert.equal(uncertain.status,'ASK')
   assert.equal(uncertain.facts.locations,undefined)

@@ -7,8 +7,8 @@ import { checkedDecision } from './schema.mts'
 import { indexCatalog, refFor } from '../../supabase/functions/_shared/interview/catalog.ts'
 
 const branch=ref('Restauracija predmeta')
-const remote={ref:branch,path:[],modes:['REMOTE']}
-const specialty={...remote,path:[{label:'Restauracija gudačkih instrumenata'}]}
+const remote={ref:branch,newLevels:[],modes:['REMOTE']}
+const specialty={...remote,newLevels:['Restauracija gudačkih instrumenata']}
 const local={exchangeCity:'Novi Sad'}
 
 async function change(role:'NEED'|'WORKER',values:object,prior?:InterviewFacts,missing?:string,append=false,
@@ -40,7 +40,7 @@ for (const role of ['NEED','WORKER'] as const) {
       assert.deepEqual(next.services[0]?.handoff,old.services[0]?.handoff)
       assert.equal(next.services[0]?.parentId,before.services[0]?.id)
       assert.deepEqual(before,old)
-      const child=await change(role,{...specialty,path:[...specialty.path,{label:'Restauracija violina'}]},next)
+      const child=await change(role,{...specialty,newLevels:[...specialty.newLevels,'Restauracija violina']},next)
       assert.deepEqual(child.services[0]?.handoff,old.services[0]?.handoff)
       if(role==='NEED'){
         const ready=await change(role,specialty,before,undefined,false,seedCatalog,true)
@@ -67,7 +67,7 @@ for (const role of ['NEED','WORKER'] as const) {
     }
     const parcel=await change(role,{...specialty,ship:true},before)
     assert.deepEqual(parcel.services[0]?.handoff,{required:true,shippingCountries:['RS']})
-    const sibling=await change(role,{...specialty,path:[{label:'Restauracija ramova'}]},parcel)
+    const sibling=await change(role,{...specialty,newLevels:['Restauracija ramova']},parcel)
     assert.equal(sibling.services[0]?.handoff,undefined)
     const open=await change(role,specialty,before,'handoff')
     assert.equal(open.services[0]?.handoff,undefined)

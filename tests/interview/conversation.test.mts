@@ -142,11 +142,11 @@ test('dance lessons can await a mode without a budget or a date, then accept exp
   const [local,remote]=changes.properties.services.items.anyOf
   for(const row of [local,remote]) {
     const service=row.properties
-    assert.ok(service.ref && service.path && !('parent' in service))
+    assert.ok(service.ref && service.newLevels && !('parent' in service))
     // Identify the work before selecting its closest existing anchor.
-    assert.deepEqual(Object.keys(service).slice(0,2),['path','ref'])
-    assert.equal(service.path.maxItems,8)
-    assert.ok(row.required.includes('path') && row.required.includes('modes'))
+    assert.deepEqual(Object.keys(service).slice(0,2),['newLevels','ref'])
+    assert.equal(service.newLevels.maxItems,8)
+    assert.ok(row.required.includes('newLevels') && row.required.includes('modes'))
     assert.equal(row.additionalProperties,false)
     assert.equal(service.modes.maxItems,1)
   }

@@ -63,6 +63,8 @@ test('a provisional service sees the existing narrower alternatives without chan
     const input={...base,role,catalog:first,facts:{services:[{...fresh,proposedAt:first.version}]}}
     const known=contextOf(modelRequest(input).request).known
     assert.equal(known.services[0].ref,refFor(tree,parent.id))
+    assert.deepEqual(known.services[0].newLevels,['Časovi salse'])
+    assert.equal(known.services[0].path,undefined)
     assert.ok(known.services[0].narrower.includes(refFor(tree,sub.id)))
     assert.ok(!known.services[0].narrower.includes(refFor(tree,leaf.id)))
     const saved={...input,facts:{services:[{id:parent.id,label:parent.label,modes:parent.modes}]}}
@@ -101,11 +103,33 @@ test('short references point only to the matching name in the exact accepted tre
     assert.ok(!JSON.stringify(request).includes(leaf.id))
   }
 })
+test('a new specialty only sends its missing suffix and reuses the closest existing ID on the next turn',async()=>{
+  const labels=['Časovi salse','Časovi kubanske salse']
+  const snapshot=indexCatalog(first)
+  const input={...base,catalog:first,text:'Učimo kubansku salsu, u Novom Sadu.'}
+  let calls=0
+  const {facts}=await runInterview(input,async req=>{
+    calls++
+    const decision={intent:'REQUEST',status:'ASK',missing:['places'],reply:'Gde bi bio čas?',task:{
+      services:[{newLevels:labels,ref:refFor(snapshot,sub.id),modes:['ON_SITE']}],
+    }}
+    assertSchema(req.generationConfig.responseJsonSchema,decision)
+    return envelope(decision)
+  })
+  assert.equal(calls,1)
+  const row=facts.services[0]!
+  assert.equal(row.parentId,sub.id)
+  assert.equal(row.label,labels[1])
+  assert.deepEqual(row.path,labels.map(label=>({kind:'SERVICE',label})))
+  const known=contextOf(modelRequest({...input,facts}).request).known.services[0]
+  assert.deepEqual(known.newLevels,labels)
+  assert.equal(known.ref,refFor(snapshot,sub.id))
+})
 test('compact references never enter a saved draft or its matching keys',async()=>{
   const snapshot=indexCatalog(first)
   const answer=await runInterview({...base,catalog:first,facts:{services:[],locations:['Novi Sad']}},async req=>{
     const decision={intent:'REQUEST',status:'READY',reply:'Pogledajte pripremljen čas.',task:{
-      services:[{ref:refFor(snapshot,leaf.id),path:[],modes:['ON_SITE']}],
+      services:[{ref:refFor(snapshot,leaf.id),newLevels:[],modes:['ON_SITE']}],
       title:'Čas bačate',description:['Želim da naučim osnovni korak.'],time:task.time,people:1,payment:task.payment,
     }}
     assertSchema(req.generationConfig.responseJsonSchema,decision)

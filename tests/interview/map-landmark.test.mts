@@ -19,7 +19,7 @@ function answer(result:MapOutcome['result'],question:string):MapAnswer {
     return question
   }
 }
-const service={ref:ref('Snimanje video-materijala'),path:[],modes:['ON_SITE']}
+const service={ref:ref('Snimanje video-materijala'),newLevels:[],modes:['ON_SITE']}
 const decision={intent:'REQUEST',status:'ASK',missing:['time'],title:null,description:null,services:[service],
   time:null,duration:null,payment:null}
 const input:InterviewInput={...base,requestId:'a',locationAllowed:true,text:'Kod Promenade u Novom Sadu.'}
@@ -169,7 +169,7 @@ test('a rejected or city-only query cannot fall back to confirming an earlier hi
 })
 
 test('a rejected search in a remote job only corrects the map action, never the owner wording',async()=>{
-  const item={ref:ref('Pranje tepiha'),path:[],modes:['REMOTE'],exchangeCity:city}
+  const item={ref:ref('Pranje tepiha'),newLevels:[],modes:['REMOTE'],exchangeCity:city}
   const request={...input,text:'Preuzimanje tepiha kod Futoške pijace.'}
   const prior=await runInterview({...request,text:'Mogu sam da predam tepih u Novom Sadu.',requestId:'earlier'},
     async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,

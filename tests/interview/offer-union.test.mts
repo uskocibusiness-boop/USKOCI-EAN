@@ -16,7 +16,7 @@ async function turn(text:string, data:Record<string,unknown>, facts?:InterviewFa
   return result.facts
 }
 const row=(name:string,places?:string[])=>({
-  ref:ref(name),path:[],modes:['ON_SITE'],capacity:'PRIVATE',...(places&&{places}),
+  ref:ref(name),newLevels:[],modes:['ON_SITE'],capacity:'PRIVATE',...(places&&{places}),
 })
 const start=()=>turn('Krečim u Novom Sadu, berem voće u Kikindi i držim engleski na daljinu.',{
   services:[row('Krečenje zidova',['Novi Sad']),row('Berba voća',['Kikinda']),

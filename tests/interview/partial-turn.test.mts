@@ -22,7 +22,7 @@ test('the real provider envelope has no blank form on a detour and no repeated f
   assert.equal(detour.facts.title,undefined)
   assert.throws(()=>assertSchema(schema,{...hello,task:{reply:'Ne može'}}))
   assert.throws(()=>assertSchema(schema,{...hello,description:'Javno'}))
-  const data={services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
+  const data={services:[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE']}],
     title:'Čas engleskog',description:['Želimo da naučimo prve reči.'],people:1,duration:{minutes:60},
     time:{kind:'FLEXIBLE'},payment:{mode:'MY_PRICE',minor:350000,basis:'TOTAL',currency:'RSD'}}
   const step={...edit,status:'READY',reply:'Pregledajte zadatak.'}
@@ -51,7 +51,7 @@ test('profile changes are explicit, sparse and distinct from an aside or an unsa
   assertSchema(schema,{...message,profile:null})
   assert.throws(()=>assertSchema(schema,message))
   assert.throws(()=>assertSchema(schema,{...profile,profile:{bio:{action:'KEEP',text:'Nedozvoljeno'}}}))
-  const services=[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}]
+  const services=[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE'],capacity:'PRIVATE'}]
   const change={...profile,profile:{services},status:'READY'}
   assertSchema(schema,change)
   const result=await runInterview(input,async()=>envelope(change))
@@ -72,7 +72,7 @@ test('an explicit bio can precede the first service without a placeholder',async
   assert.deepEqual(first.facts,{intent:'OFFER',services:[],bio:text})
   const next={...worker,facts:first.facts,text:'Privatno držim engleski na daljinu.'}
   const turn=await send(next,{...profile,status:'READY',profile:{services:[
-    {ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:'PRIVATE'},
+    {ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE'],capacity:'PRIVATE'},
   ]}})
   assert.equal(turn.facts.bio,text)
   assert.equal(turn.facts.services.length,1)
@@ -81,7 +81,7 @@ test('an explicit bio can precede the first service without a placeholder',async
 
 test('an incomplete ready decision identifies the omitted fields instead of asking Gemini to guess the error',async()=>{
   const first={...edit,status:'READY',reply:'Pogledajte zadatak.',
-    services:[{ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE']}],
+    services:[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE']}],
     title:'Čas engleskog',time:{kind:'FLEXIBLE'}}
   const result=await runInterview({...base,text:'Treba nam jedan predavač engleskog na daljinu, bilo kada. Tražimo ponude.'},
     async req=>{return envelope(checkedDecision(req.generationConfig.responseJsonSchema,first))},undefined,undefined,
@@ -106,7 +106,7 @@ test('an incomplete ready decision identifies the omitted fields instead of aski
 
 test('a premature profile proposal is available only for reconsideration, never committed or logged',async()=>{
   const worker={...base,role:'WORKER' as const,businessEnabled:true,text:'Držim engleski preko interneta.'}
-  const service={ref:ref('Časovi engleskog jezika'),path:[],modes:['REMOTE'],capacity:null}
+  const service={ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE'],capacity:null}
   const first={...profile,profile:{services:[service]},status:'READY',reply:'Profil je spreman.'}
   let calls=0
   const result=await runInterview(worker,async req=>{
@@ -199,13 +199,13 @@ test('a combined correction, a new condition and a detour preserve the untouched
 test('changing an amount while discussing another mode keeps the selected lesson and billing unit',async()=>{
   const lesson=ref('Časovi engleskog jezika')
   const {facts}=await send({...base,text:'Želim onlajn čas engleskog. Ukupno 6000 dinara.'},{
-    ...edit,services:[{ref:lesson,path:[],modes:['REMOTE']}],
+    ...edit,services:[{ref:lesson,newLevels:[],modes:['REMOTE']}],
     payment:{mode:'MY_PRICE',currency:'RSD',minor:600000,basis:'TOTAL'},missing:['time'],
   })
   const input={...base,text:'Sad mogu 7500 ukupno. Možda bih i uživo, još razmišljam.',facts}
   const out={...edit,missing:['modes'],reply:'Da ostavimo na daljinu ili biste ipak uživo?',
     payment:{mode:'MY_PRICE',currency:'RSD',minor:750000}}
-  for(const row of [{path:[],modes:[]},{ref:lesson,path:[],modes:[]}]) {
+  for(const row of [{newLevels:[],modes:[]},{ref:lesson,newLevels:[],modes:[]}]) {
     const changed=await send(input,{...out,services:[row]})
     assert.deepEqual(changed.facts.services,facts.services)
     assert.equal(changed.facts.price?.minor,750000)
@@ -213,7 +213,7 @@ test('changing an amount while discussing another mode keeps the selected lesson
     assert.ok(changed.missing.includes('modes'))
   }
   const other=await send({...input,text:'Zapravo francuski. Još ne znam da li uživo.'},{
-    ...edit,missing:['modes'],services:[{ref:ref('Časovi francuskog jezika'),path:[],modes:[]}]})
+    ...edit,missing:['modes'],services:[{ref:ref('Časovi francuskog jezika'),newLevels:[],modes:[]}]})
   assert.notEqual(other.facts.services[0]?.id,facts.services[0]?.id)
   assert.deepEqual(other.facts.services[0]?.modes,[])
   assert.equal(other.facts.price?.minor,600000)
@@ -223,15 +223,15 @@ test('one work turn can amend a service, add a new one and leave the third untou
   const worker={...base,role:'WORKER' as const,businessEnabled:true}
   const first=await send({...worker,text:'Privatno krečim u Kikindi i držim matematiku uživo u Beogradu. Za opis upišite da imam višegodišnje iskustvo.'},{
     ...profile,services:[
-      {ref:ref('Krečenje zidova'),modes:['ON_SITE'],capacity:'PRIVATE',path:[],places:['Kikinda']},
-      {ref:ref('Časovi matematike'),modes:['ON_SITE'],capacity:'PRIVATE',path:[],places:['Beograd']},
+      {ref:ref('Krečenje zidova'),modes:['ON_SITE'],capacity:'PRIVATE',newLevels:[],places:['Kikinda']},
+      {ref:ref('Časovi matematike'),modes:['ON_SITE'],capacity:'PRIVATE',newLevels:[],places:['Beograd']},
     ],bio:{action:'WRITE',text:'Imam višegodišnje iskustvo.'},
   })
   const before=structuredClone(first.facts)
   const input={...worker,facts:first.facts,text:'Za krečenje dodaj Novi Sad. Privatno radim i sajtove na daljinu.'}
   const result=await send(input,{...profile,status:'READY',services:[
     {replaceIndex:0,places:['Kikinda','Novi Sad']},
-    {replaceIndex:null,ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE',path:[]},
+    {replaceIndex:null,ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE',newLevels:[]},
   ],reply:'Proverite dopune u pregledu.'})
   assert.deepEqual(first.facts,before)
   assert.equal(result.facts.services.length,3)
@@ -248,7 +248,7 @@ test('one work turn can amend a service, add a new one and leave the third untou
   assert.equal(next.facts.services[2]?.capacity,'BUSINESS')
   assert.deepEqual(next.facts.services.slice(0,2),result.facts.services.slice(0,2))
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
-  for(const row of [{places:['Niš']},{replaceIndex:2,places:['Niš']},{replaceIndex:0,path:[{label:'Drugo'}]}])
+  for(const row of [{places:['Niš']},{replaceIndex:2,places:['Niš']},{replaceIndex:0,newLevels:['Drugo']}])
     assert.throws(()=>checkedDecision(schema,{...profile,services:[row]}))
 })
 
@@ -293,10 +293,10 @@ test('editing a workshop handoff does not drop the other delivery option for eit
     const input={...base,role,businessEnabled:true,text:'Popravka odeće u radionici u Nišu, i poštom i lično.'}
     const step=worker?profile:edit
     const saved=await send(input,{...step,services:[{
-      ref:ref('Popravka odeće'),modes:['REMOTE'],path:[],ship:true,exchangeCity:'Niš',...(worker && {capacity:'BUSINESS'}),
+      ref:ref('Popravka odeće'),modes:['REMOTE'],newLevels:[],ship:true,exchangeCity:'Niš',...(worker && {capacity:'BUSINESS'}),
     }]})
     const revise=async(text:string,patch:Record<string,unknown>)=>{
-      const target=worker?{replaceIndex:0}:{path:[],modes:['REMOTE']}
+      const target=worker?{replaceIndex:0}:{newLevels:[],modes:['REMOTE']}
       const next=await send({...input,text,facts:saved.facts},{...step,services:[{...target,...patch}]})
       return next.facts.services[0]?.handoff
     }
@@ -313,7 +313,7 @@ test('editing a workshop handoff does not drop the other delivery option for eit
 
 test('a malformed position cannot turn an edit into an extra offer',async()=>{
   const input={...base,role:'WORKER' as const,businessEnabled:true,text:'Držim matematiku na daljinu.'}
-  const row={ref:ref('Časovi matematike'),path:[],modes:['REMOTE'],capacity:'PRIVATE'}
+  const row={ref:ref('Časovi matematike'),newLevels:[],modes:['REMOTE'],capacity:'PRIVATE'}
   const start=await send(input,{...profile,services:[row]})
   const update={...input,text:'Ispravka, engleski umesto matematike.',facts:start.facts}
   const actual=await runInterview(update,async()=>envelope({...profile,services:[

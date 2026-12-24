@@ -17,7 +17,7 @@ test('one SEARCH after a city continuation changes only the house number, even w
   const text='Na adresi '+street+' 76.'
   const first=await runInterview({...input,requestId:'first',text},async req=>
     envelope(checkedDecision(req.generationConfig.responseJsonSchema,{intent:'REQUEST',status:'ASK',
-      services:task.services.map(s=>({...s,path:[]})),
+      services:task.services.map(s=>({...s,newLevels:[]})),
       reply:{action:'SEARCH',next:'time',stops:[{city:null,lookup:{phrase:street+' 76'}}]}})),
     undefined,async()=>assert.fail('no city'),undefined,undefined,async()=> 'Koji je grad?')
   const resumed=await runInterview({...input,requestId:'origin',text:city,facts:first.facts,

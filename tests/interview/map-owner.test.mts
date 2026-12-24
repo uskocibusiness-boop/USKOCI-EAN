@@ -13,7 +13,7 @@ const point={city,area:null,latitude:45,longitude:20,placeId:'city',resolutionId
 const input={...base,requestId:'a',locationAllowed:true,text}
 const stop=(phrase:string)=>({city,lookup:{phrase}})
 const reply='Koji je orijentir u blizini?'
-const answer={intent:'REQUEST',status:'ASK',missing:['time'],services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],
+const answer={intent:'REQUEST',status:'ASK',missing:['time'],services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],newLevels:[]}],
   title:'Prevoz dve kutije',description:'Potreban mi je prevoz dve kutije.',duration:null,payment:null,time:null,
   reply:{action:'SEARCH',stops:[stop(street)],next:'time'}}
 

@@ -20,7 +20,7 @@ const ask={intent:'REQUEST',status:'ASK',reply:answer,missing:['places'],title:n
 const start:InterviewInput={...base,requestId:'first',locationAllowed:true,
   text:'Vozite me iz Novog Sada za Beograd, do Subotice. Sačekajte da preuzmem dve kutije pa me vratite. Za sve 6.000 dinara.'}
 const freight={...start,text:'Potreban je prevoz samo dve kutije u Suboticu, bez putnika.'}
-const transport={ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}
+const transport={ref:ref('Prevoz robe'),modes:['ON_SITE'],newLevels:[]}
 const point={city:town,latitude:45,longitude:20,placeId:'town',resolutionId:'proof',area:null}
 
 function turn(input:InterviewInput,map:{action:string;next:string;stops:{city:string|null;neighborhood?:string}[]}|null,patch:Record<string,unknown>={},found:MapSuggestion[]=[]) {
@@ -119,7 +119,7 @@ test('an incomplete route cannot collapse silently to one stop or become ready u
   const reset=await turn(input,null,{clear:['places']}).result
   assert.equal(reset.facts.partialRoute,undefined)
   assert.equal(reset.facts.locations,undefined)
-  assert.equal((await turn(input,null,{services:[{ref:ref('Krojačke usluge'),path:[],modes:['REMOTE'],ship:true}]}).result).facts.partialRoute,undefined)
+  assert.equal((await turn(input,null,{services:[{ref:ref('Krojačke usluge'),newLevels:[],modes:['REMOTE'],ship:true}]}).result).facts.partialRoute,undefined)
   assert.deepEqual(facts.partialRoute,[town,null,town])
 })
 

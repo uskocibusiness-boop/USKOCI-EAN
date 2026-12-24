@@ -101,7 +101,7 @@ test('narrowing an existing service and accepting a bio report a conflicting ind
   const work={...base,role:'WORKER' as const,businessEnabled:true}
   const offer={ref:ref('Časovi plesa'),modes:['ON_SITE'],capacity:'BUSINESS'}
   const prior=await respond({services:[offer],places:['Subotica']},work)
-  const selection={...offer,replaceIndex:0,path:[{label:'Časovi salse'}]}
+  const selection={...offer,replaceIndex:0,newLevels:['Časovi salse']}
   const bio={action:'WRITE',text:'Držim časove salse za početnike.'}
   const turn={...work,facts:prior.facts,text:'Odgovara opis. Samo salsu želim.',history:[
     {role:'user' as const,text:'Predložite opis.'},{role:'assistant' as const,text:bio.text}]}

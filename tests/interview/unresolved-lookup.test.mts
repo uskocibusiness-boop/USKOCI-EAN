@@ -15,7 +15,7 @@ const outcomes={ifOnMap:'Je li oznaka na dobrom mestu?',ifMissing:'Koji je najbl
 const reply='Možete li da precizirate mesto?'
 const stop=(phrase:string|null)=>({city,lookup:phrase?{phrase}:null})
 const search=(...stops:ReturnType<typeof stop>[])=>({action:'SEARCH',stops,next:'READY'})
-const task={intent:'REQUEST',status:'ASK',missing:[],reply,services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],path:[]}],
+const task={intent:'REQUEST',status:'ASK',missing:[],reply,services:[{ref:ref('Prevoz robe'),modes:['ON_SITE'],newLevels:[]}],
   title:'Prevoz kutija',description:'Treba mi prevoz tri kutije.',people:1,time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'}}
 
 async function trial(map:unknown,answer:object={},context:Partial<InterviewInput>={},clarification=outcomes.ifMissing) {
