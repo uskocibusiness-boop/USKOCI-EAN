@@ -29,6 +29,28 @@ test('a clarification topic does not silently undo simultaneous edits to time, c
   }
 })
 
+test('after a pin the assistant can accept the time and ask about budget, or the reverse, without sending any default',async()=>{
+  const {facts}=await initial()
+  delete facts.price
+  delete facts.priceMode
+  delete facts.schedule
+  delete facts.description
+  delete facts.title
+  delete facts.durationMinutes
+  const input={...base,facts,confirmedPlaces:1,locationAllowed:true,text:'Od 10 do 13.'}
+  const accept=async (update:object,question:string,missing:string)=>runInterview({...input,text:missing==='time'?'Ukupno 1.500 dinara.':input.text},async request=>{
+    const answer={intent:'REQUEST',task:update,reply:question,status:'ASK',missing:[missing]}
+    assertSchema(request.generationConfig.responseJsonSchema,answer)
+    return envelope(answer)
+  })
+  const timed=await accept({time:period},'Imate li budžet ili želite ponude?','payment')
+  assert.equal(timed.facts.priceMode,undefined)
+  assert.ok(timed.facts.schedule)
+  const priced=await accept({payment:quote},'Kada Vam odgovara?','time')
+  assert.equal(priced.facts.schedule,undefined)
+  assert.equal(priced.facts.price?.minor,quote.minor)
+})
+
 test('a changed interval accounts for both bounds, an unrelated change need not send time',async()=>{
   const {facts}=await initial()
   const input={...base,facts}

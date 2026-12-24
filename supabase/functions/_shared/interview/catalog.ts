@@ -8,6 +8,7 @@ export interface Index {
   byId: Map<string, CatalogNode>
   codes: ReadonlyMap<string,number>
   names: Map<string, CatalogNode>
+  children: ReadonlyMap<string|null,readonly CatalogNode[]>
   rows: CatalogNode[]
   tree: string
 }
@@ -64,9 +65,9 @@ export function indexCatalog(catalog: Catalog): Index {
     const id=catalogId(node.id)
     codes.set(node.id,typeof id==='number' ? id : next++)
   }
-  const index: Index = { version:catalog.version, byId,names,rows,codes,tree:'' }
-  // One immutable snapshot is shared by both roles.
+  // Both the outline and references on pending proposals use the same edges.
   const children = new Map<string|null,CatalogNode[]>()
+  const index: Index = { version:catalog.version, byId,names,children,rows,codes,tree:'' }
   for (const node of rows) {
     if (node.parentId!==null && !byId.has(node.parentId)) throw Error('INCOMPLETE_CATALOG')
     const list=children.get(node.parentId)

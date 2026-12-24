@@ -46,6 +46,22 @@ test('an exact descendant in the selected branch retains its ID even if a level 
   assert.throws(()=>choose(parent,'Časovi engleskog jezika'))
 })
 
+test('a provisional service sees the existing narrower alternatives without changing the stored proposal',()=>{
+  const tree=indexCatalog(first)
+  const fresh=serviceFromModel(tree,{...base,catalog:first},
+    {ref:refFor(tree,parent.id),path:[{label:'Časovi salse'}],modes:['ON_SITE']})
+  for (const role of ['NEED','WORKER'] as const) {
+    const input={...base,role,catalog:first,facts:{services:[{...fresh,proposedAt:first.version}]}}
+    const known=contextOf(modelRequest(input).request).known
+    assert.equal(known.services[0].ref,refFor(tree,parent.id))
+    assert.ok(known.services[0].narrower.includes(refFor(tree,sub.id)))
+    assert.ok(!known.services[0].narrower.includes(refFor(tree,leaf.id)))
+    const saved={...input,facts:{services:[{id:parent.id,label:parent.label,modes:parent.modes}]}}
+    assert.equal(contextOf(modelRequest(saved).request).known.services[0].narrower,undefined)
+    assert.equal(input.facts.services[0]!.parentId,parent.id)
+  }
+})
+
 test('short references point only to the matching name in the exact accepted tree',()=>{
   const one=indexCatalog(first), two=indexCatalog(later)
   const code=refFor(one,leaf.id)!
