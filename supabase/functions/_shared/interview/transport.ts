@@ -190,7 +190,7 @@ export function modelTransport(
 ): GeminiTransport | undefined {
   if (!key || !validModel(model)) return undefined
   let sent = false
-  return async (request,withoutChanges) => {
+  return async (request,withoutChanges,exactSchema) => {
     if (sent) throw new Error('ALREADY_SENT')
     sent = true
     if (images.length > 6) throw new Error('MESSAGE_SIZE')
@@ -221,6 +221,14 @@ export function modelTransport(
       if (counted>cap-minimum) throw Error('MESSAGE_SIZE')
       fitted=fit(prefixBytes-counted,cap)
       if (fitted.ceiling>cap) throw Error('MESSAGE_SIZE')
+    }
+    // Use only spare capacity. Never displace a previous edit, a turn or
+    // an attachment, or run another prefix count to enumerate names.
+    if (exactSchema && fitted.request===request) {
+      const candidate={...request,generationConfig:{...request.generationConfig,responseJsonSchema:exactSchema()}}
+      const text=JSON.stringify(candidate)
+      const ceiling=fitted.ceiling+bytes.encode(text).length-bytes.encode(fitted.text).length
+      if (ceiling<=cap) fitted={request:candidate,text,ceiling}
     }
     const body = !images.length ? fitted.text : JSON.stringify({
       ...fitted.request, contents:[...fitted.request.contents.slice(0,-1),{role:'user',parts:[

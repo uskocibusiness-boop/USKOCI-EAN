@@ -169,7 +169,8 @@ export interface GeminiRequest {
   }
 }
 
-export type GeminiTransport = (body: GeminiRequest, withoutChanges?: () => GeminiRequest) => Promise<unknown>
+export type GeminiTransport = (body: GeminiRequest, withoutChanges?: () => GeminiRequest,
+  exactSchema?: () => GeminiRequest['generationConfig']['responseJsonSchema']) => Promise<unknown>
 
 export interface InterviewResult {
   mapAck?: true

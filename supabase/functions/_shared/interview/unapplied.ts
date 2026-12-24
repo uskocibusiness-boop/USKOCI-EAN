@@ -25,7 +25,7 @@ export function noteUnapplied(input:InterviewInput,proposal:Record<string,unknow
   if (!(coverageOnly || (error instanceof IncompleteDraft && error.section!=='places') ||
       (error instanceof AreaGap && input.role==='WORKER') ||
       (error instanceof InvalidModelResponse &&
-       (!error.reason || error.section==='serviceRef' ||
+       (!error.reason || error.section==='serviceRef' || error.section==='serviceMode' ||
         (error.section==='servicePath' && error.reason==='INVALID_BRANCH')) &&
        ['service','serviceRef','serviceKind','serviceMode','servicePath','handoff','offerIndex','offerConflict',
         'capacity','exclusions','price','details','schedule','duration'].includes(error.section)))) return false

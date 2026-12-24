@@ -300,9 +300,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   let searched=false
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Recheck,deliveredQuestion?:string) => {
-    const {request}=modelRequest(context,feedback,deliveredQuestion)
+    const {request,exactSchema}=modelRequest(context,feedback,deliveredQuestion)
     const raw=await send(request,feedback?.previousChanges ? ()=>
-      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined)
+      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined,exactSchema)
     const usage=metering(raw)
     account?.(usage)
     try {

@@ -142,3 +142,15 @@ test('a rejected branch may carry only the original plain text into the next tur
   assert.equal(await mayClarify({...need,chatImageCount:1},task,task),false)
   assert.equal(await mayClarify({...need,focus:{field:'duration'}},task,task),false)
 })
+
+test('adding diagnostic detail for an impossible handoff or mode preserves a later plain clarification',async()=>{
+  for(const service of [
+    {ref:ref('Krečenje zidova'),modes:['REMOTE']},
+    {ref:ref('Priprema torti i kolača'),modes:['ON_SITE'],exchangeCity:'Kikinda'},
+  ]) {
+    const draft={...invalidOffer,profile:{services:[{...service,capacity:'PRIVATE'}]}}
+    assert.equal(await mayClarify(worker,draft,draft),true)
+    assert.equal(await mayClarify(worker,draft,new Error('MODEL_TIMEOUT')),false)
+    assert.equal(await mayClarify({...worker,focus:{field:'bio'}},draft,draft),false)
+  }
+})

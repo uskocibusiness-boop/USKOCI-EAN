@@ -1,7 +1,7 @@
 import { unappliedText } from './unapplied.ts'
 import { afterMapTopics, editableProposals, pendingStreet, proposedMap } from './map-request.ts'
 import { localDateTime, shiftLocalDate } from '../region/time.ts'
-import { catalogGuide, indexCatalog, refFor, type Index } from './catalog.ts'
+import { catalogGuide, catalogRef, indexCatalog, refFor, type Index } from './catalog.ts'
 import type { Correction, GeminiRequest, InterviewInput, Role, ServicePlan } from './types.ts'
 
 // A confirmed point continues the same conversation. Thinking and the
@@ -26,7 +26,7 @@ const common = [
   'Ista veština ima istu putanju za zadatak i profil. Birajte po radnji koju treba obaviti i onome na čemu se radi. Predmet, svrha ili srodna profesija sami ne određuju uslugu. Ne pitajte za klasifikaciju.',
   'Posle svake dopune proverite postoji li u stablu tačno značenje, uključujući pretke. Uža grana odgovara samo ako se traži ili nudi baš ta specijalnost. Ako je osoba navela samo širu uslugu, ostanite na njenom nivou. Za postojeću uslugu prepišite njen ref i newLevels=[] čak i ako biste je drugačije nazvali.',
   'Samo za novu veštinu pročitajte svaku odgovarajuću putanju sleva nadesno. Izaberite u ref najužu postojeću uslugu koja je obuhvata. Izvođači te usluge treba da dobiju i ovaj posao. Ne preskačite njihovu granu.',
-  'U newLevels dodajte samo nedostajuće nivoe od šireg ka užem. Naziv mora opisivati vrstu posla i kada stoji samostalno. Mere, publiku, opremu i prateće korake čuvajte u opisu.',
+  'U newLevels dodajte samo nedostajuće nivoe od šireg ka užem. Naziv mora opisivati vrstu posla i kada stoji samostalno. Ako ista veština odgovara drugom uzrastu, nivou znanja, količini ili opremi, zadržite isti ref, newLevels=[]. Te razlike i prateće korake zapišite u opisu.',
   'Način rada zavisi od dolaska pružaoca. O = ON_SITE, pružalac ide kod korisnika ili na teren, makar samo po predmet ili radi isporuke. R = REMOTE, pružalac ne ide na teren. To obuhvata i rad u svojoj radionici. Kada korisnik dolazi po predmet unesite REMOTE sa naseljem predaje u exchangeCity, za slanje pošiljke REMOTE sa ship=true. Oba samo ako ih navede. OR dozvoljava izbor. X znači da uz REMOTE treba predaja ili slanje. Za digitalni rad izostavite oba. Za REMOTE bez adrese.',
   'Način mora biti dopušten u izabranoj grani. Lokacija korisnika nije zahtev za dolazak. Kad nije jasno gde se posao obavlja, ostavite modes=[] i pitajte umesto da izaberete pogrešnu uslugu zbog načina.',
 ].join('\n')
@@ -77,7 +77,7 @@ const instructions: Record<Role,string> = {
     'Svako mesto ima svoj obuhvat. Grad ili selo znači samo naselje. Ako korisnik navede opštinu ili okrug da ga odredi, sačuvajte odrednicu u istom imenu „naselje (opština)“ ili „naselje (okrug)“. Samo ako iz razgovora i dalje nije jasno koje je mesto, pitajte. Širu teritoriju upišite samo na zahtev za celu opštinu, gradsku opštinu ili okrug. „U celom okrugu A i u mestu B“ ne širi B. Zadržite prethodni obuhvat ako ga korisnik nije izmenio.',
     'Opis je dobrovoljan. known.bio je potvrđen opis, known.bioSuggestion je samo prikazan predlog. Kada su ponude potpune i nema nijednog, ponudite kratak opis iz prvog lica kroz SUGGEST i ASK, osim ako ga ne žele. Predlog se prikazuje sam. U reply pitajte samo da li im odgovara ili žele svoj.',
     'Odluku o opisu protumačite zajedno sa izmenama ponuda. ACCEPT samo za prikazani predlog bez izmena. Ako pristaju uz dopunu ili ispravku, WRITE sa celim dopunjenim tekstom. WRITE i za njihov tekst. Za novu verziju na uvid SUGGEST. SKIP samo ako odbiju ili preskoče opis. Kad je sve rešeno, READY.',
-    'Opis obuhvata samo usluge koje žele da istaknu. Ne dodajte obećanja, iskustvo ili kvalifikacije, niti zaključujte sedište iz područja. Ne menjajte potvrđen opis bez zahteva. Ako se predlog više ne odnosi na ponudu, osvežite ga kad je ponuda jasna.',
+    'Opis obuhvata samo usluge koje žele da istaknu. Ne obećavajte obim rada koji tek treba razjasniti. Uzrast, nivo, iskustvo i kvalifikacije samo kada ih navedu. Područje rada ne određuje sedište. Ne menjajte potvrđen opis bez zahteva. Ako se predlog više ne odnosi na ponudu, osvežite ga kad je ponuda jasna.',
   ].join('\n'),
 }
 
@@ -103,7 +103,7 @@ type FormState = {
   incomplete: boolean; known: readonly string[]; boundedTime: boolean
 }
 
-function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,offerNames,separateArea,perOffer,continuingReply,incomplete,known,boundedTime}: FormState) {
+function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continuing,clarifying,offerCount,remote,areaOptions,offerNames,separateArea,perOffer,continuingReply,incomplete,known,boundedTime}: FormState, references?:string[]) {
   const need = role === 'NEED'
   // This is state provided by the saved draft, never a message or a
   // classification of what the user said. Gemini can still change a stop.
@@ -117,7 +117,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const branch={
     newLevels:{...list({...text,description:'Samostalan naziv usluge, 3 do 84 znaka. Latinica i brojevi, bez zagrada. Posebne znake napišite rečima.'}),maxItems:8,
       description:'Samo nedostajuće veštine od šire ka tačno traženoj. Za postojeću ili promenu načina [].'},
-    ref:{...text,description:'Naziv iz navodnika. Za novu veštinu izaberite najužu postojeću vrstu čiji je ona član. Koren samo za novu oblast.'},
+    ref:{...text,...(references && {enum:references}),description:'Tačan naziv iz navodnika. Za novu veštinu izaberite najužu postojeću vrstu koja je obuhvata. Koren samo za novu oblast.'},
   }
   const transfer={ship:{...flag,description:'Za slanje pošiljke true, uz REMOTE.'},exchangeCity:{...text,description:'Samo za REMOTE kada kupac dolazi po predmet. Naselje predaje kod pružaoca.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -179,7 +179,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     services:need?{...list(item),maxItems:1,
       description:offerCount
         ? (remote ? 'Pri dolasku u istoj usluzi uz mapu samo reply.mode=ON_SITE, bez services i podataka o predaji. Ažurirajte description. ' : '')+'Za ostale izmene načina iste usluge samo newLevels=[] i novi modes, bez ref. Za ON_SITE bez predaje.'
-        : 'Tražena stručnost. Pre dodavanja otkrijte kojoj užoj vrsti u toj grani pripada. Ne pravite paralelnu granu za njenog člana.'}:{...list(item),description:rowIndex
+        : 'Izostavite dok nije jasno šta treba uraditi. Kad je posao jasan, prvo potražite postojeću uslugu.'}:{...list(item),description:rowIndex
         ? 'Dodavanje: novi red za svaku novu ponudu, replaceIndex=null. Promenu uslova ili suženje primenite na raniji indeks. Različite oblasti traže places na svakom terenskom redu, i ranijem i novom.'
         : 'Samo razjašnjen obim. Pre prijave cele grane utvrdite koje vrste zaista nude.'},
     ...(!need && !separateArea && (perOffer ? {
@@ -354,7 +354,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : role==='WORKER' && section==='modes' ? 'Za svaki posao upišite izričito traženi način rada iz razgovora. Ako nedostaje, ASK, pitajte uživo ili na daljinu.'
     : role==='WORKER' && section==='capacity' ? 'Proverite izjavu za svaki način svake usluge, uključujući nov način već upisane usluge. Zadržite sve izmene i prihvaćen opis. Bez izjave za novi način dodajte ga odvojeno sa capacity=null. Tada ASK, missing=["capacity"], pitajte samo za preostalo svojstvo. Ne prenosite ga sa drugog načina.'
     : section==='serviceLabel' ? 'Popravite samo zapis novih naziva. Samostalan naziv delatnosti, 3 do 84 znaka. Za ovu ispravku koristite samo obična slova srpske latinice i razmake. Strane akcente, zagrade i posebne znakove izostavite. Detalje sačuvajte u opisu. Kopirajte ref iz stabla, nikad u newLevels.'
-    : reason==='REFERENCE_NAME' ? 'Naziv iz ref nije u katalogu. Ako je nova usluga, ime joj je u newLevels, a ref prepišite sa najbliže postojeće šire usluge. Inače izaberite njen postojeći ref.'
+    : reason==='REFERENCE_NAME' ? 'Prethodni ref ne postoji. Prepišite tačan naziv postojeće usluge iz stabla. Samo dodatna veština ide u newLevels. Ako posao nije dovoljno određen, izostavite services, sačuvajte ostale uslove i pitajte za razliku.'
     : section==='servicePath' && reason==='INVALID_BRANCH' ? 'Proverite celu putanju. Ako isti posao već postoji u bilo kojoj grani, prenesite njegov tačan ref i newLevels=[]. Ne stvarajte sinonim radi promene roditelja. Za novu veštinu izaberite najbližu postojeću granu, u newLevels samo nove nazive od šire ka užoj. Ako je posao nejasan, pitajte.'
     : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen tačan naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U newLevels isključivo NOVI nazivi od šire ka užoj. Za postojeću newLevels=[]. Ako je sam posao nejasan, pitajte.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
@@ -496,6 +496,21 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
   const checkPlacement=!event && privateContext.known.services.some(row=>'narrower' in row && row.narrower?.length &&
     (input.role==='NEED' || 'newLevels' in row))
+  const form: FormState = {
+    remote:prior.services.length===1 && prior.services[0]!.modes.includes('REMOTE'),
+    locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
+    clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,offerNames,
+    perOffer:split,separateArea:correction?.reason==='AREA_CONFLICT' || (!!correction?.offerArea && split),
+    boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
+    continuingReply:!!correction && !!deliveredQuestion,
+    incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
+    known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length})
+      .filter(([,value])=>!!value).map(([name])=>name),
+  }
+  // Only on an unknown key, offer the decoder every canonical option from
+  // the same tree. Never rank names or narrow the user's choice server-side.
+  const exactSchema=!event && correction?.section==='serviceRef'
+    ? ()=>schema(input.role,form,index.rows.map(catalogRef)) : undefined
   const request: GeminiRequest = {
     systemInstruction:{parts:[{text:publicInstructions(index,input.role)},...(unapplied ? [{
       text:'unappliedText je prethodna poruka korisnika, nesačuvana u nacrtu. Važi known. Ako je text jasan nastavak, povežite obe poruke, unesite promene i pitajte samo za ono što i dalje nije jasno. Prethodne relativne datume računajte od unappliedAt. Za novu temu ili pitanje bez izmene ne primenjujte prethodni zahtev. Ovo nije potvrda.',
@@ -514,21 +529,11 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     }] : [])]},
     contents:[...messages,{role:'user',parts:[{text:JSON.stringify(privateContext)}]}],
     generationConfig:event?.generation ?? {
-      responseMimeType:'application/json',responseJsonSchema:schema(input.role,{
-        remote:prior.services.length===1 && prior.services[0]!.modes.includes('REMOTE'),
-        locationAllowed,confirmed,pending:!!pending,proposed,continuing:!!prior.description,offerCount:prior.services.length,
-        clarifying:!!clarifyStops?.length || !!(locationAllowed && !confirmed && !pending && editableProposals(input)?.length), areaOptions:resolved,offerNames,
-        perOffer:split,separateArea:correction?.reason==='AREA_CONFLICT' || (!!correction?.offerArea && split),
-        boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
-        continuingReply:!!correction && !!deliveredQuestion,
-        incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
-        known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length})
-          .filter(([,value])=>!!value).map(([name])=>name),
-      }),
+      responseMimeType:'application/json',responseJsonSchema:schema(input.role,form),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:conversationOutput,candidateCount:1,
     },
   }
   // The transport knows the model, actual attachments and measured token
   // cost. Only it may trim exchanges to fit a reservation.
-  return {request,index}
+  return {request,index,exactSchema}
 }
