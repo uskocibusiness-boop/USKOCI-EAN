@@ -119,7 +119,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:'Samo nedostajuće veštine od šire ka tačno traženoj. Za postojeću uslugu [].'},
     ref:{...text,description:'Tačan naziv iz navodnika. Za novu veštinu izaberite najužu postojeću vrstu koja je obuhvata. Koren samo za novu oblast.'},
   }
-  const transfer={ship:{...flag,description:'Za slanje pošiljke true, uz REMOTE.'},exchangeCity:{...text,description:'Samo za REMOTE kada kupac dolazi po predmet. Naselje predaje kod pružaoca.'}}
+  const transfer={ship:{...flag,description:'Samo za pošiljku preko pošte ili kurira. Lični dolazak pružaoca je ON_SITE.'},exchangeCity:{...text,description:'Samo ako korisnik ide kod pružaoca. Naselje pružaoca, bez ulice. Izostavite kad pružalac dolazi.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
     description:'Bez ref za izmenu predaje. true ukida ličnu predaju. ship=false ukida slanje. Ostalo ostaje.'}})}
   // Only remote work can involve handing the item to a workshop.
@@ -128,8 +128,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // a saved selection. Otherwise every proposed service needs an identity.
   const rowIndex=offerCount ? {...num,maximum:offerCount-1} : undefined
   const selection=['newLevels','ref','modes']
-  const localModes={...list(choice('ON_SITE')),maxItems:1}
-  const remoteModes={...list(choice('REMOTE')),minItems:1,maxItems:1}
+  const localModes={...list(choice('ON_SITE')),maxItems:1,description:'Pružalac dolazi do korisnika, makar samo da preuzme ili donese predmet. Neodređeno [] ako treba pitati ko dolazi.'}
+  const remoteModes={...list(choice('REMOTE')),minItems:1,maxItems:1,description:'Pružalac ne dolazi do korisnika. Bez radnje mape. Rad na daljinu, predaja kod pružaoca ili slanje.'}
   const service=need ? {anyOf:[
     object({...branch,modes:localModes},selection),
     object({...branch,modes:remoteModes,...transfer},selection),
@@ -141,7 +141,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     ...(rowIndex && {replaceIndex:{...rowIndex,type:['integer','null'],
       description:'Broj reda koji menjate ili sužavate. null samo za dodatnu ponudu ili novi način uz postojeći.'}}),
     ...branch,
-    modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'O dopušta ON_SITE, R dopušta REMOTE, OR dopušta izbor. Uz ship ili exchangeCity obavezno REMOTE. Oba načina samo ako nude oba. Za nejasan način [] bez predaje i pitajte.'},
+    modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,description:'ON_SITE ako pružalac dolazi, čak i kad samo preuzima ili donosi predmet. REMOTE ako ne dolazi. Predaja kod pružaoca ili slanje su REMOTE. Oba načina samo ako nude oba. Za nejasan način [] bez predaje i pitajte.'},
     ...transfer,
     capacity:{type:['string','null'],enum:[null,'BUSINESS','PRIVATE'],
       description:'Ako se izjasne da rade privatno PRIVATE, u okviru poslovanja BUSINESS. Bez izjave null.'},
@@ -150,7 +150,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // A saved position belongs to this exact version of the draft. New
   // identities still require their full catalogue selection and modes.
   const item=!need && rowIndex ? {anyOf:[service,object({
-    replaceIndex:rowIndex,modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2},
+    replaceIndex:rowIndex,modes:{...list(choice('ON_SITE','REMOTE')),maxItems:2,
+      description:'Za svaki izmenjeni način unesite i capacity po izjavi. Za dolazak po predmet ON_SITE.'},
     capacity:choice('BUSINESS','PRIVATE'),places:{...servicePlaces,description:'Ceo novi obuhvat samo ovog reda. Zadržite i dosadašnja mesta kada proširuju.'},...editTransfer,
   },['replaceIndex'])]} : service
   // A pending search is a tool request, not a list of speculative replies.
@@ -369,7 +370,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : reason==='AREA_RADIUS' ? 'Krug i pojedinačna područja se preklapaju. Za isti krug svih terenskih usluga ili samo jednu upišite radiusKm i mesta profila bez mesta u redovima. Ako je korisnik ukinuo krug, clear radiusKm i mesta uz svaku uslugu. Ako želi različite krugove, sačuvajte raniji obuhvat i pitajte za imenovana mesta po usluzi.'
     : reason==='AREA_CONFLICT' ? 'Oblasti su poslate i zajedno i po usluzi. Vratite zasebno svaku promenu sa svim mestima tog reda u services. Zadržite dotadašnje gradove pri proširenju. Bez zajedničkog područja ili clear places. Dodajte i nove ponude kao posebne redove.'
     : reason==='AREA_SCOPE' ? 'Ovaj profil ima zasebna mesta po ponudi. Primenite izmenu na odgovarajući replaceIndex. Samo za novu ponudu replaceIndex=null. Za izričito novo zajedničko područje upišite samo replaceAllPlaces.'
-    : role==='WORKER' && (section==='places'||section==='coverage') ? 'Za rad na terenu dopunite područje rada u places. Za različite oblasti koristite places svake usluge. Za isto područje svih koristite zajedničke places ili replaceAllPlaces gde je ponuđeno. Zadržite sigurna ranija mesta. Ako nešto nedostaje pitajte za naselje ili oblast, bez adrese. Za isključivo udaljeni rad clear places.'
+    : role==='WORKER' && (section==='places'||section==='coverage') ? 'Proverite ko dolazi. Ako pružalac ide na teren, makar samo po predmet ili da ga vrati, unesite ON_SITE na odgovarajućem redu i područje u places. Za različite oblasti koristite places svake usluge. Za isti obuhvat zajedničko places ili replaceAllPlaces. Uz ispravku načina unesite i capacity prema izjavi. Ako niko ne ide na teren, clear places. Predaja kod pružaoca je exchangeCity, ne places. Za nejasno pitajte.'
     : role==='WORKER' && section==='offerIndex' ? 'Za suženje i zamenu koristite broj iz known.services kao replaceIndex. Izostavite ga iz removeIndices. Sve izmene jednog reda spojite u jednu. Samo za dodatnu ponudu replaceIndex=null.'
     : role==='WORKER' && section==='offerConflict' ? 'Različite izjave za isti posao i isti način. Za promenu izmenite postojeći red. Ako nije jasno koja izjava važi, razjasnite to jednim pitanjem.'
     : role==='WORKER' && section==='exclusions' ? 'Izuzetak obuhvata i sve podusluge. Za uži posao zamenite široku ponudu bez isključivanja njenog pretka. Ako je izuzetak već upisan, tražite odluku osobe pre uklanjanja.'
@@ -382,7 +383,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za predaju u radionici treba samo javni grad ili naselje u exchangeCity, bez adrese. Za slanje ship. Ako način ili mesto predaje nije poznato, ASK i razjasnite ga. Ako izvršilac mora doći do korisnika, ON_SITE bez oba polja.'
-    : section==='remoteMap' ? 'Dolazak izvršioca na dogovorenu tačku zahteva ON_SITE. Ako se menja samo način iste usluge, uz radnju mape upišite reply.mode=ON_SITE gde je ponuđen, bez polja services. Inače u services izaberite ON_SITE bez ship i exchangeCity. Za samostalnu predaju ili slanje samo REMOTE i tekst bez mape. Ako nije jasno ko dolazi, pitajte bez mape.'
+    : section==='remoteMap' ? 'REMOTE i mapa su u sukobu. Proverite ko kome dolazi. Ako izvršilac dolazi makar radi preuzimanja ili vraćanja, za promenu samo načina iste usluge upotrebite reply.mode=ON_SITE gde je ponuđen, inače u services izaberite ON_SITE bez ship i exchangeCity. REMOTE je bez mape. Uz X za REMOTE treba exchangeCity za predaju kod pružaoca ili ship za slanje. Ako nije jasno, ASK bez mape.'
     : section==='places' ? 'Za rad na daljinu uklonite prethodnu lokaciju sa clear places. Za dolazak tražite lokaciju i upišite navedeni grad u stops.'
     : section==='outputLimit' ? 'Prethodni izlaz nije završen. Odgovorite kratko, svaki podatak samo jednom. Za ispravku teksta zadržite uslove u nekoliko jednostavnih rečenica.'
     : section==='shape' ? 'Vratite samo potrebne promene po šemi. Svaku uslugu predstavite jednom, sa važećim ref i samo njenim podacima. Izostavite opcione vrednosti koje nisu poznate.'

@@ -169,3 +169,47 @@ test('accepting the suggested biography and adding a second service preserves bo
     assert.equal(facts.bioSuggestion,proposed)
   }
 })
+
+test('a saved pickup with a remote handoff error can be repaired with the new offer and approved bio in the same turn',async()=>{
+  const city='Novi Sad'
+  const original='Bavimo se pranjem tepiha. Dolazimo po tepih i vraćamo ga.'
+  const first='Peremo tepihe kao firma i dođemo po njih u Novom Sadu. Predložite opis.'
+  const input={...actor,businessEnabled:true,text:first}
+  // Earlier model picked the wrong direction while proposing a biography.
+  // Keep the actual stored example as the starting point of the next turn.
+  const previous=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
+    intent:'OFFER',status:'ASK',reply:question,missing:['details'],profile:{
+      services:[{...service,ref:ref('Pranje tepiha'),capacity:'BUSINESS',exchangeCity:city}],
+      places:[city],bio:{action:'SUGGEST',text:original},
+    },
+  })))
+  const extra={services:[{...service,replaceIndex:null}],bio:{action:'ACCEPT'}}
+  const text='Ostavite opis. Dodao bih i privatne časove engleskog na daljinu.'
+  const history:InterviewInput['history']=[{role:'user',text:first},{role:'assistant',text:previous.reply}]
+  let retries=0
+  const final=await runInterview({...input,facts:previous.facts,text,history},async req=>
+    envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,profile:extra})),undefined,undefined,issue=>{
+    retries++
+    assert.equal(issue.section,'coverage')
+    return async req=>{
+      const context=contextOf(req)
+      assert.deepEqual(context.history,history)
+      assert.equal(context.text,text)
+      assert.deepEqual(context.previousChanges,extra)
+      assert.deepEqual(context.known.places,[city])
+      assert.equal(context.known.bioSuggestion,original)
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,profile:{
+        ...extra,services:[{replaceIndex:0,modes:['ON_SITE'],capacity:'BUSINESS'},...extra.services],
+      }}))
+    }
+  })
+  assert.equal(retries,1)
+  assert.equal(final.status,'READY')
+  assert.equal(final.facts.bio,original)
+  assert.deepEqual(final.facts.services.map(s=>[s.label,s.modes,s.capacity,s.handoff]),[
+    ['Pranje tepiha',['ON_SITE'],'BUSINESS',undefined],
+    ['Časovi engleskog jezika',['REMOTE'],'PRIVATE',undefined],
+  ])
+  assert.deepEqual(final.facts.areas,[city])
+  assert.deepEqual(previous.facts.services[0]?.modes,['REMOTE'])
+})

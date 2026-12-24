@@ -414,10 +414,10 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     // from an AreaGap, or any browser- or client-supplied decision.
     const coverage=input.role==='WORKER' && error instanceof InvalidModelResponse &&
       (error.reason==='AREA_CONFLICT' || error.reason==='AREA_SCOPE')
-    // A stop can need a repair in the same turn as a valid change of
-    // terms. Share only the uncommitted task, never the tool action or pin.
+    // A stop or its mode can conflict with a map action. Keep the task
+    // available for reconsideration, never the rejected action or pin.
     const stop=input.role==='NEED' && input.locationAllowed && isPlain(previous?.reply) &&
-      error instanceof InvalidModelResponse && error.section==='mapStops'
+      error instanceof InvalidModelResponse && (error.section==='mapStops' || error.section==='remoteMap')
     const reuse=(incomplete || branch || coverage || stop) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
       (isPlain(changes) || (group==='task' && Array.isArray(changes))) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
     // All service edits share one items schema. Restrict an ambiguous

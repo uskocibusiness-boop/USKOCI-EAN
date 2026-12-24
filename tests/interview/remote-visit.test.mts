@@ -177,3 +177,40 @@ test('public exchange uses only canonical locality names, never a precise landma
     assert.equal(result.facts.services[0]?.handoff?.localExchange?.city,canonical)
   }
 })
+
+test('a map-mode conflict retains the proposed task as a hint without accepting it or replaying a lookup',async()=>{
+  const history:InterviewInput['history']=[{role:'user',text:'Dobar dan.'},{role:'assistant',text:'Kako mogu da pomognem?'}]
+  const text='Dođite po tepih kod Futoške pijace u Novom Sadu i vratite mi ga. Fleksibilan sam, nudim ukupno 4.200.'
+  const payment={mode:'MY_PRICE',minor:420000,currency:'RSD',basis:'TOTAL'}
+  const terms={payment,people:1,time:{kind:'FLEXIBLE'}}
+  const incomplete={services:[item],...terms}
+  const first={intent:'REQUEST',status:'ASK',task:incomplete,reply:action}
+  const calls:string[]=[]
+  const result=await runInterview({...request,text,history},async req=>{
+    calls.push('first')
+    return provider(first)(req)
+  },undefined,async q=>{calls.push(q);return point},issue=>{
+    assert.equal(issue.section,'remoteMap')
+    return async (req,withoutChanges)=>{
+      calls.push('repair')
+      const context=contextOf(req)
+      assert.deepEqual(context.history,history)
+      assert.equal(context.text,text)
+      assert.deepEqual(context.known.services,[])
+      assert.deepEqual(context.previousChanges,incomplete)
+      assert.equal(context.deliveredQuestion,undefined)
+      assert.ok(withoutChanges)
+      const minimal=contextOf(withoutChanges())
+      assert.deepEqual(minimal.history,history)
+      assert.equal(minimal.text,text)
+      assert.equal(minimal.previousChanges,undefined)
+      return provider({...first,task:{...terms,services:[{ref:item.ref,newLevels:[],...visit}]}})(req)
+    }
+  },undefined,async()=>{calls.push('map');return 'Da li je označeno pravo mesto?'})
+  assert.deepEqual(calls,['first','repair',landmark+', '+city,'map'])
+  assert.deepEqual(result.facts.services[0]?.modes,['ON_SITE'])
+  assert.equal(result.facts.services[0]?.handoff,undefined)
+  assert.deepEqual(result.facts.mapRequest?.suggestions,[point])
+  assert.equal(result.facts.price?.minor,payment.minor)
+  assert.equal(result.facts.schedule?.kind,'FLEXIBLE')
+})
