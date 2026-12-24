@@ -262,7 +262,12 @@ export function createDraftController(userId:string, role:Role, existing:string|
       else if (next && !local?.operation) await book.compose(id,next)
     }
     if (await settle(op,next,result.state==='DONE' || result.state==='FAILED' ? result.draft : undefined)) {
-      restoreRevision(next)
+      // A status-only FAILED can leave the older transcript on screen.
+      // Link its unchanged editor to that visible failure only for this
+      // render. The journal above keeps the latest receipt for reopening.
+      const previous=result.state==='FAILED' && !result.draft && op.restoredRequestId &&
+        state.draft?.turns.at(-1)?.requestId===op.restoredRequestId
+      restoreRevision(previous && next?.restoredRequestId ? {...next,restoredRequestId:op.restoredRequestId} : next)
       set({issue})
     }
   }
@@ -648,7 +653,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     }}
     // Carry only the identity of the unchanged editor while resending.
     // It belongs to this device's journal and never to the wire packet.
-    if (role==='NEED' && state.restoredRequestId && state.text===op.packet.text && state.focus===focus)
+    if (state.restoredRequestId && state.text===op.packet.text && state.focus===focus)
       op.restoredRequestId=state.restoredRequestId
     return run(()=>execute(op,'new'))
   }

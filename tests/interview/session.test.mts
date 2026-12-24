@@ -1352,6 +1352,38 @@ for (const [role,text] of [['NEED','Može i popodne.'],['NEED',''],['WORKER','Mo
     edited.close()
   })
 }
+for (const role of ['NEED','WORKER'] as const) {
+  test(role+' a status-only failed retry shows the restored message once and reopens the latest receipt',async()=>{
+    const app=fixture(),page=await app.open(role)
+    const text='Časovi engleskog.'
+    app.io.send=async p=>{
+      app.sent.push(p)
+      const draft=app.record(p,'FAILED')
+      if (app.sent.length>1) throw fail('NETWORK',true)
+      return {id:p.draftId,state:'FAILED',code:'INVALID_MODEL_RESPONSE',draft}
+    }
+    const get=app.io.get
+    app.io.get=async()=>{throw fail('NETWORK',true)}
+    await page.send(text)
+    await page.send(page.snapshot().text)
+    const [first,second]=app.sent
+    assert.notEqual(first!.requestId,second!.requestId)
+    assert.deepEqual(app.statuses,[second!.requestId])
+    assert.equal(page.snapshot().text,text)
+    assert.equal(page.snapshot().draft?.turns.at(-1)?.requestId,first!.requestId)
+    assert.equal(page.snapshot().restoredRequestId,first!.requestId)
+    assert.equal((await page.book.load())?.input?.restoredRequestId,second!.requestId)
+    assert.ok(!('restoredRequestId' in second!))
+    page.close()
+    app.io.get=get
+    const again=await app.open(role)
+    assert.equal(again.snapshot().draft?.turns.at(-1)?.requestId,second!.requestId)
+    assert.equal(again.snapshot().restoredRequestId,second!.requestId)
+    assert.equal(app.sent.length,2)
+    again.close()
+  })
+}
+
 test('the task retry link survives in the pending journal but never leaves the device',async()=>{
   const app=fixture()
   const earlier={...previous,role:'NEED' as const}
