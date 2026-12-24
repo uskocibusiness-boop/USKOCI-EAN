@@ -41,7 +41,7 @@ const instructions: Record<Role,string> = {
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
     'Vi ste na strani korisnika koji TRAŽI izvršioca. Dopuna može menjati više stvari odjednom. Pre pisanja opisa prenesite i promenu cene u payment, termina u time i trajanja u duration ako su dati.',
     'Tokom ASK čuvajte u scope obim i uslove bez posebnog polja, i uz sliku ili adresu. Pri promeni cela važeća beleška. Za uklanjanje clear scope.',
-    'Za prvi pregled (READY ili next READY) iz celog razgovora i known.scope sastavite title i description. Pri izmeni zadržite važeće detalje i uskladite opis s izmenom, uključujući ko preuzima ili dostavlja. Pišite prirodno iz prvog lica, bez nazivanja osobe naručiocem.',
+    'Za pregled (READY ili next READY) iz celog razgovora i known.scope sastavite title i description. Poslednja odluka o tome ko dolazi ima prednost nad ranijim opisom. Pri izmeni zadržite važeće detalje i uskladite opis s izmenom, uključujući ko preuzima ili dostavlja. Pišite prirodno iz prvog lica, bez nazivanja osobe naručiocem.',
     'Opišite šta treba uraditi, obim, opremu i posebne zahteve. Ne duplirajte datum, cenu ili broj izvođača. Lokacija ima svoj prikaz. U javnom tekstu izostavite i naziv objekta, ulice i kraja, čak i ako ste ih u razgovoru upravo potvrdili.',
     'Tek bez cene pitajte za budžet ili ponude. OFFERS samo kad zatraže ponude. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
@@ -178,7 +178,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       description:'Otvorena tema pitanja, samo za ASK.'},
     services:need?{...list(item),maxItems:1,
       description:offerCount
-        ? (remote ? 'Za dolazak u istoj usluzi uz mapu dovoljno je reply.mode=ON_SITE. Izostavite services. ' : '')+'Za ostale izmene načina iste usluge samo path=[] i novi modes, bez ref. Za ON_SITE bez predaje.'
+        ? (remote ? 'Pri dolasku u istoj usluzi uz mapu samo reply.mode=ON_SITE, bez services i podataka o predaji. Ažurirajte description. ' : '')+'Za ostale izmene načina iste usluge samo path=[] i novi modes, bez ref. Za ON_SITE bez predaje.'
         : 'Izaberite traženu stručnost.'}:{...list(item),description:rowIndex
         ? 'Za suženje zamenite širu ponudu na njenom indeksu. Koristite tačan uži ref ili ref najuže postojeće grane sa užom uslugom u path.'
         : 'Samo razjašnjen obim. Pre prijave cele grane utvrdite koje vrste zaista nude.'},
@@ -329,6 +329,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : role==='WORKER' && section==='capacity' ? 'Proverite izjavu za svaki način svake usluge, uključujući nov način već upisane usluge. Zadržite sve izmene i prihvaćen opis. Bez izjave za novi način dodajte ga odvojeno sa capacity=null. Tada ASK, missing=["capacity"], pitajte samo za preostalo svojstvo. Ne prenosite ga sa drugog načina.'
     : reason==='REFERENCE_PAIR' ? 'Naziv postoji, ali nije uparen sa svojim brojem. Proverite da odgovara poslu i prenesite zajedno broj i naziv iz istih navodnika u ref.'
     : reason==='REFERENCE_NAME' ? 'Naziv iz ref nije u katalogu. Ako je nova usluga, ime joj je u path, a ref prepišite sa najbliže postojeće šire usluge. Inače izaberite njen postojeći ref.'
+    : section==='servicePath' && reason==='INVALID_BRANCH' ? 'Proverite celu putanju. Ako isti posao već postoji u bilo kojoj grani, prenesite njegov tačan ref i path=[]. Ne stvarajte sinonim radi promene roditelja. Za novu veštinu izaberite najbližu postojeću granu, u path prvo njen naziv pa novi nivoi. Ako je posao nejasan, pitajte.'
     : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen broj|naziv u ref. Ne prelazite na širu uslugu zbog greške formata. Za novu veštinu u path prvo ime te postojeće usluge, pa novi nivoi. Za postojeću path=[]. Ako je sam posao nejasan, pitajte.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {test} from 'node:test'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
-import {base,contextOf,envelope} from './dialogue.mts'
+import {base,contextOf,envelope,ref} from './dialogue.mts'
 
 const need:InterviewInput={...base,text:'Ipak sat i po.',locationAllowed:true,requestId:'new'}
 const bad={status:'ASK',intent:'REQUEST',reply:'Kada Vam odgovara?',task:{duration:{minutes:-1}}}
@@ -85,4 +85,22 @@ test('the hint is outside confirmed facts and history and cannot change an accep
     assert.equal(JSON.stringify(saved).includes(input.text),false)
     assert.deepEqual(modelRequest({...input,unappliedText:input.text}).request,modelRequest(input).request)
   }
+})
+
+test('a rejected branch may carry only the original plain text into the next turn',async()=>{
+  const item={ref:ref('Krečenje zidova'),path:[{label:'Časovi engleskog jezika'}],modes:['ON_SITE']}
+  const task={status:'ASK',intent:'REQUEST',reply:'Koji termin?',task:{services:[item]}}
+  const profile={status:'ASK',intent:'OFFER',reply:'Koja mesta?',
+    profile:{services:[{...item,capacity:'PRIVATE'}]}}
+  for(const [input,decision] of [[need,task],[worker,profile]] as const) {
+    assert.equal(await mayClarify(input,decision,decision),true)
+    assert.equal(await mayClarify(input,decision,new Error('MODEL_TIMEOUT')),false)
+    assert.equal(await mayClarify(input,decision,{...decision,status:'REVIEW'}),false)
+  }
+  const map={...task,reply:{action:'SEARCH',stops:[{city:'Novi Sad'}],next:'time'}}
+  assert.equal(await mayClarify(need,map,task),false)
+  assert.equal(await mayClarify(need,task,map),false)
+  assert.equal(await mayClarify({...need,locationAllowed:false},task,task),false)
+  assert.equal(await mayClarify({...need,chatImageCount:1},task,task),false)
+  assert.equal(await mayClarify({...need,focus:{field:'duration'}},task,task),false)
 })

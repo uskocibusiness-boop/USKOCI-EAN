@@ -3,6 +3,8 @@ import test from 'node:test'
 import { runInterview, type GeminiTransport, type InterviewInput } from '../../supabase/functions/_shared/interview/index.ts'
 import { base, contextOf, envelope, ref } from './dialogue.mts'
 import { checkedDecision } from './schema.mts'
+import { finalCopy } from '../../supabase/functions/_shared/interview/response.ts'
+import { indexCatalog } from '../../supabase/functions/_shared/interview/catalog.ts'
 
 // Provider and geocoder fixtures exercise the wire contract and actual draft
 // merge. They cannot establish which mode the live model will choose.
@@ -98,7 +100,8 @@ test('a visit replaces an earlier remote handoff only when Gemini explicitly cha
 })
 
 test('a manual visit decision needs no second service row or location lookup',async()=>{
-  const {facts}=await original()
+  const originalCopy='Lično ostavljam tepih u servisu. Potrebno je pranje sa obe strane.'
+  const {facts}=await runInterview(request,provider({...exchange,description:originalCopy}),undefined,noSearch)
   for (const action of ['DETAIL','PICK']) {
     const question='Koja lokacija Vam odgovara?'
     const change={intent:'REQUEST',status:'ASK',task:null,reply:{
@@ -111,11 +114,23 @@ test('a manual visit decision needs no second service row or location lookup',as
     assert.equal(answer.facts.services[0]?.handoff,undefined)
     assert.equal(answer.facts.priceMode,'OFFERS')
     assert.equal(answer.reply,question)
-    // All other terms are known. The independent point proof at the
-    // database boundary still keeps the draft waiting on the owner.
+    // A stale drop-off must not reach the preview through a manual point.
+    assert.equal(answer.facts.scope,originalCopy)
+    assert.equal(answer.facts.description,undefined)
     assert.deepEqual(answer.facts.locations,[city])
     assert.equal(!!answer.facts.awaitingAddress,action==='DETAIL')
-    assert.equal(answer.status,'READY')
+    assert.equal(answer.status,'ASK')
+    assert.equal(answer.facts.mapNext?.topic,'details')
+    const description='Molim za preuzimanje tepiha i pranje sa obe strane.'
+    const copy=finalCopy(indexCatalog(request.catalog!),{...request,facts:answer.facts,confirmedPlaces:1},
+      {title:details.title,description:[description]})
+    assert.deepEqual(copy,{title:details.title,description})
+    // A complete new description needs no second composition at confirmation.
+    const updated=await runInterview({...request,facts,locationAllowed:false},
+      provider({...change,task:{description:[description]}}),undefined,noSearch)
+    assert.equal(updated.facts.description,description)
+    assert.equal(updated.facts.scope,undefined)
+    assert.equal(updated.facts.mapNext,undefined)
     const partial={...facts}
     delete partial.schedule
     const ask=await runInterview({...request,facts:partial,locationAllowed:false},

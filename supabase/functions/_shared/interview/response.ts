@@ -587,6 +587,15 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       }
     }
     needFields(input,facts,changes,clear)
+    // A visit can replace a previous drop-off in the same turn as a map.
+    // Keep the old brief available while the pin is pending, but let Gemini
+    // compose current public copy at confirmation if it did not do so now.
+    if (isPlain(map) && initial.services[0]?.modes.includes('REMOTE') &&
+        facts.services[0]?.modes.includes('ON_SITE') && facts.description &&
+        facts.description===initial.description && !facts.scope) {
+      facts.scope=facts.description
+      delete facts.description
+    }
     // A conflict can itself be the topic of Gemini's question. Preserve
     // both constraints until the owner decides. New calendar bounds are
     // still checked here, and either path to READY verifies the whole pair.

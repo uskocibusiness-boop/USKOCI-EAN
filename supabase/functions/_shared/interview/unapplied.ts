@@ -21,7 +21,9 @@ export function noteUnapplied(input:InterviewInput,proposal:Record<string,unknow
       (input.role==='NEED' && ('places' in proposal || 'showPoints' in proposal))) return false
   if (!((error instanceof IncompleteDraft && error.section!=='places') ||
       (error instanceof AreaGap && input.role==='WORKER') ||
-      (error instanceof InvalidModelResponse && (!error.reason || error.section==='serviceRef') &&
+      (error instanceof InvalidModelResponse &&
+       (!error.reason || error.section==='serviceRef' ||
+        (error.section==='servicePath' && error.reason==='INVALID_BRANCH')) &&
        ['service','serviceRef','serviceKind','serviceMode','servicePath','handoff','offerIndex','offerConflict',
         'capacity','exclusions','price','details','schedule','duration'].includes(error.section)))) return false
   if (!plain(input,input.text)) return false
