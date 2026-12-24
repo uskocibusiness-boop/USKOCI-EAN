@@ -146,6 +146,19 @@ test('a new specialization can use the same mode as its discovered anchor, in ei
   assert.deepEqual(lesson.modes,['REMOTE'])
 })
 
+test('both roles distinguish a mode mismatch from a misplaced new specialty',()=>{
+  const anchor=ref('Molerski radovi')
+  const leaf='Oslikavanje tehnikom sgrafito'
+  for (const role of ['NEED','WORKER'] as const) {
+    const select=(...labels:string[])=>serviceFromModel(index,{...base,role},
+      {ref:anchor,path:path(...labels),modes:['REMOTE']})
+    assert.throws(()=>select(),{section:'serviceMode'})
+    assert.throws(()=>select(leaf),{section:'serviceMode'})
+    assert.throws(()=>select('Dekorativno krečenje',leaf),{section:'serviceMode'})
+    assert.throws(()=>select('Gipsarski radovi',leaf),{section:'servicePath',reason:'INVALID_BRANCH'})
+  }
+})
+
 test('a new remote child needs a real mode grant and retains any handoff restrictions',()=>{
   const anchor=(id:string,label:string,parent:string,exchange=false): CatalogNode =>
     ({id,kind:'SERVICE',parentId:node(parent).id,label,exchange,modes:['ON_SITE'],discovered:true})

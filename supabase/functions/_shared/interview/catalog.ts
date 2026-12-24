@@ -143,7 +143,7 @@ export function availableModes(index: Index, node: CatalogNode): Mode[] {
 
 export function resolvePath(
   index: Index, parentId: string, path: NonNullable<ServicePlan['path']>, modes: Mode[],
-  source: 'stored'|'selection'='stored',
+  source: 'stored'|'selection'='stored', onModeConflict?: () => never,
 ): ServicePlan | undefined {
   if (!path.length || path.length > 8 || path.at(-1)?.kind !== 'SERVICE') return
   const anchor = index.byId.get(parentId)
@@ -169,7 +169,9 @@ export function resolvePath(
       tail.push({ kind:'SERVICE', label:step.label })
     }
   }
-  if (parent.kind === 'SERVICE' && modes.some(mode => !availableModes(index, parent).includes(mode))) return
+  if (parent.kind === 'SERVICE' && modes.some(mode => !availableModes(index, parent).includes(mode))) {
+    return onModeConflict?.()
+  }
   if (!tail.length) return { id: parent.id, label: parent.label, modes }
   return { id: null, parentId: parent.id, path: tail, label: tail.at(-1)!.label, modes }
 }

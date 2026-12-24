@@ -19,9 +19,9 @@ const common = [
   'Naslov, opis, bio i nazivi usluga su javni. Izostavite iz njih i iz scope adrese, orijentire, kontakte, linkove, identifikatore i tajne, čak i prikrivene ili sa slike. Ako traže da to objavite, kratko objasnite zaštitu privatnosti i uputite na Poruke. Zadržite ostale uslove.',
   'Štetno ili nedozvoljeno BLOCK. Uvažite jasnu promenu zahteva, ali preimenovanje istog nedozvoljenog posla ne menja njegovu svrhu. Za čuvanje dece bez roditelja, negu bolesnih i regulisane medicinske usluge REVIEW bez pitanja, podataka ili obećanja. Objasnite potrebu za proverom i uputite na Pomoć i podršku. Ništa nije automatski poslato na proveru. Razlikujte podučavanje od čuvanja.',
   'Celo stablo. Red je način rada pa ref broj|naziv. Uvučeni red je uža usluga prethodne grane. Samo koren (-) nije usluga. Kopirajte ceo ref.',
-  'U obe uloge odredite osnovnu stručnost po poslu i rezultatu. Zamislite ko bi se prijavio i kako taj posao naziva kad pravi profil. Tražite isto značenje u celom stablu, i kad se korisnici različito izraze.',
-  'Profil prima svaki posao u svojoj grani. Od opšteg idite do poslednje uvučene usluge koja obuhvata taj rad. Za novu specijalnost pitajte se ko je uži stručnjak u toj grani koji je takođe mora dobiti. Njegova usluga je ref.',
-  'Da li je za ovaj posao potrebna posebna veština koju ostali u toj grani ne moraju imati? Ako jeste, sačuvajte je. Ako je nema ni pod drugim nazivom, dodajte je u path pod najužim postojećim ref. Sinonim, nivo, publika, oprema, mesto i prateći koraci sami ne čine novu uslugu.',
+  'Birajte po tome šta izvođač ZAISTA radi, a ne po predmetu ili istoj reči. Svaki predak određuje delatnost. Proverite ceo put od vrha. Ako delatnost ne odgovara, izaberite drugu granu.',
+  'Profil prima i sve poslove ispod svoje usluge. Pre dodavanja pregledajte neposredne podusluge. Ako izvođač koji nudi sve iz jedne od njih treba da dobije baš taj posao, siđite u nju i ponovite. Za široku ponudu ne sužavajte obim.',
+  'Isti rad pod drugim nazivom ima isti ref u obe uloge. Nova specijalnost je posebna veština koju neki pružaju bez ostalih poslova iste grane. Nivo znanja, publika, oprema, mesto i prateći koraci sami nisu nova usluga.',
   'Ako stručnost već postoji, prepišite ref i path=[]. Ako ne postoji ni porodica poslova, ref je root. Tada idite od šire delatnosti do tražene specijalnosti u istom path. Svaki novi nivo mora i sam biti stvarna ponuda.',
   'Za nov naziv kratka srpska latinica, reči bez zagrada, navodnika, tačaka, mesta, načina i uslova. Stablo ne pominjite.',
   'O ON_SITE znači da pružalac mora doći na zadato mesto. R REMOTE uključuje i rad u svojoj radionici kada korisnik donosi predmet (exchangeCity je naselje predaje) ili ga šalje (ship). Ne tražite adresu korisnika za to. Za dolazak pružaoca po predmet O. OR dopušta oba. X uz R traži predaju. Obe predaje samo na zahtev, digitalno nijedna.',
@@ -31,7 +31,7 @@ const common = [
 const instructions: Record<Role,string> = {
   NEED: [
     'Objavi zadatak. Osoba je već na ovom ekranu. Pomozite za svaki REQUEST jer nema imenika. Za OFFER samo uputite na avatar i Radni profil.',
-    'Jedna usluga i jedan način. Nejasan način: ASK missing modes, uživo ili na daljinu. Nova usluga modes=[], ranija ostaje.',
+    'Jedna usluga i jedan način. Samo ako način nije jasan pitajte uživo ili na daljinu, ASK missing modes. Tada za novu uslugu modes=[], ranija ostaje.',
     'Promena načina ili predaje za istu uslugu je modes i path=[] bez ref. Potvrđena tačka rešava način do izmene.',
     'Pitanje bez zahteva za izmenu: TALK, task=null, ASK. Odgovorite iz known, zadržite postojeći pregled. Izmena čak i uz pitanje je REQUEST.',
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
@@ -109,9 +109,9 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     : pending ? 'Ulica već postoji. Za dopunu grada RESUME.'
     : 'Samo za ON_SITE uz grad ili kraj pitajte adresu ili orijentir.'
   const branch={
-    ref:{...text,description:'Najuži postojeći broj|naziv koji obuhvata posao, uključujući njegove specijalnosti.'},
+    ref:{...text,description:'Najdublji broj|naziv koji obuhvata rad. Ako neka njegova uža grana takođe pokriva posao, izaberite nju.'},
     path:{...list(object({label:text},['label'])),maxItems:8,
-      description:'Samo nedostajući nivoi nakon ref. Za postojeću veštinu [].'},
+      description:'Za postojeću veštinu []. Inače samo novi nivoi posle ref, od šireg ka užem.'},
   }
   const transfer={ship:{...flag,description:'true samo uz izričito slanje.'},exchangeCity:{...text,description:'Javno naselje predaje u nominativu, bez adrese ili orijentira.'}}
   const editTransfer={...transfer,...(offerCount && {clearExchangeCity:{...flag,
@@ -208,7 +208,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
     } : {
       bio:{anyOf:[
         object({action:known.includes('bioSuggestion')?choice('KEEP','ACCEPT'):choice('KEEP')},['action']),
-        object({action:choice('WRITE','SUGGEST'),text},['action','text']),
+        object({action:choice('WRITE','SUGGEST'),text:{...text,description:'Samo navedene činjenice. Ne dodajte iskustvo, uzraste ili nivoe. Odvojite privatne od poslovnih usluga.'}},['action','text']),
       ],description:known.includes('bioSuggestion')
         ? 'ACCEPT bez text preuzima known.bioSuggestion. WRITE za izmene. Za brisanje clear bio.'
         : known.includes('bio') ? 'WRITE samo za traženu izmenu. Za brisanje clear bio.'
@@ -221,7 +221,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       : 'Bez najave upisa. ') +
       (need?'Pregled samo za READY. OFFER uputite na Radni profil. '+placeContext+(confirmed
       ? ' Bez promene mesta ne tražite novu potvrdu.'
-      : locationAllowed ? ' Za ON_SITE s adresom ili objektom SEARCH bez poruke.' : ' Bez pretrage. Za ručni izbor PICK.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za nejasan obim pitajte. Uz SUGGEST ne ponavljajte opis.')},
+      : locationAllowed ? ' Za ON_SITE s adresom ili objektom SEARCH bez poruke.' : ' Bez pretrage. Za ručni izbor PICK.'): 'REQUEST uputite na Početnu i Objavi zadatak. Za nejasan obim pitajte. Opis SUGGEST prikazuje se odvojeno. Uz njega u reply samo pitanje da li odgovara, bez citata i opisa.')},
   }
   fields.reply.description += ' Kratko. O Porukama samo na pitanje.'
   const decision=continuingReply ? ['status'] : ['status','reply']
