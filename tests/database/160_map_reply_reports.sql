@@ -88,8 +88,11 @@ begin
       perform pg_temp.expect(public.uskoci_interview_step(actor,sid,'finish',ids||
         jsonb_build_object('result',result))->>'state'='DONE','second reply');
       view_:=private.draft_view(actor,draft);
-      perform pg_temp.expect(view_#>>'{turns,0,afterMapReply}'=question and
-        view_#>>'{turns,1,reply}'='Druga poruka.','old question remains in history');
+      -- now() is identical for both synthetic turns in the same transaction.
+      -- Match the original receipts instead of relying on random UUID order.
+      perform pg_temp.expect(view_->'turns' @> jsonb_build_array(
+        jsonb_build_object('requestId',anchor,'afterMapReply',question),
+        jsonb_build_object('requestId',follow,'reply','Druga poruka.')),'old question remains in history');
     end if;
     set local role authenticated;
     perform pg_temp.login_map_report(stranger,other_sid);

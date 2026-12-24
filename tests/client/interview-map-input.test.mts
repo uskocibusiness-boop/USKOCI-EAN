@@ -111,7 +111,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       }},
       AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
       StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>({width:360,height:720})},
-    'expo-router':{useIsFocused:()=>true,useFocusEffect:(callback:()=>void|(()=>void))=>React.useEffect(callback,[callback]),router:{dismissTo:(url:string)=>destinations.push(url)}},
+    'expo-router':{useIsFocused:()=>true,useFocusEffect:(callback:()=>void|(()=>void))=>React.useEffect(callback,[callback]),
+      router:{dismissTo:(url:string)=>destinations.push(url),push:(url:string)=>destinations.push(url)}},
     'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,FadeInDown:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
     '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
@@ -985,6 +986,22 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show({...saved,facts:{...saved.facts,mapNext:undefined,afterMap}})
       assert.ok(widgets.has('answer-options-a'))
       assert.equal(occurrences(afterMap.reply),1)
+      const report=async(second:boolean)=>{
+        const previous=destinations.length
+        await press(second?'after-map-options-a':'answer-options-a')
+        await press('Prijavite odgovor pomoćnika')
+        assert.equal(destinations.length,previous+1)
+        assert.equal(destinations.pop(),'/podrska?draftId=map-answer&turnId=a'+(second?'&segment=afterMap':''))
+      }
+      assert.ok(!widgets.has('after-map-options-a'))
+      await report(false)
+      const both={...draft.turns[0]!,mapAck:undefined,reply:'Pogledajte mesto.'}
+      await show({...saved,turns:[both],facts:{...saved.facts,mapNext:undefined,afterMap}})
+      assert.equal(occurrences(afterMap.reply),1)
+      await report(true)
+      await report(false)
+      await show({...saved,turns:[{...both,afterMapReply:afterMap.reply}]})
+      await report(true)
       const expired={...draft,id:'expired',facts:{...draft.facts,mapRequest:undefined}}
       Object.assign(session,{draft:expired})
       await actOn(()=>root.render(h(Interview,{key:expired.id,role:'NEED'})))

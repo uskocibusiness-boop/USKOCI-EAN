@@ -7,8 +7,13 @@ const draftId = '00112233-4455-4677-8899-aabbccddeeff'
 const turnId = '11223344-5566-4788-99aa-bbccddeeff00'
 const params = { draftId,turnId }
 
-test('a reply report uses only its draft and response id', () => {
+test('a reply report uses only its draft and response id plus the optional second segment', () => {
   assert.deepEqual(reportTarget(params),{ kind: 'ASSISTANT',topic: 'SAFETY',fields: params })
+  const second={...params,segment:'afterMap'}
+  assert.deepEqual(reportTarget(second),{ kind:'ASSISTANT',topic:'SAFETY',fields:second })
+  for(const bad of [{segment:'afterMap'},{...second,segment:['afterMap']},{...second,segment:'main'},
+    {...second,segment:null},{...second,segment:''},{...second,text:'unexpected'},{messageId:draftId,segment:'afterMap'}])
+    assert.equal(reportTarget(bad),null)
   for (const bad of [{ draftId },{ turnId },{ draftId,turnId: [turnId] },{ draftId: [draftId],turnId },
     { draftId,turnId: 'bad' },{ draftId: '',turnId },{ ...params,authorId: turnId },
     { ...params,messageId: draftId },{ ...params,topic: 'REPORT' },{ ...params,text: 'do not forward' },

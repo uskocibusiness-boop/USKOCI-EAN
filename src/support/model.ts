@@ -41,11 +41,14 @@ const targets = {
 // Never spread route parameters into a write. Only one real, typed reference
 // can be submitted. A review is identified by the agreement and its author.
 export function reportTarget(params: Record<string,unknown>): Report | null {
-  if (Object.hasOwn(params,'draftId') || Object.hasOwn(params,'turnId')) {
-    const { draftId, turnId } = params
+  if (Object.hasOwn(params,'draftId') || Object.hasOwn(params,'turnId') || Object.hasOwn(params,'segment')) {
+    const { draftId, turnId, segment } = params
     if (!isUuid(draftId) || !isUuid(turnId) ||
-      Object.keys(params).some(key => key !== 'draftId' && key !== 'turnId')) return null
-    return { kind: 'ASSISTANT', fields: { draftId,turnId }, topic: 'SAFETY' }
+      (Object.hasOwn(params,'segment') && segment!=='afterMap') ||
+      Object.keys(params).some(key => key !== 'draftId' && key !== 'turnId' && key !== 'segment')) return null
+    const fields:Record<string,string>={draftId,turnId}
+    if (segment==='afterMap') fields.segment=segment
+    return { kind: 'ASSISTANT', fields, topic: 'SAFETY' }
   }
   const ids = Object.keys(params).filter(name => name.endsWith('Id') && name !== 'authorId')
   if (ids.length > 1 || ids.some(id => !Object.hasOwn(targets,id))) return null

@@ -21,7 +21,7 @@ import { offerSearch } from './map-disclosure'
 import { InlinePoint } from './inline-point'
 import { inlinePointTurn, mapQuestionAt, shouldPresentPoint, visibleAfterMap } from './point-flow'
 import { AddPhotos, ChatPhotosComposer, PrivateChatPhoto, useDraftPhotos } from './photos'
-import { mapAnswer, outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
+import { outdatedProfile, type Confirmed, type Draft, type InterviewFocus, type Role } from './models'
 import { ChooseCentres, DraftCard } from './draft-card'
 import { firstArrival, reviewStep, type PointSubmission } from './draft-summary'
 import { interruptedEdit, visibleTurns } from './recovery'
@@ -151,7 +151,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     (!!session.recovery || (!session.issue && progress==='idle'))
   const checking = pending && !automatic && progress==='idle' && (session.issue != null || session.unreceived)
   const retryMap=sending && session.unreceived && pending.packet.locationAllowed===true
-  const [reportId,selectReport] = useState<string>()
+  const [reportLink,selectReport] = useState<string>()
   // Only the native editor can start a glance. Restoring a draft, attaching
   // a photo or receiving a transcript must not simulate a keystroke.
   const [typing,markTyping]=useState(false)
@@ -161,7 +161,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     pause.current=undefined
     markTyping(false)
   },[])
-  const inputActive=!!text.trim() && !locked && !view && !menu && !reportId && !ai.dialog && !locationEditing && !pending
+  const inputActive=!!text.trim() && !locked && !view && !menu && !reportLink && !ai.dialog && !locationEditing && !pending
   useEffect(()=>{if (!inputActive) stopTyping()},[inputActive,stopTyping])
   useFocusEffect(useCallback(()=>{
     const listener=AppState.addEventListener('change',state=>{if(state!=='active') stopTyping()})
@@ -193,9 +193,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     void session.mutate('drafts.points',{points},undefined,d)
   }
   const close = () => { open(undefined);selectReport(undefined) }
-  const reportAnswer = (id:string) => {
+  const reportAnswer = (id:string,second=false) => {
+    if (!d) return
     Keyboard.dismiss()
-    selectReport(id)
+    selectReport('/podrska?draftId='+encodeURIComponent(d.id)+'&turnId='+encodeURIComponent(id)+
+      (second?'&segment=afterMap':''))
   }
   const frame=useRef<number|undefined>(undefined)
   const cancelScroll=useCallback(()=>{
@@ -484,9 +486,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34} pose={reply===turn && looking?'attention':'normal'}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>
-              {mapAnswer(turn) && <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
-                testID={'answer-options-'+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
-                style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId)}/>}
+              <IconButton icon={DotsThreeIcon} size={21} plain ink={color.secondary}
+                testID={(turn.reply?'after-map-options-':'answer-options-')+turn.requestId} label={t('Prijavite odgovor pomoćnika')}
+                style={s.replyMenu} disabled={speech} onPress={() => reportAnswer(turn.requestId,!!turn.reply)}/>
             </View>}
             {!previousProfile && !!redirect && reply===turn && !hasInput && !speech && !saving && !sending &&
               <Button testID="interview-redirect" variant="soft" label={redirect.label} disabled={locked}
@@ -509,12 +511,11 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
           open={()=>{Keyboard.dismiss();follow.current=true;review(true)}}/>}
       </>}
     </ScrollView>
-    <Sheet title={t('Odgovor pomoćnika')} visible={!!reportId} onClose={close}>
+    <Sheet title={t('Odgovor pomoćnika')} visible={!!reportLink} onClose={close}>
       <Row icon={FlagIcon} label={t('Prijavite odgovor pomoćnika')} onPress={() => {
-        if (!d || !reportId) return
-        const link='/podrska?draftId='+encodeURIComponent(d.id)+'&turnId='+encodeURIComponent(reportId)
+        if (!reportLink) return
         close()
-        router.push(link)
+        router.push(reportLink)
       }}/>
     </Sheet>
     <Sheet title={menu==='map' || menu==='sendMap' || menu==='retryMap'?t('Mesto na mapi'):menu==='info'?t('Kako radi AI pomoćnik?'):menu==='remove'?t('Obrišite razgovor?'):t('Opcije razgovora')}
