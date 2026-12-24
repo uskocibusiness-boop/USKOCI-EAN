@@ -11,6 +11,7 @@ type ModelReason = 'UNBOUND_LOOKUP' | 'MISSING_LOOKUP' | 'STOP_INDEX' | 'MISSING
   | 'DATE_FORMAT' | 'DATE_VALUE' | 'CLOCK_REQUIRED' | 'CLOCK_AMBIGUOUS' | 'CLOCK_MISSING'
   | 'INVALID_BRANCH' | 'STALE_BRANCH' | 'AREA_CONFLICT' | 'AREA_SCOPE'
   | 'REFERENCE_FORMAT' | 'REFERENCE_NAME'
+  | 'MODE_UNAVAILABLE' | 'HANDOFF_MODE'
 
 // Classify an invalid model value without retaining its contents or source text.
 export class InvalidModelResponse extends Error {
@@ -166,13 +167,14 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
   }
   if (path.length) {
     const bound=resolvePath(index,node.id,path,modes as Mode[],'selection',()=>{
-      throw new InvalidModelResponse('serviceMode')
+      throw new InvalidModelResponse('serviceMode','MODE_UNAVAILABLE')
     })
     if (!bound) throw new InvalidModelResponse('servicePath','INVALID_BRANCH')
     value=bound
   } else {
     requireValue(node.kind === 'SERVICE','serviceKind')
-    requireValue(modes.every(mode=>availableModes(index,node).includes(mode)),'serviceMode')
+    if (!modes.every(mode=>availableModes(index,node).includes(mode)))
+      throw new InvalidModelResponse('serviceMode','MODE_UNAVAILABLE')
     value = {id:node.id,label:node.label,modes:[...modes] as Mode[]}
   }
   if ('capacity' in raw) {
@@ -182,7 +184,7 @@ export function serviceFromModel(index: Index, input: InterviewInput, raw: unkno
   if ('ship' in raw) requireValue(typeof raw.ship==='boolean')
   if ('exchangeCity' in raw) requireValue(typeof raw.exchangeCity==='string')
   if (raw.ship || raw.exchangeCity) {
-    requireValue(modes.includes('REMOTE'),'serviceMode')
+    if (!modes.includes('REMOTE')) throw new InvalidModelResponse('serviceMode','HANDOFF_MODE')
     // Match private.valid_service_exchange before a draft can become ready.
     const city = raw.exchangeCity ? placeLabel(raw.exchangeCity,'handoff') : undefined
     if (city) {

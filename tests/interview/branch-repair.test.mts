@@ -19,6 +19,41 @@ const history:InterviewInput['history']=[{role:'user',text:'Važno je da se radi
 const reply='Prvi predlog koji se ne prenosi.'
 const next={intent:'REQUEST',status:'ASK',reply:'Koji termin želite?',task:{services:[service]},missing:['time']}
 
+test('WORKER distinguishes missing pickup mode from an unavailable service mode in the same conversation',async()=>{
+  const input:InterviewInput={...base,role:'WORKER',history,businessEnabled:true,
+    text:'Radim po porudžbini kao trgovac. Kupci lično dolaze po torte u Novi Sad.'}
+  const selected={ref:ref('Priprema torti i kolača'),newLevels:[],capacity:'BUSINESS',exchangeCity:'Novi Sad'}
+  const correct={...selected,modes:['REMOTE']}
+  const decision=(row:object)=>({intent:'OFFER',status:'READY',reply:'Možete da pogledate profil.',
+    profile:{services:[row],bio:{action:'SKIP'}}})
+  for (const modes of [[],['ON_SITE']]) {
+    const first=decision({...selected,modes})
+    let calls=0
+    const result=await runInterview(input,async req=>{
+      calls++
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,first))
+    },undefined,undefined,feedback=>{
+      assert.equal(feedback.section,'serviceMode')
+      assert.equal(feedback.reason,'HANDOFF_MODE')
+      assert.ok(!JSON.stringify(feedback).includes(selected.exchangeCity))
+      return async req=>{
+        calls++
+        const turn=contextOf(req)
+        assert.deepEqual(turn.previousChanges,first.profile)
+        assert.deepEqual(turn.history,input.history)
+        assert.equal(turn.text,input.text)
+        assert.deepEqual(treeOf(req),treeOf(modelRequest(input).request))
+        return envelope(checkedDecision(req.generationConfig.responseJsonSchema,decision(correct)))
+      }
+    })
+    assert.equal(calls,2)
+    assert.equal(result.status,'READY')
+    assert.deepEqual(result.facts.services[0]?.modes,['REMOTE'])
+    assert.equal(result.facts.services[0]?.handoff?.localExchange?.city,selected.exchangeCity)
+    assert.equal(result.facts.services[0]?.capacity,'BUSINESS')
+  }
+})
+
 for (const role of ['NEED','WORKER'] as const) for (const [section,error] of Object.entries(branches)) {
   test(role+' only its own attempted edits are available to repair '+section,async()=>{
     const need=role==='NEED'
@@ -36,6 +71,7 @@ for (const role of ['NEED','WORKER'] as const) for (const [section,error] of Obj
       return envelope(checkedDecision(req.generationConfig.responseJsonSchema,prior))
     },()=>{charges++},undefined,feedback=>{
       assert.equal(feedback.section,section)
+      if (section==='serviceMode') assert.equal(feedback.reason,'MODE_UNAVAILABLE')
       assert.equal('previousChanges' in feedback,false)
       return async req=>{
         calls++
