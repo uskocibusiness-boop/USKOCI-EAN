@@ -59,9 +59,11 @@ begin
 
   delete from auth.sessions where id=tablet;
   set local role authenticated;
+  perform pg_temp.expect(not exists(select from public.changes),
+    'a logged-out device sees no revisions without interrupting the other device');
   begin
-    perform revision from public.changes where user_id=worker;
-    raise exception 'revoked session retained subscription access';
+    perform public.uskoci_read('alerts.unread');
+    raise exception 'revoked session retained RPC access';
   exception when raise_exception then if sqlerrm<>'SESSION_EXPIRED' then raise; end if; end;
   perform pg_temp.signal_session(worker,phone);
   perform public.uskoci_commit('messages.seen',jsonb_build_object('id',room,'position',1),gen_random_uuid());
