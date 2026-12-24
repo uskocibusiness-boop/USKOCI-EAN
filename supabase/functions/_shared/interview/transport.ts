@@ -88,8 +88,8 @@ export function reservationSize(body:string, maxOutput:number, imageCount = 0) {
 }
 
 /** Keep the most recent complete exchanges. Never rewrite the current input,
- * confirmed facts or schema. A counted prefix replaces only its raw UTF-8
- * bytes; all private text and the schema retain their UTF-8 allowance. */
+ * confirmed facts or schema. A counted prefix replaces its serialized contents,
+ * including JSON escapes. All private text and the schema retain their UTF-8 allowance. */
 export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit = 0, budget=turnCeiling) {
   // The last text is already JSON. For large turns omit only the extra
   // ASCII escapes added by the wire format, never the text Gemini sees.
@@ -196,7 +196,9 @@ export function modelTransport(
     if (images.length > 6) throw new Error('MESSAGE_SIZE')
     const prefix=request.systemInstruction.parts[0]?.text ?? ''
     const id=model+'\n'+prefix
-    const prefixBytes=bytes.encode(prefix).length
+    // reservationSize counts the serialized request. Replace the same
+    // bytes when a measurement exists. The two delimiters stay charged.
+    const prefixBytes=bytes.encode(JSON.stringify(prefix)).length-2
     const known=prefixCounts.get(id)
     const estimate=known?.exact ?? known?.upper ?? prefixBytes
     // A discarded proposal may use spare room only. It must never displace

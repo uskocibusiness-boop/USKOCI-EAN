@@ -23,32 +23,21 @@ export function treeOf(body: GeminiRequest) {
   const [,v,n]=lines[offset]!.match(/^Katalog (\d+) \((\d+)\)$/)!
   const version=Number(v),count=Number(n)
   const rows:[string,string|null,string][]=[]
-  // Read the provider view independently from the source IDs, including
-  // every repeated parent at the join of two paths.
-  const seen=new Map<string,typeof rows[number]>()
-  const token=/([ORX]+|-)("(?:\\.|[^"\\])*")(;| u |$)/g
-  for(const line of lines.slice(offset+1)) {
-    if(rows.length===count) break
-    const path=[...line.matchAll(token)]
-    assert.equal(path.map(t=>t[0]).join(''),line)
-    const root=rows[0]?.[0]??null
-    const last=path.findIndex(m=>m[3]!==';')
-    const ancestors=path.slice(last+1).reverse()
-    let parent=root
-    for(const item of [...ancestors,...path.slice(0,last+1)]) {
-      const [,mode,name]=item
-      const ref=JSON.parse(name!) as string
-      const prior=seen.get(ref)
-      if(prior) {
-        assert.equal(item,path.at(-1))
-        assert.equal(prior[2],mode)
-      } else {
-        const row:typeof rows[number]=[ref,parent,mode==='-'?'':mode!]
-        rows.push(row)
-        seen.set(ref,row)
-      }
-      if (ancestors.includes(item)) parent=ref
-    }
+  // Reconstruct the parent chain solely from the model's input.
+  const seen=new Set<string>()
+  const path:string[]=[]
+  for (const line of lines.slice(offset+1,offset+1+count)) {
+    const parsed=/^(\d+) ("(?:\\.|[^"\\])*") ([ORX]+|-)$/.exec(line)
+    assert.ok(parsed,line)
+    const level=Number(parsed[1]), ref=JSON.parse(parsed[2]!) as string, mode=parsed[3]!
+    assert.ok(level<=path.length)
+    assert.equal(level===0,rows.length===0)
+    assert.equal(mode==='-',level===0)
+    assert.ok(!seen.has(ref),ref)
+    path.length=level
+    rows.push([ref,path.at(-1)??null,mode==='-'?'':mode])
+    path.push(ref)
+    seen.add(ref)
   }
   assert.equal(rows.length,count)
   return {version,count,rows}

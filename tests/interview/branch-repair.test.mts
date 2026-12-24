@@ -149,7 +149,7 @@ for(const room of ['none','history','enough'] as const) {
     const expanded=modelRequest(input,{...feedback,previousChanges:task}).request
     const prefix=mandatory.systemInstruction.parts[0]!.text
     const budget=room==='enough'?cost(expanded):cost(mandatory)+(room==='history'?cost(expanded)-cost(mandatory)-1:0)
-    const counted=turnCeiling-budget+Buffer.byteLength(prefix)
+    const counted=turnCeiling-budget+Buffer.byteLength(JSON.stringify(prefix))-2
     assert.ok(counted>0 && cost(mandatory)>turnCeiling)
     let counts=0,runs=0,reservations=0
     const model='gemini-fixture-'+room

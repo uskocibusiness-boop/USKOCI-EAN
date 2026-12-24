@@ -247,8 +247,11 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     if (patch.places.length) labels = patch.places.map(cleanPlace)
   }
   if ('radiusKm' in patch) radius = positive(patch.radiusKm,500)
-  if (facts.services.length && facts.services.every(s=>s.modes.length===1 && s.modes[0]==='REMOTE')
-      && ('services' in patch || 'removeIndices' in patch) && !('radiusKm' in patch)
+  // An ASK can already have the area of a new, still unnamed job.
+  // Empty edit lists and echoes of existing remote offers do not cancel it.
+  const remoteOnly=(rows:InterviewFacts['services']=[])=>rows.length>0 &&
+    rows.every(s=>s.modes.length===1 && s.modes[0]==='REMOTE')
+  if (remoteOnly(facts.services) && !remoteOnly(input.facts?.services) && !('radiusKm' in patch)
       && (!Array.isArray(patch.places) || !patch.places.length)) {
     delete facts.areas
     delete facts.territoryIds
@@ -267,6 +270,60 @@ function workerFields(index: Index, input: InterviewInput, facts: InterviewFacts
     Object.assign(facts,coverage)
   }
   return true
+}
+
+function applyWorkerEdit(index:Index,input:InterviewInput,facts:InterviewFacts,patch:Record<string,unknown>,clear:string[]) {
+  const shared=clear.includes('places')
+  const named=Array.isArray(patch.places) && patch.places.length>0
+  const changingAll=named || 'radiusKm' in patch
+  const changingOne=Array.isArray(patch.services) && patch.services.some(s=>isPlain(s) && Array.isArray(s.places) && s.places.length)
+  // A radius belongs to the profile, but applies only to on-site work.
+  // With a single local offer its own selected centres are unambiguous.
+  // Never interpret the union of different offers as a list of centres.
+  if ('radiusKm' in patch && (changingOne || (!shared && !named))) {
+    const site=facts.services.filter(s=>s.modes.includes('ON_SITE'))
+    const centres=site.length===1 && site[0]!.territoryIds ? site[0]!.areas : undefined
+    if (centres?.length && !clear.includes('radiusKm')) {
+      if (named) {
+        check(isMarketCode(input.market) && Array.isArray(patch.places),'places')
+        const stated=bindCoverage(input.market,patch.places.map(cleanPlace),positive(patch.radiusKm,500))
+        if (JSON.stringify(stated.areas)!==JSON.stringify(centres))
+          throw new InvalidModelResponse('places','AREA_SCOPE')
+      }
+      const applied=workerFields(index,input,facts,{...patch,places:centres},clear)
+      return syncOfferCoverage(input,facts,applied)
+    }
+  }
+
+  // A repeated profile-wide summary must not silently expand a narrower
+  // service or replace all the other territories during an edit.
+  // A first split can specify the default for previously shared services
+  // and an exception for another service in the same message. A radius or
+  // a reset cannot coexist with individual named territories.
+  if (changingOne && facts.radiusKm && clear.includes('radiusKm')) {
+    // A withdrawn radius has no default territory. Do not turn its pin
+    // centers into named coverage for an offer still awaiting a city.
+    delete facts.radiusKm
+    delete facts.areas
+  }
+  if (changingOne && shared && !patch.radiusKm && !facts.radiusKm)
+    throw new InvalidModelResponse('places','AREA_CONFLICT')
+  if (changingOne && (patch.radiusKm || facts.radiusKm))
+    throw new InvalidModelResponse('places','AREA_RADIUS')
+  // Once each local row has a scope, a simultaneous summary can only
+  // repeat their union. Never let it assign a city, even during ASK.
+  let summary:string[]|undefined
+  if (changingOne && changingAll && facts.services.every(s=>!s.modes.includes('ON_SITE') || s.territoryIds)) {
+    check(isMarketCode(input.market) && Array.isArray(patch.places),'places')
+    summary=bindCoverage(input.market,patch.places.map(cleanPlace)).territoryIds
+  }
+  if (!shared && changingAll && !summary && input.facts?.services.some(s=>s.territoryIds))
+    throw new InvalidModelResponse('places',changingOne?'AREA_CONFLICT':'AREA_SCOPE')
+  const areaAccepted=workerFields(index,input,facts,summary ? {...patch,places:[]} : patch,clear)
+  syncOfferCoverage(input,facts,shared && areaAccepted)
+  if (summary && (facts.territoryIds?.length!==summary.length ||
+      !summary.every(id=>facts.territoryIds!.includes(id))))
+    throw new InvalidModelResponse('places','AREA_CONFLICT')
 }
 
 type Section = 'service'|'modes'|'capacity'|'exclusions'|'handoff'|'coverage'|'places'|'details'|'price'|'schedule'
@@ -665,37 +722,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     }
     if (unresolved) return {source:'GEMINI',reply,usage,status:'ASK',missing,facts}
   } else {
-    const shared=clear.includes('places')
-    const changingAll=(Array.isArray(patch.places) && patch.places.length>0) || 'radiusKm' in patch
-    const changingOne=Array.isArray(patch.services) && patch.services.some(s=>isPlain(s) && Array.isArray(s.places) && s.places.length)
-    // A repeated profile-wide summary must not silently expand a narrower
-    // service or replace all the other territories during an edit.
-    // A first split can specify the default for previously shared services
-    // and an exception for another service in the same message. A radius or
-    // a reset cannot coexist with individual named territories.
-    if (changingOne && facts.radiusKm && clear.includes('radiusKm')) {
-      // A withdrawn radius has no default territory. Do not turn its pin
-      // centers into named coverage for an offer still awaiting a city.
-      delete facts.radiusKm
-      delete facts.areas
-    }
-    if (changingOne && shared && !patch.radiusKm && !facts.radiusKm)
-      throw new InvalidModelResponse('places','AREA_CONFLICT')
-    check(!changingOne || (!patch.radiusKm && !facts.radiusKm),'places')
-    // Once each local row has a scope, a simultaneous summary can only
-    // repeat their union. Never let it assign a city, even during ASK.
-    let summary:string[]|undefined
-    if (changingOne && changingAll && facts.services.every(s=>!s.modes.includes('ON_SITE') || s.territoryIds)) {
-      check(isMarketCode(input.market) && Array.isArray(patch.places),'places')
-      summary=bindCoverage(input.market,patch.places.map(cleanPlace)).territoryIds
-    }
-    if (!shared && changingAll && !summary && initial.services.some(s=>s.territoryIds))
-      throw new InvalidModelResponse('places',changingOne?'AREA_CONFLICT':'AREA_SCOPE')
-    const areaAccepted=workerFields(index,input,facts,summary ? {...patch,places:[]} : patch,clear)
-    syncOfferCoverage(input,facts,shared && areaAccepted)
-    if (summary && (facts.territoryIds?.length!==summary.length ||
-        !summary.every(id=>facts.territoryIds!.includes(id))))
-      throw new InvalidModelResponse('places','AREA_CONFLICT')
+    applyWorkerEdit(index,input,facts,patch,clear)
     // A change to the underlying offer can make a pending suggestion
     // obsolete. Preserve explicit edits, already approved text and history.
     if (facts.bioSuggestion && !('bio' in patch) && bioContext(initial)!==bioContext(facts))

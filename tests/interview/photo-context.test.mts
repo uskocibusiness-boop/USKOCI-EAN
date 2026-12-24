@@ -118,7 +118,9 @@ test('a necessary prefix count preserves all eight recent messages and six image
   assert.ok(cost(0)>turnCeiling)
   assert.deepEqual(contextOf(request).history,history)
   for (const keep of [8,4]) {
-    const variable=cost(keep)-Buffer.byteLength(prefix)
+    const variableRequest=make(keep)
+    variableRequest.systemInstruction.parts[0]!.text=''
+    const variable=reservationSize(JSON.stringify(variableRequest),2304,6)
     const count=keep===8?9800:turnCeiling-variable
     const calls:string[]=[]
     const execute=modelTransport('fixture','gemini-context-'+keep,async(_,amount)=>{
@@ -220,7 +222,9 @@ async function probe(request:GeminiRequest,images:number,raw:unknown={},count?:n
   await deliver(request)
   assert.deepEqual(calls,count===undefined?['reserve','generate']:['count','reserve','generate'])
   assert.equal(JSON.stringify(request),original)
-  const variable=reservationSize(original,request.generationConfig.maxOutputTokens,images)-Buffer.byteLength(prefix)
+  const variableRequest=structuredClone(request)
+  variableRequest.systemInstruction.parts[0]!.text=''
+  const variable=reservationSize(JSON.stringify(variableRequest),request.generationConfig.maxOutputTokens,images)
   return {kept,amount,variable}
 }
 

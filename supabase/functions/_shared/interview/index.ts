@@ -354,17 +354,22 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       // An approved location search is a tool action. Only a capable
       // client may render a complete set of new, proven proposals directly.
       const {mapRequest:proposals,services,locations}=result.facts
+      const onSite=services.length===1 && services[0]?.modes.length===1 && services[0].modes[0]==='ON_SITE'
       const count=locations?.length ?? 0
       if (input.mapAck && input.locationAllowed && input.market==='RS' && outcome.result==='found' &&
           count>0 && count<=12 && !result.missing.includes('locations') && !result.facts.awaitingAddress &&
           !result.facts.partialRoute && !result.facts.pendingStreet && !result.facts.afterMap &&
-          services.length===1 && services[0]?.modes.length===1 && services[0].modes[0]==='ON_SITE' &&
+          onSite &&
           proposals && proposals.turnId===input.requestId && proposals.queries.length===count &&
           proposals.queries.every(q=>q?.trim()) && proposals.suggestions?.length===count &&
           proposals.suggestions.every(hit=>isPlain(hit) && !!hit.resolutionId)) {
         result.mapAck=true
       } else {
         if (!answerMap) throw Error('MODEL_UNAVAILABLE')
+        // Search permission can precede a clear job. The phone cannot
+        // show or confirm the stored proposal until it has an on-site row.
+        if (!onSite && (outcome.result==='found' || outcome.result==='manual' || outcome.result==='unavailable'))
+          outcome.waitingFor=services.length?'modes':'service'
         result.reply=await answerMap(outcome)
       }
     }

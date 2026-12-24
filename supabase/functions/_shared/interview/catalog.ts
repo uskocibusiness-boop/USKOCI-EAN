@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'Svaki red vodi od užeg posla ka širem. „ u “ povezuje posao sa neposredno širom uslugom. „;“ razdvaja ravnopravne poslove. Isti naziv spaja redove. U navodnicima je jedinstven naziv, ispred dopušteni načini rada. Samo koren (-) nije usluga.'
+export const catalogGuide = 'U navodnicima je ref. Desno od naziva su načini rada. Broj je dubina u stablu. Sledeći dublji redovi su specijalnosti iznad navedene usluge. Svaki naziv je zaseban izbor osim korena (-).'
 
 export interface Index {
   version: number
@@ -61,36 +61,18 @@ export function indexCatalog(catalog: Catalog): Index {
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     const ref=catalogRef(node).replace(/[\r\n\u2028\u2029]+/g,' ')
-    return (flags || '-')+JSON.stringify(ref)
+    return JSON.stringify(ref)+' '+(flags || '-')
   }
-  // Each terminal service starts a path. Group siblings and share the
-  // suffix at the first already printed parent. Every edge stays explicit
-  // and even a comb-shaped tree is linear in the number of nodes.
-  const root=children.get(null)![0]!
-  const stack=[root], groups:{parent:CatalogNode;leaves:CatalogNode[]}[]=[]
-  let listed=1
+  // Each service appears exactly once. In preorder its parent is the
+  // nearest previous entry one level up, even in an unbalanced tree.
+  const stack=[{node:children.get(null)![0]!,depth:0}]
   while (stack.length) {
-    const parent=stack.pop()!
-    const leaves:CatalogNode[]=[]
-    for (const child of children.get(parent.id) ?? []) {
-      listed++
-      if (children.has(child.id)) stack.push(child)
-      else leaves.push(child)
-    }
-    if (leaves.length) groups.push({parent,leaves})
+    const {node,depth}=stack.pop()!
+    outline.push(depth+' '+entry(node))
+    const branch=children.get(node.id) ?? []
+    for (let i=branch.length-1;i>=0;i--) stack.push({node:branch[i]!,depth:depth+1})
   }
-  if (listed!==rows.length) throw Error('CATALOG_CYCLE')
-  const printed=new Set<string>()
-  outline.push(entry(root))
-  for (const {parent,leaves} of groups.reverse()) {
-    let row=leaves.map(entry).join(';')
-    for (let p=parent;p.parentId!==null;p=byId.get(p.parentId)!) {
-      row+=' u '+entry(p)
-      if (printed.has(p.id)) break
-      printed.add(p.id)
-    }
-    outline.push(row)
-  }
+  if (outline.length!==rows.length+1) throw Error('CATALOG_CYCLE')
   index.tree=outline.join('\n')
   compiled.set(catalog,index)
   return index
