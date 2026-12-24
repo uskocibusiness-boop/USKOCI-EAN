@@ -70,7 +70,7 @@ test('a provisional service sees the existing narrower alternatives without chan
     assert.ok(!known.services[0].narrower.includes(refFor(tree,leaf.id)))
     const saved={...input,facts:{services:[{id:parent.id,label:parent.label,modes:parent.modes}]}}
     const existing=modelRequest(saved).request
-    assert.deepEqual(contextOf(existing).known.services[0].narrower,role==='NEED'?[refFor(tree,sub.id)]:undefined)
+    assert.deepEqual(contextOf(existing).known.services[0].narrower,[refFor(tree,sub.id)])
     assert.equal(request.systemInstruction.parts[0]!.text,existing.systemInstruction.parts[0]!.text)
     const initial=modelRequest({...base,catalog:first,role}).request.systemInstruction
     assert.equal(existing.systemInstruction.parts.length,initial.parts.length+Number(role==='NEED'))

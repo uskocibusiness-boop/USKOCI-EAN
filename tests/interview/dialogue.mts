@@ -23,35 +23,33 @@ export function treeOf(body: GeminiRequest) {
   const [,v,n]=lines[offset]!.match(/^Katalog (\d+) \((\d+)\)$/)!
   const version=Number(v),count=Number(n)
   const rows:[string,string|null,string][]=[]
-  // Check parentage from brackets alone, independently of indentation
-  // or whether a terminal specialty shares its parent's line.
-  const parents:string[]=[]
-  const token=/([ORX]+|-)("(?:\\.|[^"\\])*")|(narrower\[|\])|[ ;]+/g
-  let last:string|undefined
+  // Read the provider view independently from the source IDs, including
+  // every repeated parent at the join of two paths.
+  const seen=new Map<string,typeof rows[number]>()
+  const token=/([ORX]+|-)("(?:\\.|[^"\\])*")(;| u |$)/g
   for(const line of lines.slice(offset+1)) {
     if(rows.length===count) break
-    let cursor=0
-    for(const match of line.matchAll(token)) {
-      assert.equal(cursor,match.index)
-      cursor+=match[0].length
-      if(match[3]==='narrower[') {
-        assert.ok(last!==undefined)
-        parents.push(last)
-        last=undefined
-      } else if(match[3]===']') {
-        assert.ok(parents.length)
-        parents.pop()
-        last=undefined
-      } else if(match[1]) {
-        const ref=JSON.parse(match[2]!) as string
-        last=ref
-        assert.ok(last.trim())
-        rows.push([ref,parents.at(-1)??null,match[1]==='-'?'':match[1]])
+    const path=[...line.matchAll(token)]
+    assert.equal(path.map(t=>t[0]).join(''),line)
+    const root=rows[0]?.[0]??null
+    const last=path.findIndex(m=>m[3]!==';')
+    const ancestors=path.slice(last+1).reverse()
+    let parent=root
+    for(const item of [...ancestors,...path.slice(0,last+1)]) {
+      const [,mode,name]=item
+      const ref=JSON.parse(name!) as string
+      const prior=seen.get(ref)
+      if(prior) {
+        assert.equal(item,path.at(-1))
+        assert.equal(prior[2],mode)
+      } else {
+        const row:typeof rows[number]=[ref,parent,mode==='-'?'':mode!]
+        rows.push(row)
+        seen.set(ref,row)
       }
+      if (ancestors.includes(item)) parent=ref
     }
-    assert.equal(cursor,line.length)
   }
-  assert.equal(parents.length,0)
   assert.equal(rows.length,count)
   return {version,count,rows}
 }

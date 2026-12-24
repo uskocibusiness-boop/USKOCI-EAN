@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'U navodnicima je jedinstven ref. Ispred su načini rada, iza narrower[...] sa njegovim neposrednim podvrstama ako postoje. Samo koren (-) nije usluga.'
+export const catalogGuide = 'Svaki red vodi od užeg posla ka širem. „ u “ povezuje posao sa neposredno širom uslugom. „;“ razdvaja ravnopravne poslove. Isti naziv spaja redove. U navodnicima je jedinstven naziv, ispred dopušteni načini rada. Samo koren (-) nije usluga.'
 
 export interface Index {
   version: number
@@ -57,33 +57,40 @@ export function indexCatalog(catalog: Catalog): Index {
     else children.set(node.parentId,[node])
   }
   const outline=[`Katalog ${catalog.version} (${rows.length})`]
-  const stack=[{node:children.get(null)![0]!,depth:0}]
-  let listed=0
   function entry(node:CatalogNode) {
-    listed++
     const modes = availableModes(index,node)
     const flags = (modes.includes('ON_SITE')?'O':'') + (modes.includes('REMOTE')?'R':'') + (node.exchange?'X':'')
     const ref=catalogRef(node).replace(/[\r\n\u2028\u2029]+/g,' ')
     return (flags || '-')+JSON.stringify(ref)
   }
+  // Each terminal service starts a path. Group siblings and share the
+  // suffix at the first already printed parent. Every edge stays explicit
+  // and even a comb-shaped tree is linear in the number of nodes.
+  const root=children.get(null)![0]!
+  const stack=[root], groups:{parent:CatalogNode;leaves:CatalogNode[]}[]=[]
+  let listed=1
   while (stack.length) {
-    const {node,depth}=stack.pop()!
-    const childrenHere=children.get(node.id) ?? []
-    const leaves=childrenHere.filter(child=>!children.has(child.id))
-    // An entire family stays inside the same brackets, including a
-    // specialty which has just gained its first child on another line.
-    for(let i=childrenHere.length-1;i>=0;i--) {
-      const child=childrenHere[i]!
-      if (children.has(child.id)) stack.push({node:child,depth:depth+1})
+    const parent=stack.pop()!
+    const leaves:CatalogNode[]=[]
+    for (const child of children.get(parent.id) ?? []) {
+      listed++
+      if (children.has(child.id)) stack.push(child)
+      else leaves.push(child)
     }
-    let row='  '.repeat(depth)+entry(node)
-    if (childrenHere.length) {
-      const nextDepth=stack.at(-1)?.depth ?? 0
-      row+=' narrower['+leaves.map(entry).join(';')+']'.repeat(depth+1-nextDepth)
+    if (leaves.length) groups.push({parent,leaves})
+  }
+  if (listed!==rows.length) throw Error('CATALOG_CYCLE')
+  const printed=new Set<string>()
+  outline.push(entry(root))
+  for (const {parent,leaves} of groups.reverse()) {
+    let row=leaves.map(entry).join(';')
+    for (let p=parent;p.parentId!==null;p=byId.get(p.parentId)!) {
+      row+=' u '+entry(p)
+      if (printed.has(p.id)) break
+      printed.add(p.id)
     }
     outline.push(row)
   }
-  if (listed!==rows.length) throw Error('CATALOG_CYCLE')
   index.tree=outline.join('\n')
   compiled.set(catalog,index)
   return index
@@ -127,17 +134,25 @@ export function serviceMatches(
 
 type Branch = Pick<CatalogNode,'kind'|'modes'|'exchange'|'discovered'>
 
-// A discovered node can use a mode already allowed by its immediate
-// parent. The same rule applies when it anchors a new, narrower skill.
-function mayExpand(node: Branch, parent: Branch | undefined, modes: Mode[], carrying: boolean) {
-  return (node.exchange && carrying && node.modes.includes('ON_SITE'))
-    || (node.discovered && parent && (parent.kind === 'ROOT' || modes.every(m=>parent.modes.includes(m))))
+// A newly discovered path can span several new or persisted names.
+// Reach the first actual grant without crossing fixed service modes.
+// Use the same traversal on the snapshot and on an in-flight proposal.
+function mayExpand<T extends Branch>(node:T, parentOf:(step:T)=>T|undefined, modes:Mode[], carrying:boolean) {
+  if (node.exchange && carrying && node.modes.includes('ON_SITE')) return true
+  while (node.discovered) {
+    if (node.exchange && modes.includes('REMOTE') && !carrying) return false
+    const parent=parentOf(node)
+    if (!parent) return false
+    if (parent.kind==='ROOT' || modes.every(m=>parent.modes.includes(m))) return true
+    node=parent
+  }
+  return false
 }
 
 export function availableModes(index: Index, node: CatalogNode): Mode[] {
   if (node.kind !== 'SERVICE' || node.modes.length === 2) return node.modes
   const extra = node.modes.includes('ON_SITE') ? 'REMOTE' : 'ON_SITE'
-  return mayExpand(node,index.byId.get(node.parentId ?? ''),[extra],extra === 'REMOTE')
+  return mayExpand(node,step=>index.byId.get(step.parentId ?? ''),[extra],extra === 'REMOTE')
     ? ['ON_SITE','REMOTE'] : node.modes
 }
 
@@ -227,7 +242,7 @@ export function validateServicePlans(index: Index, plans: readonly ServicePlan[]
         // A workshop can use REMOTE with a handoff. The service itself is valid.
         if (node.exchange && modes.includes('REMOTE') && !carrying) throw Error('HANDOFF_REQUIRED')
         if (node.kind === 'SERVICE' && !modes.every(m=>node.modes.includes(m)) && !(node.exchange && carrying)) {
-          if (!mayExpand(node,node.parent,modes,carrying)) throw Error('INVALID_BRANCH_MODES')
+          if (!mayExpand(node,step=>step.parent,modes,carrying)) throw Error('INVALID_BRANCH_MODES')
           // Only the local catalogue copy changes, never the parent's offer.
           node.modes = ['ON_SITE','REMOTE']
         }
@@ -238,7 +253,7 @@ export function validateServicePlans(index: Index, plans: readonly ServicePlan[]
     if (node.kind !== 'SERVICE') throw Error('INVALID_SERVICE_PATH')
     if (node.exchange && modes.includes('REMOTE') && !carrying) throw Error('HANDOFF_REQUIRED')
     if (!modes.every(m=>node.modes.includes(m))) {
-      if (!mayExpand(node,node.parent,modes,carrying)) throw Error('SERVICE_MODE_CONFLICT')
+      if (!mayExpand(node,step=>step.parent,modes,carrying)) throw Error('SERVICE_MODE_CONFLICT')
       node.modes = ['ON_SITE','REMOTE']
       node.exchange ||= carrying
     }

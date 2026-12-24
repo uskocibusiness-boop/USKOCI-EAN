@@ -19,7 +19,10 @@ export function noteUnapplied(input:InterviewInput,proposal:Record<string,unknow
       (proposal.status!=='ASK' && proposal.status!=='READY') || proposal.intent!==(input.role==='NEED'?'REQUEST':'OFFER') ||
       'map' in proposal || 'lookup' in proposal || 'afterMap' in proposal || 'changedStops' in proposal ||
       (input.role==='NEED' && ('places' in proposal || 'showPoints' in proposal))) return false
-  if (!((error instanceof IncompleteDraft && error.section!=='places') ||
+  // A worker's place is an area of service, never a private task pin.
+  const coverageOnly=input.role==='WORKER' &&
+    (error instanceof IncompleteDraft || error instanceof InvalidModelResponse) && error.section==='places'
+  if (!(coverageOnly || (error instanceof IncompleteDraft && error.section!=='places') ||
       (error instanceof AreaGap && input.role==='WORKER') ||
       (error instanceof InvalidModelResponse &&
        (!error.reason || error.section==='serviceRef' ||
@@ -35,7 +38,7 @@ export function noteUnapplied(input:InterviewInput,proposal:Record<string,unknow
 // fact/source for a location. Never truncate a condition to fit a prompt.
 export function unappliedText(input:InterviewInput) {
   const prior=input.unappliedText
-  if (typeof prior!=='string' || prior===input.text || prior.length+input.text.length>8192 ||
+  if (typeof prior!=='string' || prior===input.text || prior.length>8192 ||
       !plain(input,prior)) return
   return prior
 }

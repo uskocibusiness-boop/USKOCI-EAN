@@ -113,6 +113,7 @@ export interface InterviewInput {
   history?: { role: 'user' | 'assistant'; text: string; privateMap?: true; sharedLocation?: true }[]
   /** Service-only reminder. Never copied into a history entry or a fact. */
   unappliedText?: string
+  unappliedAt?: string
   onUnapplied?: (error:Error)=>void
   catalog?: Catalog
   businessEnabled?: boolean

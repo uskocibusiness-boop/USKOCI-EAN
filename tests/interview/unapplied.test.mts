@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
+import {noteUnapplied} from '../../supabase/functions/_shared/interview/unapplied.ts'
+import {InvalidModelResponse} from '../../supabase/functions/_shared/interview/services.ts'
 import {modelRequest} from '../../supabase/functions/_shared/interview/gemini.ts'
 import {runInterview,type InterviewInput} from '../../supabase/functions/_shared/interview/index.ts'
 import {base,contextOf,envelope,ref} from './dialogue.mts'
@@ -84,6 +86,42 @@ test('the hint is outside confirmed facts and history and cannot change an accep
     assert.deepEqual(saved.facts,{...draft.facts,intent:'TALK'})
     assert.equal(JSON.stringify(saved).includes(input.text),false)
     assert.deepEqual(modelRequest({...input,unappliedText:input.text}).request,modelRequest(input).request)
+  }
+})
+
+test('an area scope conflict can be clarified without treating a rejected private task point as evidence',()=>{
+  for(const reason of ['AREA_CONFLICT','AREA_SCOPE',undefined] as const) {
+    const fault=new InvalidModelResponse('places',reason)
+    let seen:Error|undefined
+    const record=(error:Error)=>{seen=error}
+    const offer={...worker,onUnapplied:record}
+    assert.equal(noteUnapplied({...need,onUnapplied:record},bad,fault),false)
+    assert.equal(noteUnapplied({...offer,chatImageCount:1},invalidOffer,fault),false)
+    assert.equal(noteUnapplied(offer,{...invalidOffer,status:'REVIEW'},fault),false)
+    assert.equal(seen,undefined)
+    assert.equal(noteUnapplied(offer,invalidOffer,fault),true)
+    assert.equal(seen,fault)
+  }
+})
+
+test('a follow-up has the original time and both complete inputs outside the draft',()=>{
+  const prior='P'.repeat(8192)
+  const current='T'.repeat(8192)
+  const at='2026-12-23T22:47'
+  for(const mode of [worker,need]) {
+    const input={...mode,text:current,unappliedText:prior,unappliedAt:at}
+    const state=contextOf(modelRequest(input).request)
+    assert.equal(state.unappliedAt,at)
+    assert.equal(state.unappliedText,prior)
+    assert.equal(state.text,current)
+    for(const unappliedText of [current,'',prior+'a']) {
+      const absent=contextOf(modelRequest({...input,unappliedText}).request)
+      assert.equal(absent.unappliedAt,undefined)
+      assert.equal(absent.unappliedText,undefined)
+    }
+    const without=contextOf(modelRequest({...input,unappliedText:undefined}).request)
+    const {unappliedText,unappliedAt,...rest}=state
+    assert.deepEqual(rest,without)
   }
 })
 
