@@ -12,10 +12,15 @@ import { hint, isUuid, routeFor, type Destination } from './routes'
 import { detachDevice, deviceWarningKey, firstPermission, readDevice, stopDeviceUpdates, supportsPush, syncDevice } from './native'
 import { ForegroundAlerts } from './presence'
 
-// An inbox event does not change the installation or its permission.
-export function refreshInbox(cache: QueryClient, owner: string) {
+// A withdrawal can invalidate an event between listing it and opening it.
+// Reconcile cached recommendations on a confirmed refusal, never on a
+// connection error. Neither an arrival nor a refusal changes the device.
+export function refreshInbox(cache: QueryClient, owner: string, error?: unknown) {
+  const unavailable = error instanceof Failure && error.code === 'UNAVAILABLE'
+  if (error !== undefined && !unavailable) return
   void cache.invalidateQueries({ predicate: ({queryKey:[op,id]}) =>
-    op === 'alerts.unread' || (op === 'alerts.list' && id === owner) })
+    op === 'alerts.unread' || (op === 'alerts.list' && id === owner)
+    || (unavailable && (op === 'home.feed' || op === 'tasks.search')) })
 }
 
 export async function openAlert(id: string,owner: string,active: () => boolean) {
@@ -161,6 +166,7 @@ export function useAlertRuntime(permissionReady:boolean) {
       const active = () => live && !signedOut.current && version === sequence && AppState.currentState === 'active'
       void openAlert(id,owner,active).then(refresh).catch(error => {
         if (!active()) return
+        refreshInbox(cache,owner,error)
         const offline = error instanceof Failure && error.code === 'NETWORK'
         router.push(offline ? '/obavestenja?status=retry' : '/obavestenja?status=unavailable')
       }).finally(() => {

@@ -60,7 +60,10 @@ export function AlertsScreen() {
       else await openAlert(id,account.userId,current)
       refreshInbox(cache,account.userId)
     } catch (error) {
-      if (current()) setFailure(error)
+      if (current()) {
+        refreshInbox(cache,account.userId,error)
+        setFailure(error)
+      }
     } finally {
       active.current = false
       setPending(undefined)
