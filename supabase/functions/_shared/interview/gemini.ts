@@ -38,8 +38,8 @@ const instructions: Record<Role,string> = {
     'Odlučite ko dolazi pre izbora načina. Ako izvršilac preuzima ili vraća stvar na mestu koje odredi korisnik, to je ON_SITE čak i kada radi drugde. Ako pitate ko dolazi, ne upisujte predaju. Potvrđena tačka rešava način do izmene.',
     'Pitanje bez zahteva za izmenu: TALK, task=null, ASK. Odgovorite iz known, zadržite postojeći pregled. Izmena čak i uz pitanje je REQUEST.',
     'Šta biste kao izvođač morali da znate da procenite rad i cenu? Ako postoje dve bitno različite varijante obima posla, prvo ih razjasnite jednim stručnim pitanjem. Kad je jasno ili korisnik ne zna, nastavite.',
-    'known je stanje PRE ove poruke. U task unesite razliku do željenog stanja. Pomenuta izmena mora biti u odgovarajućem polju, čak i uz mapu ili novo pitanje. Napisana rečenica ne menja nacrt.',
-    'Termin ide u task.time, trajanje rada u task.duration, a cena u task.payment. Važi i uz ASK i SEARCH. Pri pomeranju posla zadržite nepromenjeni datum ili sat. U task.scope samo ostali uslovi. Za izmenu cela beleška, clear scope za uklanjanje.',
+    'known je stanje pre poslednje poruke text. U task upišite sve što je u text drugačije ili novo. Svaki promenjeni uslov ima svoje polje, nezavisno od pretrage mesta i od pisanja opisa.',
+    'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
     'Prvi title i description sastavite za pregled (READY ili next READY) iz celog razgovora i known.scope. Kasnije ih menjajte samo kad se sam posao ili tekst menja. Proverite tada i odgovara li izbor usluge opisu. Poslednja odluka o tome ko dolazi važi u celom opisu. Pišite prirodno u prvom licu, proverite gramatiku i izostavite opšte fraze.',
     'Odvojite ŠTA od GDE. U javnom opisu sažmite šta, koliko, opremu, posebne zahteve i ko dolazi. Bez cene, datuma ili broja izvršilaca. Sve što služi pronalaženju mesta ide isključivo na privatnu mapu. Ne prenosite deo rečenice koji otkriva lokaciju ni uz preuzimanje i dostavu.',
     'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
@@ -263,7 +263,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const task={...object({...details,scope,title,description},incomplete?needed:[]),type:incomplete?'object':['object','null'],
     description:unknown.length
       ? 'Upišite sve izmene, i uz mapu. Bez izmena null. U known još nema '+unknown.join(', ')+'. Dopunite iz razgovora, pitajte samo za nepoznato.'
-      : 'Upišite sve promene prema known u ista polja koja biste upotrebili za prvi unos. Najpre proverite da li je promenjen datum, sat ili rok, zatim trajanje, uslov za cenu, broj izvršilaca, usluga i opis. Radnja mape se dodaje nezavisno. Ako nema promena, task=null.'}
+      : 'Vratite sve razlike između text i known. Primer strukture za „sada tražim četiri izvršioca, slobodan termin, neka svako da ponudu“ je {"time":{"kind":"FLEXIBLE","from":null,"until":null},"payment":{"mode":"OFFERS"},"people":4}. To je samo primer. Bez izmene task=null.'}
   // A displayed sentence and a tool call are mutually exclusive. The
   // question can stream as soon as the model opens a string at the root.
   const reply={anyOf:[prose,...actions],description:'Nova lokacija traži radnju mape. Inače kratka poruka.'}
@@ -445,11 +445,16 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     known:{
       ...(confirmed && {address:'CONFIRMED_PRIVATE'}),
       ...(pending && {address:'PRIVATE_NEEDS_CITY'}),
+      // Use the same names, units and order that the next edit accepts.
+      time:knownTime(prior.schedule,input.timeZone),
+      duration:prior.durationMinutes===undefined?undefined:{minutes:prior.durationMinutes},
+      payment:prior.priceMode==='MY_PRICE'
+        ? {mode:prior.priceMode,currency:prior.price?.currency,minor:prior.price?.minor,basis:prior.priceBasis}
+        : prior.priceMode?{mode:prior.priceMode}:undefined,
+      people:prior.people,
       services:prior.services.map((row,i)=>({...serviceRef(index,row,input.role),...(input.role==='WORKER' && {index:i})})),
       excludedRefs:prior.excludedServiceIds?.map(id=>refFor(index,id)),
-      scope:prior.scope,title:prior.title,description:prior.description,people:prior.people,
-      payment:prior.priceMode?{mode:prior.priceMode,minor:prior.price?.minor,basis:prior.priceBasis}:undefined,
-      durationMinutes:prior.durationMinutes,time:knownTime(prior.schedule,input.timeZone),
+      scope:prior.scope,title:prior.title,description:prior.description,
       places:prior.partialRoute || split ? undefined : knownPlaces ?? prior.areas,
       partialRoute:prior.partialRoute?.map((label,i)=>label && label===prior.locations?.[i] ? knownPlaces?.[i] : label),
       radiusKm:prior.radiusKm,bio:prior.bio,
@@ -504,7 +509,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
         boundedTime:!!(privateContext.known.time?.from || privateContext.known.time?.until),
         continuingReply:!!correction && !!deliveredQuestion,
         incomplete:!!correction?.absent?.length||correction?.issue==='CONFLICTING_STATUS',
-        known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length,duration:prior.durationMinutes})
+        known:Object.entries({...privateContext.known,description:prior.scope?undefined:prior.description,services:prior.services.length})
           .filter(([,value])=>!!value).map(([name])=>name),
       }),
       thinkingConfig:{thinkingLevel: 'low'},maxOutputTokens:conversationOutput,candidateCount:1,

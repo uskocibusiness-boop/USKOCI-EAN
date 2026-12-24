@@ -23,7 +23,11 @@ test('a clarification topic does not silently undo simultaneous edits to time, c
     })
     assert.equal(updated.facts.price?.minor,150000)
     assert.equal(updated.facts.durationMinutes,30)
-    assert.deepEqual(contextOf(modelRequest({...input,facts:updated.facts}).request).known.time,period)
+    const {known}=contextOf(modelRequest({...input,facts:updated.facts}).request)
+    assert.deepEqual(known.time,period)
+    assert.deepEqual(known.duration,edit.duration)
+    assert.deepEqual(known.payment,quote)
+    assert.equal('durationMinutes' in known,false)
     assert.equal(updated.status,'ASK')
     assert.deepEqual(updated.missing,[key])
   }

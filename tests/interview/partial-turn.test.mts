@@ -302,7 +302,7 @@ test('an amount and its billing basis may arrive separately in either order, eve
       })
       const next={...base,facts:aside.facts,text:second.text}
       const known=contextOf(modelRequest(next).request).known
-      assert.deepEqual(known.payment,{mode:'MY_PRICE',...first.part})
+      assert.deepEqual(known.payment,{mode:'MY_PRICE',...('minor' in first.part && {currency:'RSD'}),...first.part})
       const combined=await send(next,{...edit,payment:{mode:'MY_PRICE',currency:'RSD',...second.part}})
       assert.deepEqual(combined.facts.price,{currency:'RSD',minor:500000})
       assert.equal(combined.facts.priceBasis,'PER_PERSON')
