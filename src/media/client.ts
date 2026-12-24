@@ -118,17 +118,26 @@ function clearGenerated(uri: string) {
   } catch { /* The picker or Android may have released its private copy. */ }
 }
 
+function clearPickerCopy(uri:string) {
+  // Only a file handed to us directly inside Expo's private picker cache.
+  const root = Paths.cache.uri.replace(/\/?$/,'/') + 'ImagePicker/'
+  if (!uri.startsWith(root)) return
+  const name = uri.slice(root.length)
+  if (name && name !== '.' && name !== '..' && !/[/\\?#]|%2e|%2f|%5c/i.test(name)) clearGenerated(uri)
+}
+
 export class PhotoBytesExceeded extends Error {}
 
 // Downsample before decoding. Only use the file generated from this bitmap.
 async function encodePhoto(kind: PhotoKind, uri: string, signal: AbortSignal, remaining: number) {
   const avatar = kind === 'AVATAR'
   const max = avatar ? 768 : 1920
-  const ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
+  let ctx: ReturnType<typeof ImageManipulator.manipulate> | undefined
   let image: ImageRef | undefined
   let generated: string | undefined
   let bytes: Uint8Array<ArrayBuffer>
   try {
+    ctx = ImageManipulator.manipulate(uri,{ maxWidth: max, maxHeight: max })
     image = await ctx.renderAsync()
     if (signal.aborted) throw new Failure('UNAVAILABLE')
     generated = (await image.saveAsync({ format: SaveFormat.JPEG, compress: 0.82 })).uri
@@ -140,8 +149,8 @@ async function encodePhoto(kind: PhotoKind, uri: string, signal: AbortSignal, re
     throw new Failure('PHOTO_ENCODING')
   } finally {
     if (generated) clearGenerated(generated)
-    image?.release()
-    ctx.release()
+    try { image?.release() } catch { /* Already released by the native runtime. */ }
+    try { ctx?.release() } catch { /* Release independently of the bitmap. */ }
   }
   if (bytes.byteLength > remaining) throw new PhotoBytesExceeded()
   return bytes
@@ -162,12 +171,23 @@ export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1
   }).catch(() => { throw new Failure('PHOTO_PICKER') })
   if (selected.canceled) return { ids:[],sizes }
   const ids: string[] = []
+  // Drop each private original after its last decode, before waiting on the network.
+  const pending = new Map<string,number>()
+  for (const {uri} of selected.assets) pending.set(uri,(pending.get(uri) ?? 0)+1)
   try {
     if (selected.assets.length > limit) throw new Failure('INVALID_INPUT')
     const ordered = await prepareBatch(selected.assets,remaining,
       async (source,room) => {
         if (signal.aborted) throw new Failure('UNAVAILABLE')
-        return encodePhoto(kind,source.uri,signal,room)
+        try { return await encodePhoto(kind,source.uri,signal,room) }
+        finally {
+          const left = pending.get(source.uri)! - 1
+          if (left) pending.set(source.uri,left)
+          else {
+            pending.delete(source.uri)
+            clearPickerCopy(source.uri)
+          }
+        }
       },
       async data => {
         if (signal.aborted) throw new Failure('UNAVAILABLE')
@@ -190,9 +210,7 @@ export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1
     }
     throw error
   } finally {
-    for (const source of selected.assets) {
-      if (source.uri.includes('/ImagePicker/')) clearGenerated(source.uri)
-    }
+    for (const uri of pending.keys()) clearPickerCopy(uri)
   }
 }
 

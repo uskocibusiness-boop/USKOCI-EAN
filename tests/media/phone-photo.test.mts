@@ -48,11 +48,12 @@ const compiled=ts.transpileModule(readFileSync(new URL('../../src/media/client.t
   compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
 }).outputText
 
-function phone(mode:'hdr'|'hdrTask'|'hdrOld'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'badSession'|'denied',os='android') {
+function phone(mode:'hdr'|'hdrTask'|'hdrOld'|'plain'|'broken'|'cancel'|'picker'|'decode'|'other'|'badSession'|'denied'|
+  'dismiss'|'open'|'release'|'afterPick'|'duplicate',os='android',source='file:///cache/ImagePicker/test.jpg') {
   const cache={uri:'file:///cache/'}
-  const source=cache.uri+'ImagePicker/test.jpg'
   const saved=new Map<string,Uint8Array>([[source,jpeg()]])
   const formats:string[]=[], reserved:string[]=[], uploads:Uint8Array[]=[]
+  const sourceAtPrepare:boolean[]=[]
   const counts={images:0,contexts:0}
   const controller=new AbortController()
   let auth=signedIn(id,1e10)
@@ -66,22 +67,28 @@ function phone(mode:'hdr'|'hdrTask'|'hdrOld'|'plain'|'broken'|'cancel'|'picker'|
     delete(){assert.ok(saved.delete(this.uri))}
   }
   const native:Record<string,unknown>={
-    'expo-image-picker':{launchImageLibraryAsync:async()=>{
+    'expo-image-picker':{launchImageLibraryAsync:async(options:{exif:boolean;base64:boolean})=>{
+      assert.equal(options.exif,false)
+      assert.equal(options.base64,false)
       if(mode==='picker') throw Error('private path')
+      if(mode==='dismiss') return {canceled:true,assets:null}
+      if(mode==='afterPick') controller.abort()
       if(mode==='badSession') auth=signedIn('990b52fc-665c-4365-8351-914babb3bd99',1e10)
       else auth=signedIn(id,1e10+1)
-      return {assets:[{uri:source}]}
+      const photo={uri:source,mimeType:source.endsWith('.heic')?'image/heic':'image/jpeg'}
+      return {assets:mode==='duplicate'?[photo,photo]:[photo]}
     }},
     'expo-image-manipulator':{SaveFormat:{JPEG:'jpg',PNG:'png'},ImageManipulator:{
       manipulate(uri:string,opts:{maxWidth:number;maxHeight:number}){
         assert.equal(opts.maxWidth,opts.maxHeight)
         assert.ok([768,1920].includes(opts.maxWidth))
         assert.ok(saved.has(uri))
+        if(mode==='open') throw Error('private path')
         counts.contexts++
         return {release(){counts.contexts--},async renderAsync(){
           if(mode==='decode') throw Error('unsupported source')
           counts.images++
-          return {release(){counts.images--},async saveAsync({format}:{format:string}){
+          return {release(){counts.images--; if(mode==='release') throw Error('already closed')},async saveAsync({format}:{format:string}){
             formats.push(format)
             const file=cache.uri+'manipulator/'+formats.length+'.'+format
             const photo=jpeg()
@@ -101,7 +108,7 @@ function phone(mode:'hdr'|'hdrTask'|'hdrOld'|'plain'|'broken'|'cancel'|'picker'|
     'expo-crypto':{digest:async()=>new Uint8Array(32),CryptoDigestAlgorithm:{SHA256:'sha256'},randomUUID:()=>id},
     '@/data/client':{build:{url:'https://local.invalid'},backend:()=>({auth:{getSession:async()=>({data:{session:auth}})}})},
     '@/data/rpc':{Failure,commit:async(op:string)=>{
-      if(op==='media.prepare'){reserved.push(id);return {id}}
+      if(op==='media.prepare'){sourceAtPrepare.push(saved.has(source));reserved.push(id);return {id}}
       assert.equal(op,'media.discard')
     }},
     'expo/fetch':{fetch:async(_:string,init:{body:Uint8Array})=>{
@@ -113,12 +120,12 @@ function phone(mode:'hdr'|'hdrTask'|'hdrOld'|'plain'|'broken'|'cancel'|'picker'|
   }
   const client={} as typeof import('../../src/media/client.ts')
   new Function('exports','require',compiled)(client,(name:string)=>native[name])
-  const check=()=>{
+  const check=(retained=false)=>{
     assert.deepEqual(counts,{images:0,contexts:0})
-    if(mode!=='picker')assert.equal(saved.size,0)
+    if(mode!=='picker')assert.deepEqual([...saved.keys()],retained?[source]:[])
   }
-  return {formats,reserved,uploads,check,run:(room=Infinity)=>client.pickPhotos(
-    mode==='other'||mode==='hdrTask'?'TASK_PHOTO':'AVATAR',controller.signal,1,room)}
+  return {formats,reserved,uploads,check,sourceAtPrepare,run:(room=Infinity)=>client.pickPhotos(
+    mode==='other'||mode==='hdrTask'||mode==='duplicate'?'TASK_PHOTO':'AVATAR',controller.signal,mode==='duplicate'?2:1,room)}
 }
 
 test('only a tagged Android gain map is removed before strict single-photo checking',()=>{
@@ -177,5 +184,47 @@ test('a denied upload cannot trigger image conversion or another reservation',as
   assert.deepEqual(p.formats,['jpg'])
   assert.equal(p.reserved.length,1)
   assert.equal(p.uploads.length,1)
+  p.check()
+})
+
+test('picker copies are gone before reservation, library originals and unrelated cache entries stay untouched',async()=>{
+  for(const [os,uri,keep] of [
+    ['ios','file:///cache/ImagePicker/photo.heic',false],
+    ['android','file:///cache/ImagePicker/photo.jpeg',false],
+    ['ios','ph://fixture',true],
+    ['android','content://library/ImagePicker/original.jpg',true],
+    ['android','file:///cache/another/ImagePicker/original.jpg',true],
+  ] as const){
+    const p=phone('plain',os,uri)
+    assert.deepEqual((await p.run()).ids,[id])
+    assert.deepEqual(p.sourceAtPrepare,[keep])
+    assert.deepEqual(cleanPhoto(p.uploads[0]!,true,true),jpeg())
+    p.check(keep)
+  }
+})
+
+test('picker dismissal or cancellation before opening a bitmap never starts a transfer',async()=>{
+  const dismissed=phone('dismiss')
+  assert.deepEqual((await dismissed.run()).ids,[])
+  dismissed.check(true)
+  const canceled=phone('afterPick')
+  await assert.rejects(canceled.run(),/UNAVAILABLE/)
+  canceled.check()
+  for(const p of [dismissed,canceled])assert.equal(p.reserved.length+p.uploads.length+p.formats.length,0)
+})
+
+test('opening errors are local, and an already released bitmap cannot strand its context',async()=>{
+  const failed=phone('open')
+  await assert.rejects(failed.run(),/PHOTO_ENCODING/)
+  assert.equal(failed.reserved.length+failed.uploads.length,0)
+  failed.check()
+  const closed=phone('release')
+  assert.deepEqual((await closed.run()).ids,[id])
+  closed.check()
+})
+
+test('a repeated picker URI remains readable until its last use',async()=>{
+  const p=phone('duplicate')
+  assert.equal((await p.run()).ids.length,2)
   p.check()
 })
