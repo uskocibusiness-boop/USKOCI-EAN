@@ -13,11 +13,12 @@ import * as offer from '../../src/jobs/offer.ts'
 import * as applicantOrder from '../../src/jobs/applicant-order.ts'
 import {applications} from '../../src/i18n/strings/applications.ts'
 import * as region from '../../src/region/index.ts'
+import {countText} from '../../src/i18n/quantities.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
+type Control={tone?:string;muted?:boolean;scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
   onPress?():void;onChangeText?(v:string):void;onChange?(v:boolean):void;disabled?:boolean;checked?:boolean;visible?:boolean}
 
 test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
@@ -79,7 +80,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       LinkButton:widget,Row:widget,Notice:widget},
     '@/ui/theme':theme,'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:widget},
-    '@/i18n':{useLocale:()=>({t,language}),useT:()=>t},'@/i18n/quantities':{countText:()=> '2 osobe',timeAgo:noop},
+    '@/i18n':{useLocale:()=>({t,language}),useT:()=>t},'@/i18n/quantities':{countText,timeAgo:noop},
     '@/data/requests':{useRead:()=>({data,refetch:()=>{rereads++}}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
       calls.push([op,body]);return selectionFailed ? undefined : {id:'receipt'}
     }})},
@@ -135,7 +136,9 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.match(text(),/Osoba iz prijave/)
       const plainPrice=()=>assert.doesNotMatch(text(),/Prihvata vašu cenu|Predlaže cenu|Prihvata vaš budžet|· predlog|Accepts your price|Proposed price|· proposal/)
       plainPrice()
-      assert.match(text(),/ukupno.*· 2 osobe/)
+      assert.match(text(),/ukupno.*2 osobe/)
+      assert.ok([...active].some(p=>p.children==='2 osobe' && p.tone==='action' && !p.muted))
+      assert.ok([...active].some(p=>p.tone==='price' && /233,99 RSD/.test(String(p.children))))
       assert.match(text(),/1\.?233,99 RSD/)
       assert.ok(get('provider-info'))
       assert.doesNotMatch(text(),/Čeka vaš izbor|Izjava izvršioca|prava potrošača/)
@@ -153,6 +156,10 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       data={...row,note}
       await show()
       assert.ok([...active].some(p=>p.children===note))
+      for(const [covers,expected] of [[1,'1 osoba'],[2,'2 osobe'],[3,'3 osobe'],[5,'5 osoba'],[6,'6 osoba']] as const) {
+        await list('OFFERS',{covers})
+        assert.ok([...active].some(p=>p.children===expected && p.tone==='action' && !p.muted))
+      }
       const proposed={amount:123400,minimum:123400,selectionAmount:123400,note:'  '}
       await list('OFFERS',proposed)
       plainPrice()
@@ -178,6 +185,10 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       await list('MY_PRICE',{agreementId:'g',state:'SELECTED'})
       assert.doesNotMatch(text(),/Accepts your price|Proposed price/)
       await press('candidate-a')
+      assert.equal(route,'/dogovor/g')
+      await press('candidate-note-a')
+      assert.equal(route,'/prijava/a')
+      await press('candidate-person-a')
       assert.equal(route,'/dogovor/g')
       assert.doesNotMatch(text(),/Dogovoreno|Agreed/)
       await list('MY_PRICE',{blocked:true})
@@ -231,6 +242,10 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
         await show()
         assert.ok(inside(worker.name) && inside('Trgovac') && !inside('Podneta '))
         assert.ok(!text().includes(owner.name) && get('offer-select'))
+        assert.equal(get('offer-select')?.label,'Izaberite ekipu')
+        data={...application,covers:1,mine:false}
+        await show()
+        assert.equal(get('offer-select')?.label,'Izaberite osobu')
         data={...application,mine:true}
         await show()
         assert.ok(text().includes(owner.name) && !text().includes(worker.name))

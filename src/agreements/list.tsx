@@ -113,7 +113,7 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
   const {left,right}=useSafeAreaInsets()
   const short=!!taskId || Math.min(760,width-2*Math.max(left,right))<190+165*fontScale
   const result=usePages<AgreementListItem>('agreements.list',{
-    ...(taskId ? {taskId} : {byTask:true}),role,state,active,...dates,query:query||undefined,
+    ...(taskId ? {taskId,withApplicationNote:true} : {byTask:true}),role,state,active,...dates,query:query||undefined,
   },
     row=>({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
   const rows=useMemo(()=>agreementRows(result.items,taskId),[result.items,taskId])
@@ -170,7 +170,7 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
           renderItem={({item:{item,part},index}) => <View style={index>0 && (!part || part==='first') && {marginTop:width<360?10:12}}>
             {'ownerSummary' in item ? <TaskAgreementsCard item={item} active={active} period={dates}
               photos={visible?.key===filterKey && visible.ids.has(item.id)}/> :
-              <AgreementCard item={item} sameJob={!!taskId} part={part} roleKnown={!!role} showDate={!!dates}/>}
+              <AgreementCard item={item} sameJob={!!taskId} part={part} showDate={!!dates}/>}
           </View>}/>
       </Reveal>}
   </>

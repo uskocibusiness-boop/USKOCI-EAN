@@ -46,7 +46,7 @@ test('Home uses grouped agreements only when supplied, and loads only settled vi
   let screen:Frame={},feedBox:Frame={},rail:Frame={},scroll:Frame={}
   const routes:string[]=[],photos=new Set<string>(),labels=new Set<Label>(),touches=new Map<string,()=>void>()
   const box=(p:Frame)=>p.children
-  const text=()=>[...labels].map(p=>p.children)
+  const text=()=>[...labels].map(p=>Array.isArray(p.children)?p.children.join(''):p.children)
   const translate=(s:string)=>s
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
@@ -98,7 +98,8 @@ test('Home uses grouped agreements only when supplied, and loads only settled vi
     assert.equal(scroll.scrollEnabled,false)
     assert.equal(text().filter(s=>s==='Engleski one').length,1)
     assert.equal(text().filter(s=>s===region.formatMoney({minor:2_400_000,currency:'RSD'},'sr-Latn','code')).length,1)
-    assert.ok(text().includes('8 osoba'))
+    assert.ok(text().includes('Moj zadatak') && text().includes('8/8'))
+    assert.ok([...labels].some(p=>p.accessibilityLabel==='Moj zadatak, Dogovori, 8 osoba'))
     const title=[...labels].find(p=>p.children==='Engleski one')!
     assert.equal(title.numberOfLines,undefined)
     assert.match(title.accessibilityLabel!,/Prijavljen problem, Proverite završetak, Odgovorite na predlog prekida/)
@@ -144,6 +145,10 @@ test('Home uses grouped agreements only when supplied, and loads only settled vi
     touches.get('agreement-a')!()
     touches.get('agreement-w')!()
     assert.deepEqual(routes.slice(-3),['/zadatak/one?tab=agreements','/dogovor/a','/dogovor/w'])
+    assert.equal(text().filter(s=>s==='8/8').length,3)
+    assert.equal(text().filter(s=>s==='Moj zadatak').length,2)
+    assert.equal(text().filter(s=>s==='Uskačem').length,1)
+    assert.equal(text().filter(s=>s==='Autor').length,2)
     feed.agreements=[single,{...single,id:'b'}]
     await draw()
     assert.equal(touches.has('agreement-task-one'),false)
@@ -151,5 +156,12 @@ test('Home uses grouped agreements only when supplied, and loads only settled vi
     touches.get('agreement-a')!()
     touches.get('agreement-b')!()
     assert.deepEqual(routes.slice(-2),['/dogovor/a','/dogovor/b'])
+    width=320; fontScale=2
+    feed.agreements=[{...single,task:{...task,people:3,free:2,pending:9},amount:333333}]
+    await draw()
+    assert.ok(text().includes('Moj zadatak') && text().includes('1/3'))
+    assert.ok(text().includes(region.formatMoney({minor:333333,currency:'RSD'},'sr-Latn','code')))
+    touches.get('agreement-a')!()
+    assert.equal(routes.at(-1),'/dogovor/a')
   } finally {await act(async()=>root.unmount())}
 })

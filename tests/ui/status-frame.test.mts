@@ -81,11 +81,18 @@ function preview(width:number,fontScale:number) {
     const visible:string=renderToStaticMarkup(React.createElement(view,{compact:width<360,align:true,...props}))
     assert.equal(texts[0]?.children,title)
     assert.equal(texts[0]?.accessibilityLabel,title+', '+label)
-    assert.ok(!visible.includes(label))
+    const state=(props.item as {state?:string}|undefined)?.state
+    // Once the frame goes away a decision in one row must remain apparent.
+    const inline=props.sameJob && state!=='ACTIVE' && state!=='CANCELLED'
+    assert.equal(visible.includes(label),!!inline,label)
     assert.equal(close.length,props.onDismiss?1:0)
-    assert.equal(frame.backgroundColor,color.paper)
-    assert.equal(frame.borderWidth,1)
-    assert.equal(frame.borderColor,props.selected?color.green:statusFrame[tone].borderColor)
+    if (props.sameJob) {
+      assert.deepEqual(frame,{}) // The job already identifies the group. Rows are separated by rules.
+    } else {
+      assert.equal(frame.backgroundColor,color.paper)
+      assert.equal(frame.borderWidth,1)
+      assert.equal(frame.borderColor,props.selected?color.green:statusFrame[tone].borderColor)
+    }
     assert.equal(frame.opacity,undefined)
     assert.equal(frame.transform,undefined)
     const row=props.item as {owner?:boolean;restricted?:boolean;person?:object;capacity?:string}
@@ -120,6 +127,12 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
       check(application,{item:{...item,state:'SELECTED',agreementId:'a',agreementState:state}},tone,label,'/dogovor/a')
     }
     check(agreement,{item:{...item,state:'AWAITING',owner:true},sameJob:true},'amber','Proverite završetak','/dogovor/a')
+    for(const owner of [true,false]){
+      check(agreement,{item:{...item,state:'ACTIVE',owner},sameJob:true},'green','Dogovoreno','/dogovor/a')
+      check(agreement,{item:{...item,state:'PROBLEM',owner},sameJob:true},'red','Nije završeno','/dogovor/a')
+      check(agreement,{item:{...item,state:'DONE',owner,mayReview:true},sameJob:true},'green','Ocenite saradnju','/dogovor/a')
+      check(agreement,{item:{...item,state:'DONE',owner},sameJob:true},'green','Završeno','/dogovor/a')
+    }
     check(agreement,{item:{...item,state:'ACTIVE',person:null,restricted:true},sameJob:true},
       'green','Dogovoreno','/dogovor/a','Kontakt nije dostupan')
     check(agreement,{item:{...item,state:'CANCEL_PENDING',cancelUntil:'2020-01-01T00:00:00Z'}},'gray','Predlog istekao','/dogovor/a')
@@ -174,6 +187,9 @@ test('one job heading preserves each active agreement price, rating, private thr
     const first=show('1','Bojan',333333,'first')
     const last=show('2','Vuk',666667,'last',2)
     assert.match(first,/Primer/)
+    assert.match(first,/Moj zadatak/)
+    assert.match(first,/3\/3/)
+    assert.doesNotMatch(last,/Moj zadatak|3\/3/)
     assert.match(first,/Bojan/)
     assert.match(first,/4,5 \(2\)/)
     assert.match(first,/3\.333,33/)

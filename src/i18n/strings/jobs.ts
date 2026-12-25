@@ -864,6 +864,15 @@ export const jobs = {
     sq: 'Aplikimi im',
     en: 'My application',
   },
+  'Izaberite ekipu': {
+    'sr-Cyrl': 'Изаберите екипу',
+    bs: 'Izaberite ekipu',
+    hr: 'Odaberite ekipu',
+    sl: 'Izberite ekipo',
+    mk: 'Изберете екипа',
+    sq: 'Zgjidhni ekipin',
+    en: 'Select team',
+  },
   'Izaberite osobu': {
     'sr-Cyrl': 'Изаберите особу',
     bs: 'Izaberite osobu',

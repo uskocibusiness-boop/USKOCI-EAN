@@ -126,6 +126,10 @@ test('the task opened from a question alert finds a visible row once, even past 
     assert.deepEqual(cursors,[])
     await act(async()=>lookup('answer-question-3')!.onPress!())
     await act(async()=>lookup('test-answer')!.onPress!())
+    const receipt='Odgovor je objavljen.'
+    assert.equal(lookup('answer-question-3'),undefined,'a successful reply cannot be sent twice')
+    assert.equal(labels().filter(t=>t===receipt).length,1)
+    assert.ok(!events.some(p=>p.text===receipt),'the receipt belongs to the answer, not a separate notice')
     // A receipt precedes the refresh. Repeating layout for the receipt alone
     // must not consume the one scroll that reveals the actual answer.
     linked().place()
@@ -133,10 +137,13 @@ test('the task opened from a question alert finds a visible row once, even past 
     first=first.map(q=>q.id===id(3)?{...q,answer:'Odgovor 3',answeredAt:rows[0].at,canAnswer:false}:q)
     await act(async()=>{cache.setQueryData(['tasks.get',{id:jobId}],job())})
     await wait(()=>labels().includes('Odgovor 3'))
+    assert.equal(labels().filter(t=>t===receipt).length,1)
+    assert.ok(!events.some(p=>p.text===receipt))
     linked().place()
     linked().place()
     assert.equal(scroll.length,2)
     await act(async()=>lookup('answer-question-1')!.onPress!())
+    assert.ok(!labels().includes(receipt) && labels().includes('Autor zadatka'))
     linked().place()
     assert.equal(scroll.length,2,'opening another editor must not return to the earlier answer')
     current=[id(3)]

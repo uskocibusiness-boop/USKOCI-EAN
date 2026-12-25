@@ -167,16 +167,30 @@ export function browseGroups(markers: readonly MapMarker[], zoom: number, select
   // Reserve the selected price first. This never changes the order or location of icons.
   const candidates = sites.flatMap(site => site.compact ? [] : site.pins)
     .sort((a, b) => Number(b.selected) - Number(a.selected))
+  const edges: { pin: PinGroup; box: Rect; label: LabelSize }[] = []
   for (const pin of candidates) {
+    const standalone = !pin.layout
     const offset = pin.layout ?? { x: 0, y: 0 }
     pin.layout = offset
     const label = pin.count === 1 && pin.price && priceSize(pin.price)
     if (!label) continue
     const original = screen(pin.anchor)
     const x = original.x + offset.x, y = original.y + offset.y
-    const box = { left: x - label.width / 2, right: x + label.width / 2, top: y + 3, bottom: y + label.height }
+    const half = label.width / 2
+    const cx = standalone ? clamp(x, edge + half, frame.width - edge - half) : x
+    const box = { left: cx - half, right: cx + half, top: y + 3, bottom: y + label.height }
+    if (cx !== x) {
+      // Keep the caption under its own pin and give every centred price first choice.
+      if (Math.abs(cx - x) <= 14 && inside(box, frame)) edges.push({ pin, box, label: { ...label, dx: cx - x } })
+      continue
+    }
     if (!inside(box, frame) || occupied.some(b => overlaps(b, box))) continue
     pin.layout = { ...offset, label }
+    occupied.push(box)
+  }
+  for (const { pin, box, label } of edges) {
+    if (occupied.some(b => overlaps(b, box))) continue
+    pin.layout = { x: 0, y: 0, label }
     occupied.push(box)
   }
   return sites.flatMap(site => site.pins)

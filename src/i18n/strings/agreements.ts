@@ -1,6 +1,44 @@
 import type { FeatureStrings } from './types.ts'
 
 export const agreements = {
+  'Moj zadatak': {
+    'sr-Cyrl': 'Мој задатак', bs: 'Moj zadatak', hr: 'Moj zadatak', sl: 'Moja naloga',
+    mk: 'Моја задача', sq: 'Detyra ime', en: 'My task',
+  },
+  'Sada': {
+    'sr-Cyrl': 'Сада', bs: 'Sada', hr: 'Sada', sl: 'Zdaj', mk: 'Сега', sq: 'Tani', en: 'Now',
+  },
+  'Prekid dogovora': {
+    'sr-Cyrl': 'Прекид договора', bs: 'Prekid dogovora', hr: 'Prekid dogovora', sl: 'Prekinitev dogovora',
+    mk: 'Прекин на договорот', sq: 'Ndërprerja e marrëveshjes', en: 'End agreement',
+  },
+  'Sporazumni ili jednostrani': {
+    'sr-Cyrl': 'Споразумни или једнострани', bs: 'Sporazumni ili jednostrani', hr: 'Sporazumni ili jednostrani',
+    sl: 'Sporazumna ali enostranska', mk: 'Спогодбен или едностран', sq: 'Me marrëveshje ose në mënyrë të njëanshme',
+    en: 'By mutual agreement or on your own',
+  },
+  'Jednostrani prekid': {
+    'sr-Cyrl': 'Једнострани прекид', bs: 'Jednostrani prekid', hr: 'Jednostrani prekid', sl: 'Enostranska prekinitev',
+    mk: 'Едностран прекин', sq: 'Ndërprerje e njëanshme', en: 'Unilateral cancellation',
+  },
+  'Dogovor prestaje ako druga strana prihvati predlog.': {
+    'sr-Cyrl': 'Договор престаје ако друга страна прихвати предлог.',
+    bs: 'Dogovor prestaje ako druga strana prihvati prijedlog.',
+    hr: 'Dogovor prestaje ako druga strana prihvati prijedlog.',
+    sl: 'Dogovor preneha, če druga stran sprejme predlog.',
+    mk: 'Договорот престанува ако другата страна го прифати предлогот.',
+    sq: 'Marrëveshja përfundon nëse pala tjetër pranon propozimin.',
+    en: 'The agreement ends if the other person accepts your proposal.',
+  },
+  'Dogovor prestaje čim potvrdite prekid.': {
+    'sr-Cyrl': 'Договор престаје чим потврдите прекид.',
+    bs: 'Dogovor prestaje čim potvrdite prekid.',
+    hr: 'Dogovor prestaje čim potvrdite prekid.',
+    sl: 'Dogovor preneha takoj, ko potrdite prekinitev.',
+    mk: 'Договорот престанува штом го потврдите прекинот.',
+    sq: 'Marrëveshja përfundon sapo të konfirmoni ndërprerjen.',
+    en: 'The agreement ends as soon as you confirm.',
+  },
   'Datum sklapanja': {
     'sr-Cyrl': 'Датум склапања', bs: 'Datum sklapanja', hr: 'Datum sklapanja', sl: 'Datum sklenitve',
     mk: 'Датум на склучување', sq: 'Data e lidhjes së marrëveshjes', en: 'Date agreed',
@@ -515,7 +553,7 @@ export const agreements = {
     sl: 'Sporazumna prekinitev',
     mk: 'Спогодбен прекин',
     sq: 'Ndërprerje me pëlqim të ndërsjellë',
-    en: 'Ended by mutual agreement',
+    en: 'Mutual cancellation',
   },
   'Predlog povučen': {
     'sr-Cyrl': 'Предлог повучен',

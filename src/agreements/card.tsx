@@ -11,7 +11,7 @@ import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
 import { card, color, statusFrame } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
-import { AvatarStack, JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
+import { AvatarStack, JobFacts, OfferNote, OfferTerms, PersonName, PriceLine, Slots, Tag, offerColumns } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import { formatDateTime } from '@/region'
 import { dateLabel, validSpan, type DateSpan } from '@/discovery/dates'
@@ -55,6 +55,17 @@ export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:b
     </T>}
   </View>
 }
+// A filtered match or a past team is not a measure of current occupancy.
+function TaskPlaces({task,previous=false}:{task:Agreement['task'];previous?:boolean}) {
+  const {t}=useLocale()
+  if (!Number.isInteger(task.people) || task.people<1 || !Number.isInteger(task.free) ||
+      task.free<0 || task.free>task.people) return null
+  return <View style={s.places}>
+    {previous && <T tone="small" muted>{t('Sada')}</T>}
+    <Slots job={task}/>
+  </View>
+}
+
 // The price and schedule belong to the publication. Only the task's own
 // agreement tab shows individual offers, private threads and decisions.
 export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, active, period, photos, compact, align }:{
@@ -72,11 +83,14 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
   // A group may have several open actions. Show the next decision first,
   // keep the problem outline and announce every outstanding action.
   const Cue=reply ? ArrowBendUpLeftIcon : waiting ? ListChecksIcon : summary.problem ? FlagIcon : review ? StarIcon : null
-  const title=[task.title,t('Vi ste objavili'),summary.problem && t('Prijavljen problem'),
+  const role=t('Moj zadatak')
+  const title=[task.title,summary.problem && t('Prijavljen problem'),
     waiting && t('Proverite završetak'),
     reply && t('Odgovorite na predlog prekida'),
     review && t('Ocenite saradnju')].filter(Boolean).join(', ')
   const count=countText('person',summary.covers,language)
+  const showCount=!active || summary.covers!==task.people-task.free
+  const scope=t('Dogovori')+', '+count
   const dates=summary.matchedDates
   const calendar=period && dates && validSpan(dates) &&
     period.fromDate<=dates.fromDate && dates.toDate<=period.toDate && dateLabel(dates,language)
@@ -84,44 +98,51 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
     style={[s.card,statusFrame[tone],width<360 && s.narrow,compact && {padding:15,gap:10,flexGrow:1}]}
     onPress={()=>router.push('/zadatak/'+item.taskId+'?tab=agreements')}>
     <T tone="card" accessibilityLabel={title} {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{task.title}</T>
-    <PriceLine price={task} small={compact} offersLabel={t('Po dogovoru')} wholeTask={summary.covers!==task.people}/>
+    <PriceLine price={task} small={compact} offersLabel={t('Po dogovoru')} wholeTask={summary.covers!==task.people}
+      suffix={Cue && <View style={{marginLeft:'auto'}} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Cue size={19} weight="bold" color={summary.problem && !reply && !waiting ? color.destructive : color.green}/>
+      </View>}/>
     <JobFacts job={task} hidePrice compact={compact}/>
     {calendar && <T tone="small" muted>
       {active?t('Datum sklapanja'):t('Datum završetka ili prekida')} · {calendar}
     </T>}
-    <Rule/>
-    <View style={s.contacts}>
-      <AvatarStack people={summary.people} total={summary.count} photos={photos}/>
-      <View style={s.count}>
-        <T tone="detail" ink={color.green} style={{flexShrink:1}} accessibilityLabel={t('Dogovori')+', '+count}>{count}</T>
-        <CaretRightIcon color={color.green} size={14} weight="bold"/>
+    <View style={s.person}>
+      <Rule/>
+      <View style={s.contacts}>
+        <AvatarStack people={summary.people} total={summary.count} photos={photos}/>
+        <View style={s.match}>
+          <View style={s.count}>
+            <T tone="label" ink={color.green} style={{flexShrink:1}}
+              accessibilityLabel={showCount?undefined:role+', '+scope}>{role}</T>
+            {!compact && <CaretRightIcon color={color.green} size={14} weight="bold"/>}
+          </View>
+          {showCount && <T tone="small" muted accessibilityLabel={scope}>{count}</T>}
+        </View>
+        <TaskPlaces task={task} previous={!active}/>
       </View>
-      {Cue && <View style={{marginLeft:'auto'}} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-        <Cue size={19} weight="bold" color={reply || waiting ? color.amber : summary.problem ? color.destructive : color.green}/>
-      </View>}
     </View>
   </Touch>
 })
 
-export const AgreementCard = memo(function AgreementCard({ item, compact, align, sameJob, part, roleKnown, showDate }: {
+export const AgreementCard = memo(function AgreementCard({ item, compact, align, sameJob, part, showDate }: {
   item: Agreement; compact?:boolean; align?:boolean; sameJob?:boolean
-  part?:GroupPosition; roleKnown?:boolean; showDate?:boolean
+  part?:GroupPosition; showDate?:boolean
 }) {
   const { t, language } = useLocale()
   const { fontScale,width } = useWindowDimensions()
-  const role = item.owner ? t('Vi ste objavili') : t('Vi uskačete')
-  const seats = item.covers>1 ? countText('person',item.covers,language) : undefined
+  const role = item.owner ? t('Moj zadatak') : t('Uskačem')
+  const previous=item.state==='DONE' || item.state==='CANCELLED'
+  const seats = item.covers>1 || (!sameJob && previous && item.covers===1) ? countText('person',item.covers,language) : undefined
   const badge = useAgreementBadge(item,t)
   const Mark = badge.symbol
   const cue = Mark && <View style={sameJob && {marginLeft:'auto'}} accessible={false}
     importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-    <Mark size={19} weight="bold" color={color.amber} />
+    <Mark size={19} weight="bold" color={color.green} />
   </View>
   const threads=useContext(ThreadCounts)
   const unread=item.restricted?'':countMark(threads.get(item.applicationId)??0)
-  const roleByName=!roleKnown && !sameJob && !compact && !unread && !!item.person && width/fontScale>=360
-  const showRole=!roleKnown && !sameJob && !roleByName
-  const message=!!unread && <View style={s.message} testID={'unread-'+item.id}>
+  const roleByName=!sameJob && !!item.person && width/Math.max(1,fontScale)>=(compact?360:340)
+  const message=!!unread && <View style={sameJob?s.message:s.notice} testID={'unread-'+item.id}>
     <ChatCircleIcon color={color.green} size={17}/>
     <T tone="label" ink={color.green} accessibilityLabel={t('Nepročitane poruke')+' '+unread}>{unread}</T>
   </View>
@@ -132,6 +153,10 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const date = showDate && when && <T tone="small" muted>
     {item.state==='DONE' ? t('Završeno') : t('Datum sklapanja')} · {formatDateTime(when,item.task.zone,language)}
   </T>
+  // Inside a task there is no status frame. Show the next step with its own person.
+  const step=sameJob && item.state!=='ACTIVE' && item.state!=='CANCELLED' &&
+    <T tone="label" style={{marginTop:5}} ink={badge.tone==='red'?color.destructive:color.ink}
+      accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{badge.label}</T>
   const detail=[seats,capacity].filter(Boolean).join(' · ') || undefined
   const open=()=>router.push('/dogovor/'+item.id)
   if (part && item.person) {
@@ -143,6 +168,10 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
       {part==='first' && <View style={s.sharedFacts}>
         <T tone="card" accessibilityRole="header">{item.task.title}</T>
         <JobFacts job={item.task} hidePrice compact/>
+        <View style={s.contacts}>
+          <T tone="label" ink={color.green}>{role}</T>
+          <TaskPlaces task={item.task}/>
+        </View>
       </View>}
       <Rule/>
       <Touch quiet testID={'agreement-'+item.id} onPress={open} style={s.member}>
@@ -163,47 +192,67 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
       </Touch>
     </View>
   }
-  const frame=[s.card,statusFrame[badge.tone],width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]
+  const frame=sameJob ? s.row : [s.card,statusFrame[badge.tone],width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]
   const history=<>{date}{item.state==='CANCELLED' && <CancellationInfo item={item}/>}</>
   if (sameJob && item.owner && !item.restricted && item.person) {
-    // The declaration and the agreement must be separate controls, including for screen readers.
+    const columns=offerColumns(width,fontScale,item.amount)
+    // Each action has one target. A note opens its source, never a different person's terms.
     const person=<Touch quiet testID={'agreement-'+item.id} onPress={open}>
-      <PersonName person={item.person} prominent detail={seats} spokenStatus={badge.label}/>
+      <PersonName person={item.person} centered={columns} spokenStatus={badge.label}/>
     </Touch>
-    const marks=message && cue ? <View style={[s.pending,{marginLeft:'auto'}]}>{message}{cue}</View> : message || cue
-    return <View style={[...frame,s.separate]}>
+    const marks=message && cue ? <View style={s.pending}>{message}{cue}</View> : message || cue
+    const terms=<Touch quiet onPress={open} accessible={false} focusable={false} importantForAccessibility="no">
+      <OfferTerms price={item} covers={item.covers} columns={columns}
+        mark={marks || <CaretRightIcon size={18} color={color.secondary}/>}/>
+      {step && <View style={columns && {alignItems:'flex-end'}}>{step}</View>}
+    </Touch>
+    return <View style={s.row} testID="agreement-row">
       <ProviderDisclosure key={item.id+'-'+item.capacity} capacity={item.capacity}
-        agreement={{person,named:!!item.person.name}}/>
-      <Touch quiet onPress={open} accessible={false} focusable={false} importantForAccessibility="no" style={s.terms}>
-        <PriceLine price={item} suffix={marks}/>
-        {history}
-      </Touch>
+        agreement={{person,named:!!item.person.name,terms,columns}}/>
+      {!!item.applicationNote?.trim() && <Touch quiet style={s.excerpt} onPress={()=>router.push('/prijava/'+item.applicationId)}>
+        <OfferNote note={item.applicationNote}/>
+      </Touch>}
+      {history}
     </View>
   }
-  const participant=item.person ? <PersonName person={item.person} small={compact} prominent={sameJob}
+  const position=!sameJob && <View style={roleByName?s.role:s.contacts}>
+    <T tone="label" ink={color.green} style={{maxWidth:'100%'}}>{role}</T>
+    <TaskPlaces task={item.task} previous={previous}/>
+  </View>
+  const participant=item.person ? <PersonName person={item.person} small={compact && (sameJob || item.owner)} prominent={sameJob}
     detail={detail} spokenStatus={sameJob ? badge.label : undefined}
-    more={roleByName ? <View style={s.role}>
-      <T tone="small" muted style={{textAlign:'right'}}>{role}</T>{cue}
-    </View> : messageByName && message}/> :
+    more={roleByName ? position : messageByName && message}/> :
     <T muted accessibilityLabel={sameJob ? unavailable+', '+badge.label : undefined}>{unavailable}</T>
   return <Touch style={frame} onPress={open} testID={'agreement-'+item.id}>
-    <View style={{gap:4}}>
-      {sameJob ? participant : <T tone="card" accessibilityLabel={item.task.title+', '+badge.label}
-        {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
-      {showRole ? <View style={s.labels}><T tone="small" muted style={{maxWidth:'100%'}}>{role}</T>{message}</View> : !messageByName && message}
-    </View>
+    {sameJob ? <View style={{gap:4}}>
+      {participant}
+      {!messageByName && message}
+    </View> : <View style={s.labels}>
+      <View style={s.title}>
+        <T tone="card" accessibilityLabel={item.task.title+', '+badge.label}
+          {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>
+      </View>
+      {message}
+      {cue}
+    </View>}
     {sameJob ? <PriceLine price={item} suffix={cue}/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
+    {step}
     {history}
     {!sameJob && <View style={s.person}>
       <Rule />
-      {cue && !roleByName ? <View style={s.pending}><View style={{flex:1}}>{participant}</View>{cue}</View> : participant}
+      {participant}
+      {!roleByName && position}
     </View>}
   </Touch>
 })
 const s=StyleSheet.create({
   card:{...card,padding:16,gap:11},
-  contacts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',columnGap:7,rowGap:4,minHeight:48},
+  contacts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',columnGap:6,rowGap:4,minHeight:48},
   count:{flexDirection:'row',alignItems:'center',gap:3,maxWidth:'100%'},
+  match:{gap:2,maxWidth:'100%'},
+  places:{marginLeft:'auto',alignItems:'flex-end',maxWidth:'100%',gap:1},
+  title:{flexGrow:1,flexBasis:150,maxWidth:'100%'},
+  notice:{flexDirection:'row',alignItems:'center',gap:4,marginLeft:'auto'},
   segment:{backgroundColor:color.paper,borderLeftWidth:1,borderRightWidth:1,...statusFrame.green,paddingHorizontal:15},
   begin:{borderTopWidth:1,borderTopLeftRadius:22,borderTopRightRadius:22},
   end:{borderBottomWidth:1,borderBottomLeftRadius:22,borderBottomRightRadius:22},
@@ -214,8 +263,8 @@ const s=StyleSheet.create({
   inline:{flexDirection:'row',alignItems:'center'},
   amount:{maxWidth:'45%'},
   narrow:{padding:13,gap:9},
-  separate:{paddingBottom:0,gap:0},
-  terms:{minHeight:48,paddingTop:10,paddingBottom:14,gap:9},
+  row:{gap:8,paddingBottom:15,borderBottomWidth:StyleSheet.hairlineWidth,borderBottomColor:color.line},
+  excerpt:{minHeight:48,justifyContent:'center'},
   role:{maxWidth:'38%',alignItems:'flex-end',gap:4},
   person:{gap:10,marginTop:'auto'},
   pending:{flexDirection:'row',alignItems:'center',gap:8},

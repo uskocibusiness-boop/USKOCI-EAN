@@ -16,15 +16,15 @@ import { color } from '@/ui/theme'
 import { QuestionEditor } from './editor'
 import { questionCursor, questionRows, writable, type Question } from './model'
 
-function Post({ mine,zone,at,text,answer,report }: {
-  mine?:boolean; zone:string; at:string; text:string; answer?:boolean; report?:() => void
+function Post({ mine,zone,at,text,answer,sent,report }: {
+  mine?:boolean; zone:string; at:string; text:string; answer?:boolean; sent?:boolean; report?:() => void
 }) {
   const { t,language } = useLocale()
   return <View style={answer && s.response}>
     <View style={s.line}>
       <View style={s.meta}>
-        <T tone="label" ink={answer ? color.green : color.ink}>
-          {answer ? t('Autor zadatka') : mine ? t('Vaše pitanje') : t('Javno pitanje')}
+        <T tone="label" ink={answer ? color.green : color.ink} accessibilityLiveRegion={sent?'polite':undefined}>
+          {sent ? t('Odgovor je objavljen.') : answer ? t('Autor zadatka') : mine ? t('Vaše pitanje') : t('Javno pitanje')}
         </T>
         <T muted tone="small">{formatDateTime(at,zone,language)}</T>
       </View>
@@ -93,6 +93,7 @@ function Questions({ job,focusId,scrollRef }: Props) {
   }
   const anchor = {ref:marker,onLayout:reveal,collapsable:false}
   const missing = seeking && !waiting && !failed && !(enabled && (page.isPending || page.isPaused || page.isError))
+  const sentTo = job.mine ? posted?.answerTo : undefined
   const selected = target?.id ? items.find(q => q.id === target.id) : undefined
   const open = (id?:string) => { confirm(undefined); select({ id, version:job.version }) }
   const more = () => {
@@ -104,7 +105,7 @@ function Questions({ job,focusId,scrollRef }: Props) {
       <T tone="section" accessibilityRole="header" style={s.headingText}>{t('Pitanja i odgovori')}</T>
       {!denied && writable(job) && <LinkButton label={t('Postavite pitanje')} style={s.headingText} testID="ask-question" onPress={() => open()} />}
     </View>
-    {posted && <Notice kind="info" text={posted.answerTo ? t('Odgovor je objavljen.') : t('Pitanje je objavljeno.')} />}
+    {posted && !posted.answerTo && <Notice kind="info" text={t('Pitanje je objavljeno.')} />}
     {(waiting || (enabled && page.isPending && !page.isPaused && !items.length)) && <ListLoading count={1} variant="messages"/>}
     {missing && <View {...anchor}><Notice kind="info" text={t('Ovaj sadržaj više nije dostupan.')}/></View>}
     {!waiting && !failed && !missing && (!enabled || (!page.isPending && !page.isError)) && !items.length && <T muted>{t('Još nema pitanja.')}</T>}
@@ -114,8 +115,9 @@ function Questions({ job,focusId,scrollRef }: Props) {
         style={[{gap:9},i===index && s.linked]}>
         <Post mine={q.mine} at={q.at} zone={job.zone} text={q.text}
           report={q.mine ? undefined : () => router.push('/podrska?questionId='+q.id)}/>
-        {q.answer && q.answeredAt ? <Post text={q.answer} at={q.answeredAt} zone={job.zone} answer
+        {q.answer && q.answeredAt ? <Post text={q.answer} at={q.answeredAt} zone={job.zone} answer sent={sentTo===q.id}
           report={job.mine ? undefined : () => router.push('/podrska?answerId='+q.id)}/> :
+          sentTo===q.id ? <T tone="label" ink={color.green} accessibilityLiveRegion="polite">{t('Odgovor je objavljen.')}</T> :
           writable(job,q) && <LinkButton label={t('Odgovorite')} onPress={() => open(q.id)} testID={'answer-question-'+i} />}
       </View>
     </Fragment>)}

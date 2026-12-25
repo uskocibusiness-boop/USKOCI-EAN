@@ -23,8 +23,8 @@ const require = createRequire(import.meta.url)
 const { createRoot } = require('react-dom/client')
 const noop = () => null
 type Props = {
-  testID?: string; title?: string; label?: string; text?: string; children?: React.ReactNode
-  accessibilityLabel?:string; accessibilityState?:{expanded?:boolean}; style?:{minWidth?:number;minHeight?:number}
+  testID?: string; title?: string; label?: string; detail?: string; text?: string; children?: React.ReactNode
+  accessibilityRole?:string; accessibilityLabel?:string; accessibilityState?:{expanded?:boolean}; style?:{minWidth?:number;minHeight?:number}
   header?: React.ReactNode; footer?: React.ReactNode; end?: React.ReactNode
   visible?: boolean; disabled?: boolean; onPress?(): void; onBack?(): void; onChangeText?(v: string): void
   day?: string; mode?: string; onChange?(checked:boolean):void; onClose?():void; selected?:boolean
@@ -102,7 +102,8 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
     '@/questions':{PublicQuestions:noop},'@/ui/art':{Art:noop},'./shared.tsx':{Group:view},'./ledger.ts':ledger,
     '@/jobs/stops':{agreementStops:noop},'./models':agreements,
     './refresh':{detailFreshness:noop,observeAccess:()=>noop,agreementAccess:()=>'active',hideAgreement:noop},
-    './action':{actionLabel:()=>''},'./dates.ts':dates,'./day-plan.ts':plan,'./agenda.tsx':{Agenda:view},
+    '@/jobs/problem':{issue:noop},'@/account/person-dialog':{PersonDialog:view},
+    './dates.ts':dates,'./day-plan.ts':plan,'./agenda.tsx':{Agenda:view},
     './calendar.tsx':{Calendar:(p:Props)=>h(view,{...p,testID:'calendar'}),Periods:noop,Legend:noop,DatePicker:(p:Props)=>h(view,{...p,testID:'pick-date'})},
     './draft.ts':drafts,
   }
@@ -129,6 +130,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   mocks['./capacity']=serviceCapacity
   mocks['@/account/service-capacity']=load('account/service-capacity.tsx')
   mocks['./card']=load('agreements/card.tsx')
+  mocks['./action']=load('agreements/action.tsx')
   const agreement=load('agreements/details.tsx').AgreementPage!
   const earnings=load('account/earnings.tsx').EarningsScreen!
   const show=(screen:typeof job,value:object,key:string)=>act(async()=>{
@@ -300,6 +302,84 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       }
       assert.match(copy(),/Rok za odgovor je/)
       assert.ok([...nodes].some(n=>n.label==='Tok dogovora'))
+    })
+    await context.test('predlog jasno razdvaja ko odgovara i do kada, bez ponavljanja i promene dozvola',async()=>{
+      const detail={id,task,state:'CANCEL_PENDING',version:1,cancelUntil:task.startsAt,reviews:[],
+        events:[{kind:'CANCEL_PROPOSED',detail:'Dogovoreni termin mi se promenio.'}]}
+      const due='Rok za odgovor je '+region.formatDateTime(task.startsAt,task.zone,'sr-Latn')
+      const headings=(text:string)=>[...nodes].filter(n=>n.children===text && n.accessibilityRole==='header')
+      for (const owner of [true,false]) for (const cancelByMe of [true,false]) {
+        await show(agreement,{...detail,owner,cancelByMe},'proposal'+owner+cancelByMe)
+        const label=cancelByMe?'Poslali ste predlog prekida':'Odgovorite na predlog prekida'
+        assert.equal(headings(label).length,1)
+        assert.equal(copy().split(due).length,2)
+        assert.match(copy(),/Dogovoreni termin mi se promenio/)
+        assert.doesNotMatch(copy(),/Čeka se odgovor na vaš predlog|Druga strana predlaže prekid saradnje/)
+        assert.equal(!!find('step-accept'),!cancelByMe)
+        assert.equal(!!find('step-decline'),!cancelByMe)
+        await press('detail-more')
+        assert.equal(!!find('step-retract'),cancelByMe)
+      }
+      await show(agreement,{...detail,owner:true,cancelByMe:false,restricted:true,events:[]},'limited')
+      assert.ok(!find('step-accept') && find('step-decline'))
+      await show(agreement,{...detail,owner:false,cancelByMe:null},'unknown')
+      assert.equal(headings('Predlog prekida').length,1)
+      assert.deepEqual(writes,[])
+    })
+    await context.test('obe strane vide vrste prekida pre izbora, a meni i dalje otvara potvrdu direktno',async()=>{
+      const detail={id,task,events:[],reviews:[],version:1,state:'ACTIVE'}
+      for (const owner of [true,false]) for (const step of ['propose','cancel']) {
+        const row={...detail,owner}
+        const key='ending-'+owner+step
+        await show(agreement,row,key)
+        const entry=get('agreement-ending')
+        assert.equal(entry.label,'Prekid dogovora')
+        assert.equal(entry.detail,'Sporazumni ili jednostrani')
+        await press('agreement-ending')
+        assert.equal(get('ending-propose').label,'Sporazumni prekid')
+        assert.equal(get('ending-cancel').label,'Jednostrani prekid')
+        assert.equal(find('agreement-form'),undefined)
+        await act(async()=>get('ending-options').onClose!())
+        assert.equal(find('ending-options'),undefined)
+        await press('agreement-ending')
+        await press('ending-'+step)
+        const form=get('agreement-form')
+        assert.equal(form.label,step==='propose'?'Predložite prekid':'Prekinite saradnju')
+        assert.equal(form.disabled,step==='cancel')
+        assert.equal(find('ending-options'),undefined)
+        await act(async()=>form.onClose!())
+        await press('detail-more')
+        await press('step-'+step)
+        assert.equal(get('agreement-form').label,form.label)
+        assert.equal(find('ending-options'),undefined)
+        await show(agreement,{...row,version:2},key)
+        assert.equal(find('agreement-form'),undefined)
+      }
+      assert.deepEqual(writes,[])
+    })
+    await context.test('prekid prati dozvoljene radnje i ne prenosi otvoren izbor na novu verziju',async()=>{
+      const detail={id,task,events:[],reviews:[],version:1,owner:true,state:'PROBLEM'}
+      await show(agreement,detail,'refresh')
+      await press('agreement-ending')
+      await show(agreement,{...detail,version:2},'refresh')
+      assert.equal(find('ending-options'),undefined)
+      for (const [state,owner,restricted] of [
+        ['ACTIVE',true,true],['AWAITING',false,false],['CANCEL_PENDING',true,false],
+        ['AWAITING',true,false],['DONE',false,false],['CANCELLED',true,false],
+      ] as const) {
+        await show(agreement,{...detail,state,owner,restricted,cancelUntil:task.startsAt},state+owner)
+        if (state==='CANCEL_PENDING') {get('step-accept');get('step-decline')}
+        if (state==='DONE'||state==='CANCELLED'||(state==='AWAITING'&&owner)) {
+          assert.equal(find('agreement-ending'),undefined)
+          continue
+        }
+        assert.equal(get('agreement-ending').label,'Jednostrani prekid')
+        await press('agreement-ending')
+        assert.equal(find('ending-options'),undefined)
+        assert.equal(get('agreement-form').label,'Prekinite saradnju')
+        assert.equal(get('agreement-form').disabled,true)
+      }
+      assert.deepEqual(writes,[])
     })
     await context.test('posle primedbe nema automatskog završetka, obe strane mogu do podrške',async()=>{
       const detail={id,task:{...task,timeKind:'FIXED_WINDOW'},version:1,events:[],reviews:[],owner:false,state:'AWAITING',dueAt:null}

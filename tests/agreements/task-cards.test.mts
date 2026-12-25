@@ -132,7 +132,8 @@ test('one owner task exposes the public price once and opens all agreements with
     const view=render([card],{},language,width,scale)
     const {t,texts}=view
     assert.deepEqual(texts,[job.title,format.amountText(job,language,t),format.priceUnit(job.basis,t),
-      t('Na daljinu'),t('Fleksibilno'),quantities.countText('person',10,language)])
+      t('Na daljinu'),t('Fleksibilno'),t('Moj zadatak'),'10/12'])
+    assert.ok(view.labels.includes([t('Moj zadatak'),t('Dogovori'),quantities.countText('person',10,language)].join(', ')))
     assert.deepEqual(view.photos,['allowed',null])
     assert.equal(view.neutral,1)
     assert.equal(view.arrows,1)
@@ -141,6 +142,55 @@ test('one owner task exposes the public price once and opens all agreements with
     assert.equal(view.request.byTask,true)
     assert.deepEqual(view.cursor,{before:now,beforeId:'task'})
   }
+})
+
+test('the role stays visible with filters and a matched team never supplies the occupation of a task',()=>{
+  const task={...job,people:3,free:0,pending:12,basis:'TOTAL',amount:1000000}
+  const team={...card,task,ownerSummary:{...card.ownerSummary,count:1,covers:2,people:[{initial:'T',avatarId:'team'}]}}
+  for (const language of ['sr-Latn','sr-Cyrl','bs','hr','sl','mk','sq','en'] as const) {
+    const result=render([team],{selection:{role:'OWNER',text:'Team'}},language,320,2)
+    assert.ok(result.texts.includes(result.t('Moj zadatak')))
+    assert.ok(result.texts.includes(quantities.countText('person',2,language)))
+    assert.ok(result.texts.includes(result.t('za ceo zadatak')))
+    assert.ok(result.texts.includes('3/3'))
+    assert.ok(!result.texts.includes('2/3') && !result.texts.includes('1/3'))
+    assert.deepEqual(result.photos,['team'])
+    assert.deepEqual(result.routes,['/zadatak/task?tab=agreements'])
+  }
+  const past=render([{...team,task:{...task,free:2}}],{active:false,selection:{role:'OWNER',state:'CANCELLED'}})
+  assert.deepEqual(past.texts.slice(-4),['Moj zadatak','2 osobe','Sada','1/3'])
+  assert.ok(!past.texts.includes('2/3'))
+  const restored=render([team],{active:false})
+  assert.deepEqual(restored.texts.slice(-4),['Moj zadatak','2 osobe','Sada','3/3'])
+})
+
+test('a filtered worker sees the publisher, rating, notices and true occupancy without other workers',()=>{
+  const task={...job,mine:false,people:3,free:0}
+  const person={...job.owner,name:'Veoma dugo ime naručioca',rating:4.5,reviews:19}
+  const row={id:'worker',taskId:job.id,owner:false,task,person,updatedAt:now,applicationId:'thread-one',
+    covers:2,state:'CANCEL_PENDING',cancelByMe:false,cancelUntil:'2026-12-26T09:00:00Z',
+    amount:666667,basis:'TOTAL',currency:'RSD',restricted:false}
+  for (const [w,scale] of [[320,2],[360,1],[412,1]]) {
+    const view=render([row],{selection:{role:'WORKER'}},'sr-Latn',w,scale)
+    assert.deepEqual(view.photos,[null])
+    assert.deepEqual(view.routes,['/dogovor/worker'])
+    const seats=w/scale<315?'2 osobe':'· 2 osobe'
+    for (const label of ['Uskačem','3/3',person.name,'4,5 (19)',seats,'99+','ukupno'])
+      assert.equal(view.texts.filter(text=>text===label).length,1,label)
+    assert.deepEqual(view.cues,['reply'])
+    assert.ok(view.labels.includes('Nepročitane poruke 99+'))
+    assert.ok(!view.texts.includes('Moj zadatak'))
+  }
+  const ended=render([{...row,state:'CANCELLED',covers:1,cancelUntil:null,cancelByMe:null,
+    cancellation:{kind:'UNILATERAL',byMe:true,at:now,reason:'Proba'}}],{active:false})
+  for(const value of ['Uskačem','1 osoba','Sada','3/3']) assert.ok(ended.texts.includes(value))
+  const unavailable=render([{...row,person:null,restricted:true}])
+  assert.deepEqual(unavailable.photos,[])
+  assert.ok(unavailable.texts.includes('Kontakt nije dostupan') && unavailable.texts.includes('Uskačem'))
+  assert.ok(!unavailable.texts.includes('99+'))
+  const older=render([{...row,owner:true,task:{...task,free:undefined}}],{selection:{role:'OWNER'}})
+  assert.ok(older.texts.includes('Moj zadatak'))
+  assert.ok(!older.texts.some(t=>String(t).includes('NaN')))
 })
 
 test('a partial group never presents the full task budget as the amount of one remaining agreement',()=>{
@@ -163,7 +213,7 @@ test('only matching agreements supply the faces and covered places, even for one
   const view=render([{...card,ownerSummary:summary,task:{...job,priceMode:'OFFERS',amount:null,basis:null}}],
     {active:false,selection})
   assert.deepEqual(view.request,{byTask:true,role:'OWNER',state:'DONE',query:'ime',active:false,...dates})
-  assert.deepEqual(view.texts,['Primer','Po dogovoru','Na daljinu','Fleksibilno','2 osobe'])
+  assert.deepEqual(view.texts,['Primer','Po dogovoru','Na daljinu','Fleksibilno','Moj zadatak','2 osobe','Sada','10/12'])
   assert.deepEqual(view.photos,['team'])
   assert.deepEqual(view.routes,['/zadatak/task?tab=agreements'])
   const hourly=render([{...card,task:{...job,basis:'HOURLY',mode:'ON_SITE'}}])
@@ -216,7 +266,10 @@ test('worker, legacy owner and task rows retain their own agreement amount and r
   assert.deepEqual(render([entry]).routes,['/dogovor/one'])
   const inner=render([entry,{...entry,id:'two'}],{taskId:'task'})
   assert.equal('byTask' in inner.request,false)
+  assert.ok(!inner.texts.some(t=>t==='Moj zadatak'||t==='Uskačem'||t==='10/12'))
   assert.equal(inner.request.taskId,'task')
+  assert.equal(inner.request.withApplicationNote,true)
+  assert.equal('withApplicationNote' in mixed.request,false)
   assert.deepEqual(inner.routes,['/dogovor/one','/dogovor/two'])
   assert.equal(inner.texts.filter(t=>t===region.formatMoney({minor:123400,currency:'RSD'},'sr-Latn','code')).length,2)
 })
@@ -239,7 +292,7 @@ test('task owner can read either declaration without opening a row or mixing amo
       for (const role of ['Trgovac','Privatno lice']) {
         const style=Object.assign({},...[toggle(role).style].flat().filter(Boolean))
         assert.ok(style.minWidth>=44 && style.minHeight>=44)
-        assert.equal(style.maxWidth,scale===1?'38%':'100%')
+        assert.equal(style.maxWidth,'100%')
         assert.equal([...live].filter(p=>p.children===role && p.ink===theme.color.destructive).length,1)
       }
       assert.doesNotMatch(text(),/prava potrošača|ako izvršilac/i)
@@ -263,7 +316,8 @@ test('task owner can read either declaration without opening a row or mixing amo
     assert.deepEqual(view.cues,['check','reply'])
     assert.deepEqual(view.labels,['Prvi, Proverite završetak','Nepročitane poruke 99+',
       two.person.name+', Odgovorite na predlog prekida','Nepročitane poruke 3'])
-    assert.equal(view.texts.filter(value=>value==='2 osobe').length,1)
+    for (const count of ['1 osoba','2 osobe']) assert.equal(view.texts.filter(value=>value===count).length,1)
+    assert.equal(view.actions.filter(p=>p.testID?.startsWith('agreement-')).length,2)
     for (const row of [one,two])assert.equal(view.texts.filter(value=>value===format.amountText(row,'sr-Latn',view.t)).length,1)
   }
   for (const entry of [{...one,owner:false},{...one,restricted:true,person:null},{...one,person:null}]) {
@@ -284,6 +338,24 @@ test('task owner can read either declaration without opening a row or mixing amo
   assert.ok(!old.actions.some(p=>p.testID==='provider-info'))
 })
 
+test('a message belongs only to its own visible applicant inside this task',()=>{
+  const item={id:'one',taskId:job.id,owner:true,task:job,updatedAt:now,person:job.owner,
+    applicationId:'thread-one',capacity:'PRIVATE',covers:3,state:'ACTIVE',restricted:false,
+    amount:123400,basis:'TOTAL',currency:'RSD',applicationNote:'  Donosim \n svoj alat.  '}
+  for(const [width,scale] of [[412,1],[360,1],[320,2]]) {
+    const view=render([item],{taskId:job.id},'sr-Latn',width,scale)
+    assert.deepEqual(view.routes,['/dogovor/one','/prijava/thread-one'])
+    assert.ok(view.texts.includes('Donosim svoj alat.'))
+    assert.ok(view.texts.includes('3 osobe'))
+    assert.ok(!render([item],{},'sr-Latn',width,scale).texts.includes('Donosim svoj alat.'))
+    for (const patch of [{restricted:true},{person:null},{owner:false},{applicationNote:'   '},{applicationNote:null}]) {
+      const hidden=render([{...item,...patch}],{taskId:job.id},'sr-Latn',width,scale)
+      assert.deepEqual(hidden.routes,['/dogovor/one'])
+      assert.ok(!hidden.texts.includes('Donosim svoj alat.'))
+    }
+  }
+})
+
 test('owner dates follow the actual matches on both tabs, independent of the task and its sort stamp',()=>{
   const dates={fromDate:'2026-10-20',toDate:'2026-10-31'}
   for (const language of ['sr-Latn','sr-Cyrl','en','mk'] as const) for (const active of [true,false]) {
@@ -298,7 +370,8 @@ test('owner dates follow the actual matches on both tabs, independent of the tas
       assert.deepEqual(view.request,{byTask:true,role:'OWNER',state:undefined,active,...dates,query:undefined})
       assert.deepEqual(view.cursor,{before:now,beforeId:'task'})
       assert.deepEqual(view.texts,[job.title,format.amountText(job,language,view.t),format.priceUnit(job.basis,view.t),
-        view.t('Na daljinu'),view.t('Fleksibilno'),line,quantities.countText('person',3,language)])
+        view.t('Na daljinu'),view.t('Fleksibilno'),line,view.t('Moj zadatak'),quantities.countText('person',3,language),
+        ...active?[]:[view.t('Sada')],'10/12'])
       assert.deepEqual(view.routes,['/zadatak/task?tab=agreements'])
       assert.deepEqual(view.photos,['second'])
       assert.equal(view.neutral,1)

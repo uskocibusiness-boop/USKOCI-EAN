@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { FlatList, StyleSheet, View } from 'react-native'
+import { FlatList, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { CaretDownIcon, CaretRightIcon, ChatCircleIcon, CheckCircleIcon, CheckIcon, CircleIcon, SortAscendingIcon } from '@/ui/icons'
@@ -15,56 +15,46 @@ import { countText, timeAgo } from '@/i18n/quantities'
 import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
-import { card, color, statusFrame } from '@/ui/theme'
+import { color } from '@/ui/theme'
 import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './applicant-order'
 import { ownSubmission } from './application-history'
-import { Fact, JobFacts, PersonName, PriceLine, Tag } from './card'
+import { Fact, JobFacts, OfferNote, OfferTerms, PersonName, PriceLine, Tag, TeamSize, offerColumns } from './card'
 import { applicationBadge, candidateBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
 import { useDeadline } from './use-deadline'
 import type { Application, Job } from './models'
 
-function notePreview(note:string|null) {
-  const text=note?.trim().replace(/\s+/g,' ')
-  if (!text || text.length<=180) return text
-  const excerpt=Array.from(text).slice(0,180).join('')
-  return excerpt.length===text.length ? text : excerpt.trimEnd()+'…'
-}
-
 const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
+  const minimum=item.selectionAmount==null?item.minimum:undefined
+  const {width,fontScale}=useWindowDimensions()
+  const columns=offerColumns(width,fontScale,amount,minimum)
   const status=candidateBadge(item,job.state,expired,t)
   const badge=status ?? applicationBadge(item,t)
-  const note=!item.blocked && notePreview(item.note)
   const open=()=>router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)
   const worker=!item.blocked && item.worker
   const chosen=item.state==='SELECTED' && (!item.agreementState || item.agreementState==='ACTIVE')
   const person=worker ? <Touch quiet onPress={open} testID={'candidate-person-'+item.id}>
-    <PersonName person={worker} spokenStatus={badge.label} detail={timeAgo(item.appliedAt,language,job.zone)}/>
+    <PersonName person={worker} spokenStatus={badge.label} centered={columns}/>
   </Touch> : <T muted>{t('Kontakt nije dostupan')}</T>
-  return <View style={[card,statusFrame[badge.tone],linked && s.linked]}>
-    <View style={s.person}>
-      {item.blocked ? person : <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity}
-        agreement={{person,named:!!worker && !!worker.name}}/>}
-    </View>
-    <Touch testID={'candidate-'+item.id} style={s.item} onPress={open}>
-      {!item.blocked && <>
-        <View style={s.amount}>
-          <View style={s.value}>
-            <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
-              suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
-          </View>
-          {chosen ? <CheckCircleIcon size={21} weight="fill" color={color.green}/> :
-            <CaretRightIcon size={18} color={color.secondary}/>}
-        </View>
-        {!!note && <Fact art="chat" small>
-          <T tone="detail" numberOfLines={3} accessibilityLabel={t('Poruka uz prijavu')+', '+note}>{note}</T>
-        </Fact>}
-      </>}
+  const terms=!item.blocked && <Touch quiet testID={'candidate-'+item.id} onPress={open}>
+    <OfferTerms price={{...item,amount}} minimum={minimum} covers={item.covers} columns={columns}
+      mark={chosen ? <CheckCircleIcon size={21} weight="fill" color={color.green}/> :
+        <CaretRightIcon size={18} color={color.secondary}/>}/>
+  </Touch>
+  return <View style={[s.item,linked && s.linked]}>
+    {item.blocked ? person : <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity}
+      agreement={{person,named:!!worker && !!worker.name,terms,columns}}/>}
+    {!item.blocked && !!item.note?.trim() &&
+      <Touch quiet style={s.excerpt} testID={'candidate-note-'+item.id} onPress={()=>router.push('/prijava/'+item.id)}>
+        <OfferNote note={item.note}/>
+      </Touch>}
+    <View style={s.sent}>
       {status && !chosen && <Tag {...status}/>}
-    </Touch>
+      <T tone="small" muted>{timeAgo(item.appliedAt,language,job.zone)}</T>
+    </View>
   </View>
 })
 
@@ -212,8 +202,8 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
     testID="offer-confirmation" submitID="confirm-offer" onSubmit={submit} onClose={close}>
     {select ? <>
       <View style={s.quote}>
-        <PriceLine price={{...item,amount:item.selectionAmount}} suffix={
-          <T muted tone="detail">· {countText('person',item.covers,language)}</T>}/>
+        <PriceLine price={{...item,amount:item.selectionAmount}}/>
+        <TeamSize covers={item.covers}/>
         {job && <JobFacts job={job} hidePrice/>}
         {item.covers>1 && <T tone="detail" muted>{t('Jedan dogovor važi za celu ekipu. Prekid oslobađa sva mesta iz ove prijave.')}</T>}
       </View>
@@ -268,12 +258,11 @@ export function ApplicationDetail({id}: {id:string}) {
     void cache.invalidateQueries({queryKey:['applications.get',{id}],exact:true,refetchType:'none'})
     router.push('/radni-profil')
   }
-  const seats=job && job.people>1?countText('person',item.covers,language):undefined
   const agreed={...item,amount:item.selectionAmount??item.amount}
   const status=job ? candidateBadge(item,job.state,expired,t) : applicationBadge(item,t)
   const showStatus=status && !(item.state==='SELECTED' && item.agreementId &&
     (!item.agreementState || item.agreementState==='ACTIVE'))
-  const identity=person ? <PersonName person={person} prominent link detail={seats}
+  const identity=person ? <PersonName person={person} prominent link
     spokenStatus={!showStatus ? applicationBadge(item,t).label : undefined}/> : <T muted>{t('Kontakt nije dostupan')}</T>
   const sent=submitted ? <T tone="small" muted>{submitted}</T> : null
   // In my application the profile belongs to the customer. Put my
@@ -286,7 +275,7 @@ export function ApplicationDetail({id}: {id:string}) {
     end={contact && !available.includes('select')?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
     footer={item.agreementId ? <Button label={t('Pogledajte dogovor')} onPress={()=>router.replace('/dogovor/'+item.agreementId)}/>:
       available.length ? <>
-        {available.includes('select') && <Button testID="offer-select" icon={CheckIcon} label={t('Izaberite osobu')}
+        {available.includes('select') && <Button testID="offer-select" icon={CheckIcon} label={item.covers>1?t('Izaberite ekipu'):t('Izaberite osobu')}
           onPress={()=>present(item,'select')}/>}
         {available.includes('withdraw') && <LinkButton testID="offer-withdraw" style={{alignSelf:'center'}} danger label={t('Povucite prijavu')}
           onPress={()=>present(item,'withdraw')}/>}
@@ -298,7 +287,7 @@ export function ApplicationDetail({id}: {id:string}) {
       {showStatus && <Tag {...status}/>}
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
-        <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
+        <JobFacts job={job} agreed={agreed} covers={item.covers} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
       </View>}
       {!!history?.price && <PriceLine price={history.price} minimum={history.minimum}/>}
       {!!note && <View style={s.message}>
@@ -322,11 +311,10 @@ export function ApplicationDetail({id}: {id:string}) {
   </Screen>
 }
 const s=StyleSheet.create({
-  person:{paddingHorizontal:15,paddingTop:15},
-  item:{paddingHorizontal:15,paddingTop:13,paddingBottom:16,gap:10,minHeight:48},
-  amount:{flexDirection:'row',alignItems:'center',gap:6},
-  value:{flex:1,minWidth:0},
-  linked:{borderColor:color.green},
+  item:{gap:6,paddingBottom:15,borderBottomColor:color.line,borderBottomWidth:StyleSheet.hairlineWidth},
+  sent:{flexDirection:'row',alignItems:'center',flexWrap:'wrap',gap:6},
+  excerpt:{minHeight:48,justifyContent:'center'},
+  linked:{borderLeftColor:color.green,borderLeftWidth:2,paddingLeft:10},
   tools:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',columnGap:12,
     maxWidth:760,width:'100%',alignSelf:'center',paddingHorizontal:19,paddingTop:5},
   count:{marginRight:'auto',flexShrink:1},

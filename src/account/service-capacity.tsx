@@ -50,7 +50,7 @@ function TraderDetails() {
   </>
 }
 
-type AgreementPerson = { person: ReactNode; named: boolean }
+type AgreementPerson = { person: ReactNode; named: boolean; terms?: ReactNode; columns?: boolean }
 
 // The profile and declaration are separate targets. An expanded explanation
 // uses the full width and never becomes part of the profile link.
@@ -59,16 +59,18 @@ function AgreementDisclosure({agreement,label,value,children}: {
 }) {
   const [open,expand]=useState(false)
   const {width,fontScale}=useWindowDimensions()
-  const stacked=!agreement.named || width/Math.max(1,fontScale)<340
+  const stacked=agreement.terms ? !agreement.columns : !agreement.named || width/Math.max(1,fontScale)<340
   const Arrow=open?CaretUpIcon:CaretDownIcon
+  const aside=!stacked && !agreement.terms
+  const toggle=<Touch quiet testID="provider-info" accessibilityLabel={label} accessibilityState={{expanded:open}}
+    onPress={()=>expand(!open)} style={[s.toggle,s.entry,aside && s.aside,aside && s.byName,!!agreement.terms && stacked && s.below]}>
+    <T tone={agreement.terms?'action':'small'} ink={color.destructive} style={stacked && agreement.terms?s.shrink:s.right}>{value}</T>
+    <Arrow size={15} color={color.destructive}/>
+  </Touch>
   return <View testID="provider-disclosure">
     <View style={!stacked && s.pair}>
-      <View style={!stacked && s.person}>{agreement.person}</View>
-      <Touch quiet testID="provider-info" accessibilityLabel={label} accessibilityState={{expanded:open}}
-        onPress={()=>expand(!open)} style={[s.toggle,s.entry,!stacked && s.aside,!stacked && s.byName]}>
-        <T tone="small" ink={color.destructive} style={s.right}>{value}</T>
-        <Arrow size={15} color={color.destructive}/>
-      </Touch>
+      <View style={!stacked && (agreement.terms ? s.portrait : s.person)}>{agreement.person}</View>
+      {agreement.terms ? <View style={!stacked && s.person}>{toggle}{agreement.terms}</View> : toggle}
     </View>
     {open && <View style={s.help}>{children}</View>}
   </View>
@@ -85,7 +87,8 @@ export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=
   const label=mine ? t('Vi')+' · '+status : t('Nastupa kao')+' · '+status
   if (!knownCapacity(capacity)) return agreement ? <View style={{gap:6}}>
     {agreement.person}
-    <T tone="small" ink={color.amber}>{mine?label:status}</T>
+    <T tone="detail" muted>{mine?label:status}</T>
+    {agreement.terms}
   </View> : <CapacityBadge capacity={capacity}/>
   const rights=!mine && <T tone="detail">{trader ?
     t('Ako uslugu naručujete za lične potrebe, imate prava potrošača prema trgovcu.') :
@@ -111,6 +114,8 @@ const s=StyleSheet.create({
   toggle:{alignSelf:'flex-start',minHeight:48,flexDirection:'row',alignItems:'center',gap:6},
   pair:{flexDirection:'row',alignItems:'center',gap:10},
   person:{flex:1,minWidth:0},
+  portrait:{width:'39%',maxWidth:175},
+  below:{alignSelf:'flex-start'},
   entry:{alignSelf:'flex-end',minWidth:48,maxWidth:'100%'},
   aside:{alignSelf:'flex-start',maxWidth:'38%'},
   byName:{paddingBottom:10},

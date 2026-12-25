@@ -20,7 +20,7 @@ function plainPoint({ latitude, longitude }: MapPoint): MapPoint {
 type Projected = ReturnType<typeof project>
 
 export type PinFrame = Frame & Readonly<{ center: MapPoint; bounds?: MapBounds }>
-export type LabelSize = Readonly<{ width: number; height: number }>
+export type LabelSize = Readonly<{ width: number; height: number; dx?: number }>
 export type PinLayout = Readonly<{ x: number; y: number; label?: LabelSize }>
 
 // The map has no pitch or bearing. Use its native viewport when available,
@@ -159,7 +159,8 @@ export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unkn
     if (!touch) return group
     const offset = group.layout
     const d = pinDelta(group.anchor, touch, scale)
-    const dx = Math.abs(d.x + (offset?.x ?? 0))
+    const relativeX = d.x + (offset?.x ?? 0)
+    const dx = Math.abs(relativeX)
     const dy = -d.y - (offset?.y ?? 0)
     const tip = Math.hypot(dx, dy)
     const height = group.selected ? 192 * selectedScale : 168 * pinScale
@@ -168,7 +169,7 @@ export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unkn
     if (group.count > 1) {
       // The wide head covers both the original symbol and the count. Keep the tip tappable.
       const { halfWidth, radius, headY, labelX } = clusterPin
-      countDistance = Math.hypot(d.x + (offset?.x ?? 0) + labelX, dy + headY)
+      countDistance = Math.hypot(relativeX + labelX, dy + headY)
       const head = Math.hypot(Math.max(0, dx - (halfWidth - radius)), dy + headY)
       const tail = Math.hypot(Math.max(0, dx + dy, dx - 16), Math.max(0, dy, -headY - dy))
       score = offset ? Math.min(Math.max(0, head - radius), tail) : Math.min(tip, head)
@@ -176,7 +177,8 @@ export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unkn
     if (offset && group.count === 1) {
       const body = Math.hypot(Math.max(dx - (group.selected ? 20 : 16.5), 0), Math.max(-height - dy, 0, dy))
       const box = offset.label
-      const label = box ? Math.hypot(Math.max(dx - box.width / 2, 0), Math.max(3 - dy, 0, dy - box.height)) : Infinity
+      const captionX = Math.abs(relativeX + (box?.dx ?? 0))
+      const label = box ? Math.hypot(Math.max(captionX - box.width / 2, 0), Math.max(3 - dy, 0, dy - box.height)) : Infinity
       score = Math.min(body, label)
     }
     if (tip < 4) score = tip - 4
@@ -209,7 +211,7 @@ export function markerData(groups: readonly PinGroup[]) {
         priority: group.selected ? 3 : cluster ? 1 : 2,
         label: cluster ? (group.count > 999 ? '999+' : String(group.count)) : '',
         ...(group.price && (!group.layout || group.layout.label) ? { price: group.price } : {}),
-        ...(group.layout && (group.layout.x || group.layout.y) ? pinOffsets(group.layout, group.selected) : {}),
+        ...(group.layout && (group.layout.x || group.layout.y || group.layout.label?.dx) ? pinOffsets(group.layout, group.selected) : {}),
       },
     }
   })

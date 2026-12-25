@@ -3,7 +3,7 @@ import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { CaretRightIcon, CheckIcon, UserIcon, XIcon } from '@/ui/icons'
 import { useLocale, useT } from '@/i18n'
-import { timeAgo } from '@/i18n/quantities'
+import { countText, timeAgo } from '@/i18n/quantities'
 import { localeTags } from '@/region'
 import { Art, type Subject } from '@/ui/art'
 import { IconButton, T, Touch } from '@/ui/controls'
@@ -44,7 +44,7 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, showIcon
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
   const basis = wholeTask && price.basis === 'TOTAL' ? t('za ceo zadatak') : priceUnit(price.basis,t)
   if (alignEnd) return <View style={{ alignItems:'flex-end', gap:1 }}>
-    <T tone="action" style={{textAlign:'right'}}>{amount}</T>
+    <T tone={small?'action':'price'} style={{textAlign:'right'}}>{amount}</T>
     {!!basis && <T tone="small" muted style={{textAlign:'right'}}>{basis}</T>}
   </View>
   const value = <View style={s.flex}>
@@ -56,27 +56,65 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, showIcon
   return showIcon ? <Fact art="money" small={small}>{value}</Fact> : value
 }
 
-export function PersonName({ person, detail, small, more, link, prominent, spokenStatus }: {
-  person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean; prominent?:boolean; spokenStatus?:string
+// The left column is reserved for the person, never for a price or team size.
+// Long prices and large text get the full row instead of squeezing either column.
+export function offerColumns(width:number,fontScale:number,amount:number,minimum?:number) {
+  return width/Math.max(1,fontScale)>=316 && amount<100_000_000 && (minimum==null || minimum===amount)
+}
+
+export function TeamSize({covers}:{covers:number}) {
+  const { language }=useLocale()
+  if (!Number.isSafeInteger(covers) || covers<1) return null
+  return <View style={s.slots} testID="team-size">
+    <Art name="people" size={22}/>
+    <T tone="action" style={s.personDetail}>{countText('person',covers,language)}</T>
+  </View>
+}
+
+export function OfferTerms({price,minimum,covers,columns,mark}:{
+  price:Price; minimum?:number; covers:number; columns:boolean; mark?:ReactNode
+}) {
+  return <View style={[s.terms,columns && s.endTerms]}>
+    <PriceLine price={price} minimum={minimum} alignEnd={columns} showIcon={false}/>
+    <View style={s.team}>
+      <TeamSize covers={covers}/>
+      {mark}
+    </View>
+  </View>
+}
+
+export function OfferNote({note}:{note:string}) {
+  const t=useT()
+  const text=note.trim().replace(/\s+/g,' ')
+  if (!text) return null
+  const excerpt=text.length>180 ? Array.from(text).slice(0,180).join('') : text
+  const preview=excerpt.length===text.length ? text : excerpt.trimEnd()+'…'
+  return <Fact art="chat" small>
+    <T tone="detail" numberOfLines={3} accessibilityLabel={t('Poruka uz prijavu')+', '+preview}>{preview}</T>
+  </Fact>
+}
+
+export function PersonName({ person, detail, small, more, link, prominent, spokenStatus, centered }: {
+  person: Person; detail?: string; small?: boolean; more?: ReactNode; link?: boolean; prominent?:boolean; spokenStatus?:string; centered?:boolean
 }) {
   const { language, t } = useLocale()
   const { fontScale, width } = useWindowDimensions()
   const name = person.name || t('Bivši korisnik')
-  const size = prominent ? (width / fontScale < 280 ? 48 : 60) : small ? 38 : 44
+  const size = centered ? 50 : prominent ? (width / fontScale < 280 ? 48 : 60) : small ? 38 : 44
   const detailTone = prominent ? 'detail' : 'small'
   const stackTime = person.rating == null || width / Math.max(1,fontScale) < 315
   const content = <>
     <Portrait name={name} avatarId={person.avatarId} flat size={size} />
-    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-      <T tone={prominent ? 'card' : small ? 'detail' : 'body'}
+    <View style={centered ? s.byAvatar : { flex: 1, minWidth: 0, gap: 2 }}>
+      <T tone={centered ? 'action' : prominent ? 'card' : small ? 'detail' : 'body'} style={centered && s.centerText}
         accessibilityLabel={spokenStatus ? name + ', ' + spokenStatus : undefined}
         maxFontSizeMultiplier={Math.max(1.4,width/(prominent ? 226 : 207))}
-        numberOfLines={link || fontScale > 1.25 ? undefined : prominent || !small ? 2 : 1}>{name}</T>
-      <View style={[s.flex,{ columnGap: 4 }]}>
+        numberOfLines={centered || link || fontScale > 1.25 ? undefined : prominent || !small ? 2 : 1}>{name}</T>
+      <View style={[s.flex,{ columnGap: 4 },centered && s.centerRating]}>
         {person.rating != null ? <>
           <Art name="rating" size={prominent ? 16 : 14} />
           <T tone={detailTone} style={s.personDetail}>{person.rating.toLocaleString(localeTags[language],{ maximumFractionDigits: 2 })} ({person.reviews})</T>
-        </> : <T tone={detailTone} muted style={s.personDetail}>{t('Još nema ocena')}</T>}
+        </> : <T tone={detailTone} muted style={[s.personDetail,centered && s.centerText]}>{t('Još nema ocena')}</T>}
         {detail && !stackTime && <T tone="small" muted style={s.personDetail}>· {detail}</T>}
       </View>
       {detail && stackTime && <T tone="small" muted style={s.personDetail}>{detail}</T>}
@@ -86,7 +124,7 @@ export function PersonName({ person, detail, small, more, link, prominent, spoke
   if (link && person.name) return <Touch quiet style={s.person} onPress={() => router.push('/osoba/' + person.id)}>
     {content}
   </Touch>
-  return <View style={s.person}>{content}</View>
+  return <View style={centered ? s.portrait : s.person}>{content}</View>
 }
 
 export function Slots({ job }: { job: JobCardData }) {
@@ -98,8 +136,8 @@ export function Slots({ job }: { job: JobCardData }) {
   </View>
 }
 
-export function JobFacts({ job, compact, agreed, minimum, location, time, timeAction, hidePrice }: {
-  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; hidePrice?: boolean
+export function JobFacts({ job, compact, agreed, minimum, location, time, timeAction, hidePrice, covers }: {
+  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; hidePrice?: boolean; covers?: number
   timeAction?: { label: string; testID: string; onPress: () => void }
 }) {
   const { language, t } = useLocale()
@@ -116,6 +154,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, timeAc
   return <View style={{ gap: compact ? 5 : 9 }}>
     {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />}
+    {covers!=null && <TeamSize covers={covers}/>}
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
       <T tone={compact ? 'detail' : 'body'} muted numberOfLines={lines}>
         {label}{distance && ' · ' + distance}
@@ -250,6 +289,13 @@ const s = StyleSheet.create({
   flex: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 45 },
   personDetail: { flexShrink: 1, maxWidth: '100%' },
-  slots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  portrait: { alignItems:'center', gap:6 },
+  byAvatar: { width:'100%', alignItems:'center', gap:2 },
+  centerText: { textAlign:'center' },
+  centerRating: { justifyContent:'center' },
+  terms: { gap:8, minHeight:48 },
+  endTerms: { alignItems:'flex-end' },
+  team: { flexDirection:'row',alignItems:'center',flexWrap:'wrap',columnGap:10,rowGap:5 },
+  slots: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth:'100%' },
   tag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
 })

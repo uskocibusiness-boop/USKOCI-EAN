@@ -10,6 +10,7 @@ type Cancellation = {
 
 export type Agreement = {
   id:string; version:number; taskId:string; applicationId:string
+  applicationNote?:string
   owner:boolean; person:Person|null; restricted:boolean
   state:AgreementState; updatedAt:string; agreedAt:string; submittedAt:string|null
   covers:number; capacity:Capacity; amount:number; currency:CurrencyCode; basis:'TOTAL'|'HOURLY'

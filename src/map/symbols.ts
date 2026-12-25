@@ -10,12 +10,13 @@ export const clusterPin = { halfWidth: 30, height: 54, headY: 34, labelX: 10.5, 
 // Numeric pairs are precomputed per feature. Both layers still refer to the
 // original public point. The engine scales icon offsets by icon-size and
 // label offsets by text-size in em.
-export function pinOffsets(layout: { x: number; y: number; label?: unknown }, selected: boolean) {
+export function pinOffsets(layout: { x: number; y: number; label?: { dx?: number } }, selected: boolean) {
   const scale = selected ? selectedScale : pinScale
   const size = selected ? 14 : 12.5
+  const captionX = layout.x + (layout.label?.dx ?? 0)
   return {
     pinOffset: [layout.x / scale, layout.y / scale],
-    ...(layout.label ? { priceOffset: [layout.x / size, layout.y / size + (selected ? .4 : .35)] } : {}),
+    ...(layout.label ? { priceOffset: [captionX / size, layout.y / size + (selected ? .4 : .35)] } : {}),
   }
 }
 
