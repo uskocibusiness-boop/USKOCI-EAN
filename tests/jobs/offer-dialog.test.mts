@@ -10,6 +10,7 @@ import * as agreements from '../../src/agreements/models.ts'
 import * as theme from '../../src/ui/theme.ts'
 import * as format from '../../src/jobs/format.ts'
 import * as offer from '../../src/jobs/offer.ts'
+import {deadlinePassed} from '../../src/jobs/deadline.ts'
 import * as applicantOrder from '../../src/jobs/applicant-order.ts'
 import {applications} from '../../src/i18n/strings/applications.ts'
 import * as region from '../../src/region/index.ts'
@@ -18,7 +19,7 @@ import {countText} from '../../src/i18n/quantities.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={tone?:string;muted?:boolean;scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
+type Control={tone?:string;muted?:boolean;scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;detail?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
   onPress?():void;onChangeText?(v:string):void;onChange?(v:boolean):void;disabled?:boolean;checked?:boolean;visible?:boolean}
 
 test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
@@ -84,7 +85,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     '@/data/requests':{useRead:()=>({data,refetch:()=>{rereads++}}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
       calls.push([op,body]);return selectionFailed ? undefined : {id:'receipt'}
     }})},
-    '@/region':region,'./format':format,'./use-deadline':{useDeadline:()=>false},
+    '@/region':region,'./format':format,'./use-deadline':{useDeadline:(until?:string|null)=>deadlinePassed(until)},
     './offer':offer,'@/jobs/offer':offer,'./problem':{issue:noop},'@/jobs/problem':{issue:noop},
     './models':agreements,'./refresh':{needsAgreementRead:noop,refreshAgreement:noop},
   }
@@ -279,6 +280,42 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       }
       assert.equal(calls.length,before)
       data=row
+    })
+    await context.test('moja povučena prijava vodi na proveru zadatka bez ponovnog slanja',async check=>{
+      check.after(()=>{data=row})
+      const start=calls.length
+      const job={...task,id:'task',owner:person,applied:null,free:1,priceMode:'OFFERS'}
+      const prior={...row,task:job,mine:true,state:'WITHDRAWN',selectionAmount:null}
+      data={...prior,state:'PENDING'}
+      await show()
+      await press('offer-withdraw')
+      assert.match(text(),/Možete ponovo da se prijavite dok je zadatak otvoren i ima slobodnih mesta/)
+      data=prior
+      await show()
+      assert.match(text(),/Povučena/)
+      assert.match(text(),/Sav materijal je uključen/)
+      assert.equal(get('offer-withdraw'),undefined)
+      assert.equal(get('confirm-offer'),undefined)
+      async function openTask(expected:string) {
+        assert.equal(get('application-open-job')?.label,'Pogledajte zadatak')
+        assert.equal(get('application-open-job')?.detail,undefined)
+        route=''
+        await press('application-open-job')
+        assert.equal(route,expected)
+      }
+      await openTask('/zadatak/task?from=withdrawal')
+      for(const changes of [{priceMode:'MY_PRICE'},{state:'CLOSED'},{free:0},{applied:'PENDING'},
+        {applied:'SELECTED'},{applied:'DECLINED'},{applied:'WITHDRAWN'}]) {
+        data={...prior,task:{...job,...changes}}
+        await show()
+        await openTask('/zadatak/task?from=withdrawal')
+      }
+      for(const changes of [{state:'DECLINED'},{state:'EXPIRED'},{state:'SELECTED'},{mine:false}]) {
+        data={...prior,...changes}
+        await show()
+        await openTask('/zadatak/task')
+      }
+      assert.equal(calls.length,start)
     })
     await context.test('primedba je obavezna i privatna dok se ne izabere deljenje',async()=>{
       const count=calls.length

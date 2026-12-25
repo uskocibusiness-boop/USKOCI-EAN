@@ -152,7 +152,11 @@ declare
   app uuid:=pg_temp.apply_for(prior,job,1,'{"note":"Old private note"}');
   support_id uuid; ticket uuid; reply jsonb; request_ref jsonb;
   lease uuid:=gen_random_uuid(); file_ref jsonb:=jsonb_build_object('mediaId',file_id);
+  reapply jsonb;
 begin
+  select jsonb_build_object('taskId',j.id,'taskVersion',j.version,'currency',j.currency,'basis',p.basis,
+    'amount',p.amount,'minimum',p.minimum_amount,'capacity',p.capacity,'covers',p.covers)
+    into strict reapply from private.applications p join private.jobs j on j.id=p.job_id where p.id=app;
   insert into auth.users(id,email_confirmed_at) values(prior,now()),(host,now()),(operator_id,now());
   insert into auth.sessions(id,user_id) values(a,prior),(b,host),(d,operator_id);
   insert into private.support_agents(user_id,scope,expires_at) values
@@ -169,12 +173,20 @@ begin
   reply:=public.uskoci_commit('account.close','{"confirm":true}',gen_random_uuid());
   ticket:=(reply->>'id')::uuid;
   perform pg_temp.refuse('media.get',file_ref,'ACCOUNT_REQUIRED');
+  -- An automatic withdrawal during closure cannot release another submission.
+  perform pg_temp.expect(reply->>'status'='CLOSING','the applicant has requested account closure');
+  perform pg_temp.refuse('tasks.get',jsonb_build_object('id',job),'ACCOUNT_REQUIRED');
+  perform pg_temp.refuse('applications.apply',reapply,'ACCOUNT_REQUIRED',true);
   perform pg_temp.as_member(host,b);
   perform pg_temp.refuse('media.get',file_ref,'UNAVAILABLE');
   reply:=public.uskoci_read('applications.get',jsonb_build_object('id',app));
   perform pg_temp.expect(reply->'worker'='null' and reply->'note'='null' and reply->>'state'='WITHDRAWN',
     'former applicant note and identity hidden');
   reset role;
+  perform pg_temp.expect((select count(*)=1 and bool_and(p.id=app and p.state='WITHDRAWN')
+      from private.applications p where p.job_id=job and p.worker_id=prior)
+    and (select private.is_open(j) from private.jobs j where j.id=job),
+    'the open task retains just the original withdrawn application during account closure');
   perform pg_temp.expect(not exists(select from private.work_profiles where user_id=prior)
     and not exists(select from private.support_agents where user_id=prior and revoked_at is null)
     and not private.account_auth_ready(prior,ticket) and exists(select from private.media

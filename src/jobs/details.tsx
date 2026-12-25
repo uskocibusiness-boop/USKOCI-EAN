@@ -70,7 +70,7 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
     {confirm ? <>
       <Fact art="tasks"><T tone="action">{job.title}</T></Fact>
       <T muted>{text}</T>
-      {confirm==='reopen' && <T tone="detail" muted>{t('Ranije prijave se ne obnavljaju. Svako se može prijaviti samo jednom.')}</T>}
+      {confirm==='reopen' && <T tone="detail" muted>{t('Ranije prijave ostaju zatvorene.')}</T>}
       <Notice text={issue(error,t,language)}/>
     </> : <>
       {showMap &&
@@ -201,12 +201,13 @@ function Task({job,tab,applicationId,questionId,reload,offline}:TaskParams & {jo
   </>
 }
 
-export function JobDetail({id,tab,applicationId,questionId}:TaskParams & {id:string}) {
+export function JobDetail({id,tab,applicationId,questionId,verify}:TaskParams & {id:string;verify?:boolean}) {
   const {account}=useAccount()
   const focused=useIsFocused()
-  // An answer may have arrived while the task was still fresh in the cache.
-  const result=useRead<Job>('tasks.get',{id},focused,questionId?0:20_000)
-  const checking=!!questionId && !result.isFetchedAfterMount && !result.isError
+  // A linked answer or a withdrawal can be newer than a still-fresh cached task.
+  const fresh=!!questionId || !!verify
+  const result=useRead<Job>('tasks.get',{id},focused,fresh?0:20_000)
+  const checking=fresh && !result.isFetchedAfterMount && !result.isError
   const reload=()=>void result.refetch({cancelRefetch:false})
   const fallback=<Screen title="" onBack={back}>
     {(checking ? !result.isPaused : result.isPending)?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}

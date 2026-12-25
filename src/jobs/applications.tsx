@@ -215,7 +215,7 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
         <T muted tone="detail">{t('Izabrana osoba će videti označeno mesto na mapi.')}</T>
       </Fact>}
       <T muted tone="detail">{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru. USKOČI ne naplaćuje niti rezerviše novac.')}</T>
-    </> : <T>{cancel?t('Za ovaj zadatak se ne možete ponovo prijaviti.'):
+    </> : <T>{cancel?t('Možete ponovo da se prijavite dok je zadatak otvoren i ima slobodnih mesta.'):
       t('Ovu prijavu kasnije ne možete prihvatiti.')}</T>}
   </PersonDialog>
 }
@@ -238,6 +238,7 @@ export function ApplicationDetail({id}: {id:string}) {
   }))
   const close=()=>choose(current=>current && current.key===action?.key ? {...current,visible:false} : current)
   const item=result.data
+  const withdrawn=item?.mine && item.state==='WITHDRAWN'
   const expired=useDeadline(item?.state==='PENDING'?item.task?.closesAt:null,focused)
   const reload=()=>void result.refetch({cancelRefetch:false})
   const privateOnly=item?.mine && (item.blocked || !item.task || item.task.restricted || !item.task.owner?.id)
@@ -302,7 +303,8 @@ export function ApplicationDetail({id}: {id:string}) {
         <Rule/>
         {suggestion && <Row art="workProfile" label={t('Dopunite radni profil')} detail={suggestion}
           testID="application-suggest-service" onPress={openWork}/>}
-        <Row art="overview" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={()=>router.push('/zadatak/'+job.id)}/>
+        <Row art="overview" label={t('Pogledajte zadatak')} testID="application-open-job"
+          onPress={()=>router.push('/zadatak/'+job.id+(withdrawn?'?from=withdrawal':''))}/>
       </>}
       {action?.visible && !current && !expired && <Notice kind="warning" text={t('Podaci su se promenili. Proverite prijavu.')}/>}
     </Reveal>

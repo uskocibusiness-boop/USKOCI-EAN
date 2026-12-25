@@ -55,9 +55,10 @@ begin
   job:=pg_temp.task(owner_id,2,'{"priceBasis":"PER_PERSON"}');
   a:=pg_temp.apply_for(ana,job);
   response:=private.write_domain(ana,'applications.withdraw',jsonb_build_object('id',a,'version',1));
-  begin perform pg_temp.apply_for(ana,job);
-    raise exception 'second application after withdrawal';
-  exception when raise_exception then if sqlerrm<>'ALREADY_APPLIED' then raise; end if; end;
+  b:=pg_temp.apply_for(ana,job);
+  perform pg_temp.expect(b<>a and (select state='WITHDRAWN' from private.applications where id=a),
+    'the applicant may submit a fresh proposal without reviving the prior one');
+  perform private.write_domain(ana,'applications.withdraw',jsonb_build_object('id',b,'version',1));
   perform pg_temp.pick(owner_id,pg_temp.apply_for(ivan,job));
   perform private.write_domain(owner_id,'tasks.close',jsonb_build_object('id',job,'version',2,'confirm',true));
   perform private.write_domain(owner_id,'tasks.reopen',jsonb_build_object('id',job,'version',3,'confirm',true));

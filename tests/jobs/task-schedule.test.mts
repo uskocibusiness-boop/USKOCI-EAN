@@ -23,7 +23,7 @@ const require = createRequire(import.meta.url)
 const { createRoot } = require('react-dom/client')
 const noop = () => null
 type Props = {
-  testID?: string; title?: string; label?: string; detail?: string; text?: string; children?: React.ReactNode
+  testID?: string; title?: string; label?: string; detail?: string; text?: string; value?:string; children?: React.ReactNode
   accessibilityRole?:string; accessibilityLabel?:string; accessibilityState?:{expanded?:boolean}; style?:{minWidth?:number;minHeight?:number}
   header?: React.ReactNode; footer?: React.ReactNode; end?: React.ReactNode
   visible?: boolean; disabled?: boolean; onPress?(): void; onBack?(): void; onChangeText?(v: string): void
@@ -61,6 +61,8 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   let previous={name:'zadatak/[id]',params:{id:taskId}}
   const navigation={getState:()=>({index:1,routes:[previous,{name:'dogovor/[id]',params:{id}}]})}
   const writes: string[] = []
+  const submissions:unknown[]=[]
+  let checked=true,taskStale:number|undefined
   const invalidations: unknown[] = []
   const cancellations: unknown[] = []
   const id='11111111-1111-4111-8111-111111111111'
@@ -91,11 +93,17 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
     '@tanstack/react-query':{useQueryClient:()=>({cancelQueries:(a:unknown)=>cancellations.push(a),invalidateQueries:(args:unknown)=>invalidations.push(args)})},
     '@/auth/account':{useAccount:()=>({account:{preferences,userId:'me',profile:{market:'RS'}}})},
     '@/account/shared':{Group:view,Portrait:noop,back:()=>{returns++},useVisit:()=>()=>()=>true},'@/account/service-capacity':{ProviderDisclosure:noop},
-    '@/data/requests':{useRead:()=>({data,fetchStatus:'idle'}),useCommand:()=>({clear:noop,run:async(op:string)=>writes.push(op)})},
+    '@/data/requests':{useRead:(op:string,_body:unknown,_enabled:boolean,stale:number)=>{
+      if(op==='tasks.get') taskStale=stale
+      return {data,fetchStatus:'idle',isFetchedAfterMount:checked}
+    },useCommand:()=>({clear:noop,run:async(op:string,body:unknown)=>{
+      writes.push(op)
+      if(op==='applications.apply') {submissions.push(body);return {id:'fresh'}}
+    }})},
     '@/alerts/use-activity':{useActivity:()=>({byTask:new Map(),byThread:new Map()})},
     '@/i18n':{useT:()=>translate,useLocale:()=>({t:translate,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop,countText:noop},
     '@/region':region,'@/schedule/dates':dates,'@/ui/controls':controls,'@/ui/page':{Screen:view,Sheet:view,Rule:noop},
-    '@/ui/loading':{Reveal:view},'@/ui/theme':theme,'@/ui/icons':new Proxy({},{get:()=>noop}),
+    '@/ui/loading':{Reveal:view,ListLoading:view},'@/ui/theme':theme,'@/ui/icons':new Proxy({},{get:()=>noop}),
     './deadline.ts':deadline,'./offer':offer,'./apply-capacity':capacity,'./format':format,'./problem':{issue:noop},
     './card':card,'@/jobs/card':card,'./capacity-choice':{CapacityChoice:noop,ApplyDeclaration:noop},
     './description':{Description:noop},'@/jobs/description':{Description:noop},'./stops':{ownerStops:noop},
@@ -202,6 +210,38 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       assert.ok(profile?.onPress)
       await act(async()=>profile.onPress!())
       assert.equal(route.at(-1),'/radni-profil')
+    })
+    await context.test('iz istorije povlačenja proverava se zadatak pre unosa nove cene',async check=>{
+      const prev=params, start=writes.length, nav=transitions.length, cancel=cancellations.length
+      check.after(()=>{params=prev;checked=true;writes.length=start;transitions.length=nav;cancellations.length=cancel})
+      params={id,from:'withdrawal'}
+      checked=false
+      const fresh={...task,version:7,capacityHint:'PRIVATE',applicationId:null}
+      await show(taskRoute,fresh,'after-withdrawal')
+      assert.equal(taskStale,0)
+      assert.deepEqual(cancellations.slice(cancel),[{queryKey:['tasks.get',{id}],exact:true}])
+      assert.equal(find('apply'),undefined)
+      checked=true
+      for(const changes of [{applicationId:'newer'},{agreementId:'existing'},{free:0},{state:'CLOSED'},{calendarConflict:true}]) {
+        await show(taskRoute,{...fresh,...changes},'after-withdrawal')
+        assert.equal(find('apply'),undefined)
+      }
+      await show(taskRoute,{...fresh,priceMode:'MY_PRICE'},'after-withdrawal')
+      assert.equal(get('apply').label,'Prijavite se za zadatak')
+      await show(taskRoute,fresh,'after-withdrawal')
+      assert.equal(get('apply').label,'Pošaljite ponudu')
+      assert.equal(find('apply-form'),undefined)
+      await press('apply')
+      assert.equal(get('apply-offer').value,'')
+      assert.equal(get('apply-note').value,'')
+      assert.equal(get('apply-send').disabled,true)
+      await act(async()=>get('apply-offer').onChangeText!('4500'))
+      assert.equal(writes.length,start)
+      await press('apply-send')
+      assert.deepEqual(writes.slice(start),['applications.apply'])
+      assert.deepEqual(submissions,[{taskId:id,taskVersion:7,capacity:'PRIVATE',covers:1,
+        currency:'RSD',amount:450000,minimum:450000,basis:'TOTAL',note:undefined}])
+      assert.equal(transitions.at(-1),'replace /prijava/fresh')
     })
     await context.test('ponuda za više ljudi je zbir za celu ekipu',async()=>{
       await show(job,task,'offer')
@@ -470,7 +510,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       await press('detail-more')
       await press('task-reopen')
       assert.match(copy(),/do popune mesta\./)
-      assert.match(copy(),/Ranije prijave se ne obnavljaju/)
+      assert.match(copy(),/Ranije prijave ostaju zatvorene\./)
       assert.doesNotMatch(copy(),/najkasnije/)
       await show(job,{...closed,closesAt:task.startsAt},'finite')
       await press('detail-more')
