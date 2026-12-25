@@ -99,6 +99,15 @@ export const errors = {
     sq: 'Kontrolloni kushtet në fuqi dhe konfirmoni se jeni të paktën 18 vjeç.',
     en: 'Review the current terms and confirm you’re at least 18 years old.',
   },
+  'Zahtev nije uspeo. Pokušajte ponovo.': {
+    'sr-Cyrl': 'Захтев није успео. Покушајте поново.',
+    bs: 'Zahtjev nije uspio. Pokušajte ponovo.',
+    hr: 'Zahtjev nije uspio. Pokušajte ponovno.',
+    sl: 'Zahteva ni uspela. Poskusite znova.',
+    mk: 'Барањето не успеа. Обидете се повторно.',
+    sq: 'Kërkesa dështoi. Provoni përsëri.',
+    en: 'The request failed. Try again.',
+  },
   'Proverite unesene podatke.': {
     'sr-Cyrl': 'Проверите унесене податке.', bs: 'Provjerite unesene podatke.',
     hr: 'Provjerite unesene podatke.', sl: 'Preverite vnesene podatke.', mk: 'Проверете ги внесените податоци.',

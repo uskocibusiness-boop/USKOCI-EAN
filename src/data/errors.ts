@@ -24,6 +24,12 @@ export function explain(t: Translator, error: unknown) {
     case 'INVALID_INPUT': return t('Proverite unesene podatke.')
     case 'UNAVAILABLE': return t('Ovaj sadržaj više nije dostupan.')
     case 'REQUEST_REUSED': return t('Zahtev je već obrađen. Proverite poslednje sačuvane podatke.')
-    default: return t('Veza je prekinuta. Proverite mrežu pa pokušajte ponovo.')
+    default:
+      // Auth may reject a request before the SDK can map the response to a known code.
+      if (typeof error === 'object' && 'name' in error && error.name === 'AuthApiError' &&
+          'status' in error && typeof error.status === 'number' && error.status >= 400 && error.status < 600) {
+        return t('Zahtev nije uspeo. Pokušajte ponovo.')
+      }
+      return t('Veza je prekinuta. Proverite mrežu pa pokušajte ponovo.')
   }
 }
