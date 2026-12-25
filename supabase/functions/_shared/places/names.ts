@@ -152,3 +152,19 @@ export function searchKey(text: string): string {
     .replace(/đ/g, 'dj').normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, ' ').trim()
 }
+
+
+/** A preview is a view, never proof of a pin. Match the whole subject and
+ * each stated locality both in the conversation and in the enlarged map. */
+export function matchesMapLabel(query:string,label:string,areaOnly=false) {
+  const [subject,city,...parents]=query.split(',').map(searchKey)
+  const parts=label.split(',').map(searchKey)
+  if (!city || !subject || city===subject || !parts[0] || parts[0]===city ||
+      ![city,...parents].every(parent=>parent && parts.slice(1).includes(parent))) return false
+  if (areaOnly) return parts[0]===subject
+  const local=parts.slice(0,parts.indexOf(city))
+  // A house number can be a separate field before the road in the label.
+  const number=subject.match(/^(.+) (\d+[a-z]?)$/)
+  return local.some(name=>(' '+name+' ').includes(' '+subject+' ')) ||
+    !!(number && local.includes(number[1]!) && local.includes(number[2]!))
+}

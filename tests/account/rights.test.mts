@@ -93,3 +93,41 @@ test('confirmed closure wins over an old response and a failed refetch without a
     cache.clear()
   }
 })
+
+test('a first setup can only be reconfirmed after an explicit fresh null profile for this user',()=>{
+  const fresh={userId:member.id,ready:false,profile:null,preferences:null}
+  assert.equal(closureStatus(member.id,fresh,true,true),'UNFINISHED')
+  assert.equal(closureStatus(member.id,fresh,true),'UNKNOWN')
+  for (const changed of [
+    {...fresh,userId:'other'},{...fresh,ready:true},{...fresh,preferences:{}},
+    {...fresh,profile:{id:member.id,status:'ACTIVE'}},{...fresh,profile:{id:'other',status:'CLOSING'}},
+    {...fresh,profile:{status:'CLOSING'}},
+  ]) assert.equal(closureStatus(member.id,changed,true,true),'UNKNOWN')
+  assert.equal(closureStatus(member.id,{...fresh,profile:{id:member.id,status:'CLOSING'}},true,true),'CLOSING')
+})
+
+test('a confirmed unfinished closure wins over an earlier read and failed sign-out without inventing a profile',async()=>{
+  const cache=new QueryClient({defaultOptions:{queries:{retry:false,networkMode:'always'}}})
+  const queryKey=['account.self',{}]
+  const fresh={userId:member.id,ready:false,profile:null,preferences:null}
+  cache.setQueryData(queryKey,fresh)
+  const observer=new QueryObserver(cache,{queryKey,staleTime:120000,queryFn:()=>Promise.reject(Error('offline'))})
+  const unsubscribe=observer.subscribe(()=>{})
+  try {
+    markClosing(cache,'other',true)
+    markClosing(cache,member.id)
+    assert.deepEqual(cache.getQueryData(queryKey),fresh)
+    let release!:()=>void
+    const slow=cache.fetchQuery({queryKey,queryFn:()=>new Promise(resolve=>{release=()=>resolve(fresh)})}).catch(()=>{})
+    markClosing(cache,member.id,true)
+    release()
+    await slow
+    await observer.refetch()
+    assert.equal(observer.getCurrentResult().isError,true)
+    assert.deepEqual(cache.getQueryData(queryKey),{...fresh,closureAccepted:true})
+    const active={...fresh,ready:true,profile:{id:member.id,status:'ACTIVE'}}
+    cache.setQueryData(queryKey,active)
+    markClosing(cache,member.id,true)
+    assert.deepEqual(cache.getQueryData(queryKey),active)
+  } finally { unsubscribe();cache.clear() }
+})

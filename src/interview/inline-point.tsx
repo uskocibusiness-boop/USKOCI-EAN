@@ -3,12 +3,13 @@ import { AppState, Keyboard, StyleSheet, View } from 'react-native'
 import { CaretDownIcon, CaretRightIcon, CaretUpIcon, CheckCircleIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { Art } from '@/ui/art'
-import { T, Touch } from '@/ui/controls'
+import { LinkButton, T, Touch } from '@/ui/controls'
 import { color } from '@/ui/theme'
 import type { Confirmed, Draft } from './models'
 import { ConversationMap } from './conversation-map'
-import { deadlineAlarm, pastDeadline, suggestedPin } from './map-suggestions'
-import type { PinChoice, PlaceSearchMode } from './geo'
+import { deadlineAlarm, pastDeadline, previewPlaces, suggestedPin } from './map-suggestions'
+import { areaView, type GeoCandidate, type PinChoice, type PlaceSearchMode } from './geo'
+import { GeoCredit, PreviewRows } from './geo-lookup'
 import { PointEditor } from './point-editor'
 import { automaticStop, choosePoint, expiredMapTurn, neighborhood, pointName, pointProgress, samePin } from './point-flow'
 import { useRouteMemory } from './use-route-memory'
@@ -18,6 +19,15 @@ type Props = {
   onSave: (points: Confirmed[]) => void; onPan:(busy:boolean)=>void
   onEditing?: (active:boolean)=>void
   onDiscardEdit?: () => void
+}
+
+// A previous pin does not make a failed lookup at a later stop usable.
+// A deliberate manual route (no search) still advances in order.
+function manualOnly(draft:Draft,index:number) {
+  const request=draft.facts.mapRequest
+  if (!request || neighborhood(draft,index)) return false
+  const hit=request.suggestions?.[index]
+  return typeof hit==='string' || (!hit && (!!request.queries[index] || draft.missing.includes('address')))
 }
 
 // A map can start from an approved result or a named local district.
@@ -31,7 +41,12 @@ function canOpen(draft:Draft,index:number,assist:boolean) {
   // make a city-only clarification a deliberate manual replacement.
   if (locationChange?.stops.includes(index+1))
     return draft.stage==='READY' && !mapRequest && !awaitingAddress && !draft.missing.includes('address')
-  return index>0
+  return index>0 && !manualOnly(draft,index)
+}
+
+function previewEditor(draft:Draft,index:number,preview:GeoCandidate) {
+  return {id:draft.id,index,preview,choice:areaView(preview),closed:true,
+    turn:draft.facts.mapRequest?.turnId,version:draft.version}
 }
 
 /** Keep the small map with the answer which introduced it. No device
@@ -51,13 +66,30 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     return ()=>{sub.remove();alarm.stop()}
   },[until])
   const expired=pastDeadline(until)
-  const [editor, enlarge] = useState<{index:number;choice:PinChoice|null;turn?:string;version:number;
-    initialSearch?:PlaceSearchMode;closed?:boolean}>()
-  const current=editor?.turn===request?.turnId && editor?.version===draft.version ? editor : undefined
-  const full=current?.closed ? undefined : current
+  const [editor, enlarge] = useState<{id:string;index:number;choice:PinChoice|null;turn?:string;version:number;
+    initialSearch?:PlaceSearchMode;closed?:boolean;preview?:GeoCandidate}>()
+  const current=editor?.id===draft.id && editor.turn===request?.turnId && editor.version===draft.version ? editor : undefined
   const [allowSearch, search] = useState(false)
   const flow = useMemo(() => pointProgress(draft, editing), [draft, editing,expired])
   const { points, index } = flow
+  const nextStop=points.findIndex(p=>!p)
+  const previews=assist && !waiting ? previewPlaces(draft,nextStop) : undefined
+  const several=previews && previews.length>1 && index==null ? previews : undefined
+  const retired=!!current?.preview && (current.index!==nextStop || !previews?.includes(current.preview))
+  const full=current?.closed || retired ? undefined : current
+  // A late native tap must not replace the next stop, even on the same revision.
+  const ticket=useMemo(()=>active && !locked && several ? {draft,index:nextStop} : undefined,
+    [active,locked,several,draft,nextStop])
+  const available=useRef<typeof ticket>(undefined)
+  useLayoutEffect(()=>{
+    available.current=ticket
+    return ()=>{available.current=undefined}
+  },[ticket])
+  useLayoutEffect(()=>{
+    if (!retired) return
+    enlarge(undefined)
+    edit({...flow,index:undefined})
+  },[retired,edit,flow])
   const opened=index!=null
   useLayoutEffect(()=>{
     if (!opened) return
@@ -76,13 +108,16 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     if (!offer.current?.pending || !active || locked || !labels?.length ||
         draft.market !== 'RS' || draft.role !== 'NEED') return
     if (index!=null) {offer.current.pending=false;return}
-    const first=automaticStop(draft,points)
-    if (first===undefined || !canOpen(draft,first,assist)) return
+    if (several) {offer.current.pending=false;return}
+    const area=previews?.[0]
+    const first=area ? nextStop : automaticStop(draft,points)
+    if (first===undefined || (!area && !canOpen(draft,first,assist))) return
     offer.current.pending=false
     Keyboard.dismiss()
     search(true)
+    if (area) enlarge(previewEditor(draft,first,area))
     edit({ ...flow, index:first })
-  },[suggestMap,active,locked,draft,labels,points,index,flow,edit,assist])
+  },[suggestMap,active,locked,draft,labels,points,index,flow,edit,assist,previews,several,nextStop])
   if (!labels?.length || labels.length !== points.length || draft.market !== 'RS' || draft.role !== 'NEED') return null
 
   const route = points.length > 1
@@ -98,11 +133,17 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     onDiscardEdit?.()
     return pointProgress(draft)
   }
-  const open = (i: number) => {
+  const open = (i: number,preview?:GeoCandidate) => {
     if (locked) return
+    if (preview) {
+      if (!ticket || available.current!==ticket || !previewPlaces(draft,i)?.includes(preview)) return
+      available.current=undefined
+    }
     Keyboard.dismiss()
     search(true)
-    enlarge(purged && !points[i] ? {index:i,version:draft.version,choice:null,initialSearch:'find'} : undefined)
+    const area=preview ?? (i===nextStop && previews?.length===1 ? previews[0] : undefined)
+    enlarge(area ? previewEditor(draft,i,area) :
+      purged && !points[i] ? {id:draft.id,index:i,version:draft.version,choice:null,initialSearch:'find'} : undefined)
     edit({ ...cancelReplacement(), index: i })
   }
   const save = (pin: Confirmed) => {
@@ -117,13 +158,18 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     } else {
       const next=change.next
       // Closing the enlarged first map must not suppress the next proposal.
-      if (next.index!=null) search(true)
-      edit(next,true)
+      const items=assist && next.index!=null ? previewPlaces(draft,next.index) : undefined
+      if (next.index!=null) {
+        search(true)
+        if (items?.length===1) enlarge(previewEditor(draft,next.index,items[0]!))
+      }
+      const pause=items ? items.length>1 : next.index!=null && manualOnly(draft,next.index)
+      edit(pause ? {...next,index:undefined} : next,true)
     }
     if (change.save) onSave(change.save)
   }
 
-  if (!opened && !expired && !purged && !error && !points.some(Boolean) && !canOpen(draft,0,assist)) {
+  if (!opened && !several && !expired && !purged && !error && !points.some(Boolean) && !canOpen(draft,0,assist)) {
     const name=pointName(labels[0]!,null,language)
     const manual=t('Odredite mesto na mapi')
     const label=route ? t('Polazište')+' · '+manual : manual
@@ -134,16 +180,24 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
   }
   return <View style={s.card} testID="inline-point">
     {points.map((point, i) => {
+      const place = !route ? '' : i === 0 ? t('Polazište') :
+        i === points.length - 1 ? t('Odredište') : t('Stanica {n}', { n: i + 1 })
+      if (several && i===nextStop) return <View key={i} style={[s.choices,i>0 && s.line]}>
+        <T tone="detail" accessibilityLiveRegion="polite">{[place,t('Izaberite mesto')].filter(Boolean).join(' · ')}</T>
+        <PreviewRows prefix={'inline-preview-'+i+'-'} items={several} disabled={!active || locked}
+          onPick={item=>open(i,item)}/>
+        <LinkButton testID={'inline-point-'+i} label={t('Odredite mesto na mapi')} disabled={locked} onPress={()=>open(i)}/>
+        <GeoCredit compact/>
+      </View>
       if (longRoute && !expanded && i > 0 && i < points.length - 1 && i!==index) return null
-      if (index===i && full?.index!==i) return <ConversationMap
+      if (!retired && index===i && full?.index!==i) return <ConversationMap
         key={[draft.id,draft.facts.mapRequest?.turnId ?? labels[i],i].join(':')}
         draft={draft} index={i} previous={point} active={active && !locked} initial={current?.index===i ? current.choice : undefined}
         more={points.some((p,j)=>!p && j!==i)} allowSearch={allowSearch} enabled={assist} onConfirm={save} onPan={onPan}
         onCollapse={()=>{search(false);edit({...cancelReplacement(),index:undefined})}}
-        onExpand={(choice,initialSearch)=>enlarge({index:i,choice,initialSearch,turn:request?.turnId,version:draft.version})}/>
+        onExpand={(choice,initialSearch)=>enlarge({id:draft.id,index:i,choice,initialSearch,turn:request?.turnId,
+          version:draft.version,preview:choice && !choice.provided ? current?.preview : undefined})}/>
       const name = pointName(labels[i]!, point, language)
-      const place = !route ? '' : i === 0 ? t('Polazište') :
-        i === points.length - 1 ? t('Odredište') : t('Stanica {n}', { n: i + 1 })
       const saved = !!point && samePin(point, draft.points[i])
       const street = saved ? point.privateLabel : undefined
       const title = street || name || t('Izaberite mesto')
@@ -184,6 +238,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
 const s = StyleSheet.create({
   manual: { alignSelf:'flex-start', minHeight:48, justifyContent:'center' },
   card: { backgroundColor: color.paper, borderRadius: 19, borderWidth: 1, borderColor: color.line },
+  choices: {paddingHorizontal:13,paddingTop:12,paddingBottom:4},
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 13, minHeight: 64 },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   text: { flex: 1, minWidth: 0, gap: 3 },

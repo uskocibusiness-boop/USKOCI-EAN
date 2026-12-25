@@ -188,8 +188,10 @@ function namedHit(hit:Hit,line:string,exact=false) {
     identified=true
     const name=searchKey(raw)
     if (name===query || (!exact && mallKey(name)===mallKey(query))) return true
+    // A provider result may expand a short name. It must not silently
+    // discard a requested qualifier, except the existing shopping-centre prefix.
     if (!exact && Math.min(name.length,query.length)>=3 &&
-      ((' '+query+' ').includes(' '+name+' ') || (' '+name+' ').includes(' '+query+' '))) return true
+      (mallKey(query)==='tc '+name || (' '+name+' ').includes(' '+query+' '))) return true
   }
   // Some named POIs have a structured class and road, but no separate
   // POI label. A display name alone cannot establish a numbered address.

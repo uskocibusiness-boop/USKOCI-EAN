@@ -14,6 +14,7 @@ import { useRead } from '@/data/requests'
 import { Button, LinkButton, Notice, T } from '@/ui/controls'
 import { Empty, Loading, Screen, Sheet, useBack } from '@/ui/page'
 import { ClosureAction, ExportAction } from '@/account/rights-actions'
+import type { AccountView } from '@/account/closure'
 import { displayName } from '@/account/logic'
 import { Consent, emptyConsent, LanguageSheet, PrivacyContact, type ConsentValue } from './consent'
 import { acceptance, clearChoice } from './document-policy'
@@ -43,8 +44,8 @@ function RightsLinks({ open }: { open: (next: Rights) => void }) {
   </View>
 }
 
-function Activation({ account, session, open }: {
-  account: Account; session: Session; open: (next: Rights) => void
+function Activation({ account, session, open, canCloseSetup }: {
+  account: Account; session: Session; open: (next: Rights) => void; canCloseSetup:boolean
 }) {
   const { t, language } = useLocale()
   const cache = useQueryClient()
@@ -53,6 +54,7 @@ function Activation({ account, session, open }: {
     name: account.profile?.name ?? '' })
   const [busy, wait] = useState(!account.profile)
   const [rights, showRights] = useState(false)
+  const [closing, showClosure] = useState(false)
   const [confirmExit, ask] = useState(false)
   const [problem, setProblem] = useState<string>()
   const pending = useRef(false)
@@ -60,6 +62,12 @@ function Activation({ account, session, open }: {
   const mounted=useRef(true)
   const selected=account.markets.find(m=>m.id===value.market)
   const documents=useConsentDocuments(value,busy && !value.agreed ? undefined : selected)
+  // Foreground refresh must not discard an open confirmation or a lost-receipt check.
+  const setupOwner=account.profile===null && account.preferences===null && account.ready===false &&
+    !!selected && !!session.user.email?.trim()
+  const allowClosure=canCloseSetup && setupOwner
+  const retrySetup=()=>{ void cache.invalidateQueries({queryKey:['account.self']},{cancelRefetch:false}) }
+  useEffect(()=>{ if (!setupOwner) showClosure(false) },[setupOwner])
   useEffect(()=>{
     mounted.current=true
     return ()=>{mounted.current=false}
@@ -138,6 +146,7 @@ function Activation({ account, session, open }: {
   }
   function back() {
     if (busy || pending.current) return
+    if (closing) { showClosure(false); return }
     if (rights) { showRights(false); return }
     if (confirmExit) { ask(false); return }
     Keyboard.dismiss()
@@ -146,6 +155,9 @@ function Activation({ account, session, open }: {
   }
   useBack(account.profile ? undefined : back)
   if (busy) return <Loading full />
+  if (closing && setupOwner) return <ClosureAction restricted userId={account.userId} email={session.user.email}
+    retrySetup={allowClosure ? undefined : retrySetup}
+    unfinished={{market:value.market,language}} back={()=>showClosure(false)} />
   const form = <>
     <Consent identityOnly fixed={!!account.profile} markets={account.markets} value={value} onChange={setValue} />
     <Consent value={value} markets={account.markets} onChange={setValue} documents={documents} />
@@ -164,7 +176,7 @@ function Activation({ account, session, open }: {
     {form}
     <View style={{ gap: 6 }}>
       {submit}
-      {value.market === 'RS' && <LinkButton testID="open-pending-rights" label={t('Privatnost i moja prava')}
+      {(value.market === 'RS' || setupOwner) && <LinkButton testID="open-pending-rights" label={t('Privatnost i moja prava')}
         textStyle={{ textAlign: 'center', fontSize: 15 }} style={{ alignSelf: 'center' }}
         onPress={() => { Keyboard.dismiss(); showRights(true) }} />}
     </View>
@@ -173,7 +185,10 @@ function Activation({ account, session, open }: {
       <Button variant="destructive" testID="logout-confirm" label={t('Prekini prijavu')} onPress={leave} />
     </Sheet>
     <Sheet testID="setup-rights" title={t('Privatnost i moja prava')} visible={rights} onClose={() => showRights(false)}>
-      <PrivacyContact />
+      {value.market==='RS' && <PrivacyContact />}
+      {setupOwner && !allowClosure && <LinkButton testID="pending-retry" label={t('Pokušajte ponovo')} onPress={retrySetup} />}
+      {allowClosure && <LinkButton testID="pending-close" danger label={t('Brisanje naloga')}
+        onPress={()=>{showRights(false);showClosure(true)}} />}
     </Sheet>
   </Screen>
   return <Screen keyboard scrollFooterOnShortScreen title={t('Važeći uslovi')}
@@ -187,7 +202,7 @@ function Activation({ account, session, open }: {
   </Screen>
 }
 
-function Limited({ account, session }: { account: Account; session: Session }) {
+function Limited({ account, session, canCloseSetup }: { account: Account; session: Session; canCloseSetup:boolean }) {
   const { t } = useLocale()
   const cache = useQueryClient()
   const [mode,open] = useState<Rights>()
@@ -215,7 +230,7 @@ function Limited({ account, session }: { account: Account; session: Session }) {
       <LanguageSheet visible={languages} onClose={() => show(false)} />
     </Screen>
   }
-  return <Activation account={account} session={session} open={open} />
+  return <Activation account={account} session={session} open={open} canCloseSetup={canCloseSetup} />
 }
 
 export function useDelayedStart(start:number, active:boolean) {
@@ -232,14 +247,14 @@ export function useDelayedStart(start:number, active:boolean) {
 export function AccountGate({ session, children, start }: {
   session: Session; children: ReactNode; start: number
 }) {
-  const result = useRead<Account>('account.self', {}, true, 120_000)
+  const result = useRead<AccountView>('account.self', {}, true, 120_000)
   const cache = useQueryClient()
   const { t, setLanguage } = useLocale()
   const [problem, setProblem] = useState<string>()
   const a = result.data
   const late = useDelayedStart(start, !a && result.isPending)
   const lang = a?.profile?.language
-  const status = a?.profile?.status
+  const status = a?.closureAccepted ? 'CLOSING' : a?.profile?.status
   usePortraitSession(status==='ACTIVE' && a?.userId===session.user.id ? a.userId : undefined, a?.profile?.avatarId)
   useEffect(() => {
     if (a?.userId === session.user.id && (status === 'CLOSING' || status === 'REMOVED')) {
@@ -258,12 +273,12 @@ export function AccountGate({ session, children, start }: {
   },[cache])
   useEffect(() => { if (lang) setLanguage(lang) }, [lang, setLanguage])
   useEffect(() => {
-    void clearAfterActivation(session.user.id, a?.userId, a?.profile?.id).catch(() => {})
-  }, [session.user.id, a?.userId, a?.profile?.id])
+    void clearAfterActivation(session.user.id, a?.userId, a?.closureAccepted ? a.userId : a?.profile?.id).catch(() => {})
+  }, [session.user.id, a?.userId, a?.profile?.id, a?.closureAccepted])
   const expired = result.error instanceof Failure && result.error.code === 'SESSION_EXPIRED'
   const logout = <LinkButton danger label={t('Odjavite se')} style={{ alignSelf: 'center' }}
     onPress={() => void signOut().catch(e => setProblem(explain(t, e)))} />
-  if (!a || expired || a.userId !== session.user.id) {
+  if (!a || (expired && !a.closureAccepted) || a.userId !== session.user.id) {
     if (result.isPending && !result.isPaused) {
       return <Loading full detail={late ? t('Otvaramo aplikaciju…') : undefined} />
     }
@@ -278,12 +293,15 @@ export function AccountGate({ session, children, start }: {
       <Notice text={problem} />{logout}
     </Screen>
   }
-  if (a.profile && (a.profile.status === 'CLOSING' || a.profile.status === 'REMOVED')) return <Screen style={{ justifyContent: 'center' }}>
-    <T tone="section">{a.profile.status === 'CLOSING' ? t('Zatražili ste brisanje naloga.') : t('Pristup je ograničen.')}</T>
+  if (status === 'CLOSING' || status === 'REMOVED') return <Screen style={{ justifyContent: 'center' }}>
+    <T tone="section">{status === 'CLOSING' ? t('Zatražili ste brisanje naloga.') : t('Pristup je ograničen.')}</T>
     <Notice text={problem} />{logout}
   </Screen>
   if (!a.ready || !a.profile || !a.preferences || a.profile.status !== 'ACTIVE') {
-    return <Limited key={a.userId} session={session} account={a} />
+    // A failed refresh can keep an old null profile in the query cache.
+    const canCloseSetup=result.isSuccess && result.fetchStatus==='idle' && !result.isPlaceholderData &&
+      a.profile===null && a.ready===false && a.preferences===null
+    return <Limited key={a.userId} session={session} account={a} canCloseSetup={canCloseSetup} />
   }
   return <Current.Provider value={{ account: a as ActiveAccount, session }}>
     <Changes userId={a.userId} initialRevision={a.revision} />

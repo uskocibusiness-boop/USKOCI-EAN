@@ -17,10 +17,13 @@ Prikaz [mape](./maps.md) je odvojen od pretrage. MapLibre učitava delove karte 
 
 ## Od predloga do potvrđenog mesta
 
-[Mala mapa](../src/interview/conversation-map.tsx) pojavljuje se uz odgovor koji je uveo ili promenio mesto. Za početni kadar dovoljan je orijentir. Na primer, „na Detelinari“ usmerava mapu na taj deo Novog Sada. Kućni broj time nije potvrđen.
+[Mala mapa](../src/interview/conversation-map.tsx) prati sledeću nepotvrđenu stanicu. Ako je poznat samo grad, razgovor traži bliži podatak. Mogućnost ručnog označavanja ostaje dostupna. Naziv grada nije dokaz da je traženo mesto u njegovom centru.
+
+Za približan prikaz aplikacija koristi [lokalni imenik](../src/interview/pick-area.ts) i, uz odobrenje korisnika, rezultate pretrage. Lokalni imenik obuhvata i ranije upisane delove Novog Sada, gradske opštine i naselja uz odgovarajuću opštinu. Pokrivenost zavisi od podataka. Za kraj koji imenik ne poznaje dovoljan je odgovarajući javni rezultat pretrage u navedenom gradu. Ime kraja ili položaj okvira ne potvrđuju adresu.
 
 - Ako je server već obradio upit, mapa koristi sačuvani ishod po rednom broju stanice. Pretraga pri otvaranju ostaje moguća za stariji nacrt koji ima upit bez rezultata i uključenu pretragu.
-- Jedan proveren rezultat nudi pin za pregled. Kada ima više pogodaka ili nema pouzdanog rezultata, korisnik može dopuniti poruku ili otvoriti ručni izbor. Nedostupnost pretrage ostavlja mogućnost ručnog izbora.
+- Jedan proveren rezultat nudi pin za pregled. Ako postoji samo područje, mapa prikazuje taj kraj bez potvrđenog pina. Dva do pet različitih pogodaka mogu da se prikažu uz odgovarajuću stanicu. Za izričito navedeno mesto [provera naziva](../supabase/functions/_shared/places/names.ts) važi i u razgovoru i na velikoj mapi. Dodir rezultata menja kadar. Korisnik bira tačku i potvrđuje je.
+- Neodređen rezultat, neusklađeni nazivi ili prekid pretrage ostavljaju mogućnost da korisnik dopuni poruku ili sam označi mesto. Redosled potvrda ne čini neuspelu pretragu odredišta uspešnom.
 - Promena položaja poništava prethodnu potvrdu tog položaja. [Obrada pomeranja](../src/interview/map-suggestions.ts) čeka 650 ms i zanemaruje zakasneli odgovor pri promeni izbora ili zatvaranju prikaza. Odgovor za susedni objekat ne pomera pin.
 - Za rutu od 1 do 12 stanica nepotpun izbor ostaje na uređaju. `drafts.points` šalje sve potvrđene tačke redom uz verziju nacrta. Odabrani pin i provereni naziv imaju prednost nad ranijim predlogom.
 
@@ -38,6 +41,7 @@ Prikaz [mape](./maps.md) je odvojen od pretrage. MapLibre učitava delove karte 
 ## Čuvanje i vidljivost
 
 - Privatni nacrt autora može sadržati [upite i predloge](../supabase/migrations/20261220144800_private_map_search.sql) u `facts.mapRequest`, uključujući još nepotvrđene koordinate i kratku adresu. Potvrda svih tačaka, objava ili brisanje nacrta uklanja ovo polje. Izvorna poruka ostaje u ličnoj istoriji do njenog brisanja.
+- `previews` čuva samo nazive i položaje za prikaz. [Rok predloga](../supabase/migrations/20261225231001_clear_route_choices.sql) je 55 minuta. Ispravka uklanja upit, rezultat i preglede iste stanice. Zadržan pregled čuva prvobitni rok. Pri novoj pretrazi stare liste se ne kopiraju pod novi rok. Pomoćnik ne dobija odgovore geokodera iz ovog polja.
 - [Privremena potvrda](../supabase/migrations/20261220110735_verified_location.sql) važi 60 minuta. Istek potvrde sam po sebi ne briše kopiju predloga u nacrtu. Zakasnela potvrda može zahtevati novu proveru ili ručni izbor. Već sačuvana tačka može se ponovo koristiti uz isti dokaz, mesto i koordinate.
 - Javna kartica, pretraga i detalj za druge korisnike prikazuju mesto, deo naselja kada je poznat i [približnu tačku](../supabase/migrations/20261220112609_public_pin_precision.sql). Odstupanje je do 50 m. Tačka može biti vrlo blizu stvarnoj lokaciji. Vlasnik radnog profila vidi spisak usluga, područja i eventualne centre sa radijusom. Za druge korisnike ti podaci izostaju iz odgovora baze.
 - Autor vidi tačne tačke u svom zadatku. Izabrani izvršilac ih dobija u [detalju dogovora](../supabase/migrations/20261220102733_agreement_closure_view.sql) dok dogovor traje i pristup je dozvoljen. Sama prijava ne daje to pravo. Posle završetka, prekida ili blokiranja, novo čitanje izvršiocu ne vraća tačnu adresu, pin ni napomenu. Već viđene podatke nije moguće povući sa tuđeg uređaja.

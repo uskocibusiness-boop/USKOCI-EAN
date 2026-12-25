@@ -41,6 +41,7 @@ export interface ServicePlan {
   path?: { kind: 'GROUP' | 'SERVICE'; label: string }[]
 }
 
+export type MapPreview = {label:string;latitude:number;longitude:number}
 export type MapSuggestion = {
   latitude:number; longitude:number; placeId:string; resolutionId:string
   city:string; area:string | null; privateLabel?:string
@@ -78,7 +79,7 @@ export interface InterviewFacts {
   /** Ordinal stops explicitly changed in this turn, including a move within a city. */
   locationChange?: { turnId: string; stops: number[] }
   /** Owner's unconfirmed search phrases. Never projected onto jobs. */
-  mapRequest?: {turnId:string; queries:(string | null)[]; expiresAt?:number; suggestions?:(MapSuggestion | null)[]}
+  mapRequest?: {turnId:string; queries:(string | null)[]; expiresAt?:number; suggestions?:(MapSuggestion | null)[]; previews?:(MapPreview[] | null)[]}
   bio?: string
   /** Private, unaccepted proposal. Only bio is included in a published work profile. */
   bioSuggestion?: string

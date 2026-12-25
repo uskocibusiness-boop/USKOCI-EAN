@@ -10,15 +10,16 @@ import { mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest, type Recheck } from './gemini.ts'
 import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
-import type { MapAnswer, MapDetail } from './map-dialogue.ts'
+import type { MapAnswer, MapDetail, MapFollowup } from './map-dialogue.ts'
 import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
-import { InvalidModelResponse, fields, requireValue as check, serviceFromModel, storedService } from './services.ts'
+import { InvalidModelResponse, fields, requireValue as check, serviceFromModel, serviceIdentity, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { Correction, GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
 export type * from './types.ts'
 export { serviceMatches, InterviewCatalog } from './catalog.ts'
 export { validFocus } from './focus.ts'
+export { lookupResult } from './map-search.ts'
 export { interviewFetch } from './provider-retry.ts'
 
 export { metering }
@@ -131,23 +132,27 @@ function unpackChanges(index:Index, input:InterviewInput, decision:Record<string
     // addition with null. Legacy rows keep their original index contract.
     const previous=input.facts?.services
     if (previous?.length) {
-      const single=delta.services.length===1 && !(Array.isArray(delta.removeIndices) && delta.removeIndices.length)
-      const services=delta.services.map(row=>{
+      // A separate new offer must not mask an explicit correction on an existing one.
+      // Never infer indices for removals, mixed indexed edits or repeated identities.
+      const fullRows=envelope.intent==='OFFER' && !(Array.isArray(delta.removeIndices) && delta.removeIndices.length) &&
+        delta.services.every(row=>isPlain(row) && row.replaceIndex===null &&
+          'ref' in row && 'capacity' in row && Array.isArray(row.path) && Array.isArray(row.modes))
+      const targets=fullRows ? delta.services.map(({ref,path,modes})=>serviceFromModel(index,input,{ref,path,modes})) : []
+      const independent=new Set(targets.map(serviceIdentity)).size===targets.length
+      const services=delta.services.map((row,i)=>{
         check(isPlain(row) && 'replaceIndex' in row,'offerIndex')
         if (row.replaceIndex!==null) return row
         const {replaceIndex:_replaceIndex,...addition}=row
         check('ref' in addition && 'path' in addition && 'modes' in addition && 'capacity' in addition,'offerIndex')
         // Compare with the catalog snapshot shown to the model. An identical
         // pending path may now have an ID. Never match on a leaf label alone.
-        const {capacity,path,modes}=addition
-        if (single && envelope.intent==='OFFER' && (capacity==='PRIVATE' || capacity==='BUSINESS') &&
-            Array.isArray(path) && Array.isArray(modes) && modes.length) {
-          const target=serviceFromModel(index,input,{ref:addition.ref,path,modes})
+        const target=independent && targets[i]
+        if (target && target.modes.length && (addition.capacity==='PRIVATE' || addition.capacity==='BUSINESS')) {
           const matches=previous.filter(s=>(target.id ? s.id===target.id :
             s.parentId===target.parentId && JSON.stringify(s.path)===JSON.stringify(target.path)) &&
-            s.modes.length===modes.length && s.modes.every(mode=>modes.includes(mode)))
+            s.modes.length===target.modes.length && s.modes.every(mode=>target.modes.includes(mode)))
           const prior=matches[0]
-          if (matches.length===1 && prior?.capacity && prior.capacity!==capacity)
+          if (matches.length===1 && prior?.capacity && prior.capacity!==addition.capacity)
             return {...addition,replaceIndex:previous.indexOf(prior)}
         }
         return addition
@@ -393,18 +398,20 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
         if (!answerMap) throw Error('MODEL_UNAVAILABLE')
         // Search permission can precede a clear job. The phone cannot
         // show or confirm the stored proposal until it has an on-site row.
-        let detail:MapDetail|undefined
+        let detail:MapDetail|undefined, followup:MapFollowup|undefined
         if (!onSite && outcome.townKnown) outcome.waitingFor=services.length?'modes':'service'
         else if (onSite && outcome.townKnown && outcome.result!=='found') {
           const i=outcome.stop-1, prior=input.facts
           const city=locations?.[i], before=prior?.locations?.[i]
           const old=prior?.mapRequest?.suggestions?.[i]
-          if (city && input.market==='RS' && neighborhoodFor(city,'RS')) detail='district'
-          else if (city && before && sameLocality(city,before,input.market==='RS') &&
+          const previews=proposals?.turnId===input.requestId && proposals?.previews?.[i]
+          if (previews && previews.length>1 && outcome.result==='several') detail='choices'
+          else if (previews && previews.length===1 && outcome.result==='missing') detail='district'
+          else if (city && input.market==='RS' && neighborhoodFor(city,'RS')) detail='district'
+          if (city && before && sameLocality(city,before,input.market==='RS') &&
             (prior?.awaitingAddress || typeof old==='string')) {
             const last=prior?.mapRequest
             // Only signal a second inconclusive search for the same stop.
-            // Do not send earlier addresses or conversation text again.
             const retried=(old==='missing' || old==='several') &&
               (outcome.result==='missing' || outcome.result==='several') &&
               last?.queries.length===count && last.queries[i] &&
@@ -412,10 +419,19 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
               proposals?.turnId===input.requestId && proposals?.queries[i] &&
               last.turnId!==proposals.turnId && !input.confirmedPlaces &&
               !(Array.isArray(payload.clear) && payload.clear.includes('places'))
-            detail=retried?'retried':'refined'
+            detail??=retried?'retried':'refined'
+            // Use the same two-turn consent rule as the main conversation.
+            // No older user message, other stop, pin, tool output or draft fields.
+            const user=input.history?.at(-2),reply=input.history?.at(-1)
+            if (input.locationAllowed && count===1 && prior.locations?.length===1 && !prior.partialRoute &&
+                (retried || prior.awaitingAddress) && proposals?.turnId===input.requestId && proposals?.queries[i] &&
+                (outcome.result==='missing' || outcome.result==='several') && input.text.trim() &&
+                user?.role==='user' && user.sharedLocation && !user.privateMap &&
+                reply?.role==='assistant' && !reply.privateMap && reply.text.trim())
+              followup={previousReply:reply.text,clarification:input.text}
           }
         }
-        result.reply=await answerMap(outcome,detail)
+        result.reply=await answerMap(outcome,detail,followup)
       }
     }
     if (!result.mapAck && !clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')

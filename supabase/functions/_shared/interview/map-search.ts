@@ -1,11 +1,36 @@
 import { neighborhoodFor } from '../places/anchor.ts'
 import { repeatedStop } from './map-request.ts'
-import { conflictingCities } from '../places/geo.ts'
+import { conflictingCities, type processGeo } from '../places/geo.ts'
+import { matchesMapLabel, searchKey } from '../places/names.ts'
 import { isPlain } from './text.ts'
 import type { MapOutcome } from './map-dialogue.ts'
-import type { InterviewFacts, InterviewInput, InterviewResult, MapSuggestion } from './types.ts'
+import type { InterviewFacts, InterviewInput, InterviewResult, MapPreview, MapSuggestion } from './types.ts'
 
-export type SearchMap = (query: string) => Promise<MapSuggestion>
+type SearchHit = MapSuggestion | {status:'several'|'missing';previews:MapPreview[]}
+export type SearchMap = (query: string) => Promise<SearchHit>
+
+// An address is a proposal only after the geo proof. A returned public area or
+// ambiguous place may start the map, never satisfy the confirmation contract.
+export function lookupResult(query:string,found:Awaited<ReturnType<typeof processGeo>>):SearchHit {
+  if (!('candidates' in found)) return 'unavailable'
+  const {candidates,verified}=found
+  if (verified && candidates.length===1) {
+    const {latitude,longitude,placeId,resolutionId,city,area,privateLabel}=verified
+    return {latitude,longitude,placeId,resolutionId,city,area,privateLabel}
+  }
+  const status=candidates.length>1?'several':'missing'
+  if (!candidates.length || candidates.length>5 || (!found.areaOnly && status==='missing')) return status
+  // Numeric names need evidence of a real district, not a street fallback.
+  if (status==='missing' && /\d/.test(query.split(',')[0]!)) return status
+  const labels=new Set<string>(),pins=new Set<string>()
+  for (const {label,latitude,longitude} of candidates) {
+    if (!matchesMapLabel(query,label,status==='missing')) return status
+    labels.add(searchKey(label))
+    pins.add(latitude+','+longitude)
+  }
+  if (labels.size!==candidates.length || pins.size!==candidates.length) return status
+  return {status,previews:candidates.map(({label,latitude,longitude})=>({label,latitude,longitude}))}
+}
 
 // A different stop can already have cleared the complete route. Its
 // unchanged neighbours keep their verified pins as ordered SQL hints.
@@ -73,7 +98,7 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   // A round trip can visit the exact same address twice. Only reuse a
   // result from this turn for the identical authorized query including
   // the town. Each position still needs its own confirmation.
-  const resolved=new Map<string,MapSuggestion>()
+  const resolved=new Map<string,SearchHit>()
   let offline = false
   for (const [index,query] of request.queries.entries()) {
     if (!query) {
@@ -95,13 +120,23 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
     }
     const hint = raw.find(row=>isPlain(row) && row.stop===index+1)
     if (!isPlain(hint)) continue
-    let found: MapSuggestion
+    let found: SearchHit
     if (same) found=typeof same==='string' ? same : {...same}
     else {
       try { found = await search(query) }
       catch { found = 'unavailable' }
-      if (typeof found==='object' && input.market==='RS' && conflictingCities(facts.locations?.[index],found)) found='missing'
+      if (typeof found==='object' && 'resolutionId' in found && input.market==='RS' && conflictingCities(facts.locations?.[index],found)) found='missing'
       resolved.set(query,found)
+    }
+    if (typeof found==='object' && 'previews' in found) {
+      // Carry only new results on this turn. A prior private list must not
+      // get a fresh expiry when a different stop is edited.
+      if (input.market==='RS') {
+        request.previews ??= request.queries.map(()=>null)
+        request.previews[index]=found.previews
+      }
+      suggestions[index]=found.status
+      continue
     }
     suggestions[index] = found
     if (found === 'unavailable') {

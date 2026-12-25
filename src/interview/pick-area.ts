@@ -67,12 +67,17 @@ export function settlementById(id:unknown,placeId:string) {
   if (row?.place.id===placeId) return row
 }
 
+const invalidLabel=/[^\p{L}\p{M}\s.,()’'-]/u
+function withoutCountry(label:string) {
+  return label.trim().replace(/,\s*(?:srbija|србија|serbia|rs|republika srbija|република србија)$/iu,'').trim()
+}
+
 // Exact whole names take priority over administrative prefixes such as
 // "Grad". Some settlements include a parenthesis in the official name.
 export function settlementMatches(label:string,market:MarketCode):readonly Settlement[] {
-  if (market!=='RS' || !label || label.length>160 || /[^\p{L}\p{M}\s.,()’'-]/u.test(label)) return []
+  if (market!=='RS' || !label || label.length>160 || invalidLabel.test(label)) return []
   settlements ??= indexSettlements()
-  const value=label.trim().replace(/,\s*(?:srbija|србија|serbia|rs|republika srbija|република србија)$/iu,'').trim()
+  const value=withoutCountry(label)
   if (/[()]/.test(value)) {
     const simple=value.replace(/\([^()]+\)/g,' ')
     if (/[()]/.test(simple.replace(/\([^()]+\)/g,' '))) return []
@@ -92,6 +97,26 @@ export function settlementMatches(label:string,market:MarketCode):readonly Settl
 export function settlementFor(label:string,market:MarketCode):Settlement|null {
   const rows=settlementMatches(label,market)
   return rows.length===1 ? rows[0]! : null
+}
+
+/** Use the same resolution order as startingPin. Only a known district, a
+ * child municipality or a qualified settlement supplies a local detail. */
+export function localArea(label:string) {
+  const anchor=namedAnchor(label,'RS')
+  if (anchor?.kind==='neighborhood') return true
+  if (anchor) {
+    if (!anchor.place.parent || invalidLabel.test(label) || /[()]/.test(label.replace(/\([^()]+\)/g,''))) return false
+    const names=parts(label)
+    if (names.length===2) return anchorFor(names[1]!,'RS')?.placeId===anchor.place.parent
+    // A bare name needs an unambiguous city district in the register.
+    if (names.length!==1 || settlementMatches(anchor.place.name,'RS').length) return false
+    const parent=placeById(anchor.place.parent)
+    return !!parent && settlementFor(parent.name+' ('+anchor.place.name+')','RS')?.place.id===anchor.placeId
+  }
+  const area=settlementFor(label,'RS')
+  if (!area?.territoryId || !rsSettlementViews[area.code]) return false
+  const full=searchKey(withoutCountry(label))
+  return full!==searchKey(area.name) && full.endsWith(' '+searchKey(area.municipality))
 }
 
 /** Only a viewport. A user gesture must still choose the actual location. */

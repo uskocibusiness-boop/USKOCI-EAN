@@ -1,6 +1,7 @@
 import { responsePayload } from '../moderation/provider.ts'
 import { isLanguage, languageNames } from '../region/markets.ts'
 import { afterMapTopics } from './map-request.ts'
+import { reservationSize } from './transport.ts'
 import { metering } from './metering.ts'
 import { clean, isPlain } from './text.ts'
 import { modelRequest, conversationOutput, reviewCopy } from './gemini.ts'
@@ -8,8 +9,7 @@ import { canFinishCopy, finalCopy } from './response.ts'
 import { InterviewCatalog, indexCatalog } from './catalog.ts'
 import type { Catalog, GeminiRequest, GeminiTransport, InterviewInput, Usage } from './types.ts'
 
-/** Only the actual outcome is sent. Never a provider label, the text of
- * a rejected query, coordinates or the private address of another stop. */
+/** Never forward provider labels, a rejected query, another stop or pin data. */
 export type MapOutcome={
   result:'found'|'clarify'|'missing'|'several'|'unavailable'|'town'|'manual'
   waitingFor?:'service'|'modes'
@@ -18,9 +18,10 @@ export type MapOutcome={
   count:number
 }
 
-// Select the guide locally. No name, lookup, history or added context field goes to Gemini.
-export type MapDetail='district'|'refined'|'retried'
-export type MapAnswer=(outcome:MapOutcome,detail?:MapDetail)=>Promise<string>
+// Only for an authorized clarification of the same unresolved location.
+export type MapFollowup={previousReply:string;clarification:string}
+export type MapDetail='district'|'refined'|'retried'|'choices'
+export type MapAnswer=(outcome:MapOutcome,detail?:MapDetail,followup?:MapFollowup)=>Promise<string>
 type Row={
   state:string; claim?:string; turnId?:string; topic?:string
   market?:string; language?:string; currency?:string; timeZone?:string; now?:string
@@ -45,8 +46,10 @@ function sentence(context:MapOutcome & {language:string},detail?:MapDetail):Gemi
     ? 'Za ovu tačku nedostaje grad. Razjasnite koji je u pitanju bez ponovnog traženja onoga što je već navedeno.'
     : context.result==='found'
     ? 'Postoji predlog na mapi koji korisnik može proveriti. Nije potvrđen.'
+    : detail==='choices' && context.result==='several'
+    ? 'Postoji izbor različitih mesta. Predložite da osoba odabere koje joj odgovara ili navede jednu razliku ako nijedno ne odgovara. Ne pominjite broj, nazive, prečice ili ručno traženje. Nije potvrđeno nijedno mesto.'
     : detail==='district' && context.result==='manual'
-    ? 'Poznat je deo grada, tačna lokacija nije pronađena. Mapa prikazuje samo taj kraj. Pozovite osobu da na njoj označi položaj ili dopuni podatke o mestu. Bez tvrdnje da postoji pronađena tačka.'
+    ? 'Poznat je deo grada, tačna lokacija nije pronađena. Okvir tog kraja može pomoći osobi da na mapi označi položaj ili dopuni podatke o mestu. Bez tvrdnje da postoji pronađena tačka.'
     : 'Grad je poznat. Pouzdana tačka nije određena. '+
       (context.result==='several'?'Postoji više mogućih mesta. Njihov broj i nazivi nisu poznati. Nikada ne navodite broj rezultata. ':
         context.result==='missing'?'Nema pouzdanog pogotka. ':
@@ -105,8 +108,21 @@ async function generate(request:GeminiRequest,step:MapStep,transport:MapTranspor
   return text
 }
 
-export function afterSearch(language:string,outcome:MapOutcome,step:MapStep,transport:MapTransport,detail?:MapDetail) {
-  return generate(sentence({language,...outcome},detail),step,transport)
+export function afterSearch(language:string,outcome:MapOutcome,step:MapStep,transport:MapTransport,
+  detail?:MapDetail,followup?:MapFollowup) {
+  const context={language,...outcome}
+  const request=sentence(context,detail)
+  if (followup) {
+    // The SQL map-answer grant is at most 4096. Include a whole exchange
+    // only when it fits. Do not truncate the user's words or make another call.
+    const extended:GeminiRequest={...request,
+      contents:[{role:'user',parts:[{text:JSON.stringify({...context,followup})}]}],
+      systemInstruction:{parts:[{text:request.systemInstruction.parts[0]!.text+
+        ' Nastavite od prethodnog odgovora i nove dopune u followup. Nemojte ponoviti pitanje na koje je osoba već odgovorila.'}]}}
+    if (reservationSize(JSON.stringify(extended),extended.generationConfig.maxOutputTokens)<=4096)
+      return generate(extended,step,transport)
+  }
+  return generate(request,step,transport)
 }
 
 
@@ -137,7 +153,7 @@ export async function confirmedMap(step:MapStep,transport:MapTransport,cache:Int
     const allowCopy=topic==='details' && canFinishCopy(indexCatalog(catalog),input)
     const {request}=modelRequest(input,undefined,undefined,{
       data:{event:'POINTS_CONFIRMED',topic,confirmedAreas},
-      instruction:'Korisnik je upravo potvrdio položaj na mapi u ovom razgovoru. Sada važe poznati podaci iz known, uključujući redosled mesta. Nema nove poruke. Pitate naručioca kao pomoćnik. Posao obavlja treća osoba. Pitajte za sam posao ili uslov, bez pripisivanja radnje sebi ili naručiocu. Ako je za nastavak bitan neki nepoznati uslov, pitajte samo za njega. Pročitajte i scope i istoriju, topic je ranija procena. Novi uslovi imaju prednost nad starim opisom. Uskladite opis sa poslednjim načinom rada i dogovorenim preuzimanjem. Ne pitajte ponovo za poznate detalje, potvrdu mesta ili način plaćanja. '+
+      instruction:'Korisnik je upravo potvrdio položaj na mapi u ovom razgovoru. Sada važe poznati podaci iz known, uključujući redosled mesta. Nema nove poruke. Pitate naručioca kao pomoćnik. Pišite jasno i kratko, bez prepričavanja unetih podataka. Posao obavlja treća osoba. Oslonite se na naziv konkretne usluge. Ako uloga nije jasna, izostavite naziv zanimanja. Pitajte za sam posao ili uslov, bez pripisivanja radnje sebi ili naručiocu. Ako je za nastavak bitan neki nepoznati uslov, pitajte samo za njega. Pročitajte i scope i istoriju, topic je ranija procena. Novi uslovi imaju prednost nad starim opisom. Uskladite opis sa poslednjim načinom rada i dogovorenim preuzimanjem. Ne pitajte ponovo za poznate detalje, potvrdu mesta ili način plaćanja. '+
         (allowCopy?'Ako su podaci dovoljni, pripremite review sa naslovom i kratkim opisom iz razgovora bez lokacije ili kontakta. U reply uputite na pregled. Ako je potrebno razjašnjenje, samo reply i izostavite review.':'Vratite samo reply. Ne najavljujte pregled.'),
       generation:{responseMimeType:'application/json',candidateCount:1,maxOutputTokens:conversationOutput,
         thinkingConfig:{thinkingLevel:'low'},responseJsonSchema:allowCopy?reviewSchema:replySchema},

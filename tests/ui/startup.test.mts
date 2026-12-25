@@ -31,7 +31,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     return null
   }
   const account={userId:'a',ready:true,profile:{id:'a',status:'ACTIVE'},preferences:{}}
-  const session={user:{id:'a'}}
+  const session={user:{id:'a',email:'sample@example.invalid'}}
   const reads:PromiseWithResolvers<unknown>[]=[]
   const signals:AbortSignal[]=[]
   const checks:PromiseWithResolvers<unknown>[]=[]
@@ -42,6 +42,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
   const controls={T:item(),LinkButton:item(),Button:item(),Notice:noop}
   let hardware:(()=>void)|undefined
   const exits:PromiseWithResolvers<void>[]=[]
+  let closureVisits=0
   const enterName=item('enter-name')
   const backButton=item('setup-back')
   const modules:Record<string,unknown>={
@@ -63,7 +64,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
       onAuthStateChange:(cb:typeof changed)=>{changed=cb;return {data:{subscription:{unsubscribe:noop}}}},
       getSession:()=>{const r=Promise.withResolvers();checks.push(r);return r.promise},
       startAutoRefresh:noop,stopAutoRefresh:noop}})},
-    '@/i18n':{LocaleProvider:pass,initialLanguage:async()=>'sr-Latn',useT:()=>t,useLocale:()=>({t,setLanguage:noop})},
+    '@/i18n':{LocaleProvider:pass,initialLanguage:async()=>'sr-Latn',useT:()=>t,useLocale:()=>({t,setLanguage:noop,language:'sr-Cyrl'})},
     '@/entry/intro':{Intro:pass,useIntroReady:noop},'@/entry/guide-origin':{useGuideOrigin:noop},
     '@/data/read-retry':{watchBusyReads:()=>noop},'@/alerts/runtime':{useAlertRuntime:noop,useNotificationEntry:noop},
     '@/auth/use-mail-language':{useMailLanguage:noop},'@/auth/access':{Access:item('access')},
@@ -73,6 +74,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
       const r=Promise.withResolvers();reads.push(r);return r.promise
     }},
     '@/ui/controls':controls,'./controls':controls,'./art':{Logo:item('logo')},'./theme':{color:{}},'@/ui/theme':{color:{}},
+    '@/data/session-identity':{emailRegistrationSession:()=>false},
     './registration':{clearAfterActivation:async()=>{}},'./changes':{Changes:noop},
     '@/media/visible-photos':{usePortraitSession:noop},'@/media/portrait':{clearPortraitFiles:noop},
     './welcome':{
@@ -84,8 +86,16 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
         identityOnly ? h(enterName,{onPress:()=>onChange({...value,name:'Proba'})}) : null},
     './document-service':{useConsentDocuments:()=>({docs:{},preview:{}})},
     '@/account/rights-actions':{
-      ClosureAction:({restricted,blockedContact}:{restricted:boolean;blockedContact?:React.ReactNode})=>{
+      ClosureAction:({restricted,blockedContact,unfinished,back,retrySetup}:{restricted:boolean;blockedContact?:React.ReactNode;
+        unfinished?:unknown;back:()=>void;retrySetup?:()=>void})=>{
+        const setup=!!unfinished
+        React.useEffect(()=>{ if(setup) closureVisits++ },[setup])
         assert.ok(restricted)
+        if(unfinished){
+          assert.deepEqual(unfinished,{market:'RS',language:'sr-Cyrl'})
+          if(retrySetup) return h(item('recheck-closure'),{onPress:retrySetup})
+          return h(item('unfinished-closure'),{onPress:back})
+        }
         return blockedContact??null
       },
     },
@@ -126,6 +136,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     await act(async()=>reads[0]!.reject(new Failure('NETWORK')))
     await tick(1)
     assert.ok(visible.has('Nalog nije učitan') && visible.has(retry) && !visible.has('routes'))
+    assert.ok(!visible.has('Brisanje naloga') && !visible.has('Privatnost i moja prava'))
     assert.ok(visible.has(help))
     await act(async()=>{visible.get(retry)!()})
     await tick(1)
@@ -259,6 +270,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
       await act(async()=>root.render(h(App,{key:status+market})))
       await act(async()=>changed('INITIAL_SESSION',session))
       await act(async()=>reads.at(-1)!.resolve({...account,ready:false,markets:[{id:'RS'}],
+        preferences:status==='PENDING'?null:account.preferences,
         profile:status==='PENDING'?null:{...account.profile,status,market}}))
       await tick(1)
       assert.equal(visible.has(help),status==='SUSPENDED',status)
@@ -275,7 +287,35 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
         assert.ok(visible.has('Završi prijavu') && visible.has('Nastavi'))
         assert.ok(!visible.has('Odjavite se'))
         await act(async()=>visible.get('Privatnost i moja prava')!())
-        assert.ok(visible.has('privacy-contact'))
+        assert.ok(visible.has('privacy-contact') && visible.has('Brisanje naloga'))
+        assert.ok(!visible.has('Izvoz podataka'))
+        await act(async()=>visible.get('Brisanje naloga')!())
+        assert.ok(visible.has('unfinished-closure') && !visible.has('Nastavi'))
+        // Keep the same visit on return. A stale null profile allows a read only.
+        await state('background')
+        await state('active')
+        await tick(1)
+        assert.ok(visible.has('recheck-closure') && !visible.has('Nastavi'))
+        await act(async()=>reads.at(-1)!.reject(new Failure('NETWORK')))
+        await tick(1)
+        assert.ok(visible.has('recheck-closure') && !visible.has('unfinished-closure'))
+        await act(async()=>visible.get('recheck-closure')!())
+        await act(async()=>reads.at(-1)!.resolve({...account,ready:false,markets:[{id:'RS'}],preferences:null,profile:null}))
+        await tick(1)
+        assert.ok(visible.has('unfinished-closure') && !visible.has('Nastavi'))
+        assert.equal(closureVisits,1)
+        await act(async()=>hardware!())
+        assert.ok(visible.has('Nastavi') && !visible.has('unfinished-closure'))
+        await act(async()=>visible.get('Privatnost i moja prava')!())
+        const before:number=reads.length
+        await state('background')
+        await state('active')
+        await tick(1)
+        assert.equal(reads.length,before+1)
+        assert.ok(!visible.has('Brisanje naloga'))
+        await act(async()=>reads.at(-1)!.reject(new Failure('NETWORK')))
+        await tick(1)
+        assert.ok(visible.has('privacy-contact') && !visible.has('Brisanje naloga'))
         await act(async()=>hardware!())
         assert.ok(!visible.has('privacy-contact'))
         assert.equal(exits.length,0)

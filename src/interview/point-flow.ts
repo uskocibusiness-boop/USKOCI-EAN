@@ -1,6 +1,6 @@
 import { expiredProof, pastDeadline, suggestedProofs } from './map-suggestions.ts'
 import { validPoint } from '../map/geometry.ts'
-import { namedAnchor, settlementById, settlementFor } from './pick-area.ts'
+import { localArea, namedAnchor, settlementById, settlementFor } from './pick-area.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { localityName } from '../places/locality.ts'
 import type { Language } from '../region/index.ts'
@@ -26,7 +26,7 @@ export function expiredMapTurn(d:Draft) {
 // Neither a search phrase nor the transcript is evidence of a district.
 export function neighborhood(draft:Draft,index:number) {
   const label=draft.facts.locations?.[index]
-  return !!label && draft.market==='RS' && namedAnchor(label,'RS')?.kind==='neighborhood'
+  return !!label && draft.market==='RS' && localArea(label)
 }
 
 function needsDetail(draft:Draft,index:number) {

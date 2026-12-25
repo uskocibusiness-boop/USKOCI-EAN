@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm'
 import ts from 'typescript'
 import * as deadline from '../../supabase/functions/_shared/deadline.ts'
 import * as geo from '../../supabase/functions/_shared/places/geo.ts'
+import {lookupResult} from '../../supabase/functions/_shared/interview/index.ts'
 import * as provider from '../../supabase/functions/_shared/places/geo-provider.ts'
 
 function compile(path:string) {
@@ -45,7 +46,7 @@ async function lookup(resolve:Response,search=Response.json([hit]),begin?:Respon
     '../_shared/edge.ts':{...edge,verifiedSession:async()=>({}),uuidPattern:/^(request|draft)$/,
       inputObject:async()=>({requestId:'request',draftId:'draft',role:'NEED',version:0,text:'Primer park',
         locationAllowed:true,inlineLookup:true})},
-    '../_shared/interview/index.ts':{interviewFetch:(send:typeof fetch)=>send,InterviewCatalog:class {bind(){return {}}},
+    '../_shared/interview/index.ts':{lookupResult,interviewFetch:(send:typeof fetch)=>send,InterviewCatalog:class {bind(){return {}}},
       runInterview:(_input:unknown,_model:unknown,_usage:unknown,find:(query:string)=>Promise<unknown>)=>
         find('Primer park, Novi Sad')},
     '../_shared/interview/transport.ts':{hostedProject:()=>false},

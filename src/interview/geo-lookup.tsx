@@ -5,7 +5,7 @@ import { mapLookups } from './map-suggestions'
 import { invoke } from '@/data/edge'
 import { explain } from '@/data/errors'
 import { useLocale, type Translator } from '@/i18n'
-import { searchKey } from '@/places/names'
+import { matchesMapLabel, searchKey } from '@/places/names'
 import type { MarketCode } from '@/region'
 import type { Settlement } from './pick-area'
 import { Button, Field, Notice, Row, T, Touch } from '@/ui/controls'
@@ -24,6 +24,19 @@ export function GeoCredit({compact=false}:{compact?:boolean}) {
     </T>
     <ArrowSquareOutIcon size={15} color={color.green} />
   </Touch>
+}
+
+/** A result opens a viewport only. The map still needs a deliberate pin. */
+export function PreviewRows({items,onPick,prefix,disabled=false}:{
+  items:GeoCandidate[]; onPick:(item:GeoCandidate)=>void; prefix:string; disabled?:boolean
+}) {
+  return items.map((item,index)=>{
+    const [name,...details]=item.label.split(',').map(part=>part.trim())
+    return <Row key={index} testID={prefix+index} art="pin" label={name || item.label} disabled={disabled}
+      detail={name ? details.join(', ') : undefined} onPress={()=>{
+        if (!disabled && AppState.currentState==='active') onPick(item)
+      }}/>
+  })
 }
 
 export function errorText(error: unknown,t: Translator) {
@@ -159,7 +172,11 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
       const only=found.candidates.length===1 ? found.candidates[0] : undefined
       if (!only) {
         const items=found.candidates
-        if (items.length>1 && items.length<=5 && new Set(items.map(item=>searchKey(item.label))).size===items.length) {
+        const qualified=market==='RS' && text.includes(',')
+        if (items.length>1 && items.length<=5 &&
+            new Set(items.map(item=>searchKey(item.label))).size===items.length &&
+            new Set(items.map(item=>item.latitude+','+item.longitude)).size===items.length &&
+            (!qualified || items.every(item=>matchesMapLabel(text,item.label)))) {
           offer({ticket,items})
           return
         }
@@ -201,14 +218,11 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
         <Notice text={error}/>
         {matches && <>
           <T tone="detail" muted accessibilityLiveRegion="polite">{t('Izaberite mesto')}</T>
-          {matches.items.map((item,index)=>{
-            const [name,...details]=item.label.split(',').map(part=>part.trim())
-            return <Row key={index} testID={'preview-place-'+index} art="pin" label={name || item.label}
-              detail={name ? details.join(', ') : undefined} onPress={()=>{
-                // These are search views, never receipts or confirmed points.
-                if (serial.current===matches.ticket && AppState.currentState==='active') onCandidate(areaView(item))
-              }}/>
-          })}
+          <PreviewRows items={matches.items} prefix="preview-place-" onPick={item=>{
+            if (serial.current!==matches.ticket) return
+            serial.current++
+            onCandidate(areaView(item))
+          }}/>
         </>}
         {(busy || error || matches) && <GeoCredit compact/>}
       </View>}

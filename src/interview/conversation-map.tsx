@@ -125,7 +125,8 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
         onPress={()=>onExpand(choice,manualSearchMode(choice))}/> :
       <Button label={more?t('Potvrdite i nastavite'):t('Potvrdite mesto')} testID="confirm-inline-pin" disabled={!canSave}
         style={s.button} onPress={()=>{if (canSave && selected && typeof selected === 'object' && !expiredProof(draft,selected.resolutionId) && claim()) onConfirm(selected)}}/>}
-    {(used || !!choice?.receipt || (!!suggestion && typeof suggestion==='object')) && <GeoCredit compact/>}
+    {(used || !!choice?.receipt || (enabled && !!choice?.privateLabel) ||
+      (!!suggestion && typeof suggestion==='object')) && <GeoCredit compact/>}
   </View>
 }
 

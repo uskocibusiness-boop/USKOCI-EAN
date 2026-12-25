@@ -75,8 +75,10 @@ export async function commitForAccount(
   const client = backend()
   const { data: auth, error: problem } = await client.auth.getSession()
   if (problem || !auth.session) throw new Failure('SESSION_EXPIRED')
+  const setup = op === 'account.close' ? intent.unfinished : undefined
+  const body = setup ? {confirm:true, unfinished:true, market:setup.market, language:setup.language} : {confirm:true}
   const request = authorizeAccount(auth.session, intent, () =>
-    client.rpc('uskoci_commit', { op, body: { confirm: true }, request_id: requestId }))
+    client.rpc('uskoci_commit', { op, body, request_id: requestId }))
   if (!request) throw new Failure('ACCOUNT_CHANGED')
   if (op === 'account.export' && signal) request.abortSignal(signal)
   const { data, error, status } = await request

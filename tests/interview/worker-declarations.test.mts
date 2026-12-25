@@ -107,3 +107,60 @@ test('a replacement can suggest a relevant bio without publishing over the appro
   assert.equal(declined.bio,old)
   assert.equal(declined.bioSuggestion,undefined)
 })
+
+test('a second, independent offer cannot hide an explicit declaration change on the first one',async()=>{
+  const facts=await edit({...user,text:old},{services:[cleaning],places:['Novi Sad'],bio:{action:'WRITE',text:old}})
+  const input={...user,facts,text:'I čišćenje i novo krečenje nudim kao trgovac. Izmenite i opis.'}
+  const change={...cleaning,replaceIndex:null,capacity:'BUSINESS'}
+  const extra={...change,ref:ref('Krečenje zidova')}
+  const bio={action:'WRITE',text:'Čistim i krečim stanove kao trgovac.'}
+  const indexed=await edit(input,{services:[{replaceIndex:0,capacity:'BUSINESS'},extra],bio})
+  for(const services of [[change,extra],[extra,change]]) {
+    const both=await edit(input,{services,bio})
+    assert.deepEqual(both.services.map(s=>s.capacity),['BUSINESS','BUSINESS'])
+    assert.deepEqual(both,indexed)
+    assert.equal(both.bio,bio.text)
+  }
+  assert.equal(facts.services[0]!.capacity,'PRIVATE')
+  assert.equal(facts.bio,old)
+})
+
+test('overlapping declarations, explicit edits and removals never imply another index',async()=>{
+  const facts=await edit(user,{services:[remote]})
+  const input={...user,facts,text:'Pitanje o dodatnim ponudama.'}
+  const repeat={...remote,replaceIndex:null}
+  const opposite={...repeat,capacity:'BUSINESS'}
+  const conflict=await edit(input,{services:[opposite,repeat]})
+  assert.deepEqual(conflict,facts)
+  const indexed=await edit(input,{services:[{replaceIndex:0,capacity:'PRIVATE'},opposite]})
+  assert.deepEqual(indexed,facts)
+  const replaced=await edit(input,{removeIndices:[0],services:[opposite]})
+  assert.equal(replaced.services[0]!.capacity,'BUSINESS')
+})
+
+test('an unresolved second offer does not undo the first declaration while asking or after answering',async()=>{
+  const facts=await edit(user,{services:[cleaning],places:['Novi Sad'],bio:{action:'WRITE',text:old}})
+  const change={...cleaning,replaceIndex:null,capacity:'BUSINESS'}
+  const examples=[
+    {other:{...cleaning,ref:ref('Krečenje zidova'),replaceIndex:null,capacity:null},
+      missing:'capacity',question:'Krečite privatno ili kao trgovac?',addition:'Dodajte i krečenje.',
+      answer:'Krečim privatno.',patch:{capacity:'PRIVATE'}},
+    {other:{...remote,replaceIndex:null,modes:[]},
+      missing:'modes',question:'Gde držite časove?',addition:'Časove engleskog držim privatno.',
+      answer:'Na daljinu.',patch:{modes:['REMOTE']}},
+  ]
+  for (const {other,missing,question,addition,answer,patch} of examples) {
+    const input={...user,facts,text:'Čistim kao trgovac. '+addition+' Opis ne menjajte.'}
+    const profile={services:[change,other],bio:null}
+    const ask={intent:'OFFER',status:'ASK',reply:question,missing:[missing],profile}
+    const waiting=await runInterview(input,async req=>
+      envelope(checkedDecision(req.generationConfig.responseJsonSchema,ask)),undefined,undefined,()=>assert.fail('unexpected retry'))
+    assert.equal(waiting.status,'ASK')
+    assert.equal(waiting.facts.services[0]!.capacity,'BUSINESS')
+    assert.equal(waiting.facts.services[1]!.capacity,other.capacity??undefined)
+    assert.deepEqual(waiting.facts.services[1]!.modes,other.modes)
+    const result=await edit({...input,facts:waiting.facts,text:answer},{services:[{replaceIndex:1,...patch}],bio:null})
+    assert.deepEqual(result.services.map(s=>s.capacity),['BUSINESS','PRIVATE'])
+    assert.equal(result.bio,old)
+  }
+})

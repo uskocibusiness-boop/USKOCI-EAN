@@ -58,3 +58,19 @@ test('a new specialty under the same parent does not change an earlier declarati
   assert.equal(full.services[2]!.label,'Časovi salse')
   assert.equal(full.services[2]!.capacity,'BUSINESS')
 })
+
+test('identical leaf labels on different branches never transfer the earlier declaration',async()=>{
+  const row={...pending,ref:ref('Sastavljanje nameštaja'),newLevels:['Rad sa drvenim stolovima'],places:['Niš']}
+  const facts=await edit({...actor,text:'Privatno sklapam drvene stolove u Nišu.'},row)
+  const next={...row,replaceIndex:null,capacity:'BUSINESS',ref:ref('Popravka nameštaja')}
+  // Globally distinct catalog names cannot denote two different parents.
+  // The rejected attempt must leave the existing offer alone.
+  const input={...actor,facts,text:'Uz sklapanje nudim i popravku drvenih stolova kao trgovac.'}
+  const original=structuredClone(facts)
+  await assert.rejects(edit(input,next),{section:'service'})
+  assert.deepEqual(facts,original)
+  const full=await edit(input,{...next,newLevels:['Popravka drvenih stolova']})
+  assert.deepEqual(full.services[0],original.services[0])
+  assert.equal(full.services[1]!.capacity,'BUSINESS')
+  assert.notEqual(full.services[0]!.parentId,full.services[1]!.parentId)
+})

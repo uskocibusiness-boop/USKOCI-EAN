@@ -1,5 +1,5 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
-import { runInterview, interviewFetch, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { runInterview, lookupResult, interviewFetch, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
 import { InvalidModelResponse } from '../_shared/interview/services.ts'
 import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
@@ -168,22 +168,18 @@ Deno.serve(async req => {
                 enabled:Deno.env.get('USKOCI_GEO'),token:Deno.env.get('LOCATIONIQ_ACCESS_TOKEN'),
                 signal:searchSignal,transport:fetch,
               })
-            if (!('candidates' in found)) return 'unavailable'
-            if (found.candidates.length>1) return 'several'
-            if (!found.verified) return 'missing'
-            const {latitude,longitude,placeId,resolutionId,city,area,privateLabel} = found.verified
-            return {latitude,longitude,placeId,resolutionId,city,area,privateLabel}
+            return lookupResult(query,found)
           } catch (error) {
             // A hit can still fail territorial verification in the RESOLVE RPC.
             return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
               ? 'missing' : 'unavailable'
           }
-        } : undefined,generate,preview?.delivered,async (outcome,detail)=>{
+        } : undefined,generate,preview?.delivered,async (outcome,detail,followup)=>{
           afterSearch=performance.now()
           searchOutcome=outcome
           return await afterSearchAnswer(started.language,outcome,(phase,extra)=>privilegedRpc('uskoci_map_answer',{
             ...session,step:phase,args:{requestId,draftId,...extra},
-          }),smallRequest,detail)
+          }),smallRequest,detail,followup)
         })
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.

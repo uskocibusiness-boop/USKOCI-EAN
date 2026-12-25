@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native'
 import { randomUUID } from 'expo-crypto'
 import { Directory, FileMode, type FileHandle } from 'expo-file-system'
 import { useQueryClient } from '@tanstack/react-query'
-import { closureStatus, matchesEmail } from '@/data/account-action.ts'
+import { closureStatus, matchesEmail, type UnfinishedSetup } from '@/data/account-action.ts'
 import { backend } from '@/data/client'
 import { explain } from '@/data/errors'
 import type { Account } from '@/data/models'
@@ -160,9 +160,9 @@ export function ExportAction({userId,back,focused=true}: RightsProps) {
 }
 
 export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExport,openAgreements,openSupport,
-  restricted=false,blockedContact}: RightsProps & {
-  email?:string; openExport:()=>void; openAgreements?:()=>void; openSupport?:()=>void
-  restricted?:boolean; blockedContact?:ReactElement
+  restricted=false,blockedContact,unfinished,retrySetup}: RightsProps & {
+  email?:string; openExport?:()=>void; openAgreements?:()=>void; openSupport?:()=>void; unfinished?:UnfinishedSetup
+  restricted?:boolean; blockedContact?:ReactElement; retrySetup?:()=>void
 }) {
   const t = useT()
   const cache = useQueryClient()
@@ -191,7 +191,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
   async function proceed() {
     if (lock.current) return
     if (phase === 'READY') {
-      if (!agreed || !confirm) return
+      if (retrySetup || !agreed || !confirm) return
       if (!matchesEmail(email, ownerEmail)) { mark(true); return }
     }
     const current = visit()
@@ -203,7 +203,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
       if (phase === 'READY') {
         requestId.current ??= randomUUID()
         try {
-          await commitForAccount('account.close', { userId, email, active: current }, requestId.current)
+          await commitForAccount('account.close', { userId, email, active: current, unfinished }, requestId.current)
           accepted = true
         } catch (error) {
           if (error instanceof Failure && !error.uncertain) {
@@ -218,9 +218,9 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
       }
       if (!accepted) {
         if (!current()) return
-        const status = closureStatus(userId, await read<Account>('account.self'),restricted)
+        const status = closureStatus(userId, await read<Account>('account.self'),restricted,!!unfinished)
         if (status === 'UNKNOWN') throw new Failure('ACCOUNT_CHANGED')
-        if (status === 'ACTIVE') {
+        if (status === 'ACTIVE' || status === 'UNFINISHED') {
           check(false)
           change('READY')
           fail(new Failure('STILL_ACTIVE'))
@@ -228,7 +228,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
         }
       }
       change('CLOSING')
-      markClosing(cache,userId)
+      markClosing(cache,userId,!!unfinished)
       const latest = await backend().auth.getSession()
       if (latest.error) throw latest.error
       if (latest.data.session?.user.id === userId) {
@@ -238,6 +238,10 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
         if (logout.error) throw logout.error
       }
     } catch (error) {
+      if (current() && unfinished && error instanceof Failure && error.code==='ACCOUNT_CHANGED') {
+        change('CHECK')
+        void cache.invalidateQueries({queryKey:['account.self']})
+      }
       if (current()) fail(error)
     } finally {
       lock.current = false
@@ -245,6 +249,11 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
       dismiss()
     }
   }
+
+  // Keep in-progress status checks available. A cached null profile cannot authorize a new write.
+  if (retrySetup && phase==='READY' && !pending) return <Screen title={t('Brisanje naloga')} onBack={back} testID="account-close">
+    <Button testID="close-refresh" label={t('Proverite status naloga')} onPress={retrySetup} />
+  </Screen>
 
   const action = phase === 'CLOSING' ?
     <Button variant="destructive" label={t('Odjavite se')} onPress={proceed} loading={pending} /> :
@@ -255,10 +264,11 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
 
   return <Screen key={problem ? 'problem' : phase} title={t('Brisanje naloga')} onBack={back} testID="account-close" scrollFooterOnShortScreen footer={action}>
     {!blocked && !uncertain && <Notice text={problem instanceof Failure && problem.code === 'STILL_ACTIVE'
-      ? t('Nalog je još aktivan. Pokušajte ponovo.') : explain(t, problem)} />}
+      ? (unfinished ? t('Još nemamo potvrdu o prijemu zahteva.') : t('Nalog je još aktivan. Pokušajte ponovo.'))
+      : explain(t, problem)} />}
     {phase === 'CLOSING' ? <Notice kind="info" text={t('Zatražili ste brisanje naloga.')} /> :
       phase === 'CHECK' ? <Notice kind="warning" text={t('Još nemamo potvrdu o prijemu zahteva.')} /> : <>
-        {blocked ? <>
+        {unfinished ? <T>{t('Ne morate da završite prijavu. Gubite pristup čim primimo zahtev za brisanje. Obrada može potrajati.')}</T> : blocked ? <>
           <Notice kind="warning" text={contact ? t('Imate aktivne dogovore. Brisanje naloga nije pokrenuto.') :
             t('Imate aktivne dogovore. Završite ih pa ponovo pošaljite zahtev.')} />
           {contact}
@@ -267,15 +277,19 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
           <T tone="card">{t('Pre slanja zahteva')}</T>
           <T>{t('Završite aktivne dogovore. Gubite pristup čim primimo zahtev za brisanje. Obrada može potrajati.')}</T>
         </>}
-        <T muted tone="detail">{t('Ako želite kopiju svojih podataka, sačuvajte je pre slanja zahteva.')}</T>
-        <LinkButton label={t('Izvoz podataka')} onPress={openExport} />
+        {!unfinished && openExport && <>
+          <T muted tone="detail">{t('Ako želite kopiju svojih podataka, sačuvajte je pre slanja zahteva.')}</T>
+          <LinkButton label={t('Izvoz podataka')} onPress={openExport} />
+        </>}
         <Check label={t('Razumem da ću izgubiti pristup nalogu.')} checked={agreed} onChange={check}
           disabled={pending} testID="close-check" />
         {openSupport && <LinkButton label={t('Privatnost i moja prava')} onPress={openSupport} />}
       </>}
     <Sheet keyboard title={t('Potvrdite zahtev za brisanje')} visible={confirm && phase==='READY'} onClose={() => { if (!pending) dismiss() }}>
-      <T>{t('Zahtev se odnosi na ceo nalog i obe uloge.')}</T>
-      <T muted tone="detail">{t('Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.')}</T>
+      {unfinished ? <T>{t('Zahtev se odnosi na nalog sa ovom adresom e-pošte.')}</T> : <>
+        <T>{t('Zahtev se odnosi na ceo nalog i obe uloge.')}</T>
+        <T muted tone="detail">{t('Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.')}</T>
+      </>}
       {restricted && !!ownerEmail?.trim() &&
         <T selectable textBreakStrategy="simple" testID="close-account-email">{ownerEmail}</T>}
       <Field label={t('E-pošta za prijavu')} value={email} testID="close-email"
