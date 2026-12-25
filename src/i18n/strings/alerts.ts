@@ -1,6 +1,10 @@
 import type { FeatureStrings } from './types.ts'
 
 export const alerts = {
+  'Ovaj telefon': {
+    'sr-Cyrl': 'Овај телефон', bs: 'Ovaj telefon', hr: 'Ovaj telefon', sl: 'Ta telefon',
+    mk: 'Овој телефон', sq: 'Ky telefon', en: 'This phone',
+  },
   'Pregled na zaključanom ekranu': {
     'sr-Cyrl': 'Преглед на закључаном екрану', bs: 'Pregled na zaključanom ekranu',
     hr: 'Pregled na zaključanom zaslonu', sl: 'Predogled na zaklenjenem zaslonu',

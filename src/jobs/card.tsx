@@ -92,8 +92,9 @@ export function Slots({ job }: { job: JobCardData }) {
   </View>
 }
 
-export function JobFacts({ job, compact, agreed, minimum, location, time, extra, hidePrice }: {
-  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; extra?: ReactNode; hidePrice?: boolean
+export function JobFacts({ job, compact, agreed, minimum, location, time, timeAction, hidePrice }: {
+  job: JobCardData; compact?: boolean; agreed?: Price; minimum?: number; location?: string; time?: string; hidePrice?: boolean
+  timeAction?: { label: string; testID: string; onPress: () => void }
 }) {
   const { language, t } = useLocale()
   const distance = job.meters == null || job.mode === 'REMOTE' ? '' : job.meters < 1000 ?
@@ -102,6 +103,10 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra,
   const date = time ?? jobTimeLabel(job,language,t)
   const { width, fontScale } = useWindowDimensions()
   const lines = compact && fontScale <= 1.25 ? 2 : undefined
+  const calendar = <Fact art="calendar" small={compact}>
+    <T tone={compact ? 'detail' : 'body'} maxFontSizeMultiplier={timeAction ? undefined : Math.max(1.7,width / 184)}
+      muted numberOfLines={lines}>{date}</T>
+  </Fact>
   return <View style={{ gap: compact ? 5 : 9 }}>
     {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />}
@@ -110,11 +115,11 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra,
         {label}{distance && ' · ' + distance}
       </T>
     </Fact>
-    <Fact art="calendar" small={compact}>
-      <T tone={compact ? 'detail' : 'body'} maxFontSizeMultiplier={Math.max(1.7,width / 184)}
-        muted numberOfLines={lines}>{date}</T>
-      {extra}
-    </Fact>
+    {timeAction ? <Touch quiet style={s.timeAction} testID={timeAction.testID}
+      accessibilityLabel={date + ', ' + timeAction.label} onPress={timeAction.onPress}>
+      <View style={{ flex: 1 }}>{calendar}</View>
+      <CaretRightIcon size={19} color={color.green} />
+    </Touch> : calendar}
   </View>
 }
 
@@ -226,6 +231,7 @@ const s = StyleSheet.create({
   count: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
   dismissible: { paddingRight: 40 },
   selected: { borderColor: color.green, boxShadow: '0px 5px 20px rgba(18,55,36,.15)' },
+  timeAction: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },
   flex: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7 },
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 45 },

@@ -1,12 +1,15 @@
 import { useCallback, useRef, useState } from 'react'
-import { AppState, Linking, View } from 'react-native'
+import { ActivityIndicator, AppState, Linking, View } from 'react-native'
 import { router, useFocusEffect, useIsFocused } from 'expo-router'
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
-import { BellIcon } from '@/ui/icons'
+import { BellIcon, CheckCircleIcon, CircleIcon } from '@/ui/icons'
+import { Section } from '@/account/shared'
 import { useAccount } from '@/auth/account'
 import { Failure } from '@/data/rpc'
 import { useT } from '@/i18n'
-import { Button, Chip, LinkButton, Notice, T } from '@/ui/controls'
+import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Rule } from '@/ui/page'
+import { color } from '@/ui/theme'
 import type { Preview } from '../../supabase/functions/_shared/alert-copy'
 import { chooseDevice, deviceWarningKey, localPermission, pushAvailable, readDevice, setPreview, supportsPush } from './native'
 
@@ -51,7 +54,8 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
   const inboxOnly = !available &&
     <T tone="detail" muted>{t('Na ovom uređaju obaveštenja možete da čitate u aplikaciji.')}</T>
   // An already registered phone can still be switched off while Play services are down.
-  if (!available && (compact || !enabled)) return compact ? null : inboxOnly
+  if (!available && (compact || !enabled)) return compact ? null :
+    <Section title={t('Ovaj telefon')}><View style={{ paddingVertical: 12 }}>{inboxOnly}</View></Section>
   if (compact && !error && !warning.data && (device.isLoading || (enabled && allowed !== false))) return null
   const choices: Record<Preview,string> = {
     SUMMARY:t('Samo vrsta obaveštenja'), TASK:t('Zadatak i javna cena'), PLACE:t('Zadatak, javna cena i mesto'),
@@ -93,8 +97,12 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
       setBusy(false)
     }
   }
-  return <View style={{ gap: 8 }}>
-    <T tone="card">{t('Obaveštenja na ovom telefonu')}</T>
+  const canChange = device.isError || enabled || allowed !== false
+  const loading = busy || device.isLoading
+  const action = device.isError ? t('Pokušajte ponovo') : enabled
+    ? t('Isključite na ovom telefonu') : t('Uključite na ovom telefonu')
+  const change = () => { if (device.isError) void device.refetch(); else void update() }
+  const status = <>
     {inboxOnly}
     {available && (denied || allowed === false) && <>
       <T tone="detail" muted>{t('Telefon ne dozvoljava obaveštenja.')}</T>
@@ -107,17 +115,44 @@ export function DeviceAlerts({ compact = false }: { compact?: boolean }) {
       <LinkButton label={t('Aktivne sesije')} onPress={() => router.push('/podesavanja/pristup')} />
     </>}
     {error && !warning.data && <Notice text={t('Promena nije sačuvana. Pokušajte ponovo.')} />}
-    {!compact && available && enabled && allowed && !device.isError && <>
-      <T tone="detail" muted>{t('Pregled na zaključanom ekranu')}</T>
-      <View style={{ flexDirection:'row',flexWrap:'wrap',gap:7 }}>
-        {(Object.keys(choices) as Preview[]).map(key => <Chip key={key} label={choices[key]}
-          testID={'push-preview-' + key} selected={selected === key} disabled={busy} style={{maxWidth:'100%'}}
-          onPress={() => void update(key)} />)}
-      </View>
-    </>}
-    {(device.isError || enabled || allowed !== false) && <Button label={device.isError ? t('Pokušajte ponovo') : enabled
-      ? t('Isključite na ovom telefonu') : t('Uključite na ovom telefonu')}
-      icon={BellIcon} variant={enabled ? 'secondary' : 'soft'} loading={busy || device.isLoading}
-      onPress={() => { if (device.isError) void device.refetch(); else void update() }} />}
+  </>
+  if (compact) return <View style={{ gap: 8 }}>
+    <T tone="card">{t('Obaveštenja na ovom telefonu')}</T>
+    {status}
+    {canChange && <Button label={action} icon={BellIcon} variant={enabled ? 'secondary' : 'soft'}
+      loading={loading} onPress={change} />}
   </View>
+
+  const preview = available && enabled && allowed && !device.isError
+  const heading = t('Pregled na zaključanom ekranu')
+  return <Section title={t('Ovaj telefon')}>
+    {(!available || denied || allowed === false || warning.data || error) &&
+      <View style={{ gap: 8, paddingVertical: 12 }}>{status}</View>}
+    {preview && <>
+      <T muted tone="detail" style={{ paddingTop: 11 }}>{heading}</T>
+      <View accessibilityRole="radiogroup" accessibilityLabel={heading}>
+        {(Object.keys(choices) as Preview[]).map((key, index) => {
+          const checked = selected === key
+          return <View key={key}>
+            {index > 0 && <Rule />}
+            <Touch quiet testID={'push-preview-' + key} accessibilityRole="radio" accessibilityLabel={choices[key]}
+              accessibilityState={{ checked }} disabled={busy} onPress={() => void update(key)}>
+              <Row label={choices[key]} trailing={
+                <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                  {checked ? <CheckCircleIcon size={24} weight="fill" color={color.green} /> :
+                    <CircleIcon size={24} color={color.strongLine} />}
+                </View>
+              } />
+            </Touch>
+          </View>
+        })}
+      </View>
+      <Rule />
+    </>}
+    {canChange && <Touch quiet testID="push-device" accessibilityLabel={action}
+      accessibilityState={{ busy: loading }} disabled={loading} onPress={change}>
+      <Row label={action} trailing={loading ? <ActivityIndicator color={color.green} /> :
+        <BellIcon size={23} color={color.green} />} />
+    </Touch>}
+  </Section>
 }

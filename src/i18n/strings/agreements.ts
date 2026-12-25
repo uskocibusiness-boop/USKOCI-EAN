@@ -1,6 +1,10 @@
 import type { FeatureStrings } from './types.ts'
 
 export const agreements = {
+  'Vaša izjava': {
+    'sr-Cyrl': 'Ваша изјава', bs: 'Vaša izjava', hr: 'Vaša izjava', sl: 'Vaša izjava',
+    mk: 'Ваша изјава', sq: 'Deklarata juaj', en: 'Your declaration',
+  },
   'Poslali ste predlog prekida': {
     'sr-Cyrl': 'Послали сте предлог прекида',
     bs: 'Poslali ste prijedlog prekida',

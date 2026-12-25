@@ -9,6 +9,8 @@ import * as deadline from '../../src/jobs/deadline.ts'
 import * as offer from '../../src/jobs/offer.ts'
 import * as capacity from '../../src/jobs/apply-capacity.ts'
 import * as format from '../../src/jobs/format.ts'
+import * as serviceCapacity from '../../src/account/capacity.ts'
+import { countText } from '../../src/i18n/quantities.ts'
 import * as agreements from '../../src/agreements/models.ts'
 import * as ledger from '../../src/account/ledger.ts'
 import * as drafts from '../../src/schedule/draft.ts'
@@ -22,6 +24,7 @@ const { createRoot } = require('react-dom/client')
 const noop = () => null
 type Props = {
   testID?: string; title?: string; label?: string; text?: string; children?: React.ReactNode
+  accessibilityLabel?:string; accessibilityState?:{expanded?:boolean}; style?:{minWidth?:number;minHeight?:number}
   header?: React.ReactNode; footer?: React.ReactNode; end?: React.ReactNode
   visible?: boolean; disabled?: boolean; onPress?(): void; onBack?(): void; onChangeText?(v: string): void
   day?: string; mode?: string; onChange?(checked:boolean):void; onClose?():void; selected?:boolean
@@ -72,13 +75,14 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
     return {remove:()=>listeners.delete(callback)}
   }}
   const preferences={reminders:true}
+  const display={width:320,height:570,fontScale:2}
   const controls={Chip:view,Check:view,Button:view,LinkButton:view,IconButton:view,Row:view,Notice:view,Field:view,T:view,Touch:view}
   const card={Fact:view,JobFacts:({extra}:{extra?:React.ReactNode})=>extra??null,PersonName:noop,PriceLine:noop,Slots:noop,Tag:noop}
   const translate=(s:string,values?:Record<string,string>)=>s.replace(/\{(\w+)\}/g,(_,key:string)=>values?.[key]??'')
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:view,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},AppState:appState,
-      useWindowDimensions:()=>({width:320,height:570,fontScale:2})},
+      useWindowDimensions:()=>display},
     'expo-router':{router:{push:(path:string)=>route.push(path),
       navigate:(path:string)=>transitions.push('navigate '+path),replace:(path:string)=>transitions.push('replace '+path),
       dismissTo:(path:string)=>transitions.push('dismissTo '+path),
@@ -86,7 +90,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       useNavigation:()=>navigation,useIsFocused:()=>true,useLocalSearchParams:()=>params},
     '@tanstack/react-query':{useQueryClient:()=>({cancelQueries:(a:unknown)=>cancellations.push(a),invalidateQueries:(args:unknown)=>invalidations.push(args)})},
     '@/auth/account':{useAccount:()=>({account:{preferences,userId:'me',profile:{market:'RS'}}})},
-    '@/account/shared':{Group:view,back:()=>{returns++},useVisit:()=>()=>()=>true},'@/account/service-capacity':{ProviderDisclosure:noop},
+    '@/account/shared':{Group:view,Portrait:noop,back:()=>{returns++},useVisit:()=>()=>()=>true},'@/account/service-capacity':{ProviderDisclosure:noop},
     '@/data/requests':{useRead:()=>({data,fetchStatus:'idle'}),useCommand:()=>({clear:noop,run:async(op:string)=>writes.push(op)})},
     '@/alerts/use-activity':{useActivity:()=>({byTask:new Map(),byThread:new Map()})},
     '@/i18n':{useT:()=>translate,useLocale:()=>({t:translate,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop,countText:noop},
@@ -119,7 +123,12 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   mocks['@/jobs/details']={JobDetail:job}
   const taskRoute=load('app/zadatak/[id].tsx').default!
   const schedule=load('schedule/screen.tsx').ScheduleScreen!
-  mocks['./card']={AgreementTag:noop,CancellationInfo:noop}
+  mocks['@/i18n/quantities']={timeAgo:noop,countText}
+  mocks['@/jobs/format']=format
+  mocks['@/jobs/card']=load('jobs/card.tsx')
+  mocks['./capacity']=serviceCapacity
+  mocks['@/account/service-capacity']=load('account/service-capacity.tsx')
+  mocks['./card']=load('agreements/card.tsx')
   const agreement=load('agreements/details.tsx').AgreementPage!
   const earnings=load('account/earnings.tsx').EarningsScreen!
   const show=(screen:typeof job,value:object,key:string)=>act(async()=>{
@@ -217,11 +226,74 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       assert.equal(find('task-confirm'),undefined)
       assert.deepEqual(writes,[])
     })
+    await context.test('aktivni dogovor razdvaja profil, izjavu izvršioca i lični raspored',async()=>{
+      const person={id:taskId,name:'Ime izvršioca sa veoma dugim prezimenom',rating:null}
+      const detail={id,task:{...task,timeKind:'FLEXIBLE',startsAt:null},person,version:1,events:[],reviews:[],
+        owner:true,state:'ACTIVE',capacity:'PRIVATE',covers:2,amount:1000000,currency:'RSD',basis:'TOTAL'}
+      for (const [width,fontScale] of [[360,1],[412,1],[320,2]] as const) {
+        Object.assign(display,{width,fontScale})
+        await show(agreement,detail,'active')
+        assert.doesNotMatch(copy(),/Dogovoreno|Vaša izjava|Zakon o zaštiti potrošača|Lični unos u rasporedu/)
+        assert.ok(copy().includes(person.name))
+        assert.match(copy(),/2 osobe/)
+        assert.match(copy(),/Privatno lice/)
+        const schedule=get('agreement-schedule')
+        assert.equal(schedule.accessibilityLabel,'Fleksibilno, Lični unos u rasporedu')
+        assert.ok((schedule.style?.minHeight??0)>=44 && (schedule.style?.minWidth??0)>=44)
+        assert.equal(get('provider-info').accessibilityLabel,'Izjava izvršioca · Privatno lice')
+        const prior=route.length
+        await press('provider-info')
+        assert.equal(route.length,prior)
+        assert.equal(get('provider-info').accessibilityState?.expanded,true)
+        assert.match(copy(),/Zakon o zaštiti potrošača/)
+        await press('provider-info')
+        assert.doesNotMatch(copy(),/Zakon o zaštiti potrošača/)
+        await press('agreement-schedule')
+        assert.equal(route.at(-1),'/raspored?agreementId='+id)
+        await show(agreement,{...detail,owner:false},'active')
+        assert.equal(get('provider-info').accessibilityLabel,'Vaša izjava · Privatno lice')
+        assert.match(copy(),/Vaša izjava/)
+        assert.ok(get('step-submit'))
+      }
+      await show(agreement,{...detail,person:null},'active')
+      assert.match(copy(),/Kontakt nije dostupan/)
+      assert.match(copy(),/Izjava izvršioca · Privatno lice/)
+      await press('provider-info')
+      assert.match(copy(),/Zakon o zaštiti potrošača/)
+      await show(agreement,{...detail,capacity:'BUSINESS'},'active')
+      assert.equal(get('provider-info').accessibilityLabel,'Izjava izvršioca · Trgovac')
+      assert.doesNotMatch(copy(),/imate prava potrošača/)
+      await press('provider-info')
+      assert.match(copy(),/imate prava potrošača/)
+      assert.match(copy(),/Ime i poslovni kontakt trgovca/)
+      await show(agreement,{...detail,capacity:'BUSINESS',owner:false,person:null},'active')
+      assert.match(copy(),/Kontakt nije dostupan/)
+      assert.equal(get('provider-info').accessibilityLabel,'Vaša izjava · Trgovac')
+      assert.equal(get('provider-info').accessibilityState?.expanded,false)
+      await press('provider-info')
+      assert.match(copy(),/sami mu dostavite podatke/)
+      assert.doesNotMatch(copy(),/imate prava potrošača/)
+      await show(agreement,{...detail,capacity:null},'active')
+      assert.match(copy(),/Svojstvo nije potvrđeno/)
+      assert.doesNotMatch(copy(),/Privatno lice|Trgovac/)
+      assert.equal(find('provider-info'),undefined)
+      await show(agreement,{...detail,restricted:true,person:null},'active')
+      assert.equal(find('provider-disclosure'),undefined)
+      assert.doesNotMatch(copy(),/Privatno lice|Trgovac|Vaša izjava/)
+      assert.ok(get('agreement-schedule'))
+      for (const [state,text] of [['CANCELLED','Prekinuto'],['DONE','Završeno'],['CANCEL_PENDING','Predlog prekida']] as const) {
+        await show(agreement,{...detail,state,cancelUntil:task.startsAt},'state')
+        assert.ok(copy().includes(text))
+        assert.equal(!!find('agreement-schedule'),state==='CANCEL_PENDING')
+      }
+      assert.match(copy(),/Rok za odgovor je/)
+      assert.ok([...nodes].some(n=>n.label==='Tok dogovora'))
+    })
     await context.test('posle primedbe nema automatskog završetka, obe strane mogu do podrške',async()=>{
-      const detail={id,task,version:1,events:[],reviews:[],owner:false,state:'AWAITING',dueAt:null}
+      const detail={id,task:{...task,timeKind:'FIXED_WINDOW'},version:1,events:[],reviews:[],owner:false,state:'AWAITING',dueAt:null}
       await show(agreement,detail,'resubmitted')
       assert.match(copy(),/nema automatskog završetka/)
-      assert.equal(get('agreement-schedule').label,'Lični unos u rasporedu')
+      assert.equal(get('agreement-schedule').accessibilityLabel,region.formatDateTime(task.startsAt,task.zone,'sr-Latn')+', Lični unos u rasporedu')
       await press('agreement-problem-help')
       assert.deepEqual(target(),{kind:'AGREEMENT',fields:{agreementId:id},topic:'SERVICE'})
       await press('agreement-schedule')

@@ -8,7 +8,7 @@ export const preferences = {
   },
   'Preporuke zadataka': {
     'sr-Cyrl': 'Препоруке задатака', bs: 'Preporuke zadataka', hr: 'Preporuke zadataka',
-    sl: 'Predlagane naloge', mk: 'Препорачани задачи', sq: 'Detyrat e rekomanduara', en: 'Task recommendations',
+    sl: 'Predlagane naloge', mk: 'Препорачани задачи', sq: 'Detyrat e rekomanduara', en: 'Suggested tasks',
   },
   'Pitanja, prijave i dogovori': {
     'sr-Cyrl': 'Питања, пријаве и договори', bs: 'Pitanja, prijave i dogovori', hr: 'Pitanja, prijave i dogovori',

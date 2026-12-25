@@ -68,7 +68,7 @@ function Status({g}: {g:AgreementDetail}) {
   const {t,language}=useLocale()
   const format=(at:string)=>formatDateTime(at,g.task.zone,language)
   const last=g.events[g.events.length-1]
-  if (g.state==='ACTIVE') return <AgreementTag item={g} detail/>
+  if (g.state==='ACTIVE') return null
   const pending=g.state==='AWAITING'
   const decision=g.state==='CANCEL_PENDING'
   const clock=pending?g.dueAt:decision?g.cancelUntil:g.mayReview?g.reviewUntil:null
@@ -157,7 +157,9 @@ function Detail({g,section,choose,reload,access}:{
   // Keep a typed review available to its author until they close it.
   const reviewExpired=expired && panel==='review' && g.state==='DONE' && g.mayReview
   const action=panel && panel!=='menu' && panel!=='history' && (steps.includes(panel)||reviewExpired)?panel:undefined
-  const group=g.hasGroup?<Row art="people" testID="agreement-group" label={t('Zajednički razgovor')}
+  const person=g.person ? <PersonName person={g.person} link prominent
+    detail={job.people>1?countText('person',g.covers,language):undefined}/> : <T muted>{t('Kontakt nije dostupan')}</T>
+  const group=g.hasGroup?<Row icon={ChatCircleIcon} testID="agreement-group" label={t('Zajednički razgovor')}
     detail={groupCount?t('Nepročitane poruke')+' · '+countMark(groupCount):undefined}
     onPress={()=>go('/razgovor/'+g.taskId)}/>:undefined
   if (!owner && section==='messages' && !g.restricted) {
@@ -176,15 +178,14 @@ function Detail({g,section,choose,reload,access}:{
         {g.state==='CANCEL_PENDING' && <LinkButton label={t('Osvežite prikaz')} onPress={reload} disabled={access!=='active'}/>}
       </View> : <Status g={g}/>}
       <T tone="title" accessibilityRole="header">{job.title}</T>
-      {g.person ? <PersonName person={g.person} link prominent detail={job.people>1?countText('person',g.covers,language):undefined}/> :
-        <T muted>{t('Kontakt nije dostupan')}</T>}
-      <JobFacts job={job} agreed={g} extra={dateActive ?
-        <LinkButton testID="agreement-schedule" style={{alignSelf:'flex-start'}} label={t('Lični unos u rasporedu')}
-          onPress={()=>go('/raspored?agreementId='+g.id)}/>:undefined}/>
+      {g.restricted ? person : <ProviderDisclosure key={g.id+'-'+owner+'-'+g.capacity}
+        capacity={g.capacity} mine={!owner} agreement={{person,named:!!g.person?.name}}/>}
+      <JobFacts job={job} agreed={g} timeAction={dateActive ? {
+        testID:'agreement-schedule',label:t('Lični unos u rasporedu'),onPress:()=>go('/raspored?agreementId='+g.id),
+      }:undefined}/>
       {owner&&!g.restricted && <Button icon={ChatCircleIcon} variant="soft" label={t('Privatan razgovor')+(unreadDirect?' · '+countMark(unreadDirect):'')}
         testID="agreement-private" onPress={()=>go('/razgovor/'+g.applicationId)}/>}
       {group}
-      {!g.restricted && <ProviderDisclosure capacity={g.capacity} mine={!g.owner}/>}
       {g.reviews.length>0 && <><Rule/><Opinions g={g}/></>}
       <Rule/>
       <Description description={g.description?.trim()===job.title.trim()?null:g.description} mediaIds={g.mediaIds}

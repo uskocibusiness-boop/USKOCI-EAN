@@ -114,7 +114,8 @@ test('istek dok je prozor otvoren ili telefon u pozadini ne šalje zakašnjelu p
   const current={id:'demo',task,version:1,events:[],reviews:[],state:'CANCEL_PENDING',cancelUntil:closing()}
   data={...current,state:'ACTIVE'}
   await fire(()=>root.render(h(agreement,{id:'demo'})))
-  control('Dogovoreno')
+  control('step-submit')
+  assert.ok(!widgets.has('Dogovoreno'))
   data=current
   await fire(()=>root.render(h(agreement,{id:'demo'})))
   await press('step-accept')
