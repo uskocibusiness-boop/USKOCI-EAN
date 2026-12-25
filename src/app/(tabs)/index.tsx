@@ -16,15 +16,15 @@ import { useRead } from '@/data/requests'
 import { Retry } from '@/account/shared'
 import { accountId } from '@/account/logic'
 import { ListLoading, Reveal } from '@/ui/loading'
-import type { Agreement } from '@/agreements/models'
-import { AgreementCard } from '@/agreements/card'
+import type { AgreementListItem } from '@/agreements/groups'
+import { AgreementCard, TaskAgreementsCard } from '@/agreements/card'
 import { JobCard } from '@/jobs/card'
 import { useOpenSuggestions } from '@/jobs/use-deadline'
 import { ApplicationCard } from '@/jobs/application-card'
 import type { JobCardData, Application } from '@/jobs/models'
 
 type Resume={id:string;role:'NEED'|'WORKER';stage:'ASK'|'READY'}
-type Feed={ agreements:Agreement[]; suggestions:JobCardData[]; tasks:JobCardData[]; applications:Application[]; resume?:Resume }
+type Feed={ agreements:AgreementListItem[]; suggestions:JobCardData[]; tasks:JobCardData[]; applications:Application[]; resume?:Resume }
 
 function ResumeLine({draft,margin}:{draft:Resume;margin:number}) {
   const t=useT()
@@ -143,7 +143,7 @@ export default function Home() {
   const focused=useIsFocused()
   const cache = useQueryClient()
   const [manual,refresh] = useState(false)
-  const result = useRead<Feed>('home.feed',{},focused,45_000)
+  const result = useRead<Feed>('home.feed',{byTask:true},focused,45_000)
   function reload() {
     refresh(true)
     void Promise.allSettled([
@@ -152,7 +152,12 @@ export default function Home() {
     ]).finally(() => refresh(false))
   }
   const feed=result.data
-  const {visible,measure}=useTaskViewport()
+  const tasks=useTaskViewport()
+  const agreements=useTaskViewport()
+  function measure(change:{height?:number;scroll?:number;feed?:number}) {
+    tasks.measure(change)
+    agreements.measure(change)
+  }
   const suggestions=useOpenSuggestions(feed?.suggestions,focused)
   const { margin,gap } = homeLayout(width,fontScale,2)
   return <Screen tab scroll={false} header={<MainHeader />}>
@@ -169,11 +174,15 @@ export default function Home() {
         !feed || result.isError ? <Retry error={result.error} reload={reload}/> :
         <Reveal style={{gap:16}} onLayout={e=>measure({feed:e.nativeEvent.layout.y})}>
           <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
-            render={(item,align) => <AgreementCard item={item} compact align={align}/>}/>
+            onLayout={({nativeEvent:{layout}})=>agreements.measure({y:layout.y,size:layout.height})}
+            previews={focused && agreements.visible && feed.agreements.some(item=>'ownerSummary' in item)}
+            render={(item,align,visible) => 'ownerSummary' in item ?
+              <TaskAgreementsCard item={item} active compact align={align} photos={visible}/> :
+              <AgreementCard item={item} compact align={align}/>}/>
           <Rail heading={t('Za mene')} link={t('Sve preporuke')} to="/zadaci?forMe=1" items={suggestions}
             render={(job,align) => <JobCard job={job} compact align={align}/>}/>
           <Rail heading={t('Moji zadaci')} link={t('Svi moji zadaci')} to="/moji-zadaci" items={feed.tasks}
-            onLayout={({nativeEvent:{layout}})=>measure({y:layout.y,size:layout.height})} previews={focused && visible}
+            onLayout={({nativeEvent:{layout}})=>tasks.measure({y:layout.y,size:layout.height})} previews={focused && tasks.visible}
             render={(job,align,visible) => <JobCard job={job} own compact align={align} showApplicantPhotos={visible}/>}/>
           <Rail heading={t('Moje prijave')} link={t('Sve prijave')} to="/moje-prijave" items={feed.applications}
             render={(item,align) => <ApplicationCard item={item} compact align={align}/>}/>

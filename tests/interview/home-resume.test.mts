@@ -171,3 +171,29 @@ for (const visible of [false,true]) {
     assert.equal(cache.getQueryState(key)?.isInvalidated,false)
   })
 }
+
+for(const visibleGrouped of [true,false]) {
+  test('changing a draft protects grouped and legacy home reads independently, grouped visible '+visibleGrouped,async t=>{
+    const {cache,observe}=setup(t)
+    const grouped=['home.feed',{byTask:true}]
+    const [visibleKey,hiddenKey]=visibleGrouped ? [grouped,home] : [home,grouped]
+    const hidden=observe(hiddenKey)
+    const visible=observe(visibleKey)
+    hidden.focus(false)
+    for(let i=0;i<3;i++) invalidateInterview(cache,'NEED')
+    assert.equal(hidden.reads[0].signal.aborted,true)
+    assert.equal(visible.reads[0].signal.aborted,false)
+    hidden.reads[0].finish(1)
+    visible.reads[0].finish(1)
+    await settle()
+    assert.equal(cache.getQueryData(hiddenKey),undefined)
+    assert.equal(visible.reads.length,2)
+    visible.reads[1].finish(2)
+    hidden.focus(true)
+    assert.equal(hidden.reads.length,2)
+    hidden.reads[1].finish(3)
+    await settle()
+    assert.equal(cache.getQueryData(visibleKey),2)
+    assert.equal(cache.getQueryData(hiddenKey),3)
+  })
+}

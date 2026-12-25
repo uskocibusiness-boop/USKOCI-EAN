@@ -1,7 +1,7 @@
 import { memo, useContext } from 'react'
 import { ThreadCounts } from '@/alerts/use-activity'
 import { countMark } from '@/alerts/activity'
-import { ArrowBendUpLeftIcon, CaretRightIcon, ChatCircleIcon, ClockIcon, ListChecksIcon, PaperPlaneTiltIcon } from '@/ui/icons'
+import { ArrowBendUpLeftIcon, CaretRightIcon, ChatCircleIcon, ClockIcon, FlagIcon, ListChecksIcon, PaperPlaneTiltIcon, StarIcon } from '@/ui/icons'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale, type Translator } from '@/i18n'
@@ -57,8 +57,8 @@ export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:b
 }
 // The price and schedule belong to the publication. Only the task's own
 // agreement tab shows individual offers, private threads and decisions.
-export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, active, period, photos }:{
-  item:TaskAgreements; active:boolean; period?:DateSpan; photos:boolean
+export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, active, period, photos, compact, align }:{
+  item:TaskAgreements; active:boolean; period?:DateSpan; photos:boolean; compact?:boolean; align?:boolean
 }) {
   const { t,language }=useLocale()
   const { width,fontScale }=useWindowDimensions()
@@ -69,6 +69,9 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
   const reply=!!summary.actionUntil && !actionExpired
   const review=!!summary.reviewUntil && !reviewExpired
   const tone=summary.problem ? 'red' : waiting || reply ? 'amber' : active || review ? 'green' : 'gray'
+  // A group may have several open actions. Show the next decision first,
+  // keep the problem outline and announce every outstanding action.
+  const Cue=reply ? ArrowBendUpLeftIcon : waiting ? ListChecksIcon : summary.problem ? FlagIcon : review ? StarIcon : null
   const title=[task.title,t('Vi ste objavili'),summary.problem && t('Prijavljen problem'),
     waiting && t('Proverite završetak'),
     reply && t('Odgovorite na predlog prekida'),
@@ -77,11 +80,12 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
   const dates=summary.matchedDates
   const calendar=period && dates && validSpan(dates) &&
     period.fromDate<=dates.fromDate && dates.toDate<=period.toDate && dateLabel(dates,language)
-  return <Touch quiet testID={'agreement-task-'+item.taskId} style={[s.card,statusFrame[tone],width<360 && s.narrow]}
+  return <Touch quiet testID={'agreement-task-'+item.taskId}
+    style={[s.card,statusFrame[tone],width<360 && s.narrow,compact && {padding:15,gap:10,flexGrow:1}]}
     onPress={()=>router.push('/zadatak/'+item.taskId+'?tab=agreements')}>
-    <T tone="card" accessibilityLabel={title} {...cardTitleLayout(fontScale,3)}>{task.title}</T>
-    <PriceLine price={task} offersLabel={t('Po dogovoru')}/>
-    <JobFacts job={task} hidePrice/>
+    <T tone="card" accessibilityLabel={title} {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{task.title}</T>
+    <PriceLine price={task} small={compact} offersLabel={t('Po dogovoru')}/>
+    <JobFacts job={task} hidePrice compact={compact}/>
     {calendar && <T tone="small" muted>
       {active?t('Datum sklapanja'):t('Datum završetka ili prekida')} · {calendar}
     </T>}
@@ -92,6 +96,9 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
         <T tone="detail" ink={color.green} style={{flexShrink:1}} accessibilityLabel={t('Dogovori')+', '+count}>{count}</T>
         <CaretRightIcon color={color.green} size={14} weight="bold"/>
       </View>
+      {Cue && <View style={{marginLeft:'auto'}} accessible={false} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <Cue size={19} weight="bold" color={reply || waiting ? color.amber : summary.problem ? color.destructive : color.green}/>
+      </View>}
     </View>
   </Touch>
 })

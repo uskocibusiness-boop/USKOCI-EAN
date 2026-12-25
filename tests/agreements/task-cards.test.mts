@@ -50,6 +50,8 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
   const t=(s:string)=>language==='sr-Latn'?s:catalog[s]?.[language]??s
   const texts:React.ReactNode[]=[],labels:string[]=[],routes:string[]=[],photos:(string|null)[]=[],actions:Props[]=[]
   const box=(p:Props)=>p.children
+  const cues:string[]=[]
+  const cue=(type:string)=>()=>{cues.push(type);return null}
   let neutral=0,arrows=0,request:Record<string,unknown>={},cursor:unknown
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'expo-router':{router:{push:(path:string)=>routes.push(path)}},
@@ -73,7 +75,8 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
         if(p.accessibilityLabel)labels.push(p.accessibilityLabel)
         return null
       }},
-    '@/ui/icons':{CaretRightIcon:()=>{arrows++;return null},UserIcon:()=>{neutral++;return null}},
+    '@/ui/icons':{FlagIcon:cue('flag'),StarIcon:cue('review'),ListChecksIcon:cue('check'),ArrowBendUpLeftIcon:cue('reply'),
+      CaretRightIcon:()=>{arrows++;return null},UserIcon:()=>{neutral++;return null}},
     '@/ui/loading':{Reveal:box},'@/ui/art':{Art:empty},'@/ui/search':{SearchBar:empty},
     '@/account/shared':{Portrait:(p:{avatarId:string|null})=>{photos.push(p.avatarId);return null}},
     '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map())},'@/alerts/activity':activity,
@@ -101,7 +104,7 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
     for (const action of actions) action.onPress!()
   } finally { root.unmount() }
   const border=Object.assign({},...[actions[0]?.style].flat().filter(Boolean)).borderColor
-  return {t,texts,labels,actions,routes,photos,neutral,arrows,request,cursor,border}
+  return {t,texts,labels,actions,routes,photos,neutral,arrows,request,cursor,border,cues}
 }
 
 test('one owner task exposes the public price once and opens all agreements with one press',()=>{
@@ -140,6 +143,10 @@ test('owner calls to action are voiced and respect server deadlines without extr
     render([{...card,ownerSummary:{...card.ownerSummary,...change}}])
   const future='2026-12-26T08:15:00Z'
   const waiting=inspect({waiting:true})
+  assert.deepEqual(inspect({}).cues,[])
+  assert.deepEqual(waiting.cues,['check'])
+  assert.deepEqual(inspect({problem:true}).cues,['flag'])
+  assert.deepEqual(inspect({reviewUntil:future}).cues,['review'])
   assert.equal(waiting.border,theme.statusFrame.amber.borderColor)
   assert.match(waiting.labels[0]!,/Proverite završetak/)
   const mixed=inspect({problem:true,actionUntil:future})
@@ -150,7 +157,9 @@ test('owner calls to action are voiced and respect server deadlines without extr
   assert.equal(both.border,theme.statusFrame.red.borderColor)
   assert.match(both.labels[0]!,/Prijavljen problem, Proverite završetak, Odgovorite na predlog prekida/)
   assert.deepEqual(both.texts,waiting.texts)
+  assert.deepEqual(both.cues,['reply'])
   const after=inspect({waiting:true,actionUntil:now})
+  assert.deepEqual(after.cues,['check'])
   assert.equal(after.border,theme.statusFrame.amber.borderColor)
   assert.match(after.labels[0]!,/Proverite završetak/)
   assert.doesNotMatch(after.labels[0]!,/Odgovorite na predlog prekida/)
@@ -159,6 +168,7 @@ test('owner calls to action are voiced and respect server deadlines without extr
   assert.doesNotMatch(only.labels[0]!,/Proverite završetak/)
   assert.match(inspect({reviewUntil:future}).labels[0]!,/Ocenite saradnju/)
   const expired=inspect({actionUntil:now,reviewUntil:now})
+  assert.deepEqual(expired.cues,[])
   assert.equal(expired.border,theme.statusFrame.green.borderColor)
   assert.doesNotMatch(expired.labels[0]!,/Odgovorite|Ocenite/)
 })

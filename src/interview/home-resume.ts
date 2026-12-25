@@ -12,10 +12,17 @@ export function invalidateInterview(cache:QueryClient,role:Role,all=false) {
       (role==='WORKER' && !q.isActive() && ['work.profile','work.person','drafts.list'].includes(String(q.queryKey[0])))
     ),
   },{revert:true})
-  const home=cache.getQueryCache().find({queryKey:['home.feed',{}]})
-  if (home?.state.fetchStatus==='fetching' && !home.isActive()) void home.cancel({revert:true})
-  const pending=home?.state.fetchStatus==='fetching' && home.isActive() ? home.promise : undefined
-  if (home && pending) {
+  // Protect both the legacy home key and the grouped feed during a transition.
+  const waiting=new Set<string>()
+  for (const home of cache.getQueryCache().findAll({queryKey:['home.feed']})) {
+    if (home.state.fetchStatus!=='fetching') continue
+    if (!home.isActive()) {
+      void home.cancel({revert:true})
+      continue
+    }
+    const pending=home.promise
+    if (!pending) continue
+    waiting.add(home.queryHash)
     const follow=()=>{
       // A replacement read already includes this change. Do not retry
       // failures or refresh an observer that has since lost focus.
@@ -27,7 +34,7 @@ export function invalidateInterview(cache:QueryClient,role:Role,all=false) {
     void pending.then(follow,follow)
   }
   void cache.invalidateQueries({predicate:q=>{
-    if (q===home) return !pending
+    if (q.queryKey[0]==='home.feed') return !waiting.has(q.queryHash)
     if (!all) return q.queryKey[0]==='drafts.list'
     return (role==='WORKER' && q.queryKey[0]==='applications.get') ||
       ['tasks','drafts','work','home'].includes(String(q.queryKey[0]).split('.')[0])
