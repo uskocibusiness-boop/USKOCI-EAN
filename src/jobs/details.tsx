@@ -115,16 +115,25 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
   const focused=useIsFocused()
   const activity=useActivity(focused && job.mine)
   const expired=useDeadline(job.state==='OPEN'||job.state==='CLOSED'?job.closesAt:null,focused)
-  const [panel,setPanel]=useState<{kind:'menu'|'apply';key:number;state:'open'|'closed'|'paused';version:number}>()
-  function open(kind:'menu'|'apply') {
-    if (kind==='apply' && applyStatus(job)!=='available') return
-    setPanel(previous=>({kind,state:'open',version:job.version,
-      key:kind==='apply' && previous?.state==='paused' ? previous.key : (previous?.key??0)+1}))
+  // Opening task options must not replace an applicant's suspended draft.
+  const [menu,setMenu]=useState<{key:number;version:number|null}>()
+  const [panel,setPanel]=useState<{key:number;state:'open'|'closed'|'paused';version:number}>()
+  const menuVisible=!offline && focused && menu?.version!=null && menu.version===job.version
+  const closeMenu=()=>setMenu(current=>current && {...current,version:null})
+  useEffect(()=>{
+    if (menu?.version!=null && !menuVisible) closeMenu()
+  },[menu,menuVisible])
+  function openApplication() {
+    if (menuVisible || applyStatus(job)!=='available') return
+    setPanel(previous=>({state:'open',version:job.version,
+      key:previous?.state==='paused' ? previous.key : (previous?.key??0)+1}))
   }
   const close=()=>setPanel(current=>current && {...current,state:'closed'})
   const current=job.mine?section:'overview'
   useEffect(()=>view(initial),[initial,applicationId])
-  const options=()=>open('menu')
+  function options() {
+    if (!visible) setMenu(last=>({key:(last?.key??0)+1,version:job.version}))
+  }
   function checkOnReturn(path:string) {
     // Refetch this task when it regains focus, even after a brief visit.
     // A late response from before this visit would mark a stale conflict fresh.
@@ -138,8 +147,8 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
   // reopen in this visit may resume typing, never the prior consent to send.
   const timedOut=expired && availability==='closed' && job.state==='OPEN' && !job.restricted && job.free>0
   const visible=!offline && focused && panel?.state==='open' && panel.version===job.version &&
-    (panel.kind!=='apply'||availability==='available'||timedOut)
-  const paused=!visible && focused && panel?.kind==='apply' && panel.state!=='closed' && availability==='available'
+    !menuVisible && (availability==='available'||timedOut)
+  const paused=!visible && focused && !!panel && panel.state!=='closed' && availability==='available'
   useEffect(()=>{
     if (!panel || visible) return
     const state=paused?'paused':'closed'
@@ -164,7 +173,7 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
         onPress={()=>checkOnReturn('/podrska?taskId='+job.id+'&topic=SERVICE')}/>
     </>; break
     case 'available': footer=<Button testID="apply" label={job.priceMode==='OFFERS'?t('Pošaljite ponudu'):t('Prijavite se za zadatak')}
-      onPress={()=>open('apply')}/>; break
+      onPress={openApplication}/>; break
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
     counts={{applications:job.pending,agreements:job.agreementCount,messages:activity.byTask.get(job.id)}}/>:undefined
@@ -176,13 +185,13 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
       </ThreadCounts.Provider> :
       current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired} queue={tab==='applications' && !applicationId}/> :
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
-    {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={visible}
-      close={close} reload={reload}/>}
+    {menu && <TaskOptions key={menu.key} job={job} visible={menuVisible}
+      close={closeMenu} reload={reload}/>}
   </Screen>
   // Keep the draft mounted across a network retry, but never expose a stale task.
   return <>
     {offline ?? page}
-    {panel?.kind==='apply' && <Apply key={panel.key} job={job} visible={visible} paused={paused}
+    {panel && <Apply key={panel.key} job={job} visible={visible} paused={paused}
       close={close} reload={reload}/>}
   </>
 }

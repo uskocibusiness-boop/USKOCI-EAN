@@ -13,7 +13,7 @@ import type { Job } from '../../src/jobs/models.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;keyboard?:boolean;disabled?:boolean;visible?:boolean;onClose?():void
+type Control={testID?:string;children?:React.ReactNode;footer?:React.ReactNode;end?:React.ReactNode;keyboard?:boolean;disabled?:boolean;visible?:boolean;onClose?():void
   selected?:boolean;value?:string;onPress?():void;onChangeText?(v:string):void}
 
 test('a capacity suggestion stays visible and editable, while only sending declares the actual choice',async context=>{
@@ -25,7 +25,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
   function widget(p:Control) {
     React.useLayoutEffect(()=>{mounted.add(p);return ()=>{mounted.delete(p)}})
     if (p.visible===false) return null
-    return typeof p.children==='string'||typeof p.children==='number'?null:h(React.Fragment,null,p.children,p.footer)
+    return typeof p.children==='string'||typeof p.children==='number'?null:h(React.Fragment,null,p.end,p.children,p.footer)
   }
   const control=(id:string)=>[...mounted].find(w=>w.testID===id)
   const texts=()=>[...mounted].flatMap(w=>typeof w.children==='string'?[w.children]:[]).join('\n')
@@ -44,7 +44,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
     'react-native':{View:widget,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},
       useWindowDimensions:()=>({width:320,height:640,fontScale:1.65})},
     'expo-router':{router:{replace:noop}},'@/ui/icons':new Proxy({},{get:()=>noop}),
-    '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Chip:widget,Notice:widget},
+    '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Row:widget,Field:widget,Chip:widget,Notice:widget},
     '@/ui/theme':{color:{}},'@/ui/page':{Sheet:widget},
     '@/i18n':{useLocale:()=>({t,language:'sr-Latn'}),useT:()=>t},'@/i18n/quantities':{countText:noop},
     '@/account/shared':{useVisit:()=>()=>()=>true},
@@ -209,6 +209,10 @@ test('a capacity suggestion stays visible and editable, while only sending decla
         readError=undefined
         await refresh({capacityHint:'BUSINESS'})
         assert.ok(!control('apply-send'))
+        await press('detail-more')
+        assert.ok(control('task-support') && !control('apply-send'))
+        await act(async()=>{control('task-options')!.onClose!()})
+        assert.ok(!control('task-support') && !control('apply-send'))
         await press('apply')
         assert.equal(control('apply-note')!.value,'Sintetička poruka')
         assert.equal(control('apply-offer')!.value,'1200')
