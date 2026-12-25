@@ -1,6 +1,6 @@
 import { fitPoints, MAX_ZOOM, project, validPoint, worldSize, type Frame } from './geometry.ts'
-import { pinScale, selectedScale } from './symbols.ts'
-import type { MapCamera, MapMarker, MapPoint } from './types.ts'
+import { clusterPin, pinOffsets, pinScale, selectedScale } from './symbols.ts'
+import type { MapBounds, MapCamera, MapMarker, MapPoint } from './types.ts'
 
 export type PinGroup = {
   ids: string[]
@@ -10,6 +10,7 @@ export type PinGroup = {
   selected: boolean
   price: string | null
   role: MapMarker['role']
+  layout?: PinLayout
 }
 
 function plainPoint({ latitude, longitude }: MapPoint): MapPoint {
@@ -17,6 +18,33 @@ function plainPoint({ latitude, longitude }: MapPoint): MapPoint {
 }
 
 type Projected = ReturnType<typeof project>
+
+export type PinFrame = Frame & Readonly<{ center: MapPoint; bounds?: MapBounds }>
+export type LabelSize = Readonly<{ width: number; height: number }>
+export type PinLayout = Readonly<{ x: number; y: number; label?: LabelSize }>
+
+// The map has no pitch or bearing. Use its native viewport when available,
+// just as viewport() does when accounting for different pixel ratios.
+export function pinPixels(zoom: number, frame?: PinFrame | null) {
+  const scale = worldSize(zoom)
+  const bounds = frame?.bounds
+  if (frame && bounds && bounds.north > bounds.south && bounds.east > bounds.west && bounds.east - bounds.west < 180) {
+    const nw = { longitude: bounds.west, latitude: bounds.north }
+    const se = { longitude: bounds.east, latitude: bounds.south }
+    if (validPoint(nw) && validPoint(se)) {
+      const a = project(nw), b = project(se)
+      if (b.x > a.x && b.y > a.y) return { x: frame.width / (b.x - a.x), y: frame.height / (b.y - a.y) }
+    }
+  }
+  return { x: scale, y: scale }
+}
+
+export function pinDelta(tip: MapPoint, origin: Projected, scale: Projected) {
+  const p = project(tip)
+  const delta = p.x - origin.x
+  return { x: (delta - Math.round(delta)) * scale.x, y: (p.y - origin.y) * scale.y }
+}
+
 const horizontal = (dx: number) => Math.min(Math.abs(dx), 1 - Math.abs(dx))
 
 // A wide overview can show a count. From city zoom onwards measure the
@@ -115,24 +143,40 @@ export function clusterTarget(group: PinGroup, zoom: number, visible: Frame): Ma
   return { center: target.center, zoom: next }
 }
 
-/** Native hitboxes can include a neighbour and multiple layers per job.
- * Prefer the touched tip, then the nearest icon centre. Never offset a pin. */
+/** A native hitbox may include neighbours and multiple layers of the same job.
+ * Keep the original tip priority. On spread cards, hit the actual shifted
+ * icon or its displayed price, not a point half way between rows. */
 export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unknown[],
-  point: MapPoint, zoom: number): PinGroup | undefined {
+  point: MapPoint, zoom: number, frame?: PinFrame | null): PinGroup | undefined {
   const touch = validPoint(point) && Number.isFinite(zoom) ? project(point) : undefined
-  const scale = worldSize(zoom)
+  const scale = pinPixels(zoom, frame)
   let best: PinGroup | undefined
   let distance = Infinity
   for (const key of new Set(keys)) {
     const group = typeof key === 'string' ? byKey.get(key) : undefined
     if (!group) continue
     if (!touch) return group
-    const tip = project(group.anchor)
-    const dx = horizontal(touch.x - tip.x) * scale
-    const dy = (touch.y - tip.y) * scale
-    const fromTip = Math.hypot(dx, dy)
-    const centre = group.count > 1 ? 0 : group.selected ? 192 * selectedScale / 2 : 168 * pinScale / 2
-    const score = fromTip < 4 ? fromTip - 4 : Math.hypot(dx, dy + centre)
+    const offset = group.layout
+    const d = pinDelta(group.anchor, touch, scale)
+    const dx = Math.abs(d.x + (offset?.x ?? 0))
+    const dy = -d.y - (offset?.y ?? 0)
+    const tip = Math.hypot(dx, dy)
+    const height = group.selected ? 192 * selectedScale : 168 * pinScale
+    let score = Math.hypot(dx, dy + height / 2)
+    if (group.count > 1) {
+      // The wide head covers both the original symbol and the count. Keep the tip tappable.
+      const { halfWidth, radius, headY } = clusterPin
+      const head = Math.hypot(Math.max(0, dx - (halfWidth - radius)), dy + headY)
+      const tail = Math.hypot(Math.max(0, dx + dy, dx - 16), Math.max(0, dy, -headY - dy))
+      score = offset ? Math.min(Math.max(0, head - radius), tail) : Math.min(tip, head)
+    }
+    if (offset && group.count === 1) {
+      const body = Math.hypot(Math.max(dx - (group.selected ? 20 : 16.5), 0), Math.max(-height - dy, 0, dy))
+      const box = offset.label
+      const label = box ? Math.hypot(Math.max(dx - box.width / 2, 0), Math.max(3 - dy, 0, dy - box.height)) : Infinity
+      score = Math.min(body, label)
+    }
+    if (tip < 4) score = tip - 4
     if (score < distance || (score === distance && group.selected)) {
       best = group
       distance = score
@@ -156,7 +200,8 @@ export function markerData(groups: readonly PinGroup[]) {
         key, image, selected: group.selected,
         priority: group.selected ? 3 : cluster ? 1 : 2,
         label: cluster ? (group.count > 999 ? '999+' : String(group.count)) : '',
-        ...(group.price ? { price: group.price } : {}),
+        ...(group.price && (!group.layout || group.layout.label) ? { price: group.price } : {}),
+        ...(group.layout && (group.layout.x || group.layout.y) ? pinOffsets(group.layout, group.selected) : {}),
       },
     }
   })

@@ -14,7 +14,8 @@ import {
   commandCamera, MAX_ZOOM, MIN_ZOOM, nativeCamera, sameCamera, validPoint, viewport, visibleFrame,
   type Frame, type VisibleFrame,
 } from './geometry.ts'
-import { clusterTarget, type PinGroup } from './markers.ts'
+import { clusterTarget, type PinFrame, type PinGroup } from './markers.ts'
+import { browseTarget } from './spread.ts'
 import { Pins } from './pins.tsx'
 import { styleJson } from './style.ts'
 import type { CameraReason, MapBounds, MapCamera, MapMarker, TaskMapProps } from './types.ts'
@@ -100,7 +101,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
   // At the deadline keep offering the existing manual fallback to callers.
   // The current map may still finish. A native or camera failure needs a retry.
   const status = phase === 'slow' ? 'error' : phase
-  const [zoom, setZoom] = useState(seed.zoom)
+  const [rendered, setRendered] = useState<{ zoom: number; frame: PinFrame | null }>({ zoom: seed.zoom, frame: null })
   const [browsed, setBrowsed] = useState(false)
   const [initial] = useState<InitialViewState>(() => ({
     center: [seed.center.longitude, seed.center.latitude], zoom: seed.zoom, pitch: 0, bearing: 0,
@@ -121,7 +122,11 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     const view = viewport(last.current.camera, current.visible, last.current.frame)
     if (!view) return
     current.remember(last.current.camera)
-    setZoom(view.zoom)
+    // Keep hit testing and the drawing anchored to the same settled viewport.
+    const frame = current.options.mode === 'browse' ? {
+      center: view.center, bounds: view.bounds, width: current.visible.width, height: current.visible.height,
+    } : null
+    setRendered({ zoom: view.zoom, frame })
     current.options.onCamera?.(view, reason)
     if (reason === 'gesture' && current.options.mode === 'pick') current.options.onPick?.(view.center)
   }, [])
@@ -211,7 +216,8 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     const current = live.current
     if (!current.visible || current.status !== 'ready' || current.options.interactive === false) return
     if (group.count === 1) { current.options.onSelect?.(group.ids[0]!); return }
-    const target = clusterTarget(group, last.current.camera.zoom, current.visible)
+    const resolve = current.options.mode === 'browse' ? browseTarget : clusterTarget
+    const target = resolve(group, last.current.camera.zoom, current.visible)
     const next = target && nativeCamera(target, current.visible)
     if (next) move(next, 'cluster')
     else current.options.onCluster?.([...group.ids])
@@ -250,7 +256,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
       }}>
       <Camera ref={camera} initialViewState={initial} minZoom={MIN_ZOOM} maxZoom={MAX_ZOOM} />
       <Pins markers={pick ? none : options.markers ?? none} selectedId={options.selectedId ?? null}
-        me={options.me ?? null} zoom={zoom} preview={options.mode === 'preview'} onPress={pressGroup} />
+        me={options.me ?? null} zoom={rendered.zoom} frame={rendered.frame} preview={options.mode !== 'browse'} onPress={pressGroup} />
     </NativeMap>
     {visible && status === 'ready' && <>
       {pick && <Pin visible={visible} end={options.pinRole === 'end'} />}

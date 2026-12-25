@@ -129,6 +129,20 @@ test('a local stop never becomes a station or a duplicate landmark', () => {
   assert.deepEqual(names('poi', 16, { class: 'shop', name: 'Trgovina' }), [])
 })
 
+function checkOffset(input: unknown, key: 'icon-offset' | 'text-offset', layer: string, native: string) {
+  const icon = key === 'icon-offset'
+  const method = icon ? 'iconOffset' : 'textOffset'
+  const field = icon ? 'pinOffset' : 'priceOffset'
+  const y = icon ? 0 : layer === 'uskoci-selected-price' ? .4 : .35
+  assert.ok(native.includes('PropertyFactory.' + method + '(styleValue.getExpression())'), key)
+  assert.deepEqual(value(input, 16, { type: 'Point', properties: {} }), [0, y])
+  for (const xy of [[-23.75, 49], [0, -15.5], [11.5, 0]]) {
+    const result = value(input, 20, { type: 'Point', properties: { [field]: xy } })
+    assert.ok(Array.isArray(result) && result.length === 2 && result.every(Number.isFinite), key)
+    assert.deepEqual(result, xy)
+  }
+}
+
 test('RN symbol properties match Android array setters as well as the style specification', () => {
   // MapLibre Native 11.x accepts a number in the spec for icon-padding,
   // but its RN bridge unconditionally reads an array for a non-expression.
@@ -147,7 +161,23 @@ test('RN symbol properties match Android array setters as well as the style spec
       if (type === 'String') {
         assert.equal(value[0], 'literal')
         assert.ok(Array.isArray(value[1]) && value[1].every(item => typeof item === 'string'))
+      } else if ((key === 'icon-offset' || key === 'text-offset') && typeof value[0] === 'string') {
+        checkOffset(value, key, layer.id, native)
       } else assert.ok(value.every(Number.isFinite), key)
     }
   }
+})
+
+test('one bottom-anchored cluster keeps all count lengths alongside the brand mark', () => {
+  const layer = markerLayers('#17221D','#FFFFFF').find(layer => layer.id === 'uskoci-pins')!
+  assert.equal(layer.layout?.['icon-anchor'], 'bottom')
+  assert.deepEqual(layer.paint?.['text-translate'], [10.5, -34])
+  for (const [label, size] of [['2',17],['12',17],['99',17],['123',13],['999',13],['999+',11]] as const) {
+    const feature: Feature = { type: 'Point', properties: { image: 'cluster', label } }
+    assert.equal(value(layer.layout?.['icon-size'], 15, feature), 1 / 3)
+    assert.equal(value(layer.layout?.['text-field'], 15, feature), label)
+    assert.equal(value(layer.layout?.['text-size'], 15, feature), size)
+  }
+  const single: Feature = { type: 'Point', properties: { image:'pin', label:'' } }
+  assert.equal(value(layer.layout?.['text-field'], 15, single), '')
 })
