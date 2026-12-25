@@ -49,7 +49,7 @@ function mountRoom(width=320,fontScale=1.6,keyboardY?:number) {
     '@/data/client':{backend:()=>({auth:{getSession:async()=>({error:true})}})},'expo-crypto':{randomUUID:()=>'fixture'},
     '@/alerts/presence':{chatPresence:{enter:()=>noop,start:noop,showing:()=>false}},
     '@/ui/page':{Empty:marker('empty'),Screen:widget,Sheet:widget,Rule:noop},'@/ui/controls':{IconButton:widget,Row:widget,T:widget,Touch:widget},
-    '@/ui/art':{Art:noop},'@/account/shared':{Portrait:widget},'@/ui/theme':{color:{}},
+    '@/ui/art':{Art:marker('illustration')},'@/account/shared':{Portrait:widget},'@/ui/theme':{color:{}},
     '@/media':{VoicePlayer:widget,MediaPhoto:widget},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},
     './models':models,'./reply':reply,'./refresh':refresh,'./composer':{Composer:marker('composer')},
@@ -109,7 +109,12 @@ test('the private introduction survives the first post without becoming a post o
       assert.equal(text(note.text).length,1)
       for (const next of [{...thread,applicationNote:undefined},{...thread,restricted:true},{...thread,kind:'GROUP' as const}]) {
         await show(next)
-        assert.ok(!text(note.text).length && find('empty').length===1)
+        assert.equal(text(note.text).length,0)
+        if (next.kind==='GROUP') {
+          assert.equal(find('empty').length,0)
+          assert.equal(find('illustration').length,0)
+          assert.equal(text('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.').length,1)
+        } else assert.equal(find('empty').length,1)
       }
       await show(thread,'different-room')
       assert.equal(text(note.text).length,0)
@@ -130,6 +135,7 @@ test('a group with posts stays visibly identified above a short keyboard viewpor
     try{
       await show(group)
       assert.equal(find('post-first').length,1)
+      assert.equal(text('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.').length,0)
       assert.equal(find('composer').length,1)
       assert.equal(text(y?'Grupa':'Zajednički razgovor').length,1)
       assert.equal(text(group.title).length,y?0:1)

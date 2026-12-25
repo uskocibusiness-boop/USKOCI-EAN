@@ -28,7 +28,7 @@ type Faces = NonNullable<Thread['members']>
 // The list of messages may include former members. Use only the people
 // the current viewer can still see in the latest group response.
 function GroupPortraits({ faces, narrow }: { faces:Faces; narrow:boolean }) {
-  if (!faces.length) return <Art name="people" size={narrow?36:42}/>
+  if (!faces.length) return null
   const stacked=narrow && faces.length===3
   const size=stacked?22:narrow?27:32
   return <View testID="group-portraits" style={stacked?s.cluster:s.faces}
@@ -221,9 +221,10 @@ function Conversation({id,navigation,groupId}:RoomProps) {
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
     {!posts.length ? <ScrollView keyboardDismissMode="on-drag" contentContainerStyle={intro && [s.list,s.noteOnly]}>
-      {intro ?? <Empty art={group?'people':'chat'} title={group ? t('Zajednički razgovor') : t('Privatan razgovor')}
-        detail={group ? t('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.') :
-          t('Ove poruke ostaju između vas dvoje i posle izbora.')}/>}
+      {group ? <T tone="detail" muted style={s.groupPrivacy}>
+        {t('Poruke ovde vide učesnici grupe. Lične podatke razmenite privatno.')}
+      </T> : intro ?? <Empty art="chat" title={t('Privatan razgovor')}
+        detail={t('Ove poruke ostaju između vas dvoje i posle izbora.')}/>}
     </ScrollView> :
       <FlatList testID="thread-posts" ref={list} inverted data={posts} keyExtractor={postKey}
         viewabilityConfig={readView} onViewableItemsChanged={result.onViewableItemsChanged}
@@ -298,5 +299,6 @@ const s=StyleSheet.create({
   surface:{backgroundColor:color.paper},
   list:{paddingHorizontal:12,paddingTop:12,paddingBottom:18,maxWidth:750,width:'100%',alignSelf:'center'},
   noteOnly:{flexGrow:1,justifyContent:'flex-end'},
+  groupPrivacy:{textAlign:'center',alignSelf:'center',maxWidth:440,paddingHorizontal:28,paddingVertical:24},
   jump:{...lift,position:'absolute',bottom:14,right:17},
 })
