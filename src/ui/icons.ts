@@ -17,6 +17,7 @@ export const BookOpenIcon: Icon = require('phosphor-react-native/src/icons/BookO
 export const BookmarkSimpleIcon: Icon = require('phosphor-react-native/src/icons/BookmarkSimple').BookmarkSimpleIcon
 export const BriefcaseIcon: Icon = require('phosphor-react-native/src/icons/Briefcase').BriefcaseIcon
 export const CalendarBlankIcon: Icon = require('phosphor-react-native/src/icons/CalendarBlank').CalendarBlankIcon
+export const CalendarDotsIcon: Icon = require('phosphor-react-native/src/icons/CalendarDots').CalendarDotsIcon
 export const CameraIcon: Icon = require('phosphor-react-native/src/icons/Camera').CameraIcon
 export const CaretDownIcon: Icon = require('phosphor-react-native/src/icons/CaretDown').CaretDownIcon
 export const CaretLeftIcon: Icon = require('phosphor-react-native/src/icons/CaretLeft').CaretLeftIcon

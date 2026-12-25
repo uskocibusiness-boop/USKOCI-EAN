@@ -1,6 +1,19 @@
 import type { FeatureStrings } from './types.ts'
 
 export const agreements = {
+  'Datum sklapanja': {
+    'sr-Cyrl': 'Датум склапања', bs: 'Datum sklapanja', hr: 'Datum sklapanja', sl: 'Datum sklenitve',
+    mk: 'Датум на склучување', sq: 'Data e lidhjes së marrëveshjes', en: 'Date agreed',
+  },
+  'Datum završetka ili prekida': {
+    'sr-Cyrl': 'Датум завршетка или прекида', bs: 'Datum završetka ili prekida',
+    hr: 'Datum završetka ili prekida', sl: 'Datum zaključka ali prekinitve',
+    mk: 'Датум на завршување или прекин', sq: 'Data e përfundimit ose e ndërprerjes', en: 'Date completed or ended',
+  },
+  'Obrišite datume': {
+    'sr-Cyrl': 'Обришите датуме', bs: 'Obrišite datume', hr: 'Obrišite datume', sl: 'Počisti datume',
+    mk: 'Избришете ги датумите', sq: 'Pastroni datat', en: 'Clear dates',
+  },
   'Vaša izjava': {
     'sr-Cyrl': 'Ваша изјава', bs: 'Vaša izjava', hr: 'Vaša izjava', sl: 'Vaša izjava',
     mk: 'Ваша изјава', sq: 'Deklarata juaj', en: 'Your declaration',

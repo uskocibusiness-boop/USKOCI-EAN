@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import test from 'node:test'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
+import * as dates from '../../src/discovery/dates.ts'
 
 const require=createRequire(import.meta.url)
 const noop=()=>null
@@ -21,7 +22,7 @@ test('agreement screens use the real header, tabs and persistent search input',a
   const controls=new Map<string,Props & {area:string}>()
   const routes:string[]=[]
   const display={width:320,fontScale:2}
-  let request:{taskId?:string;active?:boolean;role?:string;state?:string;query?:string}={}
+  let request:{taskId?:string;active?:boolean;role?:string;state?:string;query?:string;fromDate?:string;toDate?:string}={}
   let items:{id:string}[]=[],focusCalls=0,mounts=0
   const state={loading:false,failed:false}
   function view(p:Props) {
@@ -53,7 +54,15 @@ test('agreement screens use the real header, tabs and persistent search input',a
     'react-native-reanimated':{__esModule:true,default:{View:noop},useReducedMotion:()=>true,useAnimatedStyle:noop,
       useSharedValue:()=>({set:noop})},
     'expo-router':{useLocalSearchParams:()=>({}),router:{push:(route:string)=>routes.push(route)}},
-    '@/i18n':{useT:()=>String},'@/ui/controls':{Touch:control,IconButton:control,Chip:control,T:noop,Button:control,LinkButton:control},'./controls':{T:noop,Touch:control,IconButton:control},
+    '@/i18n':{useT:()=>String,useLocale:()=>({t:String,language:'en'})},
+    '@/auth/account':{useAccount:()=>({account:{profile:{market:'RS'}}})},
+    '@/region':{localDateTime:()=>({date:'2026-12-25'}),markets:{RS:{timeZone:'Europe/Belgrade'}}},
+    '@/discovery/dates':dates,
+    '@/discovery/calendar':{DateRangePicker:({maxDate,onChange}:{maxDate:string;onChange:(d:dates.DateSpan)=>void})=>{
+      assert.equal(maxDate,'2026-12-25')
+      return h(control,{testID:'pick-range',onPress:()=>onChange(dates.span('2026-12-20','2026-11-30'))})
+    }},
+    '@/ui/controls':{Touch:control,IconButton:control,Chip:control,T:noop,Button:control,LinkButton:control},'./controls':{T:noop,Touch:control,IconButton:control},
     './theme':{color:{},type:{}},'@/ui/theme':{color:{}},'@/ui/page':{Screen:view,Sheet:view},
     '@/ui/icons':{MagnifyingGlassIcon:noop,CheckIcon:noop},'@/account/shared':{Retry:noop},
     '@/ui/loading':{Reveal:view,ListLoading:noop},'@/messages/use-results':{useResults:()=>state},
@@ -159,6 +168,51 @@ test('agreement screens use the real header, tabs and persistent search input',a
       assert.equal(controls.get('agreements-search')?.value,'')
       await act(async()=>controls.get('agreements-search')!.onBlur!())
       assert.ok(!controls.has('agreements-search'))
+    })
+    await t.test('period is a draft until applied, stays during a search and clears when the meaning changes',async()=>{
+      items=[{id:'one'}]
+      await render()
+      const open=()=>press('agreements-filters')
+      const apply=()=>press('agreements-filter-apply')
+      const dates=async()=>{await press('agreements-dates');await press('pick-range')}
+      assert.equal(controls.get('agreements-schedule')?.area,'agreements-tools')
+      await open()
+      await dates()
+      await press('sheet-close')
+      assert.equal(request.fromDate,undefined)
+      await open()
+      assert.ok(!controls.has('pick-range'))
+      await dates()
+      await press('agreements-filter-role-WORKER')
+      await press('agreements-filter-state-DONE')
+      items=[]
+      await apply()
+      assert.equal(request.active,false)
+      assert.equal(request.fromDate,'2026-11-30')
+      assert.equal(request.toDate,'2026-12-20')
+      assert.equal(controls.get('agreements-filters')?.badge,3)
+      assert.match(controls.get('agreements-filters')!.label!,/Datum završetka ili prekida/)
+      await act(async()=>controls.get('agreements-search')!.onChangeText!('Ime'))
+      assert.equal(request.toDate,'2026-12-20')
+      await press('agreements-current')
+      assert.equal(request.active,true)
+      assert.equal(request.toDate,undefined)
+      assert.equal(request.fromDate,undefined)
+      assert.equal(request.query,'Ime')
+      assert.equal(request.role,'WORKER')
+      await open()
+      await dates()
+      await apply()
+      assert.match(controls.get('agreements-filters')!.label!,/Datum sklapanja/)
+      await open()
+      await press('agreements-dates')
+      await press('agreements-clear-dates')
+      await apply()
+      assert.equal(controls.get('agreements-filters')?.badge,1)
+      assert.equal(request.role,'WORKER')
+      assert.equal(request.query,'Ime')
+      assert.equal(request.fromDate,undefined)
+      assert.equal(request.toDate,undefined)
     })
     await t.test('one task hides a useless search but keeps the editor on a miss, error and retry',async()=>{
       const show=()=>act(async()=>root.render(h(AgreementList,{taskId:'demo'})))
