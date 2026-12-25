@@ -40,6 +40,9 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal
   showIcon?: boolean; alignEnd?: boolean
 }) {
   const { language, t } = useLocale()
+  const { width } = useWindowDimensions()
+  // Preserve every digit of a seven- to nine-digit amount on narrow screens.
+  const largeAmount = price.amount != null && price.amount >= 100_000_000
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
   const basis = priceUnit(price.basis,t)
   if (alignEnd) return <View style={{ alignItems:'flex-end', gap:1 }}>
@@ -47,7 +50,8 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal
     <T tone="small" muted style={{textAlign:'right'}}>{[basis,proposal && t('predlog')].filter(Boolean).join(' · ')}</T>
   </View>
   const value = <View style={s.flex}>
-    <T tone={price.amount == null ? 'action' : 'price'} style={[s.personDetail, small && { fontSize: 17 }]}>{amount}</T>
+    <T tone={price.amount == null ? 'action' : 'price'} style={[s.personDetail, small && { fontSize: 17 }]}
+      maxFontSizeMultiplier={largeAmount ? Math.max(1.45,width / 216) : undefined}>{amount}</T>
     {basis ? <T tone={small ? 'small' : 'detail'} muted style={s.personDetail}>{basis}</T> : null}
     {proposal && price.amount != null && <T tone="small" muted style={s.personDetail}>· {t('predlog')}</T>}
     {suffix}
@@ -69,7 +73,8 @@ export function PersonName({ person, detail, small, more, link, prominent, spoke
     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
       <T tone={prominent ? 'card' : small ? 'detail' : 'body'}
         accessibilityLabel={spokenStatus ? name + ', ' + spokenStatus : undefined}
-        numberOfLines={link || fontScale > 1.25 ? undefined : prominent ? 2 : 1}>{name}</T>
+        maxFontSizeMultiplier={Math.max(1.4,width/(prominent ? 226 : 207))}
+        numberOfLines={link || fontScale > 1.25 ? undefined : prominent || !small ? 2 : 1}>{name}</T>
       <View style={[s.flex,{ columnGap: 4 }]}>
         {person.rating != null ? <>
           <Art name="rating" size={prominent ? 16 : 14} />

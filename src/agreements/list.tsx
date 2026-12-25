@@ -124,7 +124,7 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
     style={s.action} icon={CalendarDotsIcon} label={t('Moj raspored')}
     onPress={()=>{ Keyboard.dismiss(); router.push('/raspored') }}/>
   const tabs = switchTab && <SwitchTabs first={t('Aktivni')} second={t('Prethodni')}
-    active={active} change={switchTab} prefix="agreements"/>
+    active={active} change={switchTab} prefix="agreements" compact={!showTools}/>
   return <>
     {showTools && <View style={s.tools} testID="agreements-tools">
       <View style={s.fill}>

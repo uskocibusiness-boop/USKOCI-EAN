@@ -56,7 +56,7 @@ function History({g}: {g:AgreementDetail}) {
           <T tone="action">{past(e,t)}</T>
           <T tone="small" muted>
             {e.mine==null?'':(e.mine?t('Vi'):g.person?.name||t('Bivši korisnik'))+' · '}
-            {formatDateTime(e.at,g.task.zone,language)}
+            {formatDateTime(e.kind==='SELECTED' ? g.agreedAt : e.at,g.task.zone,language)}
           </T>
           {!!e.detail && <T selectable>{e.detail}</T>}
         </View>

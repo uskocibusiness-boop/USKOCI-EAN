@@ -1,14 +1,14 @@
 # Diktiranje u razgovoru
 
-U razgovoru za zadatak i radni profil osoba može da kuca ili govori. [Mikrofon](../src/dictation/index.tsx) vraća tekst i odluku o slanju. [Ekran razgovora](../src/interview/chat.tsx) koristi isti postupak slanja kao za kucanu poruku. Diktiranje ne objavljuje zadatak, ne aktivira profil i ne šalje glasovnu poruku drugom korisniku.
+U razgovoru za zadatak i radni profil osoba može da kuca ili govori. [Mikrofon](../src/dictation/index.tsx) vraća prepis u polje za poruku. [Ekran razgovora](../src/interview/chat.tsx) koristi isti postupak slanja kao za kucanu poruku. Diktiranje ne objavljuje zadatak, ne aktivira profil i ne šalje glasovnu poruku drugom korisniku.
 
 ## Kako se koristi
 
 1. Kada je polje prazno, na telefonu je dostupan mikrofon. Za mrežni prepis aplikacija pre prve upotrebe objašnjava [obradu glasa](../src/privacy/ai.tsx) preko Google Gemini. Ako pomoćnik još nije odobren, objašnjena su oba izbora. Izbor važi za taj nalog na tom uređaju. Može se povući u odeljku „Privatnost i bezbednost“. Isključivanje pomoćnika ukida i [izbor za diktiranje](../src/privacy/ai-state.ts).
-2. Prihvatanje objašnjenja samo po sebi ne uključuje mikrofon. Osoba ponovo dodirne dugme i odvojeno daje sistemsku dozvolu za mikrofon ako je potrebna. Odbijanje sprečava snimanje.
-3. [Kratak dodir](../src/dictation/gesture.ts) započinje slušanje, sledeći ga završava za slanje. Pri držanju od bar 400 ms puštanje nakon početka snimanja označava slanje. Puštanje dok još traje zahtev za dozvolu ili pokretanje mikrofona otkazuje taj dugi pritisak.
-4. „Izmenite tekst“ ostavlja prepis za uređivanje. Uz čitač ekrana završetak snimanja takođe vodi na uređivanje. Prevlačenje nagore ili otkazivanje zaustavlja dalji prenos bez slanja poruke. Već preneti deo zvuka ne može se povući.
-5. Za slanje je potreban konačan prepis važeće sesije posle izričite radnje. Istek vremena ili prekid ne šalje poruku. Upotrebljiv delimičan tekst može se ponuditi za uređivanje dok je ista sesija aktivna. Promena naloga, jezika ili razgovora poništava tekući unos. Aplikacija ne ponavlja diktat automatski.
+2. Posle izbora za mrežni prepis aplikacija može u istom koraku da zatraži sistemsku dozvolu za mikrofon. Prihvatanje dozvole ne pokreće snimanje. Odbijanje sprečava snimanje.
+3. Dodir mikrofona uz odobrene dozvole započinje slušanje. Dugme za [završetak snimanja](../src/dictation/gesture.ts) vraća prepis u polje za uređivanje. Poruka se šalje tek kada osoba izabere slanje.
+4. „Izmenite tekst“ vraća i upotrebljiv delimičan prepis dok je ista sesija aktivna. Otkazivanje zaustavlja dalji prenos bez slanja poruke. Već preneti deo zvuka ne može se povući.
+5. Istek vremena ili prekid ne šalje poruku. Promena naloga, jezika ili razgovora poništava tekući unos. Aplikacija ne ponavlja diktat automatski.
 
 ## Mrežni prepis na Androidu i iOS-u
 
@@ -35,4 +35,4 @@ Samo `local` koristi [prepoznavanje na uređaju](../src/dictation/session.ts), b
 
 ## Provere
 
-[Lokalni testovi](../tests/dictation) koriste sintetički zvuk, simulirane veze i odgovore. Proveravaju pritisak i otpuštanje, odustajanje pri povezivanju, uskraćenu dozvolu, ograničenje trajanja, prepis, prekid i promenu sesije. [SQL provera 23](../tests/database/23_dictation.sql) pokriva prethodni protokol, a [84](../tests/database/84_model_reservations.sql) i Live. Na fizičkom telefonu zasebno proveriti sistemski dijalog, prvo snimanje, kratki i dugi pritisak, spor početak mreže, prihvatanje poziva, povratak u aplikaciju i povlačenje dozvole. Lokalne provere ne mere kvalitet prepisa stvarnog glasa, latenciju dobavljača ili ponašanje mikrofona na konkretnom telefonu.
+[Lokalni testovi](../tests/dictation) koriste sintetički zvuk, simulirane veze i odgovore. Proveravaju završetak i povratak na uređivanje, odustajanje pri povezivanju, uskraćenu dozvolu, ograničenje trajanja, prepis, prekid i promenu sesije. [SQL provera 23](../tests/database/23_dictation.sql) pokriva prethodni protokol, a [84](../tests/database/84_model_reservations.sql) i Live. Na fizičkom telefonu zasebno proveriti sistemski dijalog, prvo snimanje, povratak u polje za poruku i zasebno slanje, spor početak mreže, prihvatanje poziva, povratak u aplikaciju i povlačenje dozvole. Lokalne provere ne mere kvalitet prepisa stvarnog glasa, latenciju dobavljača ili ponašanje mikrofona na konkretnom telefonu.

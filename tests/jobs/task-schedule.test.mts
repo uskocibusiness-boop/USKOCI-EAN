@@ -226,6 +226,18 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       assert.equal(find('task-confirm'),undefined)
       assert.deepEqual(writes,[])
     })
+    await context.test('otvaranje u istoriji prati datum sklapanja čak i kad je zahtev počeo pre ponoći',async()=>{
+      const agreedAt='2026-12-24T23:00:01Z'
+      const detail={id,task,version:1,owner:true,state:'ACTIVE',agreedAt,reviews:[],
+        events:[{kind:'SELECTED',mine:true,at:'2026-12-24T22:59:58Z'},{kind:'SUBMITTED',mine:false,at:'2026-12-25T09:00:00Z'}]}
+      await show(agreement,detail,'active')
+      const history=[...nodes].find(n=>n.label==='Tok dogovora')
+      assert.ok(history?.onPress)
+      await act(async()=>{history.onPress!()})
+      assert.ok(copy().includes(region.formatDateTime(agreedAt,task.zone,'sr-Latn')))
+      assert.ok(copy().includes(region.formatDateTime(detail.events[1]!.at,task.zone,'sr-Latn')))
+      assert.ok(!copy().includes(region.formatDateTime(detail.events[0]!.at,task.zone,'sr-Latn')))
+    })
     await context.test('aktivni dogovor razdvaja profil, izjavu izvršioca i lični raspored',async()=>{
       const person={id:taskId,name:'Ime izvršioca sa veoma dugim prezimenom',rating:null}
       const detail={id,task:{...task,timeKind:'FLEXIBLE',startsAt:null},person,version:1,events:[],reviews:[],

@@ -87,7 +87,9 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const open=()=>router.push('/dogovor/'+item.id)
   if (part && item.person) {
     // One job heading. Each participant has a separate amount, thread and destination.
-    const inline=width/Math.max(1,fontScale)>=372 && item.basis==='TOTAL' && item.amount<100000000
+    const room=width/Math.max(1,fontScale)
+    const inline=!unread && room>=372 && item.basis==='TOTAL' && item.amount<100_000_000
+    const moveMessage=!!message && room<315
     return <View style={[s.segment,part==='first' && s.begin,part==='last' && s.end]}>
       {part==='first' && <View style={s.sharedFacts}>
         <T tone="card" accessibilityRole="header">{item.task.title}</T>
@@ -106,8 +108,9 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
             </View>
           </View>
           {date}
+          {moveMessage && message}
         </View>
-        {message || <CaretRightIcon color={color.secondary} size={18}/>}
+        {!moveMessage && (message || <CaretRightIcon color={color.secondary} size={18}/>)}
       </Touch>
     </View>
   }

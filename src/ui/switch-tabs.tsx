@@ -4,8 +4,8 @@ import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, w
 import { T, Touch } from './controls'
 import { color } from './theme'
 
-export function SwitchTabs({ first,second,active,change,prefix }: {
-  first:string; second:string; active:boolean; change:(first:boolean)=>void; prefix:string
+export function SwitchTabs({ first,second,active,change,prefix,compact }: {
+  first:string; second:string; active:boolean; change:(first:boolean)=>void; prefix:string; compact?:boolean
 }) {
   const reduced = useReducedMotion()
   const { width: screen } = useWindowDimensions()
@@ -26,7 +26,7 @@ export function SwitchTabs({ first,second,active,change,prefix }: {
       const selected = active === (i===0)
       return <Touch key={i} quiet testID={prefix+(i===0?'-current':'-previous')} accessibilityRole="tab"
         accessibilityState={{selected}} onPress={() => { if (!selected) change(i===0) }} style={s.tab}>
-        <T tone="action" maxFontSizeMultiplier={Math.max(1.3,screen / 230)}
+        <T tone="action" maxFontSizeMultiplier={compact ? Math.max(1,(screen - 84) / 213) : Math.max(1.3,screen / 230)}
           ink={selected?color.green:color.secondary} style={s.text}>{label}</T>
       </Touch>
     })}
