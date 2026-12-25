@@ -26,9 +26,18 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
   const active=new Set<Control>()
+  const inDeclaration=React.createContext(false)
+  const declared=new Set<Control>()
+  const display={width:320,height:590,fontScale:1.6}
   function widget(p:Control) {
-    React.useLayoutEffect(()=>{active.add(p);return ()=>{active.delete(p)}})
-    return p.visible===false ? null : h(React.Fragment,null,...React.Children.toArray([p.children,p.footer]).filter(React.isValidElement))
+    const inside=React.useContext(inDeclaration)
+    React.useLayoutEffect(()=>{
+      active.add(p)
+      if (inside) declared.add(p)
+      return ()=>{active.delete(p);declared.delete(p)}
+    })
+    const body=p.visible===false ? null : h(React.Fragment,null,...React.Children.toArray([p.children,p.footer]).filter(React.isValidElement))
+    return p.testID==='provider-disclosure' ? h(inDeclaration.Provider,{value:true},body) : body
   }
   const get=(id:string)=>[...active].find(p=>p.testID===id)
   const text=()=>[...active].map(p=>React.Children.toArray(p.children).filter(v=>typeof v==='string'||typeof v==='number').join('')).join(' ')
@@ -56,7 +65,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       FlatList:({data,renderItem}:{data:object[];renderItem:(row:{item:object})=>React.ReactNode})=>
         data.length?renderItem({item:data[0]}):null,
       StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop,isVisible:()=>false,addListener:()=>({remove:noop})},
-      useWindowDimensions:()=>({width:320,height:590,fontScale:1.6})},
+      useWindowDimensions:()=>display},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:20,bottom:10,left:0,right:0})},
     'react-native-reanimated':{useReducedMotion:()=>true},
     'expo-router':{useIsFocused:()=>true,router:{replace:noop,push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:()=>cache},
@@ -208,6 +217,32 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       await press('offer-confirmation-back')
       assert.ok(!get('confirm-offer'))
       assert.equal(calls.length,count)
+    })
+    await context.test('izjava pripada izvršiocu, a uz moju prijavu datumu podnošenja',async check=>{
+      const previous={...display}
+      check.after(()=>{data=row;Object.assign(display,previous)})
+      const owner={...person,id:'owner',name:'Jelena'}
+      const worker={...person,id:'worker',name:'Milan'}
+      const application={...row,worker,task:{...task,owner,zone:'Europe/Belgrade'},appliedAt:'2026-12-25T08:15:00Z'}
+      const inside=(s:string)=>[...declared].some(p=>typeof p.children==='string' && p.children.startsWith(s))
+      for (const [width,fontScale] of [[411,1],[320,2]] as const) {
+        Object.assign(display,{width,fontScale})
+        data={...application,mine:false}
+        await show()
+        assert.ok(inside(worker.name) && inside('Trgovac') && !inside('Podneta '))
+        assert.ok(!text().includes(owner.name) && get('offer-select'))
+        data={...application,mine:true}
+        await show()
+        assert.ok(text().includes(owner.name) && !text().includes(worker.name))
+        assert.ok(!inside(owner.name) && inside('Podneta ') && inside('Vi · Trgovac'))
+        assert.equal([...active].filter(p=>p.testID==='provider-info').length,1)
+        const oldRoute=route
+        await press('provider-info')
+        assert.match(text(),/I fizičko lice/)
+        assert.equal(route,oldRoute)
+        await press('provider-info')
+        assert.ok(get('offer-withdraw') && !get('offer-select'))
+      }
     })
     await context.test('moja prijava prikazuje poslatu izjavu i poruku čak i sa starim odgovorom servera',async()=>{
       const before=calls.length

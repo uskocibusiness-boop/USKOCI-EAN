@@ -109,11 +109,18 @@ function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onL
   </View>
 }
 
+function pairedLabel(label:string) {
+  const words=label.split(' ')
+  const cut=Math.floor(words.length/2)
+  return cut ? words.slice(0,cut).join(' ')+'\n'+words.slice(cut).join(' ') : label
+}
+
 function LaunchActions({margin,gap}:{margin:number;gap:number}) {
   const t=useT()
   const {width,fontScale}=useWindowDimensions()
   const narrow = width < 355
   const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
+  const tight = fontScale > 1.5 && width / fontScale < 175
   const [postHeight,measurePost]=useState(0)
   const [earnHeight,measureEarn]=useState(0)
   // Measure only the unconstrained text so the pair can shrink after a locale or size change.
@@ -125,13 +132,13 @@ function LaunchActions({margin,gap}:{margin:number;gap:number}) {
       const text=<T tone="section"
         onLayout={stack ? e=>(post ? measurePost : measureEarn)(e.nativeEvent.layout.height) : undefined}
         style={[{ textAlign: 'center', flexShrink: 1 }, narrow && { fontSize: 18, lineHeight: 28 }]}>
-        {stack ? label : label.replace(' ', '\n')}
+        {tight ? pairedLabel(label) : stack ? label : label.replace(' ', '\n')}
       </T>
       return <Touch key={name} accessibilityLabel={label} testID={post ? 'home-post' : 'home-earn'}
         style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, paddingVertical: 9, minHeight: narrow ? 132 : 148 }]}
         onPress={() => router.push(post ? '/nova' : '/zadaci')}>
         <Art name={name} size={narrow || stack ? 48 : 55} />
-        {stack ? <View style={{flex:1,minHeight,justifyContent:'center'}}>{text}</View> : text}
+        {stack ? <View style={{...(tight ? {minWidth:'50%',flexShrink:1} : {flex:1}),minHeight,justifyContent:'center'}}>{text}</View> : text}
       </Touch>
     })}
   </View>

@@ -275,6 +275,11 @@ export function ApplicationDetail({id}: {id:string}) {
     (!item.agreementState || item.agreementState==='ACTIVE'))
   const identity=person ? <PersonName person={person} prominent link detail={seats}
     spokenStatus={!showStatus ? applicationBadge(item,t).label : undefined}/> : <T muted>{t('Kontakt nije dostupan')}</T>
+  const sent=submitted ? <T tone="small" muted>{submitted}</T> : null
+  // In my application the profile belongs to the customer. Put my
+  // declaration with the submission date, never beside the customer's name.
+  const statement=contact && <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity} mine={item.mine}
+    agreement={item.mine ? {person:sent,named:!!submitted} : {person:identity,named:!!person?.name}}/>
   const current=action && sameOffer(action.item,item) && available.includes(action.name)
   const chat=()=>router.push('/razgovor/'+id)
   return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" scrollFooterOnShortScreen
@@ -289,8 +294,7 @@ export function ApplicationDetail({id}: {id:string}) {
           onPress={()=>present(item,'decline')}/>}
       </>:undefined}>
     <Reveal style={{gap:16}}>
-      {contact ? <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity} mine={item.mine}
-        agreement={{person:identity,named:!!person?.name}}/> : identity}
+      {!item.mine && statement ? statement : identity}
       {showStatus && <Tag {...status}/>}
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
@@ -301,7 +305,7 @@ export function ApplicationDetail({id}: {id:string}) {
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
         <T selectable>{note}</T>
       </View>}
-      {!!submitted && <T tone="small" muted>{submitted}</T>}
+      {item.mine && statement ? statement : sent}
       {!!history?.capacity && <T tone="detail">{t('Vi')} · {history.capacity==='PRIVATE'?t('Privatno lice'):capacityLabel(history.capacity,t,true)}</T>}
       {contact && available.includes('select') &&
         <Button variant="soft" icon={ChatCircleIcon} label={t('Pošaljite poruku')} testID="application-ask" onPress={chat}/>}

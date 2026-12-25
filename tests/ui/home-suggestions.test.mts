@@ -178,17 +178,25 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
       assert.deepEqual(pair().map(action=>action.text.children),['Objavi\nzadatak','Uskoči\ni zaradi'])
       dimensions={width:320,fontScale:2}
       await draw()
+      const visible=()=>pair().map(action=>action.text.children)
+      assert.deepEqual(visible(),['Objavi\nzadatak','Uskoči\ni zaradi'])
       await place([74,37])
       assert.deepEqual(minima(),[74,74])
       translations={'Objavi zadatak':'Post a task','Uskoči i zaradi':'Help out and earn'}
       await draw()
+      assert.deepEqual(visible(),['Post\na task','Help out\nand earn'])
       await place([37,111])
       assert.deepEqual(minima(),[111,111])
       for(const {text,label,press} of pair()) {
-        assert.equal(text.children,label)
+        assert.equal(text.children.replace('\n',' '),label)
         press()
       }
       assert.deepEqual(routes.slice(-2),['/nova','/zadaci'])
+      for (const next of [{width:320,fontScale:1.5},{width:360,fontScale:2}]) {
+        dimensions=next
+        await draw()
+        assert.deepEqual(visible(),['Post a task','Help out and earn'])
+      }
       await place([37,37])
       assert.deepEqual(minima(),[37,37])
       dimensions={width:360,fontScale:1}
