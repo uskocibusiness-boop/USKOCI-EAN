@@ -1,12 +1,31 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { inboxCopy } from '../../src/alerts/entry.ts'
+import { inboxCopy, inboxCounterpart } from '../../src/alerts/entry.ts'
 import type { AlertItem } from '../../src/alerts/routes.ts'
 
 const row: AlertItem = {
   id:'11111111-aaaa-4444-aaaa-eeeeeeeeeeee',kind:'MESSAGE',createdAt:'2026-12-18T13:00:00Z',read:false,
   count:1,unreadCount:1,summary:{ cue:'MESSAGE',title:'Krečenje',place:'Kragujevac' },
 }
+
+test('the inbox uses only the optional name returned for a visible pair', () => {
+  const named = { ...row,otherName:'  Željka  ' }
+  assert.equal(inboxCounterpart(row),undefined)
+  assert.equal(inboxCounterpart({ ...named,otherName:'   ' }),undefined)
+  assert.equal(inboxCounterpart({ ...named,otherName:4 as unknown as string }),undefined)
+  for (const kind of ['MESSAGE','AGREEMENT','REVIEW','OFFER','SELECTION','REMINDER'] as const) {
+    assert.equal(inboxCounterpart({ ...named,kind,summary:{ cue:kind } }),'Željka')
+  }
+  for (const kind of ['QUESTION','ACCOUNT','SUPPORT','TASK_MATCH'] as const) {
+    assert.equal(inboxCounterpart({ ...named,kind }),undefined)
+  }
+  for (const cue of ['APPLICATION','DECLINED','WITHDRAWN','TASK_CANCELLED']) {
+    assert.equal(inboxCounterpart({ ...named,kind:'APPLICATION',summary:{ cue } }),'Željka')
+  }
+  assert.equal(inboxCounterpart({ ...named,kind:'APPLICATION',summary:{ cue:'EXPIRED' } }),undefined)
+  const summary = { ...row.summary,otherName:'Tamara' }
+  assert.equal(inboxCounterpart({ ...row,summary }),undefined)
+})
 
 test('an unread group uses Serbian forms and never repeats the entire count as a badge', () => {
   for (const [count,expected] of [[1,'Nova poruka'],[2,'2 nove poruke'],[5,'5 novih poruka'],

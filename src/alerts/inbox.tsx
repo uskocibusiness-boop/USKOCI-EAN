@@ -15,7 +15,7 @@ import { IconButton, LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Empty, Loading, Rule, Screen } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { DeviceAlerts } from './device'
-import { inboxCopy } from './entry'
+import { inboxCopy, inboxCounterpart } from './entry'
 import { openAlert, refreshInbox } from './runtime'
 import { nextAlertPage, type AlertCursor, type AlertItem, type AlertKind, type AlertPage } from './routes'
 
@@ -71,18 +71,19 @@ export function AlertsScreen() {
   }
   function entry({ item }: { item: AlertItem }) {
     const { title,detail,partialUnread } = inboxCopy(item,language)
+    const name = inboxCounterpart(item)
     const Mark = subjects[item.kind]
     const time = date.format(new Date(item.createdAt))
     const state = item.read ? '' : [t('Nepročitano'),partialUnread].filter(Boolean).join(' ')
     return <Touch style={s.row} quiet disabled={!!pending} onPress={() => void select(item.id)}
-      accessibilityLabel={[title,detail,state,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
+      accessibilityLabel={[title,detail,name,state,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
       <View style={[s.symbol,!item.read && {backgroundColor:color.tint}]}>
         <Mark size={22} color={item.read ? color.secondary : color.green}/>
       </View>
       <View style={s.copy}>
         <T tone={item.read ? 'body' : 'action'} muted={item.read}>{title}</T>
         {detail ? <T tone="detail" muted={item.read}>{detail}</T> : null}
-        <T tone="small" muted>{time}</T>
+        <T tone="small" muted>{name ? name + ' · ' + time : time}</T>
       </View>
       {pending === item.id ? <ActivityIndicator color={color.green} /> : !item.read && (partialUnread ?
         <View style={s.badge}><T tone="label" ink={color.paper}>{partialUnread}</T></View> :

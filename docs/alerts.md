@@ -129,6 +129,8 @@ Izvor naslova je `supabase/functions/_shared/alert-copy.ts`. Posle izmene tog mo
 
 ### Sanduče i razgovor
 
+U prijavljenom sandučetu uz vreme može stajati ime druge strane (`otherName`). Ono razlikuje prijave i dogovore za isti zadatak. Kod ocene označava sa kim je korisnik sarađivao. Server ga dodaje u red prilikom čitanja dostupnog odnosa. U javnim pitanjima, grupnim razgovorima i nedostupnim odnosima ime se izostavlja. Ovo polje ne ulazi u sačuvani događaj, `summary` ni poruku za telefon.
+
 Uzastopne nepročitane poruke u istom razgovoru istog naloga, sa razmakom do 45 sekundi, dele jedan red. Za tri nepročitane poruke piše „3 nove poruke“. Kada je deo grupe već pročitan, naslov prikazuje ukupan broj, a oznaka sa strane samo broj preostalih poruka. Klijent ne spaja redove na osnovu teksta ili vremena. Svaki događaj se i dalje zasebno čuva. Pravo čitanja svake poruke proverava se iznova, uključujući blokade i skrivene objave. Ako još nema predaje, isporuka prati najnoviji događaj grupe. Kad je predaja već počela ili je njen ishod neizvestan, sledeća poruka u grupi ne pokreće još jedno slanje.
 
 - `alerts.list` vraća `items`, `hasMore`, `through` i `unread`. Starije stranice koriste `before` poslednjeg reda i nepromenjenu oznaku `through` iz prve stranice. Svaki red sadrži `id`, `kind`, `createdAt`, `count`, `unreadCount`, `read` i `summary`. Ukupan broj nepročitanih grupa u `alerts.unread` ograničen je na 100.

@@ -3,6 +3,16 @@ import { countText } from '../i18n/quantities.ts'
 import type { Language } from '../region/index.ts'
 import type { AlertItem } from './routes.ts'
 
+// Only alerts.list can return the currently visible counterpart. A review
+// identifies the collaboration, not necessarily who wrote the review.
+export function inboxCounterpart({ kind,summary,otherName }: AlertItem) {
+  if (typeof otherName !== 'string') return
+  if (kind === 'APPLICATION') {
+    if (!['APPLICATION','DECLINED','WITHDRAWN','TASK_CANCELLED'].includes(summary?.cue ?? '')) return
+  } else if (!['MESSAGE','OFFER','SELECTION','AGREEMENT','REVIEW','REMINDER'].includes(kind)) return
+  return otherName.trim() || undefined
+}
+
 // A group is defined by the server, never by the task name or timestamp.
 // A number beside a group is useful only when some, but not all, are new.
 export function inboxCopy(item: AlertItem, language: Language) {

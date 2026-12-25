@@ -4,7 +4,7 @@ export type AlertKind = 'MESSAGE' | 'TASK_MATCH' | 'APPLICATION' | 'OFFER' | 'SE
   'QUESTION' | 'REVIEW' | 'REMINDER' | 'SUPPORT' | 'ACCOUNT'
 export type AlertItem = {
   id: string; kind: AlertKind; createdAt: string; read: boolean
-  count: number; unreadCount: number; summary: AlertSummary
+  count: number; unreadCount: number; summary: AlertSummary; otherName?: string
 }
 export type AlertPage = { items: AlertItem[]; hasMore: boolean; unread: number; through: string | null }
 export type AlertCursor = { before?: string; through?: string }

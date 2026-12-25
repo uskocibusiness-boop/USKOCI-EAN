@@ -114,10 +114,18 @@ begin
     'automatska potvrda za obe strane');
   perform pg_temp.expect(pg_temp.red101(u.drugi,u.zaseban,'SELECTION')#>>'{summary,title}'='Krečenje zidova',
     'početni izbor ostaje zaštićen po testu 36');
+  -- The authenticated counterpart is a separate field. The device summaries
+  -- and the rest of the original title comparison must remain identical.
+  perform pg_temp.expect(not exists(select from pg_temp.pre101 p where p.red?'otherName')
+    and pg_temp.red101(u.radnik,u.zavrsen,'CONFIRMED')->>'otherName'='Prvi'
+    and pg_temp.red101(u.autor,u.automatski,'AUTO_CONFIRMED')->>'otherName'='Drugi'
+    and pg_temp.red101(u.drugi,u.zaseban,'SELECTION')->>'otherName'='Prvi',
+    'samo prijavljeni učesnik dobija ime iz svog dogovora');
   perform pg_temp.expect(not exists(select from pg_temp.pre101 a join pg_temp.prikaz101 b using(id)
-    where a.red#-'{summary,title}' is distinct from b.red#-'{summary,title}')
+    where a.red#-'{summary,title}' is distinct from (b.red-'otherName')#-'{summary,title}')
     and (select count(*)=5 and bool_and(a.cue in ('CONFIRMED','AUTO_CONFIRMED','REVIEW'))
-      from pg_temp.pre101 a join pg_temp.prikaz101 b using(id) where a.red<>b.red),'menja se samo pet dozvoljenih naziva');
+      from pg_temp.pre101 a join pg_temp.prikaz101 b using(id) where a.red<>b.red-'otherName'),
+    'menja se samo pet dozvoljenih naziva');
   perform pg_temp.expect(not exists(select from private.alert_events e join pg_temp.prikaz101 t using(id)
     join pg_temp.pre101 p using(id) where e.data->>'agreementId'=u.prekinut::text and p.red<>t.red),
     'bez promene prekinutog dogovora');
@@ -142,6 +150,8 @@ begin
       end case;
       perform pg_temp.expect((pg_temp.red101(u.autor,u.zavrsen,'REVIEW')#>>'{summary,title}')
         is distinct from 'Krečenje dečje sobe',vrsta||' autor');
+      perform pg_temp.expect((pg_temp.red101(u.autor,u.zavrsen,'REVIEW')?'otherName') is not true,
+        vrsta||' bez imena druge strane');
       if vrsta<>'SUSPENDED' then
         perform pg_temp.expect((pg_temp.red101(u.radnik,u.zavrsen,'CONFIRMED')#>>'{summary,title}')
           is distinct from 'Krečenje dečje sobe',vrsta||' izvršilac');
@@ -152,6 +162,8 @@ begin
   update private.reviews set hidden=true where agreement_id=u.zavrsen;
   perform pg_temp.expect((pg_temp.red101(u.autor,u.zavrsen,'REVIEW')#>>'{summary,title}')
     is distinct from 'Krečenje dečje sobe','ocena više nije vidljiva');
+  perform pg_temp.expect((pg_temp.red101(u.autor,u.zavrsen,'REVIEW')?'otherName') is not true,
+    'skrivena ocena ne prikazuje ime');
   foreach vrsta in array array['Krečenje u Ulici lipa','Krečenje 25 soba','Kontakt telefonom',repeat('x',101)] loop
     update private.jobs set title=vrsta where id=u.zadatak;
     perform pg_temp.expect(pg_temp.red101(u.radnik,u.zavrsen,'CONFIRMED')#>>'{summary,title}'='Krečenje zidova',
