@@ -8,7 +8,7 @@ import {
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
-import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon } from '@/ui/icons'
+import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon, XIcon } from '@/ui/icons'
 import { backend } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { explain } from '@/data/errors'
@@ -175,11 +175,12 @@ type Capture = {
   started: number
   duration: number
   signal?: boolean
+  permissionPaused?: boolean
 }
 
 export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: (busy: boolean) => void }) {
   const t = useT()
-  const [mode, setMode] = useState<'idle' | 'working' | 'recording' | 'preparing'>('idle')
+  const [mode, setMode] = useState<'idle' | 'ready' | 'working' | 'recording' | 'preparing'>('idle')
   const [problem, setProblem] = useState<'permission' | 'settings' | 'recording' | 'empty'>()
   const capture = useRef<Capture | null>(null)
   const wave = useRef<((level: number) => void) | null>(null)
@@ -190,19 +191,23 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
   const callbacks = useRef({ onReady,onBusy })
   callbacks.current = { onReady,onBusy }
 
-  function release(job: Capture) {
+  function release(job: Capture, ready = false) {
     clearLocal(job.file)
     if (capture.current !== job) return
     capture.current = null
     started.current = false
     if (job.phase !== 'checking' && job.phase !== 'permission' && job.phase !== 'upload')
       void setAudioModeAsync({ allowsRecording: false }).catch(() => {})
-    setMode('idle')
-    callbacks.current.onBusy?.(false)
+    setMode(ready ? 'ready' : 'idle')
+    if (!ready) callbacks.current.onBusy?.(false)
   }
 
   async function cancel(dialog = false) {
     const job = capture.current
+    if (!job && mode === 'ready') {
+      setMode('idle')
+      callbacks.current.onBusy?.(false)
+    }
     if (!job || (dialog && job.phase === 'permission')) return
     job.controller.abort()
     // Start, stop and upload each release their own job after the pending call.
@@ -215,7 +220,13 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
   useBoundary(dialog => {
     if (!dialog || AppState.currentState === 'background')
       setProblem(value => value === 'recording' ? value : undefined)
-    // Only a foreground permission dialog may temporarily cover the recorder.
+    // Android can pause the activity while asking for permission. Keep only
+    // the answer. After a pause even a grant requires a fresh tap to record.
+    const job = capture.current
+    if (dialog && Platform.OS === 'android' && AppState.currentState === 'background' && job?.phase === 'permission') {
+      job.permissionPaused = true
+      return
+    }
     void cancel(dialog && AppState.currentState !== 'background')
   })
   useBack(mode !== 'idle' ? () => void cancel() : undefined)
@@ -270,9 +281,9 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
       job.phase = 'upload'
       await setAudioModeAsync({ allowsRecording:false }).catch(() => {})
       if (job.controller.signal.aborted || AppState.currentState !== 'active') return
-      const id = await uploadVoice(job.file,job.session,job.controller.signal)
+      const {id,durationMs} = await uploadVoice(job.file,job.session,job.controller.signal)
       if (job.controller.signal.aborted || AppState.currentState !== 'active') void discardMedia(id).catch(() => {})
-      else if (id) callbacks.current.onReady(id, job.duration)
+      else if (id) callbacks.current.onReady(id,durationMs)
       else setProblem('recording')
     } catch {
       if (!job.controller.signal.aborted) setProblem('recording')
@@ -307,6 +318,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     setMode('working')
     const job: Capture = { controller: new AbortController(), phase: 'checking', file: '', started: 0, duration: 0 }
     capture.current = job
+    let ready = false
     try {
       job.session = await mediaSession()
       if (job.controller.signal.aborted || AppState.currentState !== 'active') return
@@ -320,6 +332,10 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
         || job.controller.signal.aborted || AppState.currentState !== 'active') return
       if (!permission.granted) {
         setProblem(permission.canAskAgain ? 'permission' : 'settings')
+        return
+      }
+      if (job.permissionPaused) {
+        ready = true
         return
       }
       job.phase = 'starting'
@@ -344,7 +360,7 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
     } catch {
       if (!job?.controller.signal.aborted) setProblem('recording')
     } finally {
-      if (job.phase !== 'recording') release(job)
+      if (job.phase !== 'recording') release(job,ready)
     }
   }
 
@@ -352,7 +368,11 @@ export function VoiceRecorder({ onReady, disabled, onBusy }: Ready & { onBusy?: 
   return <View style={mode === 'idle' ? styles.column : styles.recording}>
     {mode === 'idle' ? <IconButton icon={MicrophoneIcon} label={t('Snimite glasovnu poruku')}
       plain size={26} style={styles.microphone} ink={color.paper} onPress={start} disabled={disabled} testID="voice-record" />
-      : <RecordingBar id="voice" cancel={() => { if (take === capture.current) void cancel() }}
+      : mode === 'ready' ? <View style={styles.ready}>
+        <IconButton icon={XIcon} label={t('Odustanite')} plain onPress={() => void cancel()} testID="voice-cancel"/>
+        <Button style={{flex:1}} icon={MicrophoneIcon} label={t('Snimite glasovnu poruku')}
+          onPress={start} disabled={disabled} testID="voice-begin"/>
+      </View> : <RecordingBar id="voice" cancel={() => { if (take === capture.current) void cancel() }}
         label={mode === 'recording' ? t('Snimanje') : mode === 'preparing' ? t('Pripremamo snimak…') : t('Učitavanje')}
         active={mode === 'recording' ? {
           meter: wave, seconds: elapsed, limit: 120,
@@ -430,17 +450,31 @@ export function VoicePlayer({ mediaId, durationMs }: { mediaId: string; duration
     }
   }
   const playing = status.playing || status.isBuffering
-  const elapsed = Math.max(0,playing ? status.currentTime : pausedAt.current)
+  const position = playing ? status.currentTime : pausedAt.current
+  const elapsed = Number.isFinite(position) ? Math.max(0,position*1000) : 0
   const duration = durationMs ?? status.duration * 1000
+  const known = Number.isFinite(duration) && duration>0
+  const percent = known ? Math.min(100,Math.round(100*elapsed/duration)) : 0
   // A valid sub-second recording must not look like an empty file.
-  const total = duration > 0 ? clock(Math.max(1000,duration)) : ''
-  return <View style={styles.column}>
+  const total = known ? clock(Math.max(1000,duration)) : ''
+  const currentTime = clock(known ? Math.min(duration,elapsed) : elapsed)
+  return <View style={styles.player}>
     <View style={styles.row}>
-      <IconButton icon={playing ? PauseIcon : PlayIcon} ink={color.green}
+      <IconButton icon={playing ? PauseIcon : PlayIcon} ink={color.paper} plain style={styles.play}
         label={playing ? t('Pauzirajte glasovnu poruku') : t('Pustite glasovnu poruku')}
         disabled={busy} onPress={play} testID="voice-play" />
-      {busy ? <ActivityIndicator color={color.green} /> :
-        <T tone="detail">{clock(elapsed * 1000)}{total ? ' / ' + total : ''}</T>}
+      {busy ? <ActivityIndicator color={color.green} style={styles.timeline}/> :
+        <View style={styles.timeline} testID="voice-position" accessible accessibilityRole="progressbar"
+          accessibilityLabel={t('Glasovna poruka')}
+          accessibilityValue={known ? {min:0,max:100,now:percent,text:currentTime+' / '+total} : {text:currentTime}}>
+          {known && <View style={styles.track}>
+            <View style={[styles.progress,{width:`${percent}%`}]}/>
+          </View>}
+          <View style={styles.times}>
+            <T tone="small" maxFontSizeMultiplier={1.6} ink={color.green} style={styles.time}>{currentTime}</T>
+            {!!total && <T tone="small" maxFontSizeMultiplier={1.6} muted style={styles.time}>{total}</T>}
+          </View>
+        </View>}
     </View>
     {error && <Notice text={t('Glasovna poruka nije dostupna.')} />}
   </View>
@@ -448,7 +482,14 @@ export function VoicePlayer({ mediaId, durationMs }: { mediaId: string; duration
 
 const styles = StyleSheet.create({
   column: { gap: 6, flexShrink: 1 },
-  row: { flexDirection: 'row', alignItems: 'center', gap: 9, flexWrap: 'wrap' },
+  player: { flexShrink: 1, flexGrow: 1, gap: 6, maxWidth: 280 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 9 },
+  play: { backgroundColor: color.green },
+  timeline: { flexBasis: 122, flexGrow: 1, flexShrink: 1, gap: 5 },
+  track: { height: 4, borderRadius: 2, backgroundColor: '#BDCEC6' },
+  progress: { height: 4, borderRadius: 2, backgroundColor: color.green },
+  times: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', columnGap: 3 },
+  time: { fontVariant: ['tabular-nums'] },
   choose: {
     flexDirection: 'row', flexWrap: 'wrap', minHeight: 54, alignItems: 'center', justifyContent: 'center',
     gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: color.tint, borderRadius: 16,
@@ -458,4 +499,5 @@ const styles = StyleSheet.create({
   placeholder: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   microphone: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.green },
   recording: { flex: 1 },
+  ready: { flexDirection: 'row', alignItems: 'center', gap: 8 },
 })

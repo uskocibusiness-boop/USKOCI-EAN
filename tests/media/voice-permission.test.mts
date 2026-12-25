@@ -92,7 +92,10 @@ for (const os of ['android','ios']) test(os+' voice notes ask on tap, meter, sto
       T:({testID,children}:{testID?:string;children:string})=>{if(testID)labels.set(testID,children);return null}},
     '@/ui/page':{Sheet:View,useBack:empty},
     '@/ui/icons':{},'@/ui/theme':{color:{}},'../../supabase/functions/media/format':{},
-    './client':{mediaSession:async()=>({}),clearLocal:empty,uploadVoice:async()=>{uploads++;return upload()},
+    './client':{mediaSession:async()=>({}),clearLocal:empty,uploadVoice:async()=>{
+      uploads++
+      return {id:await upload(),durationMs:duration===2150?1994:duration}
+    },
       discardMedia:async(id:string)=>{discarded.push(id)}},
   }
   const exports = {} as typeof import('../../src/media/controls.tsx')
@@ -161,6 +164,44 @@ for (const os of ['android','ios']) test(os+' voice notes ask on tap, meter, sto
       assert.equal(buttons.has('voice-settings'),false,'an interrupted dialog cannot show an offer later')
       assert.deepEqual([settings,starts,uploads],[1,2,0])
     }
+    if (os==='android') {
+      // The native permission activity may pause the app, then return
+      // it to the foreground before resolving the permission promise.
+      for (const answer of [denied,blocked,granted]) {
+        let reply!:(value:Permission)=>void
+        hold=new Promise(resolve=>{reply=resolve})
+        await press('record')
+        await act(async()=>{state('background');state('active');reply(answer)})
+        assert.equal(buttons.has('voice-dismiss'),!answer.granted,'show the refusal in this room')
+        assert.equal(buttons.has('voice-settings'),!answer.canAskAgain)
+        assert.equal(buttons.has('voice-begin'),answer.granted)
+        assert.deepEqual([starts,uploads],[2,0],'a real pause must never start the microphone by itself')
+        if (!answer.granted) await press('dismiss')
+        else {
+          await press('cancel')
+          assert.ok(buttons.has('voice-record'))
+          assert.equal(buttons.has('voice-begin'),false)
+        }
+      }
+      let reply!:(value:Permission)=>void
+      hold=new Promise(resolve=>{reply=resolve})
+      await press('record')
+      await act(async()=>{state('background');auth('SIGNED_OUT');state('active');reply(granted)})
+      assert.deepEqual([buttons.has('voice-begin'),buttons.has('voice-record'),starts],[false,true,2])
+      hold=new Promise(resolve=>{reply=resolve})
+      await press('record')
+      await act(async()=>{state('background');state('active');reply(granted)})
+      assert.ok(buttons.has('voice-begin'))
+      await act(async()=>{state('background');state('active')})
+      assert.deepEqual([buttons.has('voice-begin'),buttons.has('voice-record'),starts],[false,true,2])
+      hold=new Promise(resolve=>{reply=resolve})
+      await press('record')
+      await act(async()=>{state('background');state('active');reply(granted)})
+      get=async()=>granted
+      await press('begin')
+      assert.deepEqual([starts,uploads],[3,0])
+      await press('cancel')
+    }
     get=async()=>granted
     hold=undefined
     for (const [ms,db] of [[0,-14],[900,-160]] as const) {
@@ -181,7 +222,7 @@ for (const os of ['android','ios']) test(os+' voice notes ask on tap, meter, sto
     assert.notEqual(path,quiet)
     assert.deepEqual(ready,[])
     await press('stop')
-    assert.deepEqual(ready,[['fixture',2150]])
+    assert.deepEqual(ready,[['fixture',1994]],'preview follows encoded duration even across a second boundary')
 
     for (const interrupt of [()=>state('background'),()=>auth('SIGNED_OUT'),()=>{
       recording=false
@@ -237,6 +278,41 @@ for (const os of ['android','ios']) test(os+' voice notes ask on tap, meter, sto
       event({isFinished:true,hasError:false})
     })
     assert.deepEqual(ready.at(-1),['automatic',119750],'without a meter, a timed recording can still be reviewed')
+
+    // The preview and the bubble share a player. Changing elapsed time
+    // must not start a download, and leaving the room stops playback.
+    const status={currentTime:0,duration:4,playing:false,didJustFinish:false}
+    const player={get currentTime(){return status.currentTime},play:()=>{status.playing=true},
+      pause:()=>{status.playing=false},replace:empty,seekTo:async(s:number)=>{status.currentTime=s}}
+    let opened=0
+    Object.assign(modules['expo-audio'] as object,{useAudioPlayer:()=>player,useAudioPlayerStatus:()=>status})
+    Object.assign(modules['./client'] as object,{loadPrivateFile:async()=>{opened++;return 'fixture'}})
+    let progress!:{now:number;text:string}
+    Object.assign(modules['react-native'] as object,{
+      View:(p:{testID?:string;accessibilityValue:typeof progress;children?:React.ReactNode})=>{
+        if (p.testID==='voice-position') progress=p.accessibilityValue
+        return p.children ?? null
+      },
+    })
+    const refresh=async(ms=4000)=>act(async()=>root.render(createElement(exports.VoicePlayer,{mediaId:'fixture',durationMs:ms})))
+    await refresh(350)
+    assert.equal(progress.text,'0:00 / 0:01')
+    await refresh()
+    assert.deepEqual([progress.now,opened],[0,0])
+    await press('play')
+    status.currentTime=1
+    await refresh()
+    assert.deepEqual([progress.now,progress.text,opened],[25,'0:01 / 0:04',1])
+    await press('play')
+    await refresh()
+    assert.deepEqual([progress.now,status.playing],[25,false])
+    await press('play')
+    status.currentTime=4.1
+    await refresh()
+    assert.deepEqual([progress.now,progress.text,opened],[100,'0:04 / 0:04',2])
+    await act(async()=>state('background'))
+    await refresh()
+    assert.deepEqual([progress.now,status.playing,opened],[0,false,2])
   } finally {
     await act(async()=>root.unmount())
     for (const key of ['window','document','IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis,key)

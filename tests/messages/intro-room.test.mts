@@ -11,7 +11,7 @@ import * as reply from '../../src/messages/reply.ts'
 const require=createRequire(import.meta.url)
 const noop=()=>null
 type NodeProps={testID?:string;children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode
-  visible?:boolean;style?:object[];name?:string;size?:number;label?:string;selectable?:boolean
+  visible?:boolean;style?:object[];name?:string;avatarId?:string|null;size?:number;label?:string;selectable?:boolean
   accessibilityLabel?:string;detail?:string;mediaId?:string;onPress?():void;onLongPress?():void;onClose?():void}
 
 // Real Room, useThread and bubbles. Supply the query snapshot directly and keep presence offline.
@@ -136,6 +136,28 @@ test('a group with posts stays visibly identified above a short keyboard viewpor
       assert.ok([...mounted].some(p=>p.accessibilityLabel==='Selidba, Zajednički razgovor, Opcije razgovora'))
     } finally { await close() }
   }
+})
+
+test('group portraits follow current visible members only, even if old messages stay in history',async()=>{
+  const {find,show,close,mounted}=mountRoom(390,1)
+  const members=['Una','Ognjen','Ana','Danilo'].map((name,i)=>({
+    name,id:'p'+i,owner:i===0,avatarId:i===2?null:'av'+i,reviews:0,rating:null,
+  }))
+  const portraits=()=>[...mounted].filter(p=>p.name && members.some(m=>m.name===p.name))
+    .map(p=>[p.name,p.avatarId]).sort()
+  try{
+    await show({...group,members:[{...members[0],name:null,id:'removed',avatarId:'old'},...members]})
+    assert.equal(find('group-portraits').length,1)
+    assert.deepEqual(portraits(),[['Ana',null],['Ognjen','av1'],['Una','av0']])
+    await show({...group,members:members.slice(2)})
+    assert.deepEqual(portraits(),[['Ana',null],['Danilo','av3']])
+    await show({...group,members:members.slice(2),restricted:true})
+    assert.equal(find('group-portraits').length,0)
+    assert.deepEqual(portraits(),[])
+    await show(group)
+    assert.equal(find('group-portraits').length,0)
+    assert.deepEqual(portraits(),[])
+  } finally {await close()}
 })
 
 test('the report picker distinguishes recordings and only reports the selected current message',async()=>{

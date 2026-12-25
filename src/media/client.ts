@@ -217,8 +217,10 @@ export async function pickPhotos(kind: PhotoKind, signal: AbortSignal, limit = 1
 export async function uploadVoice(uri: string,current: MediaSession,signal: AbortSignal) {
   const file = new File(uri)
   if (!file.exists || file.size > voiceLimit) throw new Failure('INVALID_INPUT')
-  const { bytes } = cleanVoice(await file.bytes())
-  return upload('MESSAGE_VOICE',bytes,current,signal)
+  // Use the same encoded duration as the media service, not recorder wall time.
+  const { bytes,durationMs } = cleanVoice(await file.bytes())
+  const id = await upload('MESSAGE_VOICE',bytes,current,signal)
+  return {id,durationMs}
 }
 
 export async function loadPrivateFile(mediaId: string, voice: boolean, signal: AbortSignal): Promise<string> {

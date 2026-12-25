@@ -9,10 +9,9 @@ import { color } from '@/ui/theme'
 
 export type VoiceMeter = RefObject<((level: number) => void) | null>
 
-const bars = 28
 // Keep only measured peaks. One path changes at most 12 times per second,
 // without rerendering the composer, transcript or conversation.
-function Waveform({ meter }: { meter: VoiceMeter }) {
+function Waveform({ meter, bars }: { meter: VoiceMeter; bars:number }) {
   const reduced = useReducedMotion()
   const [history, setHistory] = useState<number[]>(() => Array(bars).fill(0))
   const last = useRef(-Infinity)
@@ -32,7 +31,7 @@ function Waveform({ meter }: { meter: VoiceMeter }) {
     return 'M' + (i*5+2.5) + ' ' + (18-half).toFixed(1) + 'v' + (2*half).toFixed(1)
   }).join('')
   return <View style={s.wave} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-    <Svg viewBox="0 0 140 36" width="100%" height={36} preserveAspectRatio="none">
+    <Svg viewBox={'0 0 '+(bars*5)+' 36'} width="100%" height={36} preserveAspectRatio="none">
       <Path d={path} stroke={color.green} strokeWidth={3} strokeLinecap="round"/>
     </Svg>
   </View>
@@ -48,7 +47,7 @@ type Props = {
 
 export function RecordingBar({ id, label, cancel, active }: Props) {
   const t = useT()
-  return <View style={s.panel} testID={id+'-bar'}>
+  return <View style={[s.panel,id==='voice' && s.voicePanel]} testID={id+'-bar'}>
     {active && <View style={s.heading}>
       <View style={s.caption}>
         <View style={s.dot}/>
@@ -62,7 +61,7 @@ export function RecordingBar({ id, label, cancel, active }: Props) {
       <IconButton plain icon={XIcon} size={25} style={s.cancel} label={t('Otkažite snimanje')}
         onPress={cancel} testID={id+'-cancel'}/>
       {active ? <>
-        <Waveform meter={active.meter}/>
+        <Waveform meter={active.meter} bars={id==='voice'?39:28}/>
         <Touch style={s.stop} testID={id+'-stop'} accessibilityLabel={t('Završite snimanje')} onPress={active.stop}>
           <StopIcon weight="fill" color={color.paper} size={26}/>
         </Touch>
@@ -77,6 +76,7 @@ export function RecordingBar({ id, label, cancel, active }: Props) {
 
 const s = StyleSheet.create({
   panel: { width:'100%', borderRadius:22, backgroundColor:color.tint, padding:9, gap:5 },
+  voicePanel: { padding:6, paddingTop:7, gap:2, borderRadius:24 },
   heading: { paddingHorizontal:7, paddingTop:2, flexDirection:'row', alignItems:'center',
     justifyContent:'space-between', flexWrap:'wrap', columnGap:8 },
   caption: { flexDirection:'row', alignItems:'center', gap:7, flexShrink:1 },

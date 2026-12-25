@@ -23,7 +23,27 @@ import { pauseComposer } from './refresh'
 import { originalPost, resolveReply, sameOriginal, targetFor, voiceTime, type Original, type ReplyTarget } from './reply'
 
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
-function RoomTitle({ thread, menu, short }: { thread:Thread; menu:()=>void; short:boolean }) {
+type Faces = NonNullable<Thread['members']>
+
+// The list of messages may include former members. Use only the people
+// the current viewer can still see in the latest group response.
+function GroupPortraits({ faces, narrow }: { faces:Faces; narrow:boolean }) {
+  if (!faces.length) return <Art name="people" size={narrow?36:42}/>
+  const stacked=narrow && faces.length===3
+  const size=stacked?22:narrow?27:32
+  return <View testID="group-portraits" style={stacked?s.cluster:s.faces}
+    accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {faces.map((person,i)=>
+      <View key={person.id} style={[s.ring,stacked?positions[i]:i>0 && {marginLeft:-12}]}>
+        <Portrait name={person.name!} avatarId={person.avatarId} flat size={size}/>
+      </View>)}
+  </View>
+}
+const positions=[{left:0,top:1},{right:0,top:1},{left:10,top:19}].map(offset=>({
+  position:'absolute' as const,...offset,
+}))
+
+function RoomTitle({ thread, menu, short, faces }: { thread:Thread; menu:()=>void; short:boolean; faces:Faces }) {
   const t=useT()
   const {width,fontScale}=useWindowDimensions()
   const narrow=width/fontScale<330
@@ -37,11 +57,11 @@ function RoomTitle({ thread, menu, short }: { thread:Thread; menu:()=>void; shor
     <IconButton icon={ArrowLeftIcon} label={t('Nazad')} plain onPress={back}/>
     <Touch style={[s.headline,narrow&&s.tight]} onPress={menu} quiet
       accessibilityLabel={[primary,secondary,t('Opcije razgovora')].filter(Boolean).join(', ')}>
-      {group ? <Art name="people" size={narrow?36:42}/> :
+      {group ? <GroupPortraits faces={faces} narrow={narrow}/> :
         <Portrait name={name} avatarId={person?.avatarId??null} size={narrow?38:42} flat/>}
       <View style={{flex:1,gap:2}}>
         <T tone="action" numberOfLines={narrow&&!short?2:1}>{group && short?t('Grupa'):primary}</T>
-        {!short && !!secondary && <T tone="small" numberOfLines={1} muted>{secondary}</T>}
+        {!short && !!secondary && <T tone="small" numberOfLines={1} muted>{group && width/fontScale<280?t('Grupa'):secondary}</T>}
       </View>
     </Touch>
     <IconButton testID="thread-menu" icon={DotsThreeIcon} size={27} label={t('Opcije razgovora')} plain onPress={menu}/>
@@ -185,6 +205,8 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const intro=result.note && <SubmissionBubble note={result.note} owner={thread.owner} partner={thread.partner}/>
   const path=contextLink(thread)
   const groupPath=navigation && agreementGroup(thread,id,groupId)
+  const faces=group && !thread.restricted && thread.members ?
+    thread.members.filter(person=>person.id && person.name).slice(0,3) : []
   const him=thread.partner
   const canReportPost=posts.some(p=>!p.mine)
   const waiting=thread.waitingForOwner === true && !thread.restricted
@@ -194,7 +216,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     header={navigation ? <>
       {navigation(showMenu)}
       <AgreementTitle short={short} thread={thread} menu={showMenu} groupPath={groupPath}/>
-    </> : <RoomTitle short={short} thread={thread} menu={showMenu}/>}
+    </> : <RoomTitle short={short} thread={thread} faces={faces} menu={showMenu}/>}
     footer={composer ??
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
@@ -251,7 +273,8 @@ function Conversation({id,navigation,groupId}:RoomProps) {
             label={him.name} onPress={()=>open('/osoba/'+him.id)}/>}
           {group && <T tone="detail" muted>{t('Učesnici razgovora')}</T>}
           {!thread.restricted && thread.members?.map(person=><Row key={person.id} label={person.name || t('Bivši korisnik')}
-            leading={person.name?<Portrait name={person.name} avatarId={null} flat size={32}/>:undefined} detail={person.owner?t('Objavio zadatak'):undefined}
+            leading={person.name?<Portrait name={person.name} flat size={32}
+              avatarId={faces.includes(person)?person.avatarId:null}/>:undefined} detail={person.owner?t('Objavio zadatak'):undefined}
             disabled={!person.name} onPress={()=>open('/osoba/'+person.id)}/>)}
           {(canReportPost || !!him?.id) && <Rule/>}
           {canReportPost && <Row icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>report(true)}/>}
@@ -266,6 +289,9 @@ const s=StyleSheet.create({
     borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
   headline:{flexDirection:'row',alignItems:'center',flex:1,gap:10,minHeight:48},
   channels:{paddingHorizontal:14,gap:8},
+  faces:{flexDirection:'row',alignItems:'center'},
+  cluster:{width:46,height:46},
+  ring:{padding:2,backgroundColor:color.paper,borderRadius:24},
   groupLink:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,
     minWidth:44,minHeight:44,paddingHorizontal:9,borderRadius:24,backgroundColor:color.tint},
   tight:{gap:7},
