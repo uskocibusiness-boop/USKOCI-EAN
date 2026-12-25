@@ -273,6 +273,12 @@ function beforeDetail(part: string): string {
   return streetLead.test(key(prefix)) || /^[^\p{L}]+$/u.test(prefix) ? '' : prefix
 }
 
+// Only a complete street name can gain spelling equivalence. A literal
+// phrase already verified against the message only loses the number marker.
+export function explicitStreetLookup(value:string,literal=false) {
+  return (literal || streetLead.test(key(value.split(' ',1)[0]!))) && beforeDetail(value)===value
+}
+
 function permittedTaskTurn(value: string): ReturnType<typeof scrubPublicText> {
   const removed = new Set<PrivacyReason>()
   const contact = hasContact(value)

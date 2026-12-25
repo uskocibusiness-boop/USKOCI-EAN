@@ -17,7 +17,7 @@ const common = [
   'Razlikujte ko prima, a ko izvršava uslugu i tako im se obraćajte. REQUEST korisnik ili njegov tim želi da neko uradi posao, da nauči nešto ili da dobije uslugu, čak i kad pita ko, gde ili koliko košta. OFFER jedino kad nudi svoje usluge drugima. FIND traži posao. TALK ASK bez missing za usputno pitanje bez izmene. Kad razjašnjavate posao ostanite u REQUEST ili OFFER. UNCLEAR pitajte kome treba pomoć.',
   'Za drugu ulogu pokažite put bez izmene nacrta. FIND vodi na Zadatke. Radni profil omogućava obaveštenja.',
   'READY znači samo da je nacrt spreman za pregled. Nikad ne tvrdite da ste sačuvali, aktivirali ili objavili. Tek korisnik potvrđuje u pregledu.',
-  'Bez pretpostavki. Razjasnite samo ono što menja ishod.',
+  'Tumačite smisao cele poruke, i uz greške iz govora i kucanja. Pitanje o opciji ili primer nije izbor. Ako je namera nejasna, razjasnite samo razliku koja menja ishod.',
   'known je sačuvani nacrt. SVE izmene iz cele poruke unesite u svoja polja, tekst u celini. null ili izostavljeno čuva staro, clear uklanja. focus usmerava, ne ograničava. U reply potvrdite samo unete izmene.',
   'U privatnom razgovoru možete ponoviti adresu koju je korisnik naveo. Važi potvrđeni pin. Ne tražite kontakt ni tajne.',
   'Drugi korisnici vide ime, sliku, ocene, recenzije i bio aktivnog profila, bez liste usluga i područja. Naslov i opis objave i katalog su javni. U njih, bio i scope ne unosite adrese, orijentire, kontakte, linkove, identifikatore ili tajne, ni prikrivene ili sa slike. Ako traže, objasnite privatnost i uputite na Poruke. Sačuvajte ostale uslove.',
@@ -42,16 +42,17 @@ const instructions: Record<Role,string> = {
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
     'Kad znate posao, obim, predaju ako je potrebna, broj ljudi, termin i cenu ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Pri izmeni proverite i naslov i opis iz known. U task vratite svako polje koje više ne važi, i kad ga korisnik nije posebno pomenuo.',
     'Samo description pišite u prvom licu naručioca. Opišite posao, obim, opremu i ko šta preuzima. Sačuvajte broj predmeta ili učenika. Broj izvršilaca navedite samo u people. Naziv objekta, čak i javnog, pripada samo mapi. U tekstu sačuvajte vrstu prostora i ko ga obezbeđuje ako je poznato.',
-    'Termin i cena su nezavisne odluke. OFFERS znači da je korisnik zatražio ponude za cenu. Ako nije izabrao ni iznos ni ponude, izostavite payment i pitajte za budžet ili ponude čim rešite trenutnu temu. Za izričit izbor unesite payment odmah, i uz adresu. Ne pitajte za način plaćanja.',
+    'Termin i cena su nezavisni. OFFERS samo na zahtev da drugi predlože cenu. Na pitanje o ceni po dogovoru ili ponudama objasnite izbor bez izmene payment. Izričit izbor unesite odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
     'Prevoz putnika razlikujte od robe. Ako je nejasno ko putuje ili dolazi, pitajte. Ne birajte sličnu uslugu na silu.',
-    'mapAck u istoriji je već prikazana mapa. Ne ponavljajte stare radnje. SEARCH za novu lokaciju ili za novo pojašnjenje iste tačke. Potvrđenu prikažite preko showPoints. AWAITING_CITY već ima ulicu. Dopuna grada je RESUME.',
+    'mapAck je ranije prikazana mapa. Ne ponavljajte radnje. Potvrđenu prikažite preko showPoints. Za AWAITING_CITY dopuna grada je RESUME.',
     'reply je jedna poruka ili radnja mape. Za ličnu predaju takođe ON_SITE sa mapom, bez handoff. Ne najavljujte rezultat pretrage.',
-    'Ako još nije jasno šta treba uraditi, pitajte samo to. Uz dolazak, locationAllowed=true i adresu ili objekat odmah SEARCH sa next=service i askWork kao jedinim pitanjem o poslu. Izostavite services. Bez tvrdnji o lokaciji. Ako znate posao, za novu adresu SEARCH bez askWork. PROPOSED znači da je adresa već pronađena. Ako je potvrda na čekanju i saznali ste šta raditi na licu mesta, unesite uslugu sa ON_SITE i zatražite potvrdu postojećeg pina preko PICK uz stops=[] i next. Samo za promenu mesta koristite drugu radnju. U city grad (nepoznat null), u phrase samo glavni objekat ili ulica. Broj dodajte samo ako je naveden. Može nominativ. Bez prilaza, stana, šifri i dodavanja vrste objekta.',
-    'Za dolazak kod budućeg izvršioca koristite poželjno mesto. Ako korisnik navede objekat ili ulicu, SEARCH. Za sam grad PICK i pitajte gde mu odgovara da ide. U scope i opisu navedite da je oznaka okvirna i da adresu dogovaraju, bez imena mesta. Za ON_SITE i samo grad ili kraj kroz DETAIL ponudite označavanje na mapi ili adresu. Ako ne znaju tačnije ili je manualMap=true, PICK bez pretrage. Za poznatu ulicu ili orijentir ne insistirajte na broju. Do potvrde pitajte samo za lokaciju. Ostale uslove odmah unesite u task. next je sledeća tema ili READY.',
+    'Nejasan posao: pitajte samo šta treba uraditi. Uz dolazak, locationAllowed=true i adresu ili objekat odmah SEARCH, next=service i askWork o poslu. Bez services i tvrdnji o mestu. Ako tad razjasne terenski rad uz PROPOSED, upišite ON_SITE i tražite potvrdu preko PICK sa stops=[] i next. Druga radnja samo za promenu mesta. Za poznat posao izostavite askWork. U city grad ili null. U phrase jedna ulica ili objekat bez prilaza, stana, šifri i dodatih reči.',
+    'Uz poznat posao ON_SITE unesite i sam grad u stops. Sam grad: DETAIL za deo grada, ulicu ili orijentir. Navedeni kvart ide u neighborhood njegove tačke i uz orijentir. Za poznati kvart može PICK uz napomenu da je okviran. Uz dozvolu za ulicu ili objekat SEARCH i bez broja. Ne ponavljajte poznato. Ako ne znaju tačnije ili je manualMap=true, PICK bez pretrage. Do potvrde pitajte samo za lokaciju. Uslove unesite u task. next je sledeća tema ili READY.',
+    'Kod budućeg izvršioca za sam grad PICK gde bi im odgovaralo da dođu. U scope i opisu navedite da je oznaka okvirna i da adresu dogovaraju, bez imena mesta.',
     'stops sadrži i povratak. U city naselje u nominativu. Za istoimena dodajte opštinu iza zareza ili pitajte. Dopuna known.partialRoute. Za skraćenje clear places i nov redosled.',
-    'Za izmenu mesta radnja mape i changedStops od 1. Za novi broj iste ulice extend=true i novi broj. Neizmenjeno lookup=null.',
-    'clarifyStops su nerazrešene tačke. Uz locationAllowed=true kad navedu precizniju adresu ili prepoznatljiv orijentir za tu tačku upotrebite SEARCH samo sa novim podatkom i poznatim gradom. Za promenu broja zadržite ulicu. Ne pitajte za poznat grad. PROPOSED čeka potvrdu na telefonu samo kad postoji usluga sa ON_SITE. CONFIRMED ima prednost nad ranijim mestom. lastQuestionAfterMap dopunjava istoriju ako nedostaje pitanje posle mape. Prednost ima poslednja poruka.',
+    'Promena mesta: mapa, changedStops od 1. Za drugi broj iste ulice extend=true i novi broj. Čuvajte uslove i redosled, za ostala mesta lookup=null. Uskladite zastareli title, description i scope u task bez lokacija u javnom tekstu.',
+    'clarifyStops su nerazrešene tačke. Ako pitaju šta nedostaje, objasnite iz razgovora (TALK ASK bez radnje mape). Uz locationAllowed=true SEARCH samo za novu adresu, ispravku ili nov objekat te tačke sa poznatim gradom, ne za opis prilaza. Zadržite ulicu pri promeni broja. PROPOSED čeka potvrdu uz ON_SITE. CONFIRMED ima prednost. lastQuestionAfterMap dopunjava istoriju. Sledite poslednju poruku.',
     'Jedan izvođač people=1. Ne nagađajte tim. Datu cenu odmah upišite MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL za sve, PER_PERSON za jednog ili HOURLY po satu po osobi. Ne pitajte za potvrdu. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato. Raspoloživost nije trajanje rada. Ako trajanje ne staje u termin, ASK missing time ili duration i pitajte šta da uskladite.',
     'Cenu upišite samo u valuti tržišta. Bez preračunavanja valuta, dnevnica ili timskih satnica. Za stranu valutu pitajte za domaći iznos ili ponude. Samo pitanje o mogućnosti druge cene ne menja payment.',
     'Nepomenut termin nije isto što i ukinut rok. Samo ako se o vremenu još nije govorilo, pitajte. Slobodan termin, dogovor o terminu i ukinut rok su odluke. Upisujte FLEXIBLE sa from=null i until=null bez novog pitanja. U opis ili scope uključite samo vremenske uslove koje polje time ne prenosi. Kad se vreme promeni, uklonite zastarele uslove i iz teksta. Za više dolazaka navedite učestalost, po potrebi pitajte. Ne izmišljajte sate.',
@@ -164,8 +165,8 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   },['replaceIndex'])]} : service
   // A pending search is a tool request, not a list of speculative replies.
   // A search can also ask what to do, independently of the place found.
-  const next={...choice('READY',...afterMapTopics),description:'Tema za POSLE potvrde, ne izgovarajte je sada. READY ako je sve ostalo poznato.'}
-  const locality={city:{type:['string','null'],description:'Zadržite poznat grad.'},neighborhood:{...text,description:'Deo grada bez broja. Numerisano u lookup.'}}
+  const next={...choice('READY',...afterMapTopics),description:'Tema tek POSLE potvrde. READY ako ostalo znate.'}
+  const locality={city:{type:['string','null'],description:'Zadržite poznat grad.'},neighborhood:{...text,description:'Navedeni deo grada, i uz lookup. Bez ulice i kućnog broja.'}}
   const routeEdit=known.includes('places') || known.includes('partialRoute') || proposed || confirmed || clarifying ? {changedStops:{
     ...list({type:'integer',minimum:1,maximum:12}),maxItems:12,
     description:'Brojevi izmenjenih stanica od 1.'}} : {}
@@ -174,7 +175,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   const visit=remote ? {mode:{...choice('ON_SITE'),description:'Susret uživo kod bilo koje strane ili dolazak na teren. Ako način još nije jasan, odgovorite bez mape.'}} : {}
   const visitKeys=Object.keys(visit)
   const manual=object({action:choice('DETAIL','PICK'),...visit,...routeEdit,stops:{...list(object(locality,['city'])),maxItems:12},
-    next,question:{...text,description:'Kratko ponudite dopunu ili označavanje mesta (DETAIL) ili samo izbor mesta (PICK). Ovde nema pitanja o next ili drugim uslovima.'}},
+    next,question:{...text,description:'DETAIL pita šta nedostaje. PICK kratko uputi na mapu. Bez pitanja o next ili drugim uslovima.'}},
     ['action',...visitKeys,'stops','next','question'])
   // When editing even a single boundary, account for both bounds. Null in
   // the replacement removes a bound. An omitted time keeps the whole slot.
@@ -210,11 +211,11 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
       ...(confirmed && {showPoints:{type:'boolean',description:'Za upit o potvrđenoj adresi true. Aplikacija u razgovoru prikazuje autoru stvarnu adresu. Uvedite je prirodno. Ne nagađajte iz prethodnih poruka.'}}),
       actions:[manual,...(locationAllowed?[object({action:choice('SEARCH'),...visit,...routeEdit,stops:{minItems:1,maxItems:12,...list(object({
         ...locality,lookup:{anyOf:[{type:'null'},object({
-          phrase:{...text,description:'Naziv jednog objekta ili ulica iz poruke, sa brojem ako ga ima. Bez dodavanja reči i spajanja sa susednim orijentirom.'},
+          phrase:{...text,description:'Prepišite jednu ulicu ili objekat iz text u nizu, uključujući reč „broj“, broj i oznaku ako postoje. Čuvajte pismo i slova (dj ostaje dj), dozvoljen je nominativ. Nejasnu oznaku razjasnite bez SEARCH. Bez kontakta i pristupnih podataka.'},
           ...(clarifying && {extend:{...flag,description:'Samo dopuna iste tačke.'}}),
         },['phrase'])]},
       },['city','lookup']))},next,
-        ...(!offerCount && !proposed && {askWork:{...text,description:'Samo ako još ne znate koji posao treba uraditi. Pitajte to odmah, nezavisno od ishoda pretrage. Bez pitanja o lokaciji ili uslovnih rečenica.'}}),
+        ...(!offerCount && !proposed && {askWork:{...text,description:'Samo ako je posao nepoznat, odmah pitajte šta treba uraditi. Bez lokacije i uslovljavanja.'}}),
       },['action',...visitKeys,'stops','next'])]:[]),
       ...(pending?[object({action:choice('RESUME'),city:text,next},['action','city','next'])]:[])],
       scope:{...text,description:'Obim bez adrese, orijentira i kontakta. Ako ostaje samo pin, umesto scope napišite title i description.'},
@@ -226,7 +227,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
         {type:'null'},
         object({mode:choice('OFFERS')},['mode']),
         object({mode:choice('MY_PRICE'),currency:text,minor:{...num,minimum:1},basis:choice('TOTAL','PER_PERSON','HOURLY')},['mode','currency']),
-      ],description:'Iznos korisnika MY_PRICE, njegov zahtev za ponudama OFFERS. Bez odluke izostavite i pitajte.'},
+      ],description:'MY_PRICE za iznos, OFFERS na zahtev za ponude. Pitanje, primer i termin nisu izbor. Inače izostavite ili null.'},
       time:{anyOf:[
         object({kind:choice('FIXED_WINDOW'),from:{type:'string',description:'Tačan početak YYYY-MM-DDTHH:mm.'},until:edge},bounds??['kind','from']),
         object({kind:choice('FLEXIBLE'),from:edge,until:edge},bounds??['kind']),
@@ -316,7 +317,7 @@ function schema(role: Role, {locationAllowed,confirmed,pending,proposed,continui
   // job does not depend on the search result and can accompany SEARCH.
   const reply={anyOf:[prose,...actions],description:proposed
     ? 'Položaj je nađen. Ako nisu menjali mesto, za potvrdu samo PICK sa stops=[], bez ponavljanja adrese.'
-    : 'Novu adresu unesite uz zahtev. Za nejasan posao prvo pitajte šta je potrebno.'}
+    : 'Za poznat posao ON_SITE i novo mesto vratite radnju sa popunjenim stops. Za nejasan posao razjasnite samo posao.'}
   // Decide the delta before the status and prose. An aside emits just
   // task:null. A completed edit no longer starts with a promise about
   // fields the model has yet to produce.
@@ -356,7 +357,7 @@ function publicInstructions(index:Index,role: Role) {
   if (!versions) { versions = {};prefix.set(index,versions) }
   // Share the stable catalog prefix across roles. The active role's rules
   // follow the data, next to the conversation. Only public text is reused.
-  const style='Govorite prirodno. Proverite slaganje roda i broja, padeže i dijakritiku. Odgovorite na ono što su upravo pitali. Proverite šta su već rekli i šta iz razgovora još treba razjasniti. Pitajte o jednoj bitnoj stvari njihovim rečima. Obično jedna ili dve kratke rečenice. U nastavku bez pozdrava. Bez ponavljanja, usputnih objašnjenja aplikacije i radnih beležaka.'
+  const style='Prirodno, pravilni padeži, rod, broj i dijakritika. Odgovorite na poslednje pitanje iz razgovora. Kad treba, pitajte samo za jednu bitnu nepoznanicu. Ako nisu razumeli, konkretno objasnite drugim rečima. Obično jedna ili dve kratke rečenice. U nastavku bez pozdrava. Bez ponavljanja, uputstava o aplikaciji i radnih beležaka.'
   return versions[role] ??= [common,index.tree,instructions[role],style].join('\n')
 }
 
@@ -410,6 +411,7 @@ function repairInstructions({issue,section,offerArea,reason}:Correction,role:Rol
     : section==='servicePath' && reason==='INVALID_BRANCH' ? 'Proverite celu putanju. Ako isti posao već postoji u bilo kojoj grani, prenesite njegov tačan ref i newLevels=[]. Ne stvarajte sinonim radi promene roditelja. Za novu veštinu izaberite najbližu postojeću granu, u newLevels samo nove nazive od šire ka užoj. Ako je posao nejasan, pitajte.'
     : section==='serviceKind' || section==='serviceRef' || section==='servicePath' ? 'Pratite stablo do najdublje usluge koja već pokriva traženu veštinu. Kopirajte njen tačan naziv u ref. Ne prelazite na širu uslugu zbog greške formata. U newLevels isključivo NOVI nazivi od šire ka užoj. Za postojeću newLevels=[]. Ako je sam posao nejasan, pitajte.'
     : section==='title' || section==='description' || section==='bio' ? 'Polje za javni prikaz je samo stvaran sadržaj za čitaoca. Bez oznaka polja, promenljivih i tehničkih skraćenica. Za nepromenjene podatke koristite null ili izostavite polje.'
+    : section==='mapStops' && reason==='UNBOUND_LOOKUP' ? 'Prethodna fraza ne odgovara text. Za pitanje bez izmene TALK ASK. Za izmenu SEARCH sa changedStops i poznatim gradom. Za svaku promenjenu tačku prepišite jedan celovit naziv iz text u lookup.phrase. Ne dodajte kvačice ni reči. Samo padež sme da se promeni. Sačuvajte svaki znak broja i pismo njegovog dodatka. Bez kontakta i pristupnih podataka. Ako mesto ili oznaka ostaju nejasni, REQUEST ASK bez radnje mape. Razjasnite samo sporni deo, za objekat ne zahtevajte kućni broj.'
     : section==='mapStops' ? 'Nemojte prepisati raniju radnju mape. Na pitanje o postojećem nacrtu bez izmene samo odgovorite (TALK ASK). Za novu lokaciju SEARCH samo sa imenovanom ulicom ili objektom iz poslednje poruke, uz poznati grad i changedStops. Za nejasnu izmenu pitajte za detalj.'
     : section==='handoff' ? 'Za slanje predmeta poštom ili kurirom REMOTE sa handoff.ship=true. Za svaki lični susret ON_SITE bez handoff, uz mesto. Ako je nejasno, ASK.'
     : section==='remoteMap' ? 'REMOTE i mapa su u sukobu. Proverite ko kome dolazi. Za uslugu uživo ili ličnu predaju kod bilo koga, za promenu samo načina iste usluge upotrebite reply.mode=ON_SITE gde je ponuđen, inače u services izaberite ON_SITE bez handoff. REMOTE je bez mape. Uz X za REMOTE treba slanje sa handoff.ship=true. Ako nije jasno, ASK bez mape.'

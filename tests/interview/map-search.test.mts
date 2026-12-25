@@ -93,7 +93,7 @@ for (const outcome of ['several','missing'] as const) {
 
 test('a district and city are one location while two real stops can share a town',async()=>{
   const city='Novi Sad'
-  const first=await runInterview({...input,text:'Potrebna pomoć u centru grada.'},async()=>envelope({
+  const first=await runInterview({...input,text:'Potrebna pomoć na Detelinari u Novom Sadu.'},async()=>envelope({
     ...decision,reply:pick([{city,neighborhood:'Detelinara'}]),
   }))
   assert.deepEqual(first.facts.locations,['Detelinara, Novi Sad'])
@@ -141,7 +141,7 @@ test('ordered stop objects preserve an unknown town and never shift a private se
   const lookup={phrase:street}
   const calls:string[]=[]
   const find=async (phrase:string)=>{calls.push(phrase);return unique}
-  const run=(stops:unknown[],respond:MapAnswer)=>runInterview(input,async()=>envelope({...decision,
+  const run=(stops:unknown[],respond:MapAnswer,text=input.text)=>runInterview({...input,text},async()=>envelope({...decision,
     reply:search(stops)}),undefined,find,undefined,undefined,respond)
   const first=await run([{city:null,lookup}],answer('town','Koji grad?'))
   assert.equal(first.facts.pendingStreet?.stop,1)
@@ -150,10 +150,11 @@ test('ordered stop objects preserve an unknown town and never shift a private se
   assert.ok(!mixed.facts.mapRequest)
   assert.ok(!mixed.facts.locations?.length)
   assert.deepEqual(calls,[])
-  const district=await run([{city:town,neighborhood:'Grbavica',lookup:null}],answer('clarify',normal))
+  const district=await run([{city:town,neighborhood:'Grbavica',lookup:null}],answer('clarify',normal),'Grbavica, Novi Sad.')
   assert.deepEqual(district.facts.locations,['Grbavica, Novi Sad'])
   assert.deepEqual(calls,[])
-  const route=await run([{city:town,neighborhood:'Detelinara',lookup:null},{city:town,lookup}],answer('clarify',normal,1,2))
+  const route=await run([{city:town,neighborhood:'Detelinara',lookup:null},{city:town,lookup}],answer('clarify',normal,1,2),
+    'Sa Detelinare do ulice. '+street+'.')
   assert.deepEqual(route.facts.locations,['Detelinara, Novi Sad','Novi Sad'])
   assert.deepEqual(route.facts.mapRequest?.queries,[null,street+', Novi Sad'])
 })
@@ -513,15 +514,16 @@ test('a pin transition targets only unresolved stops and does not renew a neighb
   const original=first.facts.mapRequest!
   original.expiresAt=Date.parse(input.now)+60_000
   let calls=0
-  const manual=async(facts:InterviewFacts,change:Record<string,unknown>={},placeIndex?:number)=>
-    runInterview({...input,requestId:'manual',text:'Ručno.',facts,
+  const manual=async(facts:InterviewFacts,change:Record<string,unknown>={},placeIndex?:number,text='Ručno.')=>
+    runInterview({...input,requestId:'manual',text,facts,
       ...(placeIndex!==undefined && {focus:{field:'places',placeIndex}})},async body=>{
       assert.doesNotMatch(JSON.stringify(body),/Izmišljena|Bulevar Tih|privateLabel|resolutionId/)
       return envelope({intent:'REQUEST',task:null,status:'ASK',reply:pick(),...change})
     },undefined,async()=>{calls++;return unique})
   for (const destination of ['Novi Sad','Detelinara, Novi Sad']) {
     const result=await manual(first.facts,{reply:pick([{city:town},
-      {city:town,...(destination!==town && {neighborhood:'Detelinara'})}])})
+      {city:town,...(destination!==town && {neighborhood:'Detelinara'})}])},undefined,
+      destination===town?'Ručno.':'Ručno, druga tačka na Detelinari u Novom Sadu.')
     assert.deepEqual(result.facts.locationChange,{turnId:'manual',stops:[2]})
     assert.deepEqual(result.facts.mapRequest,original)
     assert.deepEqual(result.facts.locations,['Novi Sad',destination])
@@ -667,7 +669,7 @@ test('Gemini can offer manual placement with a town, both before and after an in
 test('an explicitly chosen pin never triggers a stale address search',async()=>{
   let attempts=0
   // A stale lookup alongside PICK is not permission to send a query.
-  const result=await runInterview(input,async()=>envelope({...decision,missing:['payment'],
+  const result=await runInterview({...input,text:'Na Telepu. '+street},async()=>envelope({...decision,missing:['payment'],
     reply:pick([{city:town,neighborhood:'Telep',lookup:{phrase:street}}],'payment')}),
     undefined,async()=>{attempts++;return unique})
   assert.deepEqual(result.facts.locations,['Telep, Novi Sad'])

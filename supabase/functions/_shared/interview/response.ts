@@ -529,17 +529,26 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   // A text-only aside cannot authorize another lookup or change the task.
   // Keep the pin at its own turn. Only the follow-up's receipt must match
   // the latest completed revision immediately before drafts.points.
-  const pending=facts.mapNext, origin=facts.mapRequest?.turnId
+  const pending=facts.mapNext, lookup=facts.mapRequest, change=facts.locationChange
+  const origin=lookup?.turnId ?? change?.turnId
+  // A person can still place a pin after an inconclusive search. Carry
+  // only the pending topic, never promote a failed lookup to a proposal.
+  const unresolvedPin=!!pending && facts.services[0]?.modes[0]==='ON_SITE' &&
+    !!facts.locations?.length && (!lookup ? !!change && !!facts.awaitingAddress :
+      (!change || change.turnId===lookup.turnId) &&
+      (lookup.expiresAt===undefined || lookup.expiresAt>Date.parse(input.now)) &&
+      lookup.suggestions?.length===facts.locations.length &&
+      lookup.suggestions.some(hit=>hit==='missing' || hit==='several' || hit==='unavailable'))
   if (need && status==='ASK' && (patch.intent==='TALK' || patch.intent==='REQUEST') &&
       pending && origin && (facts.showPointsAt ?? pending.turnId)===origin && facts.intent==='REQUEST' &&
       input.requestId && input.locationAllowed && !input.confirmedPlaces && !input.focus && !input.chatImageCount &&
-      !map && !broken && !facts.afterMap && !facts.locationChange && !facts.partialRoute && !facts.pendingStreet &&
-      proposedMap(facts,input.now) && afterMapTopics.some(t=>t===pending.topic) &&
+      !map && !broken && !facts.afterMap && !facts.partialRoute && !facts.pendingStreet &&
+      (unresolvedPin || (!change && proposedMap(facts,input.now))) && afterMapTopics.some(t=>t===pending.topic) &&
       Object.entries(patch).every(([key,value])=>['status','intent','reply'].includes(key) ||
         (['clear','missing'].includes(key) && Array.isArray(value) && !value.length))) {
     facts.showPointsAt=origin
     facts.mapNext={turnId:input.requestId,topic:pending.topic}
-    return {source:'GEMINI',reply,usage,status,missing:[],facts}
+    return {source:'GEMINI',reply,usage,status,missing:unresolvedPin?['address']:[],facts}
   }
   delete facts.intent
   delete facts.mapNext
@@ -689,14 +698,14 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
         delete facts.afterMap
       }
     }
-    if (facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
+    const unresolved=unresolvedSearch(input,facts,map).length>0
+    if (unresolved || facts.locationChange || (input.requestId && facts.mapRequest?.turnId===input.requestId) ||
         JSON.stringify(facts.locations)!==JSON.stringify(initial.locations)) {
       delete facts.afterMap
       delete facts.showPointsAt
     }
     const newLookup = !!input.requestId && facts.mapRequest?.turnId===input.requestId
     const offerManual=isPlain(map) && map.action==='DETAIL' && Array.isArray(patch.places) && patch.places.length>0
-    const unresolved=unresolvedSearch(input,facts,map).length>0
     // READY below means all the other details are available once the owner
     // confirms a point. Preserve how Gemini offered this map across edits.
     if (facts.locations?.length && (offerManual || unresolved)) facts.awaitingAddress=true
@@ -708,7 +717,7 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       (!facts.locationChange && !!input.locationAllowed && proposedMap(facts,input.now))
     const next=patch.afterMap
     const waitingForMap=input.requestId && facts.locations?.length &&
-      (newLookup || facts.locationChange || (input.confirmedPlaces??0)<facts.locations.length)
+      (newLookup || unresolved || facts.locationChange || (input.confirmedPlaces??0)<facts.locations.length)
     // Only a model decision can select preview or the next question. Do not
     // infer readiness from a sentence. The independent point proof and all
     // publication checks still have to succeed before the user can publish.

@@ -175,11 +175,11 @@ Deno.serve(async req => {
             return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
               ? 'missing' : 'unavailable'
           }
-        } : undefined,generate,preview?.delivered,async outcome=>{
+        } : undefined,generate,preview?.delivered,async (outcome,detail)=>{
           afterSearch=performance.now()
           return await afterSearchAnswer(started.language,outcome,(phase,extra)=>privilegedRpc('uskoci_map_answer',{
             ...session,step:phase,args:{requestId,draftId,...extra},
-          }),smallRequest)
+          }),smallRequest,detail)
         })
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.

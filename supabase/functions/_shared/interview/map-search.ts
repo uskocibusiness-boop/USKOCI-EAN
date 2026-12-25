@@ -1,3 +1,4 @@
+import { neighborhoodFor } from '../places/anchor.ts'
 import { repeatedStop } from './map-request.ts'
 import { conflictingCities } from '../places/geo.ts'
 import { isPlain } from './text.ts'
@@ -112,6 +113,17 @@ export async function resolveMap(input: InterviewInput, result: InterviewResult,
   if (result.status==='ASK' && !result.missing.includes('address') &&
       suggestions.some(item=>item==='several' || item==='missing')) result.missing=[...result.missing,'address']
   request.suggestions = suggestions
+  // Apply manual starting views after the whole lookup loop, including the
+  // remaining stops that were not sent during a provider outage.
+  if (input.market==='RS' && isPlain(map) && Array.isArray(map.stops)) {
+    for (const [i,hit] of suggestions.entries()) {
+      const stop=map.stops[i]
+      if (typeof hit!=='string' || !isPlain(stop) || typeof stop.neighborhood!=='string' ||
+          !facts.locations || facts.locations[i]!==stop.city) continue
+      const district=neighborhoodFor(stop.neighborhood,'RS')
+      if (district) facts.locations[i]=district.label+', '+stop.city
+    }
+  }
 }
 
 // Report just the first unresolved stop or the actual success. Each ordinal

@@ -1,6 +1,6 @@
-import { accessNumberPrefix, mapReplyReason } from '../moderation/privacy.ts'
-import { cyrillic } from '../moderation/normalize.ts'
-import { anchorFor } from '../places/anchor.ts'
+import { accessNumberPrefix, explicitStreetLookup, mapReplyReason } from '../moderation/privacy.ts'
+import { cyrillic, fold } from '../moderation/normalize.ts'
+import { anchorFor, neighborhoodFor, neighborhoods } from '../places/anchor.ts'
 import { names } from '../places/names.ts'
 import { clean, isPlain } from './text.ts'
 import type { InterviewFacts, InterviewInput } from './types.ts'
@@ -152,6 +152,84 @@ export function sameLocality(a:string,b:string,serbian:boolean) {
   return !!first && first.placeId===second?.placeId && first.kind===second.kind && first.label===second.label
 }
 
+// Check a model-selected public district against the user's own words.
+// Only validate an existing choice. Never infer a new stop, search term or pin.
+export function groundedStops(input:InterviewInput,stops:unknown[],reset:boolean) {
+  if (input.market!=='RS' || !stops.length || stops.length>12) return stops
+  const before=input.facts?.locations
+  const sameRoute=!reset && before?.length===stops.length && !input.facts?.partialRoute
+  const source=authorized(input.text)
+  const selected=stops.map((stop,i)=>{
+    if (!isPlain(stop) || typeof stop.city!=='string') return
+    const previous=sameRoute && !input.confirmedPlaces && !input.confirmedLocalities?.[i] &&
+      !isPlain(input.facts?.mapRequest?.suggestions?.[i]) ? neighborhoodFor(before?.[i]??'','RS') : null
+    const embedded=neighborhoodFor(stop.city,'RS')
+    const area=embedded ?? (typeof stop.neighborhood==='string' ? neighborhoodFor(stop.neighborhood,'RS') : null)
+    const phrase=isPlain(stop.lookup) && stop.lookup.phrase
+    const marker=stops.length>1 && typeof phrase==='string' ? checkedSpan(source,phrase,true) : undefined
+    const candidate=area ?? (stop.neighborhood==null ? previous : null)
+    const span=candidate && checkedSpan(source,candidate.label,true)
+    return {embedded,previous,candidate,span,marker}
+  })
+  if (!selected.some(row=>row?.candidate)) return stops
+  const spoken=cyrillic(source)
+  const mentions=neighborhoods.flatMap(district=>{
+    const hits=[district.label,...district.aliases].flatMap(alias=>{
+      const match=literalSpan(spoken,cyrillic(normalize(alias)))
+      return match?[match]:[]
+    }).sort((a,b)=>b.size-a.size)
+    return hits[0]?[{district,...hits[0]}]:[]
+  })
+  const distinct=mentions.filter(a=>!mentions.some(b=>b.size>a.size && b.start<=a.start &&
+    b.start+b.size>=a.start+a.size))
+  return stops.map((stop,i)=>{
+    const row=selected[i], district=row?.candidate
+    if (!row || !district || !isPlain(stop) || typeof stop.city!=='string') return stop
+    const town=anchorFor(stop.city,'RS')
+    const sameTown=!!row.embedded || (town?.kind==='city' && town.placeId===district.placeId)
+    const fromUser=distinct.some(d=>d.district===district)
+    // For multiple stops a name anywhere in the message is not sufficient.
+    // Reject out-of-order or overlapping evidence rather than swapping labels.
+    const ordered=stops.length===1 || input.focus?.placeIndex===i || (!!row.span &&
+      selected.every((other,j)=>{
+        if (i===j) return true
+        const spans=[other?.span,other?.marker].filter(s=>!!s)
+        if (!spans.length) return sameRoute && isPlain(input.facts?.mapRequest?.suggestions?.[j]) &&
+          !isPlain(input.facts?.mapRequest?.suggestions?.[i])
+        return spans.every(s=>j<i ? s.start+s.size<=row.span!.start :
+          s.start>=row.span!.start+row.span!.size)
+      }))
+    // The earlier choice belongs only to its original, unconfirmed position.
+    const retained=row.previous===district && !distinct.length
+    const keep=sameTown && (retained || (fromUser && ordered))
+    // An ungrounded district in the city slot is not evidence either.
+    // Use only an explicit city qualifier from that same label.
+    if (row.embedded) {
+      const city=stop.city.split(',').map(s=>s.trim()).find(s=>{
+        const qualifier=anchorFor(s,'RS')
+        return qualifier?.kind==='city' && qualifier.placeId===district.placeId
+      })
+      if (!city) return keep ? stop : {...stop,city:null,neighborhood:undefined}
+      return {...stop,city,neighborhood:keep?district.label:undefined}
+    }
+    return {...stop,neighborhood:keep?district.label:undefined}
+  })
+}
+
+// The query still ends in the original city, not the coarse starting view.
+// Only this exact failed lookup may supply an authorized number correction.
+function previousTown(input:InterviewInput,i:number) {
+  const place=input.facts?.locations?.[i], previous=input.facts?.mapRequest
+  const hit=previous?.suggestions?.[i]
+  if (!place || input.market!=='RS' || (hit!=='missing' && hit!=='several')) return place
+  const district=neighborhoodFor(place,'RS')
+  if (!district || !place.startsWith(district.label+', ')) return place
+  const city=place.slice(district.label.length+2)
+  const town=anchorFor(city,'RS')
+  return town?.kind==='city' && town.placeId===district.placeId &&
+    previous?.queries[i]?.endsWith(', '+city) ? city : place
+}
+
 function numberedStreet(value:string) {
   const space=value.lastIndexOf(' ')
   return space>0 && houseNumber.test(value.slice(space+1)) ? value.slice(0,space) : undefined
@@ -174,7 +252,7 @@ export function editableProposals(input:InterviewInput) {
 // Only the live request of this draft can supply the unchanged part of an
 // explicit edit. Never recover a street from chat history or a provider label.
 function priorStop(input:InterviewInput,facts:InterviewFacts,i:number) {
-  const old=input.facts?.mapRequest, city=input.facts?.locations?.[i]
+  const old=input.facts?.mapRequest, city=previousTown(input,i)
   const query=old?.queries[i], hit=old?.suggestions?.[i], change=facts.locationChange
   const next=facts.locations?.[i]
   if (input.role!=='NEED' || !input.locationAllowed || input.confirmedPlaces || !input.requestId ||
@@ -226,6 +304,54 @@ function townVariant(source:string,city:string) {
     alias.length>=3 && literalSpan(text,cyrillic(normalize(alias))))
 }
 
+// Bind just one complete, newly spoken address. A prior turn can supply the
+// town, never the street, a missing number, or a different route's spelling.
+function originalAddress(input:InterviewInput,facts:InterviewFacts,phrase:string,current:string) {
+  const change=facts.locationChange, city=facts.locations?.[0], prior=input.facts?.locations
+  if (input.market!=='RS' || facts.locations?.length!==1 || !city || input.facts?.partialRoute || facts.partialRoute ||
+      (input.focus && (input.focus.field!=='places' || (input.focus.placeIndex??0)!==0))) return
+  if (prior?.length ? prior.length!==1 || !prior[0] || !sameLocality(prior[0],city,true)
+      : !checkedSpan(current,city,true) && !townVariant(current,city)) return
+  if (input.confirmedPlaces) {
+    if (input.confirmedPlaces!==1 || !prior?.length || !change || change.turnId!==input.requestId ||
+        change.stops.length!==1 || change.stops[0]!==1 ||
+        (input.confirmedLocalities?.[0] && !sameLocality(input.confirmedLocalities[0],city,true))) return
+  } else if (change || input.confirmedLocalities?.some(Boolean) || input.facts?.mapRequest || input.facts?.pendingStreet) return
+
+  // Require a contiguous span and a single complete number in the message.
+  const name=numberedStreet(phrase)
+  if (!name || !clean(phrase,120) || mapReplyReason(phrase,'') || accessNumberPrefix(name)) return
+  const words=[...input.text.matchAll(/[\p{L}\p{M}\p{N}_/‐‑-]+/gu)]
+  const i=words.findIndex(w=>/\p{N}/u.test(w[0]))
+  if (i<1 || words.slice(i+1).some(w=>/\p{N}/u.test(w[0]))) return
+  const token=words[i]!, number=token[0], wanted=phrase.slice(name.length+1)
+  if (!/^\d{1,5}\p{L}?$/u.test(number) || cyrillic(number.toLowerCase())!==cyrillic(wanted.toLowerCase())) return
+  const names=name.split(' ')
+  const marker=(word:string)=>cyrillic(word.toLowerCase())==='број'
+  const spoken=marker(words[i-1]![0])
+  if (marker(names.at(-1)!)) {
+    if (!spoken || names.length===1) return
+    names.pop()
+  }
+  const first=i-names.length-(spoken?1:0)
+  const end=token.index+number.length
+  if (first<0 || names.length<2 || names.some(marker) ||
+      (/\d$/u.test(number) && /^\s+\p{L}(?![\p{L}\p{M}])/u.test(input.text.slice(end)))) return
+  const raw=input.text.slice(words[first]!.index,end)
+  const latin=/^[abcčćdđefghijklmnoprsštuvzž 0-9]+$/iu, cyrl=/^[абвгдђежзијклљмнњопрстћуфхцчџш 0-9]+$/iu
+  if (![raw,phrase].every(s=>latin.test(s) || cyrl.test(s)) || !checkedSpan(current,raw,false)) return
+
+  // Retain each literal token, including the whole suffix. Only an existing
+  // Serbian case match in the same script can replace an inflected word.
+  for (let j=0;j<names.length;j++) {
+    const source=words[first+j]![0], given=source.toLowerCase(), model=names[j]!.toLowerCase()
+    if (cyrillic(given)===cyrillic(model) || fold(given)===model || fold(model)===given) names[j]=source
+    else if (latin.test(raw)!==latin.test(phrase) || !sameName(model,given,names.length>1)) return
+  }
+  const street=names.join(' '), query=street+' '+number
+  if (explicitStreetLookup(query) && !accessNumberPrefix(street) && !mapReplyReason(query,'')) return query
+}
+
 /** A lookup must be a fragment Gemini identified in an authorized user turn.
  * Malformed optional hints never trigger a network call or erase a valid turn. */
 export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hints: unknown) {
@@ -255,13 +381,26 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
     }
     const correction=!resume && (hint.extend===true || houseNumber.test(phrase) || (!span && numberedStreet(phrase)))
       ? correctedNumber(input,facts,i,current,phrase,hint.extend===true) : undefined
-    if (!correction && !span && !(townOnly && input.market==='RS' && townVariant(current,phrase))) continue
-    let street = correction ?? phrase
+    const sourceAddress=!correction && !span && !resume && !hint.extend && hints.length===1 && hint.stop===1
+      ? originalAddress(input,facts,phrase,current) : undefined
+    if (!correction && !sourceAddress && !span && !(townOnly && input.market==='RS' && townVariant(current,phrase))) continue
+    let street = correction ?? sourceAddress ?? phrase
+    // Format only after authorization. Do not let the spoken marker become
+    // part of the street name when comparing the provider's road.
+    if (input.market==='RS' && span && !correction && / (?:broj|број) \d/iu.test(phrase)) {
+      const tail=source.slice(span.start+span.size)
+      if (/\d$/u.test(phrase) && /^ \p{L}(?![\p{L}\p{M}])/u.test(tail) && !/^ [uу] \p{L}{2}/u.test(tail)) continue
+      const literal=phrase.replace(/ (?:broj|број) (\d{1,5}\p{L}?)$/iu,' $1')
+      const name=numberedStreet(literal)
+      if (!name || /(?:^| )(?:broj|број)(?: |$)/iu.test(name) ||
+          accessNumberPrefix(name) || !explicitStreetLookup(literal,true) || mapReplyReason(literal,'')) continue
+      street=literal
+    }
     if (!correction && !resume && hint.extend===true) {
       const old = input.facts?.mapRequest
       const stop = old?.suggestions?.[i]
       const prior = old?.queries[i]
-      const locality = input.facts?.locations?.[i]
+      const locality = previousTown(input,i)
       if ((stop !== 'missing' && stop !== 'several') || !locality || !prior?.endsWith(', '+locality)) continue
       if (old?.expiresAt!==undefined && !(old.expiresAt>Date.parse(input.now))) continue
       // A corrected number is not evidence for moving a previous private

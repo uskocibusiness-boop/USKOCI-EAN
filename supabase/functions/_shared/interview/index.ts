@@ -1,15 +1,16 @@
 import { responsePayload } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
 import { qualifiedSettlement } from '../places/territories.ts'
+import { neighborhoodFor } from '../places/anchor.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog } from './catalog.ts'
-import { afterMapTopics, pendingStreet, sameLocality } from './map-request.ts'
+import { afterMapTopics, groundedStops, pendingStreet, sameLocality } from './map-request.ts'
 import { mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest, type Recheck } from './gemini.ts'
 import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
-import type { MapAnswer } from './map-dialogue.ts'
+import type { MapAnswer, MapDetail } from './map-dialogue.ts'
 import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
@@ -68,6 +69,8 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   if(manual) check(clean(question,600),'mapAction')
   else if(!resume) check(Array.isArray(action.stops) && action.stops.length>0,'mapStops')
   const afterMap=next==='READY'?{step:'READY'}:{step:'ASK',topic:next}
+  if (Array.isArray(map.stops))
+    map.stops=groundedStops(input,map.stops,Array.isArray(decision.clear) && decision.clear.includes('places'))
   return {...decision,reply:manual?question:askWork??'',map:{...map,afterMap}}
 }
 
@@ -365,6 +368,9 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
           proposals && proposals.turnId===input.requestId && proposals.queries.length===count &&
           proposals.queries.every(q=>q?.trim()) && proposals.suggestions?.length===count &&
           proposals.suggestions.every(hit=>isPlain(hit) && !!hit.resolutionId)) {
+        // askWork belongs only to an unknown job. Here the on-site job
+        // is known and the verified card is the entire acknowledgement.
+        result.reply=''
         result.mapAck=true
       } else if (onSite || !result.reply) {
         // With no clear job, keep the main model's question about the
@@ -372,9 +378,29 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
         if (!answerMap) throw Error('MODEL_UNAVAILABLE')
         // Search permission can precede a clear job. The phone cannot
         // show or confirm the stored proposal until it has an on-site row.
-        if (!onSite && (outcome.result==='found' || outcome.result==='manual' || outcome.result==='unavailable'))
-          outcome.waitingFor=services.length?'modes':'service'
-        result.reply=await answerMap(outcome)
+        let detail:MapDetail|undefined
+        if (!onSite && outcome.townKnown) outcome.waitingFor=services.length?'modes':'service'
+        else if (onSite && outcome.townKnown && outcome.result!=='found') {
+          const i=outcome.stop-1, prior=input.facts
+          const city=locations?.[i], before=prior?.locations?.[i]
+          const old=prior?.mapRequest?.suggestions?.[i]
+          if (city && input.market==='RS' && neighborhoodFor(city,'RS')) detail='district'
+          else if (city && before && sameLocality(city,before,input.market==='RS') &&
+            (prior?.awaitingAddress || typeof old==='string')) {
+            const last=prior?.mapRequest
+            // Only signal a second inconclusive search for the same stop.
+            // Do not send earlier addresses or conversation text again.
+            const retried=(old==='missing' || old==='several') &&
+              (outcome.result==='missing' || outcome.result==='several') &&
+              last?.queries.length===count && last.queries[i] &&
+              (last.expiresAt===undefined || last.expiresAt>Date.parse(input.now)) &&
+              proposals?.turnId===input.requestId && proposals?.queries[i] &&
+              last.turnId!==proposals.turnId && !input.confirmedPlaces &&
+              !(Array.isArray(payload.clear) && payload.clear.includes('places'))
+            detail=retried?'retried':'refined'
+          }
+        }
+        result.reply=await answerMap(outcome,detail)
       }
     }
     if (!result.mapAck && !clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
