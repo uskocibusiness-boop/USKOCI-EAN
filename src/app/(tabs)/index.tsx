@@ -1,6 +1,7 @@
 import { type ReactNode,useEffect,useRef,useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
+import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
 import { ArrowRightIcon } from '@/ui/icons'
@@ -112,6 +113,7 @@ export default function Home() {
   const t = useT()
   const { width, fontScale } = useWindowDimensions()
   const focused=useIsFocused()
+  const cache = useQueryClient()
   const [manual,refresh] = useState(false)
   const result = useRead<Feed>('home.feed',{},focused,45_000)
   const feed=result.data
@@ -126,7 +128,10 @@ export default function Home() {
       onScroll={e=>measure({scroll:e.nativeEvent.contentOffset.y})} scrollEventThrottle={100}
       refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={() => {
         refresh(true)
-        void result.refetch().finally(() => refresh(false))
+        void Promise.allSettled([
+          result.refetch(),
+          cache.refetchQueries({queryKey:['alerts.unread',{navigation:true}],exact:true,type:'active'}, {cancelRefetch:false}),
+        ]).finally(() => refresh(false))
       }}/>}>
       <View style={[s.launch, {paddingHorizontal:margin,gap}, stack && { flexDirection: 'column' }]}>
         {(['publish', 'money'] as const).map(name => {

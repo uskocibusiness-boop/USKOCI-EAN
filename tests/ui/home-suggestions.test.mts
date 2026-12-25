@@ -39,7 +39,8 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     }
     return null
   }
-  type Layout={onLayout?:(e:{nativeEvent:{layout:{y:number;height:number}}})=>void;
+  type Pull={refreshing:boolean;onRefresh:()=>void}
+  type Layout={refreshControl?:React.ReactElement<Pull>;onLayout?:(e:{nativeEvent:{layout:{y:number;height:number}}})=>void;
     onScroll?:(e:{nativeEvent:{contentOffset:{x:number;y:number}}})=>void;horizontal?:boolean;children?:React.ReactNode}
   let list:Layout={},feedFrame:Layout={},taskFrame:Layout={},rowScroll:Layout={}
   const photos=new Set<string>()
@@ -51,6 +52,10 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     React.useEffect(()=>{cards.add(job.id);return ()=>{cards.delete(job.id)}},[job.id])
     return null
   }
+  let feedReads=0
+  const activeReads:unknown[]=[]
+  const bell=Promise.withResolvers<void>()
+  const cache={refetchQueries:(filter:unknown)=>{activeReads.push(filter);return bell.promise}}
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{AppState:{addEventListener:(_:string,cb:(s:string)=>void)=>{
@@ -58,7 +63,8 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     }},View:(p:Layout)=>{if(p.onLayout)taskFrame=p;return box(p)},
       ScrollView:(p:Layout)=>{if(!p.horizontal)list=p;else if(p.onScroll)rowScroll=p;return box(p)},RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>({width:360,fontScale:1})},
     'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>key},'./deadline.ts':deadline,
-    '@/data/requests':{useRead:()=>({data:feed})},'@/account/shared':{},'@/account/logic':{},
+    '@tanstack/react-query':{useQueryClient:()=>cache},
+    '@/data/requests':{useRead:()=>({data:feed,refetch:async()=>{feedReads++}})},'@/account/shared':{},'@/account/logic':{},
     '@/ui/page':{Screen:box},'@/ui/art':{},'@/ui/icons':{},'@/ui/controls':{T:noop,Touch},
     '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':{homeLayout:()=>({interval:300})},
     '@/ui/loading':{Reveal:(p:Layout)=>{feedFrame=p;return box(p)}},'@/entry/guide':{GuideInvitation:noop},'@/updates/play-notice':{PlayNotice:noop},
@@ -92,6 +98,18 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     assert.deepEqual([...cards],['flexible','own'])
     assert.equal(events.size,0)
     assert.equal(feed.suggestions.length,4)
+    await t.test('pulling Home refreshes the active bell too, even without a realtime event',async()=>{
+      const control=()=>list.refreshControl!.props
+      assert.deepEqual(activeReads,[])
+      assert.equal(control().refreshing,false)
+      await act(async()=>control().onRefresh())
+      assert.equal(feedReads,1)
+      assert.deepEqual(activeReads,[{queryKey:['alerts.unread',{navigation:true}],exact:true,type:'active'}])
+      assert.equal(control().refreshing,true)
+      await act(async()=>bell.reject(new Error('connection interrupted')))
+      assert.equal(control().refreshing,false)
+      assert.deepEqual([...cards],['flexible','own'])
+    })
     await t.test('only settled, visible tasks can read applicant photos',async()=>{
       feed.tasks.push(row('next'),row('last'))
       await draw()
