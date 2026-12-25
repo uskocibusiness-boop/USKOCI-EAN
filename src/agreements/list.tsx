@@ -17,10 +17,9 @@ import { SwitchTabs } from '@/ui/switch-tabs'
 import { SearchBar } from '@/ui/search'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
-import { AgreementCard } from './card'
-import { agreementRows } from './groups'
+import { AgreementCard, TaskAgreementsCard } from './card'
+import { agreementRows, type AgreementListItem } from './groups'
 import type { AgreementState } from '@/jobs/models'
-import type { Agreement } from './models'
 
 type Role = 'OWNER' | 'WORKER'
 type Filters = { role?: Role; state?: AgreementState; dates?: DateSpan }
@@ -110,7 +109,9 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
   const {width,fontScale}=useWindowDimensions()
   const {left,right}=useSafeAreaInsets()
   const short=!!taskId || Math.min(760,width-2*Math.max(left,right))<190+165*fontScale
-  const result=usePages<Agreement>('agreements.list',{ taskId,role,state,active,...dates,query:query||undefined },
+  const result=usePages<AgreementListItem>('agreements.list',{
+    ...(taskId ? {taskId} : {byTask:true}),role,state,active,...dates,query:query||undefined,
+  },
     row=>({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
   const rows=useMemo(()=>agreementRows(result.items,taskId),[result.items,taskId])
   const filterKey=JSON.stringify([taskId,active,query,role,state,dates?.fromDate,dates?.toDate])
@@ -156,7 +157,8 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
             action={filtered ? t('Obrišite izbor') : undefined}
             onPress={filtered ? ()=>{ Keyboard.dismiss(); update ? update({}) : change('') } : undefined} />}
           renderItem={({item:{item,part},index}) => <View style={index>0 && (!part || part==='first') && {marginTop:width<360?10:12}}>
-            <AgreementCard item={item} sameJob={!!taskId} part={part} roleKnown={!!role} showDate={!!dates}/>
+            {'ownerSummary' in item ? <TaskAgreementsCard item={item} active={active} period={dates}/> :
+              <AgreementCard item={item} sameJob={!!taskId} part={part} roleKnown={!!role} showDate={!!dates}/>}
           </View>}/>
       </Reveal>}
   </>

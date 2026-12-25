@@ -151,36 +151,44 @@ export function JobFoot({ job, compact, own, expired }: { job: JobCardData; comp
   return stacked ? <View style={{ gap: 6 }}>{row}{people}</View> : row
 }
 
+// Applications and agreed contacts share the same artwork. Only the queue
+// shows a remainder, since one agreement may cover more than one person.
+export function AvatarStack({ people, total, photos, showRemainder }: {
+  people: JobCardData['pendingApplicants']; total: number; photos: boolean; showRemainder?: boolean
+}) {
+  const { width, fontScale } = useWindowDimensions()
+  const faces = people?.slice(0, Math.min(3, total)) ?? []
+  if (!faces.length) return null
+  const dimension = width < 360 || fontScale > 1.25 ? 26 : 30
+  const rest = total - faces.length
+  return <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+    {faces.map(({initial,avatarId},i) =>
+      <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
+        {initial ? <Portrait name={initial} avatarId={photos ? avatarId : null} flat size={dimension} /> :
+          <View style={[s.unknown,{width:dimension,height:dimension}]}>
+            <UserIcon size={16} color={color.secondary} />
+          </View>}
+      </View>)}
+    {showRemainder && rest > 0 && <T tone="label" ink={color.green} maxFontSizeMultiplier={1.2}>{'+' + rest}</T>}
+  </View>
+}
+
 // Only a live owner card can open the queue directly. Keep the main task
 // and its applicants as sibling targets, including with a pre-preview server.
 function ApplicantRow({ job, compact, photos }: {
   job: JobCardData; compact?: boolean; photos: boolean
 }) {
   const { language,t } = useLocale()
-  const { width,fontScale } = useWindowDimensions()
+  const { width } = useWindowDimensions()
   const total = job.pending ?? 0
   const summary = ownerSummary(job,language,t)
-  const faces = job.pendingApplicants?.slice(0, Math.min(3,total)) ?? []
-  const rest = total - faces.length
-  const small = width < 360 || fontScale > 1.25
-  const dimension = small ? 26 : 30
-  const extra = rest > 0 && faces.length > 0
   return <View style={{ paddingHorizontal: width < 360 ? 14 : compact ? 16 : 18,
     paddingBottom: compact ? 11 : 13, gap: 5 }}>
     <Rule />
     <View style={s.queue}>
       <Touch quiet testID={'task-applicants-' + job.id} accessibilityLabel={job.title + ', ' + summary}
         onPress={() => router.push('/zadatak/' + job.id + '?tab=queue')} style={s.applicants}>
-        {!!faces.length && <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          {faces.map(({initial,avatarId},i) =>
-            <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
-              {initial ? <Portrait name={initial} avatarId={photos ? avatarId : null} flat size={dimension} /> :
-                <View style={[s.unknown,{width:dimension,height:dimension}]}>
-                  <UserIcon size={16} color={color.secondary} />
-                </View>}
-            </View>)}
-          {extra && <T tone="label" ink={color.green} maxFontSizeMultiplier={1.2}>{'+' + rest}</T>}
-        </View>}
+        <AvatarStack people={job.pendingApplicants} total={total} photos={photos} showRemainder />
         <View style={s.count}>
           <T tone="detail" ink={color.green} style={s.personDetail}>{summary}</T>
           <CaretRightIcon size={14} color={color.green} weight="bold" />

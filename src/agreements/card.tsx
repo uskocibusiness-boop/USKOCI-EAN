@@ -11,11 +11,12 @@ import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
 import { card, color, statusFrame } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
-import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
+import { AvatarStack, JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import { formatDateTime } from '@/region'
+import { dateLabel, validSpan, type DateSpan } from '@/discovery/dates'
 import { cancellationInfo, decisionDeadline, type Agreement } from './models'
-import type { GroupPosition } from './groups'
+import type { GroupPosition, TaskAgreements } from './groups'
 import { useDeadline } from '@/jobs/use-deadline'
 
 function useAgreementBadge(item:Agreement,t:Translator,detail?:boolean) {
@@ -54,6 +55,47 @@ export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:b
     </T>}
   </View>
 }
+// The price and schedule belong to the publication. Only the task's own
+// agreement tab shows individual offers, private threads and decisions.
+export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, active, period }:{
+  item:TaskAgreements; active:boolean; period?:DateSpan
+}) {
+  const { t,language }=useLocale()
+  const { width,fontScale }=useWindowDimensions()
+  const { task,ownerSummary:summary }=item
+  const actionExpired=useDeadline(summary.actionUntil,!!summary.actionUntil)
+  const reviewExpired=useDeadline(summary.reviewUntil,!!summary.reviewUntil)
+  const waiting=summary.waiting
+  const reply=!!summary.actionUntil && !actionExpired
+  const review=!!summary.reviewUntil && !reviewExpired
+  const tone=summary.problem ? 'red' : waiting || reply ? 'amber' : active || review ? 'green' : 'gray'
+  const title=[task.title,t('Vi ste objavili'),summary.problem && t('Prijavljen problem'),
+    waiting && t('Proverite završetak'),
+    reply && t('Odgovorite na predlog prekida'),
+    review && t('Ocenite saradnju')].filter(Boolean).join(', ')
+  const count=countText('person',summary.covers,language)
+  const dates=summary.matchedDates
+  const calendar=period && dates && validSpan(dates) &&
+    period.fromDate<=dates.fromDate && dates.toDate<=period.toDate && dateLabel(dates,language)
+  return <Touch quiet testID={'agreement-task-'+item.taskId} style={[s.card,statusFrame[tone],width<360 && s.narrow]}
+    onPress={()=>router.push('/zadatak/'+item.taskId+'?tab=agreements')}>
+    <T tone="card" accessibilityLabel={title} {...cardTitleLayout(fontScale,3)}>{task.title}</T>
+    <PriceLine price={task} offersLabel={t('Po dogovoru')}/>
+    <JobFacts job={task} hidePrice/>
+    {calendar && <T tone="small" muted>
+      {active?t('Datum sklapanja'):t('Datum završetka ili prekida')} · {calendar}
+    </T>}
+    <Rule/>
+    <View style={s.contacts}>
+      <AvatarStack people={summary.people} total={summary.count} photos/>
+      <View style={s.count}>
+        <T tone="detail" ink={color.green} style={{flexShrink:1}} accessibilityLabel={t('Dogovori')+', '+count}>{count}</T>
+        <CaretRightIcon color={color.green} size={14} weight="bold"/>
+      </View>
+    </View>
+  </Touch>
+})
+
 export const AgreementCard = memo(function AgreementCard({ item, compact, align, sameJob, part, roleKnown, showDate }: {
   item: Agreement; compact?:boolean; align?:boolean; sameJob?:boolean
   part?:GroupPosition; roleKnown?:boolean; showDate?:boolean
@@ -138,6 +180,8 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
 })
 const s=StyleSheet.create({
   card:{...card,padding:16,gap:11},
+  contacts:{flexDirection:'row',flexWrap:'wrap',alignItems:'center',columnGap:7,rowGap:4,minHeight:48},
+  count:{flexDirection:'row',alignItems:'center',gap:3,maxWidth:'100%'},
   segment:{backgroundColor:color.paper,borderLeftWidth:1,borderRightWidth:1,...statusFrame.green,paddingHorizontal:15},
   begin:{borderTopWidth:1,borderTopLeftRadius:22,borderTopRightRadius:22},
   end:{borderBottomWidth:1,borderBottomLeftRadius:22,borderBottomRightRadius:22},

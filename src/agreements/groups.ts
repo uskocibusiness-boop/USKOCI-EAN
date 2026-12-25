@@ -1,4 +1,23 @@
+import type { DateSpan } from '../discovery/dates.ts'
 import type { Agreement } from './models.ts'
+
+// byTask returns an owner summary after applying the filters and before
+// pagination. The worker and task-specific rows retain their own contract.
+export type TaskAgreements = Pick<Agreement,'id'|'taskId'|'task'|'updatedAt'> & {
+  owner:true
+  ownerSummary:{
+    count:number
+    covers:number
+    people:{initial:string|null; avatarId:string|null}[]
+    problem:boolean
+    waiting:boolean
+    actionUntil:string|null
+    reviewUntil:string|null
+    matchedDates?:DateSpan
+  }
+}
+
+export type AgreementListItem = Agreement | TaskAgreements
 
 type AgreementGroup = { id: string; items: readonly Agreement[] }
 
@@ -59,8 +78,13 @@ export function groupAgreements(items: readonly Agreement[], taskId?: string): A
 
 export type GroupPosition = 'first' | 'middle' | 'last'
 
-// Keep FlatList virtualization, stable keys and separate press targets, even for large teams.
-export function agreementRows(items: readonly Agreement[], taskId?: string) {
+// A server that predates byTask still sends individual agreements. Keep its
+// original rows and actions rather than inferring totals from a partial page.
+export function agreementRows(items: readonly AgreementListItem[], taskId?: string):
+  {item:AgreementListItem; part?:GroupPosition}[] {
+  if (!items.every((item):item is Agreement => !('ownerSummary' in item))) {
+    return items.map(item=>({item}))
+  }
   return groupAgreements(items,taskId).flatMap(group=>group.items.map((item,i,all)=>{
     const part: GroupPosition | undefined = all.length===1 ? undefined :
       i===0 ? 'first' : i===all.length-1 ? 'last' : 'middle'
