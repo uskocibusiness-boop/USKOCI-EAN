@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { FlatList, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { FlatList, type FlatListProps, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
 import { CalendarDotsIcon, CaretDownIcon, CaretUpIcon, SlidersHorizontalIcon } from '@/ui/icons'
@@ -20,6 +20,9 @@ import { color } from '@/ui/theme'
 import { AgreementCard, TaskAgreementsCard } from './card'
 import { agreementRows, type AgreementListItem } from './groups'
 import type { AgreementState } from '@/jobs/models'
+
+type AgreementRow = ReturnType<typeof agreementRows>[number]
+const visibleCard = {itemVisiblePercentThreshold:12,minimumViewTime:120}
 
 type Role = 'OWNER' | 'WORKER'
 type Filters = { role?: Role; state?: AgreementState; dates?: DateSpan }
@@ -115,6 +118,13 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
     row=>({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
   const rows=useMemo(()=>agreementRows(result.items,taskId),[result.items,taskId])
   const filterKey=JSON.stringify([taskId,active,query,role,state,dates?.fromDate,dates?.toDate])
+  // Mounted rows can extend well beyond the viewport. A prior filter may
+  // show the same task with a different set of people.
+  const [visible,setVisible]=useState<{key:string;ids:Set<string>}>()
+  const track=useCallback<NonNullable<FlatListProps<AgreementRow>['onViewableItemsChanged']>>(({viewableItems})=>{
+    const ids=new Set(viewableItems.filter(row=>'ownerSummary' in row.item.item).map(row=>row.key))
+    setVisible(previous=>!ids.size && !previous?.ids.size ? previous : {key:filterKey,ids})
+  },[filterKey])
   const list=useResults(result,filterKey,result.items.length,searching)
   const t=useT()
   const filtered=!!(role || state || dates || query)
@@ -144,7 +154,8 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
     {list.loading ? <ListLoading/> : list.failed ? <Retry reload={list.reload} error={result.error} /> :
       <Reveal style={s.fill}>
         <FlatList testID="agreements-list" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
-          key={filterKey}
+          key={filterKey} viewabilityConfig={visibleCard} onViewableItemsChanged={taskId?undefined:track}
+          extraData={visible}
           data={rows} keyExtractor={row => row.item.id} contentContainerStyle={[s.list,width<360&&s.narrow]}
           onRefresh={list.refresh} refreshing={list.refreshing}
           onEndReached={list.more} onEndReachedThreshold={.4}
@@ -157,7 +168,8 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
             action={filtered ? t('Obrišite izbor') : undefined}
             onPress={filtered ? ()=>{ Keyboard.dismiss(); update ? update({}) : change('') } : undefined} />}
           renderItem={({item:{item,part},index}) => <View style={index>0 && (!part || part==='first') && {marginTop:width<360?10:12}}>
-            {'ownerSummary' in item ? <TaskAgreementsCard item={item} active={active} period={dates}/> :
+            {'ownerSummary' in item ? <TaskAgreementsCard item={item} active={active} period={dates}
+              photos={visible?.key===filterKey && visible.ids.has(item.id)}/> :
               <AgreementCard item={item} sameJob={!!taskId} part={part} roleKnown={!!role} showDate={!!dates}/>}
           </View>}/>
       </Reveal>}

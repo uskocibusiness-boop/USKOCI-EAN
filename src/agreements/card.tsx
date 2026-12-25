@@ -57,8 +57,8 @@ export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:b
 }
 // The price and schedule belong to the publication. Only the task's own
 // agreement tab shows individual offers, private threads and decisions.
-export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, active, period }:{
-  item:TaskAgreements; active:boolean; period?:DateSpan
+export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, active, period, photos }:{
+  item:TaskAgreements; active:boolean; period?:DateSpan; photos:boolean
 }) {
   const { t,language }=useLocale()
   const { width,fontScale }=useWindowDimensions()
@@ -87,7 +87,7 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
     </T>}
     <Rule/>
     <View style={s.contacts}>
-      <AvatarStack people={summary.people} total={summary.count} photos/>
+      <AvatarStack people={summary.people} total={summary.count} photos={photos}/>
       <View style={s.count}>
         <T tone="detail" ink={color.green} style={{flexShrink:1}} accessibilityLabel={t('Dogovori')+', '+count}>{count}</T>
         <CaretRightIcon color={color.green} size={14} weight="bold"/>

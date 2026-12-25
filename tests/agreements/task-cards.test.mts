@@ -17,8 +17,12 @@ import {deadlinePassed} from '../../src/jobs/deadline.ts'
 import {catalog} from '../../src/i18n/catalog.ts'
 
 const require=createRequire(import.meta.url)
-const {renderToStaticMarkup}=require('react-dom/server')
 const empty=()=>null
+const doc={nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
+doc.defaultView={document:doc,HTMLIFrameElement:class{}}
+Object.assign(globalThis,{window:doc.defaultView,document:doc})
+const {createRoot}=require('react-dom/client')
+const {flushSync}=require('react-dom')
 const now='2026-12-25T08:15:00Z'
 const job:groups.TaskAgreements['task']={
   id:'task',version:2,mine:true,title:'Primer',mode:'REMOTE',places:[],people:12,free:2,
@@ -39,9 +43,10 @@ const source=(name:string)=>ts.transpileModule(readFileSync(new URL('../../src/'
 const files=['jobs/card','agreements/card','agreements/list'].map(source)
 type Component=React.ComponentType<Record<string,unknown>>
 type Props={children?:React.ReactNode;accessibilityLabel?:string;style?:unknown;testID?:string;onPress?:()=>void}
-type List={data:object[];renderItem:(entry:{item:object;index:number})=>React.ReactNode;keyExtractor:(item:object)=>string}
+type List={data:object[];renderItem:(entry:{item:object;index:number})=>React.ReactNode;keyExtractor:(item:object)=>string
+  onViewableItemsChanged?:(event:{viewableItems:{key:string;item:object}[]})=>void}
 
-function render(items:object[],props:Record<string,unknown>={},language:region.Language='sr-Latn',width=320,fontScale=2) {
+function render(items:object[],props:Record<string,unknown>={},language:region.Language='sr-Latn',width=320,fontScale=2,visible?:number[]) {
   const t=(s:string)=>language==='sr-Latn'?s:catalog[s]?.[language]??s
   const texts:React.ReactNode[]=[],labels:string[]=[],routes:string[]=[],photos:(string|null)[]=[],actions:Props[]=[]
   const box=(p:Props)=>p.children
@@ -49,15 +54,24 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'expo-router':{router:{push:(path:string)=>routes.push(path)}},
     'react-native':{View:box,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>({width,fontScale}),
-      FlatList:({data,renderItem,keyExtractor}:List)=>data.map((item,index)=>
-        React.createElement(React.Fragment,{key:keyExtractor(item)},renderItem({item,index})))},
+      FlatList:({data,renderItem,keyExtractor,onViewableItemsChanged}:List)=>{
+        // Report the viewport to the list before collecting one complete render of all mounted rows.
+        const [ready,show]=React.useState(false)
+        React.useLayoutEffect(()=>{
+          const viewableItems=data.filter((_,i)=>!visible || visible.includes(i)).map(item=>({item,key:keyExtractor(item)}))
+          onViewableItemsChanged?.({viewableItems})
+          show(true)
+        },[])
+        return ready && data.map((item,index)=>
+          React.createElement(React.Fragment,{key:keyExtractor(item)},renderItem({item,index})))
+      }},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({left:0,right:0})},
     '@/region':region,'@/discovery/dates':calendarDates,'@/ui/home-layout':layout,'@/ui/theme':theme,'@/ui/page':{Rule:empty},
     '@/ui/controls':{IconButton:empty,Touch:(p:Props)=>{actions.push(p);return p.children},
       T:(p:Props)=>{
         texts.push(Array.isArray(p.children)?p.children.join(''):p.children)
         if(p.accessibilityLabel)labels.push(p.accessibilityLabel)
-        return p.children
+        return null
       }},
     '@/ui/icons':{CaretRightIcon:()=>{arrows++;return null},UserIcon:()=>{neutral++;return null}},
     '@/ui/loading':{Reveal:box},'@/ui/art':{Art:empty},'@/ui/search':{SearchBar:empty},
@@ -81,8 +95,11 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
   }
   mocks['@/jobs/card']=load(0)
   mocks['./card']=load(1)
-  renderToStaticMarkup(React.createElement(load(2).AgreementList!,props))
-  for (const action of actions) action.onPress!()
+  const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:empty})
+  try {
+    flushSync(()=>root.render(React.createElement(load(2).AgreementList!,props)))
+    for (const action of actions) action.onPress!()
+  } finally { root.unmount() }
   const border=Object.assign({},...[actions[0]?.style].flat().filter(Boolean)).borderColor
   return {t,texts,labels,actions,routes,photos,neutral,arrows,request,cursor,border}
 }
@@ -193,4 +210,17 @@ test('a cleared filter, old summary, invalid day or dates from another period ne
     withDates('2026-10-19','2026-10-25'),withDates('2026-10-25','2026-11-01')]) {
     assert.deepEqual(render([item],{selection}).texts,expected)
   }
+})
+
+test('mounted task rows outside the viewport do not request photos or lose their route',()=>{
+  const rows=Array.from({length:10},(_,index)=>({
+    ...card,id:String(index),taskId:String(index),task:{...job,id:String(index)},
+    ownerSummary:{...card.ownerSummary,people:[1,2,3].map(n=>({initial:'A',avatarId:index+'-'+n}))},
+  }))
+  const hidden=render(rows,{},'sr-Latn',320,2,[])
+  assert.deepEqual(hidden.photos.filter(Boolean),[])
+  assert.equal(hidden.photos.length,30)
+  const shown=render(rows,{},'sr-Latn',320,2,[1,3])
+  assert.deepEqual(shown.photos.filter(Boolean),['1-1','1-2','1-3','3-1','3-2','3-3'])
+  assert.deepEqual(shown.routes,rows.map(row=>'/zadatak/'+row.taskId+'?tab=agreements'))
 })
