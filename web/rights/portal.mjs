@@ -220,24 +220,77 @@ async function inbox(before) {
   message = ''
   render()
 }
+function caseAction(item) {
+  return item.appealable ? 'appeal' : item.canReply ? 'reply' : undefined
+}
+function clearUnavailableCase() {
+  current = listing = writeKey = lastPayload = undefined
+  selected = 'predmeti'
+  message = ''
+  render()
+}
+function requireReview(item,next) {
+  const action = caseAction(item)
+  const draft = action && (!next || action===caseAction(next)) ? message : ''
+  current = {id:item.id,review:{action,draft}}
+  writeKey = lastPayload = undefined
+  message = ''
+  render()
+}
 async function openCase(caseId,before) {
-  const result = await rpc('read',before?{caseId,before}:{caseId})
+  const prior = current
+  if (before && (prior?.id !== caseId || prior.events?.[0]?.position !== before)) throw new Error('STALE')
+  let result
+  try {
+    result = await rpc('read',before?{caseId,before}:{caseId})
+  } catch (error) {
+    if (current===prior && error.known && error.message==='UNAVAILABLE') clearUnavailableCase()
+    throw error
+  }
+  if (current!==prior) return
+  if (result?.id!==caseId || !Number.isSafeInteger(result.version) || result.version<1) {
+    clearUnavailableCase()
+    throw new Error('UNAVAILABLE')
+  }
+  // An older page carries the latest permissions but omits the newest events.
+  // Require a fresh, explicit read before offering any write on changed data.
+  if (before && (result.version!==prior.version || result.status!==prior.status ||
+    result.appealable!==prior.appealable || result.canReply!==prior.canReply)) {
+    requireReview(prior,result)
+    return
+  }
   const older = result.events.length===25
-  if (before) result.events = [...result.events,...current.events]
+  if (before) result.events = [...result.events,...prior.events]
+  else {
+    const review = prior?.id===caseId && prior.review
+    message = review && review.action===caseAction(result) ? review.draft : ''
+    writeKey = lastPayload = undefined
+  }
   current = {...result,older}
   selected = 'predmeti'
-  if (!before) message = ''
   render()
 }
 async function send() {
-  const op = !current ? 'create' : current.appealable ? 'appeal' : 'reply'
+  const op = current ? caseAction(current) : 'create'
+  if (!op || (!current && selected==='predmeti')) return
   const text = message.trim()
   if (!text || (op!=='reply' && [...text].length<5)) { show('invalid'); return }
   const body = current ? {caseId:current.id,version:current.version,text} : {topic:contactTopic,text}
   const fingerprint = JSON.stringify([op,body])
   if (!writeKey || lastPayload !== fingerprint) writeKey = crypto.randomUUID()
   lastPayload = fingerprint
-  const accepted = await rpc(op,body,writeKey)
+  const prior = current
+  let accepted
+  try {
+    accepted = await rpc(op,body,writeKey)
+  } catch (error) {
+    if (prior && current===prior && error.known) {
+      if (error.message==='STALE') requireReview(prior)
+      else if (error.message==='UNAVAILABLE') clearUnavailableCase()
+    }
+    throw error
+  }
+  if (current!==prior) return
   writeKey = lastPayload = undefined
   message = ''
   delivered = accepted
@@ -305,7 +358,7 @@ function deletion() {
 }
 function compose() {
   const form = formFor(send)
-  const action = !current ? 'sendRequest' : current.appealable ? 'appeal' : 'reply'
+  const action = current ? caseAction(current) : 'sendRequest'
   if (!current) {
     panel.append(node('p',t[selected==='privatnost'?'personal':selected==='prigovor'?'report':'help']))
     if (selected==='podrska') {
@@ -340,6 +393,11 @@ function cases() {
   }
 }
 function detail() {
+  if (current.review) {
+    const id = current.id
+    panel.append(node('p',t.stale,'notice'),button(t.retry,()=>void run(()=>openCase(id))))
+    return
+  }
   panel.append(node('p',t[current.topic]??t.podrska),node('p',caseStatus(current,t),'subtle'))
   for (const text of decisionLines(current.notice,t)) panel.append(node('p',text))
   if (current.older) {
