@@ -28,6 +28,7 @@ test('public questions hide the author from everyone and keep reports bound to t
     'expo-router':{router:{push:(path:string)=>routes.push(path)},useIsFocused:()=>true},
     '@/ui/icons':{FlagIcon:noop},'@/ui/theme':{color:{}},'@/ui/page':{Rule:noop},
     '@/account/shared':{Portrait:(props:unknown)=>{portraits.push(props);return null}},
+    '@/data/requests':{useRead:(_op:string,_body:unknown,enabled:boolean)=>{assert.equal(enabled,false);return {}}},
     '@/data/pages':{usePages:()=>({items})},'@/data/rpc':{Failure:class extends Error{}},
     '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},'@/jobs/problem':{issue:noop},
     '@/region':{formatDateTime:()=> '12:15'},'@/ui/loading':{ListLoading:noop},

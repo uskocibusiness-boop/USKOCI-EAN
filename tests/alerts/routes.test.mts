@@ -34,6 +34,18 @@ test('the server-approved target distinguishes task, application, agreement and 
   assert.equal(routeFor(id,{ id,kind: 'SELECTION',data: {},visible: false }),undefined)
 })
 
+test('a question or answer links to its precise public row without passing a person or a foreign route', () => {
+  const questionId = '01234567-0000-0000-0000-456789abcdef'
+  const open = (kind:AlertKind,taskId:unknown,questionId:unknown) =>
+    routeFor(id,{id,kind,visible:false,data:{taskId,questionId,authorId:id,url:'/profil'}})
+  const overview = '/zadatak/' + ref + '?tab=overview'
+  assert.equal(open('QUESTION',ref,questionId),overview+'&questionId='+questionId)
+  assert.equal(open('TASK_MATCH',ref,questionId),overview)
+  assert.equal(open('QUESTION',undefined,questionId),undefined)
+  for (const invalid of [null,'../profil','&tab=messages',[questionId],{}])
+    assert.equal(open('QUESTION',ref,invalid),overview)
+})
+
 test('a missing record never opens a broad task list or a supplied link', () => {
   for (const kind of ['APPLICATION','OFFER'] as const) {
     for (const data of [{ taskId:ref }, { applicationId:ref }, { taskId:ref,applicationId:'../profil' },

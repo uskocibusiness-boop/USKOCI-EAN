@@ -1,8 +1,9 @@
-import { Fragment, useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Fragment, useRef, useState, type ComponentRef, type RefObject } from 'react'
+import { type ScrollView, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { FlagIcon } from '@/ui/icons'
 import { usePages } from '@/data/pages'
+import { useRead } from '@/data/requests'
 import { Failure } from '@/data/rpc'
 import { useLocale } from '@/i18n'
 import type { Job } from '@/jobs/models'
@@ -34,25 +35,58 @@ function Post({ mine,zone,at,text,answer,report }: {
   </View>
 }
 
-function Questions({ job }: { job:Job }) {
+type Props = { job:Job; focusId?:string; scrollRef?:RefObject<ComponentRef<typeof ScrollView>|null> }
+
+function Questions({ job,focusId,scrollRef }: Props) {
   const { t,language } = useLocale()
   const focused = useIsFocused()
   const [limit,show] = useState(3)
   const [target,select] = useState<{id?:string;version:number}>()
   const [posted,confirm] = useState<'question'|'answer'>()
+  const marker = useRef<ComponentRef<typeof View>>(null)
+  const positioned = useRef<string | undefined>(undefined)
   const cursor = questionCursor(job.questions,limit)
   const enabled = cursor !== null
   const page = usePages<Question>('questions.list',{taskId:job.id,...cursor},last => ({before:last.at}),
     {enabled,staleTime:0})
+  // Older alerts can point past the 25 rows embedded in tasks.get. One lookup
+  // is enough, even if a moderator has since removed the question.
+  const lookup = !!focusId && (!job.questions || (job.questions.length===25 && !job.questions.some(q=>q.id===focusId)))
+  const linked = useRead<Question[]>('questions.list',{taskId:job.id,questionId:focusId},focused && lookup,0)
   if (!focused) return null
-  const denied = enabled && page.error instanceof Failure && !page.error.uncertain && page.error.code !== 'NETWORK'
-  const items = denied ? [] : questionRows(job.id,job.questions,enabled ? page.items : [])
-  const hasMore = limit < items.length || (enabled ? page.hasNextPage : job.questions?.length === 25)
+  const failed = lookup && (linked.isError || linked.isPaused)
+  const waiting = lookup && !failed && !linked.isFetchedAfterMount
+  const error = failed ? linked.error : enabled && page.error
+  const denied = error instanceof Failure && !error.uncertain && error.code !== 'NETWORK'
+  // A legacy server may ignore questionId and return an ordinary page.
+  const match = lookup && !waiting && !failed
+    ? linked.data?.find(q=>q.id===focusId && q.taskId===job.id) : undefined
+  const first = match ? [match,...job.questions??[]] : job.questions
+  const items = denied ? [] : questionRows(job.id,first,enabled ? page.items : [])
+  const index = focusId ? items.findIndex(q=>q.id===focusId) : -1
+  const count = Math.max(limit,index+1)
+  const hasMore = count < items.length || (enabled ? page.hasNextPage : job.questions?.length === 25)
+  const seeking = !!focusId && index<0
+
+  // Measure in the full overview, including any photos, description and map.
+  function reveal() {
+    const key = seeking ? 'notice' : focusId
+    const row=marker.current, view=scrollRef?.current
+    const content=view?.getInnerViewRef()
+    if (positioned.current===key || !view || !row || !content) return
+    row.measureLayout(content,(_x,y)=>{
+      if (positioned.current===key || row!==marker.current || view!==scrollRef?.current) return
+      positioned.current=key
+      view.scrollTo({y:Math.max(0,y-12),animated:false})
+    })
+  }
+  const anchor = {ref:marker,onLayout:reveal,collapsable:false}
+  const missing = seeking && !waiting && !failed && !(enabled && (page.isPending || page.isPaused || page.isError))
   const selected = target?.id ? items.find(q => q.id === target.id) : undefined
   const open = (id?:string) => { confirm(undefined); select({ id, version:job.version }) }
   const more = () => {
-    if (enabled && limit + 5 > items.length) page.more()
-    show(count => count + 5)
+    if (enabled && count + 5 > items.length) page.more()
+    show(count + 5)
   }
   return <View testID="public-questions" style={{ gap:14 }}>
     <View style={s.heading}>
@@ -60,11 +94,13 @@ function Questions({ job }: { job:Job }) {
       {!denied && writable(job) && <LinkButton label={t('Postavite pitanje')} style={s.headingText} testID="ask-question" onPress={() => open()} />}
     </View>
     {posted && <Notice kind="info" text={posted==='answer' ? t('Odgovor je objavljen.') : t('Pitanje je objavljeno.')} />}
-    {enabled && page.isPending && !page.isPaused && !items.length && <ListLoading count={1} variant="messages"/>}
-    {(!enabled || (!page.isPending && !page.isError)) && !items.length && <T muted>{t('Još nema pitanja.')}</T>}
-    {items.slice(0,limit).map((q,i) => <Fragment key={q.id}>
+    {(waiting || (enabled && page.isPending && !page.isPaused && !items.length)) && <ListLoading count={1} variant="messages"/>}
+    {missing && <View {...anchor}><Notice kind="info" text={t('Ovaj sadržaj više nije dostupan.')}/></View>}
+    {!waiting && !failed && !missing && (!enabled || (!page.isPending && !page.isError)) && !items.length && <T muted>{t('Još nema pitanja.')}</T>}
+    {items.slice(0,count).map((q,i) => <Fragment key={q.id}>
       {i>0 && <Rule/>}
-      <View style={{ gap:9 }}>
+      <View {...(i===index ? anchor : {})} testID={i===index?'linked-question':undefined}
+        style={[{gap:9},i===index && s.linked]}>
         <Post mine={q.mine} at={q.at} zone={job.zone} text={q.text}
           report={q.mine ? undefined : () => router.push('/podrska?questionId='+q.id)}/>
         {q.answer && q.answeredAt ? <Post text={q.answer} at={q.answeredAt} zone={job.zone} answer
@@ -72,10 +108,14 @@ function Questions({ job }: { job:Job }) {
           writable(job,q) && <LinkButton label={t('Odgovorite')} onPress={() => open(q.id)} testID={'answer-question-'+i} />}
       </View>
     </Fragment>)}
-    {enabled && (page.isError || page.isPaused) ? <View>
-      <T muted tone="detail" accessibilityLiveRegion="polite">{issue(page.error,t,language) ?? t('Podaci nisu učitani')}</T>
-      <LinkButton label={t('Pokušajte ponovo')} disabled={page.isFetching}
-        onPress={() => { if (page.isFetchNextPageError) void page.fetchNextPage(); else void page.refetch() }}/>
+    {failed || (enabled && (page.isError || page.isPaused)) ? <View {...(seeking ? anchor : {})}>
+      <T muted tone="detail" accessibilityLiveRegion="polite">{issue(failed ? linked.error : page.error,t,language) ?? t('Podaci nisu učitani')}</T>
+      <LinkButton label={t('Pokušajte ponovo')} disabled={failed ? linked.isFetching : page.isFetching}
+        onPress={() => {
+          if (failed) void linked.refetch()
+          else if (page.isFetchNextPageError) void page.fetchNextPage()
+          else void page.refetch()
+        }}/>
     </View> : (hasMore || (enabled && page.isFetching && items.length > 0)) && <LinkButton label={enabled && (page.isFetchingNextPage || page.isPending) ?
       t('Učitavanje') : t('Prikažite još')} onPress={more} disabled={enabled && page.isFetching} testID="more-questions"/>}
     {target && (!target.id || selected) && !denied && <QuestionEditor job={job} visible={focused}
@@ -86,11 +126,12 @@ function Questions({ job }: { job:Job }) {
   </View>
 }
 
-export function PublicQuestions({ job }: { job:Job }) {
-  return <Questions key={job.id} job={job}/>
+export function PublicQuestions(props:Props) {
+  return <Questions key={props.job.id} {...props}/>
 }
 
 const s = StyleSheet.create({
+  linked:{ borderLeftWidth:3,borderLeftColor:color.green,paddingLeft:12 },
   headingText:{ maxWidth:'100%',flexShrink:1 },
   heading:{ flexDirection:'row',alignItems:'center',justifyContent:'space-between',flexWrap:'wrap',columnGap:12 },
   line:{ flexDirection:'row',alignItems:'center',gap:10 },

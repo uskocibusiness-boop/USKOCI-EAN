@@ -1,6 +1,6 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode, type RefObject } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { StyleSheet, View } from 'react-native'
+import { type ScrollView, StyleSheet, View } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { ThreadCounts, useActivity } from '@/alerts/use-activity'
 import { DotsThreeIcon } from '@/ui/icons'
@@ -87,7 +87,9 @@ function TaskOptions({job,visible,close,reload}:{job:Job;visible:boolean;close:(
   </Sheet>
 }
 
-function Overview({job,expired}: {job:Job;expired:boolean}) {
+function Overview({job,expired,questionId,scrollRef}: {
+  job:Job;expired:boolean;questionId?:string;scrollRef:RefObject<ComponentRef<typeof ScrollView>|null>
+}) {
   const {t,language}=useLocale()
   return <Reveal style={s.overview}>
     {job.state!=='OPEN' && <Tag tone="gray" label={jobState(job.state,t)}/>}
@@ -103,16 +105,19 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
     <Rule/>
     <Description description={job.description?.trim()===job.title.trim()?null:job.description} handoff={job.handoff}
       places={job.places} exactPlaces={ownerStops(job)}/>
-    {!job.restricted && <><Rule/><PublicQuestions job={job}/></>}
+    {!job.restricted && <><Rule/><PublicQuestions job={job} focusId={questionId} scrollRef={scrollRef}/></>}
   </Reveal>
 }
 
-function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applicationId?:string;reload:()=>void;offline?:ReactNode}) {
+type TaskParams={tab?:string;applicationId?:string;questionId?:string}
+
+function Task({job,tab,applicationId,questionId,reload,offline}:TaskParams & {job:Job;reload:()=>void;offline?:ReactNode}) {
+  const scrollRef=useRef<ComponentRef<typeof ScrollView>>(null)
   const {t}=useLocale()
   const cache=useQueryClient()
   // The route is the single source of truth on return from an agreement.
   const section=tab==='queue' ? 'applications' : ownerTabs.find(key=>key===tab)??'overview'
-  function view(key:SectionName) { router.setParams({tab:key,applicationId:undefined}) }
+  function view(key:SectionName) { router.setParams({tab:key,applicationId:undefined,questionId:undefined}) }
   const focused=useIsFocused()
   const activity=useActivity(focused && job.mine)
   const expired=useDeadline(job.state==='OPEN'||job.state==='CLOSED'?job.closesAt:null,focused)
@@ -177,10 +182,10 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
     counts={{applications:job.pending,agreements:job.agreementCount,messages:activity.byTask.get(job.id)}}/>:undefined
-  const page=<Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
+  const page=<Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} scrollRef={scrollRef} footer={footer}
     scrollFooterOnShortScreen={availability==='conflict' || availability==='unavailable'}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
-    {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
+    {current==='overview' ? <Overview job={job} expired={expired} questionId={questionId} scrollRef={scrollRef}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
         <AgreementList taskId={job.id}/>
       </ThreadCounts.Provider> :
       current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired} queue={tab==='queue' && !applicationId}/> :
@@ -196,20 +201,22 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
   </>
 }
 
-export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicationId?:string}) {
+export function JobDetail({id,tab,applicationId,questionId}:TaskParams & {id:string}) {
   const {t}=useLocale()
   const {account}=useAccount()
   const focused=useIsFocused()
-  const result=useRead<Job>('tasks.get',{id},focused,20_000)
+  // An answer may have arrived while the task was still fresh in the cache.
+  const result=useRead<Job>('tasks.get',{id},focused,questionId?0:20_000)
+  const checking=!!questionId && !result.isFetchedAfterMount && !result.isError
   const reload=()=>void result.refetch({cancelRefetch:false})
   const fallback=<Screen title={t('Zadatak')} onBack={back}>
-    {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
+    {(checking ? !result.isPaused : result.isPending)?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
-  if (result.data?.id!==id) return fallback
+  if (checking || result.data?.id!==id) return fallback
   const interrupted=result.isError && result.error && typeof result.error==='object' &&
     'code' in result.error && result.error.code==='NETWORK'
   if (result.isError && (!interrupted || result.data.mine)) return fallback
-  return <Task key={account.userId+'-'+id} job={result.data} tab={tab} applicationId={applicationId}
+  return <Task key={account.userId+'-'+id} job={result.data} tab={tab} applicationId={applicationId} questionId={questionId}
     reload={reload} offline={interrupted ? fallback : undefined}/>
 }
 

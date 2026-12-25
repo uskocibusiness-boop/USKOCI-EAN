@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode, type Ref } from 'react'
 import {
   ActivityIndicator, AppState, BackHandler, Keyboard, KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet,
   TextInput, View, useWindowDimensions, type StyleProp, type ViewStyle,
@@ -52,10 +52,11 @@ type ScreenProps = {
   scroll?: boolean; keyboard?: boolean; tab?: boolean; testID?: string
   scrollFooterOnShortScreen?: boolean
   onBodyLayout?: (height: number) => void
+  scrollRef?: Ref<ComponentRef<typeof ScrollView>>
 }
 
 export function Screen({ children, title, onBack, header, end, footer, wash, style, scroll = true,
-  keyboard, tab, testID, onBodyLayout, scrollFooterOnShortScreen }: ScreenProps) {
+  keyboard, tab, testID, onBodyLayout, scrollRef, scrollFooterOnShortScreen }: ScreenProps) {
   const insets = useSafeAreaInsets()
   const {width,height,fontScale} = useWindowDimensions()
   const bottom = tab ? 0 : insets.bottom
@@ -72,7 +73,7 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
     (form && room !== undefined && room < 220 + 100*fontScale)
   )
   const content = <>
-    {scroll ? <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+    {scroll ? <ScrollView ref={scrollRef} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       showsVerticalScrollIndicator={false} contentContainerStyle={[s.body, { paddingHorizontal, paddingBottom:22 + (footer && !inline ? 0 : bottom) }, style]}>
       {children}
       {inline && <View style={{gap:5}}>{footer}</View>}

@@ -30,11 +30,14 @@ export function hint(data: unknown): string | undefined {
 export function routeFor(id: string, target: Destination): string | undefined {
   if (!isUuid(id) || target?.id !== id || !target.data
       || typeof target.data !== 'object' || Array.isArray(target.data)) return
-  const { taskId, applicationId, agreementId, threadId, caseId } = target.data
+  const { taskId, questionId, applicationId, agreementId, threadId, caseId } = target.data
   switch (target.kind) {
     case 'MESSAGE': return isUuid(threadId) ? '/razgovor/' + threadId : undefined
     case 'TASK_MATCH':
-    case 'QUESTION': return isUuid(taskId) ? '/zadatak/' + taskId + '?tab=overview' : undefined
+    case 'QUESTION':
+      if (!isUuid(taskId)) return
+      return '/zadatak/' + taskId + '?tab=overview' +
+        (target.kind==='QUESTION' && isUuid(questionId) ? '&questionId='+questionId : '')
     case 'APPLICATION':
     case 'OFFER':
       // The author and the applicant both receive APPLICATION. Only the author

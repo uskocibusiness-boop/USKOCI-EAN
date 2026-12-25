@@ -16,6 +16,8 @@ const next = page.length === 25 ? await read('questions.list', { taskId, before:
 
 Na [detaljima zadatka](../src/questions/index.tsx) najpre se vide do tri pitanja iz `tasks.get`. I prazan niz je potpun odgovor. Komanda „Prikažite još“ otkriva narednih pet. Tek pri prelasku sa 23 na 28 stavki poziva se `questions.list` sa vremenom 25. pitanja. Starije verzije servera koje izostave niz koriste tu operaciju i za prvu stranicu. Po uspešnoj objavi obnavlja se detalj konkretnog zadatka. Pri odgovoru na starije pitanje osvežavaju se i otvorene dodatne stranice.
 
+Pri otvaranju iz obaveštenja za pitanje ili odgovor proverava se nov prikaz zadatka. Ako trenutno objavljeno pitanje nije među prvih 25, `questions.list` sa `{ taskId, questionId }` vraća najviše jedan vidljiv red. Prikazuje se samo kad se oba identifikatora poklapaju. Uklonjeno pitanje više nije dostupno. Uobičajeno listanje ostaje po vremenu, bez ponavljanja istog pitanja.
+
 Odgovor se prikazuje ispod odgovarajućeg pitanja, uz autora i vreme. Zastavica uz pitanje i ona uz odgovor vode do odvojenih prijava podršci. Autor ne može da prijavi sopstveni tekst.
 
 [Unos](../src/questions/editor.tsx) proverava dužinu i očigledno neprimeren sadržaj pre slanja. Pri prekidu veze čuva se samo pokušaj slanja u privremenoj memoriji sesije. Ponovljeni zahtev koristi isti tekst, verziju i identifikator. Za ranije prihvaćen upis dobija se prethodna potvrda. Ako zahtev nije stigao, ponovni pokušaj može objaviti tekst samo pod prvobitnim uslovima. Posle odjave, uklanjanja iz privremene memorije ili ponovnog pokretanja aplikacije proveriti spisak pre novog unosa. [Testovi unosa](../tests/questions/public-ui.test.mts) proveravaju i da privatna polja posla ne ulaze u zahtev.
