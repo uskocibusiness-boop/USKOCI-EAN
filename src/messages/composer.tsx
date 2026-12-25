@@ -25,10 +25,11 @@ type ComposerProps = {
 
 function useDraft() {
   const [text,change]=useState('')
+  const edits=useRef(0)
   const [file,attach]=useState<Attachment>()
   const [duration,setDuration]=useState<number>()
   const command=useCommand()
-  return {text,change,file,attach,command,duration,setDuration}
+  return {text,change,edits,file,attach,command,duration,setDuration}
 }
 
 // Keep only the draft and its original request ID through a failed refresh.
@@ -81,6 +82,7 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
     if (!payload) return
     guard.current=true
     const start=revision.current
+    const submitted=draft.edits.current
     const revoke=()=>{revision.current++}
     const state=AppState.addEventListener('change',next=>{if (next!=='active') revoke()})
     const blur=Platform.OS==='android'?AppState.addEventListener('blur',revoke):null
@@ -95,8 +97,9 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
       }
       if (reply) clearReply()
       void cache.invalidateQueries({ queryKey:['messages.list'],refetchType:'none' })
-      if (file) attach(undefined)
-      else change(value=>value===text ? '' : value)
+      if (file) attach(value=>value===file ? undefined : value)
+      // The user can retype identical text before a late acknowledgement.
+      else if (submitted===draft.edits.current) change(value=>value===text ? '' : value)
       if (stillHere()) sent(result.position)
       else void cache.invalidateQueries({queryKey:['messages.thread',{id}],refetchType:'none'})
     } finally {
@@ -124,7 +127,7 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
         <IconButton label={t('Uklonite prilog')} testID="remove-attachment" disabled={pending} plain size={20} icon={XIcon} onPress={remove}/>
         {file.kind==='MESSAGE_PHOTO' ? <MediaPhoto mediaId={file.mediaId} label={t('Fotografija')}
           style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId} durationMs={draft.duration}/>}
-      </View> : !recording && <TextInput ref={input} style={[s.input,compact && {maxHeight:58,paddingVertical:5}]} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
+      </View> : !recording && <TextInput ref={input} style={[s.input,compact && {maxHeight:58,paddingVertical:5}]} value={text} onChangeText={value => {revision.current++;draft.edits.current++;change(value);if (error && !rejected) clear()}}
         testID="message-input" multiline autoCapitalize="sentences" textAlignVertical="center"
         editable={!choosing && !recording} accessibilityLabel={hint} placeholder={short||beside?t('Poruka'):hint}
         maxLength={4000} placeholderTextColor={color.secondary} selectionColor={color.green}/>}

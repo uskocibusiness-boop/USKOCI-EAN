@@ -276,6 +276,8 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
     <Sheet keyboard title={t('Potvrdite zahtev za brisanje')} visible={confirm && phase==='READY'} onClose={() => { if (!pending) dismiss() }}>
       <T>{t('Zahtev se odnosi na ceo nalog i obe uloge.')}</T>
       <T muted tone="detail">{t('Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.')}</T>
+      {restricted && !!ownerEmail?.trim() &&
+        <T selectable textBreakStrategy="simple" testID="close-account-email">{ownerEmail}</T>}
       <Field label={t('E-pošta za prijavu')} value={email} testID="close-email"
         autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="off"
         editable={!pending} onChangeText={value => { enter(value); mark(false) }}

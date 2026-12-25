@@ -27,6 +27,23 @@ type Props = {
   onPan: (busy:boolean) => void
 }
 
+// A stop in an unfinished route keeps the proof, never the provider's text.
+// Read a label only for this exact stop, without changing the pin or receipt.
+function localStopLabel(draft:Draft,index:number,previous:Confirmed|null,choice:PinChoice|null) {
+  const request=draft.facts.mapRequest
+  const hit=request?.suggestions?.[index]
+  if (draft.points.length || draft.pointHints?.[index] || !previous?.confirmed || !previous.resolutionId ||
+      previous.manualTerritoryId || !choice?.provided || !choice.receipt || !hit || typeof hit!=='object' ||
+      typeof hit.privateLabel!=='string' || !hit.privateLabel.trim() || pastDeadline(request?.expiresAt)) return
+  if (hit.resolutionId!==previous.resolutionId || hit.resolutionId!==choice.receipt.resolutionId ||
+      hit.placeId!==previous.placeId || hit.placeId!==choice.place?.id ||
+      hit.latitude!==previous.latitude || hit.latitude!==choice.pin.latitude ||
+      hit.longitude!==previous.longitude || hit.longitude!==choice.pin.longitude ||
+      hit.city!==previous.city || hit.city!==choice.receipt.city ||
+      hit.area!==(previous.area ?? null) || hit.area!==choice.receipt.area) return
+  return hit.privateLabel
+}
+
 /** Small, editable consent-aware picker bound to the location turn. A pan
  * replaces any pending search. No camera or network callback saves a pin. */
 export function ConversationMap({draft,index,previous,enabled,active,allowSearch,more,onConfirm,onExpand,onCollapse,onPan,initial}:Props) {
@@ -66,7 +83,8 @@ export function ConversationMap({draft,index,previous,enabled,active,allowSearch
   const stops = draft.facts.locations!.length
   const role = stops<2 ? undefined : index===0 ? t('Polazište') :
     index===stops-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
-  const address = choice?.privateLabel
+  const address = choice?.privateLabel || (enabled && (allowSearch || initial===choice)
+    ? localStopLabel(draft,index,previous,choice) : undefined)
   const place = choice && pinTitle(choice,language)
   const selected = choice && choice.provided && confirmPin(choice,false,previous?.note ?? '')
   const canSave = !!selected && typeof selected === 'object' && !busy && !moving && canAct

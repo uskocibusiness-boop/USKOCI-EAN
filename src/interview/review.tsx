@@ -219,7 +219,10 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
               <T tone="detail">{areas.join(', ')}</T>
             </View>}
           </View>
-        </View> : row('mode',mode,local?'map':'remote')}
+        </View> : <>
+          {!sameAsTitle(service.label) && row('service',service.label)}
+          {row('mode',mode,local?'map':'remote')}
+        </>}
         {service.handoff?.required && row('handoff',[
           service.handoff.localExchange?.city,
           service.handoff.shippingCountries?.map(m => isMarketCode(m) ? marketName(m,language) : m).join(', '),

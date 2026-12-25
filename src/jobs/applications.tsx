@@ -272,7 +272,7 @@ export function ApplicationDetail({id}: {id:string}) {
     agreement={item.mine ? {person:sent,named:!!submitted} : {person:identity,named:!!person?.name}}/>
   const current=action && sameOffer(action.item,item) && available.includes(action.name)
   const chat=()=>router.push('/razgovor/'+id)
-  return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" scrollFooterOnShortScreen
+  return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" arrived={!result.isFetching} scrollFooterOnShortScreen
     end={contact && !available.includes('select')?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
     footer={item.agreementId ? <Button label={t('Pogledajte dogovor')} onPress={()=>router.replace('/dogovor/'+item.agreementId)}/>:
       available.length ? <>

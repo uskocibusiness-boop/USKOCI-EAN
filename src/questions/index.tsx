@@ -12,6 +12,7 @@ import { formatDateTime } from '@/region'
 import { IconButton, LinkButton, Notice, T } from '@/ui/controls'
 import { ListLoading } from '@/ui/loading'
 import { Rule } from '@/ui/page'
+import { Arrival } from '@/ui/arrival'
 import { color } from '@/ui/theme'
 import { QuestionEditor } from './editor'
 import { questionCursor, questionRows, writable, type Question } from './model'
@@ -113,6 +114,7 @@ function Questions({ job,focusId,scrollRef }: Props) {
       {i>0 && <Rule/>}
       <View {...(i===index ? anchor : {})} testID={i===index?'linked-question':undefined}
         style={[{gap:9},i===index && s.linked]}>
+        {i===index && <Arrival/>}
         <Post mine={q.mine} at={q.at} zone={job.zone} text={q.text}
           report={q.mine ? undefined : () => router.push('/podrska?questionId='+q.id)}/>
         {q.answer && q.answeredAt ? <Post text={q.answer} at={q.answeredAt} zone={job.zone} answer sent={sentTo===q.id}

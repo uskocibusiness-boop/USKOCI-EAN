@@ -69,6 +69,7 @@ function Application() {
   const late = useDelayedStart(start, session === undefined)
   const [retry, setRetry] = useState<() => void>()
   const [checking, setChecking] = useState(false)
+  const [retryIn, setRetryIn] = useState(0)
   const [problem, setProblem] = useState<'network' | 'unknown'>()
   const reduced = useReducedMotion()
   const t = useT()
@@ -79,6 +80,20 @@ function Application() {
     let waiting = true, live = true, inFlight = false
     let timer: ReturnType<typeof setTimeout> | undefined
     let delayedRetry: ReturnType<typeof setTimeout> | undefined
+    let retryAt = 0, active = true
+    // This timer only updates the message and button. Recompute from the
+    // deadline after backgrounding. A fresh auth event can always end the wait.
+    function countdown() {
+      clearTimeout(delayedRetry)
+      if (!live || !waiting || !active || !retryAt) return
+      const remaining = Math.max(0, retryAt - Date.now())
+      const seconds = Math.ceil(remaining / 1000)
+      setRetryIn(seconds)
+      if (!seconds) {
+        retryAt = 0
+        setRetry(() => check)
+      } else delayedRetry = setTimeout(countdown, remaining - (seconds - 1) * 1000)
+    }
     function accept(fresh: Session | null) {
       if (!live) return
       clearTimeout(delayedRetry)
@@ -91,7 +106,7 @@ function Application() {
       setRetry(undefined)
     }
     async function check() {
-      if (!live || !waiting || inFlight) return
+      if (!live || !waiting || inFlight || retryAt) return
       inFlight = true
       setChecking(true)
       try {
@@ -102,10 +117,8 @@ function Application() {
           // Don't offer a no-op retry during that interval.
           setProblem('network')
           setRetry(undefined)
-          clearTimeout(delayedRetry)
-          delayedRetry = setTimeout(() => {
-            if (live && waiting) setRetry(() => check)
-          }, 60_000)
+          retryAt = Date.now() + 60_000
+          countdown()
         }
         else if (error) setProblem('unknown')
         else accept(data.session)
@@ -128,7 +141,8 @@ function Application() {
       accept(fresh)
     })
     function update(state: string) {
-      const active = state === 'active'
+      active = state === 'active'
+      countdown()
       focusManager.setFocused(active)
       if (active) void api.auth.startAutoRefresh()
       else void api.auth.stopAutoRefresh()
@@ -156,7 +170,8 @@ function Application() {
           onRetry={late && !checking ? retry : undefined} /> :
           <Screen style={{justifyContent:'center'}}>
             <Empty title={t('Nalog nije učitan')}
-              detail={problem === 'network' ? t('Proverite vezu sa internetom.') : undefined}
+              detail={problem === 'network' ? t('Proverite vezu sa internetom.') +
+                (retryIn ? ' ' + t('Pokušajte ponovo za {n} s.', {n:retryIn}) : '') : undefined}
               action={retry ? t('Pokušajte ponovo') : undefined} onPress={retry} />
             <AccessHelp />
           </Screen>}

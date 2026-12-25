@@ -73,20 +73,27 @@ test('revoked access on a later page hides prior rows, unlike an interrupted old
   }
 })
 
-test('only a network interruption in the same writable private room can retain a hidden draft',()=>{
+test('only a network interruption in the same writable room can retain a hidden draft',()=>{
   const room={id:'room',kind:'APPLICATION',writable:true}
   const outage={...settled,isError:true,error:{code:'NETWORK'}}
   assert.equal(pauseComposer('room',outage,room),true)
   assert.equal(pauseComposer('room',outage,{...room,kind:'AGREEMENT'}),true)
   assert.equal(pauseComposer('other',outage,room),false)
   assert.equal(pauseComposer('room',outage),false)
-  assert.equal(pauseComposer('room',outage,{...room,kind:'GROUP'}),false)
+  const group={...room,kind:'GROUP',taskId:'room',members:[{id:'me'}]}
+  assert.equal(pauseComposer('room',outage,group,'me'),true)
+  assert.equal(pauseComposer('room',outage,group,'other'),false)
+  assert.equal(pauseComposer('room',outage,{...group,taskId:'other'},'me'),false)
+  assert.equal(pauseComposer('room',outage,{...group,members:null},'me'),false)
+  assert.equal(pauseComposer('room',outage,{...group,writable:false},'me'),false)
+  assert.equal(pauseComposer('room',{...outage,isFetchNextPageError:true},group,'me'),false)
   assert.equal(pauseComposer('room',outage,{...room,writable:false}),false)
   assert.equal(pauseComposer('room',{...outage,isFetchNextPageError:true},room),false)
   for (const code of ['UNAVAILABLE','SESSION_EXPIRED','ACCOUNT_CHANGED','ACCOUNT_REQUIRED','MARKET_CLOSED','UNKNOWN']) {
     const denied={...outage,error:{code}}
     assert.equal(failedRead(denied),true)
     assert.equal(pauseComposer('room',denied,room),false)
+    assert.equal(pauseComposer('room',denied,group,'me'),false)
   }
 })
 

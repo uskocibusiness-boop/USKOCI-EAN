@@ -10,7 +10,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
 const pass=({children}:React.PropsWithChildren)=>children
-const t=(s:string)=>s
+const t=(s:string,vars?:{n?:number})=>s.replace('{n}',String(vars?.n))
 class Failure extends Error {
   code:string
   uncertain:boolean
@@ -36,6 +36,9 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
   const signals:AbortSignal[]=[]
   const checks:PromiseWithResolvers<unknown>[]=[]
   let changed!:(event:string,s:typeof session|null)=>void
+  const foreground=new Set<(status:string)=>void>()
+  const state=(status:string)=>act(async()=>{for(const change of foreground) change(status)})
+  let network!:(state:{isConnected:boolean})=>void
   const controls={T:item(),LinkButton:item(),Button:item(),Notice:noop}
   let hardware:(()=>void)|undefined
   const exits:PromiseWithResolvers<void>[]=[]
@@ -43,11 +46,15 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
   const backButton=item('setup-back')
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'@tanstack/react-query':query,
-    'react-native':{Keyboard:{dismiss:noop},View:pass,ActivityIndicator:item('spinner'),AppState:{currentState:'active',addEventListener:()=>({remove:noop})},
+    'react-native':{Keyboard:{dismiss:noop},View:pass,ActivityIndicator:item('spinner'),AppState:{currentState:'active',
+      addEventListener:(_:string,change:(status:string)=>void)=>{
+        foreground.add(change)
+        return {remove:()=>foreground.delete(change)}
+      }},
       StyleSheet:{create:(v:unknown)=>v}},
     'react-native-gesture-handler':{GestureHandlerRootView:pass},'react-native-reanimated':{useReducedMotion:()=>false},
     'react-native-safe-area-context':{SafeAreaProvider:pass},'expo-status-bar':{StatusBar:noop},
-    '@react-native-community/netinfo':{__esModule:true,default:{addEventListener:()=>noop}},
+    '@react-native-community/netinfo':{__esModule:true,default:{addEventListener:(change:typeof network)=>{network=change;return noop}}},
     'expo-router':{Stack:Object.assign(item('routes'),{Screen:noop})},
     '@supabase/supabase-js':{isAuthRetryableFetchError:(e:unknown)=>e==='offline'},
     '@/data/client':{configured:true,signOut:()=>{
@@ -134,14 +141,59 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     await tick(8100)
     busy()
     await act(async()=>checks[0]!.resolve({error:'offline'}))
-    assert.ok(visible.has('Proverite vezu sa internetom.') && !visible.has(retry))
+    const waiting=(seconds:number)=>'Proverite vezu sa internetom. Pokušajte ponovo za '+seconds+' s.'
+    assert.ok(visible.has(waiting(60)) && !visible.has(retry))
     assert.ok(visible.has(help))
-    await tick(60_000)
-    await act(async()=>{visible.get(retry)!()})
+    await tick(1_000)
+    assert.ok(visible.has(waiting(59)))
+    await state('background')
+    await tick(12_000)
+    assert.ok(visible.has(waiting(59)))
+    await state('active')
+    assert.ok(visible.has(waiting(47)))
+    await act(async()=>{network({isConnected:false});network({isConnected:true})})
+    await tick(46_999)
+    assert.ok(visible.has(waiting(1)) && !visible.has(retry))
+    assert.equal(checks.length,1)
+    await tick(1)
+    assert.ok(visible.has(retry) && !visible.has(waiting(1)))
+    const tryNow=visible.get(retry)!
+    await act(async()=>{tryNow();tryNow()})
+    assert.equal(checks.length,2)
     busy()
     await act(async()=>checks[1]!.resolve({data:{session:null}}))
     assert.deepEqual([...visible.keys()],['access'])
     assert.deepEqual([checks.length,reads.length],[2,2])
+
+    // A genuine session change has priority. A network signal alone must
+    // never grant access, mint a session or call getSession again.
+    for (const event of ['TOKEN_REFRESHED','SIGNED_OUT','RESUME']) {
+      const count:number=checks.length, profiles:number=reads.length
+      await act(async()=>root.render(h(App,{key:event})))
+      await act(async()=>changed('INITIAL_SESSION',null))
+      await tick(0)
+      await act(async()=>checks[count]!.resolve({error:'offline'}))
+      assert.ok(visible.has(waiting(60)) && !visible.has('routes'))
+      if(event==='RESUME'){
+        await state('background')
+        await tick(64_000)
+        await state('active')
+        assert.ok(visible.has(retry) && !visible.has(waiting(60)))
+        await act(async()=>changed('SIGNED_OUT',null))
+      } else {
+        await tick(7_500)
+        await act(async()=>changed(event,event==='SIGNED_OUT'?null:session))
+      }
+      if(event==='TOKEN_REFRESHED'){
+        assert.equal(reads.length,profiles+1)
+        assert.ok(!visible.has('routes') && !visible.has(waiting(53)))
+        await act(async()=>reads[profiles]!.resolve(account))
+        await tick(1)
+      } else assert.equal(reads.length,profiles)
+      await tick(60_001)
+      assert.deepEqual([...visible.keys()],[event==='TOKEN_REFRESHED'?'routes':'access'])
+      assert.equal(checks.length,count+1)
+    }
 
     const launch=async(key:string)=>{
       const i=reads.length

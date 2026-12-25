@@ -16,13 +16,13 @@ type Props={testID?:string;children?:React.ReactNode;label?:string;onPress?:()=>
   pointerEvents?:string;importantForAccessibility?:string;accessibilityViewIsModal?:boolean;onAccessibilityEscape?:()=>void}
 const empty=()=>null
 const available:updates.PlayStatus={state:'available',versionCode:70}
-function screen(ctx:import('node:test').TestContext, store=true){
+function screen(ctx:import('node:test').TestContext, store=true, system:'android'|'ios'='android'){
   const doc={nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:empty,removeEventListener:empty})
   const inputs=new Map<string,Props>()
-  const calls:string[]=[]
+  const calls:string[]=[],loads:string[]=[]
   let focused=true, back:(()=>boolean)|undefined, report:((value:updates.PlayStatus)=>void)|undefined
   const bridge:updates.PlayUpdates={
     async check(){calls.push('check');return available},
@@ -49,14 +49,14 @@ function screen(ctx:import('node:test').TestContext, store=true){
   }
   const mods:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'expo-router':{useIsFocused:()=>focused},
-    'react-native':{AppState:app,Platform:{OS:'android'},View:capture,ScrollView:capture,ActivityIndicator:empty,
+    'react-native':{AppState:app,Platform:{OS:system},View:capture,ScrollView:capture,ActivityIndicator:empty,
       useWindowDimensions:()=>viewport,
       StyleSheet:{create:(x:unknown)=>x},BackHandler:{addEventListener:(name:string,cb:()=>boolean)=>{
         assert.equal(name,'hardwareBackPress');back=cb;return {remove(){back=undefined}}
       }}},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({left:0,right:0,top:0,bottom:0})},
-    expo:{requireOptionalNativeModule:()=>store?bridge:null},'./play-session':updates,
-    '@/data/client':{build:{target:'play'}},'@/i18n':{useT:()=>String},'@/ui/theme':theme,
+    expo:{requireOptionalNativeModule:(name:string)=>{loads.push(name);return store?bridge:null}},'./play-session':updates,
+    '@/data/client':{build:{target:system==='ios'?'appstore':'play'}},'@/i18n':{useT:()=>String},'@/ui/theme':theme,
     '@/entry/intro':{useIntroReady:()=>intro},'@/ui/art':{Art:empty},
     '@/ui/controls':{T:empty,IconButton:capture,Button:capture,Touch:capture},
     '@/ui/icons':{XIcon:empty,DownloadSimpleIcon:empty},
@@ -65,12 +65,26 @@ function screen(ctx:import('node:test').TestContext, store=true){
   new Function('exports','require',code)(out,(id:string)=>mods[id]??{})
   function draw(active=true,quiet=true,about=false){
     focused=active
-    return act(async()=>root.render(h(out.PlayFrame??React.Fragment,null,h(out.PlayNotice!,{quiet,about}))))
+    const route=h(capture,{testID:'route-content'},h(out.PlayNotice!,{quiet,about}))
+    return act(async()=>root.render(h(out.PlayFrame??React.Fragment,null,route)))
   }
   ctx.after(async()=>{await act(async()=>root.unmount());assert.equal(back,undefined);assert.equal(report,undefined);assert.equal(events.size,0)})
-  return {app,draw,hide:()=>act(async()=>root.render(null)),bridge,calls,viewport,intro:(done:boolean)=>{intro=done},back:()=>back?.(),get:(key:string)=>inputs.get('play-update'+key),
+  return {app,draw,loads,events,visible:()=>[...inputs.keys()],hide:()=>act(async()=>root.render(null)),bridge,calls,viewport,intro:(done:boolean)=>{intro=done},back:()=>back?.(),get:(key:string)=>inputs.get('play-update'+key),
     report:(value:updates.PlayStatus)=>act(async()=>report!(value))}
 }
+
+test('App Store keeps Home and About usable without loading Play or intercepting input',async ctx=>{
+  // Deliberately offer a working Android module to catch an accidental lookup on iOS.
+  const view=screen(ctx,true,'ios')
+  for(const about of [false,true]){
+    await view.draw(true,true,about)
+    assert.deepEqual(view.visible(),['route-content'])
+    assert.deepEqual(view.loads,[])
+    assert.deepEqual(view.calls,[])
+    assert.equal(view.events.size,0)
+    assert.equal(view.back(),undefined)
+  }
+})
 
 test('Home offers only when quiet and focused; Back defers, About stays inline',async ctx=>{
   const view=screen(ctx)

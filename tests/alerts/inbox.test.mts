@@ -7,6 +7,7 @@ import ts from 'typescript'
 import * as activity from '../../src/alerts/activity.ts'
 import * as entry from '../../src/alerts/entry.ts'
 import * as routes from '../../src/alerts/routes.ts'
+import { explain } from '../../src/data/errors.ts'
 import { catalog } from '../../src/i18n/catalog.ts'
 import * as refresh from '../../src/messages/refresh.ts'
 import * as region from '../../src/region/index.ts'
@@ -42,8 +43,9 @@ test('in-app notification rows keep the event, visible counterpart and date dist
   const query={data:{pages:[page]},isFetching:false,isRefetching:false,isPending:false,isError:false,hasNextPage:false,
     refetch:(options:unknown)=>{fetched.push(options);return loading.promise}}
   let language:region.Language='sr-Latn',focused=true
-  let row:Row,list:List,all:Row|undefined
-  let width=0,mark='',refused=false
+  let row:Row,list:List,all:Row|undefined,retry:Row|undefined
+  const params:{status?:string;retryKey?:string}={}
+  let width=0,mark='',refused=false,visible=0
   const error={code:'NETWORK'}
   let failure:unknown
   const labels:string[]=[],tones:string[]=[]
@@ -57,7 +59,7 @@ test('in-app notification rows keep the event, visible counterpart and date dist
     width=0
     mark=''
     labels.length=tones.length=0
-    return h(React.Fragment,null,p.ListHeaderComponent,p.renderItem({item:p.data[0]!}))
+    return h(React.Fragment,null,visible===0 && p.ListHeaderComponent,p.renderItem({item:p.data[visible]!}))
   }
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
@@ -66,21 +68,23 @@ test('in-app notification rows keep the event, visible counterpart and date dist
     '@tanstack/react-query':{useInfiniteQuery:()=>query,useQueryClient:()=>({
       invalidateQueries:(...args:unknown[])=>invalidated.push(args),
     })},
-    'expo-router':{useIsFocused:()=>focused,useLocalSearchParams:()=>({})},
+    'expo-router':{useIsFocused:()=>focused,useLocalSearchParams:()=>params},
     '@/auth/account':{useAccount:()=>({account:{userId:'sample'}})},
     '@/account/shared':{useVisit:()=>()=>()=>true},
-    '@/data/errors':{explain:(_:unknown,value:unknown)=>{failure=value}},
+    '@/data/errors':{explain:(...args:Parameters<typeof explain>)=>{failure=args[1];return explain(...args)}},
     '@/data/rpc':{commit:(...args:unknown[])=>committed.push(args)},
     '@/i18n':{useLocale:()=>({language,t:(s:string)=>translate(language,s)})},
     '@/ui/icons':new Proxy({},{get:(_,k)=>k==='CaretRightIcon'?()=>{mark='read';return null}:noop}),
     '@/ui/page':{Screen:box,Rule:noop,Empty:noop},
     '@/ui/loading':{Reveal:box},'@/ui/theme':theme,
-    '@/ui/controls':{IconButton:noop,Notice:noop,LinkButton:(p:Row)=>{all=p;return null},
+    '@/ui/controls':{IconButton:noop,Notice:noop,LinkButton:(p:Row)=>{if(p.testID==='alert-retry')retry=p;else all=p;return null},
       Touch:(p:Row)=>{row=p;return p.children},
       T:(p:View & {tone:string})=>{labels.push(String(p.children));tones.push(p.tone);return null}},
     '@/region':region,'./refresh':refresh,'./activity':activity,'./entry':entry,'./routes':routes,
     './device':{DeviceAlerts:noop},
-    './runtime':{refreshInbox:noop,openAlert:(id:string,owner:string)=>{opened.push([id,owner]);return refused ? Promise.reject(error) : opening.promise}},
+    './runtime':{refreshInbox:noop,
+      retryAlert:(_:unknown,owner:string,key:string)=>owner==='sample' && key==='1'?'selected':undefined,
+      openAlert:(id:string,owner:string)=>{opened.push([id,owner]);return refused ? Promise.reject(error) : opening.promise}},
   }
   for (const file of ['messages/use-results.ts','alerts/inbox.tsx']) {
     const code=ts.transpileModule(readFileSync('src/'+file,'utf8'),{
@@ -170,6 +174,29 @@ test('in-app notification rows keep the event, visible counterpart and date dist
       assert.equal(failure,undefined)
       assert.equal(opened.length,3)
     })
+    await t.test('an older alert shows its own failure when the list header is out of view',async()=>{
+      const older={...item,id:'22222222-bbbb-4444-aaaa-ffffffffffff'}
+      const show=(index:number)=>act(async()=>{visible=index;page.items=[item,older];root.render(h(AlertsScreen))})
+      const message=title('Veza je prekinuta. Proverite mrežu pa pokušajte ponovo.')
+      try {
+        refused=true
+        await show(1)
+        await act(async()=>{row.onPress()})
+        assert.ok(labels.includes(message),'show the failure alongside the selected row')
+        assert.ok(row.accessibilityLabel.includes(message))
+        assert.match(row.accessibilityLabel,/Nepročitano/)
+        assert.equal(row.disabled,false)
+        await show(0)
+        assert.ok(!row.accessibilityLabel.includes(message))
+        await show(1)
+        refused=false
+        await act(async()=>{row.onPress()})
+        assert.ok(!labels.includes(message))
+        assert.ok(!row.accessibilityLabel.includes(message))
+        assert.deepEqual(opened.slice(-2),[[older.id,'sample'],[older.id,'sample']])
+        assert.deepEqual(committed,[])
+      } finally { visible=0;refused=false }
+    })
     await t.test('a partially read group keeps its count and column on return',async()=>{
       const group={...item,kind:'MESSAGE' as const,count:142,unreadCount:128}
       await render(group)
@@ -206,6 +233,17 @@ test('in-app notification rows keep the event, visible counterpart and date dist
       page.unread=0
       await render()
       assert.equal(all,undefined)
+    })
+    await t.test('a push can resume the original event even with an unavailable inbox page',async()=>{
+      params.status='retry'
+      params.retryKey='1'
+      query.isError=true
+      await render()
+      assert.ok(retry && !retry.disabled)
+      const count=opened.length
+      await act(async()=>{retry?.onPress();retry?.onPress()})
+      assert.deepEqual(opened.slice(count),[['selected','sample']])
+      assert.deepEqual(committed,[['alerts.readAll',{id:item.id}]])
     })
   } finally { await act(async()=>root.unmount()) }
 })

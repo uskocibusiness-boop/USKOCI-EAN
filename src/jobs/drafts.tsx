@@ -30,7 +30,12 @@ function DraftLine({item,remove}: {item:Conversation;remove:()=>void}) {
   const published=item.stage==='PUBLISHED'
   const kind=work?t('Radni profil'):t('Zadatak')
   const stage=item.local ? item.local.waiting?t('Proverite ishod'):t('Nacrt na uređaju · 24 h') :
-    published?(work?t('Potvrđeno'):t('Objavljen')):t('Nacrt')
+    published ? work?t('Potvrđeno'):t('Objavljen') :
+    item.historyStatus==='PENDING' ? t('Proverite ishod') :
+    item.historyStatus==='FAILED' ? t('Slanje nije uspelo') :
+    item.historyStatus==='NO_REPLY' || item.stage==='EMPTY' ? t('Bez odgovora') :
+    item.historyStatus==='POINTS' ? t('Čeka potvrdu mesta') :
+    item.historyStatus==='READY' ? t('Spremno za pregled') : t('Nacrt')
   const when=timeAgo(item.updatedAt,language,markets[item.market].timeZone)
   const title=item.title||kind
   const changed=published ? when : t('Poslednja izmena {time}',{time:when})

@@ -21,17 +21,23 @@ const expired=()=>new Failure('NETWORK',true)
 const onConnection=(notify:()=>void)=>onlineManager.subscribe(notify)
 const connected=()=>onlineManager.isOnline()
 
-export function useDraftSession(role:Role, existing:string|undefined, canSend:()=>boolean, canSearch:()=>boolean) {
+export function useDraftSession(role:Role, existing:string|undefined, canSend:()=>boolean, canSearch:()=>boolean,
+  pendingAssistant?:()=>Promise<boolean>|undefined) {
   const { account:{userId},session } = useAccount()
-  const sessionId = useMemo(()=>sessionIdentity(session)?.sessionId,[session])
+  const identity = useMemo(()=>sessionIdentity(session),[session])
+  const sessionId=identity?.sessionId
+  const validUntil=useRef(identity?.expiresAt)
+  useEffect(()=>{ validUntil.current=identity?.expiresAt },[identity])
   const query = useQueryClient()
   const active = useIsFocused()
   const [foreground, setForeground] = useState(AppState.currentState === 'active')
   const controller = useMemo(()=>createDraftController(userId,role,existing,interviewJournal(userId,role),{
     uuid:randomUUID,
     failure:(code,uncertain)=>new Failure(code,uncertain),
-    async session() {
+    async session(expired) {
       const {data,error} = await backend().auth.getSession()
+      if (error && expired && (error.name==='AuthRetryableFetchError' || error.name==='AuthApiError') &&
+          validUntil.current && validUntil.current<=Date.now()) expired(validUntil.current)
       return error ? null : data.session
     },
     async send(packet,token,preview) {
@@ -44,7 +50,7 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     get:id=>receiptRead(signal=>read<Draft>('drafts.get',{id},signal),expired),
     commit:(op,token)=>commit(op.op,op.body,op.requestId,token),
     confirmedMap:role==='NEED' && sessionId ? {
-      sessionId,canSend,
+      sessionId,canSend,pendingAssistant,
       ask:(body,token,signal)=>invoke<MapReceipt>('interview',body,token,signal),
     } : undefined,
     service:sessionId ? {sessionId,refresh:(request,token)=>invoke<{state:'CURRENT'}>('interview',request,token)} : undefined,
@@ -52,7 +58,7 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
       body:{taskId},headers:{Authorization:'Bearer '+token},signal,
     }),
     invalidate:all=>invalidateInterview(query,role,all),
-  }),[userId,role,existing,query,sessionId,canSend,canSearch])
+  }),[userId,role,existing,query,sessionId,canSend,canSearch,pendingAssistant])
   const state = useSyncExternalStore(controller.subscribe,controller.snapshot)
   const online = useSyncExternalStore(onConnection,connected)
   const {progress,pending,unreceived,loadFailed} = state
@@ -76,6 +82,10 @@ export function useDraftSession(role:Role, existing:string|undefined, canSend:()
     else if (!focused.current) void controller.refocus()
     focused.current = active
   },[active,controller])
+  useEffect(()=>{
+    if (state.resumeMap && active && foreground && online && AppState.currentState==='active')
+      void controller.resumeConfirmedMap(state,identity)
+  },[active,foreground,online,state,controller,identity])
   useEffect(()=>{
     if (active && foreground) return controller.watchReceipt(state,onlineManager,
       ()=>focused.current && AppState.currentState==='active')

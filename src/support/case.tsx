@@ -56,7 +56,7 @@ function History({ id,userId }: { id: string; userId: string }) {
   const mayEdit = !!draft && focused && (draft.item.mine || staffVisible)
   const options = item && latest ? actions(item) : []
   return <Screen title={item && !waiting ? item.number : t('Pomoć i podrška')} onBack={back}
-    testID="support-history" key={before ?? 'current'}>
+    testID="support-history" arrived={latest && !offline && !waiting && !query.isError && query.fetchStatus==='idle'} key={before ?? 'current'}>
     {offline ? <Empty title={t('Proverite vezu i pokušajte ponovo.')} /> :
       query.isError ? <Retry error={query.error} reload={reload} /> :
       waiting ? <Loading /> : <>

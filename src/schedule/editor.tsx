@@ -106,7 +106,7 @@ function Editor({ item, day, loading, error, reload }: {
   const message = stale ? t('Podaci su se promenili. Osvežite prikaz pre potvrde.') :
     problem(t, issue ?? (action.error instanceof Failure ? action.error.code : undefined)) ?? explain(t, error || action.error)
   const retryButton = <LinkButton label={t('Učitajte sačuvane podatke')} onPress={retry} disabled={busy} />
-  return <Screen title={t('Lični unos')} wash onBack={leave} keyboard testID="schedule-editor"
+  return <Screen title={t('Lični unos')} wash onBack={leave} keyboard testID="schedule-editor" arrived={!loading && !refresh}
     footer={editable || refresh ? <>
       {!dialog && <Notice text={message} />}
       {refresh ? retryButton : <Button label={t('Sačuvajte')} onPress={() => submit(false)} testID="schedule-save"

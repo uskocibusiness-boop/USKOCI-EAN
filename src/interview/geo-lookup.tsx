@@ -125,6 +125,7 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
   const [text,setText] = useState(initial)
   const [busy,working] = useState(false)
   const [error,report] = useState<string>()
+  const [matches,offer]=useState<{ticket:number;items:GeoCandidate[]}>()
   const serial=useRef(0)
   const running=useRef(false)
   const local = useMemo(() => {
@@ -135,9 +136,13 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
     return choicesFor(text,market,assign)
   },[text,market,assign,suggested])
   const available = !manual && text.trim().length >= 3
-  useEffect(()=>()=>{
-    serial.current++
-  },[])
+  useEffect(()=>{
+    running.current=false
+    working(false)
+    report(undefined)
+    offer(undefined)
+    return ()=>{serial.current++}
+  },[manual,assign,market])
   const begin = async () => {
     Keyboard.dismiss()
     if (!available || running.current || AppState.currentState!=='active') return
@@ -145,6 +150,7 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
     running.current=true
     working(true)
     report(undefined)
+    offer(undefined)
     try {
       const found=await invoke<{candidates:GeoCandidate[];areaOnly?:boolean;verified?:GeoReading}>('geo',{
         mode:'SEARCH',confirm:true,inline:true,text:text.trim(),
@@ -152,6 +158,11 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
       if (ticket!==serial.current || AppState.currentState!=='active') return
       const only=found.candidates.length===1 ? found.candidates[0] : undefined
       if (!only) {
+        const items=found.candidates
+        if (items.length>1 && items.length<=5 && new Set(items.map(item=>searchKey(item.label))).size===items.length) {
+          offer({ticket,items})
+          return
+        }
         report(found.candidates.length>1 ? t('Više mesta odgovara pretrazi. Dodajte bliži detalj.')
           : t('Mesto nije potvrđeno. Precizirajte naziv ili pomerite pin.'))
         return
@@ -179,7 +190,7 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
     <Field testID="find-place" label={manual ? t('Grad ili opština') : t('Grad, naselje, ulica ili objekat')}
       value={text} autoFocus={!suggested} maxLength={200} autoCorrect={false} autoComplete="off"
       returnKeyType={manual ? 'done' : 'search'} onSubmitEditing={()=>void begin()}
-      onChangeText={value=>{serial.current++;running.current=false;working(false);report(undefined);setText(value)}}
+      onChangeText={value=>{serial.current++;running.current=false;working(false);report(undefined);offer(undefined);setText(value)}}
       suffix={<MagnifyingGlassIcon color={color.secondary} style={{marginRight:13}} size={22} />} />
     <ScrollView keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" contentContainerStyle={{paddingBottom:12}}>
       {assign && <T tone="detail" muted>{t('Pin će ostati na izabranom mestu.')}</T>}
@@ -188,7 +199,18 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
         <Button testID="search-address" variant="soft" label={t('Pretražite adrese')}
           loading={busy} disabled={busy} onPress={()=>void begin()} />
         <Notice text={error}/>
-        {(busy || error) && <GeoCredit compact/>}
+        {matches && <>
+          <T tone="detail" muted accessibilityLiveRegion="polite">{t('Izaberite mesto')}</T>
+          {matches.items.map((item,index)=>{
+            const [name,...details]=item.label.split(',').map(part=>part.trim())
+            return <Row key={index} testID={'preview-place-'+index} art="pin" label={name || item.label}
+              detail={name ? details.join(', ') : undefined} onPress={()=>{
+                // These are search views, never receipts or confirmed points.
+                if (serial.current===matches.ticket && AppState.currentState==='active') onCandidate(areaView(item))
+              }}/>
+          })}
+        </>}
+        {(busy || error || matches) && <GeoCredit compact/>}
       </View>}
       {local.map(item => <Row key={item.settlement?.territoryId ?? item.district?.label ?? item.place.id} label={localLabel(item,language)}
         art="pin" testID={'pick-' + (item.settlement?.territoryId ?? item.district?.label ?? item.place.id)} onPress={() => onLocal(item)} />)}

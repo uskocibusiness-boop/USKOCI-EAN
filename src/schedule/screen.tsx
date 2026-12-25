@@ -67,7 +67,7 @@ function Planner({ initialDay }: { initialDay?: string }) {
     router.push('/raspored?agreementId=' + item.id + chosen)
   }
   const goToday = day !== today && <LinkButton label={t('Danas')} onPress={() => setDay(undefined)} testID="schedule-today" />
-  return <Screen title={t('Moj raspored')} onBack={back} testID="schedule"
+  return <Screen title={t('Moj raspored')} onBack={back} testID="schedule" arrived={!!days}
     end={<View style={s.tools}>
       {!compact && goToday}
       <IconButton icon={PlusIcon} label={t('Dodajte lični unos')} ink={color.green}

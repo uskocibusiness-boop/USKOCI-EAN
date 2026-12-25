@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applicationCapacity } from '../../src/jobs/apply-capacity.ts'
-import { applicationBody, applyStatus, offerActions, quotation, selectionBody, taskAction } from '../../src/jobs/offer.ts'
+import { applicationBody, applyStatus, offerActions, quotation, selectionBody, taskActions } from '../../src/jobs/offer.ts'
 import { applicationBadge } from '../../src/jobs/format.ts'
 import type { Application, Job } from '../../src/jobs/models.ts'
 
@@ -63,11 +63,24 @@ test('a hidden, occupied, conflicting or already applied job has no second appli
 
 test('closing search after selecting one person never offers to cancel their agreement',()=>{
   const initial={...job,mine:true}
-  assert.equal(taskAction(initial),'cancel')
-  assert.equal(taskAction({...initial,free:2}),'close')
-  assert.equal(taskAction({...initial,state:'FILLED',free:0}),undefined)
-  assert.equal(taskAction({...initial,state:'CLOSED',free:1}),'reopen')
-  assert.equal(taskAction({...initial,state:'CLOSED',closesAt:'2026-01-12T10:00:00Z'},Date.UTC(2026,0,12,10)),undefined)
+  assert.deepEqual(taskActions(initial),['cancel'])
+  assert.deepEqual(taskActions({...initial,free:2}),['close'])
+  assert.deepEqual(taskActions({...initial,state:'FILLED',free:0}),[])
+  assert.deepEqual(taskActions({...initial,state:'CLOSED',free:1}),['reopen'])
+})
+
+test('only the owner may end a closed search after all agreements returned their slots',()=>{
+  const closed:Job={...job,mine:true,state:'CLOSED',closesAt:null,agreementCount:2}
+  assert.deepEqual(taskActions(closed),['reopen','cancel'])
+  assert.deepEqual(taskActions({...closed,free:0}),[])
+  assert.deepEqual(taskActions({...closed,mine:false}),[])
+  assert.deepEqual(taskActions({...closed,restricted:true}),[])
+  assert.deepEqual(taskActions({...closed,state:'CANCELLED'}),[])
+  assert.deepEqual(taskActions({...closed,state:'FINISHED'}),[])
+  const timed={...closed,closesAt:'2026-01-12T10:00:00Z'}
+  const deadline=Date.UTC(2026,0,12,10)
+  assert.deepEqual(taskActions(timed,deadline-1),['reopen','cancel'])
+  assert.deepEqual(taskActions(timed,deadline),[])
 })
 
 test('istek važi i za raniji OPEN i ELIGIBLE, uz zadržavanje pristupa prijavi i dogovoru',t=>{

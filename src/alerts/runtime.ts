@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { router } from 'expo-router'
+import { onArrival } from '@/ui/arrival'
 import * as Notifications from 'expo-notifications'
 import { onlineManager, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
@@ -23,17 +24,44 @@ export function refreshInbox(cache: QueryClient, owner: string, error?: unknown)
     || (unavailable && (op === 'home.feed' || op === 'tasks.search')) })
 }
 
-export async function openAlert(id: string,owner: string,active: () => boolean) {
+// A failed push keeps only the event reference in the account's in-memory
+// cache scope. Retrying still resolves visibility and the route on the server.
+let nextRetry = 0
+const retries = new WeakMap<QueryClient,{ owner:string; id:string; key:string }>()
+export function retryAlert(cache:QueryClient,owner:string,key?:string) {
+  const item=retries.get(cache)
+  if (item && item.owner===owner && item.key===key) return item.id
+}
+
+export async function openAlert(id:string,owner:string,active:()=>boolean,cache:QueryClient) {
   if (!isUuid(id)) throw new Failure('UNAVAILABLE')
-  const stillOwner = async () => active() && (await backend().auth.getSession()).data.session?.user.id === owner
-    && active() && AppState.currentState === 'active'
-  if (!await stillOwner()) return
-  const target = await read<Destination>('alerts.open',{ id })
-  const route = routeFor(id,target)
+  const here=()=>active() && AppState.currentState==='active'
+  if (!here()) return
+  const origin=sessionIdentity((await backend().auth.getSession()).data.session)
+  if (!origin || origin.owner!==owner || !here()) return
+  const target=await read<Destination>('alerts.open',{id}).catch(error=>{
+    if (error instanceof Failure && error.code==='UNAVAILABLE' && retries.get(cache)?.id===id) retries.delete(cache)
+    throw error
+  })
+  const route=routeFor(id,target)
   if (!route) throw new Failure('UNAVAILABLE')
-  if (!await stillOwner()) return
-  await commit('alerts.read',{ id })
-  if (await stillOwner()) router.push(route)
+  if (!here()) return
+  const verified=sessionIdentity((await backend().auth.getSession()).data.session)
+  if (!here() || verified?.owner!==owner || verified.sessionId!==origin.sessionId) return
+  // messages.seen already covers the notification group, up to the last
+  // position actually visible in the thread. Never advance it on a tap.
+  router.push(target.kind==='MESSAGE' ? route : onArrival(cache,route,async claim=>{
+    const {data:{session}}=await backend().auth.getSession()
+    if (!session || session.user.id!==owner || sessionIdentity(session)?.sessionId!==origin.sessionId || !claim()) return
+    try {
+      await commit('alerts.read',{id},undefined,session.access_token)
+      refreshInbox(cache,owner)
+    } catch (error) {
+      // A failed receipt must not redirect a successfully opened destination.
+      refreshInbox(cache,owner,error)
+    }
+  }))
+  if (retries.get(cache)?.id===id) retries.delete(cache)
 }
 
 const silent = { shouldPlaySound: false, shouldShowList: false, shouldShowBanner: false, shouldSetBadge: false }
@@ -164,11 +192,16 @@ export function useAlertRuntime(permissionReady:boolean) {
       pending.add(id)
       const version = ++sequence
       const active = () => live && !signedOut.current && version === sequence && AppState.currentState === 'active'
-      void openAlert(id,owner,active).then(refresh).catch(error => {
+      void openAlert(id,owner,active,cache).catch(error => {
         if (!active()) return
         refreshInbox(cache,owner,error)
         const offline = error instanceof Failure && error.code === 'NETWORK'
-        router.push(offline ? '/obavestenja?status=retry' : '/obavestenja?status=unavailable')
+        if (offline) {
+          pending.delete(id)
+          const key=String(++nextRetry)
+          retries.set(cache,{owner,id,key})
+          router.push('/obavestenja?status=retry&retryKey='+key)
+        } else router.push('/obavestenja?status=unavailable')
       }).finally(() => {
         if (!live || version !== sequence) return
         if (!active()) {

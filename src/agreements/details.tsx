@@ -166,7 +166,7 @@ function Detail({g,section,choose,reload,access}:{
   if (!owner && section==='messages' && !g.restricted) {
     return <Room id={g.applicationId} navigation={heading} groupId={g.hasGroup?g.taskId:undefined}/>
   }
-  return <Screen testID="agreement-detail" scrollFooterOnShortScreen header={heading(()=>open('menu'))}
+  return <Screen testID="agreement-detail" arrived={access==='active' && !g.restricted} scrollFooterOnShortScreen header={heading(()=>open('menu'))}
     footer={direct.length?<>{direct.map((step,i)=>{
       const label=actionLabel(step,g,t)
       return i===0?<Button key={step} label={label} testID={'step-'+step}

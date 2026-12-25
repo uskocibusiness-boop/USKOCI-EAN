@@ -42,14 +42,23 @@ export function failedRead(query:ReadState) {
   return query.isError && !(query.isFetchNextPageError && networkFailure(query.error))
 }
 
-// A failed refresh may preserve an existing private draft, never permission
-// to display it. The room itself is keyed by the active account and thread.
-export function pauseComposer(id:string,query:ReadState,previous?:{
-  id:string;kind:string;writable:boolean
-}) {
+type RoomAccess={
+  id:string;kind:string;writable:boolean;taskId?:string;members?:{id:string}[]|null
+}
+
+// The server decides whether there are enough active workers. A group can
+// hide blocked peers, so never infer that count from the visible members.
+export function writableRoom(id:string,room?:RoomAccess,actor?:string) {
+  if (!room?.writable || room.id!==id) return false
+  if (room.kind==='GROUP') return room.taskId===id && !!actor && !!room.members?.some(m=>m.id===actor)
+  return room.kind==='APPLICATION' || room.kind==='AGREEMENT'
+}
+
+// Keep only the local draft on a failed refresh. A checked read must
+// authorize the current account again before restoring any controls.
+export function pauseComposer(id:string,query:ReadState,previous?:RoomAccess,actor?:string) {
   return query.isError && !query.isFetchNextPageError && networkFailure(query.error)
-    && previous?.id===id && previous.writable
-    && (previous.kind==='APPLICATION' || previous.kind==='AGREEMENT')
+    && writableRoom(id,previous,actor)
 }
 
 export type PageState={

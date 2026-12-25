@@ -13,7 +13,7 @@ import * as choiceState from '../../src/privacy/ai-state.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
-type Control={testID?:string;disabled?:boolean;visible?:boolean;children?:React.ReactNode
+type Control={testID?:string;label?:string;disabled?:boolean;visible?:boolean;children?:React.ReactNode
   header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onText?(text:string):void
   checked?:boolean;onChange?(checked:boolean):void;requestVoice?():void;voiceAllowed?():boolean}
 const nodes=new Map<string,Control>()
@@ -26,6 +26,7 @@ function capture(props:Control) {
 function View(props:Control) { capture(props);return props.children??null }
 function Button(props:Control) { capture(props);return null }
 function Screen(p:Control) {
+  capture(p)
   return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)
 }
 const noop=()=>null
@@ -36,6 +37,17 @@ function control(id:string) {
   return item
 }
 const click=(id:string)=>act(async()=>{control(id).onPress!()})
+function permissionText() {
+  return React.Children.toArray(control('ai-permission').children).flatMap(child=>
+    React.isValidElement<Control>(child) && typeof child.props.children==='string' ? [child.props.children] : []).join(' ')
+}
+function assistantNotice() {
+  const copy=permissionText()
+  assert.match(copy,/Google Gemini/)
+  assert.match(copy,/(?:zadatka ili radnog profila|zadatak ili radni profil)/)
+  assert.match(copy,/poruku.*deo razgovora.*priložene slike.*potrebne podatke iz nacrta/)
+  return copy
+}
 
 test('interview consent gates an actual send or replay, never status, history or draft edits',async()=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
@@ -113,6 +125,9 @@ test('interview consent gates an actual send or replay, never status, history or
     await render()
     await click('interview-send')
     assert.ok(nodes.has('ai-allow'))
+    assert.equal(control('ai-allow').label,'Dozvolite i pošaljite')
+    assert.match(assistantNotice(),/Vi potvrđujete objavu/)
+    assert.doesNotMatch(permissionText(),/diktiranje|prenos zvuka/)
     assert.ok(!nodes.has('ai-optional'),'a greeting is not a decision about addresses')
     await click('ai-cancel')
     assert.deepEqual(maps,[])
@@ -147,9 +162,20 @@ test('interview consent gates an actual send or replay, never status, history or
     await render()
     await act(async()=>control('voice').requestVoice!())
     assert.ok(!nodes.has('ai-optional'),'opening the microphone does not offer map search')
+    assert.equal(control('ai-allow').label,'Dozvolite')
+    assert.match(assistantNotice(),/Dozvola važi za diktiranje i AI pomoćnika/)
+    assert.match(permissionText(),/uživo prima i prepisuje vaš glas.*Otkazivanje prekida prenos zvuka/)
+    assert.ok(!access.isAllowed('voice') && !access.isAllowed('assistant'))
     await grant()
     assert.ok(control('voice').voiceAllowed!())
     assert.equal(sent.length,2,'allowing voice starts no turn')
+    await act(async()=>{access.revoke('voice')})
+    assert.ok(!access.isAllowed('voice') && access.isAllowed('assistant'))
+    await act(async()=>control('voice').requestVoice!())
+    assert.match(permissionText(),/Google Gemini prima i prepisuje vaš glas/)
+    assert.doesNotMatch(permissionText(),/AI pomoćnika|deo razgovora/)
+    await grant()
+    assert.ok(control('voice').voiceAllowed!())
     await act(async()=>control('voice').onText!('Prepis'))
     await render()
     assert.equal(sent.length,2,'voice text is never sent automatically')

@@ -20,9 +20,24 @@ export const areas = {
     'sr-Cyrl': 'Све земље', bs: 'Sve zemlje', hr: 'Sve države', sl: 'Vse države', mk: 'Сите држави',
     sq: 'Të gjitha shtetet', en: 'All countries',
   },
-  'Uključite okolinu': {
-    'sr-Cyrl': 'Укључите околину', bs: 'Uključite okolinu', hr: 'Uključite okolicu', sl: 'Vključite okolico',
-    mk: 'Вклучете ја околината', sq: 'Përfshini zonën përreth', en: 'Include surrounding area',
+  'Rad ili polazak u krugu': {
+    'sr-Cyrl': 'Рад или полазак у кругу', bs: 'Rad ili polazak u krugu', hr: 'Rad ili polazak u krugu',
+    sl: 'Delo ali odhod v krogu', mk: 'Работа или поаѓање во кругот',
+    sq: 'Punë ose nisje brenda rrezes', en: 'Work or pickup within a radius',
+  },
+  'Za prevoz se računaju sva mesta na ruti.': {
+    'sr-Cyrl': 'За превоз се рачунају сва места на рути.', bs: 'Za prijevoz se računaju sva mjesta na ruti.',
+    hr: 'Za prijevoz se računaju sva mjesta na ruti.', sl: 'Pri prevozu se upoštevajo vsi kraji na poti.',
+    mk: 'За превоз се земаат предвид сите места на рутата.',
+    sq: 'Për transportin merren parasysh të gjitha vendet në itinerar.',
+    en: 'For transport, any stop on the route can match.',
+  },
+  'Za prevoz se računa samo mesto polaska.': {
+    'sr-Cyrl': 'За превоз се рачуна само место поласка.', bs: 'Za prijevoz se računa samo mjesto polaska.',
+    hr: 'Za prijevoz se računa samo mjesto polaska.', sl: 'Pri prevozu se upošteva samo kraj odhoda.',
+    mk: 'За превоз се зема предвид само местото на поаѓање.',
+    sq: 'Për transportin merret parasysh vetëm vendi i nisjes.',
+    en: 'For transport, only the starting point counts.',
   },
   'Radijus u kilometrima': {
     'sr-Cyrl': 'Радијус у километрима', bs: 'Radijus u kilometrima', hr: 'Polumjer u kilometrima',

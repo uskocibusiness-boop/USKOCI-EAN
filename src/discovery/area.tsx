@@ -99,6 +99,10 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
   </View> : <Notice kind="info" text={t('Nema tog mesta na spisku. Možete izabrati područje na mapi.')} />
   const adjust=changing?t('Odustanite'):t('Promenite mesto')
   const clear=()=>pick(chooseArea(filters))
+  const route=<T muted tone="small">
+    {area?.kind==='city' && radius===undefined
+      ? t('Za prevoz se računaju sva mesta na ruti.') : t('Za prevoz se računa samo mesto polaska.')}
+  </T>
   const privacy=<T muted tone="small">
     {t('Za pretragu se koristi približan položaj. Ne čuvamo ga u sačuvanim pretragama.')}
   </T>
@@ -140,17 +144,19 @@ export function AreaEditor({ filters, update, remotePoint, typing }: {
           })} />
         <LocationWarning request={request} />
         {privacy}
+        {area?.kind==='bounds' && route}
         {area?.kind==='bounds' && <LinkButton label={t('Uklonite ograničenje sa mape')}
           testID="filter-all-places" onPress={clear}/>}
       </>}
       {choices}
     </> : <>
-      {area?.kind === 'city' && <Check label={t('Uključite okolinu')} checked={radius !== undefined}
+      {area?.kind === 'city' && <Check label={t('Rad ili polazak u krugu')} checked={radius !== undefined}
         testID="filter-surroundings"
         onChange={checked => update(chooseArea(filters, { ...area, radiusKm: checked ? 10 : undefined }), true)} />}
       {area && area.kind!=='bounds' && radius!==undefined &&
         <Distance radius={radius} nearby={area.kind==='near'}
           change={km=>update(chooseArea(filters,{...area,radiusKm:km}),true)} />}
+      {route}
       {area?.kind === 'near' && privacy}
     </>}
   </View>

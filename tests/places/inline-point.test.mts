@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Confirmed, Draft, Turn } from '../../src/interview/models.ts'
-import { automaticStop, choosePoint, inlinePointTurn, mapQuestionAt, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
+import { automaticStop, choosePoint, inlinePointTurn, mapQuestionAt, routeOffer, shouldPresentPoint, pointName, pointProgress, samePin, visibleAfterMap } from '../../src/interview/point-flow.ts'
 import { confirmPin, movedPin, startingPin } from '../../src/interview/geo.ts'
 
 const at = '2026-12-20T09:00:00Z'
@@ -52,14 +52,16 @@ test('a city can become actionable after a later service answer, without a secon
 })
 
 test('a city or district is enough for a manual choice right beside the question, never a default pin',()=>{
-  for (const label of ['Novi Sad','Детелинара, Нови Сад']) {
+  for (const label of ['Novi Sad','Детелинара, Нови Сад','Novi Sad, Jugovićevo']) {
     const d=make([label],[
       turn('city',label,{placesChanged:true}),turn('question','Krečenje.',{reply:'Ima li neki orijentir?'}),
       turn('failed','',{state:'FAILED'}),turn('pending','',{state:'SENT',reply:null}),
     ])
     d.missing=['address','payment']
     assert.equal(inlinePointTurn(d),'question')
-    assert.equal(automaticStop(d,[null]),undefined)
+    const district=label!=='Novi Sad'
+    assert.equal(automaticStop(d,[null]),district?0:undefined)
+    assert.equal(!!routeOffer(d,'question',false),district)
     const flow=pointProgress(d)
     assert.deepEqual(flow.points,[null])
     assert.equal(choosePoint(d,flow,pin),undefined)

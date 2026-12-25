@@ -18,7 +18,7 @@ import { color } from '@/ui/theme'
 import { countMark } from './activity'
 import { DeviceAlerts } from './device'
 import { inboxCopy, inboxCounterpart } from './entry'
-import { openAlert, refreshInbox } from './runtime'
+import { openAlert, refreshInbox, retryAlert } from './runtime'
 import { nextAlertPage, type AlertCursor, type AlertItem, type AlertKind, type AlertPage } from './routes'
 
 const subjects: Record<AlertKind,Icon> = {
@@ -30,13 +30,14 @@ const subjects: Record<AlertKind,Icon> = {
 export function AlertsScreen() {
   const { language,t } = useLocale()
   const { account } = useAccount()
-  const { status } = useLocalSearchParams<{ status?: string }>()
+  const { status,retryKey } = useLocalSearchParams<{ status?: string;retryKey?:string }>()
   const cache = useQueryClient()
+  const resume = status==='retry' ? retryAlert(cache,account.userId,retryKey) : undefined
   const visit = useVisit()
   const focused = useIsFocused()
   const active = useRef(false)
   const [pending,setPending] = useState<string>()
-  const [failure,setFailure] = useState<unknown>()
+  const [failure,setFailure] = useState<{id?:string;error:unknown}>()
   const query = useInfiniteQuery({
     queryKey: ['alerts.list',account.userId],
     enabled: focused && status !== 'unavailable',
@@ -46,6 +47,10 @@ export function AlertsScreen() {
     staleTime: 0,
   })
   const items = query.data?.pages.flatMap(p => p.items) ?? []
+  // The header can be offscreen. Keep an opening error with its row while it exists.
+  const failedRow = failure?.id && failure.id!==resume ? items.find(item=>item.id===failure.id) : undefined
+  const message = explain(t,failure?.error)
+  const notice = failedRow ? undefined : message
   const unread = query.data?.pages[0]?.unread ?? 0
   const { width,fontScale } = useWindowDimensions()
   const tight = width < 360 || fontScale > 1.25
@@ -61,13 +66,14 @@ export function AlertsScreen() {
     setPending(all ? 'all' : id)
     setFailure(undefined)
     try {
-      if (all) await commit('alerts.readAll',{ id })
-      else await openAlert(id,account.userId,current)
-      refreshInbox(cache,account.userId)
+      if (all) {
+        await commit('alerts.readAll',{ id })
+        refreshInbox(cache,account.userId)
+      } else await openAlert(id,account.userId,current,cache)
     } catch (error) {
       if (current()) {
         refreshInbox(cache,account.userId,error)
-        setFailure(error)
+        setFailure({id:all ? undefined : id,error})
       }
     } finally {
       active.current = false
@@ -93,14 +99,16 @@ export function AlertsScreen() {
     const time = date.format(new Date(item.createdAt))
     const state = item.read ? '' : [t('Nepročitano'),partialUnread].filter(Boolean).join(' ')
     const opening = pending === item.id
+    const issue = failedRow?.id===item.id ? message : undefined
     return <Touch style={[s.row,tight && s.tight]} quiet disabled={!!pending} dimWhenDisabled={false}
       accessibilityState={{busy:opening}} onPress={() => void select(item.id)}
-      accessibilityLabel={[title,detail,name,state,time].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
+      accessibilityLabel={[title,detail,name,state,time,issue].filter(Boolean).join(', ')} testID={'alert-' + item.kind}>
       <View style={[s.symbol,!item.read && {backgroundColor:color.tint}]}>
         <Mark size={22} color={item.read ? color.secondary : color.green}/>
       </View>
       <View style={s.copy}>
         <T tone="action" muted={item.read}>{title}</T>
+        {!!issue && <T tone="small" accessibilityLiveRegion="polite" ink={color.danger}>{issue}</T>}
         {detail ? <T tone="detail" muted={item.read}>{detail}</T> : null}
         <View style={s.meta}>
           {name && <T tone="small" muted style={s.caption}>{name}</T>}
@@ -125,7 +133,11 @@ export function AlertsScreen() {
   return <Screen title={title} onBack={back} scroll={false} testID="alerts"
     end={<IconButton icon={GearSixIcon} label={t('Podešavanja obaveštenja')}
       onPress={() => router.push('/podesavanja/obavestenja')} />}>
-    {query.isPending ? <ListLoading count={3} variant="messages" /> :
+    {resume && <View style={[s.header,{paddingHorizontal:tight?14:20,paddingBottom:12}]}>
+      <Notice kind="info" text={notice ?? t('Proverite vezu i pokušajte ponovo.')} />
+      <LinkButton testID="alert-retry" label={retry} disabled={!!pending} onPress={()=>void select(resume)}/>
+    </View>}
+    {resume && (query.isPending || query.isError) ? null : query.isPending ? <ListLoading count={3} variant="messages" /> :
       query.isError && !query.isFetchNextPageError ? <Empty title={t('Proverite vezu i pokušajte ponovo.')}
         action={retry} onPress={() => void query.refetch()} /> :
       <Reveal style={{flex:1}}><FlatList data={items} renderItem={entry} keyExtractor={item => item.id}
@@ -133,8 +145,8 @@ export function AlertsScreen() {
         refreshing={refreshing} onRefresh={pull}
         ListHeaderComponent={<View style={s.header}>
           <DeviceAlerts compact />
-          {status === 'retry' && <Notice kind="info" text={t('Izaberite obaveštenje da pokušate ponovo.')} />}
-          <Notice text={explain(t,failure)} />
+          {!resume && !retryKey && status === 'retry' && <Notice kind="info" text={t('Izaberite obaveštenje da pokušate ponovo.')} />}
+          {!resume && <Notice text={notice} />}
           {unread > 0 && items[0] && <LinkButton label={t('Označite sve kao pročitano')} disabled={!!pending}
             onPress={() => void select(items[0].id,true)} testID="alerts-read-all" />}
         </View>}

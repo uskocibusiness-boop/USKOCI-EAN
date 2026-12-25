@@ -22,6 +22,13 @@ export function expiredMapTurn(d:Draft) {
   if (changed?.requestId===id && mapAnswer(changed)) return id
 }
 
+// Only the structured, local place label can supply an approximate view.
+// Neither a search phrase nor the transcript is evidence of a district.
+export function neighborhood(draft:Draft,index:number) {
+  const label=draft.facts.locations?.[index]
+  return !!label && draft.market==='RS' && namedAnchor(label,'RS')?.kind==='neighborhood'
+}
+
 function needsDetail(draft:Draft,index:number) {
   const lookup=draft.facts.mapRequest
   if (!lookup && expiredMapTurn(draft)) return true
@@ -38,13 +45,14 @@ function needsDetail(draft:Draft,index:number) {
 export function routeOffer(draft:Draft,anchor:string,newTurn:boolean) {
   const {locations,mapRequest,mapNext,afterMap,awaitingAddress,locationChange}=draft.facts
   if (draft.points.length || !locations?.length || expiredMapTurn(draft) || pastDeadline(mapRequest?.expiresAt)) return
+  const clarify=awaitingAddress || (draft.missing.includes('address') && neighborhood(draft,0))
   const pending=!!mapRequest || draft.stage==='READY' || !!mapNext || !!afterMap || !!locationChange ||
-    draft.missing.includes('pin') || awaitingAddress
+    draft.missing.includes('pin') || clarify
   if (!pending) return
   // A recovered interaction has no local sentId. Ignore unrelated historical
   // rows in legacy drafts that have no current offer or unresolved pin.
   if (!newTurn && !mapNext && !locationChange && draft.stage!=='READY' &&
-      !draft.missing.includes('pin') && !awaitingAddress && mapRequest?.turnId!==anchor) return
+      !draft.missing.includes('pin') && !clarify && mapRequest?.turnId!==anchor) return
   return JSON.stringify([draft.id,locations,mapRequest?.turnId,locationChange?.turnId])
 }
 
@@ -142,11 +150,14 @@ type Points = (Confirmed | null)[]
 export function automaticStop(draft:Draft,points:Points) {
   const first=points.findIndex(p=>!p)
   if (first<0) return
-  if (!needsDetail(draft,first)) return first
-  // Keep a city-only clarification optional. Once the user has picked
-  // a departure, resume the next stop in manual mode even without a number.
-  const {mapRequest,mapNext}=draft.facts
+  const {mapRequest,mapNext,locationChange}=draft.facts
   if (expiredMapTurn(draft) || pastDeadline(mapRequest?.expiresAt)) return
+  if (neighborhood(draft,first)) return first
+  // An initial city-only PICK is still a clarification. Keep manual opening,
+  // deliberate replacements and ordered route continuation available.
+  if (draft.stage==='ASK' && points.length===1 && !mapRequest && !locationChange &&
+      draft.missing.includes('pin')) return
+  if (!needsDetail(draft,first)) return first
   if (first>0 && mapNext) return first
   if (points.length>1 && mapRequest && mapNext?.turnId===mapRequest.turnId) {
     const hit=mapRequest.suggestions?.[first]

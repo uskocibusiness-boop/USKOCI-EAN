@@ -63,7 +63,7 @@ test('the task opened from a question alert finds a visible row once, even past 
     'react-native':{View,KeyboardAvoidingView:View,ScrollView:Scroll,StyleSheet:{create:Object},useWindowDimensions:()=>({width:400,height:700,fontScale:1})},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:0,left:0,bottom:0,right:0})},
     'expo-router':{router:{},useIsFocused:()=>focused,useLocalSearchParams:()=>({id:jobId,tab:'overview',questionId:current})},
-    '@/alerts/routes':routes,'@/auth/account':{useAccount:()=>({account:{userId:id(70)}})},
+    '@/ui/arrival':{Arrival:()=>h(View,{testID:'arrival'})},'@/alerts/routes':routes,'@/auth/account':{useAccount:()=>({account:{userId:id(70)}})},
     './rpc':{Failure:class extends Error{},read:async(op:string,body:{id?:string;taskId:string;before:string;questionId?:string})=>{
       if(op==='tasks.get') {
         assert.deepEqual(body,{id:jobId})
@@ -161,7 +161,7 @@ test('the task opened from a question alert finds a visible row once, even past 
     fail=true
     await render()
     await wait(()=>!!lookup('Pokušajte ponovo'))
-    assert.ok(!lookup('linked-question'))
+    assert.ok(!lookup('linked-question') && !lookup('arrival'))
     fail=false
     await act(async()=>lookup('Pokušajte ponovo')!.onPress!())
     await wait(()=>labels().includes('Odgovor 52'))
@@ -170,6 +170,7 @@ test('the task opened from a question alert finds a visible row once, even past 
     assert.ok(labels().includes('Primer') && !labels().includes('Zadatak'))
     assert.ok(labels().includes('Vaše pitanje') && !lookup('answer-question-0'))
     assert.ok(!labels().includes('Pitanje 22'))
+    assert.ok(lookup('arrival'))
     assert.deepEqual(linked().texts,['Pitanje 52','Odgovor 52'])
     linked().place()
     assert.equal(scroll.length,3)
@@ -180,7 +181,7 @@ test('the task opened from a question alert finds a visible row once, even past 
     current=id(54)
     await render()
     await wait(()=>labels().includes('Ovaj sadržaj više nije dostupan.'))
-    assert.ok(!lookup('linked-question') && !labels().includes('Pitanje 0'))
+    assert.ok(!lookup('linked-question') && !lookup('arrival') && !labels().includes('Pitanje 0'))
     assert.equal(cursors.length,2)
     // A previously seen older question is no longer in the authorized list.
     first=rows.slice(0,25)

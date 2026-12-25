@@ -12,6 +12,7 @@ import { useT } from '@/i18n'
 import { Art, Logo, type Subject } from './art'
 import { Button, IconButton, T } from './controls'
 import { color } from './theme'
+import { Arrival } from '@/ui/arrival'
 import { releaseSheet, sheetDuration, sheetStep } from './sheet-motion.ts'
 
 export function useBack(onBack?: () => void) {
@@ -49,14 +50,14 @@ function shortForm(height:number, fontScale:number) {
 type ScreenProps = {
   children: ReactNode; title?: string; onBack?: () => void; header?: ReactNode
   end?: ReactNode; footer?: ReactNode; wash?: boolean; style?: StyleProp<ViewStyle>
-  scroll?: boolean; keyboard?: boolean; tab?: boolean; testID?: string
+  scroll?: boolean; keyboard?: boolean; tab?: boolean; testID?: string; arrived?:boolean
   scrollFooterOnShortScreen?: boolean
   onBodyLayout?: (height: number) => void
   scrollRef?: Ref<ComponentRef<typeof ScrollView>>
 }
 
 export function Screen({ children, title, onBack, header, end, footer, wash, style, scroll = true,
-  keyboard, tab, testID, onBodyLayout, scrollRef, scrollFooterOnShortScreen }: ScreenProps) {
+  keyboard, tab, testID, arrived, onBodyLayout, scrollRef, scrollFooterOnShortScreen }: ScreenProps) {
   const insets = useSafeAreaInsets()
   const {width,height,fontScale} = useWindowDimensions()
   const bottom = tab ? 0 : insets.bottom
@@ -82,6 +83,7 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
   </>
   return <KeyboardAvoidingView testID={testID} enabled={!!keyboard} behavior="padding"
     style={[s.fill, { paddingTop:insets.top, paddingHorizontal:side, backgroundColor:wash ? color.wash : color.paper }]}>
+    {arrived && <Arrival/>}
     {header ?? (title !== undefined && <Header title={title} back={onBack} end={end} />)}
     {form || onBodyLayout ? <View style={s.fill} onLayout={event => {
       const height = event.nativeEvent.layout.height

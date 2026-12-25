@@ -242,6 +242,31 @@ for (const role of ['NEED','WORKER'] as const) {
     app.close()
   })
 
+  test(role+' a revised service requires a new approval, without a second model request',async()=>{
+    const terms={modes:['ON_SITE'] as ('ON_SITE')[],...(role==='WORKER' && {capacity:'PRIVATE' as const})}
+    const previous={...terms,id:null,label:'Čišćenje izložbenih prostora'}
+    const current={...terms,id:'a1300000-0000-4000-8000-000000000114',label:'Prevoz robe'}
+    const app=await open(role,[previous])
+    const shown=app.page.snapshot().draft!
+    app.config.refresh=async()=>({data:null,error:{context:reply(409,{error:'STALE'})}})
+    app.config.remote=()=>reply(200,{...app.draft,version:8,facts:{services:[current]}})
+    await app.post()
+    assert.deepEqual(app.calls,['drafts.get',app.op,'interview','drafts.get'])
+    const updated=app.page.snapshot()
+    assert.equal(app.issue(),'STALE')
+    assert.equal(updated.draft?.version,8)
+    assert.deepEqual(updated.draft?.facts.services,[current])
+    assert.equal(updated.pending,undefined)
+    assert.equal(updated.published,undefined)
+    assert.equal(app.page.mutate(app.op,app.fields,undefined,shown),undefined)
+    assert.equal(app.writes.length,1)
+    await app.page.mutate(app.op,app.fields,undefined,updated.draft)
+    assert.equal(app.page.snapshot().published,'result')
+    assert.deepEqual(app.writes[1],{op:app.op,body:{...app.fields,draftId:'draft',version:8},request_id:'local-2'})
+    assert.equal(app.edge.length,1)
+    app.close()
+  })
+
   test(role+' gets one service repair and reuses the complete approval and request ID across token rotation',async()=>{
     const app=await open(role)
     const {page,config,book,op,post}=app

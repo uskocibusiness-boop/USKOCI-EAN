@@ -15,12 +15,14 @@ export type ServiceApproval = () => Promise<(() => boolean)|undefined>
 type Receipt = {id:string;dispatchPending?:boolean}
 export type MapReceipt = {state:'CURRENT'|'SKIP';reason?:'FAILED'}
 type Scope = ReturnType<ReturnType<typeof createEntries>['scope']>
-type IO = Transport & {
+type IO = Omit<Transport,'session'> & {
+  session:(expired?:(until:number)=>void)=>ReturnType<Transport['session']>
   uuid:()=>string
   commit:(op:Change,token?:string)=>Promise<Receipt>
   confirmedMap?:{
     sessionId:string
     canSend:()=>boolean
+    pendingAssistant?:()=>Promise<boolean>|undefined
     ask:(body:{operation:'confirmedMap';requestId:string;draftId:string;version:number},token:string,
       signal:AbortSignal)=>Promise<MapReceipt>
   }
@@ -39,6 +41,8 @@ type State = Fields & {
   delayMs:number
   recovery?:'network'|'reconnect'
   askingMap?:string
+  resumeMap?:MapTicket
+  expiredSessionAt?:number
   mapNoReply?:string
   mapRead?:{turnId:string;at:number;last:number}
   unchangedDraft?:boolean
@@ -188,7 +192,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
       ? state.mapRead : undefined
     const changes=packet && reviewChanges(state.draft,value,packet)
     set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined,
-      mapNoReply,mapRead,unchangedDraft:changes?.length===0,changedFields:changes?.length ? changes : undefined,
+      mapNoReply,mapRead,resumeMap:undefined,expiredSessionAt:undefined,unchangedDraft:changes?.length===0,changedFields:changes?.length ? changes : undefined,
       restoredRequestId:state.draft?.version===value.version ? state.restoredRequestId : undefined})
     return value
   }
@@ -375,11 +379,24 @@ export function createDraftController(userId:string, role:Role, existing:string|
   // At most one recovery, using the same server receipt, not another pin
   // write or another user turn. SQL can reserve only once per confirmation.
   async function askAfterMap(question:MapTicket,resume=false) {
+    const api=io.confirmedMap
+    const loading=api?.sessionId===question.sessionId && question.until>Date.now() && api.pendingAssistant?.()
+    if (loading) {
+      // Leave this ticket in the journal while restoring the existing grant.
+      // The editor is available even if native storage has not responded yet.
+      const owner=id
+      const draft=state.draft
+      void loading.then(async allowed=>{
+        if (!allowed) { await book.finishQuestion(owner,question); return }
+        if (active() && id===owner && state.draft===draft && !state.pending)
+          set({resumeMap:question})
+      }).catch(()=>{})
+      return
+    }
     const release=book.claimQuestion(id,question)
     let uncertain=false
     try {
       const claimed=release && (!resume || await book.finishQuestion(id,question))
-      const api=io.confirmedMap
       const draft=state.draft
       const next=draft?.facts.mapNext
       const last=draft?.turns.at(-1)
@@ -394,7 +411,22 @@ export function createDraftController(userId:string, role:Role, existing:string|
         return
       }
       if (!active()) { uncertain=true; return }
-      const current=await io.session()
+      let expiredAt:number|undefined
+      // A saved pin must not lock the editor while native session storage stalls.
+      // Bound preparation separately so a timely session still gets the full reply window.
+      const current=await beforePost(io.session(until=>{expiredAt=until}),Math.min(question.until,Date.now()+mapWindow))
+      if (current===undefined) {
+        if (active() && state.draft===draft && api.canSend() && question.until>Date.now())
+          set({mapNoReply:next.turnId})
+        return
+      }
+      // No request was sent. Let normal renewal of this same session wake
+      // the one existing receipt. A sign-out or second attempt is terminal.
+      if (!resume && !current && expiredAt && expiredAt<=Date.now() && api.canSend() && question.until>Date.now()) {
+        uncertain=true
+        if (active()) set({resumeMap:question,expiredSessionAt:expiredAt})
+        return
+      }
       if (!current || current.user.id!==userId || sessionIdentity(current)?.sessionId!==api.sessionId ||
           !api.canSend() || !(question.until>Date.now())) return
       if (!active()) { uncertain=true; return }
@@ -436,6 +468,17 @@ export function createDraftController(userId:string, role:Role, existing:string|
         if (release && !resume && !uncertain) await book.finishQuestion(id,question)
       } finally { release?.() }
     }
+  }
+  function resumeConfirmedMap(shown:State,renewed?:ReturnType<typeof sessionIdentity>) {
+    const question=shown.resumeMap
+    if (!question || shown!==state || !active() || shown.pending || shown.loadFailed ||
+        shown.progress!=='idle' || !shown.draft || shown.removed || shown.published) return
+    if (shown.expiredSessionAt && (renewed?.owner!==userId || renewed.sessionId!==question.sessionId ||
+        renewed.expiresAt<=Math.max(Date.now(),shown.expiredSessionAt))) return
+    return run(async()=>{
+      set({resumeMap:undefined,expiredSessionAt:undefined,progress:'checking'})
+      await askAfterMap(question,true).catch(()=>{})
+    })
   }
   async function change(op:Change, check:boolean,approval?:ServiceApproval) {
     let dispatchId:string|null|undefined
@@ -872,7 +915,7 @@ export function createDraftController(userId:string, role:Role, existing:string|
     },
     flush,hidePreview,
     refocus:()=>run(load),
-    uncertain,checkAgain,watchReceipt,retry,startNew,canStartConversation,newConversation,send,mutate,resolvePhotos,
+    uncertain,checkAgain,watchReceipt,resumeConfirmedMap,retry,startNew,canStartConversation,newConversation,send,mutate,resolvePhotos,
     write:(next:string|((previous:string)=>string),restoredRequestId?:string) => {
       const text=typeof next==='function' ? next(state.text) : next
       if (restoredRequestId) {

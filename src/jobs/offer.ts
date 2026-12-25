@@ -6,11 +6,13 @@ import { deadlinePassed } from './deadline.ts'
 export type TaskAction = 'reopen'|'close'|'cancel'
 export type OfferAction = 'select'|'withdraw'|'decline'
 
-export function taskAction(job:Job, now=Date.now()):TaskAction|undefined {
-  if (!job.mine || job.restricted) return
-  const inTime = !deadlinePassed(job.closesAt,now)
-  if (job.state==='CLOSED' && inTime && job.free>0) return 'reopen'
-  if (job.state==='OPEN' && inTime && job.free>0) return job.free===job.people ? 'cancel' : 'close'
+export function taskActions(job:Job, now=Date.now()):TaskAction[] {
+  if (!job.mine || job.restricted || deadlinePassed(job.closesAt,now) || !(job.free>0)) return []
+  // Only cancelled agreements return their slots. Completed work still occupies them.
+  const allFree=job.free===job.people
+  if (job.state==='CLOSED') return allFree ? ['reopen','cancel'] : ['reopen']
+  if (job.state==='OPEN') return allFree ? ['cancel'] : ['close']
+  return []
 }
 
 export function offerActions(a:Application,now=Date.now()):OfferAction[] {

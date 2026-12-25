@@ -26,7 +26,7 @@ export function purpose(scope:AiScope,t:Translator) {
 }
 
 function explain(scope:AiScope,t:Translator) {
-  if (scope==='assistant') return t('Google Gemini koristi vaše poruke, deo razgovora i priložene fotografije da pripremi zadatak ili radni profil. Sami potvrđujete objavu.')
+  if (scope==='assistant') return t('Za pripremu zadatka ili radnog profila Google Gemini prima vašu poruku, deo razgovora, priložene slike i potrebne podatke iz nacrta. Vi potvrđujete objavu.')
   if (scope==='voice') return t('Google Gemini prima i prepisuje vaš glas dok govorite. Otkazivanje zaustavlja dalji prenos zvuka.')
   if (scope==='photos') return t('Google Gemini proverava da li su fotografije koje izaberete prikladne za objavu uz zadatak.')
   return t('Google Gemini po potrebi proverava javno pitanje i odgovor uz uslove zadatka.')
@@ -126,7 +126,7 @@ export function useAiChoice(enabled=true) {
     </>}>
     {intent.current?.declineService && <T>{t('Spisak usluga se promenio. Google Gemini može da proveri predloženi naziv usluge i način rada pre čuvanja.')}</T>}
     <T>{prompt==='voice' && !store.allowed('assistant')
-      ? t('Google Gemini uživo prepisuje vaš glas. Iz poruka i priloženih slika priprema zadatak ili radni profil. Otkazivanje zaustavlja dalji prenos zvuka.')
+      ? t('Dozvola važi za diktiranje i AI pomoćnika. Google Gemini uživo prima i prepisuje vaš glas. Otkazivanje prekida prenos zvuka. Za zadatak ili radni profil prima poruku koju pošaljete, deo razgovora, priložene slike i potrebne podatke iz nacrta.')
       : explain(prompt,t)}</T>
     {option && <Check checked={checked} onChange={setChecked} label={option.label}
       disabled={state.busy} testID="ai-optional"/>}
@@ -136,7 +136,7 @@ export function useAiChoice(enabled=true) {
   </Sheet> : null
 
   return {
-    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,serviceApproval,canSend,
+    ready:state.ready,busy:state.busy,failed,dialog,request,cancel,isAllowed,serviceApproval,canSend,pendingAssistant:store.pendingAssistant,
     questionNotice:explain('questions',t),
     async allowQuestion() {
       const seen=generation.current

@@ -11,6 +11,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
 type Widget={testID?:string;keyboard?:boolean;scrollFooterOnShortScreen?:boolean;label?:string;text?:string;visible?:boolean;disabled?:boolean
+  selectable?:boolean;value?:string;error?:string
   children?:React.ReactNode;footer?:React.ReactNode;onPress?():Promise<void>|void
   onChange?(value:boolean):void;onChangeText?(value:string):void}
 const source=ts.transpileModule(readFileSync(new URL('../../src/account/rights-actions.tsx',import.meta.url),'utf8'),{
@@ -31,7 +32,8 @@ function login(session=first,id=owner,seconds=3600) {
 }
 type Auth=ReturnType<typeof login>|null
 
-async function fixture(action:'ExportAction'|'ClosureAction',access:'RS'|'OTHER'|'FULL'='RS') {
+async function fixture(action:'ExportAction'|'ClosureAction',access:'RS'|'OTHER'|'FULL'='RS',
+  ownerEmail='test@example.invalid') {
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -105,13 +107,13 @@ async function fixture(action:'ExportAction'|'ClosureAction',access:'RS'|'OTHER'
     '@/data/client':{backend:()=>({auth})},'@/data/rpc':rpc,'@/data/account-action.ts':account,
     '@/data/errors':{explain:(_:unknown,error?:Failure)=>error?.code},'@/i18n':{useT:()=>String},
     '@/ui/art':{Art:noop},'@/ui/page':{Screen,Sheet},
-    '@/ui/controls':{Button:Control,LinkButton:Control,Notice:Control,Check:Control,Field:Control,T:noop},
+    '@/ui/controls':{Button:Control,LinkButton:Control,Notice:Control,Check:Control,Field:Control,T:Control},
     './archive.ts':archive,'./closure.ts':{markClosing:noop},
   }
   const components:Record<string,React.ComponentType<Record<string,unknown>>>={}
   new Function('exports','require',source)(components,(name:string)=>modules[name])
   const draw=(focused=true)=>act(async()=>root.render(h(components[action],{
-    userId:owner,email:'test@example.invalid',focused,restricted:access!=='FULL',back:noop,openExport:noop,
+    userId:owner,email:ownerEmail,focused,restricted:access!=='FULL',back:noop,openExport:noop,
     blockedContact:access==='RS'?h(Control,{testID:'privacy-contact'}):undefined,
     openAgreements:access==='FULL'?noop:undefined,openSupport:access==='FULL'?noop:undefined,
   })))
@@ -273,6 +275,42 @@ test('only a matching unexpired session can preserve a receipt and no token is r
   assert.equal(archive.exportScope({...current,user:{id:'another'}}),undefined)
   assert.equal(archive.exportScope({...current,access_token:'no-session'}),undefined)
   assert.equal(archive.exportScope(login('invalid')),undefined)
+})
+
+test('restricted closure shows a selectable sign-in address only inside confirmation and still requires manual entry',async()=>{
+  const relay='synthetic-alias@privaterelay.appleid.com'
+  for(const [access,address,visible] of [
+    ['RS',relay,true],['OTHER','member@example.invalid',true],['FULL',relay,false],['RS','',false],
+  ] as const){
+    const {state,widgets,press,get,close}=await fixture('ClosureAction',access,address)
+    try {
+      assert.ok(!widgets.has('close-account-email'))
+      await act(async()=>get('close-check').onChange!(true))
+      await press('close-request')
+      assert.equal(widgets.has('close-account-email'),visible)
+      assert.equal(get('close-email').value,'')
+      assert.deepEqual(state.commits,[])
+      assert.equal(state.checks,0)
+      if(!visible)continue
+      const shown=get('close-account-email')
+      assert.equal(shown.children,address)
+      assert.equal(shown.selectable,true)
+      await act(async()=>get('close-email').onChangeText!('different@example.invalid'))
+      await press('close-confirm')
+      assert.ok(get('close-email').error)
+      assert.equal(get('close-account-email').children,address)
+      assert.deepEqual(state.commits,[])
+      await press('Odustanite')
+      assert.ok(!widgets.has('close-account-email'))
+      await press('close-request')
+      assert.equal(get('close-email').value,'')
+      state.commitError='ACTIVE_AGREEMENTS'
+      await act(async()=>get('close-email').onChangeText!(address))
+      await press('close-confirm')
+      assert.deepEqual(state.commits,['account.close'])
+      assert.ok(!widgets.has('close-account-email'))
+    }finally{await close()}
+  }
 })
 
 test('active agreements leave a restricted RS account a contact without unlocking the regular router',async()=>{

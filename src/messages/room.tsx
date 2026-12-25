@@ -3,11 +3,12 @@ import { FlatList, Keyboard, ScrollView, StyleSheet, TextInput, View, useWindowD
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import {
-  ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon,
+  ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon, ProhibitIcon,
 } from '@/ui/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useLocale, useT } from '@/i18n'
 import { read } from '@/data/rpc'
+import { BlockDialog } from '@/account/block-dialog'
 import { useAccount } from '@/auth/account'
 import { back, Portrait, Retry } from '@/account/shared'
 import { MediaPhoto, VoicePlayer } from '@/media'
@@ -20,7 +21,7 @@ import { agreementGroup, contextLink, delivery, postSelection, postTime, reportT
 import { Bubble, SubmissionBubble } from './bubble'
 import { Composer } from './composer'
 import { useThread } from './use-thread'
-import { pauseComposer } from './refresh'
+import { pauseComposer, writableRoom } from './refresh'
 import { originalPost, resolveReply, sameOriginal, targetFor, voiceTime, type Original, type ReplyTarget } from './reply'
 
 const roomWidth=750
@@ -99,12 +100,12 @@ function AgreementTitle({thread,menu,groupPath,short,textWidth}:{
 type RoomProps={ id:string; navigation?:(menu?:()=>void)=>ReactNode; groupId?:string }
 export function Room(props:RoomProps) {
   const {account}=useAccount()
-  return <Conversation key={account.userId+'-'+props.id} {...props}/>
+  return <Conversation key={account.userId+'-'+props.id} actor={account.userId} {...props}/>
 }
 
 const anchoring={minIndexForVisible:0,autoscrollToTopThreshold:45}
 const postKey=(post:Post)=>post.id
-function Conversation({id,navigation,groupId}:RoomProps) {
+function Conversation({id,navigation,groupId,actor}:RoomProps & {actor:string}) {
   const {language,t}=useLocale()
   const [replyTarget,replyTo]=useState<ReplyTarget>()
   const [originalOf,openOriginal]=useState<string>()
@@ -112,6 +113,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const [menu,setMenu]=useState(false)
   const [selected,select]=useState<string>()
   const [reporting,report]=useState(false)
+  const [blocking,block]=useState<{id:string;author:string}|'done'>()
   const [canWrite,ready]=useState(true)
   const input=useRef<ComponentRef<typeof TextInput>>(null)
   const list=useRef<FlatList<Post>>(null)
@@ -120,7 +122,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const width=Math.min(roomWidth,windowWidth-2*Math.max(left,right))
   const textWidth=width/fontScale
   const photoWidth=Math.min(275,Math.max(112,Math.floor((width-68)*.78)))
-  const result=useThread(id,menu || !!selected || !!originalOf || reporting,!!replyTarget || !!jump)
+  const result=useThread(id,menu || !!selected || !!originalOf || reporting || !!blocking,!!replyTarget || !!jump)
   const {thread,posts,near,reach,sent,unreadId}=result
   const [keyboardY,setKeyboardY]=useState(()=>Keyboard.metrics()?.screenY)
   useEffect(()=>{
@@ -152,16 +154,23 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const pendingOriginal=!!link?.available && !loaded && original.isFetching
   const remote=original.isError || pendingOriginal ? undefined : originalPost(link,original.data)
   const target=originalOf ? loaded ?? remote : selection?.post
+  const sender=target && !target.mine && target.author.id!==actor && target.author.name &&
+    thread?.id===id && !thread.restricted ? target : undefined
+  const confirming=blocking && blocking!=='done' && sender?.id===blocking.id && sender.author.id===blocking.author
+  useEffect(()=>{
+    if (blocking && blocking!=='done' && !confirming) block(undefined)
+  },[blocking,confirming])
   const picture=target?.kind==='MESSAGE_PHOTO'?target.mediaId:undefined
   const sheetPostId=target?.id
   const partner=thread?.partner?.name ?? null
-  const writable=!!thread?.writable && thread.id===id
-  const paused=!thread && pauseComposer(id,result,result.data?.pages[0])
+  const writable=writableRoom(id,thread,actor)
+  const previous=result.data?.pages[0]
+  const paused=!thread && pauseComposer(id,result,previous,actor)
   useEffect(()=>{
     if (!writable && !paused) replyTo(undefined)
   },[writable,paused])
   const reducedList=useMemo(()=>reporting?posts.filter(p=>!p.mine):[],[reporting,posts])
-  const close=()=>{setMenu(false);select(undefined);report(false);openOriginal(undefined)}
+  const close=()=>{setMenu(false);select(undefined);report(false);openOriginal(undefined);block(undefined)}
   const latest=useCallback(() => {
     requestAnimationFrame(()=>list.current?.scrollToOffset({offset:0,animated:false}))
   },[])
@@ -205,8 +214,11 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     if (result.active && result.hasNextPage && !result.isFetching && !result.isError && !near)
       void result.fetchNextPage({ cancelRefetch:false })
   }
-  const composer=(writable || paused) ? <Composer id={id} paused={paused} short={short} low={low} wide={wide} sent={afterSend} input={input} ready={ready}
+  const composer=(writable || paused) ? <Composer key={(thread??previous)?.kind==='GROUP'?'group':'private'} id={id} paused={paused} short={short} low={low} wide={wide} sent={afterSend} input={input} ready={ready}
     reply={answer} partner={partner} clearReply={()=>replyTo(undefined)}/> : undefined
+  if (blocking==='done') return <Screen title={t('Poruke')} onBack={back}>
+    <Empty title={t('Osoba je blokirana.')} action={t('Nazad')} onPress={back}/>
+  </Screen>
   if (!thread) {
     return <Screen header={navigation?.()} title={t('Poruke')} onBack={back} footer={composer}>
       {result.isPending || result.isFetching ? <ListLoading count={1} variant="chat"/> :
@@ -254,6 +266,8 @@ function Conversation({id,navigation,groupId}:RoomProps) {
         renderItem={renderPost}/>}
     {!near && <IconButton style={s.jump} icon={ArrowDownIcon} label={t('Najnovije poruke')}
       onPress={latest} badge={thread.unread} ink={color.green}/>}
+    {confirming && sender ? <BlockDialog key={sender.id} person={sender.author} messageId={sender.id}
+      onClose={close} onBlocked={()=>{close();block('done')}}/> :
     <Sheet visible={menu || !!selected || !!originalOf} onClose={close}
       title={originalOf?t('Izvorna poruka'):picture?t('Fotografija'):selected?t('Poruka'):
         reporting?t('Prijavite poruku'):t('Opcije razgovora')}>
@@ -274,6 +288,8 @@ function Conversation({id,navigation,groupId}:RoomProps) {
           {originalOf && loaded && <Row icon={ChatTextIcon} testID="reveal-source" label={t('Prikažite u razgovoru')}
             onPress={reveal}/>}
           {reportAction}
+          {sender && <Row testID="message-block" icon={ProhibitIcon} label={t('Blokirajte osobu')}
+            onPress={()=>block({id:sender.id,author:sender.author.id})}/>}
         </> : reporting ? <>
           {reducedList.map(p=><Row key={p.id} label={p.text?.slice(0,94) || (p.kind==='MESSAGE_PHOTO' ?
             t('Fotografija'):t('Glasovna poruka'))}
@@ -296,7 +312,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
           {canReportPost && <Row icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>report(true)}/>}
           {him?.id && <Row icon={FlagIcon} label={t('Prijavite osobu')} onPress={()=>open('/podrska?personId='+him.id)}/>}
         </>}
-    </Sheet>
+    </Sheet>}
   </Screen>
 }
 

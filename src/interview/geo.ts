@@ -167,10 +167,14 @@ export function confirmPin(current: PinChoice,work: boolean,note: string): Confi
   }
   const manual=!receipt && !work && current.settlement
   if (manual && !settlementById(manual.territoryId,place.id)) return 'CITY'
+  // Compare the same single line that drafts.points stores. Never truncate
+  // or shorten an oversized note to make it fit the server limit.
+  const memo=work ? '' : note.trim()
+  const line=memo.length>250 ? memo : memo.normalize('NFC').replace(/\s+/gu,' ')
   return {
     ...asPoint(pin),placeId:place.id,confirmed:true,
     ...(manual && {manualTerritoryId:manual.territoryId,city:manual.municipality,area:manual.name}),
-    ...(!work && note.trim() ? {note:note.trim()} : {}),
+    ...(line ? {note:line} : {}),
     ...(!work && receipt ? {resolutionId:receipt.resolutionId,city:receipt.city,area:receipt.area} : {}),
   }
 }

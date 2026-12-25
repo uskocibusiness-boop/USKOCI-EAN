@@ -86,6 +86,24 @@ test('AI history reopens offline first turns, merges server rows once, and keeps
       version:2,updatedAt:new Date().toISOString()}]
     await show()
     assert.match(nodes.get('draft-'+waiting.id)!.accessibilityLabel!,/Sačuvan profil, Potvrđeno/)
+    const scenarios=[
+      ['EMPTY','FAILED','Slanje nije uspelo'],['EMPTY','PENDING','Proverite ishod'],
+      ['EMPTY',undefined,'Bez odgovora'],['ASK',null,'Nacrt'],['ASK','POINTS','Čeka potvrdu mesta'],
+      ['ASK','NO_REPLY','Bez odgovora'],['READY','POINTS','Čeka potvrdu mesta'],
+      ['READY','READY','Spremno za pregled'],['READY','FAILED','Slanje nije uspelo'],
+      ['READY',undefined,'Nacrt'],['PUBLISHED',null,'Objavljen'],
+    ] as const
+    for (const role of ['NEED','WORKER'] as const) {
+      items=scenarios.map(([stage,historyStatus],i)=>({id:'saved-'+i,role,stage,historyStatus,market:'RS',
+        title:'Primer',updatedAt:new Date().toISOString(),resultId:null,version:1}))
+      await show()
+      for (const [i,[stage,,label]] of scenarios.entries()) {
+        const status=role==='WORKER' && stage==='PUBLISHED'?'Potvrđeno':label
+        assert.ok(nodes.get('draft-saved-'+i)!.accessibilityLabel!.startsWith('Primer, '+status+', '),status)
+      }
+      await press('draft-saved-0')
+      assert.equal(routes.pop(),'/nova?role='+role+'&draftId=saved-0')
+    }
     await press('remove-'+local.id)
     await press('confirm-remove')
     assert.ok(!nodes.has('draft-'+local.id))

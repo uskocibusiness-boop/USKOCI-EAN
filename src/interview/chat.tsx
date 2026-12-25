@@ -99,7 +99,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const { t,language } = useLocale()
   const ai=useAiChoice()
   const mapChoice = useMapChoice(role)
-  const session = useDraftSession(role,draftId,ai.canSend,mapChoice.canSearch)
+  const session = useDraftSession(role,draftId,ai.canSend,mapChoice.canSearch,ai.pendingAssistant)
   const { draft:d, progress, pending } = session
   const work = role === 'WORKER'
   const previousProfile = outdatedProfile(d) && !session.loadFailed &&
@@ -395,6 +395,16 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const warning=receiptNote || timedOut ? undefined : error ?? (!work && mapChoice.failed && mapChoice.failed!=='read'
     ? t('Izbor nije sačuvan. Pokušajte ponovo.') : undefined)
   const restored=restoredTurn && !receiptNote && (!error || timedOut)
+  // A failed receipt may arrive before the first transcript can be read.
+  const noTranscript=!reply && !!session.restoredRequestId && !!warning
+  // A missing reply has no answer to report. Open an empty technical
+  // support form without linking the conversation or any of its contents.
+  const reportInterruption=!pending && !failedLoad && !previousProfile && !completed && !locationEditing &&
+    progress==='idle' && <LinkButton testID="interview-report-interruption" disabled={locked}
+      label={t('Prijavite problem podršci')} onPress={()=>{
+        Keyboard.dismiss()
+        router.push('/podrska?topic=TECHNICAL')
+      }}/>
   const compose=!failedLoad && !previousProfile && !completed && !(checking && sending)
   const details=compose && !speech && (!!focus || (!work && (!!session.heldPhotos || !!session.chatMediaIds?.length || !!photos.chatError)))
   const notes=(warning || restored || details || (compose && inlineSearch)) ? <>
@@ -402,6 +412,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     {restored && <T muted tone="detail" accessibilityLiveRegion="polite" testID="interview-restored">
       {t('Odgovor nije stigao. Možete ponovo poslati poruku.')}
     </T>}
+    {(restoredTurn || noTranscript) && reportInterruption}
     {details && focus && <View style={s.focus}>
       <T tone="detail" ink={color.green} style={{flex:1}}>{fieldName(focus.field,t)}</T>
       <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
@@ -532,6 +543,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
                   session.dismiss()
                   openKeyboard()
                 }}/>}
+              {turn===reply && reportInterruption}
             </View>}
             {d && !previousProfile && placeTurn === turn.requestId && !redirect && <InlinePoint draft={d} disabled={locked || !!session.heldPhotos || mapChoice.state==='loading'}
               suggestMap={!!route && shownRoute.current!==route} assist={mapChoice.enabled} onPan={pan}
@@ -541,10 +553,16 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               (!pending && !locationEditing && !hasInput && session.online && session.mapRead?.turnId===turn.requestId)) &&
               <PendingAnswer work={false} fresh={false}/>}
             {!question && !pending && !locationEditing && !session.askingMap && turn===reply &&
-              (!session.mapRead || !session.online) && session.mapNoReply===turn.requestId && d.facts.mapNext?.turnId===turn.requestId &&
-              <T tone="detail" muted testID="map-no-reply" accessibilityLiveRegion="polite">
-                {t('Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.')}
-              </T>}
+              (!session.mapRead || !session.online) && d.facts.mapNext?.turnId===turn.requestId &&
+              <>
+                {session.mapNoReply===turn.requestId && <T tone="detail" muted testID="map-no-reply" accessibilityLiveRegion="polite">
+                  {t('Izbor na mapi je sačuvan. Odgovor nije stigao. Nastavite porukom.')}
+                </T>}
+                {/* A reopened map-only reply can have no failure receipt.
+                    Offer help without declaring a timeout or starting a follow-up. */}
+                {(session.mapNoReply===turn.requestId || (turn.mapAck && !turn.reply && d.stage==='ASK' &&
+                  d.points.length>0 && !session.mapRead && ai.ready)) && reportInterruption}
+              </>}
             {!!question && <View style={s.answer} testID={current?'after-map':'after-map-'+turn.requestId}>
               <AssistantFace work={work} size={34} pose={reply===turn && looking?'attention':'normal'}/>
               <T selectable style={{flex:1,lineHeight:24}} accessibilityLiveRegion={current?'polite':'none'}>{question}</T>

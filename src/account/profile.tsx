@@ -7,7 +7,6 @@ import {
   PaperPlaneTiltIcon, WalletIcon, ChatCircleIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
-import { explain } from '@/data/errors'
 import { useRead } from '@/data/requests'
 import { useLocale, useT } from '@/i18n'
 import { countText } from '@/i18n/quantities'
@@ -19,8 +18,8 @@ import { Art } from '@/ui/art'
 import { color } from '@/ui/theme'
 import { accountId, visibleWork } from './logic.ts'
 import type { PersonView } from './models.ts'
-import { back, Portrait, Retry, Section, useContactChange } from './shared.tsx'
-import { PersonDialog } from './person-dialog'
+import { back, Portrait, Retry, Section } from './shared.tsx'
+import { BlockDialog } from './block-dialog'
 import { useWorkDrafts } from './work.tsx'
 import { WorkGallery } from './work-photos'
 import { editableDraft } from './worker.ts'
@@ -67,7 +66,7 @@ export function ProfileScreen() {
   const work = data?.work
   const status = work ? (work.active ? t('Aktivan profil') : t('Profil je na pauzi')) :
     work === null && !drafts.isPending && !drafts.isError && editableDraft(drafts.data ?? [], null) ? t('Nacrt') : undefined
-  return <Screen title={t('Moj profil')} onBack={back} testID="my-profile"
+  return <Screen title={t('Moj profil')} onBack={back} testID="my-profile" arrived={!!data}
     end={<IconButton label={t('Izmenite lične podatke')} icon={PencilSimpleIcon} plain testID="profile-edit"
       onPress={() => router.push('/profil/podaci')} />}>
     <View>
@@ -123,16 +122,12 @@ function PublicProfile({ target }: { target: string }) {
   const stack = width / Math.max(1, fontScale) < 320
   const focused = useIsFocused()
   const result = useRead<PersonView>('work.person', { userId: target }, focused, 0)
-  const action = useContactChange()
   const [mode, show] = useState<'menu' | 'block' | 'blocked' | null>(null)
   const data = result.isError || result.data?.person?.id !== target ? undefined : result.data
   const person = data?.person
   const work = visibleWork(data?.work ?? null)
   const comments = data?.ratings.filter(review => review.comment?.trim()).slice(0, 3) ?? []
-  const block = async () => {
-    if (await action.save('account.block', target)) show('blocked')
-  }
-  const dismiss = () => { if (!action.pending) { show(null); action.clear() } }
+  const dismiss = () => show(null)
   const report = () => {
     dismiss()
     router.push('/podrska?personId=' + target)
@@ -172,16 +167,8 @@ function PublicProfile({ target }: { target: string }) {
         <Row icon={ProhibitIcon} label={t('Blokirajte osobu')} testID="block-open" onPress={() => show('block')} />
       </View>
     </Sheet>}
-    {!own && person && mode === 'block' && <PersonDialog person={person} testID="block-dialog" submitID="block-confirm"
-      label={t('Blokirajte osobu')} onClose={dismiss} onSubmit={block} pending={action.pending}
-      error={explain(t, action.error)} destructive>
-      <T tone="action">{t('Nećete moći da šaljete jedno drugom privatne poruke ni prijave za zadatke.')}</T>
-      <View>
-        <T>{t('Blokiranje ne prekida postojeći dogovor. Podrška je dostupna i u podešavanjima.')}</T>
-        <LinkButton label={t('Pomoć i podrška')} disabled={action.pending} testID="block-support"
-          onPress={() => { dismiss(); router.push('/podrska') }} />
-      </View>
-    </PersonDialog>}
+    {!own && person && mode === 'block' && <BlockDialog person={person} onClose={dismiss}
+      onBlocked={() => show('blocked')} />}
   </Screen>
 }
 

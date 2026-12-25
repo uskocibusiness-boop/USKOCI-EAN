@@ -99,7 +99,7 @@ async function phone(options:Options={}, cache?: QueryClient) {
   const native=nativeModule<typeof import('../../src/alerts/native.ts')>(modules)
   let unmount=()=>{}
   const runtime=runtimeModule<typeof import('../../src/alerts/runtime.ts')>({...modules,
-    './native':native,'./presence':{ForegroundAlerts},'expo-router':{},'@/data/session-identity':identity,
+    '@/ui/arrival':{},'./native':native,'./presence':{ForegroundAlerts},'expo-router':{},'@/data/session-identity':identity,
     react:{useRef:(current:boolean)=>({current}),useEffect:(run:()=>()=>void)=>{unmount=run()}},
     '@/auth/account':{useAccount:()=>({account:{userId:owner},session})},
     '@tanstack/react-query':{onlineManager:{isOnline:()=>!options.offline},useQueryClient:()=>cache??({
@@ -227,7 +227,7 @@ test('a second session for the same account rechecks the device; rotating only t
     '@tanstack/react-query':{onlineManager:{isOnline:()=>true,subscribe:()=>()=>{}},useQueryClient:()=>cache},
     '@/auth/account':{useAccount:()=>({session,account:{userId:owner}})},
     '@/data/client':{},'@/data/rpc':{},'@/data/session-identity':identity,
-    './routes':routes,'./presence':{ForegroundAlerts},
+    '@/ui/arrival':{},'./routes':routes,'./presence':{ForegroundAlerts},
     './native':{supportsPush:true,async syncDevice(){calls++;return {allowed:true,changed:false}}},
   })
   function render(id:string,n:number){

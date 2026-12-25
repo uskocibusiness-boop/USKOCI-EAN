@@ -83,6 +83,19 @@ export function aiChoices(vault:Store,owner:string) {
   }
   return {
     snapshot:()=>state,allowed,load,change,
+    // Observe only the first read already in progress. A later opt-in
+    // must never revive an old map receipt.
+    pendingAssistant() {
+      if (state.ready || !state.busy) return
+      return new Promise<boolean>(resolve=>{
+        const settle=()=>{
+          if (!state.ready) return
+          listeners.delete(settle)
+          resolve(allowed('assistant'))
+        }
+        listeners.add(settle)
+      })
+    },
     subscribe(listener:()=>void) {
       listeners.add(listener)
       return ()=>{ listeners.delete(listener) }

@@ -17,13 +17,26 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
 const email='person@example.invalid'
+const relay='synthetic-alias@privaterelay.appleid.com'
 const callback='uskociapp://auth?code='+'a'.repeat(32)
 type Control={testID?:string;label?:string;disabled?:boolean;children?:React.ReactNode;selectable?:boolean;value?:string
   onPress?():void;onChangeText?(value:string):void}
 
 // Keep the real entry component, Auth SDK and secure storage adapter across a
 // simulated process restart. No network or platform service handles the test.
-function phone(google:boolean,onSignup:()=>void=noop) {
+function phone(provider:boolean|{apple:'cancel'|'interrupt'|'success'},onSignup:()=>void=noop) {
+  const apple=typeof provider==='object'?provider.apple:undefined
+  const browser:{provider:string|null;redirect:string;callback:string|null}[]=[]
+  const opened=Promise.withResolvers<void>()
+  async function openAuthSessionAsync(url:string,redirect:string) {
+    if(!apple)assert.fail('Unexpected provider login')
+    const params=new URL(url).searchParams
+    browser.push({provider:params.get('provider'),redirect,callback:params.get('redirect_to')})
+    opened.resolve()
+    // Suspend the old process while a fresh copy of Access handles the return.
+    if(apple==='interrupt')return new Promise<never>(()=>{})
+    return apple==='cancel'?{type:'cancel'}:{type:'success',url:callback}
+  }
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   const saved=new Map<string,string>()
@@ -39,7 +52,13 @@ function phone(google:boolean,onSignup:()=>void=noop) {
     const action=request.searchParams.get('grant_type')??request.pathname.split('/').at(-1)!
     calls.push(action)
     const body=JSON.parse(String(init?.body))
-    if(action==='password') return Response.json({error_code:'email_not_confirmed'},{status:400})
+    const login=(address:string)=>Response.json({access_token:'test',refresh_token:'fixture',expires_in:3600,
+      user:{id:'synthetic',email:address}})
+    if(action==='password') {
+      if(!apple)return Response.json({error_code:'email_not_confirmed'},{status:400})
+      assert.equal(body.email,email)
+      return login(email)
+    }
     if(['resend','signup','recover'].includes(action)) {
       if(action==='signup')onSignup()
       sent.resolve()
@@ -51,7 +70,7 @@ function phone(google:boolean,onSignup:()=>void=noop) {
     assert.equal(action,'pkce')
     assert.equal(body.auth_code,'a'.repeat(32))
     assert.ok(body.code_verifier)
-    return Response.json({access_token:'test',refresh_token:'fixture',expires_in:3600,user:{id:'synthetic',email}})
+    return login(apple?relay:email)
   }
   function start(initial:string|null=null,openURL:(url:string)=>Promise<void>=async()=>assert.fail('Unexpected external link')) {
     const backend=createClient('https://auth.invalid','fixture',{
@@ -80,12 +99,13 @@ function phone(google:boolean,onSignup:()=>void=noop) {
     const modules:Record<string,unknown>={
       react:React,'react/jsx-runtime':require('react/jsx-runtime'),
       'react-native':{View:frame,ScrollView:frame,ActivityIndicator:noop,StyleSheet:{create:(s:unknown)=>s},Keyboard:{dismiss:noop},
-        useWindowDimensions:()=>({width:320,height:568,fontScale:1.8}),Platform:{OS:'android'},
+        useWindowDimensions:()=>({width:320,height:568,fontScale:1.8}),Platform:{OS:apple?'ios':'android'},
         Linking:{openURL,getInitialURL:async()=>initial,addEventListener:()=>({remove:noop})}},
       'react-native-reanimated':{__esModule:true,default:{View:frame},FadeIn:transitions,Easing:{out:noop},useReducedMotion:()=>true},
       '@tanstack/react-query':{useQueryClient:noop,useQuery:()=>({data:[{id:'RS',termsVersion:'trial.1',privacyVersion:'trial.1'}]})},
-      '@/data/client':{build:{target:'play',signIn:{google}},authStorageKey:'test.auth',backend:()=>backend,recoveryClient:()=>reset,vault},
-      'expo-web-browser':{openAuthSessionAsync:()=>assert.fail('Unexpected provider login')},'@/data/rpc':{},
+      '@/data/client':{build:{target:apple?'appstore':'play',url:'https://auth.invalid',
+        signIn:apple?{apple:true}:{google:provider}},authStorageKey:'test.auth',backend:()=>backend,recoveryClient:()=>reset,vault},
+      'expo-web-browser':{openAuthSessionAsync},'@/data/rpc':{},
       '@/data/errors':{explain:(_:unknown,error?:Error)=>error?.message},'@/account/logic':{displayName:String},
       '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(s:string,data?:{n:number})=>s.replace('{n}',String(data?.n))})},
       '@/entry/layout':layout,'@/entry/intro':{useIntroReveal:noop},'./providers':providers,
@@ -110,7 +130,8 @@ function phone(google:boolean,onSignup:()=>void=noop) {
       return exports
     }
     modules['./registration']=load('registration.ts')
-    modules['./provider-login']={...load('provider-login.ts'),providerLogin:async()=>{throw new Error('fixture')}}
+    const login=load('provider-login.ts')
+    modules['./provider-login']=apple?login:{...login,providerLogin:async()=>{throw new Error('fixture')}}
     modules['./access-help']=load('access-help.tsx')
     modules['./welcome']=load('welcome.tsx')
     const {Access}=load('access.tsx')
@@ -121,6 +142,7 @@ function phone(google:boolean,onSignup:()=>void=noop) {
         const p=select(id)
         assert.ok(!p.disabled)
         p.onPress!()
+        if(id==='welcome-apple')await opened.promise
         if(id==='Pošaljite kod za potvrdu' || (id==='access-submit' && ['Napravi nalog','Pošaljite kod'].includes(p.label!)))
           await sent.promise
       }),
@@ -129,8 +151,59 @@ function phone(google:boolean,onSignup:()=>void=noop) {
       session:async()=>(await backend.auth.getSession()).data.session,
     }
   }
-  return {calls,start}
+  return {calls,start,browser,applePending:()=>vault.getItem('test.auth.provider.appstore')}
 }
+
+for(const apple of ['success','interrupt'] as const) test('App Store Apple-only sign-in accepts a relay address: '+apple,async()=>{
+  const app=phone({apple})
+  let current=app.start()
+  try {
+    await current.show()
+    assert.ok(!current.controls.has('welcome-google'))
+    await current.press('welcome-apple')
+    assert.deepEqual(app.browser,[{provider:'apple',redirect:'uskociapp://auth',callback:'uskociapp://auth'}])
+    if(apple==='interrupt'){
+      assert.ok(await app.applePending())
+      assert.equal(current.select('welcome-login').disabled,true)
+      assert.deepEqual(app.calls,[])
+      await current.close()
+      current=app.start(callback)
+      await current.show()
+    }
+    assert.deepEqual(app.calls,['pkce'])
+    assert.equal((await current.session())?.user.email,relay)
+    assert.equal(await app.applePending(),null)
+  } finally {await current.close()}
+})
+
+for(const apple of ['cancel','interrupt'] as const) test('App Store email login remains available after Apple '+apple,async()=>{
+  const app=phone({apple})
+  let current=app.start()
+  try {
+    await current.show()
+    await current.press('welcome-apple')
+    assert.equal(app.browser.length,1)
+    assert.deepEqual(app.calls,[])
+    if(apple==='interrupt'){
+      await current.close()
+      current=app.start()
+      await current.show()
+      assert.ok(await app.applePending())
+    } else {
+      assert.equal(await app.applePending(),null)
+      assert.ok(!current.controls.has('access-help'))
+    }
+    await current.press('welcome-login')
+    assert.ok(current.controls.has('welcome-apple'))
+    assert.ok(!current.controls.has('welcome-google'))
+    await current.fill('email',email)
+    await current.fill('password','fixture password')
+    await current.press('access-submit')
+    assert.deepEqual(app.calls,['password'])
+    assert.equal((await current.session())?.user.email,email)
+    assert.equal(await app.applePending(),null)
+  } finally {await current.close()}
+})
 
 test('signup requires ten characters without character classes, existing sign-in is unaffected',async()=>{
   for (const signup of [true,false]) {

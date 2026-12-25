@@ -10,7 +10,7 @@ import { ConversationMap } from './conversation-map'
 import { deadlineAlarm, pastDeadline, suggestedPin } from './map-suggestions'
 import type { PinChoice, PlaceSearchMode } from './geo'
 import { PointEditor } from './point-editor'
-import { automaticStop, choosePoint, expiredMapTurn, pointName, pointProgress, samePin } from './point-flow'
+import { automaticStop, choosePoint, expiredMapTurn, neighborhood, pointName, pointProgress, samePin } from './point-flow'
 import { useRouteMemory } from './use-route-memory'
 
 type Props = {
@@ -20,11 +20,18 @@ type Props = {
   onDiscardEdit?: () => void
 }
 
-// Manual picking uses only the local area, never an unapproved provider
-// result. A malformed suggestion must not look like a successful lookup.
+// A map can start from an approved result or a named local district.
+// A town or search phrase on its own only offers manual picking.
 function canOpen(draft:Draft,index:number,assist:boolean) {
-  const hit=draft.facts.mapRequest?.suggestions?.[index]
-  return !assist || !hit || typeof hit!=='object' || !!suggestedPin(draft,index)
+  const {mapRequest,locationChange,awaitingAddress}=draft.facts
+  const hit=mapRequest?.suggestions?.[index]
+  if (assist && hit && typeof hit==='object') return !!suggestedPin(draft,index)
+  if (neighborhood(draft,index)) return true
+  // Earlier pins can be retained when one stop changes. They do not
+  // make a city-only clarification a deliberate manual replacement.
+  if (locationChange?.stops.includes(index+1))
+    return draft.stage==='READY' && !mapRequest && !awaitingAddress && !draft.missing.includes('address')
+  return index>0
 }
 
 /** Keep the small map with the answer which introduced it. No device
@@ -116,6 +123,15 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
     if (change.save) onSave(change.save)
   }
 
+  if (!opened && !expired && !purged && !error && !points.some(Boolean) && !canOpen(draft,0,assist)) {
+    const name=pointName(labels[0]!,null,language)
+    const manual=t('Odredite mesto na mapi')
+    const label=route ? t('Polazište')+' · '+manual : manual
+    return <Touch quiet style={s.manual} testID="inline-point-0" disabled={locked}
+      accessibilityLabel={[label,name].filter(Boolean).join(', ')} onPress={()=>open(0)}>
+      <T tone="detail" ink={color.green}>{label}</T>
+    </Touch>
+  }
   return <View style={s.card} testID="inline-point">
     {points.map((point, i) => {
       if (longRoute && !expanded && i > 0 && i < points.length - 1 && i!==index) return null
@@ -166,6 +182,7 @@ export function InlinePoint({ draft, disabled = false, onSave, suggestMap, assis
 }
 
 const s = StyleSheet.create({
+  manual: { alignSelf:'flex-start', minHeight:48, justifyContent:'center' },
   card: { backgroundColor: color.paper, borderRadius: 19, borderWidth: 1, borderColor: color.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 11, paddingVertical: 12, paddingHorizontal: 13, minHeight: 64 },
   line: { borderTopWidth: StyleSheet.hairlineWidth, borderColor: color.line },

@@ -501,6 +501,93 @@ test('inline maps preserve pending input and only offer a saved route for review
         assert.ok(!widgets.has('map-inline'))
       }
     })
+    await t.test('a confirmed local stop displays its verified street on return without storing or sending it',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const a={...reading,area:null,privateLabel:'Probna 12',resolutionId:'return-a'}
+      const b={...a,longitude:19.87,privateLabel:'Druga probna 15',resolutionId:'return-b'}
+      const saved:Confirmed[][]=[]
+      const from=lookups.length
+      const draft:Draft={id:'verified-return',market:'RS',role:'NEED',stage:'ASK',version:3,points:[],pointHints:[],
+        missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+        facts:{services:[{id:'test',label:'Prevoz',modes:['ON_SITE']}],locations:['Novi Sad','Novi Sad'],
+          mapNext:{turnId:'route',topic:'time'},mapRequest:{turnId:'route',queries:['Upit A','Upit B'],suggestions:[a,b]}}}
+      const show=(key:string,assist=true)=>actOn(()=>root.render(h(InlinePoint,{key,draft,active:true,assist,
+        suggestMap:true,onPan:noop,onSave:items=>saved.push(items)})))
+      const label=()=>find('map-address').children
+      await show('first-visit')
+      assert.equal(label(),a.privateLabel)
+      await press('confirm-inline-pin')
+      assert.equal(label(),b.privateLabel)
+      assert.equal(saved.length,0)
+      assert.doesNotMatch([...vault.values()].join(''),/Probna 12|Druga probna 15|Upit A|Upit B/)
+      await press('inline-point-0')
+      assert.equal(label(),a.privateLabel)
+      await press('inline-expand')
+      assert.ok(closeEditor)
+      await actOn(closeEditor)
+      assert.equal(label(),a.privateLabel)
+      await show('first-visit',false)
+      assert.equal(label(),a.city)
+      await show('return')
+      assert.equal(label(),b.privateLabel)
+      await press('inline-point-0')
+      assert.equal(label(),a.privateLabel)
+      assert.deepEqual(find('map-inline').initialCamera?.center,{latitude:a.latitude,longitude:a.longitude})
+      await press('confirm-inline-pin')
+      assert.equal(label(),b.privateLabel)
+      await press('confirm-inline-pin')
+      assert.equal(saved.length,1)
+      assert.deepEqual(saved[0],[a,b].map(({placeId,latitude,longitude,city,area,resolutionId})=>({
+        placeId,latitude,longitude,confirmed:true,city,area,resolutionId,
+      })))
+      assert.equal(lookups.length,from)
+    })
+    await t.test('a local label follows only the live proof at its index and never replaces a manual choice',async t=>{
+      t.mock.timers.enable({apis:['setTimeout']})
+      const {ConversationMap}=modules['./conversation-map'] as typeof import('../../src/interview/conversation-map.tsx')
+      const from=lookups.length
+      const {placeId,city,latitude,longitude}=reading
+      const point:Confirmed={placeId,city,latitude,longitude,area:null,resolutionId:'kept',confirmed:true,note:'Ulaz'}
+      const hit={placeId,city,latitude,longitude,area:null,resolutionId:'kept',privateLabel:'Probna 19'}
+      const other={...hit,longitude:longitude+0.01,resolutionId:'changed',privateLabel:'Nova probna 24'}
+      type Request=NonNullable<Draft['facts']['mapRequest']>
+      type Hit=NonNullable<Request['suggestions']>[number]
+      const draw=(key:string,first:Hit,previous=point,expiresAt?:number,allowSearch=true)=>{
+        const draft:Draft={id:'proof-only',market:'RS',role:'NEED',stage:'ASK',version:2,points:[],pointHints:[],
+          missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
+          facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:[city,city],
+            mapRequest:{turnId:'latest',queries:['NE PRIKAZUJ','Druga'],suggestions:[first,hit],expiresAt}}}
+        return actOn(()=>root.render(h(ConversationMap,{key,draft,index:0,previous,active:true,enabled:true,allowSearch,more:true,
+          onConfirm:()=>assert.fail('unexpected save'),onExpand:noop,onCollapse:noop,onPan:noop})))
+      }
+      const title=()=>find('map-address').children
+      await draw('same',hit)
+      assert.equal(title(),hit.privateLabel)
+      await draw('same',{...hit,privateLabel:'Noviji naziv'})
+      assert.equal(title(),'Noviji naziv')
+      for(const changed of [other,{...hit,resolutionId:'changed'},{...hit,latitude:latitude+0.000001},
+          {...hit,longitude:longitude+0.000001},{...hit,placeId:'gn:792680'},{...hit,city:'Drugo'},
+          {...hit,area:'Drugi deo'},{...hit,privateLabel:' '},{...hit,privateLabel:undefined},
+          'missing','several','unavailable',null] as const) {
+        await draw('same',changed)
+        assert.equal(title(),city)
+      }
+      await draw('revoked',hit,point,undefined,false)
+      assert.equal(title(),city)
+      await draw('expired',hit,point,Date.now())
+      assert.ok(!widgets.has('map-address') && widgets.has('inline-find'))
+      const manual={...point,resolutionId:undefined}
+      await draw('manual',hit,manual)
+      assert.equal(title(),geo.pinTitle(geo.startingPin(city,'RS',false,manual)!,'sr-Latn'))
+      assert.notEqual(title(),hit.privateLabel)
+      await draw('saved',hit,{...point,privateLabel:'Potvrđeni naziv'})
+      assert.equal(title(),'Potvrđeni naziv')
+      await draw('corrected',other,{...point,resolutionId:other.resolutionId,longitude:other.longitude})
+      assert.equal(title(),other.privateLabel)
+      await actOn(()=>find('map-inline').onPick!({latitude,longitude:other.longitude+0.001}))
+      assert.notEqual(title(),other.privateLabel)
+      assert.equal(lookups.length,from)
+    })
     await t.test('an ambiguous two-stop lookup offers a manual departure but cannot confirm the town centre',async()=>{
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
       const from=lookups.length
@@ -512,6 +599,8 @@ test('inline maps preserve pending input and only offer a saved route for review
             mapRequest:{turnId:'route',queries:['Prva',null],suggestions:[issue,null]}}}
         await actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist:true,suggestMap:true,
           onPan:noop,onSave:()=>assert.fail('a manual map must not save a city centre')})))
+        assert.ok(!widgets.has('map-inline'))
+        await press('inline-point-0')
         assert.equal(find('map-inline').pinRole,'start')
         assert.equal(find('confirm-inline-pin').disabled,true)
         await actOn(()=>find('confirm-inline-pin').onPress!())
@@ -528,7 +617,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       const show=(version:number,suggestMap:boolean,active=true)=>{
         const draft:Draft={id:'map-offer',market:'RS',role:'NEED',stage:'ASK',version,points:[],pointHints:[],
           missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,turns:[],
-          facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad']}}
+          facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Detelinara, Novi Sad']}}
         return actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active,assist:true,suggestMap,
           onPan:noop,onSave:()=>assert.fail('opening a map must not confirm it')})))
       }
@@ -638,11 +727,15 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show('unknown-anchor',{...query,suggestions:[{...hit,placeId:'unknown'}]})
       collapsed()
       await show('revoked',{...query,suggestions:[hit]},false)
+      collapsed()
+      await press('inline-point-0')
       assert.ok(widgets.has('map-inline'),'manual mode offers a viewport without showing the revoked result')
       assert.notDeepEqual(find('map-inline').initialCamera?.center,{latitude:hit.latitude,longitude:hit.longitude})
       assert.equal(find('confirm-inline-pin').disabled,true)
       assert.notEqual(find('map-address').children,hit.privateLabel)
       await show('outage',{...query,suggestions:['unavailable']})
+      collapsed()
+      await press('inline-point-0')
       assert.ok(widgets.has('map-inline') && widgets.has('inline-find') && !widgets.has('confirm-inline-pin'))
       await show('found',{...query,suggestions:[hit]})
       const center={latitude:hit.latitude,longitude:hit.longitude}
@@ -681,6 +774,43 @@ test('inline maps preserve pending input and only offer a saved route for review
       await press('confirm-inline-pin')
       assert.deepEqual(saved.map(points=>points.map(p=>p.resolutionId)),[['proof','second','proof']])
       assert.equal(lookups.length,from)
+    })
+    await t.test('distinct search labels open only a map view and cannot survive an edit or revoked permission',async()=>{
+      const {GeoSearch}=modules['./geo-lookup'] as typeof import('../../src/interview/geo-lookup.tsx')
+      const selected:geo.PinChoice[]=[]
+      const show=(manual=false)=>actOn(()=>root.render(h(GeoSearch,{key:'previews',initial:'Probna hala',market:'RS',
+        manual,assign:false,onLocal:()=>assert.fail('unexpected local suggestion'),onCandidate:item=>selected.push(item)})))
+      const one={label:'Hala A, Ogledna 8, Novi Sad',latitude:45.26,longitude:19.82}
+      const two={label:'Hala B, Ulica primera 7, Novi Sad',latitude:45.25,longitude:19.84}
+      const start=lookups.length, written=writes.length
+      searchResult={candidates:[one,two]}
+      await show()
+      assert.ok(!widgets.has('preview-place-0'))
+      await press('search-address')
+      assert.equal(selected.length,0)
+      assert.equal(find('preview-place-0').label,'Hala A')
+      assert.equal(find('preview-place-1').label,'Hala B')
+      const old=find('preview-place-0').onPress!
+      await press('preview-place-1')
+      assert.equal(selected[0]?.provided,false)
+      assert.equal(selected[0]?.receipt,undefined)
+      assert.equal(selected[0]?.privateLabel,two.label)
+      assert.deepEqual(selected[0]?.pin,{latitude:two.latitude,longitude:two.longitude})
+      assert.equal(lookups.length,start+1)
+      await actOn(()=>find('find-place').onChangeText!('Druga hala'))
+      assert.ok(!widgets.has('preview-place-0'))
+      await actOn(old)
+      await press('search-address')
+      const stale=find('preview-place-1').onPress!
+      await show(true)
+      assert.ok(!widgets.has('preview-place-1') && !widgets.has('search-address'))
+      await actOn(stale)
+      await show()
+      assert.ok(!widgets.has('preview-place-0'))
+      assert.equal(selected.length,1)
+      assert.equal(lookups.length,start+2)
+      assert.equal(writes.length,written)
+      searchResult=undefined
     })
     await t.test('expanded map distinguishes several from unverified results without asking for the same city',async()=>{
       const {GeoSearch}=modules['./geo-lookup'] as typeof import('../../src/interview/geo-lookup.tsx')
@@ -740,7 +870,8 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(occurrences('Dva teksta'),1)
       assert.deepEqual(reviewHeader,{title:undefined,back:undefined,end:undefined})
       assert.equal(find('edit-draft').label,'Izmenite kroz razgovor')
-      for(const hidden of ['Prevod','Opis za profil','Javni opis „O meni“']) assert.equal(occurrences(hidden),0)
+      assert.equal(occurrences('Prevod'),1)
+      for(const hidden of ['Opis za profil','Javni opis „O meni“']) assert.equal(occurrences(hidden),0)
       const count=writes.length
       await press('edit-draft')
       assert.ok(widgets.has('review-draft') && !widgets.has('accept-draft'))
@@ -1200,6 +1331,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show()
       assert.equal(occurrences(text),1)
       assert.equal(occurrences('Bez odgovora'),0)
+      assert.ok(!widgets.has('interview-report-interruption'))
       Object.assign(session,{draft:{...draft,turns:[failed,{...failed,requestId:packet.requestId,state:'SENT'}]}})
       await show()
       assert.equal(occurrences(text),1)
@@ -1207,6 +1339,43 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show()
       assert.equal(occurrences(text),2,'a different photo with the same caption is a separate turn')
       Object.assign(session,{pending:undefined})
+    })
+    await t.test('zero replies open technical support without sending anything or identifying a conversation',async()=>{
+      for (const role of ['NEED','WORKER'] as const) {
+        const text='Probni tekst'
+        const failed={requestId:'first',text,state:'FAILED' as const,reply:null,at:''}
+        const draft:Draft={id:'unanswered',market:'RS',role,stage:'EMPTY',version:0,
+          points:[],pointHints:[],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,
+          missing:[],facts:{services:[]},turns:[failed]}
+        const show=()=>actOn(()=>root.render(h(Interview,{role,key:'unanswered-'+role})))
+        const previous=writes.length
+        Object.assign(session,{draft,text:'',chatMediaIds:[],sentId:undefined,pending:undefined,
+          issue:undefined,restoredRequestId:undefined,focus:undefined})
+        await show()
+        assert.equal(occurrences('Bez odgovora'),1)
+        assert.ok(!widgets.has('answer-options-first'))
+        await press('interview-report-interruption')
+        assert.equal(destinations.pop(),'/podrska?topic=TECHNICAL')
+        Object.assign(session,{text,restoredRequestId:failed.requestId,issue:{code:'MODEL_TIMEOUT'}})
+        await show()
+        assert.ok(widgets.has('interview-restored'))
+        await press('interview-report-interruption')
+        assert.equal(destinations.pop(),'/podrska?topic=TECHNICAL')
+        assert.equal(session.text,text)
+        assert.equal(writes.length,previous)
+        Object.assign(session,{draft:undefined})
+        await show()
+        assert.ok(widgets.has('notice'),'the terminal receipt can arrive without the transcript')
+        await press('interview-report-interruption')
+        assert.equal(destinations.pop(),'/podrska?topic=TECHNICAL')
+        Object.assign(session,{issue:undefined,restoredRequestId:undefined})
+        await show()
+        assert.ok(!widgets.has('interview-report-interruption'),'ordinary first input')
+        Object.assign(session,{draft:{...draft,stage:'ASK',turns:[failed,
+          {...failed,requestId:'success',state:'DONE',reply:'Hvala.'}]},text:'',restoredRequestId:undefined,issue:undefined})
+        await show()
+        assert.ok(!widgets.has('interview-report-interruption') && widgets.has('answer-options-success'))
+      }
     })
     await t.test('a reopened failed request is shown once in its own editor, with the failure status',async()=>{
       for(const role of ['NEED','WORKER'] as const) {
@@ -1276,6 +1445,111 @@ test('inline maps preserve pending input and only offer a saved route for review
         assert.deepEqual(writes,[])
       }
     })
+    await t.test('an ordinary city PICK after an earlier lookup stays manual, even with a locationChange receipt',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const from=lookups.length
+      for (const assist of [true,false]) for (const stage of ['ASK','READY'] as const) {
+        const draft:Draft={id:'pick-'+stage+'-'+assist,market:'RS',role:'NEED',stage,version:2,points:[],pointHints:[null],
+          missing:stage==='ASK'?['pin']:[],updatedAt:'',mediaIds:[],baseProfileVersion:null,resultId:null,
+          turns:[{requestId:'new',text:'Novi Sad',state:'DONE',reply:'Mesto?',placesChanged:true,at:''}],
+          facts:{intent:'REQUEST',services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad'],
+            locationChange:{turnId:'new',stops:[1]},...(stage==='ASK' && {mapNext:{turnId:'new',topic:'time' as const}})}}
+        await actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist,suggestMap:true,
+          onPan:noop,onSave:()=>assert.fail('no automatic confirmation')})))
+        if (stage==='ASK') {
+          assert.ok(!widgets.has('map-inline') && !widgets.has('inline-point'))
+          await press('inline-point-0')
+        }
+        assert.ok(widgets.has('map-inline') && find('confirm-inline-pin').disabled)
+      }
+      assert.equal(lookups.length,from)
+    })
+    await t.test('changing just one stop never opens an unresolved city or discards the other saved pins',async()=>{
+      const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
+      const from=lookups.length
+      for (const slot of [1,2,0]) for (const mode of ['city','district','hit'] as const) {
+        const hints:Confirmed[]=[0,1,2].map(i=>({placeId:reading.placeId,city:reading.city,area:null,confirmed:true,
+          latitude:45.25,longitude:19.81+i*.01,resolutionId:'original-'+i,note:'Napomena '+i}))
+        const hit={...reading,latitude:45.263,longitude:19.849,privateLabel:'Probna 12',resolutionId:'new'}
+        const changed=mode==='district'?'Detelinara, Novi Sad':reading.city
+        const draft:Draft={id:'change-'+mode+'-'+slot,market:'RS',role:'NEED',stage:'ASK',version:3,points:[],
+          pointHints:hints.map((p,i)=>i===slot?null:p),missing:['pin'],updatedAt:'',mediaIds:[],baseProfileVersion:null,
+          resultId:null,turns:[{requestId:'new',text:'Izmena',state:'DONE',reply:'Mesto?',placesChanged:true,at:''}],
+          facts:{intent:'REQUEST',services:[{id:'test',label:'Prevoz',modes:['ON_SITE']}],
+            locations:hints.map((_,i)=>i===slot?changed:reading.city),
+            locationChange:{turnId:'new',stops:[slot+1]},mapNext:{turnId:'new',topic:'time'},
+            ...(mode==='hit' && {mapRequest:{turnId:'new',queries:hints.map((_,i)=>i===slot?'Probna 12':null),
+              suggestions:hints.map((_,i)=>i===slot?hit:null)}})}}
+        const saved:Confirmed[][]=[]
+        await actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist:mode==='hit',suggestMap:true,
+          onPan:noop,onSave:items=>saved.push(items)})))
+        if (mode==='city') {
+          assert.ok(!widgets.has('map-inline'),'an older neighbouring pin is not a choice for stop '+(slot+1))
+          await press('inline-point-'+slot)
+        }
+        const pin={latitude:hit.latitude,longitude:hit.longitude}
+        if (mode==='hit') assert.deepEqual(find('map-inline').initialCamera?.center,pin)
+        else {
+          assert.deepEqual(find('map-inline').initialCamera?.center,geo.startingPin(changed,'RS',false,null)!.pin)
+          assert.ok(find('confirm-inline-pin').disabled)
+          await actOn(()=>find('map-inline').onPick!(pin))
+        }
+        assert.equal(saved.length,0)
+        await press('confirm-inline-pin')
+        assert.equal(saved.length,1)
+        assert.equal(saved[0]!.length,3)
+        for (const [i,p] of saved[0]!.entries()) {
+          if (i!==slot) assert.deepEqual(p,hints[i])
+          else {
+            assert.equal(p.latitude,pin.latitude)
+            assert.equal(p.longitude,pin.longitude)
+            assert.equal(p.resolutionId,mode==='hit'?'new':undefined)
+            assert.ok(!p.note)
+          }
+        }
+      }
+      assert.equal(lookups.length,from)
+    })
+    await t.test('only a known district opens an unconfirmed local view beside a clarification',async()=>{
+      const from=lookups.length
+      writes.length=0
+      mapEnabled=true
+      const ask='U kom delu grada ili na kojoj adresi?'
+      const show=(draft:Draft)=>actOn(()=>{
+        Object.assign(session,{draft,issue:undefined,loadFailed:false,sentId:'a',restoredRequestId:undefined,text:'',chatMediaIds:[]})
+        root.render(h(Interview,{key:draft.id,role:'NEED'}))
+      })
+      let index=0
+      for (const label of ['Novi Sad','Jugovićevo, Novi Sad','Нови Сад, Детелинара']) {
+        for (const missing of ['address','pin']) {
+          const draft:Draft={id:'district-'+(++index),role:'NEED',market:'RS',stage:'ASK',version:1,updatedAt:'',
+            baseProfileVersion:null,points:[],pointHints:[],resultId:null,mediaIds:[],missing:[missing],
+            turns:[{requestId:'a',text:'Krečenje. '+label,state:'DONE',reply:ask,placesChanged:true,at:''}],
+            facts:{services:[{id:'service',label:'Krečenje',modes:['ON_SITE']}],locations:[label],
+              mapNext:{turnId:'a',topic:'time'},...(missing==='address' && {awaitingAddress:true})}}
+          await show({...draft,stage:'EMPTY',version:0,turns:[],facts:{services:[]}})
+          await show(draft)
+          const view=geo.startingPin(label,'RS',false,null)!
+          assert.equal(occurrences(ask),1)
+          assert.equal(widgets.has('map-inline'),label!=='Novi Sad')
+          if (label==='Novi Sad') {
+            const link=find('inline-point-0')
+            assert.ok(link.accessibilityLabel?.includes(label))
+            assert.equal(React.Children.count(link.children),1)
+            await press('inline-point-0')
+          }
+          assert.deepEqual(find('map-inline').initialCamera,{center:view.pin,zoom:view.zoom})
+          assert.equal(find('map-address').children,geo.pinTitle(view,'sr-Latn'))
+          assert.equal(find('confirm-inline-pin').disabled,true)
+          await actOn(()=>find('confirm-inline-pin').onPress!())
+          await press('inline-collapse')
+          await show({...draft,version:2})
+          assert.ok(!widgets.has('map-inline'))
+        }
+      }
+      assert.equal(lookups.length,from)
+      assert.equal(writes.length,0)
+    })
     await t.test('a verified native map is the reply, never an implicit confirmation',async()=>{
       const id='map-answer'
       const draft:Draft={id,role:'NEED',market:'RS',stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,
@@ -1294,6 +1568,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show({...draft,version:0,stage:'EMPTY',turns:[],facts:{services:[]}})
       await show(draft)
       assert.equal(find('map-address').children,reading.label)
+      assert.ok(!widgets.has('interview-report-interruption'),'the initial unconfirmed suggestion is not a stall')
       assert.ok(!widgets.has('answer-options-a') && !widgets.has('review-draft'))
       assert.equal(writes.length,0)
       // The map can expand after the automatic scroll to the compact row.
@@ -1322,8 +1597,26 @@ test('inline maps preserve pending input and only offer a saved route for review
       const saved={...draft,version:2,points,facts:{...draft.facts,mapRequest:undefined}}
       await show(saved)
       assert.ok(!widgets.has('map-inline') && !widgets.has('answer-options-a'))
+      assert.ok(!widgets.has('map-no-reply'),'a saved point alone does not prove a missing reply')
+      await press('interview-report-interruption')
+      assert.equal(destinations.pop(),'/podrska?topic=TECHNICAL')
+      Object.assign(session,{mapRead:{turnId:'a'},online:true})
+      await show(saved)
+      assert.ok(!widgets.has('interview-report-interruption'),'the receipt is still being checked')
+      Object.assign(session,{mapRead:undefined,online:undefined})
+      Object.assign(session,{mapNoReply:'a',askingMap:'a'})
+      await show(saved)
+      assert.ok(!widgets.has('interview-report-interruption'))
+      Object.assign(session,{askingMap:undefined})
+      await show(saved)
+      assert.ok(widgets.has('map-no-reply') && !widgets.has('answer-options-a'))
+      await press('interview-report-interruption')
+      assert.equal(destinations.pop(),'/podrska?topic=TECHNICAL')
+      assert.equal(writes.length,1,'the only mutation is still the explicit pin confirmation')
       const afterMap={turnId:'a',reply:'Kada Vam odgovara?'}
       await show({...saved,facts:{...saved.facts,mapNext:undefined,afterMap}})
+      assert.ok(!widgets.has('interview-report-interruption'))
+      Object.assign(session,{mapNoReply:undefined})
       assert.ok(widgets.has('answer-options-a'))
       assert.equal(occurrences(afterMap.reply),1)
       const report=async(second:boolean)=>{

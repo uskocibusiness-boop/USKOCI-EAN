@@ -26,6 +26,8 @@ export type DraftSummary = {
   version: number
   market: MarketCode
   stage: 'EMPTY' | 'ASK' | 'READY' | 'REVIEW' | 'BLOCK' | 'PUBLISHED'
+  /** Display only, on drafts.list. Opening a draft always reads its current state. */
+  historyStatus?: 'PENDING' | 'FAILED' | 'NO_REPLY' | 'POINTS' | 'READY' | null
   updatedAt: string
   resultId: string | null
   title?: string | null
