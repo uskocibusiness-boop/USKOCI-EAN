@@ -26,7 +26,8 @@ export function explain(t: Translator, error: unknown) {
     case 'REQUEST_REUSED': return t('Zahtev je već obrađen. Proverite poslednje sačuvane podatke.')
     default:
       // Auth may reject a request before the SDK can map the response to a known code.
-      if (typeof error === 'object' && 'name' in error && error.name === 'AuthApiError' &&
+      if (typeof error === 'object' && 'name' in error &&
+          (error.name === 'AuthApiError' || error.name === 'AuthRetryableFetchError') &&
           'status' in error && typeof error.status === 'number' && error.status >= 400 && error.status < 600) {
         return t('Zahtev nije uspeo. Pokušajte ponovo.')
       }

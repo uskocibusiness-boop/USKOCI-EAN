@@ -16,6 +16,13 @@ test('a rejected auth request with a missing or unknown code is not a lost conne
   }
 })
 
+test('a temporary server response is not a network loss even if auth can retry it', () => {
+  for (const status of [500, 502, 503, 504, 529]) {
+    const failure = { name: 'AuthRetryableFetchError', status, message: 'unavailable' }
+    assert.equal(explain(t, failure), 'Zahtev nije uspeo. Pokušajte ponovo.')
+  }
+})
+
 test('specific auth messages still take priority and network failures keep their own advice', () => {
   const failure = (code: string) => ({ name: 'AuthApiError', status: 400, code })
   assert.equal(explain(t, failure('invalid_credentials')), 'Proverite adresu e-pošte i lozinku.')
