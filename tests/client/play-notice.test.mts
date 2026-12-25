@@ -293,3 +293,52 @@ test('Play rejection on return neither rechecks nor reopens the offer',async ctx
   assert.equal(!!view.get('-prompt'),false)
   assert.equal(view.get('-background')?.pointerEvents,'auto')
 })
+
+for (const about of [false,true]) {
+  for (const exit of ['stay','navigate','blur'] as const) {
+    test('deferred flexible launch from '+(about?'About':'Home')+' with '+exit, async ctx=>{
+      const view=screen(ctx)
+      let entry=0, answer!:()=>void
+      view.bridge.leaveScreen=()=>{entry++}
+      view.bridge.leaveHome=()=>{}
+      view.bridge.startHome=async()=>assert.fail('must remain flexible')
+      view.bridge.start=()=>new Promise(done=>{
+        const atEntry=entry
+        view.calls.push('start')
+        answer=()=>{
+          if (atEntry!==entry) return done({...available,state:'cancelled'})
+          view.calls.push('dialog')
+          done({...available,state:'downloading'})
+        }
+      })
+      if (!about) {
+        await view.draw(true,false)
+        await act(async()=>view.get('-background')!.onTouchStart!())
+      }
+      await view.draw(true,true,about)
+      await act(async()=>view.get('-confirm')!.onPress!())
+      if (exit==='navigate') {
+        await view.draw(false,true,about)
+        await view.draw(true,true,about)
+      } else if (exit==='blur') {
+        await act(async()=>view.app.window(false))
+        await act(async()=>view.app.window(true))
+      }
+      await act(async()=>answer())
+      if (exit!=='stay') {
+        assert.deepEqual(view.calls,['check','start'])
+        assert.equal(view.get('-prompt'),undefined)
+        await view.draw(true,true,true)
+        await act(async()=>view.get('-confirm')!.onPress!())
+        await act(async()=>answer())
+      }
+      const expected=exit==='stay'?['check','start','dialog']:['check','start','start','dialog']
+      assert.deepEqual(view.calls,expected)
+      await view.draw(false,true,about)
+      await view.report({...available,state:'downloaded'})
+      await view.draw(true,true,true)
+      assert.ok(view.get('-confirm'))
+      assert.deepEqual(view.calls,expected)
+    })
+  }
+}

@@ -63,3 +63,9 @@ test('a suspended, destroyed or unfocused Activity cannot launch an old request'
   assert.match(code,/val atEntry = entry[\s\S]+if \(atEntry != entry\)[\s\S]+val activity = foreground\(\)[\s\S]+play\.startUpdateFlow\(/)
   assert.match(code,/foreground\(\) == null[\s\S]+play\.completeUpdate\(\)/)
 })
+
+test('leaving the originating screen revokes delayed starts in either mode without stopping a download',()=>{
+  assert.match(code,/Function\("leaveScreen"\) \{ onMain \{ entry\+\+ \} \}/)
+  assert.match(code,/val atEntry = entry[\s\S]+play\.appUpdateInfo[\s\S]+if \(atEntry != entry\) return@addOnCompleteListener finish\(promise, "cancelled"\)[\s\S]+val options = if \(home && allowImmediate\) immediate else flexible[\s\S]+play\.startUpdateFlow\(/)
+  assert.doesNotMatch(code.slice(code.indexOf('play.startUpdateFlow(')),/atEntry|entry\+\+/)
+})

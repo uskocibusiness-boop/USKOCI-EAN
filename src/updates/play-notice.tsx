@@ -87,6 +87,14 @@ export function PlayNotice({ margin = 0, about = false, quiet = true }: { margin
     if (about || !focused) leaveHome()
     return leaveHome
   },[about,focused])
+  // A different route can share the same Android Activity. Revoke only a
+  // delayed launch, including a flexible request from About.
+  useLayoutEffect(()=>{
+    if (!focused || !foreground) return
+    return () => {
+      try { play?.leaveScreen?.() } catch { /* Older native bridge. */ }
+    }
+  },[about,focused,foreground])
   // Only the action actually presented to the user is valid. A delayed download
   // press must not restart an app that just received a DOWNLOADED event.
   function confirm() {

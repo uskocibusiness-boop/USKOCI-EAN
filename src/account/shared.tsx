@@ -6,7 +6,7 @@ import { useAccount } from '@/auth/account'
 import type { ActiveAccount, Preferences } from '@/data/models'
 import type { Language } from '@/region'
 import { Failure } from '@/data/rpc'
-import { useCommand } from '@/data/requests'
+import { reconcilePortrait, useCommand } from '@/data/requests'
 import { explain } from '@/data/errors'
 import { useT } from '@/i18n'
 import { MediaPhoto } from '@/media'
@@ -108,7 +108,7 @@ export function useProfileChange() {
       if (!receipt || receipt.id !== account.userId) return false
       const next = receipt.version
       // Render only a confirmed update, and never replace a newer realtime revision.
-      cache.setQueryData<ActiveAccount>(['account.self', {}], previous => {
+      const confirmed = cache.setQueryData<ActiveAccount>(['account.self', {}], previous => {
         if (!previous || previous.userId !== account.userId || !next || previous.profile.version !== version) return previous
         const profile = { ...previous.profile, version: next }
         let preferences = previous.preferences
@@ -118,6 +118,10 @@ export function useProfileChange() {
         if (op === 'account.preferences') preferences = body
         return { ...previous, profile, preferences }
       })
+      // The write is confirmed even if the next account read is interrupted.
+      if (op === 'media.avatar' && next && confirmed?.userId === account.userId &&
+          confirmed.profile.version === next && confirmed.profile.avatarId === body.mediaId)
+        reconcilePortrait(cache,account.userId,body.mediaId)
       setRefreshing(true)
       await cache.invalidateQueries({ queryKey: ['account.self'] })
       return true

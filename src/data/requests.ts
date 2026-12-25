@@ -35,34 +35,56 @@ async function retryAccount<T>(body:Params,parent:AbortSignal,remaining:number) 
 // is still fresh too. Update the explicit person only. Never use initials,
 // names or a missing portrait as evidence of permission to display a photo.
 export function reconcilePortrait(client: QueryClient, id: string, next: string | null) {
-  function update(value: unknown): unknown {
+  if (!id) return
+  const retired = new Set<string>()
+  function update(value: unknown, clearPreview = false): unknown {
     if (!value || typeof value !== 'object') return value
     if (Array.isArray(value)) {
       let copy: unknown[] | undefined
       for (let i = 0; i < value.length; i++) {
-        const changed = update(value[i])
+        const changed = update(value[i],clearPreview)
         if (changed !== value[i]) (copy ??= value.slice())[i] = changed
       }
       return copy ?? value
     }
     const row = value as Record<string,unknown>
-    if (row.id === id && typeof row.avatarId === 'string' && row.avatarId !== next)
-      return { ...row, avatarId:next }
+    if (typeof row.avatarId === 'string' && row.avatarId && row.avatarId !== next) {
+      // A schedule row carries the agreement ID. Compact groups omit person IDs.
+      const preview = typeof row.person === 'string' || (row.id === undefined && 'initial' in row)
+      if (clearPreview && preview && retired.has(row.avatarId)) return { ...row, avatarId:null }
+      if (!clearPreview && !preview && row.id === id) {
+        retired.add(row.avatarId)
+        return { ...row, avatarId:next }
+      }
+    }
     let copy: Record<string,unknown> | undefined
     for (const field in row) {
       const item = row[field]
       if (!item || typeof item !== 'object') continue
-      const changed = update(item)
+      const changed = update(item,clearPreview)
       if (changed !== item) (copy ??= {...row})[field] = changed
     }
     return copy ?? value
   }
-  for (const query of client.getQueryCache().getAll()) {
+  const queries = client.getQueryCache().getAll()
+  for (const query of queries) {
     if (!/^(tasks|applications|agreements|messages|home|schedule|work)\./.test(String(query.queryKey[0]))) continue
     const data = update(query.state.data)
     // Preserve invalidation, timestamp, pending refetch and errors.
     if (data !== query.state.data) query.setState({ data })
   }
+  if (!retired.size) return
+  // Only the server can authorize a replacement in a compact preview.
+  // Retire an exact prior media ID and let inactive lists refresh on focus.
+  const affected = new Set<string>()
+  for (const query of queries) {
+    if (!['home.feed','tasks.mine','agreements.list','schedule.list'].includes(String(query.queryKey[0]))) continue
+    const data = update(query.state.data,true)
+    if (data === query.state.data) continue
+    query.setState({ data })
+    affected.add(query.queryHash)
+  }
+  if (affected.size) void client.invalidateQueries({predicate:q=>affected.has(q.queryHash)})
 }
 
 // One cache per authenticated session. A refetch uses the latest confirmed

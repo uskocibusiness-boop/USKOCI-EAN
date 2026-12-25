@@ -5,6 +5,7 @@ export type PlayUpdates = {
   start(): Promise<PlayStatus>
   startHome?(): Promise<PlayStatus>
   leaveHome?(): void
+  leaveScreen?(): void
   complete(): Promise<PlayStatus>
   addListener(event: 'onState', callback: (result: PlayStatus) => void): {remove():void}
 }

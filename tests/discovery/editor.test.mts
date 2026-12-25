@@ -5,6 +5,7 @@ import test from 'node:test'
 import React, {act, createElement as h} from 'react'
 import ts from 'typescript'
 import * as filters from '../../src/discovery/filters.ts'
+import {applyInFrame, areaQueue, inFrame} from '../../src/discovery/focus.ts'
 import * as dates from '../../src/discovery/dates.ts'
 import * as navigation from '../../src/discovery/navigation.ts'
 import * as region from '../../src/region/index.ts'
@@ -16,7 +17,7 @@ const noop=()=>null
 type Control={testID?:string;placeholder?:string;style?:unknown; children?:React.ReactNode; footer?:React.ReactNode; label?:string; selected?:boolean
   accessibilityLabel?:string; accessibilityState?:{expanded?:boolean;selected?:boolean}; accessibilityRole?:string
   keyboard?:boolean; returnKeyType?:string; keyboardType?:string; disabled?:boolean
-  onPress?():void; onChangeText?(text:string):void}
+  onPress?():void; onClose?():void; onChangeText?(text:string):void}
 
 test('filter rows expose the selection once, retain a spoken summary and submit the same price filters',async()=>{
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
@@ -66,8 +67,12 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
   modules['@/ui/day-number']=load('../ui/day-number')
   for(const name of ['calendar','price','toolbar','sorting'])load(name)
   const Editor=load('editor').FilterEditor!
-  const render=(initial:filters.Filters,key:string)=>act(async()=>root.render(h(Editor,{key,initial,visible:true,
-    apply:(next:filters.Filters)=>{submitted=next},close:noop,refresh:noop})))
+  const queue=areaQueue()
+  const render=(initial:filters.Filters,key:string)=>{
+    const close=()=>{submitted=inFrame(initial,queue.take())}
+    return act(async()=>root.render(h(Editor,{key,initial,visible:true,close,refresh:close,
+      apply:(next:filters.Filters,picked:boolean)=>{submitted=applyInFrame(initial,next,queue.take(),picked)}})))
+  }
   try {
     await render(filters.clearedFilters,'basic')
     assert.ok(get('task-filters')?.keyboard)
@@ -144,6 +149,31 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
     assert.equal(visible('Pretraga je sačuvana'),1)
     assert.equal(get('filter-save'),undefined)
     assert.ok(get('Uklonite sačuvanu pretragu'))
+
+    // A pan can settle after the filter editor has opened, even on the first visit.
+    const bounds={west:19,south:44,east:21,north:46}
+    await render(filters.defaults,'late-reset')
+    queue.settle(bounds)
+    await press('filters-reset')
+    await press('filters-apply')
+    assert.deepEqual(submitted,filters.clearedFilters)
+    await render(filters.clearedFilters,'late-same')
+    queue.settle(bounds)
+    await act(async()=>get('filter-query')!.onChangeText!('test'))
+    await press('filters-reset')
+    await press('filters-apply')
+    assert.deepEqual(submitted,filters.clearedFilters)
+    await render(filters.defaults,'late-dismiss')
+    queue.settle(bounds)
+    await press('filters-reset')
+    await act(async()=>get('task-filters')!.onClose!())
+    assert.deepEqual(submitted,inFrame(filters.defaults,bounds))
+    await render(filters.defaults,'late-price')
+    queue.settle(bounds)
+    await press('filter-price')
+    await press('Sa iznosom')
+    await press('filters-apply')
+    assert.deepEqual(submitted?.area,{kind:'bounds',bounds})
 
     // The low layout puts modes and chips in a single horizontal strip.
     // All actions, including the separate filter button, remain available.

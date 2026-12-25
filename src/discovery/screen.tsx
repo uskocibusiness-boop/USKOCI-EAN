@@ -173,8 +173,9 @@ export function DiscoveryScreen() {
   }
   useEffect(() => { if (!focused) open(false) }, [focused])
   useLayoutEffect(() => () => { queue.take() }, [queue, focused, ready, selectedId, remote, incoming])
-  function apply(next: Filters, center = false, device?: MapPoint) {
-    next = applyInFrame(filters, next, queue.take(), center || !!device)
+  function apply(next: Filters, pickedArea = false, device?: MapPoint) {
+    const center = pickedArea && !!next.area
+    next = applyInFrame(filters, next, queue.take(), pickedArea || !!device)
     if (panel) closeFilters()
     clearSelection()
     leaveGroup()

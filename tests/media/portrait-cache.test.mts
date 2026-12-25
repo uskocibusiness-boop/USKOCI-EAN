@@ -68,12 +68,17 @@ test('idle portraits obey both the count and decoded memory limits',async()=>{
   }
 })
 
-test('a confirmed change or removal also reaches the previous task without exposing hidden portraits',async()=>{
+function portraitApi(){
   const code=ts.transpileModule(readFileSync(new URL('../../src/data/requests.ts',import.meta.url),'utf8'),{
     compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022},
   }).outputText
   const exports={} as typeof import('../../src/data/requests.ts')
   new Function('exports','require',code)(exports,()=>({Failure:Error}))
+  return exports
+}
+
+test('a confirmed change or removal also reaches the previous task without exposing hidden portraits',async()=>{
+  const exports=portraitApi()
   const client=new QueryClient()
   const old={id:'a',avatarId:'photo',name:'Ana'}
   const other={...old,id:'b',avatarId:'other'}
@@ -96,4 +101,46 @@ test('a confirmed change or removal also reaches the previous task without expos
       assert.equal(task.owner.avatarId,'photo')
     }
   } finally {client.clear()}
+})
+
+test('only exact old portrait previews are cleared and refreshed, without granting replacements',async()=>{
+  const api=portraitApi()
+  for(const next of ['new',null]){
+    const client=new QueryClient()
+    const pages=(item:unknown)=>({pages:[[item]],pageParams:[{}]})
+    const faces=(avatarId:string|null)=>[{initial:'A',avatarId},{initial:'A',avatarId:'other'},{initial:null,avatarId:null}]
+    const task=(id:string|null)=>({id:'task',pendingApplicants:faces(id)})
+    const group=(id:string|null)=>({id:'card',ownerSummary:{people:faces(id)}})
+    const day=(id:string|null)=>({id:'agreement',person:'Ana',avatarId:id})
+    const list=['agreements.list',{byTask:true},'pages']
+    const feed=['home.feed',{byTask:true}]
+    const mine=['tasks.mine',{active:true},'pages']
+    const schedule=['schedule.list',{scope:'DAY'},'pages']
+    const detail=['applications.get',{id:'app'}]
+    const untouched=['agreements.list',{byTask:true,active:false},'pages']
+    const old=pages(group('photo'))
+    try{
+      // The previews precede any direct evidence of an owner's identity.
+      client.setQueryData(list,old,{updatedAt:7})
+      client.setQueryData(feed,{tasks:[task('photo')],agreements:[group('photo')]})
+      client.setQueryData(mine,pages(task('photo')))
+      client.setQueryData(schedule,pages(day('photo')))
+      client.setQueryData(untouched,pages(group('other')))
+      api.reconcilePortrait(client,'a',next)
+      assert.equal(client.getQueryData(list),old)
+      assert.equal(client.getQueryState(list)?.isInvalidated,false)
+      client.setQueryData(detail,{worker:{id:'a',avatarId:'photo'}})
+      api.reconcilePortrait(client,'a',next)
+      assert.deepEqual(client.getQueryData(detail),{worker:{id:'a',avatarId:next}})
+      assert.deepEqual(client.getQueryData(list),pages(group(null)))
+      assert.deepEqual(client.getQueryData(feed),{tasks:[task(null)],agreements:[group(null)]})
+      assert.deepEqual(client.getQueryData(mine),pages(task(null)))
+      assert.deepEqual(client.getQueryData(schedule),pages(day(null)))
+      assert.equal(client.getQueryState(list)?.dataUpdatedAt,7)
+      assert.deepEqual(old,pages(group('photo')))
+      assert.deepEqual(client.getQueryData(untouched),pages(group('other')))
+      assert.deepEqual(client.getQueryCache().findAll({predicate:q=>q.state.isInvalidated}).map(q=>q.queryKey),
+        [list,feed,mine,schedule])
+    }finally{client.clear()}
+  }
 })

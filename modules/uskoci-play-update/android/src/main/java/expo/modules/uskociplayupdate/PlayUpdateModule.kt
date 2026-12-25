@@ -38,6 +38,8 @@ class PlayUpdateModule : Module() {
     AsyncFunction("start") { promise: Promise -> inspect(promise, true) }.runOnQueue(Queues.MAIN)
     AsyncFunction("startHome") { promise: Promise -> inspect(promise, true, true) }.runOnQueue(Queues.MAIN)
     Function("leaveHome") { freshHome = false }
+    // Invalidate only an outstanding appUpdateInfo lookup, never an open Play flow.
+    Function("leaveScreen") { onMain { entry++ } }
     AsyncFunction("complete") { promise: Promise -> complete(promise) }.runOnQueue(Queues.MAIN)
 
     // A launch requested before another activity took over is no longer valid.

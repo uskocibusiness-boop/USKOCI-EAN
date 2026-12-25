@@ -26,7 +26,7 @@ type Props = {
   refresh: () => void
   refreshing: boolean
   close: () => void
-  apply: (filters: Filters, center: boolean, me?: MapPoint) => void
+  apply: (filters: Filters, pickedArea: boolean, me?: MapPoint) => void
 }
 
 const illustrations: Record<Section,Subject> = {
@@ -68,7 +68,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   const [open, setOpen] = useState<Section | null>(null)
   const [typingPlace, setTypingPlace] = useState(false)
   const show = (next:Section|null) => { setTypingPlace(false); setOpen(next) }
-  const [focus, move] = useState(false)
+  const [pickedArea, setPickedArea] = useState(false)
   const [point, locate] = useState<MapPoint>()
   const active = useRef(visible)
   useLayoutEffect(() => {
@@ -91,13 +91,12 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   const badPrice = !validMinimum(draft)
   const missingArea = !remote && draft.order === 'NEAR' && !draft.area
   const invalid = badRadius || badPrice || missingArea || (open==='area' && typingPlace)
-  const unchanged = !invalid && !focus && !point && initial.modeSource === draft.modeSource && sameSearch(initial, draft)
+  const unchanged = !invalid && !pickedArea && !point && initial.modeSource === draft.modeSource && sameSearch(initial, draft)
   const saved = !invalid && cache.saved?.some(item => sameSaved(item, draft))
   const update = (next: Filters, center?: boolean) => {
     if (!active.current) return
     change(next)
-    if (!next.area) move(false)
-    else if (center) move(true)
+    if (center) setPickedArea(true)
     if (next.area?.kind !== 'near') locate(undefined)
   }
   const selected: Record<Section,boolean> = {
@@ -125,7 +124,8 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
   const reset = () => {
     Keyboard.dismiss()
     change(clearedFilters)
-    move(false)
+    // Clearing the area is explicit too. A late map gesture must not restore it on apply.
+    setPickedArea(true)
     locate(undefined)
     show(null)
   }
@@ -135,7 +135,7 @@ export function FilterEditor({ visible, initial, close, apply, refresh, refreshi
       if (!refreshing) refresh()
       return
     }
-    apply({ ...draft, query: query.trim() }, focus && !remote, remote ? undefined : point)
+    apply({ ...draft, query: query.trim() }, pickedArea && !remote, remote ? undefined : point)
   }
   const canSave = !invalid && !!cache.saved && !cache.busy
   const title = !count ? t('Pretraga i filteri') : shortLabels
