@@ -54,6 +54,7 @@ function preview(width:number,fontScale:number) {
     '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/use-deadline':{useDeadline:(time?:string)=>deadlines.deadlinePassed(time)},
     './format':format,'@/jobs/format':format,
   }
+  mocks['./use-deadline']=mocks['@/jobs/use-deadline']
   function load(file:string) {
     const code=ts.transpileModule(readFileSync(new URL('../../src/'+file+'.tsx',import.meta.url),'utf8'),{
       fileName:file+'.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
@@ -101,6 +102,9 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
     check(task,{job:{...job,mine:true,state:'CLOSED'},own:true},'gray','Potraga zatvorena','/zadatak/t')
     check(task,{job:{...job,applied:'PENDING'},selected:true},'amber','Čeka se izbor','/zadatak/t')
     check(application,{item:{...item,state:'PENDING'}},'amber','Čeka se izbor','/prijava/a')
+    const past={...job,closesAt:'2020-01-01T00:00:00Z'}
+    check(application,{item:{...item,task:past,state:'PENDING'}},'gray','Istekao rok','/prijava/a')
+    check(application,{item:{...item,task:past,state:'WITHDRAWN'}},'gray','Povučena','/prijava/a')
     check(application,{item:{...item,state:'WITHDRAWN'}},'gray','Povučena','/prijava/a')
     for (const [state,tone,label] of [['ACTIVE','green','Dogovoreno'],['PROBLEM','red','Nije završeno'],
       ['AWAITING','amber','Čeka se potvrda'],['CANCELLED','gray','Prekinuto'],['DONE','green','Završeno']] as const) {

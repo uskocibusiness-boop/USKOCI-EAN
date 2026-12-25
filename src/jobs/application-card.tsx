@@ -10,6 +10,7 @@ import { cardTitleLayout } from '@/ui/home-layout'
 import { Rule } from '@/ui/page'
 import { JobFacts, PersonName, PriceLine } from './card'
 import { applicationBadge, submittedLabel } from './format'
+import { useDeadline } from './use-deadline'
 import type { Application } from './models'
 
 export function myApplicationLink(item:Application) {
@@ -25,6 +26,8 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
   const agreed={currency:item.currency,basis:item.basis,amount:item.agreementId ? item.selectionAmount : item.amount}
   const minimum=item.agreementId?undefined:item.minimum
   const padding=compact?15:width<360?14:18
+  const waiting=item.state==='PENDING' && !item.blocked && (!item.selectionStatus || item.selectionStatus==='ELIGIBLE')
+  useDeadline(waiting?job?.closesAt:null,true)
   const badge=applicationBadge(item,t)
   return <Touch testID={'my-application-'+item.id} style={[card,statusFrame[badge.tone],{padding,gap:compact?10:14,flexGrow:1}]}
     onPress={() => router.push(myApplicationLink(item))}>

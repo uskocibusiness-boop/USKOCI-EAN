@@ -21,6 +21,7 @@ type Component=React.ComponentType<Record<string,unknown>>
 const empty=()=>null,t=(s:string)=>s
 
 function render(props:Record<string,unknown>,width=360,fontScale=1){
+  const labels:string[]=[]
   const presses:Props[]=[]
   const files:(string|null)[]=[]
   const routes:string[]=[]
@@ -30,7 +31,10 @@ function render(props:Record<string,unknown>,width=360,fontScale=1){
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'expo-router':{router:{push:(s:string)=>routes.push(s)}},
     'react-native':{View:box,useWindowDimensions:()=>({width,fontScale}),StyleSheet:{create:(o:object)=>o}},
-    '@/ui/controls':{T:box,Touch:(p:Props)=>{
+    '@/ui/controls':{T:(p:Props)=>{
+      if(p.accessibilityLabel)labels.push(p.accessibilityLabel)
+      return box(p)
+    },Touch:(p:Props)=>{
       assert.equal(React.useContext(parents),false,'a button must never wrap another button')
       presses.push(p)
       return React.createElement(parents.Provider,{value:true},p.children)
@@ -48,8 +52,23 @@ function render(props:Record<string,unknown>,width=360,fontScale=1){
   new Function('exports','require',code)(out,(key:string)=>mocks[key]??{})
   const visible:string=renderToStaticMarkup(React.createElement(out.JobCard!,{compact:true,own:true,...props}))
   for(const p of presses)p.onPress!()
-  return {visible,presses,files,neutral,routes}
+  return {visible,presses,files,neutral,routes,labels}
 }
+
+test('an elapsed owner deadline agrees across title, summary and available actions',()=>{
+  const closed={...job,closesAt:'2020-01-01T00:00:00Z',pendingApplicants:faces}
+  for(const compact of [false,true])for(const pending of [0,2]){
+    const view=render({job:{...closed,pending},compact,showApplicantPhotos:true})
+    assert.ok(view.labels.includes('Primer, Istekao rok'))
+    assert.match(view.visible,/Istekao rok/)
+    assert.doesNotMatch(view.visible,/Nema novih prijava|Još 3 mesta/)
+    assert.deepEqual(view.routes,['/zadatak/t'])
+    assert.deepEqual(view.files,[])
+  }
+  assert.ok(render({job:{...closed,state:'CANCELLED'}}).labels.includes('Primer, Otkazan'))
+  const chosen=render({job:{...closed,mine:false,applied:'SELECTED'},own:false,selected:true})
+  assert.ok(chosen.labels.includes('Primer, Izabrana'))
+})
 
 for(const [width,scale] of [[320,2],[360,1],[411,1.25],[710,1]] as const) {
   test('own card separates applications and occupied places at '+width+' dp, font '+scale,()=>{

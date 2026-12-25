@@ -118,16 +118,17 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, extra,
   </View>
 }
 
-export function JobFoot({ job, compact, own }: { job: JobCardData; compact?: boolean; own?: boolean }) {
+export function JobFoot({ job, compact, own, expired }: { job: JobCardData; compact?: boolean; own?: boolean; expired?: boolean }) {
   const { language,t } = useLocale()
   const { width, fontScale } = useWindowDimensions()
   const stacked = stackCardSlots(width, fontScale)
   const people = <Slots job={job} />
   const inline = stacked ? null : people
+  const showTime = own && job.state !== 'OPEN'
   const row = job.mine ? <View style={[s.person, { minHeight: compact ? 43 : 45 }]}>
     <View style={{ flex: 1, gap: 4 }}>
-      <T tone="detail" ink={job.pending ? color.green : color.secondary}>
-        {own && job.state !== 'OPEN' ? timeAgo(job.publishedAt,language,job.zone) : ownerSummary(job,language,t)}
+      <T tone="detail" ink={job.pending && !expired ? color.green : color.secondary}>
+        {expired ? t('Istekao rok') : showTime ? timeAgo(job.publishedAt,language,job.zone) : ownerSummary(job,language,t)}
       </T>
       {!own && <T tone="small" muted>{timeAgo(job.publishedAt,language,job.zone)}</T>}
     </View>
@@ -144,7 +145,6 @@ function ApplicantRow({ job, compact, photos }: {
 }) {
   const { language,t } = useLocale()
   const { width,fontScale } = useWindowDimensions()
-  const expired = useDeadline(job.closesAt,true)
   const total = job.pending ?? 0
   const summary = ownerSummary(job,language,t)
   const faces = job.pendingApplicants?.slice(0, Math.min(3,total)) ?? []
@@ -156,24 +156,23 @@ function ApplicantRow({ job, compact, photos }: {
     paddingBottom: compact ? 11 : 13, gap: 5 }}>
     <Rule />
     <View style={s.queue}>
-      {expired ? <T tone="detail" muted>{t('Istekao rok')}</T> :
-        <Touch quiet testID={'task-applicants-' + job.id} accessibilityLabel={job.title + ', ' + summary}
-          onPress={() => router.push('/zadatak/' + job.id + '?tab=applications')} style={s.applicants}>
-          {!!faces.length && <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-            {faces.map(({initial,avatarId},i) =>
-              <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
-                {initial ? <Portrait name={initial} avatarId={photos ? avatarId : null} flat size={dimension} /> :
-                  <View style={[s.unknown,{width:dimension,height:dimension}]}>
-                    <UserIcon size={16} color={color.secondary} />
-                  </View>}
-              </View>)}
-            {extra && <T tone="label" ink={color.green} maxFontSizeMultiplier={1.2}>{'+' + rest}</T>}
-          </View>}
-          <View style={s.count}>
-            <T tone="detail" ink={color.green} style={s.personDetail}>{summary}</T>
-            <CaretRightIcon size={14} color={color.green} weight="bold" />
-          </View>
-        </Touch>}
+      <Touch quiet testID={'task-applicants-' + job.id} accessibilityLabel={job.title + ', ' + summary}
+        onPress={() => router.push('/zadatak/' + job.id + '?tab=applications')} style={s.applicants}>
+        {!!faces.length && <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {faces.map(({initial,avatarId},i) =>
+            <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
+              {initial ? <Portrait name={initial} avatarId={photos ? avatarId : null} flat size={dimension} /> :
+                <View style={[s.unknown,{width:dimension,height:dimension}]}>
+                  <UserIcon size={16} color={color.secondary} />
+                </View>}
+            </View>)}
+          {extra && <T tone="label" ink={color.green} maxFontSizeMultiplier={1.2}>{'+' + rest}</T>}
+        </View>}
+        <View style={s.count}>
+          <T tone="detail" ink={color.green} style={s.personDetail}>{summary}</T>
+          <CaretRightIcon size={14} color={color.green} weight="bold" />
+        </View>
+      </Touch>
       <Slots job={job} />
     </View>
   </View>
@@ -187,12 +186,16 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
   const { width, fontScale } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
   const paired = compact && align && !selected
-  const queue = own && job.mine && !selected && job.state === 'OPEN' && !job.restricted &&
+  // Search and suggestions already drop elapsed results together. An owner
+  // card can stay mounted with zero applications or after the last one leaves.
+  const watch = job.state === 'OPEN' && (own || selected)
+  const expired = useDeadline(watch ? job.closesAt : null,true)
+  const queue = own && job.mine && !selected && job.state === 'OPEN' && !expired && !job.restricted &&
     job.free > 0 && (job.pending ?? 0) > 0
   const badge = !own && !job.mine && job.applied ?
     applicationBadge({state:job.applied,mine:true,task:job},t) : {
-      label: job.mine && !own ? t('Moj oglas') : jobState(job.state,t),
-      tone: job.state === 'OPEN' ? 'green' : 'gray',
+      label: expired ? t('Istekao rok') : job.mine && !own ? t('Moj oglas') : jobState(job.state,t),
+      tone: job.state === 'OPEN' && !expired ? 'green' : 'gray',
     } as const
   return <View style={[card, statusFrame[badge.tone], compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
     <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}, queue && {paddingBottom:10}]} testID={'task-' + job.id}>
@@ -203,7 +206,7 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
       <JobFacts job={job} compact={compact} />
       {!selected && !queue && <View style={{ gap: 10, marginTop: 'auto' }}>
         <Rule />
-        <JobFoot job={job} compact={compact} own={own} />
+        <JobFoot job={job} compact={compact} own={own} expired={expired} />
       </View>}
     </Touch>
     {queue && <ApplicantRow job={job} compact={compact} photos={showApplicantPhotos} />}

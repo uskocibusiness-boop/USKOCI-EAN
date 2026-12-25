@@ -13,6 +13,7 @@ test('a hidden task keeps the selected amount, not the range offered before sele
     module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,jsx:ts.JsxEmit.ReactJSX,
   }}).outputText
   const amounts:string[]=[]
+  const limits:unknown[]=[]
   const jsx=(kind:unknown,props:{price:Price;minimum?:number})=>{
     if (kind==='PriceLine') amounts.push(amountText(props.price,'sr-Latn',text=>text,props.minimum))
   }
@@ -20,6 +21,7 @@ test('a hidden task keeps the selected amount, not the range offered before sele
     'react/jsx-runtime':{jsx,jsxs:jsx},react:{memo:(render:unknown)=>render},
     'react-native':{useWindowDimensions:()=>({fontScale:1})},
     '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(text:string)=>text})},
+    './use-deadline':{useDeadline:(until:unknown)=>{limits.push(until);return false}},
     '@/ui/home-layout':{cardTitleLayout:()=>({})},'./card':{PriceLine:'PriceLine'},
     '@/ui/theme':theme,'@/account/service-capacity':capacity,'./format':{applicationBadge,submittedLabel:()=>''},
   }
@@ -30,4 +32,14 @@ test('a hidden task keeps the selected amount, not the range offered before sele
   output.ApplicationCard({item:{...item,state:'SELECTED',agreementId:'g',selectionAmount:33334}})
   output.ApplicationCard({item:{...item,state:'EXPIRED',agreementId:null,selectionAmount:null}})
   assert.deepEqual(amounts,['333,34 RSD','333,33 RSD – 333,34 RSD'])
+  assert.deepEqual(limits,[null,null])
+
+  // Only a pending, available application needs a wake-up. The hidden
+  // task above and final decisions remain independent of the closing time.
+  const closesAt='2030-01-02T11:00:00Z'
+  const pending={...item,state:'PENDING',blocked:false,task:{closesAt,people:1},selectionStatus:'ELIGIBLE'}
+  for(const change of [{},{blocked:true},{selectionStatus:'CLOSED'},{state:'WITHDRAWN'},{state:'SELECTED'}]){
+    output.ApplicationCard({item:{...pending,...change}})
+  }
+  assert.deepEqual(limits.slice(2),[closesAt,null,null,null,null])
 })
