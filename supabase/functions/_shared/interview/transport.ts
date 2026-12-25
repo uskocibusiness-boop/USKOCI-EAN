@@ -96,10 +96,10 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
   // ASCII escapes added by the wire format, never the text Gemini sees.
   const current=request.contents.at(-1)?.parts[0]?.text
   const extra=budget>turnCeiling && current ? JSON.stringify(current).length-2-current.length : 0
-  const pack = (candidate: GeminiRequest) => {
+  const pack = (candidate: GeminiRequest, restoredQuestion=false) => {
     const text = JSON.stringify(candidate)
     const ceiling = reservationSize(text, candidate.generationConfig.maxOutputTokens, imageCount) - prefixCredit - extra
-    return {request:candidate,text,ceiling}
+    return {request:candidate,text,ceiling,restoredQuestion}
   }
   const fitted = pack(request)
   // Never put earlier images on a new message. Trim whole exchanges,
@@ -120,7 +120,7 @@ export function fitHistory(request: GeminiRequest, imageCount = 0, prefixCredit 
   // already available, never drop another exchange or trigger a count.
   if (start===turns.length-1 && questionOnTrim && current && ceiling<=budget) {
     const text=JSON.stringify({...JSON.parse(current),lastQuestionAfterMap:questionOnTrim})
-    const restored=pack({...request,contents:[{role:'user',parts:[{text}]}]})
+    const restored=pack({...request,contents:[{role:'user',parts:[{text}]}]},true)
     if (restored.ceiling<=budget) return restored
   }
   return pack({...request,contents:turns.slice(start)})
@@ -217,6 +217,8 @@ export function modelTransport(
       const full=fitHistory(request,images.length,credit,budget,questionOnTrim)
       if (!withoutChanges || (full.request===request && full.ceiling<=budget)) return full
       const required=fitHistory(baseline??=withoutChanges(),images.length,credit,budget,questionOnTrim)
+      // Restoring the follow-up changes the last turn, not the number of turns.
+      if (required.restoredQuestion && !full.restoredQuestion) return required
       return full.ceiling<=budget && full.request.contents.length===required.request.contents.length ? full : required
     }
     let fitted=fit(prefixBytes-estimate)

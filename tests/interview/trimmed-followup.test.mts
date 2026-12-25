@@ -59,6 +59,54 @@ test('an optional question can use the last available space but cannot enlarge t
   assert.deepEqual(fitHistory(request,0,0,baseline.ceiling,questionOnTrim),baseline)
 })
 
+test('a rejected proposal can fill spare space but must not replace a permitted follow-up after the map',async()=>{
+  async function retry(padding:number,allowed=true,short=false) {
+    const text='Dvoje. '+'x'.repeat(padding)
+    assert.ok(text.length<=8192)
+    const input:InterviewInput={...confirmed,text,confirmedPlaces:2,canRepeatMapQuestion:allowed,
+      facts:{...confirmed.facts!,locations:['Novi Sad','Zemun']},
+      history:short?[{role:'user',text:'Prenos fotelje.',sharedLocation:true},confirmed.history![1]!]:confirmed.history}
+    let grants=0,calls=0,amount=0,minimum=0
+    let wire!:ReturnType<typeof modelRequest>['request']
+    const result=await runInterview(input,async request=>envelope(checkedDecision(request.generationConfig.responseJsonSchema,{
+      intent:'REQUEST',status:'READY',reply:'U redu je.',people:2,title:'Prevoz fotelje',
+      description:['Preneti fotelju sa jedne adrese na drugu.'],
+    })),undefined,undefined,feedback=>async(request,withoutChanges,questionOnTrim)=>{
+      assert.equal(feedback.issue,'INCOMPLETE_FIELDS')
+      assert.ok(withoutChanges)
+      minimum=fitHistory(request).ceiling
+      const tx=modelTransport('fixture','gemini-test',async(_,n)=>{grants++;amount=n;return true},async(_,init)=>{
+        calls++
+        wire=JSON.parse(String(init?.body))
+        return Response.json(envelope(checkedDecision(wire.generationConfig.responseJsonSchema,{
+          intent:'REQUEST',status:'ASK',people:2,reply:'Koji budžet planirate?',
+        })))
+      })
+      return tx!(request,withoutChanges,questionOnTrim)
+    })
+    assert.deepEqual([grants,calls,result.status,result.facts.people],[1,1,'ASK',2])
+    assert.equal(contextOf(wire).text,text)
+    assert.ok(amount<=turnCeiling)
+    assert.equal(amount,fitHistory(wire).ceiling)
+    return {minimum,context:contextOf(wire),count:JSON.stringify(wire.contents).split(question).length-1}
+  }
+  const both=await retry(0)
+  assert.ok(both.context.previousChanges)
+  assert.equal(both.context.lastQuestionAfterMap,question)
+  assert.equal(both.count,1)
+  const kept=await retry(0,true,true)
+  assert.equal(kept.context.history.length,2)
+  assert.equal(kept.context.lastQuestionAfterMap,undefined)
+  assert.equal(kept.count,1)
+  const padding=turnCeiling-both.minimum-10
+  assert.equal((await retry(padding,false)).count,0)
+  const tight=await retry(padding)
+  assert.equal(tight.context.history.length,0)
+  assert.equal(tight.count,1)
+  assert.equal(tight.context.lastQuestionAfterMap,question)
+  assert.equal(tight.context.previousChanges,undefined)
+})
+
 test('trimming cannot restore a withdrawn, answered, unconfirmed, hidden or superseded question',async()=>{
   for(const input of [
     {...confirmed,locationAllowed:false},
