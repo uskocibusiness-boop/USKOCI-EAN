@@ -114,7 +114,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
         assert.equal(get('all-applicants'),undefined)
       }
     })
-    await context.test('u listi se vide izvor cene i odlomak, a dodir otvara celu prijavu',async check=>{
+    await context.test('u listi su samo iznos, jedinica i odlomak, a dodir otvara celu prijavu',async check=>{
       check.after(()=>{language='sr-Latn';data=row})
       const note='Mogu danas.\n\n\nPonesem i alat. '+'🟩'.repeat(185)+' Kraj.'
       const candidate={...row,taskId:'task',task:null,mine:false,note,minimum:123398}
@@ -124,8 +124,9 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       })
       await list('MY_PRICE')
       assert.match(text(),/Osoba iz prijave/)
-      assert.match(text(),/Prihvata vašu cenu/)
-      assert.match(text(),/· predlog/)
+      const plainPrice=()=>assert.doesNotMatch(text(),/Prihvata vašu cenu|Predlaže cenu|Prihvata vaš budžet|· predlog|Accepts your price|Proposed price|· proposal/)
+      plainPrice()
+      assert.match(text(),/ukupno.*· 2 osobe/)
       assert.match(text(),/1\.?233,99 RSD/)
       assert.ok(get('provider-info'))
       const preview=[...active].find(p=>p.numberOfLines===3 && String(p.children).startsWith('Mogu'))
@@ -137,17 +138,22 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.ok([...active].some(p=>p.children===note))
       const proposed={amount:123400,minimum:123400,selectionAmount:123400,note:'  '}
       await list('OFFERS',proposed)
-      assert.match(text(),/Predlaže cenu/)
-      assert.doesNotMatch(text(),/· predlog/)
+      plainPrice()
       assert.match(text(),/1\.?234 RSD/)
+      await list('MY_PRICE',{basis:'HOURLY'})
+      plainPrice()
+      assert.match(text(),/1\.?233,99 RSD.*po satu po osobi/)
       await list('MY_PRICE',{agreementId:'g',state:'SELECTED'})
-      assert.match(text(),/· predlog/)
+      plainPrice()
+      assert.match(text(),/1\.?233,99 RSD/)
       language='en'
       await list('MY_PRICE')
-      assert.match(text(),/Accepts your price/)
+      plainPrice()
+      assert.match(text(),/1,?233\.99 RSD|RSD\s*1,?233\.99/)
       await list('OFFERS',proposed)
-      assert.match(text(),/Proposed price/)
-      assert.doesNotMatch(text(),/Accepts your price|Mogu danas/)
+      plainPrice()
+      assert.match(text(),/1,?234 RSD|RSD\s*1,?234/)
+      assert.doesNotMatch(text(),/Mogu danas/)
       for (const state of [{state:'DECLINED'},{selectionAmount:null},{taskId:'other'}]) {
         await list('MY_PRICE',state)
         assert.doesNotMatch(text(),/Accepts your price|Proposed price/)

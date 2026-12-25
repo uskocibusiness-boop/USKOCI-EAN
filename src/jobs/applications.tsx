@@ -35,14 +35,7 @@ function notePreview(note:string|null) {
 const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
-  const outcome=candidateBadge(item,job.state,expired,t)
-  const badge=outcome ?? applicationBadge(item,t)
-  // A share of a fixed budget may differ from the listed total. After selection
-  // the displayed amount belongs to the agreement, not the initial offer.
-  const pendingPrice=!outcome && job.mine && !item.mine && item.worker && !item.agreementId && item.taskId===job.id &&
-    item.currency===job.currency && item.selectionAmount!=null && item.selectionAmount>0
-  const priceLabel=pendingPrice && (job.priceMode==='MY_PRICE' ? t('Prihvata vašu cenu') :
-    job.priceMode==='OFFERS' ? t('Predlaže cenu') : undefined)
+  const badge=candidateBadge(item,job.state,expired,t) ?? applicationBadge(item,t)
   const note=!item.blocked && notePreview(item.note)
   return <View style={[card,statusFrame[badge.tone],linked && s.linked]}>
     <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
@@ -51,12 +44,8 @@ const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Applica
         more={<CaretRightIcon size={19} color={color.secondary}/>}/>:
         <T muted>{t('Kontakt nije dostupan')}</T>}
       {!item.blocked && <>
-        <Fact art="money">
-          {!!priceLabel && <T tone="label" muted>{priceLabel}</T>}
-          <PriceLine showIcon={false} proposal={!priceLabel || job.priceMode!=='OFFERS'}
-            price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
-            suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
-        </Fact>
+        <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
+          suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
         {!!note && <Fact art="chat" small>
           <T tone="detail" numberOfLines={3} accessibilityLabel={t('Poruka uz prijavu')+', '+note}>{note}</T>
         </Fact>}

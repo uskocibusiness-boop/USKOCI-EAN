@@ -5,14 +5,6 @@ export const applications = {
     'sr-Cyrl': 'На чекању', bs: 'Na čekanju', hr: 'Na čekanju',
     sl: 'V čakanju', mk: 'На чекање', sq: 'Në pritje', en: 'Pending',
   },
-  'Prihvata vašu cenu': {
-    'sr-Cyrl': 'Прихвата вашу цену', bs: 'Prihvata vašu cijenu', hr: 'Prihvaća vašu cijenu',
-    sl: 'Sprejema vašo ceno', mk: 'Ја прифаќа вашата цена', sq: 'Pranon çmimin tuaj', en: 'Accepts your price',
-  },
-  'Predlaže cenu': {
-    'sr-Cyrl': 'Предлаже цену', bs: 'Predlaže cijenu', hr: 'Predlaže cijenu',
-    sl: 'Predlaga ceno', mk: 'Предлага цена', sq: 'Propozon një çmim', en: 'Proposed price',
-  },
   'Redosled prijava': {
     'sr-Cyrl': 'Редослед пријава', bs: 'Redoslijed prijava', hr: 'Redoslijed prijava',
     sl: 'Vrstni red prijav', mk: 'Редослед на пријавите', sq: 'Renditja e aplikimeve', en: 'Sort applications',
