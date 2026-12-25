@@ -259,3 +259,60 @@ test('a wider group can occupy four slots without needlessly hiding 11 or 12 ind
     assert.equal(pinHit(byKey,keys,at(x+10.5,y-34),16,square)?.count,52)
   }
 })
+
+test('a settled camera inside its native zoom tolerance never keeps a pair stuck at 16',()=>{
+  const pair=pins(2)
+  const first=browseGroups(pair,13,null,square)[0]!
+  const target=browseTarget(first,13,square,pair)!
+  assert.equal(target.zoom,16)
+  const actual=target.zoom-1e-7
+  const after=browseGroups(pair,actual,null,square)
+  assert.equal(after.length,2)
+  verify(pair,after,square,actual)
+  assert.equal(browseGroups(pair,15.999,null,square).length,1)
+})
+
+test('a selected task on a shared point does not cover its neighbours on a direct link or zoom out',()=>{
+  for(const n of [2,12,13,300])for(const zoom of [13.5,15.8]){
+    const same=pins(n)
+    const after=browseGroups(same,zoom,'p00',square)
+    if(n<=12){
+      assert.equal(after.length,n)
+      assert.equal(after.filter(g=>g.selected).length,1)
+      verify(same,after,square,zoom)
+    }else{
+      assert.equal(after.length,1)
+      assert.equal(after[0]?.count,n)
+    }
+    assert.equal(browseGroups(same,zoom,null,square).length,1)
+  }
+})
+
+test('the map still shows a complete team in the 125 dp above a selected card',()=>{
+  const frame={...square,height:125}
+  for(let n=2;n<=12;n++){
+    const same=pins(n)
+    const after=browseGroups(same,16,'p00',frame)
+    assert.equal(after.length,n)
+    assert.equal(after.filter(g=>g.selected).length,1)
+    verify(same,after,frame,16)
+  }
+})
+
+test('a press in a crowded grid centres and separates the requested pair in one move',()=>{
+  for(const distance of [76,80.5,86]){
+    const all=Array.from({length:50},(_,i)=>{
+      const j=Math.floor(i/2)
+      return {...at((j%5-2)*distance,(Math.floor(j/5)-2)*distance),id:'p'+String(i).padStart(2,'0')}
+    })
+    const wanted=browseGroups(all,14,null,square).find(g=>g.ids.includes('p24'))!
+    assert.equal(wanted.count,2)
+    const next=browseTarget(wanted,14,square,all)!
+    assert.ok(next.zoom>=16 && next.zoom<=20)
+    assert.deepEqual(next.center,wanted.anchor)
+    const after=browseGroups(all,next.zoom,null,{...square,center:next.center})
+    assert.equal(after.find(g=>g.ids.includes('p24'))?.count,1)
+    assert.equal(after.find(g=>g.ids.includes('p25'))?.count,1)
+    assert.deepEqual(after.flatMap(g=>g.ids).toSorted(),all.map(m=>m.id))
+  }
+})

@@ -216,8 +216,9 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     const current = live.current
     if (!current.visible || current.status !== 'ready' || current.options.interactive === false) return
     if (group.count === 1) { current.options.onSelect?.(group.ids[0]!); return }
-    const resolve = current.options.mode === 'browse' ? browseTarget : clusterTarget
-    const target = resolve(group, last.current.camera.zoom, current.visible)
+    const target = current.options.mode === 'browse'
+      ? browseTarget(group, last.current.camera.zoom, current.visible, current.options.markers)
+      : clusterTarget(group, last.current.camera.zoom, current.visible)
     const next = target && nativeCamera(target, current.visible)
     if (next) move(next, 'cluster')
     else current.options.onCluster?.([...group.ids])

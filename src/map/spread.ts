@@ -1,9 +1,11 @@
-import { project, validPoint, type Frame } from './geometry.ts'
+import { MAX_ZOOM, project, validPoint, type Frame } from './geometry.ts'
 import { clusterTarget, markerGroups, pinDelta, pinPixels, type LabelSize, type PinFrame, type PinGroup } from './markers.ts'
 import { clusterPin } from './symbols.ts'
 import type { MapCamera, MapMarker } from './types.ts'
 
 const DETAIL = 16
+// Match sameCamera's tolerance. A settled 15.9999999 is already the requested 16.
+function detail(zoom: number) { return zoom >= DETAIL || Math.abs(zoom - DETAIL) < .00001 }
 const MAX_PINS = 12
 const edge = 3
 type Point = { x: number; y: number }
@@ -26,14 +28,19 @@ function inside(box: Rect, frame: Frame) {
 
 const clamp = (n: number, lo: number, hi: number) => Math.max(lo, Math.min(n, hi))
 
+function inFrame(at: Point, frame: Frame) {
+  return at.x >= 0 && at.y >= 0 && at.x <= frame.width && at.y <= frame.height
+}
+
 // A wider cluster can occupy two adjacent rows and columns. A short split
 // gets tighter, icon-only rows. At most 16 slots are tried in a single grid.
 function slots(n: number, at: Point, frame: Frame, busy: readonly Rect[]) {
-  if (at.x < 0 || at.y < 0 || at.x > frame.width || at.y > frame.height) return
+  if (!inFrame(at, frame)) return
   const spare = busy.some(box => box.right - box.left >= clusterPin.halfWidth * 2) ? 4 : 2
   for (const compact of [false, true]) {
     const minX = compact ? 52 : 72
-    const stepY = compact ? 72 : 100
+    // A selected card can leave only 125 dp. Two 58 dp rows still fit.
+    const stepY = compact ? clamp(frame.height - 2 * edge - 58, 58, 72) : 100
     const below = compact ? 2 : 42
     const maxCols = Math.min(6, 1 + Math.floor((frame.width - 2 * edge - 48) / minX))
     const maxRows = Math.min(5, 1 + Math.floor((frame.height - 2 * edge - 56 - below) / stepY))
@@ -45,7 +52,7 @@ function slots(n: number, at: Point, frame: Frame, busy: readonly Rect[]) {
       for (const cols of widths) {
         const rows = Math.ceil(size / cols)
         if (rows > maxRows) continue
-        const stepX = compact ? 52 : clamp(Math.floor((frame.width - 2 * edge) / cols), minX, 88)
+        const stepX = compact ? minX : clamp(Math.floor((frame.width - 2 * edge) / cols), minX, 88)
         const halfX = (cols - 1) * stepX / 2, halfY = (rows - 1) * stepY / 2
         const cx = clamp(at.x, halfX + 24 + edge, frame.width - halfX - 24 - edge)
         const cy = clamp(at.y + (rows === 1 ? 0 : (56 - below) / 2),
@@ -53,7 +60,7 @@ function slots(n: number, at: Point, frame: Frame, busy: readonly Rect[]) {
         // Avoid dragging a whole off-centre grid across the map to make it fit.
         if (Math.abs(cx - at.x) > 76 || Math.abs(cy - at.y) > 76) continue
         const free: Point[] = []
-        for (let i = 0; i < size; i++) {
+        for (let i = 0; i < size && free.length + size - i >= n; i++) {
           const row = Math.floor(i / cols), len = Math.min(cols, size - row * cols)
           const p = { x: cx + (i % cols - (len - 1) / 2) * stepX, y: cy + row * stepY - halfY }
           const box = icon(p, false)
@@ -85,11 +92,15 @@ function priceSize(price: string): LabelSize | undefined {
 /** Public discovery only. Coordinates never leave their original anchors. */
 export function browseGroups(markers: readonly MapMarker[], zoom: number, selectedId: string | null,
   frame?: PinFrame | null): PinGroup[] {
-  if (zoom < DETAIL) return markerGroups(markers, zoom, selectedId)
+  const detailed = detail(zoom)
+  if (!detailed && !selectedId) return markerGroups(markers, zoom, null)
+  // A selected pin must not detach and cover the rest of its own group
+  // while zooming out or when following a direct link.
+  const eligible = (group: PinGroup) => individual(group) && (detailed || !!selectedId && group.ids.includes(selectedId))
   const base = markerGroups(markers, zoom, null)
   for (const g of base) g.selected = g.count === 1 && g.ids[0] === selectedId
   if (!frame || !validPoint(frame.center) || !Number.isFinite(frame.width) || !Number.isFinite(frame.height) ||
-      !Number.isFinite(zoom) || !base.some(individual)) return base
+      !Number.isFinite(zoom) || !base.some(eligible)) return base
 
   const origin = project(frame.center), scale = pinPixels(zoom, frame)
   const screen = (anchor: PinGroup['anchor']) => {
@@ -106,11 +117,15 @@ export function browseGroups(markers: readonly MapMarker[], zoom: number, select
   })
   // Keep other sites occupied until each can be expanded in full. A blocked slot can
   // never result in a partial split that repeats a job in a cluster and a separate pin.
+  const view = { left: 0, top: 0, right: frame.width, bottom: frame.height }
   let expanded = false
   for (const site of sites) {
-    if (!individual(site.group)) continue
+    if (!eligible(site.group) || !inFrame(site.at, frame)) continue
     const { group, at } = site
-    const busy = sites.flatMap(other => other === site ? [] : other.boxes)
+    const busy: Rect[] = []
+    for (const other of sites) if (other !== site) {
+      for (const box of other.boxes) if (overlaps(view, box)) busy.push(box)
+    }
     const arrangement = slots(group.ids.length, at, frame, busy)
     if (!arrangement) continue
     expanded = true
@@ -146,10 +161,17 @@ export function browseGroups(markers: readonly MapMarker[], zoom: number, select
 
 /** A tap can expose a shared public point at detail zoom. Too little room,
  * very large groups and genuine server buckets retain the existing list. */
-export function browseTarget(group: PinGroup, zoom: number, frame: Frame): MapCamera | null {
-  if (zoom < DETAIL && individual(group) && group.points.every(p =>
+export function browseTarget(group: PinGroup, zoom: number, frame: Frame, markers?: readonly MapMarker[]): MapCamera | null {
+  if (!detail(zoom) && individual(group) && group.points.every(p =>
     p.latitude === group.anchor.latitude && p.longitude === group.anchor.longitude) &&
-    slots(group.count, { x: frame.width / 2, y: frame.height / 2 }, frame, []))
-    return { center: group.anchor, zoom: DETAIL }
+    slots(group.count, { x: frame.width / 2, y: frame.height / 2 }, frame, [])) {
+    // Neighbouring sites can occupy the slots at 16. Check the tapped group
+    // before issuing one camera command, using only the available public pins.
+    const target = { width: frame.width, height: frame.height, center: group.anchor }
+    let next = DETAIL
+    while (markers && markers.length > group.ids.length && next < MAX_ZOOM &&
+      browseGroups(markers, next, null, target).some(g => g.count > 1 && g.ids.includes(group.ids[0]!))) next++
+    return { center: group.anchor, zoom: next }
+  }
   return clusterTarget(group, zoom, frame)
 }
