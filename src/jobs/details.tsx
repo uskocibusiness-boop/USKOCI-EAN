@@ -13,6 +13,7 @@ import { timeAgo } from '@/i18n/quantities'
 import { Inbox } from '@/messages/inbox'
 import { PublicQuestions } from '@/questions'
 import { formatDateTime, localDateTime } from '@/region'
+import { validDate } from '@/schedule/dates'
 import { Button, IconButton, Notice, Row, T } from '@/ui/controls'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { Rule, Screen, Sheet } from '@/ui/page'
@@ -151,8 +152,11 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
     case 'profile': footer=<Button label={t('Otvorite radni profil')} onPress={()=>checkOnReturn('/radni-profil')}/>; break
     case 'conflict': footer=<>
       <Notice kind="warning" text={t('Termin se preklapa sa aktivnim dogovorom. Lični unos to ne menja.')}/>
-      <Button testID="task-schedule" variant="soft" label={t('Pogledajte raspored')} onPress={()=>
-        checkOnReturn(job.startsAt?'/raspored?date='+localDateTime(job.startsAt,job.zone).date:'/raspored')}/>
+      <Button testID="task-schedule" variant="soft" label={t('Pogledajte raspored')} onPress={()=>{
+        const day=validDate(job.calendarConflictDate)?job.calendarConflictDate:
+          job.startsAt?localDateTime(job.startsAt,job.zone).date:undefined
+        checkOnReturn(day?'/raspored?date='+day:'/raspored')
+      }}/>
     </>; break
     case 'unavailable': footer=<>
       <Notice kind="warning" text={t('Za ovaj zadatak trenutno ne možete da se prijavite ni privatno ni kao trgovac.')}/>

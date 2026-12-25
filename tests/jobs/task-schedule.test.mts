@@ -82,7 +82,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
     '@/data/requests':{useRead:()=>({data,fetchStatus:'idle'}),useCommand:()=>({clear:noop,run:async(op:string)=>writes.push(op)})},
     '@/alerts/use-activity':{useActivity:()=>({byTask:new Map(),byThread:new Map()})},
     '@/i18n':{useT:()=>translate,useLocale:()=>({t:translate,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop,countText:noop},
-    '@/region':region,'@/ui/controls':controls,'@/ui/page':{Screen:view,Sheet:view,Rule:noop},
+    '@/region':region,'@/schedule/dates':dates,'@/ui/controls':controls,'@/ui/page':{Screen:view,Sheet:view,Rule:noop},
     '@/ui/loading':{Reveal:view},'@/ui/theme':theme,'@/ui/icons':new Proxy({},{get:()=>noop}),
     './deadline.ts':deadline,'./offer':offer,'./apply-capacity':capacity,'./format':format,'./problem':{issue:noop},
     './card':card,'@/jobs/card':card,'./capacity-choice':{CapacityChoice:noop,ApplyDeclaration:noop},
@@ -150,6 +150,16 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       await show(schedule,{},'planner')
       assert.equal(get('calendar').mode,'WEEK')
       assert.equal(get('calendar').day,'2027-01-05')
+      const overnight={...task,calendarConflict:true,startsAt:'2027-01-07T22:00:00Z',endsAt:'2027-01-08T01:00:00Z'}
+      await show(job,{...overnight,calendarConflictDate:'2027-01-08'},'overnight')
+      await press('task-schedule')
+      assert.equal(route.at(-1),'/raspored?date=2027-01-08')
+      params=Object.fromEntries(new URLSearchParams(route.at(-1)?.split('?')[1]))
+      await show(schedule,{},'next-day')
+      assert.equal(get('calendar').day,'2027-01-08')
+      await show(job,{...overnight,calendarConflictDate:'2027-02-30'},'invalid-day')
+      await press('task-schedule')
+      assert.equal(route.at(-1),'/raspored?date=2027-01-07')
       await show(job,{...task,calendarConflict:true,startsAt:null},'unknown-day')
       await press('task-schedule')
       assert.equal(route.at(-1),'/raspored')

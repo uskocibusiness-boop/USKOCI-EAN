@@ -59,6 +59,7 @@ export type Job = JobCardData & {
   agreementCount: number | null
   applicationId: string | null
   calendarConflict: boolean
+  calendarConflictDate?: string
   hasGroup?: boolean
   questions?: Question[]
 }
