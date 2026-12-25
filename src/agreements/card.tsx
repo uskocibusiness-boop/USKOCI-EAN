@@ -15,12 +15,13 @@ import { JobFacts, PersonName, PriceLine, Tag } from '@/jobs/card'
 import { agreementState } from '@/jobs/format'
 import { formatDateTime } from '@/region'
 import { cancellationInfo, decisionDeadline, type Agreement } from './models'
-import { deadlinePassed } from '@/jobs/deadline'
+import { useDeadline } from '@/jobs/use-deadline'
 
-function agreementBadge(item:Agreement,t:Translator,detail?:boolean) {
+function useAgreementBadge(item:Agreement,t:Translator,detail?:boolean) {
   const state = item.state
   const ended = cancellationInfo(item)
-  const expired=deadlinePassed(decisionDeadline(item))
+  // The detail already watches this instant. A mounted card can outlive the deadline.
+  const expired=useDeadline(decisionDeadline(item),!detail)
   const proposal=!detail && state==='CANCEL_PENDING' && !expired && item.cancelByMe!=null
   const label = ended ? ended.kind==='MUTUAL' ? t('Sporazumni prekid') :
     ended.byMe ? t('Vi ste prekinuli dogovor') : t('Druga strana je prekinula dogovor') :
@@ -36,7 +37,8 @@ function agreementBadge(item:Agreement,t:Translator,detail?:boolean) {
 
 export function AgreementTag({ item, detail }: {item:Agreement;detail?:boolean}) {
   const {t} = useLocale()
-  return <Tag {...agreementBadge(item,t,detail)}/>
+  const badge=useAgreementBadge(item,t,detail)
+  return <Tag {...badge}/>
 }
 
 export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:boolean}) {
@@ -58,7 +60,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
   const { fontScale,width } = useWindowDimensions()
   const role = item.owner ? t('Vi ste objavili') : t('Vi uskačete')
   const seats = item.task.people>1 ? countText('person',item.covers,language) : undefined
-  const badge = agreementBadge(item,t)
+  const badge = useAgreementBadge(item,t)
   const Mark = badge.symbol
   const cue = Mark && <View style={sameJob && {marginLeft:'auto'}} accessible={false}
     importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>

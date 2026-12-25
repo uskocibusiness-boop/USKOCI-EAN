@@ -51,7 +51,7 @@ function preview(width:number,fontScale:number) {
     '@/ui/art':{Art:(p:typeof images[number])=>{images.push(p);return null}},'@/account/shared':{Portrait:empty},
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':quantities,'@/region':region,
     '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map())},'@/alerts/activity':activity,
-    '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/deadline':deadlines,
+    '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/use-deadline':{useDeadline:(time?:string)=>deadlines.deadlinePassed(time)},
     './format':format,'@/jobs/format':format,
   }
   function load(file:string) {

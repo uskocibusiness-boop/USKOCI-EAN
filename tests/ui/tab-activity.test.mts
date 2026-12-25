@@ -27,7 +27,7 @@ function style(p:Props) { return Object.assign({},...[p.style].flat().filter(Boo
 
 // Use the actual tab provider, header, activity hook, agreement cards and
 // React Query cache. Only the device primitives, routes and RPC are fixtures.
-test('the four tabs, bell and conversation cards share one read but count different activity',async()=>{
+test('the four tabs, bell and conversation cards share one read but count different activity',async context=>{
   const doc={nodeType:9,addEventListener:empty,removeEventListener:empty,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -48,7 +48,12 @@ test('the four tabs, bell and conversation cards share one read but count differ
   const preference=new Promise<boolean>(resolve=>{initial=resolve})
   const pushes:string[]=[]
   const capture=(p:Props)=>{if(p.testID)inputs.set(p.testID,p);return p.children??null}
-  const text=(p:Props)=>{if(p.testID)inputs.set(p.testID,p);return null}
+  let title=''
+  const text=(p:Props)=>{
+    if(p.testID)inputs.set(p.testID,p)
+    if(p.accessibilityLabel?.startsWith('Proba, '))title=p.accessibilityLabel
+    return null
+  }
   const t=(label:string)=>cyrl&&label==='Poruke'?'Поруке':label
   const ui={Touch:capture,T:text,IconButton:text,Notice:empty,Row:empty}
   const modules:Record<string,unknown>={
@@ -74,7 +79,7 @@ test('the four tabs, bell and conversation cards share one read but count differ
     '@/ui/theme':theme,'./theme':theme,'@/ui/page':{Rule:empty},'./art':{Logo:empty},
     '@/i18n':{useLocale:()=>({language:cyrl?'sr-Cyrl':'sr-Latn',t}),useT:()=>t},
     '@/auth/account':{useAccount:()=>({account:{profile:{name:'Test'}}})},'@/account/shared':{Portrait:empty},
-    '@/ui/icons':{ChatCircleIcon:empty},'@/ui/home-layout':{cardTitleLayout:empty},
+    '@/ui/icons':{ChatCircleIcon:empty,ArrowBendUpLeftIcon:empty},'@/ui/home-layout':{cardTitleLayout:empty},
     '@/jobs/card':{JobFacts:empty,PriceLine:empty,Tag:empty},'@/jobs/format':format,'@/account/service-capacity':capacity,
     './models':agreements,'./deadline.ts':deadlines,'@/jobs/deadline':deadlines,
     './activity':counters,'@/alerts/activity':counters,
@@ -163,6 +168,23 @@ test('the four tabs, bell and conversation cards share one read but count differ
     inputs.get('tab-poruke')?.onPress?.()
     assert.deepEqual(pushes,['poruke'])
     assert.equal(reads,1)
+    await context.test('visible decision cards retire their cue exactly at the deadline without another read',async c=>{
+      const now=Date.UTC(2027,1,5,8)
+      c.mock.timers.enable({apis:['setTimeout','Date'],now})
+      for (const pending of [true,false]) {
+        const until=new Date(Date.now()+5000).toISOString()
+        const item={id:'decision',owner:true,applicationId:'app',task:{people:1,title:'Proba'},...(pending ?
+          {state:'CANCEL_PENDING',cancelByMe:false,cancelUntil:until}:{state:'DONE',mayReview:true,reviewUntil:until})}
+        await act(async()=>root.render(h(Card,{item})))
+        assert.equal(clocks,1)
+        await act(async()=>{c.mock.timers.tick(4999)})
+        assert.equal(title,pending?'Proba, Odgovorite na predlog prekida':'Proba, Ocenite saradnju')
+        await act(async()=>{c.mock.timers.tick(1)})
+        assert.equal(title,pending?'Proba, Predlog istekao':'Proba, Završeno')
+        assert.equal(clocks,0)
+      }
+      assert.equal(reads,1)
+    })
   } finally {
     await act(async()=>root.unmount())
     client.clear()
