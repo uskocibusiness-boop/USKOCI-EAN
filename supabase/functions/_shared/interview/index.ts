@@ -12,7 +12,7 @@ import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
 import type { MapAnswer, MapDetail } from './map-dialogue.ts'
 import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
-import { checkedReference, InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
+import { InvalidModelResponse, fields, requireValue as check, serviceFromModel, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { Correction, GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -137,15 +137,15 @@ function unpackChanges(index:Index, input:InterviewInput, decision:Record<string
         if (row.replaceIndex!==null) return row
         const {replaceIndex:_replaceIndex,...addition}=row
         check('ref' in addition && 'path' in addition && 'modes' in addition && 'capacity' in addition,'offerIndex')
-        // The same catalog service and exact mode set cannot be added twice.
-        // Recover a single explicit declaration only. Do not reinterpret a
-        // wider offer, a split, a new path or an unindexed legacy echo.
+        // Compare with the catalog snapshot shown to the model. An identical
+        // pending path may now have an ID. Never match on a leaf label alone.
         const {capacity,path,modes}=addition
-        if (single && (capacity==='PRIVATE' || capacity==='BUSINESS') &&
-            Array.isArray(path) && !path.length && Array.isArray(modes) && modes.length) {
-          const {id}=checkedReference(index,addition.ref)
-          const matches=previous.filter(s=>s.id===id && s.modes.length===modes.length &&
-            s.modes.every(mode=>modes.includes(mode)))
+        if (single && envelope.intent==='OFFER' && (capacity==='PRIVATE' || capacity==='BUSINESS') &&
+            Array.isArray(path) && Array.isArray(modes) && modes.length) {
+          const target=serviceFromModel(index,input,{ref:addition.ref,path,modes})
+          const matches=previous.filter(s=>(target.id ? s.id===target.id :
+            s.parentId===target.parentId && JSON.stringify(s.path)===JSON.stringify(target.path)) &&
+            s.modes.length===modes.length && s.modes.every(mode=>modes.includes(mode)))
           const prior=matches[0]
           if (matches.length===1 && prior?.capacity && prior.capacity!==capacity)
             return {...addition,replaceIndex:previous.indexOf(prior)}
@@ -343,7 +343,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const accept = async ({decision:proposal,usage}:Awaited<ReturnType<typeof decide>>) => {
     if (!proposal) throw Error('INCOMPLETE_RESPONSE')
     const decision=unpackAction(input,proposal)
-    const payload = unpackMap(input,unpackChanges(index,input,decision))
+    const payload = unpackMap(input,unpackChanges(index,context,decision))
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
     // A named correction to a confirmed route must be resolvable before
