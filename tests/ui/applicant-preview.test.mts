@@ -75,7 +75,7 @@ for(const [width,scale] of [[320,2],[360,1],[411,1.25],[710,1]] as const) {
     for (const count of [1,2,3,4,25]) {
       const {visible,presses,neutral,routes,files}=render({job:{...job,pending:count,pendingApplicants:faces},
         showApplicantPhotos:true},width,scale)
-      assert.deepEqual(routes,['/zadatak/t','/zadatak/t?tab=applications'])
+      assert.deepEqual(routes,['/zadatak/t','/zadatak/t?tab=queue'])
       const summary=quantities.countText('application',count,'sr-Latn')
       assert.ok(visible.startsWith(job.title) && visible.includes(summary) && visible.includes('1/4'))
       assert.ok(presses[1]?.accessibilityLabel?.includes(summary))
@@ -90,7 +90,7 @@ test('older servers, hidden rail items, changed ownership and expiry have no unn
   const row={...job,pending:3}
   const old=render({job:row})
   assert.deepEqual(old.files,[])
-  assert.deepEqual(old.routes,['/zadatak/t','/zadatak/t?tab=applications'])
+  assert.deepEqual(old.routes,['/zadatak/t','/zadatak/t?tab=queue'])
   const current={...row,pendingApplicants:faces}
   assert.deepEqual(render({job:current,showApplicantPhotos:false}).files,[null,null])
   for (const props of [{own:false},{selected:true},{job:{...current,pending:0}},{job:{...current,free:0}},

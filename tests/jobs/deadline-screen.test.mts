@@ -51,7 +51,7 @@ test('istek dok je prozor otvoren ili telefon u pozadini ne šalje zakašnjelu p
       useWindowDimensions:()=>({width:360,height:720,fontScale:1}),AppState:{
         addEventListener:(_:string,fn:(s:string)=>void)=>{listeners.add(fn);return {remove:()=>listeners.delete(fn)}},
       }},
-    'expo-router':{useIsFocused:()=>true},'@tanstack/react-query':{useQueryClient:noop},
+    'expo-router':{useIsFocused:()=>true,useNavigation:()=>({getState:noop})},'@tanstack/react-query':{useQueryClient:noop},
     '@/auth/account':{useAccount:()=>({account:{userId:'me'}})},'@/account/shared':{useVisit:()=>()=>()=>true},
     '@/account/person-dialog':{PersonDialog:(p:Widget)=>h(Button,{testID:p.submitID,onPress:p.onSubmit,disabled:p.disabled})},
     '@/account/service-capacity':{ProviderDisclosure:noop},'@/data/requests':{

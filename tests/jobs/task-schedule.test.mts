@@ -53,6 +53,10 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   const copy = () => [...nodes].flatMap(n => [n.text,...React.Children.toArray(n.children)])
     .filter(value => typeof value === 'string').join(' ')
   const route: string[] = []
+  const transitions:string[]=[]
+  const taskId='22222222-2222-4222-8222-222222222222'
+  let previous={name:'zadatak/[id]',params:{id:taskId}}
+  const navigation={getState:()=>({index:1,routes:[previous,{name:'dogovor/[id]',params:{id}}]})}
   const writes: string[] = []
   const invalidations: unknown[] = []
   const cancellations: unknown[] = []
@@ -75,7 +79,11 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:view,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},AppState:appState,
       useWindowDimensions:()=>({width:320,height:570,fontScale:2})},
-    'expo-router':{router:{push:(path:string)=>route.push(path)},useIsFocused:()=>true,useLocalSearchParams:()=>params},
+    'expo-router':{router:{push:(path:string)=>route.push(path),
+      navigate:(path:string)=>transitions.push('navigate '+path),replace:(path:string)=>transitions.push('replace '+path),
+      dismissTo:(path:string)=>transitions.push('dismissTo '+path),
+      setParams:(next:Record<string,string>)=>{params={...params,...next}}},
+      useNavigation:()=>navigation,useIsFocused:()=>true,useLocalSearchParams:()=>params},
     '@tanstack/react-query':{useQueryClient:()=>({cancelQueries:(a:unknown)=>cancellations.push(a),invalidateQueries:(args:unknown)=>invalidations.push(args)})},
     '@/auth/account':{useAccount:()=>({account:{preferences,userId:'me',profile:{market:'RS'}}})},
     '@/account/shared':{Group:view,back:()=>{returns++},useVisit:()=>()=>()=>true},'@/account/service-capacity':{ProviderDisclosure:noop},
@@ -105,7 +113,11 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   mocks['./use-deadline']=mocks['@/jobs/use-deadline']=load('jobs/use-deadline.ts')
   mocks['./sections']=mocks['@/jobs/sections']=load('jobs/sections.tsx')
   mocks['./apply']=load('jobs/apply.tsx')
+  mocks['./applications']={Applications:({queue,focusId}:{queue?:boolean;focusId?:string})=>
+    h(view,{testID:queue?'queue':focusId?'one':'all'})}
   const job=load('jobs/details.tsx').JobDetail!
+  mocks['@/jobs/details']={JobDetail:job}
+  const taskRoute=load('app/zadatak/[id].tsx').default!
   const schedule=load('schedule/screen.tsx').ScheduleScreen!
   mocks['./card']={AgreementTag:noop,CancellationInfo:noop}
   const agreement=load('agreements/details.tsx').AgreementPage!
@@ -306,6 +318,41 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       assert.equal(find('task-confirm'),undefined)
       await act(async()=>stale())
       assert.deepEqual(writes,[])
+    })
+    await context.test('vlasnik menja odeljak bez dupliranja istog zadatka i bez preskakanja drugog ulaza',async()=>{
+      const detail={id,task:{...task,id:taskId},taskId,version:1,events:[],reviews:[],owner:true,state:'AWAITING',dueAt:null}
+      await show(agreement,detail,'owner-tabs')
+      await press('detail-applications')
+      assert.deepEqual(transitions.splice(0),['dismissTo /zadatak/'+taskId+'?tab=applications'])
+      previous={name:'zadatak/[id]',params:{id}}
+      await press('detail-overview')
+      previous={name:'obavestenja',params:{id:taskId}}
+      await press('detail-agreements')
+      assert.deepEqual(transitions.splice(0),['replace /zadatak/'+taskId+'?tab=overview','replace /zadatak/'+taskId+'?tab=agreements'])
+      await show(agreement,{...detail,owner:false},'worker-tabs')
+      await press('detail-overview')
+      assert.deepEqual(transitions,[])
+    })
+    await context.test('samo avatar otvara red, a kartica Prijave sve prijave bez starog fokusa',async()=>{
+      const draw = () => show(taskRoute,{...task,mine:true},'owner-task')
+      params={id,tab:'queue'}
+      await draw()
+      assert.ok(get('queue'))
+      await press('detail-overview')
+      await draw()
+      assert.equal(find('queue'),undefined)
+      await press('detail-applications')
+      await draw()
+      assert.ok(get('all'))
+      params={id,tab:'applications',applicationId:'a'}
+      await draw()
+      assert.ok(get('one'))
+      await press('detail-overview')
+      await draw()
+      assert.equal(params.applicationId,undefined)
+      params={id,tab:'applications'}
+      await draw()
+      assert.ok(get('all'))
     })
   } finally {
     await act(async()=>root.unmount())

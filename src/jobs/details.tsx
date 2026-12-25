@@ -110,8 +110,9 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
 function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applicationId?:string;reload:()=>void;offline?:ReactNode}) {
   const {t}=useLocale()
   const cache=useQueryClient()
-  const initial=ownerTabs.find(key=>key===tab)??'overview'
-  const [section,view]=useState<SectionName>(initial)
+  // The route is the single source of truth on return from an agreement.
+  const section=tab==='queue' ? 'applications' : ownerTabs.find(key=>key===tab)??'overview'
+  function view(key:SectionName) { router.setParams({tab:key,applicationId:undefined}) }
   const focused=useIsFocused()
   const activity=useActivity(focused && job.mine)
   const expired=useDeadline(job.state==='OPEN'||job.state==='CLOSED'?job.closesAt:null,focused)
@@ -130,7 +131,6 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
   }
   const close=()=>setPanel(current=>current && {...current,state:'closed'})
   const current=job.mine?section:'overview'
-  useEffect(()=>view(initial),[initial,applicationId])
   function options() {
     if (!visible) setMenu(last=>({key:(last?.key??0)+1,version:job.version}))
   }
@@ -183,7 +183,7 @@ function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applic
     {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
         <AgreementList taskId={job.id}/>
       </ThreadCounts.Provider> :
-      current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired} queue={tab==='applications' && !applicationId}/> :
+      current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired} queue={tab==='queue' && !applicationId}/> :
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
     {menu && <TaskOptions key={menu.key} job={job} visible={menuVisible}
       close={closeMenu} reload={reload}/>}

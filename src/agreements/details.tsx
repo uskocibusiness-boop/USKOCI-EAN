@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ProviderDisclosure } from '@/account/service-capacity'
 import { StyleSheet, View } from 'react-native'
-import { router, useIsFocused } from 'expo-router'
+import { router, useIsFocused, useNavigation } from 'expo-router'
 import { useActivity } from '@/alerts/use-activity'
 import { countMark } from '@/alerts/activity'
 import {
@@ -131,6 +131,7 @@ function Detail({g,section,choose,reload,access}:{
   const job=g.task
   const dateActive=g.state!=='CANCELLED'&&g.state!=='DONE'
   const owner=g.owner
+  const navigation=useNavigation()
   const activity=useActivity(access==='active' && !g.restricted)
   const unreadDirect=g.restricted ? undefined : activity.byThread.get(g.applicationId)
   const groupCount=g.hasGroup ? activity.byThread.get(g.taskId) : undefined
@@ -138,7 +139,13 @@ function Detail({g,section,choose,reload,access}:{
   function go(path:string){close();router.push(path)}
   function select(key:SectionName) {
     if (!owner) {choose(key);return}
-    router.navigate('/zadatak/'+g.taskId+'?tab='+key)
+    const path='/zadatak/'+g.taskId+'?tab='+key
+    const stack=navigation.getState()
+    const previous=stack?.routes[stack.index-1]
+    // Reuse only the adjacent task. An earlier task may sit behind the inbox.
+    if (previous?.name==='zadatak/[id]' && previous.params && 'id' in previous.params && previous.params.id===g.taskId) {
+      router.dismissTo(path)
+    } else router.replace(path)
   }
   const heading=(menu?:()=>void)=><Sections current={owner?'agreements':g.restricted?'overview':section} select={select}
     sections={owner?ownerTabs:g.restricted?['overview']:workerTabs} options={menu} counts={{messages}}/>

@@ -157,7 +157,7 @@ function ApplicantRow({ job, compact, photos }: {
     <Rule />
     <View style={s.queue}>
       <Touch quiet testID={'task-applicants-' + job.id} accessibilityLabel={job.title + ', ' + summary}
-        onPress={() => router.push('/zadatak/' + job.id + '?tab=applications')} style={s.applicants}>
+        onPress={() => router.push('/zadatak/' + job.id + '?tab=queue')} style={s.applicants}>
         {!!faces.length && <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           {faces.map(({initial,avatarId},i) =>
             <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
