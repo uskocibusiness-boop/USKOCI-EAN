@@ -57,8 +57,8 @@ const labels = {
     'Opomnik za dogovor', 'Потсетник за договорот', 'Kujtesë për marrëveshjen', 'Agreement reminder',
   ],
   SUPPORT: [
-    'Poruka podrške', 'Порука подршке', 'Odgovor podrške', 'Odgovor podrške',
-    'Odgovor podpore', 'Одговор од поддршката', 'Përgjigje nga mbështetja', 'Reply from support',
+    'Poruka podrške', 'Порука подршке', 'Poruka podrške', 'Poruka podrške',
+    'Sporočilo podpore', 'Порака од поддршката', 'Mesazh nga mbështetja', 'Message from support',
   ],
   ACCOUNT: [
     'Novosti o nalogu', 'Новости о налогу', 'Novosti o računu', 'Novosti o računu',

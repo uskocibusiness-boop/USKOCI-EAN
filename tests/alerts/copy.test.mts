@@ -11,6 +11,20 @@ const fields = {
 const locked = (cue:string) => alertCopy({ ...fields,cue },'sr-Latn','PLACE')
 const inbox = (cue:string) => alertCopy({ ...fields,cue },'sr-Latn','PLACE',true)
 
+test('a first support notice or request is not necessarily a reply in any language',()=>{
+  const eventId='a2123456-4242-4444-9999-123456789012'
+  const summary={...fields,cue:'SUPPORT'}
+  const item={id:eventId,kind:'SUPPORT' as const,createdAt:'2026-12-18T13:00:00Z',read:false,count:1,unreadCount:1,summary}
+  for (const [language,title] of [
+    ['sr-Latn','Poruka podrške'],['sr-Cyrl','Порука подршке'],['bs','Poruka podrške'],['hr','Poruka podrške'],
+    ['sl','Sporočilo podpore'],['mk','Порака од поддршката'],['sq','Mesazh nga mbështetja'],['en','Message from support'],
+  ] as const) {
+    const push=envelope({eventId,language,summary,preview:'PLACE',lease:'unused',priority:1,token:'fixture',ttl:30})
+    assert.deepEqual([push.title,push.body,push.data],['USKOČI',title,{eventId}])
+    assert.deepEqual(inboxCopy(item,language),{title,detail:'',partialUnread:0})
+  }
+})
+
 test('only the public listing can show its advertised amount with a permitted task label', () => {
   for (const cue of ['TASK_MATCH','APPLICATION','QUESTION','ANSWER']) {
     const summary = { ...fields,cue }
