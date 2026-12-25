@@ -93,7 +93,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
     '@/interview/home-resume':{invalidateInterview:noop},
     './shared.tsx':{Section:widget,Group:widget,Portrait:noop,useVisit:noop},
     './service-capacity':{CapacityHelp:noop,CapacityDeclaration:noop,capacityConfirmed:()=>true},
-    '@/media':{MediaPhoto:widget,PhotoButton:(p:Widget)=>h(widget,{...p,testID:'picker'}),
+    '@/media':{MediaPhoto:widget,PhotoButton:(p:Widget)=>h(widget,{...p,testID:p.testID??'picker'}),
       discardMedia:async (id:string)=>{discarded.push(id)}},
     '@/media/photo-notice':{PhotoNotice:noop,useRetryTime:()=>0},
     './photo-decisions':photos,'@/media/photo-decisions':photos,'./worker.ts':worker,
@@ -129,6 +129,24 @@ test('work photos belong to an explicit selection and publication',async suite=>
   }
   const pick=(...ids:string[])=>fire(()=>find('picker').onReady!(ids))
   try{
+    await suite.test('the first plus opens the picker directly and dismissing discards just the new selection',async()=>{
+      current=work([])
+      await fire(()=>root.render(h(WorkScreen)))
+      assert.equal(find('work-photos-edit').limit,6)
+      assert.ok(!get('work-photos-editor'))
+      await fire(()=>find('work-photos-edit').onReady!(['first','second']))
+      assert.ok(get('work-photos-editor'))
+      await fire(()=>find('work-tiles').onLayout!({nativeEvent:{layout:{width:360}}}))
+      assert.equal(find('picker').limit,4)
+      assert.ok(get('work-photo-1') && get('work-photos-check'))
+      assert.ok(!get('work-photos-save'))
+      assert.equal(checks.length,0)
+      await press('work-photo-remove-0')
+      await fire(()=>find('work-photos-editor').onClose!())
+      assert.deepEqual(discarded,['first','second'])
+      assert.equal(sent.length,0)
+      assert.ok(!get('work-photos-editor'))
+    })
     await suite.test('only fresh photos are reviewed, then a separate double tap commits both files once',async()=>{
       await start()
       assert.equal(find('picker').limit,5)
@@ -277,6 +295,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
         await start(work(stored))
         publicView.work.photoIds=[...shown]
         await press('work-photo-remove-0')
+        assert.equal(find('work-photos-save').label,'Sačuvajte izmene')
         await press('work-photo-remove-0')
         await press('work-photos-save')
         assert.deepEqual(current.photoIds,[])

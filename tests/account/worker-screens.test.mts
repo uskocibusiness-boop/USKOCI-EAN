@@ -48,6 +48,7 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     '@tanstack/react-query':{useQueryClient:noop},'@/auth/account':{useAccount:()=>({account:{userId:viewer,profile:{},preferences:{}}})},
     '@/data/requests':{useRead:read,useCommand:()=>({pending:false,clear:noop})},'@/data/rpc':{Failure:class extends Error{}},
     '@/data/errors':{explain:noop},'@/jobs/problem':{issue:noop},'@/i18n':{useT:()=>t,useLocale:()=>({t,language})},
+    '@/media':{PhotoButton:control},
     '@/jobs/photos':{JobPhotos:({ids}:{ids:string[]})=>{photos.push(ids);return 'gallery'}},
     '@/ui/theme':{color:{}},'@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/art':{Art:noop},
     '@/ui/controls':{Row:control,Touch:control,IconButton:(p:Control)=>{control(p);return p.testID??null},Button:control,T:box,LinkButton:control,Notice:noop},

@@ -174,13 +174,14 @@ export function WorkScreen() {
   const drafts = useWorkDrafts(focused)
   const action = useCommand()
   const [confirm, setConfirm] = useState<WorkProfile | null>(null)
-  const [gallery, setGallery] = useState<WorkProfile>()
+  const [gallery, setGallery] = useState<{profile:WorkProfile;chosen?:string[]}>()
+  const [picking,setPicking] = useState(false)
   const work = result.data
   const list = drafts.isPending || drafts.isError ? undefined : drafts.data
   const draft = list && work !== undefined ? editableDraft(list, work) : undefined
   const stale = (action.error instanceof Failure && action.error.code === 'STALE')
     || (!!confirm && !sameWork(confirm, work))
-  const busy = result.isFetching || action.pending
+  const busy = picking || result.isFetching || action.pending
   const editBusy = busy || drafts.isFetching
   const retry = () => {
     setConfirm(null)
@@ -228,7 +229,8 @@ export function WorkScreen() {
             onPress={() => void edit()} label={stale ? t('Učitajte sačuvane podatke') :
               drafts.isError ? t('Pokušajte ponovo') : t('Nastavite razgovor')} /> : null}
           {work.bio && <T selectable>{work.bio}</T>}
-          <WorkGallery ids={work.photoIds} active={work.active} onEdit={() => setGallery(work)} disabled={busy || stale} />
+          <WorkGallery ids={work.photoIds} active={work.active} onEdit={chosen => setGallery({profile:work,chosen})}
+            onPicking={setPicking} disabled={busy || stale} />
           <Rule />
           <OfferSummary work={work} />
           <Rule />
@@ -246,7 +248,8 @@ export function WorkScreen() {
         onPress={() => void drafts.refetch({ cancelRefetch: false })} />}
     </View>}
     {!!list && list.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
-    {gallery?.userId === account.userId && <WorkPhotoEditor initial={gallery} current={error ? undefined : work}
+    {gallery?.profile.userId === account.userId && <WorkPhotoEditor initial={gallery.profile} chosen={gallery.chosen}
+      current={error ? undefined : work}
       refreshing={result.isFetching} onClose={() => setGallery(undefined)}
       refresh={async () => {
         const latest = await result.refetch({ cancelRefetch: false })

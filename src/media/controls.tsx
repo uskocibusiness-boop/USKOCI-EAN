@@ -53,14 +53,14 @@ function useBoundary(cancel: (externalDialog: boolean) => void) {
 }
 
 type PhotoButtonProps = {
-  label?: string; compact?: boolean; tile?: number; disabled?: boolean; onBusyChange?: (busy: boolean) => void
+  label?: string; compact?: boolean; tile?: number; plus?: boolean; testID?: string; disabled?: boolean; onBusyChange?: (busy: boolean) => void
   onPhotoError?: (message?: string) => void
 } & ({ kind: PhotoKind; onReady: (id: string) => void } |
   { kind: 'TASK_PHOTO'; limit: number; maxBytes?: number; beforePick?: (proceed:()=>void)=>void
     onReady: (ids: string[], sizes: Record<string,number>) => void })
 
 export function PhotoButton(props: PhotoButtonProps) {
-  const { kind, label, disabled, compact = false, tile, onBusyChange } = props
+  const { kind, label, disabled, compact = false, tile, plus, onBusyChange } = props
   const t = useT()
   const text = label ?? t('Dodajte fotografiju')
   const job = useRef<AbortController | null>(null)
@@ -99,17 +99,20 @@ export function PhotoButton(props: PhotoButtonProps) {
   }
   const request = 'beforePick' in props ? props.beforePick : undefined
   return <View style={styles.column}>
-    <Touch style={[styles.choose, compact && styles.compact, tile ? [styles.addTile,{width:tile,height:tile}] : null]}
+    <Touch style={[styles.choose, compact && styles.compact, tile ? [styles.addTile,{width:tile,height:tile}] : null,plus && styles.plus]}
       disabled={busy || disabled}
       accessibilityLabel={text} accessibilityState={{ busy }} onPress={request ? ()=>request(choose) : choose}
-      testID="media-pick-photo">
-      {busy ? <ActivityIndicator color={color.green} /> : tile ? <PlusIcon size={30} color={color.green}/> :
+      testID={props.testID ?? 'media-pick-photo'}>
+      {busy ? <ActivityIndicator color={color.green} /> : tile || plus ? <PlusIcon size={plus ? 24 : 30} color={color.green}/> :
         <Art name="camera" size={compact ? 29 : 36} />}
-      {!tile && !compact && <T tone="action" ink={color.green} style={styles.label}>{text}</T>}
+      {!tile && !plus && !compact && <T tone="action" ink={color.green} style={styles.label}>{text}</T>}
     </Touch>
     {error && <Notice text={error}/>}
   </View>
 }
+
+// Only mounted failed readers wait for a successful peer. No file or URI is cached here.
+const failedPhotoReaders = new Set<(id:string, revision:number, owner?:string) => void>()
 
 export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', retryDownload, portraitOwner }: {
   mediaId: string; label: string; style?: StyleProp<ImageStyle>; fallback?: ReactNode; fit?: 'cover' | 'contain'
@@ -129,12 +132,33 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', ret
     if (!wanted) { show(undefined);return }
     let live = true
     const frame = { id:mediaId, revision, owner:portraitOwner }
-    const lease = visiblePhotos.open(mediaId,portraitOwner)
+    function attach() {
+      const lease = visiblePhotos.open(mediaId,portraitOwner)
+      void lease.file.then(uri => {
+        if (!lease.valid()) return
+        for (const recover of failedPhotoReaders) recover(mediaId,revision,portraitOwner)
+        show({ ...frame, uri })
+      }, () => {
+        if (!live) return
+        failedPhotoReaders.add(rejoin)
+        show({ ...frame, failed:true })
+      })
+      return lease
+    }
+    let currentLease = attach()
+    function rejoin(id:string, generation:number, owner?:string) {
+      if (!live || id!==mediaId || generation!==revision || owner!==portraitOwner) return
+      failedPhotoReaders.delete(rejoin)
+      currentLease.close()
+      // Claim the same live file before the enlarged view can close.
+      currentLease = attach()
+    }
     if (portraitOwner) show(frame)
-    void lease.file.then(uri => {
-      if (lease.valid()) show({ ...frame, uri })
-    }, () => { if (live) show({ ...frame, failed:true }) })
-    return () => { live = false;lease.close() }
+    return () => {
+      live = false
+      failedPhotoReaders.delete(rejoin)
+      currentLease.close()
+    }
   },[mediaId,wanted,revision,attempt,portraitOwner])
   if (wanted && current?.failed) {
     if (fallback != null) return fallback
@@ -505,7 +529,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', minHeight: 54, alignItems: 'center', justifyContent: 'center',
     gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: color.tint, borderRadius: 16,
   },
-  addTile: { borderWidth: 1, borderColor: color.strongLine, backgroundColor: color.paper, borderStyle: 'dashed' },
+  plus: { width: 48, height: 48, minHeight: 48, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: color.paper },
+  addTile: { flexWrap: 'nowrap', borderWidth: 1, borderColor: color.strongLine, backgroundColor: color.paper, borderStyle: 'dashed' },
   compact: { minHeight: 46, width: 46, paddingHorizontal: 0, borderRadius: 23 },
   label: { maxWidth: '100%', flexShrink: 1, textAlign: 'center' },
   placeholder: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },

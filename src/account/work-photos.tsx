@@ -11,7 +11,7 @@ import { blocked, chosenPhotos, selectionPlan } from '@/media/photo-decisions'
 import { PhotoNotice, useRetryTime } from '@/media/photo-notice'
 import { usePhotoCheck } from '@/media/use-photo-check'
 import { Button, IconButton, Notice, T, Touch } from '@/ui/controls'
-import { PencilSimpleIcon, PlusIcon, TrashSimpleIcon } from '@/ui/icons'
+import { PencilSimpleIcon, TrashSimpleIcon } from '@/ui/icons'
 import { color } from '@/ui/theme'
 import { Sheet } from '@/ui/page'
 import type { PersonView, WorkProfile } from './models.ts'
@@ -58,18 +58,23 @@ function WorkTiles({ids,add,remove,disabled,denied}:TilesProps) {
   </View>
 }
 
-export function WorkGallery({ids=[],active,onEdit,disabled}:{
-  ids?:string[];active:boolean;onEdit?:()=>void;disabled?:boolean
+export function WorkGallery({ids=[],active,onEdit,disabled,onPicking}:{
+  ids?:string[];active:boolean;onEdit?:(chosen?:string[])=>void;disabled?:boolean;onPicking?:(busy:boolean)=>void
 }) {
   const t=useT()
+  const [error,report]=useState<string>()
   if (!onEdit && (!active || !ids.length)) return null
   return <View style={s.gallery} testID={onEdit?'work-photos':'public-work-photos'}>
     <View style={s.heading}>
       <T tone="card" style={s.title} accessibilityRole="header">{onEdit?t('Moji radovi'):t('Radovi')}</T>
-      {onEdit && <IconButton testID="work-photos-edit" plain icon={ids.length?PencilSimpleIcon:PlusIcon}
-        ink={color.green} label={ids.length?t('Izmenite fotografije'):t('Izaberite fotografije')}
-        disabled={disabled} onPress={onEdit}/>}
+      {onEdit && (ids.length ?
+        <IconButton testID="work-photos-edit" plain icon={PencilSimpleIcon} ink={color.green}
+          label={t('Izmenite fotografije')} disabled={disabled} onPress={()=>onEdit()}/> :
+        <PhotoButton testID="work-photos-edit" kind="TASK_PHOTO" limit={limit} plus
+          label={t('Izaberite fotografije')} disabled={disabled} onPhotoError={report}
+          onBusyChange={onPicking} onReady={(chosen:string[])=>onEdit(chosen)}/>)}
     </View>
+    {onEdit && !ids.length && !!error && <Notice text={error}/>}
     {ids.length ? <WorkTiles ids={ids}/> : <T muted tone="detail">{t('Dodajte do šest fotografija')}</T>}
     {!active && !!ids.length && <T tone="detail" muted>{t('Radovi će biti vidljivi kada aktivirate radni profil.')}</T>}
   </View>
@@ -77,6 +82,7 @@ export function WorkGallery({ids=[],active,onEdit,disabled}:{
 
 type EditorProps={
   initial:WorkProfile
+  chosen?:string[]
   current:WorkProfile|null|undefined
   refreshing:boolean
   refresh:()=>Promise<WorkProfile|undefined>
@@ -84,12 +90,14 @@ type EditorProps={
 }
 type Receipt={id:string;version:number;photoIds:string[]}
 
-export function WorkPhotoEditor({initial,current,refreshing,refresh,onClose}:EditorProps) {
+export function WorkPhotoEditor({initial,chosen,current,refreshing,refresh,onClose}:EditorProps) {
   const t=useT()
   const cache=useQueryClient()
   const command=useCommand()
   const [base,setBase]=useState(initial)
-  const [ids,select]=useState(initial.photoIds??[])
+  // The first picker opens from an empty profile. Keep new uploads separate
+  // from the server snapshot so they still require review and explicit publication.
+  const [ids,select]=useState(()=>chosen ?? initial.photoIds ?? [])
   const [pickError,report]=useState<string>()
   const [picking,pick]=useState(false)
   const [invalid,unverified]=useState(false)
@@ -106,7 +114,7 @@ export function WorkPhotoEditor({initial,current,refreshing,refresh,onClose}:Edi
   const conflict=!sameWork(current,base) || invalid || command.error instanceof Failure && command.error.code==='STALE'
   const uncertain=command.error instanceof Failure && command.error.uncertain
   const submitting=useRef(false)
-  const disposable=useRef(new Set<string>())
+  const disposable=useRef(new Set(chosen))
   // Only fresh uploads that have never been submitted can be discarded here.
   // A missing receipt leaves ownership with the server until reconciliation.
   const release=(id:string)=>{
@@ -212,7 +220,7 @@ export function WorkPhotoEditor({initial,current,refreshing,refresh,onClose}:Edi
       onPress={reload} loading={refreshing} disabled={busy}/> : null}
     {!conflict && !denied && changed && (ready ?
       <Button testID="work-photos-save" onPress={save} loading={command.pending} disabled={busy || refreshing}
-        label={uncertain?t('Ponovite isti zahtev'):base.active && ids.length?t('Objavite radove'):t('Sačuvajte izmene')}/>
+        label={uncertain?t('Ponovite isti zahtev'):base.active && added.length?t('Objavite radove'):t('Sačuvajte izmene')}/>
       : plan.status.length ? <Button testID="work-photos-status" label={t('Proverite ishod')} loading={checks.busy}
         disabled={busy} onPress={()=>void checks.check(plan.status,false)}/>
       : plan.review.length ? <>
