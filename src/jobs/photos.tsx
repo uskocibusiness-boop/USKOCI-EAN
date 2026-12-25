@@ -54,14 +54,16 @@ function PhotoPages({ids,index,label,select,open}:Pages) {
 const frameSize=63
 const frameGap=10
 
-export function JobPhotos({ids,initialId,caption}:{
-  ids:string[];initialId?:string;caption?:(id:string,index:number)=>ReactNode
+export function JobPhotos({ids,tiles,action}:{
+  ids:string[]
+  tiles?:(open:(id:string)=>void)=>ReactNode
+  action?:(id:string,index:number)=>ReactNode
 }) {
   const {t,language}=useLocale()
   const {width,fontScale}=useWindowDimensions()
   const reduce=useReducedMotion()
   const focused=useIsFocused()
-  const [photo,select]=useState(initialId ?? ids[0])
+  const [photo,select]=useState(ids[0])
   const [expanded,expand]=useState(false)
   const strip=useRef<ComponentRef<typeof ScrollView>>(null)
   const [room,size]=useState(0)
@@ -79,12 +81,13 @@ export function JobPhotos({ids,initialId,caption}:{
     strip.current?.scrollTo({x:Math.max(0,center-room/2),animated:!reduce})
   },[index,visible,room,reduce,ids.length])
 
-  if (!ids.length) return null
+  const open=(id:string)=>{select(id);expand(true)}
+  if (!ids.length) return tiles?.(open)??null
   const many=ids.length>1
   const label=(i:number)=>many?t('Fotografija {n}',{n:i+1}):t('Fotografija')
   // Leave room for the back button and both header insets at large text sizes.
   const word=language==='sr-Cyrl'||language==='mk'?158:124
-  const compact=width-97<(word+(many?55:0))*fontScale
+  const compact=width-(action?147:97)<(word+(many?55:0))*fontScale
   const title=compact ? (index+1)+' / '+ids.length : label(index)+(many?' / '+ids.length:'')
   const close=()=>expand(false)
   const pages={ids,index,label,select}
@@ -98,8 +101,8 @@ export function JobPhotos({ids,initialId,caption}:{
   </ScrollView>
   return <>
     <View accessibilityElementsHidden={visible} importantForAccessibility={visible?'no-hide-descendants':'auto'}>
-      <PhotoPages {...pages} open={id=>{select(id);expand(true)}}/>
-      {many && <View style={s.dots} testID="job-photo-position" accessible accessibilityRole="adjustable"
+      {tiles ? tiles(open) : <PhotoPages {...pages} open={open}/>}
+      {!tiles && many && <View style={s.dots} testID="job-photo-position" accessible accessibilityRole="adjustable"
         accessibilityLabel={label(index)} accessibilityValue={{min:1,max:ids.length,now:index+1}}
         accessibilityActions={[{name:'increment'},{name:'decrement'}]}
         onAccessibilityAction={({nativeEvent:{actionName}})=>{
@@ -108,11 +111,11 @@ export function JobPhotos({ids,initialId,caption}:{
         }}>
         {ids.map((id,i)=><View key={id} style={[s.dot,index===i && s.active]}/>)}
       </View>}
-      {caption?.(ids[index],index)}
     </View>
     <Modal visible={visible} statusBarTranslucent navigationBarTranslucent
       animationType={reduce?'none':'fade'} onRequestClose={close}>
-      {visible && <Screen title={title} onBack={close} scroll={false} testID="job-photo-viewer" footer={picker}>
+      {visible && <Screen title={title} onBack={close} end={action?.(ids[index],index)}
+        scroll={false} testID="job-photo-viewer" footer={picker}>
         <PhotoPages {...pages}/>
       </Screen>}
     </Modal>

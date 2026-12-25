@@ -43,7 +43,7 @@ export const profile = {
   },
   'Izmenite fotografije': {
     'sr-Cyrl': 'Измените фотографије', bs: 'Izmijenite fotografije', hr: 'Uredite fotografije', sl: 'Uredite fotografije',
-    mk: 'Уредете ги фотографиите', sq: 'Ndryshoni fotografitë', en: 'Edit photos',
+    mk: 'Уредете ги сликите', sq: 'Ndryshoni fotografitë', en: 'Edit photos',
   },
   'Sačuvaćete profil bez fotografija radova.': {
     'sr-Cyrl': 'Сачуваћете профил без фотографија радова.',
@@ -67,14 +67,14 @@ export const profile = {
     'sr-Cyrl': 'Објавите радове', bs: 'Objavite radove', hr: 'Objavite radove', sl: 'Objavite dela',
     mk: 'Објавете ги делата', sq: 'Publikoni punimet', en: 'Publish work samples',
   },
-  'Google Gemini proverava da li su nove fotografije prikladne za javni profil.': {
-    'sr-Cyrl': 'Google Gemini проверава да ли су нове фотографије прикладне за јавни профил.',
-    bs: 'Google Gemini provjerava jesu li nove fotografije prikladne za javni profil.',
-    hr: 'Google Gemini provjerava jesu li nove fotografije prikladne za javni profil.',
-    sl: 'Google Gemini preveri, ali so nove fotografije primerne za javni profil.',
-    mk: 'Google Gemini проверува дали новите фотографии се соодветни за јавниот профил.',
-    sq: 'Google Gemini kontrollon nëse fotografitë e reja janë të përshtatshme për profilin publik.',
-    en: 'Google Gemini checks whether the new photos are suitable for a public profile.',
+  'Google Gemini proverava nove fotografije pre javne objave.': {
+    'sr-Cyrl': 'Google Gemini проверава нове фотографије пре јавне објаве.',
+    bs: 'Google Gemini provjerava nove fotografije prije javne objave.',
+    hr: 'Google Gemini provjerava nove fotografije prije javne objave.',
+    sl: 'Google Gemini pred javno objavo preveri nove fotografije.',
+    mk: 'Google Gemini ги проверува новите фотографии пред јавно објавување.',
+    sq: 'Google Gemini kontrollon fotografitë e reja para publikimit në profilin publik.',
+    en: 'Google Gemini checks new photos before you share them publicly.',
   },
   'Lični podaci': {
     'sr-Cyrl': 'Лични подаци', bs: 'Lični podaci', hr: 'Osobni podaci', sl: 'Osebni podatki',

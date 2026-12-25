@@ -12,7 +12,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
 type Widget={
-  style?:{maxWidth?:string}
+  accessibilityLabel?:string;end?:React.ReactNode;onClose?():void
   testID?:string;children?:React.ReactNode;footer?:React.ReactNode;visible?:boolean;disabled?:boolean
   label?:string;loading?:boolean;mediaId?:string;kind?:string;limit?:number
   onReady?(ids:string[]):void;onPress?():void;onBack?():void
@@ -41,7 +41,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
   function widget(p:Widget){
     React.useLayoutEffect(()=>{controls.add(p);return ()=>{controls.delete(p)}})
     React.useImperativeHandle(p.ref,()=>({scrollTo:noop}))
-    return p.visible===false?null:h(React.Fragment,null,p.children,p.footer)
+    return p.visible===false?null:h(React.Fragment,null,p.end,p.children,p.footer)
   }
   const get=(id:string)=>[...controls].find(p=>p.testID===id)
   const find=(id:string)=>{const item=get(id);assert.ok(item,id);return item}
@@ -86,7 +86,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
       return body.op==='statuses'?{items:body.mediaIds!.map(result)}:result(body.mediaId!)
     }},
     '@/i18n':{useT:()=>t,useLocale:()=>({language:'sr-Latn',t})},'@/ui/theme':{color:{}},
-    '@/ui/controls':{T:noop,Button:widget,LinkButton:widget,Touch:widget,Notice:noop,Row:widget},
+    '@/ui/controls':{T:noop,Button:widget,IconButton:widget,LinkButton:widget,Touch:widget,Notice:noop,Row:widget},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},
     '@/ui/loading':{Reveal:widget},'@/ui/art':{Art:noop},'@/jobs/problem':{issue:noop},
     '@/auth/account':{useAccount:()=>({account:{userId:'owner',profile:{},preferences:{}}})},
@@ -125,6 +125,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
     sent.length=checks.length=discarded.length=refreshes.length=closed=0
     network=lostReview=false
     await render()
+    await fire(()=>find('work-tiles').onLayout!({nativeEvent:{layout:{width:278}}}))
   }
   const pick=(...ids:string[])=>fire(()=>find('picker').onReady!(ids))
   try{
@@ -135,8 +136,8 @@ test('work photos belong to an explicit selection and publication',async suite=>
       await pick('new')
       assert.equal(checks.length,0)
       assert.ok(!get('work-photos-save'))
-      await fire(()=>find('job-photo-viewport').onLayout!({nativeEvent:{layout:{width:240}}}))
-      await press('job-photo-1')
+      assert.ok(!get('job-photo-position'))
+      await press('work-photo-1')
       assert.ok(get('job-photo-viewer'))
       await fire(()=>find('job-photo-viewer').onBack!())
       await press('work-photos-check')
@@ -158,11 +159,13 @@ test('work photos belong to an explicit selection and publication',async suite=>
     })
     await suite.test('removal is staged, cancelling discards only uploads that were never saved',async()=>{
       await start()
-      assert.equal(find('work-photo-remove').style?.maxWidth,'100%')
-      await press('work-photo-remove')
+      assert.equal(find('work-photo-remove-0').accessibilityLabel,'Uklonite fotografiju, Fotografija 1')
+      await press('work-photo-remove-0')
       await pick('b','c','d','e','f','g')
       assert.ok(!get('picker'))
-      await press('work-photos-cancel')
+      assert.ok(!get('work-photos-cancel'))
+      await fire(()=>find('work-photos-editor').onClose!())
+      assert.equal(closed,1)
       await fire(()=>root.render(null))
       assert.deepEqual(discarded,['b','c','d','e','f','g'])
       assert.deepEqual(current.photoIds,['old'])
@@ -173,31 +176,35 @@ test('work photos belong to an explicit selection and publication',async suite=>
       await pick('good','denied')
       await press('work-photos-check')
       assert.ok(!get('work-photos-save'))
-      await press('work-photo-remove')
+      await press('work-photo-remove-2')
       assert.deepEqual(discarded,['denied'])
       await press('work-photos-save')
       assert.deepEqual(current.photoIds,['old','good'])
       assert.equal(checks.length,2)
     })
-    await suite.test('after paging through the batch, a rejection focuses the affected photo before removal',async()=>{
+    await suite.test('a rejection marks the right tile after viewing another photo',async()=>{
       await start()
       await pick('denied','good')
-      await fire(()=>find('job-photo-position').onAccessibilityAction!({nativeEvent:{actionName:'increment'}}))
-      assert.equal(find('job-photo-position').accessibilityValue?.now,3)
+      await press('work-photo-2')
+      await fire(()=>find('job-photo-viewer').onBack!())
       await press('work-photos-check')
-      assert.equal(find('job-photo-position').accessibilityValue?.now,2)
-      await press('work-photo-remove')
+      assert.ok(get('work-photo-denied-1'))
+      await press('work-photo-remove-1')
       assert.deepEqual(discarded,['denied'])
       await press('work-photos-save')
       assert.deepEqual(current.photoIds,['old','good'])
     })
-    await suite.test('removing the last photo after paging keeps the adjacent image selected',async()=>{
+    await suite.test('full screen removal follows the current photo, including after a resize',async()=>{
       await start()
       await pick('left','right')
-      await fire(()=>find('job-photo-position').onAccessibilityAction!({nativeEvent:{actionName:'increment'}}))
-      await press('work-photo-remove')
+      await press('work-photo-0')
+      await press('choose-job-photo-2')
+      await fire(()=>find('work-tiles').onLayout!({nativeEvent:{layout:{width:383}}}))
+      assert.equal(find('work-photo-remove-full').accessibilityLabel,'Uklonite fotografiju, Fotografija 3')
+      await press('work-photo-remove-full')
       assert.deepEqual(discarded,['right'])
-      assert.equal(find('job-photo-position').accessibilityValue?.now,2)
+      assert.ok(!get('job-photo-viewer'))
+      assert.ok(get('work-photo-1') && !get('work-photo-2'))
     })
     await suite.test('interrupted review checks status, a lost publication retries the same receipt',async()=>{
       await start()
@@ -211,7 +218,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
       await press('work-photos-save')
       assert.equal(closed,0)
       assert.deepEqual(current.photoIds,['old'])
-      assert.equal(find('work-photo-remove').disabled,true)
+      assert.equal(find('work-photo-remove-1').disabled,true)
       network=false
       await press('work-photos-save')
       assert.equal(closed,1)
@@ -257,7 +264,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
       await render()
       await press('work-photos-refresh')
       assert.ok(!get('work-photos-save'))
-      await press('work-photo-remove')
+      await press('work-photo-remove-1')
       await press('work-photos-refresh')
       network=false
       await press('work-photos-save')
@@ -269,8 +276,8 @@ test('work photos belong to an explicit selection and publication',async suite=>
       for (const shown of [['visible'],['other','visible'],['other']]) {
         await start(work(stored))
         publicView.work.photoIds=[...shown]
-        await press('work-photo-remove')
-        await press('work-photo-remove')
+        await press('work-photo-remove-0')
+        await press('work-photo-remove-0')
         await press('work-photos-save')
         assert.deepEqual(current.photoIds,[])
         assert.deepEqual(publicView.work.photoIds,shown.filter(id=>id==='other'))
@@ -279,7 +286,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
     })
     await suite.test('paused work can remove its last photo without sending an existing file to Gemini',async()=>{
       await start(work(['saved'],false))
-      await press('work-photo-remove')
+      await press('work-photo-remove-0')
       assert.equal(find('work-photos-save').label,'Sačuvajte izmene')
       await press('work-photos-save')
       assert.deepEqual(current.photoIds,[])

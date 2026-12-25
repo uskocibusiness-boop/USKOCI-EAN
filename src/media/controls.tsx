@@ -8,7 +8,7 @@ import {
   useAudioPlayer, useAudioPlayerStatus, useAudioRecorder,
   type RecordingOptions, type RecordingStatus,
 } from 'expo-audio'
-import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon, XIcon } from '@/ui/icons'
+import { ArrowsClockwiseIcon, ImageIcon, MicrophoneIcon, PauseIcon, PlayIcon, PlusIcon, XIcon } from '@/ui/icons'
 import { backend } from '@/data/client'
 import { Failure } from '@/data/rpc'
 import { explain } from '@/data/errors'
@@ -53,14 +53,14 @@ function useBoundary(cancel: (externalDialog: boolean) => void) {
 }
 
 type PhotoButtonProps = {
-  label?: string; compact?: boolean; disabled?: boolean; onBusyChange?: (busy: boolean) => void
+  label?: string; compact?: boolean; tile?: number; disabled?: boolean; onBusyChange?: (busy: boolean) => void
   onPhotoError?: (message?: string) => void
 } & ({ kind: PhotoKind; onReady: (id: string) => void } |
   { kind: 'TASK_PHOTO'; limit: number; maxBytes?: number; beforePick?: (proceed:()=>void)=>void
     onReady: (ids: string[], sizes: Record<string,number>) => void })
 
 export function PhotoButton(props: PhotoButtonProps) {
-  const { kind, label, disabled, compact = false, onBusyChange } = props
+  const { kind, label, disabled, compact = false, tile, onBusyChange } = props
   const t = useT()
   const text = label ?? t('Dodajte fotografiju')
   const job = useRef<AbortController | null>(null)
@@ -99,11 +99,13 @@ export function PhotoButton(props: PhotoButtonProps) {
   }
   const request = 'beforePick' in props ? props.beforePick : undefined
   return <View style={styles.column}>
-    <Touch style={[styles.choose, compact ? styles.compact : null]} disabled={busy || disabled}
+    <Touch style={[styles.choose, compact && styles.compact, tile ? [styles.addTile,{width:tile,height:tile}] : null]}
+      disabled={busy || disabled}
       accessibilityLabel={text} accessibilityState={{ busy }} onPress={request ? ()=>request(choose) : choose}
       testID="media-pick-photo">
-      {busy ? <ActivityIndicator color={color.green} /> : <Art name="camera" size={compact ? 29 : 36} />}
-      {!compact && <T tone="action" ink={color.green} style={styles.label}>{text}</T>}
+      {busy ? <ActivityIndicator color={color.green} /> : tile ? <PlusIcon size={30} color={color.green}/> :
+        <Art name="camera" size={compact ? 29 : 36} />}
+      {!tile && !compact && <T tone="action" ink={color.green} style={styles.label}>{text}</T>}
     </Touch>
     {error && <Notice text={error}/>}
   </View>
@@ -503,6 +505,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', minHeight: 54, alignItems: 'center', justifyContent: 'center',
     gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: color.tint, borderRadius: 16,
   },
+  addTile: { borderWidth: 1, borderColor: color.strongLine, backgroundColor: color.paper, borderStyle: 'dashed' },
   compact: { minHeight: 46, width: 46, paddingHorizontal: 0, borderRadius: 23 },
   label: { maxWidth: '100%', flexShrink: 1, textAlign: 'center' },
   placeholder: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
