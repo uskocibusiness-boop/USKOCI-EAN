@@ -21,6 +21,7 @@ import { TaskMap } from '@/map'
 import { ReviewPhotos, type DraftPhotos } from './photos'
 import { minutesLabel, scheduleLabel } from '@/jobs/format'
 import { PriceLine } from '@/jobs/card'
+import { JobPhotos } from '@/jobs/photos'
 import { issue } from '@/jobs/problem'
 import { selectedPoints, readyPoints, stops, type Confirmed, type Draft, type InterviewFocus } from './models'
 import type { SessionState } from './session'
@@ -77,7 +78,10 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
   const superseded=!!old && old.version>(d.baseProfileVersion ?? 0)
   const diff=useMemo(()=>old && old.version===d.baseProfileVersion ? compareWork(old,d) : undefined,[old,d])
   const [approved,approve]=useState<string>()
-  const revision=[account.userId,d.id,d.version,d.baseProfileVersion].join(':')
+  // The gallery can change without invalidating an open draft. When resuming,
+  // keep the confirmation tied to the exact list shown on this screen.
+  const resuming = old && !old.active && diff ? old.photoIds ?? [] : undefined
+  const revision=[account.userId,d.id,d.version,d.baseProfileVersion,JSON.stringify(resuming)].join(':')
   const checked=approved===revision
   const reviewNeeded=editing && (!diff || (diff.confirm && !checked))
   const split = work && separateAreas(a.services)
@@ -137,7 +141,9 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     if (blocked) return
     if (missing >= 0) edit(missing)
     else if (confirmPoints) void session.mutate('drafts.points',{points},undefined,d)
-    else if (work) void session.mutate('work.accept',{profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true},ai.serviceApproval(),d)
+    else if (work) void session.mutate('work.accept',{
+      profileVersion:d.baseProfileVersion ?? 0,confirmCapacity:true,...(resuming && {previousIds:resuming}),
+    },ai.serviceApproval(),d)
     else if (changeTime || pastDeadline(cutoff)) change({field:'time'})
     else void session.mutate('tasks.publish',{},ai.serviceApproval(),d)
   }
@@ -184,7 +190,7 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
     </>}
     {work && <>
       <T tone="section">{t('Usluge koje nudite')}</T>
-      <T tone="detail" muted>{t('Spisak usluga i područja rada vidite samo vi.')}</T>
+      <T tone="detail" muted>{t('Ovaj spisak vidite samo vi.')}</T>
     </>}
     {diff && <WorkChanges diff={diff}/>}
     {editing && !diff && (profile.isFetching ?
@@ -233,6 +239,11 @@ export function DraftReview({ assist, draft:d, session, photos, onBack, change }
       {!editing && !!a.bio && <>
         <T tone="card" accessibilityRole="header">{t('Javni opis „O meni“')}</T>
         <T style={s.body} selectable>{a.bio}</T>
+      </>}
+      {!!resuming?.length && <>
+        <T tone="card" accessibilityRole="header">{t('Moji radovi')}</T>
+        <T tone="detail" muted>{t('Radovi su javni samo dok je radni profil aktivan.')}</T>
+        <JobPhotos ids={resuming}/>
       </>}
       {activating && diff?.confirm && <Check checked={checked} label={t('Potvrđujem navedene izmene profila.')}
         disabled={disabled || session.progress!=='idle'} testID="confirm-work-changes"

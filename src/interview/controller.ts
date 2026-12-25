@@ -466,7 +466,11 @@ export function createDraftController(userId:string, role:Role, existing:string|
       // An approval cannot be replayed against a different preview. Keep
       // any text, but do not transfer a field or private photos to it.
       if (current.version!==version) restoreRevision(prior)
-      if (await settle(op,input())) set({issue:rejected ?? io.failure(current.stage==='READY'?'STALE':'NOT_READY')})
+      if (await settle(op,input())) {
+        if (op.op==='work.accept' && rejected?.code==='STALE' && Array.isArray(op.body.previousIds))
+          io.invalidate(true)
+        set({issue:rejected ?? io.failure(current.stage==='READY'?'STALE':'NOT_READY')})
+      }
     }
     async function reread(rejected=false) {
       const current=await refresh()

@@ -1,7 +1,8 @@
-import { useMemo, useState, type ReactNode } from 'react'
-import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useMemo, useState } from 'react'
+import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
-import { BellIcon, CheckCircleIcon, EyeSlashIcon, PencilSimpleIcon, PauseIcon, PlayIcon } from '@/ui/icons'
+import { BellIcon, CaretRightIcon, ClockCounterClockwiseIcon, ListChecksIcon, MapPinIcon, PauseIcon,
+  PencilSimpleIcon, PlayIcon, StarIcon, WalletIcon } from '@/ui/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { Failure } from '@/data/rpc'
@@ -10,14 +11,15 @@ import { invalidateInterview } from '@/interview/home-resume'
 import { explain } from '@/data/errors'
 import { useLocale, useT } from '@/i18n'
 import { issue } from '@/jobs/problem'
-import { marketName } from '@/region'
+import { countText } from '@/i18n/quantities'
+import { localeTags, marketName } from '@/region'
 import { namedAreas } from '@/places/territories'
 import { Art } from '@/ui/art'
-import { Button, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
+import { Button, IconButton, LinkButton, Notice, Row, T, Touch } from '@/ui/controls'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
-import type { WorkerDraft, WorkProfile } from './models.ts'
+import type { PersonView, WorkerDraft, WorkProfile } from './models.ts'
 import { serviceHandoff } from './logic.ts'
 import { back, Group, Portrait, Retry, Section, useVisit } from './shared.tsx'
 import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces, type WorkPlace } from './worker.ts'
@@ -56,20 +58,11 @@ function Services({ items, shared = [], prominent = false }: {
           <T tone="action" style={s.serviceLabel}>{service.label}</T>
           <CapacityBadge capacity={service.capacity} own/>
         </View>
-        <View style={s.delivery}>
-          <View>
-            <Art name={modes.includes('ON_SITE') ? 'map' : 'remote'} size={prominent ? 30 : 26} />
-            {modes.includes('ON_SITE') && modes.includes('REMOTE') &&
-              <View style={s.both}><Art name="remote" size={prominent ? 17 : 15}/></View>}
-          </View>
-          <View style={s.copy}>
-            <T tone="detail" muted>{where}</T>
-            {!!areas && <T tone="detail">{areas}</T>}
-            {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
-            {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
-              .map(country => marketName(country, language)).join(', ')}</T>}
-          </View>
-        </View>
+        <T tone="detail" muted>{where}</T>
+        {!!areas && <T tone="detail">{areas}</T>}
+        {handoff?.localExchange && <T tone="detail">{t('Lična predaja')} · {handoff.localExchange.city}</T>}
+        {handoff?.shippingCountries && <T tone="detail">{t('Slanje predmeta')} · {handoff.shippingCountries
+          .map(country => marketName(country, language)).join(', ')}</T>}
       </View>
     </View>
   })
@@ -77,7 +70,7 @@ function Services({ items, shared = [], prominent = false }: {
 
 function Places({ items }: { items: WorkPlace[] }) {
   const t = useT()
-  return items.map((item, i) => <Row key={i} art={item.art} label={item.label}
+  return items.map((item, i) => <Row key={i} icon={MapPinIcon} label={item.label}
     detail={item.radiusKm ? t('Do {n} km', { n: item.radiusKm }) : undefined} />)
 }
 
@@ -87,29 +80,46 @@ export function Bio({ text, published = false }: { text: string | null; publishe
   return <Section title={published ? t('Javni opis „O meni“') : t('O meni')}><T style={s.bio} selectable>{text}</T></Section>
 }
 
-function OfferSummary({ work, edit }: { work: WorkProfile; edit: ReactNode }) {
+function WorkIdentity() {
   const { t, language } = useLocale()
+  const { account } = useAccount()
   const { width, fontScale } = useWindowDimensions()
-  const compact = width / fontScale < 270
+  const compact = width / fontScale < 255
+  const focused = useIsFocused()
+  // Both roles share this public reputation, including while work is paused.
+  const detail = useRead<PersonView>('work.person', { userId: account.userId }, focused, 15_000)
+  const person = !detail.isError && detail.data?.person?.id === account.userId ? detail.data.person : undefined
+  const score = person?.rating?.toLocaleString(localeTags[language], { maximumFractionDigits: 2 })
+  const reviews = !person ? t('Ocene') : person.reviews ? countText('review',person.reviews,language) : t('Još nema ocena')
+  const id = encodeURIComponent(account.userId)
+  return <Group>
+    <View style={[s.owner, compact && s.column]}>
+      <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 70 : 84} flat/>
+      <View style={compact ? s.center : s.copy}>
+        <T tone="section" style={compact && s.centerText}>{account.profile.name}</T>
+        <Touch accessibilityRole="link" testID="worker-ratings" style={s.link}
+          accessibilityLabel={[score, reviews].filter(Boolean).join(', ')} onPress={() => router.push('/ocene/' + id)}>
+          {score ? <Art name="rating" size={20} /> : <StarIcon size={19} color={color.secondary}/>}
+          <T tone="detail" style={s.shrink}>{score && <T tone="action">{score} · </T>}{reviews}</T>
+        </Touch>
+        <Touch testID="work-public" style={s.link} onPress={() => router.push('/osoba/' + id)}
+          accessibilityLabel={t('Pogledajte javni profil')} accessibilityRole="link">
+          <T tone="action" ink={color.green} style={s.shrink}>{t('Javni profil')}</T>
+          <CaretRightIcon size={16} color={color.green}/>
+        </Touch>
+      </View>
+    </View>
+  </Group>
+}
+
+function OfferSummary({ work }: { work: WorkProfile }) {
+  const { t, language } = useLocale()
   const [open, show] = useState<'services' | 'places'>()
   const places = useMemo(() => workPlaces(work, language), [work, language])
   const { services } = work
-  const { account } = useAccount()
   return <>
-    <Group>
-      <Touch onPress={() => router.push('/osoba/' + encodeURIComponent(work.userId))}
-        style={[s.owner, compact && { gap: 9 }]} testID="work-public" accessibilityLabel={t('Pogledajte javni profil')}>
-        <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 49 : 62} flat/>
-        <View style={s.copy}>
-          <T tone="card">{account.profile.name}</T>
-          <T tone="detail" ink={color.green}>{t('Pogledajte javni profil')}</T>
-        </View>
-        {!compact && <Art name="workProfile" size={39}/>}
-      </Touch>
-      <View style={s.edit}>{edit}</View>
-    </Group>
     <Section title={t('Usluge koje nudite')}>
-      <T tone="detail" muted style={s.private}>{t('Spisak usluga i područja rada vidite samo vi.')}</T>
+      <T tone="detail" muted style={s.private}>{t('Ovaj spisak vidite samo vi.')}</T>
       <Services items={services.slice(0, 2)} shared={places} prominent />
       {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
         label={t('Sve usluge ({n})', { n: services.length })} />}
@@ -136,13 +146,11 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
     <Group>
       <Touch quiet style={s.control} onPress={toggle} disabled={disabled} testID="worker-toggle"
         accessibilityLabel={visibility + '. ' + action}>
-        {work.active ? <CheckCircleIcon size={24} color={color.green} weight="fill" /> :
-          <EyeSlashIcon size={24} color={color.amber} />}
+        <View style={s.controlIcon}><Toggle size={23} color={color.green}/></View>
         <View style={s.copy}>
           <T>{visibility}</T>
           <T tone="detail" ink={color.green}>{action}</T>
         </View>
-        <Toggle size={20} weight="fill" color={color.green} />
       </Touch>
       <Rule />
       <Row label={t('Preporuke zadataka')} icon={BellIcon} testID="worker-notifications"
@@ -150,10 +158,10 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
         onPress={() => router.push('/podesavanja/obavestenja')} />
     </Group>
     <Group>
-      <Row art="tasks" testID="worker-jobs" label={work.active ? t('Zadaci za mene') : t('Pogledajte zadatke')}
+      <Row icon={ListChecksIcon} testID="worker-jobs" label={work.active ? t('Zadaci za mene') : t('Pogledajte zadatke')}
         onPress={() => router.navigate(jobs)} />
       <Rule />
-      <Row art="money" testID="worker-earnings" label={t('Moja zarada')} onPress={() => router.push('/zarada')} />
+      <Row icon={WalletIcon} testID="worker-earnings" label={t('Moja zarada')} onPress={() => router.push('/zarada')} />
     </Group>
   </>
 }
@@ -161,7 +169,7 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
 function DraftLink({ draft, disabled }: { draft: WorkerDraft; disabled: boolean }) {
   const t = useT()
   return <Group>
-    <Row art="resume" label={t('Nastavite nacrt')} testID="worker-continue"
+    <Row icon={ClockCounterClockwiseIcon} label={t('Nastavite nacrt')} testID="worker-continue"
       disabled={disabled} onPress={() => openWorker(draft.id)} />
   </Group>
 }
@@ -216,22 +224,21 @@ export function WorkScreen() {
   }
   const update = <LinkButton label={t('Učitajte sačuvane podatke')} onPress={retry} disabled={busy} />
   const loading = result.isPending || (!work && drafts.isPending)
-  // The same visible action resumes a compatible draft. Loading drafts must
-  // never hide the saved profile or permit an accidental second edit.
-  const editControl = <Row icon={PencilSimpleIcon} label={t('Izmenite radni profil')}
-    detail={stale ? t('Učitajte sačuvane podatke') : drafts.isError ? t('Pokušajte ponovo') :
-      draft ? t('Nastavite razgovor') : undefined}
+  const editControl = !error && work && <IconButton plain icon={PencilSimpleIcon} ink={color.green}
+    style={s.edit} label={t('Izmenite radni profil')}
     testID={drafts.isError ? 'worker-drafts-retry' : draft ? 'worker-continue' : list ? 'worker-edit' : 'worker-edit-loading'}
-    disabled={!!confirm || editBusy || drafts.isPending} onPress={() => void edit()}
-    trailing={!confirm && (action.pending || drafts.isPending)
-      ? <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')} /> : undefined} />
-  return <Screen title={t('Radni profil')} onBack={back} wash testID="worker-profile">
+    disabled={!!confirm || editBusy || drafts.isPending} onPress={() => void edit()} />
+  return <Screen title={t('Radni profil')} onBack={back} end={editControl} wash testID="worker-profile">
     {error ? <Retry error={error} reload={retry} /> : loading ? <ListLoading variant="messages" count={3} /> :
       work ? <Reveal style={s.list}>
-        <OfferSummary work={work} edit={editControl} />
+        <WorkIdentity />
         <Notice text={confirm ? undefined : explain(t, action.error)} />
-        <Bio text={work.bio} published={work.active} />
+        {stale || drafts.isError || draft ? <LinkButton style={s.resume} disabled={editBusy || !!confirm}
+          onPress={() => void edit()} label={stale ? t('Učitajte sačuvane podatke') :
+            drafts.isError ? t('Pokušajte ponovo') : t('Nastavite razgovor')} /> : null}
         <WorkGallery ids={work.photoIds} active={work.active} onEdit={() => setGallery(work)} disabled={busy || stale} />
+        <OfferSummary work={work} />
+        <Bio text={work.bio} published={work.active} />
         <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
       </Reveal> : draft ? <>
         <DraftLink draft={draft} disabled={editBusy || stale} />
@@ -240,7 +247,7 @@ export function WorkScreen() {
         detail={t('Opišite čime se bavite i gde radite da biste dobili preporuke zadataka.')}
         action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
     {!error && !loading && drafts.isError && <Group>
-      <Row art="resume" label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
+      <Row icon={ClockCounterClockwiseIcon} label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
       {!work && <LinkButton label={t('Pokušajte ponovo')} testID="worker-drafts-retry" disabled={drafts.isFetching}
         onPress={() => void drafts.refetch({ cancelRefetch: false })} />}
     </Group>}
@@ -273,16 +280,21 @@ export function WorkScreen() {
 
 const s = StyleSheet.create({
   list: { gap: 17 },
-  owner: {flexDirection:'row',alignItems:'center',gap:14,paddingVertical:15},
-  edit:{backgroundColor:color.tint,borderRadius:16,paddingHorizontal:12,marginBottom:13},
+  owner: {flexDirection:'row',alignItems:'center',gap:18,paddingTop:15,paddingBottom:8},
+  column:{flexDirection:'column',gap:10},
+  center:{alignItems:'center',maxWidth:'100%'},
+  centerText:{textAlign:'center'},
+  link:{flexDirection:'row',alignItems:'center',gap:6,minHeight:44,maxWidth:'100%'},
+  shrink:{flexShrink:1},
+  edit:{backgroundColor:color.tint},
+  resume:{alignSelf:'flex-start'},
   private:{paddingTop:13},
-  copy: { flex: 1, minWidth: 0, gap: 4 },
-  both: { position:'absolute',right:-4,bottom:-3,padding:1,borderRadius:14,backgroundColor:color.paper },
-  offer: { gap: 6, paddingVertical: 12 },
+  copy: { flex: 1, minWidth: 0 },
+  offer: { gap:4, paddingVertical:14 },
   offerTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
     columnGap: 10, rowGap: 4 },
   serviceLabel: { maxWidth: '100%' },
-  delivery: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  controlIcon:{width:32,alignItems:'center'},
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },
   bio: { paddingVertical: 13 },
 })

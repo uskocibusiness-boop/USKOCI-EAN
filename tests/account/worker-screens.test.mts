@@ -28,7 +28,7 @@ const compiled=['work','profile','work-photos'].map(name=>ts.transpileModule(
 type Control={testID?:string;label?:string;detail?:string;disabled?:boolean;onPress?:()=>void;
   end?:React.ReactNode;children?:React.ReactNode}
 // Keep the real screens and handlers. Native controls only record their props.
-function screen(which:'work'|'person'|'public',primary:object,drafts:object,language:'sr-Latn'|'sr-Cyrl'='sr-Latn',viewer=owner) {
+function screen(which:'work'|'person'|'public',primary:object,drafts:object,language:'sr-Latn'|'sr-Cyrl'='sr-Latn',viewer=owner,reputation:object={}) {
   const buttons=new Map<string,Control>(),requests:string[]=[],routes:string[]=[],photos:string[][]=[]
   const noop=()=>null, box=(p:Control)=>p.children
   const control=(p:Control)=>{
@@ -37,7 +37,7 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     return p.children
   }
   const read=(op:string)=>({isFetching:false,isPending:false,isError:false,
-    ...(op==='drafts.list'?drafts:primary),refetch:()=>requests.push(op)})
+    ...(op==='drafts.list'?drafts:op==='work.person' && which==='work'?reputation:primary),refetch:()=>requests.push(op)})
   const go=(route:string)=>routes.push(route)
   const t=(s:string,args?:{n:number})=>(language==='sr-Cyrl' ? labels[s as keyof typeof labels]?.[language] ?? s : s)
     .replace('{n}',String(args?.n??''))
@@ -50,8 +50,9 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
     '@/data/errors':{explain:noop},'@/jobs/problem':{issue:noop},'@/i18n':{useT:()=>t,useLocale:()=>({t,language})},
     '@/jobs/photos':{JobPhotos:({ids}:{ids:string[]})=>{photos.push(ids);return 'gallery'}},
     '@/ui/theme':{color:{}},'@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/art':{Art:noop},
-    '@/ui/controls':{Row:control,Touch:control,IconButton:control,Button:control,T:box,LinkButton:control,Notice:noop},
-    '@/ui/page':{Empty:()=> 'create',Rule:noop,Screen:(p:Control)=>React.createElement(React.Fragment,null,p.end,p.children),Sheet:noop},
+    '@/ui/controls':{Row:control,Touch:control,IconButton:(p:Control)=>{control(p);return p.testID??null},Button:control,T:box,LinkButton:control,Notice:noop},
+    '@/ui/page':{Empty:()=> 'create',Rule:noop,Screen:(p:Control)=>React.createElement(React.Fragment,null,
+      p.end && React.createElement('header',null,p.end),p.children),Sheet:noop},
     '@/ui/loading':{ListLoading:()=> 'pending',Reveal:box},
     './worker.ts':worker,'./service-capacity':{CapacityHelp:noop,CapacityBadge:noop},'./logic.ts':logic,'@/region':region,
     '@/places/territories':territories,'@/i18n/quantities':quantities,
@@ -91,10 +92,33 @@ test('only active work samples appear between the public bio and ratings, includ
       assert.deepEqual(view(other,viewer).photos,[])
   }
   const paused=screen('work',{data:{...profile,active:false}},{data:[]})
-  assert.match(paused.text,/Profil je sačuvan.*gallery.*Radovi će biti vidljivi.*Profil je na pauzi/)
+  assert.match(paused.text,/gallery.*Radovi će biti vidljivi.*Profil je sačuvan.*Profil je na pauzi/)
   assert.ok(paused.buttons.has('work-photos-edit'))
   assert.deepEqual(paused.photos,[photoIds])
   assert.ok(!screen('work',{data:null},{data:[]}).buttons.has('work-photos-edit'))
+})
+
+test('zaglavlje nudi izmenu, istu reputaciju i javni profil, a radovi se vide pre usluga',()=>{
+  const service={id:'a',label:'Obrada fotografija',modes:['REMOTE'],capacity:'PRIVATE'}
+  const data={...work,photoIds:['a'],services:[service]}
+  const rated={person:{...person,reviews:3,rating:4.67}}
+  for(const [language,word] of [['sr-Latn','ocene'],['sr-Cyrl','оцене']] as const) {
+    const page=screen('work',{data},{data:[]},language,owner,{data:rated})
+    assert.match(page.text,new RegExp('<header>worker-edit</header>.*4,67.*3 '+word+'.*gallery.*Obrada fotografija'))
+    page.press('worker-ratings')
+    page.press('work-public')
+    assert.deepEqual(page.routes,['/ocene/'+owner,'/osoba/'+owner])
+    assert.ok(page.buttons.has('work-photos-edit'))
+  }
+  for(const missing of [loading,failed,{data:{person:{...rated.person,id:empty.id}}}]) {
+    const page=screen('work',{data},{data:[]},'sr-Latn',owner,missing)
+    assert.doesNotMatch(page.text,/4,67|3 ocene|Još nema ocena/)
+    page.press('worker-ratings')
+    assert.deepEqual(page.routes,['/ocene/'+owner])
+  }
+  const fresh=screen('work',{data:work},{data:[]},'sr-Latn',owner,{data:{person}})
+  assert.match(fresh.text,/Još nema ocena/)
+  assert.ok(fresh.buttons.has('work-photos-edit'))
 })
 
 test('samo radni profil prikazuje usluge i predaju, javni prikaz ostavlja opis i ocene',()=>{

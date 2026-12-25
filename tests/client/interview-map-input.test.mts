@@ -143,6 +143,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     '@/data/requests':{useRead:(op:string,_body:object,enabled:boolean)=>{
       assert.equal(op,'work.profile');compareProfile=enabled;return savedWork
     }},
+    '@/jobs/photos':{JobPhotos:({ids}:{ids:string[]})=>h(Control,{testID:'resume-samples',value:ids.join(',')})},
     './work-comparison':require('../../src/interview/work-comparison.ts'),
     '@/places/names':require('../../src/places/names.ts'),
     './geo':geo,'./point-flow':points,'./map-suggestions':suggestions,'./route-memory':routes,
@@ -998,6 +999,29 @@ test('inline maps preserve pending input and only offer a saved route for review
       await press('confirm-work-changes')
       await press('accept-draft')
       assert.deepEqual(writes,[['work.accept',{profileVersion:5,confirmCapacity:true},null,session.draft]])
+      assert.ok(!widgets.has('resume-samples'))
+      writes.length=0
+      savedWork.data={...profile,active:false,photoIds:['painting','floor']}
+      await show()
+      assert.equal(find('resume-samples').value,'painting,floor')
+      assert.equal(occurrences('Radovi su javni samo dok je radni profil aktivan.'),1)
+      assert.equal(find('accept-draft').disabled,true,'consent from the active profile is not reused')
+      await press('confirm-work-changes')
+      savedWork.data={...profile,active:false,photoIds:['wall']}
+      await show()
+      assert.equal(find('resume-samples').value,'wall')
+      assert.equal(find('accept-draft').disabled,true,'the confirmed gallery was replaced on another device')
+      await press('confirm-work-changes')
+      await press('accept-draft')
+      assert.deepEqual(writes,[['work.accept',{profileVersion:5,confirmCapacity:true,previousIds:['wall']},null,session.draft]])
+      writes.length=0
+      savedWork.data={...profile,active:false}
+      await show()
+      assert.ok(!widgets.has('resume-samples'))
+      assert.equal(occurrences('Radovi su javni samo dok je radni profil aktivan.'),0)
+      await press('confirm-work-changes')
+      await press('accept-draft')
+      assert.deepEqual(writes,[['work.accept',{profileVersion:5,confirmCapacity:true,previousIds:[]},null,session.draft]])
       savedWork.data=undefined
       writes.length=0
     })

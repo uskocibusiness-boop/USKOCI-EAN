@@ -9,6 +9,11 @@ export const profile = {
     'sr-Cyrl': 'Радови', bs: 'Radovi', hr: 'Radovi', sl: 'Dela',
     mk: 'Дела', sq: 'Punime', en: 'Work samples',
   },
+  'Dodajte do šest fotografija': {
+    'sr-Cyrl': 'Додајте до шест фотографија', bs: 'Dodajte do šest fotografija', hr: 'Dodajte do šest fotografija',
+    sl: 'Dodajte do šest fotografij', mk: 'Додајте најмногу шест фотографии', sq: 'Shtoni deri në gjashtë fotografi',
+    en: 'Add up to six photos',
+  },
   'Pokažite svoj rad na najviše šest fotografija.': {
     'sr-Cyrl': 'Покажите свој рад на највише шест фотографија.',
     bs: 'Pokažite svoj rad na najviše šest fotografija.',

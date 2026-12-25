@@ -54,14 +54,11 @@ export const work = {
     'sr-Cyrl': 'Спремно за преглед', bs: 'Spremno za pregled', hr: 'Spremno za pregled',
     sl: 'Pripravljeno za pregled', mk: 'Подготвено за преглед', sq: 'Gati për shqyrtim', en: 'Ready for review',
   },
-  'Spisak usluga i područja rada vidite samo vi.': {
-    'sr-Cyrl': 'Списак услуга и подручја рада видите само ви.',
-    bs: 'Samo vi vidite spisak usluga i područja rada.',
-    hr: 'Samo vi vidite popis usluga i područja rada.',
-    sl: 'Seznam storitev in območij dela vidite samo vi.',
-    mk: 'Само вие го гледате списокот на услуги и подрачја на работа.',
-    sq: 'Vetëm ju e shihni listën e shërbimeve dhe zonave të punës.',
-    en: 'Only you can see your list of services and work areas.',
+  'Ovaj spisak vidite samo vi.': {
+    'sr-Cyrl': 'Овај списак видите само ви.',
+    bs: 'Samo vi vidite ovaj spisak.', hr: 'Samo vi vidite ovaj popis.',
+    sl: 'Ta seznam vidite samo vi.', mk: 'Само вие го гледате овој список.',
+    sq: 'Vetëm ju mund ta shihni këtë listë.', en: 'Only you can see this list.',
   },
   'Javni opis „O meni“': {
     'sr-Cyrl': 'Јавни опис „О мени“', bs: 'Javni opis „O meni“', hr: 'Javni opis „O meni“',

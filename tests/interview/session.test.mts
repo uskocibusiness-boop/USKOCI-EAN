@@ -2180,6 +2180,23 @@ test('revocation between the verified response and journal settlement clears the
   }
 })
 
+test('a stale gallery when resuming refreshes the profile without discarding the open draft',async()=>{
+  const app=fixture()
+  const draft=app.record(previous)
+  draft.stage='READY'
+  draft.baseProfileVersion=2
+  const page=await app.open('WORKER',draft.id)
+  app.io.commit=async op=>{ app.commits.push(op); throw fail('STALE') }
+  await page.mutate('work.accept',{profileVersion:2,confirmCapacity:true,previousIds:[]})
+  assert.equal(page.snapshot().pending,undefined)
+  assert.deepEqual(page.snapshot().issue,fail('STALE'))
+  assert.equal(page.snapshot().draft?.id,draft.id)
+  assert.ok(!page.snapshot().draft?.profileChanged)
+  assert.deepEqual(app.changed,[true])
+  assert.equal(app.commits.length,1)
+  page.close()
+})
+
 test('a changed worker profile preserves the draft but cannot be reactivated from an older conversation',async()=>{
   for (const mode of ['rejected','after-read','no-receipt','history'] as const) {
     const app=fixture()

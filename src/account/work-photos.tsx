@@ -10,10 +10,12 @@ import { discardMedia, PhotoButton } from '@/media'
 import { blocked, chosenPhotos, selectionPlan } from '@/media/photo-decisions'
 import { PhotoNotice, useRetryTime } from '@/media/photo-notice'
 import { usePhotoCheck } from '@/media/use-photo-check'
-import { Button, LinkButton, Notice, T } from '@/ui/controls'
+import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { ImageIcon, PlusIcon } from '@/ui/icons'
+import { color } from '@/ui/theme'
 import { Sheet } from '@/ui/page'
 import type { PersonView, WorkProfile } from './models.ts'
-import { Section } from './shared.tsx'
+import { Group, Section } from './shared.tsx'
 import { samePhotos, sameWork } from './worker.ts'
 
 const limit=6
@@ -22,15 +24,21 @@ export function WorkGallery({ids=[],active,onEdit,disabled}:{
   ids?:string[];active:boolean;onEdit?:()=>void;disabled?:boolean
 }) {
   const t=useT()
-  if (!onEdit && (!active || !ids.length)) return null
+  if (!ids.length) return onEdit ? <Group>
+    <View testID="work-photos">
+      <Row testID="work-photos-edit" icon={ImageIcon} label={t('Moji radovi')}
+        detail={t('Dodajte do šest fotografija')} disabled={disabled} onPress={onEdit}
+        trailing={<PlusIcon color={color.green} size={22}/>}/>
+    </View>
+  </Group> : null
+  if (!onEdit && !active) return null
   return <Section title={onEdit?t('Moji radovi'):t('Radovi')}>
     <View style={s.gallery} testID={onEdit?'work-photos':'public-work-photos'}>
-      {!!ids.length && <JobPhotos ids={ids}/>}
+      <JobPhotos ids={ids}/>
       {onEdit && <>
-        {!ids.length && <T tone="detail" muted>{t('Pokažite svoj rad na najviše šest fotografija.')}</T>}
         {!active && <T tone="detail" muted>{t('Radovi će biti vidljivi kada aktivirate radni profil.')}</T>}
         <Button testID="work-photos-edit" variant="soft" disabled={disabled} onPress={onEdit}
-          label={ids.length?t('Izmenite fotografije'):t('Izaberite fotografije')}/>
+          label={t('Izmenite fotografije')}/>
       </>}
     </View>
   </Section>
