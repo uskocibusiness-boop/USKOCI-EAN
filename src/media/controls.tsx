@@ -531,7 +531,7 @@ const styles = StyleSheet.create({
   },
   plus: { flexWrap: 'nowrap', width: 48, height: 48, minHeight: 48, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: color.paper },
   addTile: { flexWrap: 'nowrap', borderWidth: 1, borderColor: color.strongLine, backgroundColor: color.paper, borderStyle: 'dashed' },
-  compact: { minHeight: 46, width: 46, paddingHorizontal: 0, borderRadius: 23 },
+  compact: { minHeight: 48, width: 48, paddingHorizontal: 0, borderRadius: 24 },
   label: { maxWidth: '100%', flexShrink: 1, textAlign: 'center' },
   placeholder: { justifyContent: 'center', alignItems: 'center', overflow: 'hidden' },
   microphone: { width: 48, height: 48, borderRadius: 24, backgroundColor: color.green },

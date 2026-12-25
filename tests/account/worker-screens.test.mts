@@ -78,6 +78,20 @@ function screen(which:'work'|'person'|'public',primary:object,drafts:object,lang
   return {buttons,press,requests,routes,text,photos}
 }
 
+test('the public profile shows an unrated state once and keeps ratings accessible without written comments',()=>{
+  const view=(reviews:number)=>screen('public',{data:{
+    person:{...person,name:'Ana',reviews,rating:reviews?5:null},
+    ratings:reviews ? [{id:'r',comment:'  ',score:5,asWorker:true}] : [],
+  }},{data:[]},'sr-Latn',empty.id)
+  const fresh=view(0)
+  assert.match(fresh.text,/Još nema ocena/)
+  assert.doesNotMatch(fresh.text,/Komentari|Nema komentara/)
+  assert.ok(!fresh.buttons.has('Sve ocene'))
+  const rated=view(1)
+  assert.doesNotMatch(rated.text,/Komentari|Nema komentara|Još nema ocena/)
+  assert.ok(rated.buttons.has('Sve ocene'))
+})
+
 test('only active work samples appear between the public bio and ratings, including a profile without a bio',()=>{
   const photoIds=['first','second']
   const profile={...work,photoIds,mediaIds:['private'],publicMediaIds:['task']}

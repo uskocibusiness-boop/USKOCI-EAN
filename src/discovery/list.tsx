@@ -227,7 +227,7 @@ const s = StyleSheet.create({
   balance:{ width:16 },
   summary: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
   links: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', columnGap: 19 },
-  group: { flexDirection: 'row', gap: 5, minHeight: 44, alignItems: 'center' },
+  group: { flexDirection: 'row', gap: 5, minHeight: 48, alignItems: 'center' },
   remote: { position: 'absolute', left: 0, right: 0, overflow: 'hidden', backgroundColor: color.paper },
   fill: { flex: 1 },
   initial: { flex: 1, paddingHorizontal: 18 },

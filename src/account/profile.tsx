@@ -152,9 +152,9 @@ function PublicProfile({ target }: { target: string }) {
         </View>
         {work?.bio && <Section title={t('O meni')}><T selectable>{work.bio}</T></Section>}
         {!!work?.photoIds?.length && <WorkGallery ids={work.photoIds} active />}
-        <Rule />
-        <Section title={t('Komentari')}>
-          {comments.length ? comments.map(review => <View key={review.id} style={s.comment}>
+        {!!(comments.length || person.reviews) && <Rule />}
+        {!!comments.length && <Section title={t('Komentari')}>
+          {comments.map(review => <View key={review.id} style={s.comment}>
             <View style={s.rating}>
               <T tone="action" style={s.stretch}>{review.author?.name || t('Korisnik')}</T>
               <Art name="rating" size={17} />
@@ -162,9 +162,9 @@ function PublicProfile({ target }: { target: string }) {
             </View>
             <T tone="small" muted>{review.asWorker ? t('Za obavljen posao') : t('Za objavljeni zadatak')}</T>
             <T selectable>{review.comment}</T>
-          </View>) : <T muted style={s.comment}>{t('Nema komentara za prikaz.')}</T>}
-          {!!person.reviews && <LinkButton label={t('Sve ocene')} onPress={() => ratings(person.id)} />}
-        </Section>
+          </View>)}
+        </Section>}
+        {!!person.reviews && <LinkButton label={t('Sve ocene')} onPress={() => ratings(person.id)} />}
       </>}
     {!own && <Sheet visible={mode === 'menu'} title={t('Opcije profila')} onClose={dismiss}>
       <View>
@@ -191,7 +191,7 @@ const s = StyleSheet.create({
   stacked: { alignItems:'center', maxWidth:'100%' },
   center: { textAlign:'center', maxWidth:'100%' },
   centerLink: { alignSelf:'center', maxWidth:'100%' },
-  preview: { minHeight:44, maxWidth:'100%' },
+  preview: { minHeight:48, maxWidth:'100%' },
   previewLabel: { fontSize:15, lineHeight:21 },
   column: { flexDirection: 'column', gap: 8 },
   camera: {

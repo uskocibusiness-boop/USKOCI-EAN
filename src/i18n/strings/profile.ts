@@ -190,11 +190,6 @@ export const profile = {
     sl: 'Za objavljeno nalogo', mk: 'За објавена задача', sq: 'Për detyrën e publikuar',
     en: 'For a task posted',
   },
-  'Nema komentara za prikaz.': {
-    'sr-Cyrl': 'Нема коментара за приказ.', bs: 'Nema komentara za prikaz.', hr: 'Nema komentara za prikaz.',
-    sl: 'Ni komentarjev za prikaz.', mk: 'Нема коментари за прикажување.',
-    sq: 'Nuk ka komente për t’u shfaqur.', en: 'No comments to show.',
-  },
   'Sve ocene': {
     'sr-Cyrl': 'Све оцене', bs: 'Sve ocjene', hr: 'Sve ocjene', sl: 'Vse ocene', mk: 'Сите оценки',
     sq: 'Të gjitha vlerësimet', en: 'All reviews',
