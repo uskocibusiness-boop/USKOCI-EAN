@@ -171,6 +171,59 @@ test('the task opened from a question alert finds a visible row once, even past 
     await wait(()=>labels().includes('Ovaj sadržaj više nije dostupan.'))
     assert.ok(!lookup('linked-question') && !labels().includes('Pitanje 53'))
     assert.deepEqual(cursors,[id(52),id(52),id(52),id(53)])
+    // An older request was sent before the author answered. Its late
+    // completion must not count as the read opened from this notification.
+    legacy=false
+    for(const index of [4,51]) {
+      current=id(index)
+      const old={...rows[index]!,mine:true,canAnswer:false}
+      const answered={...old,answer:'Svež odgovor '+index,answeredAt:rows[0]!.at}
+      const deep=index>=25
+      first=rows.slice(0,25).map(q=>q.id===old.id?old:q)
+      const key=deep?['questions.list',{taskId:jobId,questionId:old.id}]:['tasks.get',{id:jobId}]
+      const snapshot=deep?[old]:job()
+      cache.setQueryData(key,snapshot)
+      let finish!:()=>void
+      const delayed=new Promise<void>(r=>{finish=r})
+      const active=cache.fetchQuery({queryKey:key,queryFn:async()=>{await delayed;return snapshot}})
+        .catch(e=>{if (!query.isCancelledError(e)) throw e})
+      if (deep) older=[answered]
+      else first=first.map(q=>q.id===old.id?answered:q)
+      try {
+        await render()
+        if (deep) await wait(()=>labels().includes('Pitanje 0'))
+        await act(async()=>{finish();await active})
+        await wait(()=>!!lookup('linked-question'))
+        assert.deepEqual(linked().texts,[old.text,answered.answer])
+        assert.equal(labels().filter(s=>s===old.text).length,1)
+      } finally {finish();await active}
+    }
+    current=id(29)
+    mine=false
+    first=rows.slice(0,25)
+    older=[]
+    const cursor=['questions.list',{taskId:jobId,before:rows[24]!.at},'pages']
+    const priorRows=rows.slice(25,50).map(row=>row.id===current ? {...row,answer:'Raniji odgovor',answeredAt:rows[0]!.at,mine:true,canAnswer:false} : row)
+    cache.setQueryData(cursor,{pages:[priorRows],pageParams:[{}]})
+    legacy=false
+    await render()
+    await wait(()=>labels().includes('Ovaj sadržaj više nije dostupan.'))
+    assert.ok(!labels().includes('Raniji odgovor'))
+    fail=true
+    for(let n=0;n<5;n++) await act(async()=>lookup('more-questions')!.onPress!())
+    await wait(()=>!!lookup('Pokušajte ponovo'))
+    assert.ok(!lookup('linked-question'))
+    assert.ok(!labels().includes('Raniji odgovor'))
+    // The first page from an older server is not an authoritative miss.
+    legacy=true
+    fail=false
+    current=id(30)
+    older=rows.slice(25)
+    await render()
+    await wait(()=>labels().includes('Ovaj sadržaj više nije dostupan.'))
+    for(let n=0;n<5;n++) await act(async()=>lookup('more-questions')!.onPress!())
+    await wait(()=>!!lookup('linked-question'))
+    assert.deepEqual(linked().texts,['Pitanje 30'])
   } finally {
     await act(async()=>{root.unmount()})
     cache.clear()

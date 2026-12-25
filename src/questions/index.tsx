@@ -62,7 +62,14 @@ function Questions({ job,focusId,scrollRef }: Props) {
   const match = lookup && !waiting && !failed
     ? linked.data?.find(q=>q.id===focusId && q.taskId===job.id) : undefined
   const first = match ? [match,...job.questions??[]] : job.questions
-  const items = denied ? [] : questionRows(job.id,first,enabled ? page.items : [])
+  // A cached page must never restore a question absent from the direct read.
+  // Older servers can return an ordinary first page instead. Only accept
+  // the target from a freshly loaded page in that compatibility path.
+  const legacyPage = !waiting && !failed && !!linked.data?.length &&
+    page.isFetchedAfterMount && !page.isError && !page.isPaused
+  const tail = !enabled ? [] : lookup && !match && !legacyPage
+    ? page.items.filter(q=>q.id!==focusId) : page.items
+  const items = denied ? [] : questionRows(job.id,first,tail)
   const index = focusId ? items.findIndex(q=>q.id===focusId) : -1
   const count = Math.max(limit,index+1)
   const hasMore = count < items.length || (enabled ? page.hasNextPage : job.questions?.length === 25)
