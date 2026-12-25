@@ -75,14 +75,18 @@ function orderLabel(order:ApplicantOrder,t:Translator) {
 
 const choices:ApplicantOrder[]=['SUBMITTED','PRICE','RATING']
 
-export function Applications({job,focusId,expired}: {job:Job;focusId?:string;expired:boolean}) {
+export function Applications({job,focusId,expired,queue}: {job:Job;focusId?:string;expired:boolean;queue?:boolean}) {
   const {t,language}=useLocale()
   const focused=useIsFocused()
   const list=useRef<FlatList<Application>>(null)
   const dragged=useRef(false)
   const [requested,choose]=useState<ApplicantOrder>('SUBMITTED')
   const [sheet,show]=useState(false)
-  const result=usePages<Application>('applications.list',{taskId:job.id,firstSubmitted:true,omitWithdrawn:true},
+  // Only the shortcut on the owner's card enters the queue. Keep the
+  // ordinary tab and links to one past application in the full history.
+  const [all,showAll]=useState(false)
+  const pending=!!queue && !all && !focusId && !expired && job.state==='OPEN' && job.free>0
+  const result=usePages<Application>('applications.list',{taskId:job.id,firstSubmitted:true,omitWithdrawn:true,...(pending && {pending:true})},
     last=>({before:last.appliedAt,beforeId:last.id}))
   const complete=!!result.data && !result.hasNextPage && !result.isError
   const {items,order,price,rating}=useMemo(()=>orderedApplicants(result.items,complete,requested),
@@ -116,13 +120,18 @@ export function Applications({job,focusId,expired}: {job:Job;focusId?:string;exp
   const extra=<LinkButton label={t('Prikažite još prijava')} testID="more-applications" style={s.middle}
     onPress={more} disabled={result.isFetching}/>
   return <Reveal style={{flex:1}}>
-    {items.length>0 && <View style={s.tools}>
-      {complete && <T tone="detail" muted style={[s.count,!sorting && s.single]}>{countText('application',items.length,language)}</T>}
-      {sorting && <Touch quiet style={s.order} testID="applicant-order" onPress={()=>show(true)}
+    {(items.length>0 || pending) && <View style={s.tools}>
+      {pending ? <>
+        <T tone="detail" muted style={s.count}>{t('Na čekanju')}{complete && ' · '+items.length}</T>
+        <LinkButton testID="all-applicants" label={t('Sve prijave')} onPress={()=>{choose('SUBMITTED');showAll(true)}}/>
+      </> : complete && <T tone="detail" muted style={[s.count,!sorting && s.single]}>{countText('application',items.length,language)}</T>}
+      {sorting && <Touch quiet style={[s.order,pending && s.shortOrder]} testID="applicant-order" onPress={()=>show(true)}
         accessibilityState={{expanded:sheet}} accessibilityLabel={t('Redosled prijava')+', '+orderLabel(order,t)}>
         <SortAscendingIcon color={color.green} size={19}/>
-        <T tone="detail" ink={color.green} style={s.label}>{items.length>1?orderLabel(order,t):t('Redosled prijava')}</T>
-        <CaretDownIcon color={color.green} size={15}/>
+        {!pending && <>
+          <T tone="detail" ink={color.green} style={s.label}>{items.length>1?orderLabel(order,t):t('Redosled prijava')}</T>
+          <CaretDownIcon color={color.green} size={15}/>
+        </>}
       </Touch>}
     </View>}
     <FlatList ref={list} data={items} keyExtractor={x=>x.id} testID="candidates" contentContainerStyle={[s.list,items.length>0 && s.sorted]}
@@ -133,7 +142,7 @@ export function Applications({job,focusId,expired}: {job:Job;focusId?:string;exp
       onEndReached={()=>{if (dragged.current && !result.isError) more()}} onEndReachedThreshold={.4}
       ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
         <Retry error={result.error} reload={more}/>:result.hasNextPage?extra:undefined}
-      ListEmptyComponent={complete?<Empty art="applications" title={t('Još nema prijava')}/>:undefined}
+      ListEmptyComponent={complete?<Empty art="applications" title={pending?t('Nema novih prijava'):t('Još nema prijava')}/>:undefined}
       renderItem={({item})=><Candidate item={item} job={job} expired={expired} linked={item.id===linked}/>}/>
     <Sheet visible={sheet && focused && sorting} title={t('Redosled prijava')} onClose={()=>show(false)}>
       <T tone="detail" testID="ranking-info">
@@ -300,6 +309,7 @@ const s=StyleSheet.create({
     maxWidth:760,width:'100%',alignSelf:'center',paddingHorizontal:19,paddingTop:5},
   count:{marginRight:'auto',flexShrink:1},
   single:{paddingVertical:7},
+  shortOrder:{width:48,justifyContent:'center'},
   order:{flexDirection:'row',alignItems:'center',minHeight:48,gap:7,flexShrink:1},
   label:{flexShrink:1},
   option:{flexDirection:'row',alignItems:'center',gap:12,paddingHorizontal:12,paddingVertical:13,minHeight:51,borderRadius:16},

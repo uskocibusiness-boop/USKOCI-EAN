@@ -1,6 +1,10 @@
 import type { FeatureStrings } from './types.ts'
 
 export const applications = {
+  'Na čekanju': {
+    'sr-Cyrl': 'На чекању', bs: 'Na čekanju', hr: 'Na čekanju',
+    sl: 'V čakanju', mk: 'На чекање', sq: 'Në pritje', en: 'Pending',
+  },
   'Prihvata vašu cenu': {
     'sr-Cyrl': 'Прихвата вашу цену', bs: 'Prihvata vašu cijenu', hr: 'Prihvaća vašu cijenu',
     sl: 'Sprejema vašo ceno', mk: 'Ја прифаќа вашата цена', sq: 'Pranon çmimin tuaj', en: 'Accepts your price',

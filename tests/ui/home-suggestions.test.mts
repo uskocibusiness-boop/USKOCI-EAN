@@ -39,7 +39,15 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     }
     return null
   }
-  function Card({job}:{job:{id:string}}) {
+  type Layout={onLayout?:(e:{nativeEvent:{layout:{y:number;height:number}}})=>void;
+    onScroll?:(e:{nativeEvent:{contentOffset:{x:number;y:number}}})=>void;horizontal?:boolean;children?:React.ReactNode}
+  let list:Layout={},feedFrame:Layout={},taskFrame:Layout={},rowScroll:Layout={}
+  const photos=new Set<string>()
+  function Card({job,showApplicantPhotos}:{job:{id:string};showApplicantPhotos:boolean}) {
+    React.useEffect(()=>{
+      if(showApplicantPhotos)photos.add(job.id)
+      return ()=>{photos.delete(job.id)}
+    },[job.id,showApplicantPhotos])
     React.useEffect(()=>{cards.add(job.id);return ()=>{cards.delete(job.id)}},[job.id])
     return null
   }
@@ -47,12 +55,13 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{AppState:{addEventListener:(_:string,cb:(s:string)=>void)=>{
       events.add(cb);return {remove:()=>events.delete(cb)}
-    }},View:box,ScrollView:box,RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>({width:360,fontScale:1})},
+    }},View:(p:Layout)=>{if(p.onLayout)taskFrame=p;return box(p)},
+      ScrollView:(p:Layout)=>{if(!p.horizontal)list=p;else if(p.onScroll)rowScroll=p;return box(p)},RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>({width:360,fontScale:1})},
     'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>key},'./deadline.ts':deadline,
     '@/data/requests':{useRead:()=>({data:feed})},'@/account/shared':{},'@/account/logic':{},
     '@/ui/page':{Screen:box},'@/ui/art':{},'@/ui/icons':{},'@/ui/controls':{T:noop,Touch},
-    '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':{homeLayout:()=>({})},
-    '@/ui/loading':{Reveal:box},'@/entry/guide':{GuideInvitation:noop},'@/updates/play-notice':{PlayNotice:noop},
+    '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':{homeLayout:()=>({interval:300})},
+    '@/ui/loading':{Reveal:(p:Layout)=>{feedFrame=p;return box(p)}},'@/entry/guide':{GuideInvitation:noop},'@/updates/play-notice':{PlayNotice:noop},
     '@/agreements/card':{},'@/jobs/card':{JobCard:Card},'@/jobs/application-card':{},
   }
   mocks['@/jobs/use-deadline']=load('jobs/use-deadline.ts',mocks)
@@ -83,5 +92,51 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     assert.deepEqual([...cards],['flexible','own'])
     assert.equal(events.size,0)
     assert.equal(feed.suggestions.length,4)
+    await t.test('only settled, visible tasks can read applicant photos',async()=>{
+      feed.tasks.push(row('next'),row('last'))
+      await draw()
+      const move=(region:Layout,x:number,y:number)=>act(async()=>region.onScroll!({nativeEvent:{contentOffset:{x,y}}}))
+      const place=(region:Layout,y:number,height:number)=>region.onLayout!({nativeEvent:{layout:{y,height}}})
+      await act(async()=>{place(list,0,600);place(feedFrame,250,1400);place(taskFrame,350,330)})
+      await tick(400)
+      assert.deepEqual([...photos],[])
+      await move(list,0,300)
+      await tick(150)
+      assert.deepEqual([...photos],['own'])
+      await move(rowScroll,300,0)
+      await tick(100)
+      assert.deepEqual([...photos],[])
+      await move(rowScroll,600,0)
+      await tick(149)
+      assert.deepEqual([...photos],[])
+      await tick(1)
+      assert.deepEqual([...photos],['last'])
+      await move(rowScroll,300,0)
+      await tick(80)
+      await move(rowScroll,600,0)
+      await tick(149)
+      assert.deepEqual([...photos],[])
+      await tick(1)
+      assert.deepEqual([...photos],['last'])
+      focused=false
+      await draw()
+      assert.deepEqual([...photos],[])
+      focused=true
+      await draw()
+      await tick(180)
+      assert.deepEqual([...photos],['last'])
+      await move(list,0,930)
+      assert.deepEqual([...photos],[])
+      await act(async()=>{place(taskFrame,390,330)})
+      await tick(180)
+      assert.deepEqual([...photos],['last'])
+      const previous=feed.tasks.splice(0)
+      await draw()
+      await tick(180)
+      feed.tasks.push(...previous)
+      await draw()
+      await tick(180)
+      assert.deepEqual([...photos],['own'])
+    })
   } finally { await act(async()=>root.unmount()) }
 })

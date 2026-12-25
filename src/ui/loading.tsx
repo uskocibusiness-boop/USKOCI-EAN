@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode } from 'react'
-import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native'
+import { StyleSheet, View, type DimensionValue, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native'
 import Animated, {
   cancelAnimation, Easing, FadeInDown, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming,
 } from 'react-native-reanimated'
@@ -9,9 +9,11 @@ import { card, color } from './theme'
 const settle = FadeInDown.withInitialValues({opacity:0,transform:[{translateY:6}]}).duration(190).easing(Easing.bezier(.19,.8,.27,1))
 
 /** Mount on the first response, never on each row recycled by a list. */
-export function Reveal({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Reveal({ children, style, onLayout }: {
+  children: ReactNode; style?: StyleProp<ViewStyle>; onLayout?: (event:LayoutChangeEvent)=>void
+}) {
   const reduce = useReducedMotion()
-  return <Animated.View entering={reduce ? undefined : settle} style={style}>{children}</Animated.View>
+  return <Animated.View entering={reduce ? undefined : settle} style={style} onLayout={onLayout}>{children}</Animated.View>
 }
 
 function Line({ width, height = 14 }: { width: DimensionValue; height?: number }) {

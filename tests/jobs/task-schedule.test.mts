@@ -55,6 +55,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   const route: string[] = []
   const writes: string[] = []
   const invalidations: unknown[] = []
+  const cancellations: unknown[] = []
   const id='11111111-1111-4111-8111-111111111111'
   const task={id,title:'Primer',version:1,state:'OPEN',mode:'REMOTE',zone:'Europe/Belgrade',currency:'RSD',
     startsAt:'2027-01-06T23:30:00Z',free:3,people:3,workActive:true,capacities:['PRIVATE'],priceMode:'OFFERS',closesAt:null}
@@ -75,7 +76,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
     'react-native':{View:view,StyleSheet:{create:(s:object)=>s},Keyboard:{dismiss:noop},AppState:appState,
       useWindowDimensions:()=>({width:320,height:570,fontScale:2})},
     'expo-router':{router:{push:(path:string)=>route.push(path)},useIsFocused:()=>true,useLocalSearchParams:()=>params},
-    '@tanstack/react-query':{useQueryClient:()=>({invalidateQueries:(args:unknown)=>invalidations.push(args)})},
+    '@tanstack/react-query':{useQueryClient:()=>({cancelQueries:(a:unknown)=>cancellations.push(a),invalidateQueries:(args:unknown)=>invalidations.push(args)})},
     '@/auth/account':{useAccount:()=>({account:{preferences,userId:'me',profile:{market:'RS'}}})},
     '@/account/shared':{Group:view,back:()=>{returns++},useVisit:()=>()=>()=>true},'@/account/service-capacity':{ProviderDisclosure:noop},
     '@/data/requests':{useRead:()=>({data,fetchStatus:'idle'}),useCommand:()=>({clear:noop,run:async(op:string)=>writes.push(op)})},
@@ -117,6 +118,18 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   const fields=load('schedule/fields.tsx').EntryFields! as React.ComponentType<Record<string,unknown>>
   try {
 
+    await context.test('raspored i izmena ličnog termina uz cenu prikazuju da je iznos predlog',async()=>{
+      mocks['@/jobs/format']=format
+      const Summary=load('schedule/agenda.tsx').Summary! as React.ComponentType<Record<string,unknown>>
+      for (const basis of ['TOTAL','HOURLY']) for (const day of [undefined,'2027-01-07']) {
+        const item={id,state:'ACTIVE',mode:'REMOTE',owner:false,zone:'Europe/Belgrade',amount:123456,currency:'RSD',basis}
+        await act(async()=>root.render(h(Summary,{item,day})))
+        const shown=copy()
+        assert.match(shown,/1\.234,56 RSD/)
+        assert.ok(shown.includes(basis==='TOTAL'?'ukupno':'po satu po osobi'))
+        assert.match(shown,/predlog/)
+      }
+    })
     await context.test('preklapanje vodi na lokalni dan dogovora i traži sveže stanje po povratku',async()=>{
       await show(job,{...task,calendarConflict:true},'conflict')
       assert.equal(find('apply'),undefined)
@@ -124,6 +137,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
       await press('task-schedule')
       assert.equal(route.at(-1),'/raspored?date=2027-01-07')
       assert.deepEqual(invalidations,[{queryKey:['tasks.get',{id}],exact:true,refetchType:'none'}])
+      assert.deepEqual(cancellations,[{queryKey:['tasks.get',{id}],exact:true}])
       params=Object.fromEntries(new URLSearchParams(route.at(-1)?.split('?')[1]))
       await show(schedule,{},'planner')
       assert.equal(get('calendar').mode,'DAY')

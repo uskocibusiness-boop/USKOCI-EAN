@@ -46,6 +46,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     amount:123400,selectionAmount:123399,basis:'TOTAL',currency:'RSD',covers:2,note:'Sav materijal je uključen.'}
   let data:object=row,closed=0
   const calls:[string,object][]=[]
+  let listRequest:Record<string,unknown>={}
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:widget,ScrollView:widget,Modal:widget,KeyboardAvoidingView:widget,Pressable:widget,
@@ -56,7 +57,10 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:20,bottom:10,left:0,right:0})},
     'react-native-reanimated':{useReducedMotion:()=>true},
     'expo-router':{useIsFocused:()=>true,router:{replace:noop,push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:noop},
-    '@/data/pages':{usePages:()=>({data,items:[data]})},'./applicant-order':applicantOrder,'@/account/logic':{accountId:noop},
+    '@/data/pages':{usePages:(_:string,args:Record<string,unknown>)=>{
+      listRequest=args
+      return {data,items:[data]}
+    }},'./applicant-order':applicantOrder,'@/account/logic':{accountId:noop},
     '@/auth/account':{useAccount:()=>({account:{userId:'me'}})},
     '@/account/shared':{useVisit:()=>()=>()=>true,Portrait:noop},'./shared':{Portrait:noop},'./capacity':status,
     '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Check:widget,
@@ -88,6 +92,25 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
   const action=(name:string,restricted=false)=>act(async()=>root.render(h(agreement,{key:name,action:name,
     g:{id:'g',version:3,task,person,events:[],state:'AWAITING',owner:true,restricted},close:()=>{closed++},reload:noop})))
   try {
+    await context.test('avatars open the pending queue, while history and links to an individual remain unfiltered',async check=>{
+      check.after(()=>{data=row})
+      data={...row,taskId:'task',task:null,mine:false}
+      const all={taskId:'task',firstSubmitted:true,omitWithdrawn:true}
+      const job={...task,id:'task',mine:true,currency:'RSD',free:2,pending:1}
+      const showQueue=(props:Record<string,unknown>)=>act(async()=>root.render(h(Applications,{job,expired:false,...props})))
+      await showQueue({key:'queue',queue:true})
+      assert.deepEqual(listRequest,{...all,pending:true})
+      assert.match(text(),/Na čekanju/)
+      assert.equal(get('all-applicants')?.label,'Sve prijave')
+      await press('all-applicants')
+      assert.deepEqual(listRequest,all)
+      assert.equal(get('all-applicants'),undefined)
+      for(const extra of [{focusId:'a',queue:true},{expired:true,queue:true},{job:{...job,free:0},queue:true},{}]) {
+        await showQueue({key:JSON.stringify(extra),...extra})
+        assert.deepEqual(listRequest,all)
+        assert.equal(get('all-applicants'),undefined)
+      }
+    })
     await context.test('u listi se vide izvor cene i odlomak, a dodir otvara celu prijavu',async check=>{
       check.after(()=>{language='sr-Latn';data=row})
       const note='Mogu danas.\n\n\nPonesem i alat. '+'🟩'.repeat(185)+' Kraj.'

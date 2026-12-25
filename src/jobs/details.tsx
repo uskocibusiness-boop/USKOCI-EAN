@@ -126,7 +126,10 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   const options=()=>open('menu')
   function checkOnReturn(path:string) {
     // Refetch this task when it regains focus, even after a brief visit.
-    void cache.invalidateQueries({queryKey:['tasks.get',{id:job.id}],exact:true,refetchType:'none'})
+    // A late response from before this visit would mark a stale conflict fresh.
+    const query={queryKey:['tasks.get',{id:job.id}],exact:true}
+    void cache.cancelQueries(query)
+    void cache.invalidateQueries({...query,refetchType:'none'})
     router.push(path)
   }
   const availability=applyStatus(job)
@@ -167,7 +170,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
     {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
         <AgreementList taskId={job.id}/>
       </ThreadCounts.Provider> :
-      current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired}/> :
+      current==='applications' ? <Applications job={job} focusId={applicationId} expired={expired} queue={tab==='applications' && !applicationId}/> :
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
     {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={visible}
       close={close} reload={reload}/>}

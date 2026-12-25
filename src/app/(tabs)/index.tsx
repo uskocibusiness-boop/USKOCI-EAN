@@ -1,5 +1,5 @@
-import { type ReactNode,useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { type ReactNode,useEffect,useRef,useState } from 'react'
+import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useT } from '@/i18n'
 import { Art } from '@/ui/art'
@@ -49,17 +49,49 @@ function ResumeLine({draft,margin}:{draft:Resume;margin:number}) {
   </Touch>
 }
 
-function Rail<T extends {id:string}>({ heading,link,to,items,render,previews }: {
+// The scroll offset is in the feed's parent, while each rail is inside the feed.
+// Only update React when this rail enters or leaves the viewport.
+function useTaskViewport() {
+  const bounds=useRef({scroll:0,height:0,feed:NaN,y:NaN,size:0,inside:false})
+  const [visible,setVisible]=useState(false)
+  function measure(change:Partial<typeof bounds.current>) {
+    const b=Object.assign(bounds.current,change)
+    const top=b.feed+b.y
+    const next=b.height>0 && b.size>0 && top+b.size>b.scroll && top<b.scroll+b.height
+    if (next!==b.inside) {
+      b.inside=next
+      setVisible(next)
+    }
+  }
+  return {visible,measure}
+}
+
+function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onLayout }: {
   heading:string; link:string; to:string; items:T[]; previews?:boolean
+  onLayout?:(event:LayoutChangeEvent)=>void
   render:(item:T,align:boolean,visible:boolean)=>ReactNode
 }) {
   const { width,fontScale }=useWindowDimensions()
   const [position,setPosition]=useState(0)
-  if (!items.length) return null
   const {size,gap,margin,interval}=homeLayout(width,fontScale,items.length)
   const shown=width>=660 && fontScale<=1.25 ? 2 : 1
   const first=Math.max(0,Math.min(position,items.length-shown))
-  return <View>
+  // A remounted or shortened native list cannot keep its old offset.
+  useEffect(()=>{if (position!==first) setPosition(first)},[position,first])
+  const [settled,allow]=useState<string[]>([])
+  const left=previews ? items[first]?.id : undefined
+  const right=previews && shown===2 ? items[first+1]?.id : undefined
+  // Keep initials immediate. During a swipe retain only the still-visible
+  // photos. Do not start new transfers for cards merely passing through.
+  useEffect(()=>{
+    allow(current=>current.every(id=>id===left || id===right) ? current :
+      current.filter(id=>id===left || id===right))
+    if (!left) return
+    const timer=setTimeout(()=>allow(right ? [left,right] : [left]),150)
+    return ()=>clearTimeout(timer)
+  },[left,right])
+  if (!items.length) return null
+  return <View onLayout={onLayout}>
     <View style={[s.line,{paddingHorizontal:margin}]}>
       <T tone="section" style={{flexShrink:1}} accessibilityRole="header">{heading}</T>
       <Touch quiet style={s.link} accessibilityLabel={link} onPress={() => router.push(to)}>
@@ -67,10 +99,10 @@ function Rail<T extends {id:string}>({ heading,link,to,items,render,previews }: 
       </Touch>
     </View>
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.rail,{paddingHorizontal:margin,gap}]} scrollEnabled={items.length>1}
-      onScroll={previews && items.length>shown ? e=>setPosition(Math.round(e.nativeEvent.contentOffset.x/interval)) : undefined}
+      onScroll={onLayout && items.length>shown ? e=>setPosition(Math.round(e.nativeEvent.contentOffset.x/interval)) : undefined}
       scrollEventThrottle={100} snapToInterval={interval} decelerationRate="fast" disableIntervalMomentum directionalLockEnabled>
-      {items.map((item,i) => <View key={item.id} style={{width:size}}>
-        {render(item,items.length>1,i>=first && i<first+shown)}
+      {items.map(item => <View key={item.id} style={{width:size}}>
+        {render(item,items.length>1,(item.id===left || item.id===right) && settled.includes(item.id))}
       </View>)}
     </ScrollView>
   </View>
@@ -83,12 +115,15 @@ export default function Home() {
   const [manual,refresh] = useState(false)
   const result = useRead<Feed>('home.feed',{},focused,45_000)
   const feed=result.data
+  const {visible,measure}=useTaskViewport()
   const suggestions=useOpenSuggestions(feed?.suggestions,focused)
   const narrow = width < 355
   const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
   const { margin,gap } = homeLayout(width,fontScale,2)
   return <Screen tab scroll={false} header={<MainHeader />}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
+      onLayout={e=>measure({height:e.nativeEvent.layout.height})}
+      onScroll={e=>measure({scroll:e.nativeEvent.contentOffset.y})} scrollEventThrottle={100}
       refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={() => {
         refresh(true)
         void result.refetch().finally(() => refresh(false))
@@ -113,12 +148,13 @@ export default function Home() {
       <GuideInvitation margin={margin} />
       {result.isPending ? <View style={{paddingHorizontal:18}}><ListLoading count={1}/></View> :
         !feed || result.isError ? <Retry error={result.error} reload={() => void result.refetch()}/> :
-        <Reveal style={{gap:16}}>
+        <Reveal style={{gap:16}} onLayout={e=>measure({feed:e.nativeEvent.layout.y})}>
           <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
             render={(item,align) => <AgreementCard item={item} compact align={align}/>}/>
           <Rail heading={t('Za mene')} link={t('Sve preporuke')} to="/zadaci?forMe=1" items={suggestions}
             render={(job,align) => <JobCard job={job} compact align={align}/>}/>
-          <Rail heading={t('Moji zadaci')} link={t('Svi moji zadaci')} to="/moji-zadaci" items={feed.tasks} previews
+          <Rail heading={t('Moji zadaci')} link={t('Svi moji zadaci')} to="/moji-zadaci" items={feed.tasks}
+            onLayout={({nativeEvent:{layout}})=>measure({y:layout.y,size:layout.height})} previews={focused && visible}
             render={(job,align,visible) => <JobCard job={job} own compact align={align} showApplicantPhotos={visible}/>}/>
           <Rail heading={t('Moje prijave')} link={t('Sve prijave')} to="/moje-prijave" items={feed.applications}
             render={(item,align) => <ApplicationCard item={item} compact align={align}/>}/>
