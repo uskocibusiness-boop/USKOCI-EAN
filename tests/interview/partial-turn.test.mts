@@ -259,7 +259,7 @@ test('one work turn can amend a service, add a new one and leave the third untou
   const result=await send(input,{...profile,status:'READY',services:[
     {replaceIndex:0,places:['Kikinda','Novi Sad']},
     {replaceIndex:null,ref:ref('Izrada veb-sajtova'),modes:['REMOTE'],capacity:'PRIVATE',newLevels:[]},
-  ],reply:'Proverite dopune u pregledu.'})
+  ],bio:null,reply:'Proverite dopune u pregledu.'})
   assert.deepEqual(first.facts,before)
   assert.equal(result.facts.services.length,3)
   assert.deepEqual(result.facts.services[0]?.areas?.slice().sort(),['Kikinda','Novi Sad'])
@@ -270,13 +270,13 @@ test('one work turn can amend a service, add a new one and leave the third untou
   assert.equal(result.facts.services[2]?.territoryIds,undefined)
   assert.equal(result.facts.bio,before.bio)
   const next=await send({...worker,facts:result.facts,text:'Sajtove ipak kao trgovac.'},{
-    ...profile,status:'READY',services:[{replaceIndex:2,capacity:'BUSINESS'}],
+    ...profile,status:'READY',services:[{replaceIndex:2,capacity:'BUSINESS'}],bio:null,
   })
   assert.equal(next.facts.services[2]?.capacity,'BUSINESS')
   assert.deepEqual(next.facts.services.slice(0,2),result.facts.services.slice(0,2))
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
   for(const row of [{places:['Niš']},{replaceIndex:2,places:['Niš']},{replaceIndex:0,newLevels:['Drugo']}])
-    assert.throws(()=>checkedDecision(schema,{...profile,services:[row]}))
+    assert.throws(()=>checkedDecision(schema,{...profile,services:[row],bio:null}))
 })
 
 test('a short reply cannot mark an incomplete task or profile ready',async()=>{

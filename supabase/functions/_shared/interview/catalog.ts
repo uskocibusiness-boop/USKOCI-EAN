@@ -1,7 +1,7 @@
 import { key, validLabel } from './text.ts'
 import type { Catalog, CatalogNode, Mode, ServicePlan } from './types.ts'
 
-export const catalogGuide = 'Broj je dubina, zatim oznake načina rada i niz naziva. Svaki naziv u navodnicima je zaseban ref osim korena (-). Svi u istom redu imaju isti način rada i istu nadređenu uslugu iz najbližeg prethodnog reda za nivo iznad.'
+export const catalogGuide = 'Broj je dubina, zatim oznake načina rada i niz naziva. Svaki naziv u navodnicima je zaseban ref. Koren (-) je samo oslonac za novu oblast uz newLevels. Svi u istom redu imaju isti način rada i istu nadređenu uslugu iz najbližeg prethodnog reda za nivo iznad.'
 
 export interface Index {
   version: number

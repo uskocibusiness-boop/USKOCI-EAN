@@ -8,6 +8,7 @@ import { generationWindow, hostedProject, ModelTimeout, modelTransport } from '.
 import { InvalidTurnPhoto, loadTurnPhotos, photoId } from '../_shared/media/private-jpeg.ts'
 
 import { streamTurn, type QuestionPreview } from '../_shared/interview/reply-stream.ts'
+import type { MapOutcome } from '../_shared/interview/map-dialogue.ts'
 import { refreshServices } from '../_shared/interview/refresh-services.ts'
 
 const cache = new InterviewCatalog()
@@ -55,6 +56,7 @@ Deno.serve(async req => {
         ? modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,sendModel)
         : undefined,issue=>{section=issue})
       if (refresh==='CURRENT') return json({state:refresh})
+      if (refresh==='STALE') throw new PublicFault('STALE',409)
       if (refresh==='CLARIFY') throw new PublicFault('SERVICE_CLARIFY',409)
       if (refresh==='FAILED' && section==='model') throw new PublicFault('MODEL_UNAVAILABLE',409)
       // Only a bounded stage name. Never disclose a model value or a draft.
@@ -92,6 +94,7 @@ Deno.serve(async req => {
     const process=async (preview?:QuestionPreview) => {
       let reserveStart=0, modelStart=0, modelEnd=0
       let firstSearch: number | undefined, afterSearch: number | undefined
+      let searchOutcome: MapOutcome | undefined
       let firstEnd=0, correctionStart=0
       let firstWordMs:number | undefined
       const markFirstWord=()=>{
@@ -177,6 +180,7 @@ Deno.serve(async req => {
           }
         } : undefined,generate,preview?.delivered,async (outcome,detail)=>{
           afterSearch=performance.now()
+          searchOutcome=outcome
           return await afterSearchAnswer(started.language,outcome,(phase,extra)=>privilegedRpc('uskoci_map_answer',{
             ...session,step:phase,args:{requestId,draftId,...extra},
           }),smallRequest,detail)
@@ -209,7 +213,8 @@ Deno.serve(async req => {
         if (receipt?.state === 'DONE') return json(receipt)
         throw new PublicFault('INTERVIEW_INTERRUPTED', 503)
       }
-      preview?.validatedOffer(result)
+      if (searchOutcome) preview?.validatedMap(result,searchOutcome,requestId)
+      else preview?.validatedOffer(result)
       markFirstWord()
       // Only persistence may be replayed. The same session, turn and result
       // return the existing receipt when the first commit lost its response.

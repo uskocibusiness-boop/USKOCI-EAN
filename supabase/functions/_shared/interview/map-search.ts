@@ -138,6 +138,7 @@ export function mapOutcome(input:InterviewInput,facts:InterviewFacts,map:unknown
   const current=facts.mapRequest?.turnId===input.requestId
   const proposed=facts.mapRequest?.suggestions
   const stops=isPlain(map) && Array.isArray(map.stops)?map.stops:[]
+  let firstMatch:number|undefined
   for (let i=0;i<count;++i) {
     const stop=i+1
     const again=repeatedStop(input,facts,i,stops[i]?.lookup)
@@ -146,10 +147,14 @@ export function mapOutcome(input:InterviewInput,facts:InterviewFacts,map:unknown
     // report that a search failed if the new label did not authorize one.
     if (rejected.includes(stop) && !again) return {result:'clarify',stop,count,townKnown:true}
     if (typeof point==='string') return {result:point,stop,count,townKnown:true}
-    if (isPlain(point)) continue
+    if (isPlain(point)) {
+      // A retained origin must not turn a new destination into a pickup.
+      if (stops[i]?.lookup) firstMatch??=stop
+      continue
+    }
     const kept=pinned(input,i) && input.facts?.locations?.[i]===cities[i] &&
       !facts.locationChange?.stops.includes(stop) && !facts.mapRequest?.queries[i]
     if (!kept) return {result:current?'manual':'clarify',stop,count,townKnown:true}
   }
-  return {result:'found',stop:1,count,townKnown:true}
+  return {result:'found',stop:firstMatch??1,count,townKnown:true}
 }

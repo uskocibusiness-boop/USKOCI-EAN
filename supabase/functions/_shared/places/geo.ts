@@ -174,6 +174,7 @@ function target(text:string) {
 
 const streetKey=(s:string)=>searchKey(s).replace(/^(?:ulica|ul) /,'')
 const houseKey=(s:string)=>cyrillic(s.toLowerCase())
+const mallKey=(key:string)=>key.replace(/^trzni centar /,'tc ')
 
 // A POI can stand on an unrelated road. Its structured name may corroborate
 // the lookup; a road alone or part of a word cannot establish a landmark.
@@ -186,7 +187,7 @@ function namedHit(hit:Hit,line:string,exact=false) {
     if (typeof raw!=='string') continue
     identified=true
     const name=searchKey(raw)
-    if (name===query) return true
+    if (name===query || (!exact && mallKey(name)===mallKey(query))) return true
     if (!exact && Math.min(name.length,query.length)>=3 &&
       ((' '+query+' ').includes(' '+name+' ') || (' '+name+' ').includes(' '+query+' '))) return true
   }
@@ -227,7 +228,8 @@ function matchingSearch(hits:Hit[],text:string,token:string,single:Hit|undefined
       const road=typeof street==='string' ? streetKey(street) : undefined
       const key=streetKey(line)
       if (!key || (road && key.startsWith(road+' ') && /^\d/.test(key.slice(road.length+1)))) return
-      if (road && road!==key && (key!==searchKey(line) || !namedHit(hit,line))) return
+      // A missing street is not evidence that the provider found the named landmark.
+      if (road!==key && (key!==searchKey(line) || !namedHit(hit,line))) return
       if (!matchesPlace(hit,scope,token,road===key)) return
     }
     return single
@@ -250,14 +252,19 @@ function matchingSearch(hits:Hit[],text:string,token:string,single:Hit|undefined
   for (const hit of hits) {
     const a=hit.address
     const street=a.road ?? a.pedestrian ?? a.square
+    // An explicitly classified street next to the house is context only.
+    // It must agree with the whole cluster and can never supply its number.
+    const streetOnly=hits.length>1 && hit.category==='highway' && hit.kind==='road' &&
+      a.house_number==null && namedFeatures.every(k=>a[k]==null) && streetKey(hit.label.split(',',1)[0]!)===road
     if (areaOnly(hit) || typeof street!=='string' || streetKey(street)!==road ||
-        typeof a.house_number!=='string' || houseKey(a.house_number)!==houseKey(number) ||
+        (!streetOnly && (typeof a.house_number!=='string' || houseKey(a.house_number)!==houseKey(number))) ||
         hit.entrance || ['entrance','door','unit','flat'].some(k=>a[k]!=null) ||
         !matchesPlace(hit,scope,token,true)) return
     if (hits.length===1) return hit
     const id=resolveTerritory('RS',a)
     if (!id || (territory && id!==territory) || hits.some(other=>!closeEnough(hit,other))) return
     territory=id
+    if (streetOnly) continue
     // Prefer the building, not one of its businesses. A number-first label is
     // only a tie-breaker for untyped rows, never evidence of the address.
     if (['shop','amenity','office','tourism','leisure'].some(k=>a[k]!=null)) continue

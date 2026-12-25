@@ -1,4 +1,5 @@
 import { clean } from './text.ts'
+import type { MapOutcome } from './map-dialogue.ts'
 import type { InterviewFacts, InterviewResult, Role } from './types.ts'
 
 // The provider may put the changes before its question. Close just this
@@ -60,13 +61,24 @@ export function questionPreview({role,facts}:Context, show:(text:string)=>void) 
   }
   // The accepted question may reach the phone while persistence is pending.
   // A broken reader never prevents the accepted result from being saved.
-  const validatedOffer=(result:InterviewResult)=>{
-    if (role!=='WORKER' || shown || facts?.pendingStreet || result.status!=='ASK' ||
-        result.facts.intent!=='OFFER' || !visible(result.reply)) return
+  const validated=(result:InterviewResult)=>{
+    if (shown || facts?.pendingStreet || result.status!=='ASK' || !visible(result.reply)) return
     closed=true
     try { show(result.reply); shown=result.reply } catch { /* preview only */ }
   }
-  return Object.assign(accept,{delivered:()=>delivered,started:()=>!!shown,validatedOffer})
+  const validatedOffer=(result:InterviewResult)=>{
+    if (role==='WORKER' && result.facts.intent==='OFFER') validated(result)
+  }
+  // Only the verified follow-up for an inconclusive search on this turn.
+  // Do not stream tool arguments, unconfirmed cards or a previous stop.
+  const validatedMap=(result:InterviewResult,outcome:MapOutcome,requestId:string)=>{
+    const request=result.facts.mapRequest
+    if (role!=='NEED' || closed || result.facts.intent!=='REQUEST' || result.mapAck ||
+        result.facts.pendingStreet || result.facts.afterMap || !outcome.townKnown || outcome.waitingFor ||
+        !request || request.turnId!==requestId || request.suggestions?.[outcome.stop-1]!==outcome.result) return
+    validated(result)
+  }
+  return Object.assign(accept,{delivered:()=>delivered,started:()=>!!shown,validatedOffer,validatedMap})
 }
 
 export type QuestionPreview=ReturnType<typeof questionPreview>

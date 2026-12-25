@@ -4,7 +4,7 @@ import { qualifiedSettlement } from '../places/territories.ts'
 import { neighborhoodFor } from '../places/anchor.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
-import { indexCatalog } from './catalog.ts'
+import { indexCatalog, type Index } from './catalog.ts'
 import { afterMapTopics, groundedStops, pendingStreet, sameLocality } from './map-request.ts'
 import { mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
 import { modelRequest, type Recheck } from './gemini.ts'
@@ -12,7 +12,7 @@ import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
 import type { MapAnswer, MapDetail } from './map-dialogue.ts'
 import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
-import { InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
+import { checkedReference, InvalidModelResponse, fields, requireValue as check, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
 import type { Correction, GeminiTransport, InterviewInput, InterviewResult, Usage } from './types.ts'
 
@@ -103,7 +103,7 @@ function taskTerms(items:unknown[],limit:number) {
 
 // Profile and task deltas have disjoint allowlists. In particular a
 // nested change can never override the reply, status or map authorization.
-function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
+function unpackChanges(index:Index, input:InterviewInput, decision:Record<string,unknown>) {
   const need=input.role==='NEED'
   const key=need?'task':'profile'
   if (!(key in decision)) return draftServices(decision)
@@ -129,12 +129,27 @@ function unpackChanges(input:InterviewInput, decision:Record<string,unknown>) {
     check(Array.isArray(delta.services),'service')
     // Only a full row in an indexed profile can explicitly request an
     // addition with null. Legacy rows keep their original index contract.
-    if (input.facts?.services.length) {
+    const previous=input.facts?.services
+    if (previous?.length) {
+      const single=delta.services.length===1 && !(Array.isArray(delta.removeIndices) && delta.removeIndices.length)
       const services=delta.services.map(row=>{
         check(isPlain(row) && 'replaceIndex' in row,'offerIndex')
         if (row.replaceIndex!==null) return row
         const {replaceIndex:_replaceIndex,...addition}=row
         check('ref' in addition && 'path' in addition && 'modes' in addition && 'capacity' in addition,'offerIndex')
+        // The same catalog service and exact mode set cannot be added twice.
+        // Recover a single explicit declaration only. Do not reinterpret a
+        // wider offer, a split, a new path or an unindexed legacy echo.
+        const {capacity,path,modes}=addition
+        if (single && (capacity==='PRIVATE' || capacity==='BUSINESS') &&
+            Array.isArray(path) && !path.length && Array.isArray(modes) && modes.length) {
+          const {id}=checkedReference(index,addition.ref)
+          const matches=previous.filter(s=>s.id===id && s.modes.length===modes.length &&
+            s.modes.every(mode=>modes.includes(mode)))
+          const prior=matches[0]
+          if (matches.length===1 && prior?.capacity && prior.capacity!==capacity)
+            return {...addition,replaceIndex:previous.indexOf(prior)}
+        }
         return addition
       })
       return {...envelope,...delta,services}
@@ -328,7 +343,7 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const accept = async ({decision:proposal,usage}:Awaited<ReturnType<typeof decide>>) => {
     if (!proposal) throw Error('INCOMPLETE_RESPONSE')
     const decision=unpackAction(input,proposal)
-    const payload = unpackMap(input,unpackChanges(input,decision))
+    const payload = unpackMap(input,unpackChanges(index,input,decision))
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
     // A named correction to a confirmed route must be resolvable before

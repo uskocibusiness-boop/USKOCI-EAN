@@ -245,3 +245,19 @@ test('an unknown job with a missed lookup still asks for the service, not for a 
   assert.equal(detail,undefined)
   assert.match(guide,/waitingFor=service/)
 })
+
+test('a route clarification distinguishes departure, an intermediate stop and the destination without disclosing the route',async()=>{
+  for (const [i,role] of [/polazište/u,/usputnoj/u,/odredište/u].entries()) {
+    const outcome={result:'several' as const,stop:i+1,count:3,townKnown:true}
+    const reply='Koji je najbliži ulaz?'
+    const actual=await afterSearch(input.language,outcome,
+      async phase=>phase==='reserve'?{state:'RESERVED',claim:'s'}:{state:'DONE'},
+      reserve=>async req=>{
+        assert.ok(await reserve('fixture',900))
+        assert.match(req.systemInstruction.parts[0]!.text,role)
+        assert.deepEqual(JSON.parse(req.contents[0]!.parts[0]!.text!),{language:input.language,...outcome})
+        return envelope({reply},'STOP',usage)
+      })
+    assert.equal(actual,reply)
+  }
+})

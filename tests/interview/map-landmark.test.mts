@@ -39,12 +39,12 @@ type Outcome='one'|'many'|'none'|'territory'|'offline'|'mall'|'city'|'otherCity'
 
 // Only the provider response and account-bound proof RPC are synthetic.
 // Keep the classification identical to the inline interview adapter.
-function provider(outcome:Outcome) {
+function provider(outcome:Outcome,name='TC Promenada') {
   const calls:string[]=[]
   const steps:string[]=[]
   const search=async (query:string):Promise<MapSuggestion>=>{
-    const hit={lat:45.26,lon:19.82,display_name:'Primer objekta',class:'leisure',
-      address:{city,country_code:'rs',leisure:'Primer objekta'}}
+    const hit={lat:45.26,lon:19.82,display_name:name+', Novi Sad',class:'leisure',
+      address:{city,country_code:'rs',leisure:name}}
     try {
       const found=await processGeo({mode:'SEARCH',text:query,inline:true,confirm:true},async step=>{
         steps.push(step)
@@ -234,12 +234,24 @@ test('authorize only a complete place for the external search in either script',
   ] as const) assert.equal(find(text,phrase),undefined,text)
 })
 
+test('an unrelated local landmark with no street is a miss, not a verified proposal',async()=>{
+  const p=provider('one','Primer objekta')
+  const result=await runInterview(input,async req=>envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+    {...decision,reply:lookup(stop('Promenada'))})),undefined,p.search,
+    ()=>assert.fail('one tool decision'),undefined,answer('missing',clarify))
+  assert.equal(result.reply,clarify)
+  assert.deepEqual(p.calls,['Promenada, '+city])
+  assert.deepEqual(p.steps,['BEGIN'])
+  assert.deepEqual(result.facts.mapRequest?.suggestions,['missing'])
+  assert.equal(automaticStop({facts:result.facts,missing:result.missing} as Draft,[null]),undefined)
+})
+
 test('a known city distinguishes one verified hit, ambiguity, absence, failed verification and an outage',async()=>{
   for (const [text,phrase] of examples) for (const [outcome,expected,question] of [
     ['one','found',confirm],['many','several','Kod kog ulaza se nalazimo?'],['none','missing',clarify],
     ['territory','missing',clarify],['offline','unavailable','Možete li sami da označite mesto na mapi?'],
   ] as const) {
-    const p=provider(outcome)
+    const p=provider(outcome,phrase==='Српско народно позориште'?'Srpsko narodno pozorište':'TC Promenada')
     const steps:string[]=[]
     const result=await runInterview({...input,text,facts:{locations:[city],services:[]}},async req=>{
       steps.push('decision')

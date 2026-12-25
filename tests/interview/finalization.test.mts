@@ -269,12 +269,14 @@ test('only the real search outcome goes to the short question, billed independen
   assert.equal((Object.values(slow.setupPartsMs) as number[]).reduce((a,b)=>a+b,0),setupMs)
 })
 
-test('a streamed map search never previews the action, the query or a hypothetical question',async()=>{
+test('map search previews only a verified clarification, never the action, query, pin or a hypothetical answer',async()=>{
   for (const map of ['missing','several','ok'] as const) {
     const out=await run({live:true,map})
-    assert.deepEqual(out.body,[{type:'result',value:receipt}])
-    assert.equal(out.answers.length,1)
     const result=map==='ok'?'found':map
+    const preview=result==='found' ? [] : [{type:'preview',text:mapText[result]}]
+    assert.deepEqual(out.body,[...preview,{type:'result',value:receipt}])
+    assert.equal(out.answers.length,1)
+    assert.equal(out.commits.length,1)
     assert.deepEqual(JSON.parse(JSON.parse(out.answers[0]!).contents[0].parts[0].text),
       {language:'sr-Latn',result,stop:1,count:1,townKnown:true})
     assert.equal(JSON.parse(out.commits[0]!).args.result.reply,mapText[result])

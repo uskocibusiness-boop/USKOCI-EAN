@@ -129,6 +129,15 @@ test('a provisional service sees the existing narrower alternatives without chan
     assert.equal(leafRequest.systemInstruction.parts[0]!.text,initial.parts[0]!.text)
     assert.match(leafRequest.systemInstruction.parts.at(-1)!.text,/broader/)
     assert.equal(branchEnd.facts.services[0]!.parentId,leaf.id)
+    // A recognised catalogue leaf can still be the wrong type of work.
+    const selected=modelRequest({...input,facts:{services:[{id:leaf.id,label:leaf.label,modes:leaf.modes}]}}).request
+    const knownLeaf=contextOf(selected).known.services[0]
+    assert.equal(knownLeaf.ref,refFor(tree,leaf.id))
+    if(role==='NEED') {
+      assert.deepEqual(knownLeaf.broader,item.broader)
+      assert.match(selected.systemInstruction.parts.at(-1)!.text,/broader/)
+    } else assert.equal(knownLeaf.broader,undefined)
+    assert.equal(selected.systemInstruction.parts[0]!.text,initial.parts[0]!.text)
     assert.equal(input.facts.services[0]!.parentId,parent.id)
   }
 })

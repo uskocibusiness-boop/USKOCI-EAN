@@ -53,3 +53,39 @@ for(const scenario of ['direct','repair','withdraw'] as const) {
     assert.deepEqual(before.facts,initial)
   })
 }
+
+test('a single revised stop keeps its own ordinal and accepts the matching public copy in the same decision',async()=>{
+  const city='Novi Sad', phrase='Srebrni trg'
+  for (const [count,stop] of [[2,2],[3,2],[2,1]] as const) {
+    const {facts}=await respond({...task,title:'Krečenje kod Plavog trga',
+      description:'Potrebno je okrečiti hodnik u zgradi kod Plavog trga.'})
+    facts.locations=Array.from({length:count},()=>city)
+    const title='Krečenje kod Srebrnog trga'
+    const description='Potrebno je okrečiti hodnik u zgradi kod Srebrnog trga.'
+    const text=(stop===2?'Druga':'Prva')+' stanica je Srebrni trg u Novom Sadu, ostalo je isto.'
+    const changes={intent:'REQUEST',status:'READY',task:[{title,description:[description]}],
+      reply:{action:'SEARCH',next:'READY',changedStops:[stop],
+        stops:facts.locations.map((city,i)=>({city,lookup:i===stop-1?{phrase}:null}))}}
+    let decisions=0,answers=0
+    const queries:string[]=[]
+    const result=await runInterview({...base,text,requestId:'edit',locationAllowed:true,mapAck:true,
+      facts,confirmedPlaces:count,confirmedLocalities:facts.locations},async req=>{
+      decisions++
+      return envelope(checkedDecision(req.generationConfig.responseJsonSchema,changes))
+    },undefined,async query=>{
+      queries.push(query)
+      return {...hit,privateLabel:phrase}
+    },()=>assert.fail('no repair'),undefined,async outcome=>{
+      answers++
+      assert.deepEqual(outcome,{result:'found',stop,count,townKnown:true})
+      return 'Proverite predlog.'
+    })
+    assert.equal(decisions,1)
+    assert.equal(answers,1)
+    assert.deepEqual(queries,[phrase+', '+city])
+    assert.deepEqual(result.facts.locationChange?.stops,[stop])
+    assert.equal(result.facts.title,title)
+    assert.equal(result.facts.description,description)
+    assert.equal(result.reply,'Proverite predlog.')
+  }
+})

@@ -358,6 +358,50 @@ test('a named landmark stays a single automatically marked point, without a seco
   assert.equal(ref.calls.length,2)
 })
 
+test('an unnumbered landmark needs matching evidence even when the provider supplies no road',async()=>{
+  const local={country_code:'rs',city:'Novi Sad'}
+  for(const [query,kind,name,match] of [
+    ['Promenada','shop','ТЦ Променада',true],
+    ['Crkva Imena Marijinog','amenity','Црква Имена Маријиног',true],
+    ['Katedrala','amenity','Crkva Imena Marijinog',false],
+    ['SPENS','shop','TC Promenada',false],
+    ['SPENS','leisure','СПЕНС',true],
+    ['Ulica Promenada','shop','Promenada',false],
+    ['Telep','building','Hala 3',false],
+  ] as const){
+    const poi={...hit,class:kind,display_name:name+', Novi Sad',address:{...local,[kind]:name}}
+    const ref=harness(async()=>Response.json([poi]))
+    const result=await ref.run({...search,inline:true,text:query+', Novi Sad'})
+    assert.ok('candidates' in result)
+    assert.equal(!!result.verified,match,query+' / '+name)
+    assert.equal(ref.requests.length,1)
+    assert.equal(ref.calls.length,match?2:1)
+    if(match) assert.equal(result.verified?.privateLabel,name)
+    const manual=harness(async()=>Response.json(poi))
+    const chosen=await manual.run({...reverse,inline:true})
+    assert.ok('resolutionId' in chosen && chosen.latitude===reverse.latitude,'an explicit pin retains its position')
+  }
+})
+
+test('the full and abbreviated shopping centre prefix refer to the same named result, not to another mall',async()=>{
+  for(const [query,name,match] of [
+    ['Tržni centar Promenada','ТЦ Променада',true],
+    ['ТЦ Променада','Tržni centar Promenada',true],
+    ['Tržni centar Promenada','TC Drugo mesto',false],
+    ['Тржни центар Променада','TC Promenada sever',false],
+    ['Tržni centar Promenada','Promenadica',false],
+  ] as const) {
+    const address={...hit.address,shop:name}
+    const ref=harness(async()=>Response.json([{...hit,class:'shop',type:'mall',address}]))
+    const text=query+', Novi Sad'
+    const result=await ref.run({...search,text,inline:true})
+    assert.ok('candidates' in result)
+    assert.equal(!!result.verified,match,query+' / '+name)
+    assert.equal(ref.requests.length,1)
+    assert.equal(ref.requests[0]![0].searchParams.get('q'),text)
+  }
+})
+
 const addressSearch={mode:'SEARCH',inline:true,confirm:true,text:'Bulevar proleća 81, Novi Sad'}
 const building={...hit,class:'place',type:'house',display_name:'81, Bulevar proleća, Novi Sad, Srbija',
   address:{...hit.address,road:'Bulevar proleća',house_number:'81'}}
@@ -384,6 +428,36 @@ test('one building and its shop eight metres apart give one proposed address, ne
   const found=await general.run({...search,text:addressSearch.text})
   assert.ok('candidates' in found && !found.verified && found.candidates.length===2)
   assert.deepEqual(general.calls,[['BEGIN',{mode:'SEARCH'}]])
+})
+
+test('a nearby bare road cannot hide one exact address or stand in for a missing number',async()=>{
+  const road={...hit,class:'highway',addresstype:'road',lat:shop.lat,display_name:'Bulevar proleća, Novi Sad',
+    address:{country_code:'rs',city:'Novi Sad',road:'Булевар пролећа'}}
+  for(const rows of [[building,road],[road,building],[road,shop,building]]) {
+    const ref=harness(async()=>Response.json(rows))
+    const result=await ref.run(addressSearch)
+    assert.ok('candidates' in result && result.verified && result.candidates.length===1)
+    assert.equal(result.verified.latitude,Number(building.lat))
+    assert.equal(result.verified.privateLabel,'Bulevar proleća 81')
+    assert.equal('confirmed' in result.verified,false)
+    assert.equal(ref.requests.length,1)
+    assert.equal(ref.calls.length,2)
+  }
+  for(const rows of [[road],[road,shop],[building,{...road,lat:'45.28'}],
+    [building,{...road,class:'shop'}],[building,{...road,addresstype:'entrance'}],
+    [building,{...road,display_name:'83, Bulevar proleća, Novi Sad'}],
+    [building,{...road,address:{...road.address,house_number:'81a'}}],
+    [building,{...road,address:{...road.address,shop:'Drugo mesto'}}],
+    [building,{...road,address:{...road.address,city:'Beograd'}}],
+    [building,{...road,address:{...road.address,road:'Druga ulica'}}]]) {
+    const ref=harness(async()=>Response.json(rows))
+    const result=await ref.run(addressSearch)
+    assert.ok('candidates' in result && !result.verified)
+    assert.equal(ref.calls.length,1)
+  }
+  const manual=harness(async()=>Response.json([road,building]))
+  const result=await manual.run({...search,text:addressSearch.text})
+  assert.ok('candidates' in result && !result.verified && result.candidates.length===2)
 })
 
 test('all parts of a house suffix are significant and the whole cluster must be small',async()=>{
