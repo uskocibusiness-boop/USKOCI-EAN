@@ -7,6 +7,10 @@ const path = require('node:path');
 module.exports = function androidPolicy(config, { local, play }) {
   config = withAndroidManifest(config, mod => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    // ReactActivity registers its AndroidX back callback on API 36+ for targets 36+.
+    // Let Android use that same cutoff. Expo forces false even on Android 16,
+    // where Back can then disappear after the keyboard closes.
+    delete app.$['android:enableOnBackInvokedCallback'];
     app.$['android:networkSecurityConfig'] = '@xml/uskoci_network';
     app.$['android:usesCleartextTraffic'] = 'false';
     // Browsing, typing and manual place selection remain available without

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
@@ -54,6 +55,25 @@ function plugin(app: ExpoConfig, name: string) {
   assert.ok(Array.isArray(value) && value[1])
   return value[1] as Record<string,unknown>
 }
+
+test('Android leaves Back dispatch to the system version supported by ReactActivity', async () => {
+  const require = createRequire(import.meta.url)
+  const policy = require('../../scripts/android-policy.cjs')
+  const { AndroidConfig } = require('expo/config-plugins')
+  for (const local of [true, false]) {
+    const app = local ? config('local') : config('play', play)
+    // Expo applies its Android defaults before our manifest mod.
+    const plugins = AndroidConfig.PredictiveBackGesture.withPredictiveBackGesture(
+      policy(app, { local, play: !local }))
+    const attrs = { 'android:name': '.MainApplication' }
+    await plugins.mods.android.manifest({
+      ...plugins, modRequest: { platform: 'android', modName: 'manifest' },
+      modResults: { manifest: { application: [{ $: attrs }] } },
+    })
+    assert.ok('android:networkSecurityConfig' in attrs)
+    assert.ok(!('android:enableOnBackInvokedCallback' in attrs))
+  }
+})
 
 test('app stores use separate native targets and production redirects, never trial redirects', () => {
   const app = config('appstore',appstore)

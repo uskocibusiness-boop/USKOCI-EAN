@@ -1,5 +1,5 @@
 import { useEffect, useState, type ComponentProps } from 'react'
-import { AccessibilityInfo, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Tabs, useIsFocused } from 'expo-router'
 import { ThreadCounts, useActivity } from '@/alerts/use-activity'
 import { countMark } from '@/alerts/activity'
@@ -77,11 +77,7 @@ function TabBar({ state, emitter, navigateToTab, messages, decisions }: BarProps
           accessibilityRole="tab" accessibilityState={{ selected }}
           onPress={() => {
             const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-            if (!selected && !event.defaultPrevented) {
-              // Release the search field before Android detaches the tab, even if the IME is hidden.
-              Keyboard.dismiss()
-              navigateToTab(route.key)
-            }
+            if (!selected && !event.defaultPrevented) navigateToTab(route.key)
           }}>
           <View>
             <NavIcon name={route.name} selected={selected}/>
