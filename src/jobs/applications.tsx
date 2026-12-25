@@ -200,7 +200,7 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
     testID="offer-confirmation" submitID="confirm-offer" onSubmit={submit} onClose={close}>
     {select ? <>
       <View style={s.quote}>
-        <PriceLine proposal price={{...item,amount:item.selectionAmount}} suffix={
+        <PriceLine price={{...item,amount:item.selectionAmount}} suffix={
           <T muted tone="detail">· {countText('person',item.covers,language)}</T>}/>
         {job && <JobFacts job={job} hidePrice/>}
         {item.covers>1 && <T tone="detail" muted>{t('Jedan dogovor važi za celu ekipu. Prekid oslobađa sva mesta iz ove prijave.')}</T>}
@@ -278,7 +278,7 @@ export function ApplicationDetail({id}: {id:string}) {
         <T tone="card" accessibilityRole="header">{job.title}</T>
         <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
       </View>}
-      {!!history?.price && <PriceLine price={history.price} minimum={history.minimum} proposal/>}
+      {!!history?.price && <PriceLine price={history.price} minimum={history.minimum}/>}
       {!!note && <View style={s.message}>
         <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
         <T selectable>{note}</T>

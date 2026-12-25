@@ -756,15 +756,6 @@ export const jobs = {
     sq: 'Shuma është propozim. Te Marrëveshja bini dakord për çmimin përfundimtar dhe kushtet. USKOČI nuk arkëton dhe nuk bllokon para.',
     en: 'This amount is a proposal. Agree on the final price and terms together in the agreement. USKOČI does not charge or hold funds.',
   },
-  'predlog': {
-    'sr-Cyrl': 'предлог',
-    bs: 'prijedlog',
-    hr: 'prijedlog',
-    sl: 'predlog',
-    mk: 'предлог',
-    sq: 'propozim',
-    en: 'proposed',
-  },
   'Odbijena': {
     'sr-Cyrl': 'Одбијена',
     bs: 'Odbijena',

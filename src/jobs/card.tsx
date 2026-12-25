@@ -35,8 +35,8 @@ export function Fact({ art, children, small = false }: { art: Subject; children:
   </View>
 }
 
-export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal, showIcon = true, alignEnd }: {
-  price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode; proposal?:boolean
+export function PriceLine({ price, minimum, small, offersLabel, suffix, showIcon = true, alignEnd }: {
+  price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode
   showIcon?: boolean; alignEnd?: boolean
 }) {
   const { language, t } = useLocale()
@@ -47,13 +47,12 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal
   const basis = priceUnit(price.basis,t)
   if (alignEnd) return <View style={{ alignItems:'flex-end', gap:1 }}>
     <T tone="action" style={{textAlign:'right'}}>{amount}</T>
-    <T tone="small" muted style={{textAlign:'right'}}>{[basis,proposal && t('predlog')].filter(Boolean).join(' · ')}</T>
+    {!!basis && <T tone="small" muted style={{textAlign:'right'}}>{basis}</T>}
   </View>
   const value = <View style={s.flex}>
     <T tone={price.amount == null ? 'action' : 'price'} style={[s.personDetail, small && { fontSize: 17 }]}
       maxFontSizeMultiplier={largeAmount ? Math.max(1.45,width / 216) : undefined}>{amount}</T>
     {basis ? <T tone={small ? 'small' : 'detail'} muted style={s.personDetail}>{basis}</T> : null}
-    {proposal && price.amount != null && <T tone="small" muted style={s.personDetail}>· {t('predlog')}</T>}
     {suffix}
   </View>
   return showIcon ? <Fact art="money" small={small}>{value}</Fact> : value
@@ -117,7 +116,7 @@ export function JobFacts({ job, compact, agreed, minimum, location, time, timeAc
       muted numberOfLines={lines}>{date}</T>
   </Fact>
   return <View style={{ gap: compact ? 5 : 9 }}>
-    {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact} proposal={!!agreed}
+    {!hidePrice && <PriceLine price={agreed ?? job} minimum={minimum} small={compact}
       offersLabel={job.mine ? t('Tražite ponude') : t('Po dogovoru')} />}
     <Fact art={job.mode === 'REMOTE' ? 'remote' : 'pin'} small={compact}>
       <T tone={compact ? 'detail' : 'body'} muted numberOfLines={lines}>

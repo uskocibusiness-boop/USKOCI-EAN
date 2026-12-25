@@ -139,7 +139,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
   const fields=load('schedule/fields.tsx').EntryFields! as React.ComponentType<Record<string,unknown>>
   try {
 
-    await context.test('raspored i izmena ličnog termina uz cenu prikazuju da je iznos predlog',async()=>{
+    await context.test('raspored i izmena ličnog termina čuvaju cenu s jedinicom bez ponovljene oznake',async()=>{
       mocks['@/jobs/format']=format
       const Summary=load('schedule/agenda.tsx').Summary! as React.ComponentType<Record<string,unknown>>
       for (const basis of ['TOTAL','HOURLY']) for (const day of [undefined,'2027-01-07']) {
@@ -148,7 +148,7 @@ test('odluke o zadatku i povratak sa rasporeda ostaju vezani za pravi zadatak', 
         const shown=copy()
         assert.match(shown,/1\.234,56 RSD/)
         assert.ok(shown.includes(basis==='TOTAL'?'ukupno':'po satu po osobi'))
-        assert.match(shown,/predlog/)
+        assert.doesNotMatch(shown,/predlog/)
       }
     })
     await context.test('preklapanje vodi na lokalni dan dogovora i traži sveže stanje po povratku',async()=>{

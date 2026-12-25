@@ -81,7 +81,7 @@ export function Summary({ item, day, plan }: { item: Scheduled; day?: string; pl
     <View style={s.line}>
       <Art name="money" size={22} />
       <T tone="action" style={s.grow}>{amountText(item, language, t)} <T muted tone="small">
-        {priceUnit(item.basis, t)}{item.amount != null && ' · ' + t('predlog')}
+        {priceUnit(item.basis, t)}
       </T></T>
     </View>
   </View>

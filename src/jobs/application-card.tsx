@@ -37,7 +37,7 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
       {!!detail && <T muted tone="small">{detail}</T>}
     </View>
     {job ? <JobFacts job={job} agreed={agreed} compact={compact} minimum={minimum}/> :
-      <PriceLine price={agreed} minimum={minimum} small={compact} proposal/>}
+      <PriceLine price={agreed} minimum={minimum} small={compact}/>}
     {!!job && <View style={{marginTop:'auto',gap:11}}>
       <Rule/><PersonName person={job.owner} small={compact} prominent={!compact}
         detail={job.people>1?countText('person',item.covers,language):undefined}/>

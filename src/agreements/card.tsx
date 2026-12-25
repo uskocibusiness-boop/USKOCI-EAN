@@ -104,7 +104,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
                 spokenStatus={item.task.title+', '+role+', '+badge.label}/>
             </View>
             <View style={inline && s.amount}>
-              <PriceLine price={item} small proposal showIcon={false} alignEnd={inline}/>
+              <PriceLine price={item} small showIcon={false} alignEnd={inline}/>
             </View>
           </View>
           {date}
@@ -127,7 +127,7 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
         {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
       {showRole ? <View style={s.labels}><T tone="small" muted style={{maxWidth:'100%'}}>{role}</T>{message}</View> : !messageByName && message}
     </View>
-    {sameJob ? <PriceLine price={item} proposal suffix={cue}/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
+    {sameJob ? <PriceLine price={item} suffix={cue}/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
     {date}
     {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
     {!sameJob && <View style={s.person}>
