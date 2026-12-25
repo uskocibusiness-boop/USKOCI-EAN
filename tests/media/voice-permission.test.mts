@@ -300,6 +300,17 @@ for (const os of ['android','ios']) test(os+' voice notes ask on tap, meter, sto
     await refresh()
     assert.deepEqual([progress.now,opened],[0,0])
     await press('play')
+    status.currentTime=.349
+    await refresh(350)
+    assert.deepEqual([progress.now,progress.text,opened],[99,'0:00 / 0:01',1])
+    status.currentTime=.35
+    await refresh(350)
+    assert.deepEqual([progress.now,progress.text,opened],[100,'0:01 / 0:01',1])
+    status.currentTime=1.001
+    await refresh(1001)
+    assert.equal(progress.now,100)
+    await refresh(2002)
+    assert.equal(progress.now,50)
     status.currentTime=1
     await refresh()
     assert.deepEqual([progress.now,progress.text,opened],[25,'0:01 / 0:04',1])

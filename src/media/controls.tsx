@@ -155,9 +155,18 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', ret
       {fallback ?? <ActivityIndicator color={color.green} />}
     </View>
   }
-  return <Image source={{ uri }} style={style} accessible accessibilityLabel={label}
+  const photo = <Image source={{ uri }} style={style} accessible accessibilityLabel={label}
     cachePolicy="none" contentFit={fit} recyclingKey={uri}
     onError={() => show(value=>value?.uri===uri ? {...value,uri:undefined,failed:true} : value)} />
+  // A file URL can arrive before the native decoder paints the portrait.
+  // Keep initials behind the opaque JPEG without announcing them twice.
+  if (fallback == null || portraitOwner) return photo
+  return <View style={[styles.placeholder,style]}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {fallback}
+    </View>
+    {photo}
+  </View>
 }
 
 const settings: RecordingOptions = {
@@ -451,13 +460,13 @@ export function VoicePlayer({ mediaId, durationMs }: { mediaId: string; duration
   }
   const playing = status.playing || status.isBuffering
   const position = playing ? status.currentTime : pausedAt.current
-  const elapsed = Number.isFinite(position) ? Math.max(0,position*1000) : 0
-  const duration = durationMs ?? status.duration * 1000
+  const elapsed = Number.isFinite(position) ? Math.max(0,Math.round(position*1000)) : 0
+  const duration = durationMs ?? Math.round(status.duration*1000)
   const known = Number.isFinite(duration) && duration>0
-  const percent = known ? Math.min(100,Math.round(100*elapsed/duration)) : 0
+  const percent = known ? Math.min(100,Math.floor(100*elapsed/duration)) : 0
   // A valid sub-second recording must not look like an empty file.
   const total = known ? clock(Math.max(1000,duration)) : ''
-  const currentTime = clock(known ? Math.min(duration,elapsed) : elapsed)
+  const currentTime = known && elapsed >= duration ? total : clock(elapsed)
   return <View style={styles.player}>
     <View style={styles.row}>
       <IconButton icon={playing ? PauseIcon : PlayIcon} ink={color.paper} plain style={styles.play}

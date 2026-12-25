@@ -38,7 +38,10 @@ test('own portrait follows the signed-in foreground, others follow their visible
     write(){}
     delete(){files.delete(this.uri)}
   }
-  const View=(p:{children?:React.ReactNode})=>p.children??null
+  const backing=React.createContext(false)
+  const View=(p:{children?:React.ReactNode;accessibilityElementsHidden?:boolean;importantForAccessibility?:string})=>
+    p.accessibilityElementsHidden && p.importantForAccessibility==='no-hide-descendants' ?
+      h(backing.Provider,{value:true},p.children) : p.children??null
   const parts:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View,AppState:app,Platform:{OS:'android'},StyleSheet:{create:(v:unknown)=>v}},
@@ -56,7 +59,7 @@ test('own portrait follows the signed-in foreground, others follow their visible
       frames.push(React.useContext(screen)+':'+props.source.uri)
       return null
     }},
-    '@/ui/avatar':{Avatar:()=>{frames.push(React.useContext(screen)+':fallback');return null}},
+    '@/ui/avatar':{Avatar:()=>{frames.push(React.useContext(screen)+(React.useContext(backing)?':backing':':fallback'));return null}},
     '@/data/client':{build:{url:'https://local.invalid'},backend:()=>({auth:{
       getSession:async()=>({data:{session:session()}}),
       onAuthStateChange:(fn:typeof auth)=>{auth=fn;return {data:{subscription:{unsubscribe:empty}}}},
@@ -100,6 +103,9 @@ test('own portrait follows the signed-in foreground, others follow their visible
     assert.deepEqual([...files],[original])
     await show('other',{home:current,other:avatar(2)})
     assert.equal(files.size,2)
+    // A local URI can be ready a frame before the native image has decoded.
+    assert.equal(via('other').at(-2),'other:backing','leave initials behind the photo without a second spoken label')
+    assert.ok(via('other').at(-1)?.startsWith('other:file:'))
     await show('home',{home:current,other:avatar(2)})
     assert.deepEqual([...files],[original],'a third party portrait is removed immediately')
     await show('other',{home:current,other:avatar(2)})
