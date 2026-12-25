@@ -44,7 +44,7 @@ test('a changed confirmed address uses the owner spelling after one correction',
     ['Sad je na Bulevaru Prolećnog budjenja 28a.','Bulevar Prolećnog budjenja 28a'],
     ['Sad je na Bulevaru Prolecnog buđenja 28a.','Bulevar Prolecnog buđenja 28a'],
     ['Sad je na Bulevaru Prolecnog budjenja 28a.','Bulevar Prolecnog budjenja 28a'],
-    [liveScript('Сад је на Булевару Пролећног буђења 28а.','sr-Latn'),'Bulevar Prolećnog buđenja 28\u0430'],
+    [liveScript('Сад је на Булевару Пролећног буђења 28а.','sr-Latn'),standard],
   ] as const){
     const calls:string[]=[]
     const result=await attempt(text,phrase,calls)
@@ -54,6 +54,22 @@ test('a changed confirmed address uses the owner spelling after one correction',
     assert.equal(result.mapAck,true)
     assert.equal('mapSpans' in result,false)
     assert.equal('mapSpans' in result.facts,false)
+  }
+})
+
+test('dictation uses the same house suffix as the lookup without a corrective turn',async()=>{
+  const text=liveScript('Сад је на Булевару Пролећног буђења 28а.','sr-Latn')
+  assert.ok(text.endsWith('28a.'))
+  const calls:string[]=[]
+  // A correction would return a question and never reach the geocoder.
+  const result=await attempt(text,null,calls)
+  assert.equal(result.mapAck,true)
+  assert.deepEqual(calls,[standard+', '+city])
+  for (const tail of ['28б','28в','28','28 а','28́а','128а','28а/1']) {
+    const denied:string[]=[]
+    await assert.rejects(attempt('Sad je na Bulevaru Prolećnog buđenja '+tail,standard,denied),
+      {section:'mapStops',reason:'UNBOUND_LOOKUP'})
+    assert.deepEqual(denied,[])
   }
 })
 

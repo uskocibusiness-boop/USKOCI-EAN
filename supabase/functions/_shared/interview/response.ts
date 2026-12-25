@@ -531,10 +531,13 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
   // the latest completed revision immediately before drafts.points.
   const pending=facts.mapNext, lookup=facts.mapRequest, change=facts.locationChange
   const origin=lookup?.turnId ?? change?.turnId
-  // A person can still place a pin after an inconclusive search. Carry
-  // only the pending topic, never promote a failed lookup to a proposal.
+  // A replacement may now await manual placement without a lookup.
+  // The changed stops must no longer carry their previous pins.
+  const manualChange=!!change?.stops.length && change.stops.every(n=>
+    !!facts.locations?.[n-1] && !input.confirmedLocalities?.[n-1])
+  // Carry only the pending topic, never promote a failed lookup to a proposal.
   const unresolvedPin=!!pending && facts.services[0]?.modes[0]==='ON_SITE' &&
-    !!facts.locations?.length && (!lookup ? !!change && !!facts.awaitingAddress :
+    !!facts.locations?.length && (!lookup ? manualChange :
       (!change || change.turnId===lookup.turnId) &&
       (lookup.expiresAt===undefined || lookup.expiresAt>Date.parse(input.now)) &&
       lookup.suggestions?.length===facts.locations.length &&
@@ -548,7 +551,8 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
         (['clear','missing'].includes(key) && Array.isArray(value) && !value.length))) {
     facts.showPointsAt=origin
     facts.mapNext={turnId:input.requestId,topic:pending.topic}
-    return {source:'GEMINI',reply,usage,status,missing:unresolvedPin?['address']:[],facts}
+    const missing=unresolvedPin ? [lookup || facts.awaitingAddress ? 'address' : 'pin'] : []
+    return {source:'GEMINI',reply,usage,status,missing,facts}
   }
   delete facts.intent
   delete facts.mapNext

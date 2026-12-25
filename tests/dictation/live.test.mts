@@ -387,6 +387,15 @@ test('only Serbian Latin dictation transliterates plain Cyrillic words with Serb
   assert.equal(liveScript('љ'.repeat(4000),'sr-Latn'),'љ'.repeat(4000))
 })
 
+test('dictated Serbian house suffixes follow the selected script without rewriting IDs or links',()=>{
+  const spoken='На Булевару 28а. Улица Липе број 3Б, улаз 8.'
+  assert.equal(liveScript(spoken,'sr-Latn'),'Na Bulevaru 28a. Ulica Lipe broj 3B, ulaz 8.')
+  assert.equal(liveScript(spoken,'sr-Cyrl'),spoken)
+  const tokens='АБ-12 28а/1 28-а, 28а@example.invalid 28а.рс 123456а Ђ3 28аБ'
+  assert.equal(liveScript('Проба '+tokens,'sr-Latn'),'Proba '+tokens)
+  assert.equal(liveScript('Ознака 28 а','sr-Latn'),'Oznaka 28 a')
+})
+
 test('the final provider revision is transcribed independently even when it switches script',async()=>{
   const f=fixture()
   await f.session.begin()

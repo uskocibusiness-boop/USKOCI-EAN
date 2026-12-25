@@ -25,7 +25,15 @@ function latinWord(token: string) {
 
 export function liveScript(value: string, language: Language) {
   if (language !== 'sr-Latn' || !/[\u0400-\u04ff]/u.test(value)) return value
-  const result = value.replace(/\S+/gu,latinWord)
+  // A house number after a spoken Serbian word is one token. Convert its
+  // attached letter with that word, never a separate letter or an ID.
+  const result = value.replace(/\S+/gu,(token:string, offset:number) => {
+    const number=/^(\d{1,5})([абвгдђежзијклмнопрстћуфхцчш])([.,?!:;…)]*)$/iu.exec(token)
+    if (number && /[а-яђјљњћџ]{2}\s+$/iu.test(value.slice(Math.max(0,offset-12),offset))) {
+      return number[1]!+latinWord(number[2]!)+number[3]!
+    }
+    return latinWord(token)
+  })
   // Serbian digraphs can expand the text. Never clip a spoken word.
   return result.length <= 4000 ? result : value
 }
