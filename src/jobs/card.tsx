@@ -221,7 +221,7 @@ const s = StyleSheet.create({
   ring: { padding: 2, backgroundColor: color.paper, borderRadius: 24 },
   unknown: { borderRadius: 20, backgroundColor: color.wash, alignItems: 'center', justifyContent: 'center' },
   count: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
-  dismissible: { paddingRight: 38 },
+  dismissible: { paddingRight: 40 },
   selected: { borderColor: color.green, boxShadow: '0px 5px 20px rgba(18,55,36,.15)' },
   fact: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 24 },
   flex: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 7 },
