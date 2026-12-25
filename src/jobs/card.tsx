@@ -33,16 +33,16 @@ export function Fact({ art, children, small = false }: { art: Subject; children:
   </View>
 }
 
-export function PriceLine({ price, minimum, small, offersLabel, suffix, showIcon = true, alignEnd }: {
+export function PriceLine({ price, minimum, small, offersLabel, suffix, showIcon = true, alignEnd, wholeTask }: {
   price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode
-  showIcon?: boolean; alignEnd?: boolean
+  showIcon?: boolean; alignEnd?: boolean; wholeTask?: boolean
 }) {
   const { language, t } = useLocale()
   const { width } = useWindowDimensions()
   // Preserve every digit of a seven- to nine-digit amount on narrow screens.
   const largeAmount = price.amount != null && price.amount >= 100_000_000
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
-  const basis = priceUnit(price.basis,t)
+  const basis = wholeTask && price.basis === 'TOTAL' ? t('za ceo zadatak') : priceUnit(price.basis,t)
   if (alignEnd) return <View style={{ alignItems:'flex-end', gap:1 }}>
     <T tone="action" style={{textAlign:'right'}}>{amount}</T>
     {!!basis && <T tone="small" muted style={{textAlign:'right'}}>{basis}</T>}

@@ -47,12 +47,12 @@ function preview(width:number,fontScale:number) {
     '@/ui/controls':{T:(p:Props)=>{texts.push(p);return box(p)},Touch:box,
       IconButton:(p:Props&{label:string})=>{close.push(p);return null}},
     '@/ui/theme':theme,'@/ui/home-layout':layout,'@/ui/page':{Rule:empty},
-    '@/ui/icons':{CheckIcon:empty,CaretRightIcon:empty,ChatCircleIcon:empty,ArrowBendUpLeftIcon:mark('reply'),PaperPlaneTiltIcon:mark('sent'),
+    '@/ui/icons':{CaretDownIcon:empty,CaretUpIcon:empty,CheckIcon:empty,CaretRightIcon:empty,ChatCircleIcon:empty,ArrowBendUpLeftIcon:mark('reply'),PaperPlaneTiltIcon:mark('sent'),
       ClockIcon:mark('waiting'),ListChecksIcon:mark('inspect')},
     '@/ui/art':{Art:(p:typeof images[number])=>{images.push(p);return null}},'@/account/shared':{Portrait:empty},
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':quantities,'@/region':region,
     '@/alerts/use-activity':{ThreadCounts:React.createContext(unread)},'@/alerts/activity':activity,
-    '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/use-deadline':{useDeadline:(time?:string)=>deadlines.deadlinePassed(time)},
+    './capacity':capacity,'./models':agreements,'@/jobs/use-deadline':{useDeadline:(time?:string)=>deadlines.deadlinePassed(time)},
     './format':format,'@/jobs/format':format,
   }
   mocks['./use-deadline']=mocks['@/jobs/use-deadline']
@@ -64,6 +64,7 @@ function preview(width:number,fontScale:number) {
     new Function('exports','require',code)(out,(key:string)=>mocks[key]??{})
     return out
   }
+  mocks['@/account/service-capacity']=load('account/service-capacity')
   const cards=load('jobs/card')
   mocks['./card']=mocks['@/jobs/card']=cards
   const application=load('jobs/application-card').ApplicationCard!
@@ -87,7 +88,13 @@ function preview(width:number,fontScale:number) {
     assert.equal(frame.borderColor,props.selected?color.green:statusFrame[tone].borderColor)
     assert.equal(frame.opacity,undefined)
     assert.equal(frame.transform,undefined)
-    assert.equal(presses.length,1)
+    const row=props.item as {owner?:boolean;restricted?:boolean;person?:object;capacity?:string}
+    if (props.sameJob && row.owner && row.person && !row.restricted) {
+      assert.ok(visible.includes(row.capacity==='BUSINESS'?'Trgovac':'Privatno lice'))
+      assert.equal(presses.length,3)
+      assert.notEqual(presses[1],presses[0]) // Declaration only.
+      assert.equal(presses[2],presses[0]) // Same destination from the price.
+    } else assert.equal(presses.length,1)
     presses[0]!()
     assert.equal(route,destination)
     return visible
@@ -118,7 +125,7 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
     check(agreement,{item:{...item,state:'CANCEL_PENDING',cancelUntil:'2020-01-01T00:00:00Z'}},'gray','Predlog istekao','/dogovor/a')
     check(agreement,{item:{...item,state:'DONE',mayReview:true}},'green','Ocenite saradnju','/dogovor/a')
   })
-  test(`pending agreements distinguish who should reply without a second button at ${width} dp, font ${scale}`,()=>{
+  test(`pending agreements distinguish who should reply without a second decision button at ${width} dp, font ${scale}`,()=>{
     const {agreement,check,cues}=preview(width,scale)
     for (const sameJob of [false,true]) {
       const pending={...item,state:'CANCEL_PENDING',cancelUntil:'2099-01-01T00:00:00Z'}

@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import test from 'node:test'
 import React from 'react'
 import ts from 'typescript'
+import * as capacity from '../../src/account/capacity.ts'
 import * as calendarDates from '../../src/discovery/dates.ts'
 import * as groups from '../../src/agreements/groups.ts'
 import * as agreements from '../../src/agreements/models.ts'
@@ -40,15 +41,23 @@ const card:groups.TaskAgreements={
 const source=(name:string)=>ts.transpileModule(readFileSync(new URL('../../src/'+name+'.tsx',import.meta.url),'utf8'),{
   fileName:name+'.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
 }).outputText
-const files=['jobs/card','agreements/card','agreements/list'].map(source)
+const files=['jobs/card','agreements/card','agreements/list','account/service-capacity'].map(source)
 type Component=React.ComponentType<Record<string,unknown>>
-type Props={children?:React.ReactNode;accessibilityLabel?:string;style?:unknown;testID?:string;onPress?:()=>void}
+type Props={children?:React.ReactNode;accessibilityLabel?:string;style?:unknown;testID?:string;onPress?:()=>void
+  accessibilityState?:{expanded?:boolean};accessible?:boolean;focusable?:boolean;ink?:string}
 type List={data:object[];renderItem:(entry:{item:object;index:number})=>React.ReactNode;keyExtractor:(item:object)=>string
   onViewableItemsChanged?:(event:{viewableItems:{key:string;item:object}[]})=>void}
 
-function render(items:object[],props:Record<string,unknown>={},language:region.Language='sr-Latn',width=320,fontScale=2,visible?:number[]) {
+function render(items:object[],props:Record<string,unknown>={},language:region.Language='sr-Latn',width=320,fontScale=2,visible?:number[],
+  inspect?:(live:Set<Props>,routes:string[])=>void) {
   const t=(s:string)=>language==='sr-Latn'?s:catalog[s]?.[language]??s
   const texts:React.ReactNode[]=[],labels:string[]=[],routes:string[]=[],photos:(string|null)[]=[],actions:Props[]=[]
+  const live=new Set<Props>()
+  const inside=React.createContext(false)
+  const track=(p:Props)=>React.useLayoutEffect(()=>{
+    live.add(p)
+    return ()=>{live.delete(p)}
+  },[p])
   const box=(p:Props)=>p.children
   const cues:string[]=[]
   const cue=(type:string)=>()=>{cues.push(type);return null}
@@ -69,19 +78,25 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
       }},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({left:0,right:0})},
     '@/region':region,'@/discovery/dates':calendarDates,'@/ui/home-layout':layout,'@/ui/theme':theme,'@/ui/page':{Rule:empty},
-    '@/ui/controls':{IconButton:empty,Touch:(p:Props)=>{actions.push(p);return p.children},
+    '@/ui/controls':{IconButton:empty,Touch:(p:Props)=>{
+        assert.equal(React.useContext(inside),false,'a button cannot contain another button')
+        track(p)
+        actions.push(p)
+        return React.createElement(inside.Provider,{value:true},p.children)
+      },
       T:(p:Props)=>{
+        track(p)
         texts.push(Array.isArray(p.children)?p.children.join(''):p.children)
         if(p.accessibilityLabel)labels.push(p.accessibilityLabel)
         return null
       }},
-    '@/ui/icons':{FlagIcon:cue('flag'),StarIcon:cue('review'),ListChecksIcon:cue('check'),ArrowBendUpLeftIcon:cue('reply'),
+    '@/ui/icons':{CaretDownIcon:empty,CaretUpIcon:empty,ChatCircleIcon:empty,FlagIcon:cue('flag'),StarIcon:cue('review'),ListChecksIcon:cue('check'),ArrowBendUpLeftIcon:cue('reply'),
       CaretRightIcon:()=>{arrows++;return null},UserIcon:()=>{neutral++;return null}},
     '@/ui/loading':{Reveal:box},'@/ui/art':{Art:empty},'@/ui/search':{SearchBar:empty},
     '@/account/shared':{Portrait:(p:{avatarId:string|null})=>{photos.push(p.avatarId);return null}},
-    '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map())},'@/alerts/activity':activity,
+    '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map([['thread-one',120],['thread-two',3]]))},'@/alerts/activity':activity,
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language})},'@/i18n/quantities':quantities,
-    './format':format,'@/jobs/format':format,'./groups':groups,'./models':agreements,
+    './capacity':capacity,'./format':format,'@/jobs/format':format,'./groups':groups,'./models':agreements,
     '@/jobs/use-deadline':{useDeadline:(end?:string)=>deadlinePassed(end,Date.parse(now))},
     '@/messages/use-results':{useResults:()=>({})},
     '@/data/pages':{useTerm:(s:string)=>s.trim(),usePages:(op:string,body:typeof request,next:(item:object)=>unknown)=>{
@@ -96,12 +111,17 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
     new Function('exports','require',files[index]!)(out,(key:string)=>mocks[key]??{})
     return out
   }
+  mocks['@/account/service-capacity']=load(3)
   mocks['@/jobs/card']=load(0)
   mocks['./card']=load(1)
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:empty})
   try {
     flushSync(()=>root.render(React.createElement(load(2).AgreementList!,props)))
-    for (const action of actions) action.onPress!()
+    if (inspect) inspect(live,routes)
+    else for (const action of actions) {
+      if (action.focusable===false) assert.ok(actions.some(p=>p.focusable!==false && p.onPress===action.onPress))
+      else action.onPress!()
+    }
   } finally { root.unmount() }
   const border=Object.assign({},...[actions[0]?.style].flat().filter(Boolean)).borderColor
   return {t,texts,labels,actions,routes,photos,neutral,arrows,request,cursor,border,cues}
@@ -120,6 +140,19 @@ test('one owner task exposes the public price once and opens all agreements with
     assert.equal(view.actions[0]?.testID,'agreement-task-task')
     assert.equal(view.request.byTask,true)
     assert.deepEqual(view.cursor,{before:now,beforeId:'task'})
+  }
+})
+
+test('a partial group never presents the full task budget as the amount of one remaining agreement',()=>{
+  const task={...job,people:3,free:2,basis:'TOTAL' as const,amount:1000000}
+  const group={...card,task,ownerSummary:{...card.ownerSummary,count:1,covers:1,people:[{initial:'V',avatarId:null}]}}
+  for(const language of ['sr-Latn','sr-Cyrl','bs','hr','sl','mk','sq','en'] as const) {
+    const {t,texts}=render([group],{},language,320,2)
+    assert.equal(texts[1],format.amountText(task,language,t))
+    assert.equal(texts[2],t('za ceo zadatak'))
+    assert.notEqual(texts[2],format.priceUnit('TOTAL',t))
+    const team={...group,ownerSummary:{...group.ownerSummary,covers:3}}
+    assert.equal(render([team],{},language,320,2).texts[2],format.priceUnit('TOTAL',t))
   }
 })
 
@@ -186,6 +219,69 @@ test('worker, legacy owner and task rows retain their own agreement amount and r
   assert.equal(inner.request.taskId,'task')
   assert.deepEqual(inner.routes,['/dogovor/one','/dogovor/two'])
   assert.equal(inner.texts.filter(t=>t===region.formatMoney({minor:123400,currency:'RSD'},'sr-Latn','code')).length,2)
+})
+
+test('task owner can read either declaration without opening a row or mixing amounts, seats and alerts',()=>{
+  const one={id:'one',taskId:job.id,owner:true,task:job,updatedAt:now,person:{...job.owner,name:'Prvi'},
+    applicationId:'thread-one',capacity:'BUSINESS',covers:1,state:'AWAITING',amount:333333,basis:'TOTAL',currency:'RSD',restricted:false} as const
+  const two={...one,id:'two',person:{...job.owner,name:'Drugo veoma dugo probno ime i prezime'},
+    applicationId:'thread-two',capacity:'PRIVATE',covers:2,state:'CANCEL_PENDING',cancelByMe:false,
+    cancelUntil:'2026-12-26T09:00:00Z',amount:666667}
+  for (const [width,scale] of [[360,1],[412,1],[320,2]]) {
+    const view=render([one,two],{taskId:'task'},'sr-Latn',width,scale,undefined,(live,routes)=>{
+      const text=()=>[...live].map(p=>typeof p.children==='string'?p.children:'').join(' ')
+      const toggle=(role:string)=>[...live].find(p=>p.accessibilityLabel==='Nastupa kao · '+role)!
+      const expand=(role:string)=>flushSync(()=>toggle(role).onPress!())
+      const buttons=[...live].filter(p=>p.onPress)
+      assert.deepEqual(buttons.filter(p=>p.focusable!==false).map(p=>p.testID),
+        ['agreement-one','provider-info','agreement-two','provider-info'])
+      assert.equal(buttons.length,6)
+      for (const role of ['Trgovac','Privatno lice']) {
+        const style=Object.assign({},...[toggle(role).style].flat().filter(Boolean))
+        assert.ok(style.minWidth>=44 && style.minHeight>=44)
+        assert.equal(style.maxWidth,scale===1?'38%':'100%')
+        assert.equal([...live].filter(p=>p.children===role && p.ink===theme.color.destructive).length,1)
+      }
+      assert.doesNotMatch(text(),/prava potrošača|ako izvršilac/i)
+      expand('Trgovac')
+      assert.match(text(),/prava potrošača/)
+      assert.equal(toggle('Trgovac').accessibilityState?.expanded,true)
+      assert.equal(toggle('Privatno lice').accessibilityState?.expanded,false)
+      expand('Trgovac')
+      expand('Privatno lice')
+      assert.doesNotMatch(text(),/prava potrošača/)
+      assert.match(text(),/Ako izvršilac zaista/)
+      expand('Privatno lice')
+      assert.doesNotMatch(text(),/Ako izvršilac zaista/)
+      assert.deepEqual(routes,[])
+      for (const button of buttons.filter(p=>p.testID!=='provider-info')) {
+        if (button.focusable===false) assert.equal(button.accessible,false)
+        button.onPress!()
+      }
+      assert.deepEqual(routes,['/dogovor/one','/dogovor/one','/dogovor/two','/dogovor/two'])
+    })
+    assert.deepEqual(view.cues,['check','reply'])
+    assert.deepEqual(view.labels,['Prvi, Proverite završetak','Nepročitane poruke 99+',
+      two.person.name+', Odgovorite na predlog prekida','Nepročitane poruke 3'])
+    assert.equal(view.texts.filter(value=>value==='2 osobe').length,1)
+    for (const row of [one,two])assert.equal(view.texts.filter(value=>value===format.amountText(row,'sr-Latn',view.t)).length,1)
+  }
+  for (const entry of [{...one,owner:false},{...one,restricted:true,person:null},{...one,person:null}]) {
+    const view=render([entry],{taskId:'task'})
+    assert.deepEqual(view.routes,['/dogovor/one'])
+    assert.ok(!view.actions.some(p=>p.testID==='provider-info'))
+    assert.ok(!view.texts.includes('Trgovac'))
+  }
+  const cancelled=render([{...two,state:'CANCELLED',cancelUntil:null,cancelByMe:null,
+    cancellation:{kind:'UNILATERAL',byMe:true,at:now,reason:'Probni razlog'}}],{taskId:'task'})
+  assert.deepEqual(cancelled.routes,['/dogovor/two'])
+  assert.ok(cancelled.texts.includes('Privatno lice'))
+  assert.ok(cancelled.texts.some(t=>String(t).includes('Razlog prekida · Probni razlog')))
+  assert.ok(cancelled.texts.some(t=>String(t).includes('Prekinuto · ')))
+  const old=render([{...one,capacity:undefined}],{taskId:'task'})
+  assert.deepEqual(old.routes,['/dogovor/one'])
+  assert.ok(old.texts.includes('Svojstvo nije potvrđeno'))
+  assert.ok(!old.actions.some(p=>p.testID==='provider-info'))
 })
 
 test('owner dates follow the actual matches on both tabs, independent of the task and its sort stamp',()=>{

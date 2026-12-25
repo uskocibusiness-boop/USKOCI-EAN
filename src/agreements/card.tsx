@@ -5,7 +5,7 @@ import { ArrowBendUpLeftIcon, CaretRightIcon, ChatCircleIcon, ClockIcon, FlagIco
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale, type Translator } from '@/i18n'
-import { capacityLabel } from '@/account/service-capacity'
+import { capacityLabel, ProviderDisclosure } from '@/account/service-capacity'
 import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { Rule } from '@/ui/page'
@@ -84,7 +84,7 @@ export const TaskAgreementsCard = memo(function TaskAgreementsCard({ item, activ
     style={[s.card,statusFrame[tone],width<360 && s.narrow,compact && {padding:15,gap:10,flexGrow:1}]}
     onPress={()=>router.push('/zadatak/'+item.taskId+'?tab=agreements')}>
     <T tone="card" accessibilityLabel={title} {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{task.title}</T>
-    <PriceLine price={task} small={compact} offersLabel={t('Po dogovoru')}/>
+    <PriceLine price={task} small={compact} offersLabel={t('Po dogovoru')} wholeTask={summary.covers!==task.people}/>
     <JobFacts job={task} hidePrice compact={compact}/>
     {calendar && <T tone="small" muted>
       {active?t('Datum sklapanja'):t('Datum završetka ili prekida')} · {calendar}
@@ -163,22 +163,37 @@ export const AgreementCard = memo(function AgreementCard({ item, compact, align,
       </Touch>
     </View>
   }
+  const frame=[s.card,statusFrame[badge.tone],width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]
+  const history=<>{date}{item.state==='CANCELLED' && <CancellationInfo item={item}/>}</>
+  if (sameJob && item.owner && !item.restricted && item.person) {
+    // The declaration and the agreement must be separate controls, including for screen readers.
+    const person=<Touch quiet testID={'agreement-'+item.id} onPress={open}>
+      <PersonName person={item.person} prominent detail={seats} spokenStatus={badge.label}/>
+    </Touch>
+    const marks=message && cue ? <View style={[s.pending,{marginLeft:'auto'}]}>{message}{cue}</View> : message || cue
+    return <View style={[...frame,s.separate]}>
+      <ProviderDisclosure key={item.id+'-'+item.capacity} capacity={item.capacity}
+        agreement={{person,named:!!item.person.name}}/>
+      <Touch quiet onPress={open} accessible={false} focusable={false} importantForAccessibility="no" style={s.terms}>
+        <PriceLine price={item} suffix={marks}/>
+        {history}
+      </Touch>
+    </View>
+  }
   const participant=item.person ? <PersonName person={item.person} small={compact} prominent={sameJob}
     detail={detail} spokenStatus={sameJob ? badge.label : undefined}
     more={roleByName ? <View style={s.role}>
       <T tone="small" muted style={{textAlign:'right'}}>{role}</T>{cue}
     </View> : messageByName && message}/> :
     <T muted accessibilityLabel={sameJob ? unavailable+', '+badge.label : undefined}>{unavailable}</T>
-  return <Touch style={[s.card,statusFrame[badge.tone],width<360&&s.narrow,compact && {padding:15,gap:10,flexGrow:1}]} onPress={open}
-    testID={'agreement-'+item.id}>
+  return <Touch style={frame} onPress={open} testID={'agreement-'+item.id}>
     <View style={{gap:4}}>
       {sameJob ? participant : <T tone="card" accessibilityLabel={item.task.title+', '+badge.label}
         {...cardTitleLayout(fontScale,compact ? 2 : 3,compact && align)}>{item.task.title}</T>}
       {showRole ? <View style={s.labels}><T tone="small" muted style={{maxWidth:'100%'}}>{role}</T>{message}</View> : !messageByName && message}
     </View>
     {sameJob ? <PriceLine price={item} suffix={cue}/> : <JobFacts job={item.task} compact={compact} agreed={item}/>}
-    {date}
-    {item.state==='CANCELLED' && <CancellationInfo item={item}/>}
+    {history}
     {!sameJob && <View style={s.person}>
       <Rule />
       {cue && !roleByName ? <View style={s.pending}><View style={{flex:1}}>{participant}</View>{cue}</View> : participant}
@@ -199,6 +214,8 @@ const s=StyleSheet.create({
   inline:{flexDirection:'row',alignItems:'center'},
   amount:{maxWidth:'45%'},
   narrow:{padding:13,gap:9},
+  separate:{paddingBottom:0,gap:0},
+  terms:{minHeight:48,paddingTop:10,paddingBottom:14,gap:9},
   role:{maxWidth:'38%',alignItems:'flex-end',gap:4},
   person:{gap:10,marginTop:'auto'},
   pending:{flexDirection:'row',alignItems:'center',gap:8},
