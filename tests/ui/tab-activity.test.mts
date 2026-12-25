@@ -47,6 +47,8 @@ test('the four tabs, bell and conversation cards share one read but count differ
   let change:((active:boolean)=>void)|undefined,initial!:(active:boolean)=>void
   const preference=new Promise<boolean>(resolve=>{initial=resolve})
   const pushes:string[]=[]
+  const order:string[]=[]
+  let preventChange=false
   const capture=(p:Props)=>{if(p.testID)inputs.set(p.testID,p);return p.children??null}
   let title=''
   const text=(p:Props)=>{
@@ -59,6 +61,7 @@ test('the four tabs, bell and conversation cards share one read but count differ
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'@tanstack/react-query':query,
     'react-native':{
+      Keyboard:{dismiss:()=>{order.push('blur')}},
       View:capture,Pressable:empty,ScrollView:empty,Modal:empty,StyleSheet:{create:(obj:unknown)=>obj},
       useWindowDimensions:()=>({width,fontScale}),
       AppState:{addEventListener:()=>{clocks++;return {remove(){clocks--}}}},
@@ -97,7 +100,8 @@ test('the four tabs, bell and conversation cards share one read but count differ
   modules['@/jobs/use-deadline']=load('jobs/use-deadline.ts')
   modules['@/alerts/use-activity']=load('alerts/use-activity.ts')
   const Tabs=Object.assign(({tabBar}:{tabBar:(props:unknown)=>React.ReactNode})=>h(React.Fragment,null,
-    tabBar({state:{index,routes},emitter:{emit:()=>({defaultPrevented:false})},navigateToTab:(name:string)=>pushes.push(name)}),
+    tabBar({state:{index,routes},emitter:{emit:()=>({defaultPrevented:preventChange})},
+      navigateToTab:(name:string)=>{order.push(name);pushes.push(name)}}),
     h(Header),...['a','b','hidden'].map(id=>h(Card,{key:id,item:{id,owner:id==='a',applicationId:id==='hidden'?'a':id,
       taskId:'job',state:'ACTIVE',restricted:id==='hidden',task:{people:1,title:'Posao'}}}))),{Screen:empty})
   modules['expo-router']={Tabs,useIsFocused:()=>true}
@@ -165,8 +169,13 @@ test('the four tabs, bell and conversation cards share one read but count differ
     await render()
     assert.equal(inputs.get('navigation')?.pointerEvents,'auto')
     inputs.get('tab-dogovori')?.onPress?.()
+    preventChange=true
+    inputs.get('tab-poruke')?.onPress?.()
+    preventChange=false
+    assert.deepEqual(order,[])
     inputs.get('tab-poruke')?.onPress?.()
     assert.deepEqual(pushes,['poruke'])
+    assert.deepEqual(order,['blur','poruke'],'release the field before Android detaches the previous tab')
     assert.equal(reads,1)
     await context.test('visible decision cards retire their cue exactly at the deadline without another read',async c=>{
       const now=Date.UTC(2027,1,5,8)
