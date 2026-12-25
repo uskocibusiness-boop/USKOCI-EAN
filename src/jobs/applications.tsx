@@ -178,6 +178,7 @@ type PanelProps={item:Application;visible:boolean;close:()=>void;reload:()=>void
 function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {action:OfferAction}) {
   const {t,language}=useLocale()
   const {run,pending,error}=useCommand()
+  const cache=useQueryClient()
   const select=action==='select'
   const cancel=action==='withdraw'
   const label=select?t('Potvrdite izbor'):cancel?t('Povucite prijavu'):t('Odbijte prijavu')
@@ -188,9 +189,18 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
     const body=select?selectionBody(item):{id:item.id,version:item.version}
     if (!body) return
     const current=visit()
-    const result=await run('applications.'+action,body,select?agreementReads:taskReads)
+    const affected=select?agreementReads:taskReads
+    const result=await run('applications.'+action,body,affected)
+    if (!result) {
+      // Another device may already have filled the last place. Mark both
+      // lists and counts stale, but only reload the visible application now.
+      void cache.invalidateQueries({
+        predicate:q=>affected.some(key=>q.queryKey[0]===key),refetchType:'none',
+      })
+      if (current()) reload()
+      return
+    }
     if (!current()) return
-    if (!result) {reload();return}
     close()
     if (select) router.replace('/dogovor/'+result.id)
     else back()

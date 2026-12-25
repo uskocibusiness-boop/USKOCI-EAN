@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import test from 'node:test'
+import {QueryClient} from '@tanstack/react-query'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
 import * as status from '../../src/account/capacity.ts'
@@ -46,6 +47,8 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     amount:123400,selectionAmount:123399,basis:'TOTAL',currency:'RSD',covers:2,note:'Sav materijal je uključen.'}
   let data:object=row,closed=0
   const calls:[string,object][]=[]
+  const cache=new QueryClient({defaultOptions:{queries:{gcTime:Infinity}}})
+  let selectionFailed=false,rereads=0
   let listRequest:Record<string,unknown>={}
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
@@ -56,7 +59,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       useWindowDimensions:()=>({width:320,height:590,fontScale:1.6})},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:20,bottom:10,left:0,right:0})},
     'react-native-reanimated':{useReducedMotion:()=>true},
-    'expo-router':{useIsFocused:()=>true,router:{replace:noop,push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:noop},
+    'expo-router':{useIsFocused:()=>true,router:{replace:noop,push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:()=>cache},
     '@/data/pages':{usePages:(_:string,args:Record<string,unknown>)=>{
       listRequest=args
       return {data,items:[data]}
@@ -68,8 +71,8 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     '@/ui/theme':theme,'@/ui/page':{Screen:widget,Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:widget},
     '@/i18n':{useLocale:()=>({t,language}),useT:()=>t},'@/i18n/quantities':{countText:()=> '2 osobe',timeAgo:noop},
-    '@/data/requests':{useRead:()=>({data}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
-      calls.push([op,body]);return {id:'receipt'}
+    '@/data/requests':{useRead:()=>({data,refetch:()=>{rereads++}}),useCommand:()=>({clear:noop,run:async(op:string,body:object)=>{
+      calls.push([op,body]);return selectionFailed ? undefined : {id:'receipt'}
     }})},
     '@/region':region,'./format':format,'./use-deadline':{useDeadline:()=>false},
     './offer':offer,'@/jobs/offer':offer,'./problem':{issue:noop},'@/jobs/problem':{issue:noop},
@@ -273,5 +276,21 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       }
       assert.equal(calls.length,before)
     })
-  } finally {await act(async()=>root.unmount())}
+    await context.test('izbor odbijen nakon popune sa drugog uređaja traži nov broj mesta i obe liste pri povratku',async()=>{
+      const affected=[['tasks.get',{id:'task'}],['applications.list',{taskId:'task'},'pages'],
+        ['applications.list',{taskId:'task',pending:true},'pages'],['home.feed',{}],['agreements.list',{},'pages']]
+      const unrelated=['account.self',{}]
+      for (const key of [...affected,unrelated]) cache.setQueryData(key,'pre')
+      data=row
+      selectionFailed=true
+      const start=calls.length
+      await show()
+      await press('offer-select')
+      await press('confirm-offer')
+      assert.equal(calls.length,start+1)
+      assert.equal(rereads,1)
+      for (const key of affected) assert.equal(cache.getQueryState(key)?.isInvalidated,true,JSON.stringify(key))
+      assert.equal(cache.getQueryState(unrelated)?.isInvalidated,false)
+    })
+  } finally {await act(async()=>root.unmount());cache.clear()}
 })
