@@ -2,6 +2,14 @@
 
 Mobilni klijent sa Expo Routerom, privatnim Supabase servisima i zajedničkim katalogom usluga. Jedan nalog može tražiti i pružati pomoć. Za Android i iOS postoje [odvojeni ciljevi i provere paketa](docs/izdanja.md).
 
+## Početna, Zadaci i Dogovori
+
+- Na **Početnoj** u širem prozoru mogu da stanu dve kartice jedna pored druge. Veći tekst dobija više redova. Kada se širina promeni, pregledana kartica ostaje vidljiva.
+- U **Zadacima** se [mapa i lista](docs/maps.md) na dovoljno širokom ekranu prikazuju jedna pored druge. Zadaci na daljinu prikazuju se na listi.
+- Ako ste za isti zadatak izabrali više ljudi, na **Početnoj** i u **Dogovorima** jedna kartica otvara sve dogovore za taj zadatak. Dodir imena ili iznosa otvara dogovor sa tom osobom. Dodir teksta prijave otvara samu prijavu.
+
+Pogledajte kako se menjaju [fotografija profila i galerije](docs/media.md#fotografija-profila-i-galerije) i kako se proveravaju [rotacija i ažuriranje na Androidu](docs/izdanja.md#android).
+
 ## Provera izvora
 
 Iz korena čiste kopije pokrenite sledeće komande. Potrebni su Node 24 od verzije 24.14 i Deno 2. Za ovu proveru nisu potrebni nalozi prodavnica, ključevi aplikacije, baza ili emulator.

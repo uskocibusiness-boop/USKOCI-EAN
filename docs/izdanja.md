@@ -27,7 +27,31 @@ Za oba prodajna cilja obavezan je `USKOCI_EAS_PROJECT_ID`. Android za Play zahte
 2. Za [Google Play Data safety](https://support.google.com/googleplay/android-developer/answer/10787469) uporedite konačni paket i tokove podataka ispod, uključujući sve aktivne varijante. Izuzeće za isključivo interni kanal ne obuhvata zatvoreni test. Proverite i [zahtev za brisanje u aplikaciji i na vebu](https://support.google.com/googleplay/android-developer/answer/13327111).
 3. Pripremite [uputstvo za pregled na engleskom](https://support.google.com/googleplay/android-developer/answer/15748846). Na novoj instalaciji proverite ponovljiv pristup iz druge lokacije sa izmišljenim sadržajem za obe uloge. Odvojite nalog za proveru brisanja. Podatke za prijavu čuvajte odvojeno.
 
+### Promena veličine prozora
+
+Android koristi sistemsku postavku orijentacije. Proverite stvarnu širinu i visinu prozora aplikacije posle rotacije. Ako je prikaz ostao uspravan, ponovite probu sa uključenom automatskom rotacijom. Na uskom telefonu povećajte tekst na 200 % i proverite da li su naslov, iznos i dugme za potvrdu čitljivi i dostupni. U niskom prozoru otvorite tastaturu i proverite da li možete završiti unos.
+
+Na rasklopivom uređaju menjajte širinu bez izlaska iz aplikacije. Ponovite promenu za karticu na Početnoj, [pregled zadatka na mapi](maps.md#lista-i-izbor-zadatka) i [fotografiju u galeriji](media.md#fotografija-profila-i-galerije). Proverite da li je svaki put sačuvan izbor. Promena dimenzija u emulatoru proverava raspored. Prelazak između dva fizička ekrana proverite na samom uređaju.
+
+### Interni test verzije 1.0.26 (71)
+
+Za kandidata 71 potvrdite dostupnost na internom kanalu kroz Google Play. Odvojeno proverite čistu instalaciju i prelazak sa 1.0.24 (69). Ponudu za prelazak prikazuje instalirana verzija 69. Posle ažuriranja proverite broj 71 u instaliranom paketu i oznaku izvora pod **O aplikaciji**.
+
+Novi [prikaz ažuriranja](../src/updates/play-notice.tsx) proverite na uređaju sa verzijom 71 kada Google Play ponudi sledeće izdanje.
+
+1. Posle uvoda ostanite na Početnoj. Listajte kartice dok čekate ponudu. Tek dodir dugmeta **Ažurirajte** pokreće postupak. Ako Play dopušta trenutno ažuriranje, ono ima prednost. Ako dopušta samo preuzimanje u pozadini, po završetku zasebno potvrdite ponovno pokretanje.
+2. Na ekranu **O aplikaciji** proverite ponudu za preuzimanje u pozadini kada je dostupna. Napustite ekran dok Play proverava zahtev. Zakasneli odgovor ne sme otvoriti dijalog na sledećem ekranu.
+3. U zasebnoj probi odložite ponudu na Početnoj sistemskim tasterom **Nazad** i proverite da li možete nastaviti rad.
+
+Iz korena projekta pokrenite proveru prikaza, stanja i izvora Android modula. Ovi testovi koriste simulirane odgovore i ne pokreću Google Play.
+
+```sh
+node --test tests/client/play-notice.test.mts tests/client/play-session.test.mts tests/client/play-native.test.mts
+```
+
 ## iPhone
+
+[iOS konfiguracija](../scripts/ios-policy.cjs) zadržava uspravni prikaz na iPhone-u i za probne pakete.
 
 1. Na računaru bez Apple naloga proverite konfiguraciju komandom `node --test tests/client/native-targets.test.mts`. Za nativnu probu na Mac-u sa Xcode-om i CocoaPods-om, u zasebnoj čistoj kopiji sa instaliranim zavisnostima pokrenite sledeće komande za [lokalni simulator](https://docs.expo.dev/guides/local-app-development/).
 

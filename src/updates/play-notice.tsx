@@ -16,9 +16,12 @@ const play = Platform.OS==='android' && build?.target==='play'
   ? requireOptionalNativeModule<PlayUpdates>('UskociPlayUpdate') : null
 const session = playSession(play)
 
-// After other activity, keep only the existing flexible path for this run.
-// On navigation, invalidate the user's pending Home request before Play returns.
-let freshHome=true
+// The first Home only displays cards. Scrolling it while the feed or Play
+// is loading is safe. A new touch after confirmation still revokes a late launch.
+let freshHome=true, browsingHome=false
+function touchTabs() {
+  if (!browsingHome || session.installing()) leaveHome()
+}
 function leaveHome() {
   if (!freshHome) return
   freshHome=false
@@ -33,7 +36,7 @@ export function PlayFrame({children}:{children:ReactNode}) {
   const [offer,show]=useState<Offer|null>(null)
   if (!play) return <>{children}</>
   return <Host.Provider value={show}>
-    <View style={s.fill} testID="play-update-background" onTouchStart={leaveHome} pointerEvents={offer?'none':'auto'}
+    <View style={s.fill} testID="play-update-background" onTouchStart={touchTabs} pointerEvents={offer?'none':'auto'}
       accessibilityElementsHidden={!!offer} importantForAccessibility={offer?'no-hide-descendants':'auto'}>
       {children}
     </View>
@@ -91,10 +94,12 @@ export function PlayNotice({ margin = 0, about = false, quiet = true }: { margin
   // delayed launch, including a flexible request from About.
   useLayoutEffect(()=>{
     if (!focused || !foreground) return
+    browsingHome=intro && !about
     return () => {
+      browsingHome=false
       try { play?.leaveScreen?.() } catch { /* Older native bridge. */ }
     }
-  },[about,focused,foreground])
+  },[about,focused,foreground,intro])
   // Only the action actually presented to the user is valid. A delayed download
   // press must not restart an app that just received a DOWNLOADED event.
   function confirm() {

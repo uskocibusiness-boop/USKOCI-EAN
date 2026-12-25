@@ -68,7 +68,7 @@ function screen(ctx:import('node:test').TestContext, store=true){
     return act(async()=>root.render(h(out.PlayFrame??React.Fragment,null,h(out.PlayNotice!,{quiet,about}))))
   }
   ctx.after(async()=>{await act(async()=>root.unmount());assert.equal(back,undefined);assert.equal(report,undefined);assert.equal(events.size,0)})
-  return {app,draw,bridge,calls,viewport,intro:(done:boolean)=>{intro=done},back:()=>back?.(),get:(key:string)=>inputs.get('play-update'+key),
+  return {app,draw,hide:()=>act(async()=>root.render(null)),bridge,calls,viewport,intro:(done:boolean)=>{intro=done},back:()=>back?.(),get:(key:string)=>inputs.get('play-update'+key),
     report:(value:updates.PlayStatus)=>act(async()=>report!(value))}
 }
 
@@ -166,12 +166,12 @@ test('only a clean Home tap can choose Play-managed installation; interruption d
   assert.equal(view.get('-prompt'),undefined)
 })
 
-test('ordinary activity before the offer or an About tap keeps flexible mode',async ctx=>{
+test('leaving Home before the offer or an About tap keeps flexible mode',async ctx=>{
   const view=screen(ctx)
   view.bridge.startHome=async()=>assert.fail('must remain flexible')
   view.bridge.leaveHome=()=>view.calls.push('leave')
   await view.draw(true,false)
-  await act(async()=>view.get('-background')!.onTouchStart!())
+  await view.draw(false)
   await view.draw()
   await act(async()=>view.get('-confirm')!.onPress!())
   assert.deepEqual(view.calls,['check','leave','start'])
@@ -313,7 +313,7 @@ for (const about of [false,true]) {
       })
       if (!about) {
         await view.draw(true,false)
-        await act(async()=>view.get('-background')!.onTouchStart!())
+        await view.draw(false)
       }
       await view.draw(true,true,about)
       await act(async()=>view.get('-confirm')!.onPress!())
@@ -342,3 +342,50 @@ for (const about of [false,true]) {
     })
   }
 }
+
+for (const wait of ['feed','Play']) {
+  for (const homeOnly of [false,true]) {
+    test('browsing Home while waiting for '+wait+' retains the first choice, homeOnly='+homeOnly,async ctx=>{
+      const view=screen(ctx)
+      let respond!:()=>void
+      view.bridge.check=()=>new Promise(done=>{
+        view.calls.push('check')
+        respond=()=>done({...available,homeOnly})
+        if (wait==='feed') respond()
+      })
+      view.bridge.startHome=async()=>{view.calls.push('home');return {...available,state:'downloading',homeOnly:true}}
+      view.bridge.leaveHome=()=>view.calls.push('leave')
+      await view.draw(true,wait==='Play')
+      assert.equal(view.get('-prompt'),undefined)
+      await act(async()=>{view.get('-background')!.onTouchStart!();view.get('-background')!.onTouchStart!()})
+      if (wait==='Play') await act(async()=>respond())
+      else await view.draw()
+      await act(async()=>view.get('-confirm')?.onPress?.())
+      assert.deepEqual(view.calls,['check','home'])
+    })
+  }
+}
+
+test('interaction after confirming still cancels a late Home launch',async ctx=>{
+  const view=screen(ctx)
+  let respond!:(result:updates.PlayStatus)=>void
+  view.bridge.startHome=()=>new Promise(done=>{view.calls.push('pending');respond=done})
+  view.bridge.leaveHome=()=>view.calls.push('leave')
+  await view.draw()
+  await act(async()=>view.get('-confirm')!.onPress!())
+  await act(async()=>view.get('-background')!.onTouchStart!())
+  assert.deepEqual(view.calls,['check','pending','leave'])
+  await act(async()=>respond({...available,state:'cancelled'}))
+  assert.equal(view.get('-prompt'),undefined)
+})
+
+test('unmounting the account before the offer never restores a clean launch',async ctx=>{
+  const view=screen(ctx)
+  view.bridge.startHome=async()=>assert.fail('must remain flexible')
+  view.bridge.leaveHome=()=>view.calls.push('leave')
+  await view.draw(true,false)
+  await view.hide()
+  await view.draw()
+  await act(async()=>view.get('-confirm')!.onPress!())
+  assert.deepEqual(view.calls,['check','leave','start'])
+})

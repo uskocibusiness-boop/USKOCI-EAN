@@ -39,6 +39,14 @@ Za drugo kontrolisano okruženje potrebni su ista istorija migracija, cela funkc
 
 Za sve JPEG datoteke granica je 5 MiB. Za zvuk se proveravaju i trajanje, broj paketa i pomeraji u datoteci. Provera strukture nije kompletno dekodiranje ili moderacija sadržaja. Uklanjanje metapodataka ne uklanja lokaciju vidljivu na samoj fotografiji ili izgovorenu u snimku.
 
+## Fotografija profila i galerije
+
+**Fotografija profila.** Ekrani mogu deliti već učitanu sliku u istoj sesiji. [Privremena kopija](../src/media/portrait.ts) je ograničena po veličini i vezana za sesiju. Pre prikaza kopije sa diska aplikacija ponovo proverava pravo čitanja. Posle potvrđene zamene ili uklanjanja [osvežavanje prikaza](../src/data/requests.ts) uklanja staru sliku i iz sažetih kartica. One prikazuju zamenu tek kada je server vrati.
+
+**[Moji radovi](../src/account/work-photos.tsx).** Za radni profil izaberite do šest fotografija. Za [proveru novih fotografija](photo-review.md) preko Google Gemini-ja izaberite **Dozvoljavam proveru**. Ako izostane odgovor i pojavi se **Proverite ishod**, tim dugmetom proverite postojeći zahtev. Posle odobrenja novih slika na aktivnom profilu izaberite **Objavite radove**. Na pauziranom profilu izaberite **Sačuvajte izmene**. Sačuvani radovi postaju vidljivi drugima kada aktivirate profil.
+
+**Provera galerije.** Otvorite drugu fotografiju zadatka preko celog ekrana. Promenite širinu prozora i vratite se na manji prikaz. Ista fotografija treba da ostane izabrana. Ponovite u odeljku **Moji radovi** sa dve već sačuvane slike. Uklonite trenutno prikazanu sliku i izađite bez čuvanja. Kada ponovo otvorite odeljak, proverite da je sačuvana galerija ostala ista.
+
 ## Kontrole na telefonu
 
 Iz `@/media` koristite `PhotoButton` sa argumentima `kind`, `onReady(id)` i po potrebi `compact`, `label`, `disabled` i `onBusyChange(busy)`. `VoiceRecorder` prihvata `onReady(id)`, `disabled` i `onBusy(busy)`. U oba slučaja privremeno zaustavite slanje dok traje priprema. Kada stigne ID, prilog je spreman za narednu potvrdu korisnika. Nemojte automatski slati poruku pri izlasku iz razgovora. Za prikaz služe `MediaPhoto` sa `mediaId`, `label`, `style` i mogućim `fallback`, i `VoicePlayer` sa `mediaId` i opciono `durationMs`. Za pregled cele fotografije, uključujući dokaze u prijavama, koristite `fit="contain"`.

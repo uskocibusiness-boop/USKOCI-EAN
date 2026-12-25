@@ -10,6 +10,14 @@
 
 Tačka ima imenovana polja za geografsku širinu i dužinu. Za javni prikaz pripremiti samo dozvoljenu geometriju. Komponenta nema pristup podacima naloga da bi mogla da odlučuje o pravu na privatnu adresu. Zadaci na daljinu nemaju oznaku na karti. Lista ostaje dostupan način izbora svakog zadatka i kada se oznake preklapaju.
 
+## Lista i izbor zadatka
+
+U užem prozoru [lista zadataka](../src/discovery/screen.tsx) podiže se preko mape. Kada je spuštena, dodirnite **Lista** da ponovo vidite rezultate. U širokom prikazu lista ima sopstvenu kolonu. Promena širine sama ne bira novo područje za pretragu.
+
+Otvorite pregled preko oznake na mapi pa ga zatvorite. Mapa se vraća na prethodni kadar. Ako ste je u međuvremenu pomerili, zadržava vaš novi kadar. Pri ulasku direktnom vezom nema vraćanja na prethodni kadar.
+
+Izaberite grad, pomerite mapu i odmah otvorite filtere. Dodirnite **Obrišite izbor**, zatim **Prikažite zadatke**. Kada ponovo otvorite filtere, proverite da li je područje ostalo prazno.
+
 ## Kamera
 
 Početni `initialCamera={{ center, zoom: 12 }}` koristi se pri otvaranju. Za izričit izbor grada proslediti `command={{ key, center, zoom: 12 }}` sa novim ključem. Za pregled rute koristiti `command={{ key, fit: [start, end], maxZoom: 17 }}`. Po `onCommandHandled(key)` ukloniti iskorišćenu komandu, posebno pre vraćanja iz drugog ekrana. Taj događaj označava predaju zahteva. Konačan kadar stiže kroz `onCamera`.
@@ -33,6 +41,8 @@ Na vidljivom delu karte su oznake [© OpenStreetMap](https://www.openstreetmap.o
 ## Provera
 
 `node --test "tests/map/*.test.mts"` proverava vidljivi kadar, povratak bez promene uvećanja, grupe i cene, testne odgovore uređaja i validnost stila za osam jezika i pisama. Koristi instaliranu MapLibre specifikaciju i sintetičke koordinate. Ne učitava pločice niti pravu lokaciju.
+
+Za promene rasporeda, povratak sa pregleda i primenu filtera pokrenite `node --test tests/discovery/map-shortcut.test.mts tests/discovery/pin-return.test.mts tests/discovery/editor.test.mts`.
 
 Na Android emulatoru B 20. decembra 2026. upoređeni su OpenGL i Vulkan sa MapLibre React Native 11.3.10 i MapLibre Native 13.2.0. Uz OpenGL su se videle tačke gradova i putevi, a nazivi i oznake zadataka su izostajali iako ih je `queryRenderedFeatures` uredno prijavljivao. Problem se javio i sa `surface` i sa `texture`. [Prijava u projektu MapLibre](https://github.com/maplibre/maplibre-native/issues/3648) opisuje isti simptom na emulatoru.
 
