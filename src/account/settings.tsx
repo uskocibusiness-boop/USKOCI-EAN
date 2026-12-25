@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { router } from 'expo-router'
 import {
-  BellIcon, BookOpenIcon, CaretRightIcon, DevicesIcon, EnvelopeSimpleIcon, GlobeHemisphereEastIcon, InfoIcon, KeyIcon, LifebuoyIcon,
+  BellIcon, BookOpenIcon, CaretRightIcon, DevicesIcon, InfoIcon, KeyIcon, LifebuoyIcon,
   ShieldCheckIcon, TranslateIcon, TrashIcon,
 } from '@/ui/icons'
 import { useAccount } from '@/auth/account'
@@ -65,8 +65,16 @@ export function AccountScreen() {
     <Group>
       <AccountEntry label={t('Lični podaci')} onPress={() => router.push('/profil/podaci')} />
       <Rule />
-      <Row icon={EnvelopeSimpleIcon} label={t('E-pošta za prijavu')} detail={session.user.email} />
-      <Row icon={GlobeHemisphereEastIcon} label={t('Zemlja naloga')} detail={marketName(profile.market, language)} />
+      <View style={s.info}>
+        {!!session.user.email && <View style={s.copyLine}>
+          <T muted tone="small">{t('E-pošta za prijavu')}</T>
+          <T selectable testID="account-email">{session.user.email}</T>
+        </View>}
+        <View style={s.copyLine}>
+          <T muted tone="small">{t('Zemlja naloga')}</T>
+          <T>{marketName(profile.market, language)}</T>
+        </View>
+      </View>
     </Group>
     <Section title={t('Pristup nalogu')}>
       <Row icon={KeyIcon} label={t('Promenite lozinku')} onPress={() => router.push('/podesavanja/lozinka')} />
@@ -83,4 +91,6 @@ export function AccountScreen() {
 const s = StyleSheet.create({
   identity: { flexDirection:'row', alignItems:'center', gap:14, paddingVertical:14 },
   copy: { flex:1, minWidth:0, gap:2 },
+  info: { paddingVertical:15, gap:16 },
+  copyLine: { gap:3 },
 })

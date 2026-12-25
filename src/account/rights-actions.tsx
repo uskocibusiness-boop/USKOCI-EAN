@@ -146,15 +146,16 @@ export function ExportAction({userId,back,focused=true}: RightsProps) {
   }
   return <Screen key={result ? 'result' : 'export'} title={t('Izvoz podataka')} onBack={pending ? () => active.current?.abort() : back}
     testID="account-export" footer={<>
-      <Button label={t('Izaberite fasciklu i sačuvajte')} onPress={start} loading={pending} testID="export-start" />
+      <Button label={t('Sačuvajte kopiju')} onPress={start} loading={pending} testID="export-start" />
       {pending && <LinkButton label={t('Prekinite izvoz')} onPress={() => active.current?.abort()} style={s.center} />}
     </>}>
     {result ? <Notice text={result.text} kind={result.kind} /> :
-      <View style={s.hero}><Art name="document" size={74} /></View>}
-    <T tone="card">{t('Kopija podataka sa naloga')}</T>
-    <T>{t('Sačuvajte svoje podatke u JSON datoteci. Izaberite privatnu fasciklu kojoj samo vi imate pristup.')}</T>
-    <T muted tone="detail">{t('Kopija sadrži podatke o prilozima, bez fotografija i glasovnih poruka.')}</T>
-    <T muted tone="detail">{t('Kopija ostaje u izabranoj fascikli i posle odjave ili brisanja naloga.')}</T>
+      <View style={s.hero}><Art name="exportData" size={100} /></View>}
+    <View style={s.exportText}>
+      <T tone="section" style={s.centerText}>{t('Vaši podaci u JSON datoteci')}</T>
+      <T style={s.centerText}>{t('Kopija sadrži podatke o prilozima, bez fotografija i glasovnih poruka.')}</T>
+      <T muted tone="detail" style={s.centerText}>{t('Izaberite privatnu fasciklu. Kopija ostaje u njoj i posle odjave ili brisanja naloga.')}</T>
+    </View>
   </Screen>
 }
 
@@ -288,5 +289,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
 
 const s = StyleSheet.create({
   center: { alignSelf: 'center' },
-  hero: { alignSelf: 'center', paddingVertical: 18 },
+  hero: { alignSelf: 'center', paddingTop: 30, paddingBottom: 6 },
+  exportText: { width:'100%', alignSelf:'center', maxWidth:450, gap:16 },
+  centerText: { textAlign:'center' },
 })

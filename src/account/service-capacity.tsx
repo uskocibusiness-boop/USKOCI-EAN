@@ -17,7 +17,7 @@ export function CapacityDeclaration({services}: {services: readonly DeclaredServ
 export function CapacityBadge({capacity,own=false}: {capacity:unknown;own?:boolean}) {
   const t = useT()
   return <T tone="detail" style={[s.badge,!knownCapacity(capacity) && s.unknown]}>
-    {capacityLabel(capacity,t,own)}
+    {own && capacity==='PRIVATE' ? t('Privatno lice') : capacityLabel(capacity,t,own)}
   </T>
 }
 

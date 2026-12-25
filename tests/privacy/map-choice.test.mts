@@ -64,7 +64,7 @@ function phone() {
       },
       removeItem:(k:string)=>state.failWrite ? Promise.reject(Error('locked')) : Promise.resolve(storage.delete(k)),
     }},
-    '@/i18n':{useLocale:()=>({t:String})},
+    '@/i18n':{useLocale:()=>({t:String})},'@/ui/icons':{MapPinIcon:noop},
     '@/ui/controls':{T:noop,Button:widget,LinkButton:widget,Notice:noop,Row:widget},'@/ui/page':{Sheet:widget},
   }
   const target={} as typeof MapModule

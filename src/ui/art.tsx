@@ -29,6 +29,7 @@ export const art = {
   workProfile: require('../../assets/art/work-profile.webp'),
   resume: require('../../assets/art/resume.webp'),
   document: require('../../assets/art/document.webp'),
+  exportData: require('../../assets/art/export.webp'),
   camera: require('../../assets/art/camera.webp'),
   rating: require('../../assets/art/rating.webp'),
   support: require('../../assets/art/support.webp'),

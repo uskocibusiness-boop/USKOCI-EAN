@@ -6,6 +6,7 @@ import { useAccount } from '@/auth/account'
 import { vault } from '@/data/client'
 import { useLocale } from '@/i18n'
 import { Button, LinkButton, Notice, Row, T } from '@/ui/controls'
+import { MapPinIcon } from '@/ui/icons'
 import { Sheet } from '@/ui/page'
 import type { Role } from './models'
 
@@ -107,7 +108,7 @@ export function MapPrivacy() {
     if(await map.select(!disable)) show(undefined)
   }
   return <>
-    <Row art="map" label={t('Mesto na mapi')} testID="open-map-permission" onPress={()=>show(map.visit)}
+    <Row icon={MapPinIcon} label={t('Mesto na mapi')} testID="open-map-permission" onPress={()=>show(map.visit)}
       detail={map.state==='loading' ? undefined : map.failed==='read' ? t('Podaci nisu učitani') :
         map.failed ? t('Izbor nije sačuvan. Pokušajte ponovo.') :
         map.enabled ? t('Automatska pretraga mesta') : t('Ručno biranje mesta')}/>

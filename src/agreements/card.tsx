@@ -48,7 +48,7 @@ export function CancellationInfo({ item,detail=false }:{item:Agreement;detail?:b
   if (!ended) return null
   const label = ended.kind==='MUTUAL' ? t('Poruka uz predlog') : t('Razlog prekida')
   return <View style={{gap:4}}>
-    <T tone="small" muted>{formatDateTime(ended.at,item.task.zone,language)}</T>
+    <T tone="small" muted>{!detail && t('Prekinuto') + ' · '}{formatDateTime(ended.at,item.task.zone,language)}</T>
     {!!ended.reason && <T tone={detail?'detail':'small'} selectable={detail} numberOfLines={detail?undefined:1}>
       {label} · {ended.reason}
     </T>}

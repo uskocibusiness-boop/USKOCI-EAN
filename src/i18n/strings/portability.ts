@@ -76,37 +76,27 @@ export const portability = {
     'sr-Cyrl': 'Извоз података', bs: 'Izvoz podataka', hr: 'Izvoz podataka', sl: 'Izvoz podatkov',
     mk: 'Извоз на податоци', sq: 'Eksportimi i të dhënave', en: 'Data export',
   },
-  'Izaberite fasciklu i sačuvajte': {
-    'sr-Cyrl': 'Изаберите фасциклу и сачувајте', bs: 'Odaberite mapu i sačuvajte',
-    hr: 'Odaberite mapu i spremite', sl: 'Izberite mapo in shranite', mk: 'Изберете папка и зачувајте',
-    sq: 'Zgjidhni dosjen dhe ruajeni', en: 'Choose folder and save',
+  'Sačuvajte kopiju': {
+    'sr-Cyrl': 'Сачувајте копију', bs: 'Sačuvajte kopiju', hr: 'Spremite kopiju', sl: 'Shrani kopijo',
+    mk: 'Зачувајте копија', sq: 'Ruani kopjen', en: 'Save a copy',
   },
   'Prekinite izvoz': {
     'sr-Cyrl': 'Прекините извоз', bs: 'Prekinite izvoz', hr: 'Prekinite izvoz', sl: 'Prekinite izvoz',
     mk: 'Прекинете го извозот', sq: 'Ndërpritni eksportimin', en: 'Stop export',
   },
-  'Kopija podataka sa naloga': {
-    'sr-Cyrl': 'Копија података са налога', bs: 'Kopija podataka s računa', hr: 'Kopija podataka s računa',
-    sl: 'Kopija podatkov računa', mk: 'Копија на податоците од сметката', sq: 'Kopje e të dhënave të llogarisë',
-    en: 'Copy of your account data',
+  'Vaši podaci u JSON datoteci': {
+    'sr-Cyrl': 'Ваши подаци у JSON датотеци', bs: 'Vaši podaci u JSON datoteci', hr: 'Vaši podaci u JSON datoteci',
+    sl: 'Vaši podatki v datoteki JSON', mk: 'Вашите податоци во JSON датотека',
+    sq: 'Të dhënat tuaja në një skedar JSON', en: 'Your data in a JSON file',
   },
-  'Sačuvajte svoje podatke u JSON datoteci. Izaberite privatnu fasciklu kojoj samo vi imate pristup.': {
-    'sr-Cyrl': 'Сачувајте своје податке у JSON датотеци. Изаберите приватну фасциклу којој само ви имате приступ.',
-    bs: 'Sačuvajte svoje podatke u JSON datoteci. Odaberite privatnu mapu kojoj samo vi imate pristup.',
-    hr: 'Spremite svoje podatke u JSON datoteku. Odaberite privatnu mapu kojoj samo vi imate pristup.',
-    sl: 'Shranite svoje podatke v datoteko JSON. Izberite zasebno mapo, do katere lahko dostopate samo vi.',
-    mk: 'Зачувајте ги податоците во датотека JSON. Изберете приватна папка до која имате пристап само вие.',
-    sq: 'Ruajini të dhënat në një skedar JSON. Zgjidhni një dosje private ku keni qasje vetëm ju.',
-    en: 'Save your data in a JSON file. Choose a private folder only you can access.',
-  },
-  'Kopija ostaje u izabranoj fascikli i posle odjave ili brisanja naloga.': {
-    'sr-Cyrl': 'Копија остаје у изабраној фасцикли и после одјаве или брисања налога.',
-    bs: 'Kopija ostaje u odabranoj mapi i nakon odjave ili brisanja računa.',
-    hr: 'Kopija ostaje u odabranoj mapi i nakon odjave ili brisanja računa.',
-    sl: 'Kopija ostane v izbrani mapi tudi po odjavi ali izbrisu računa.',
-    mk: 'Копијата останува во избраната папка и по одјавата или бришењето на сметката.',
-    sq: 'Kopja mbetet në dosjen e zgjedhur edhe pasi të dilni nga llogaria ose ta fshini atë.',
-    en: 'The copy stays in the selected folder even after you sign out or delete your account.',
+  'Izaberite privatnu fasciklu. Kopija ostaje u njoj i posle odjave ili brisanja naloga.': {
+    'sr-Cyrl': 'Изаберите приватну фасциклу. Копија остаје у њој и после одјаве или брисања налога.',
+    bs: 'Odaberite privatnu mapu. Kopija ostaje u njoj i nakon odjave ili brisanja računa.',
+    hr: 'Odaberite privatnu mapu. Kopija ostaje u njoj i nakon odjave ili brisanja računa.',
+    sl: 'Izberite zasebno mapo. Kopija v njej ostane tudi po odjavi ali izbrisu računa.',
+    mk: 'Изберете приватна папка. Копијата останува во неа и по одјавувањето или бришењето на сметката.',
+    sq: 'Zgjidhni një dosje private. Kopja mbetet aty edhe pasi të dilni ose të fshini llogarinë.',
+    en: 'Choose a private folder. The copy stays there even after you sign out or delete your account.',
   },
   'Brisanje naloga': {
     'sr-Cyrl': 'Брисање налога', bs: 'Brisanje računa', hr: 'Brisanje računa', sl: 'Izbris računa',
