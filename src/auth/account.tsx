@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
+import { usePortraitSession } from '@/media/visible-photos'
 import { AppState, Keyboard, View } from 'react-native'
 import { onlineManager, useQueryClient } from '@tanstack/react-query'
 import type { Session } from '@supabase/supabase-js'
@@ -239,6 +240,7 @@ export function AccountGate({ session, children, start }: {
   const late = useDelayedStart(start, !a && result.isPending)
   const lang = a?.profile?.language
   const status = a?.profile?.status
+  usePortraitSession(status==='ACTIVE' && a?.userId===session.user.id ? a.userId : undefined, a?.profile?.avatarId)
   useEffect(() => {
     if (a?.userId === session.user.id && (status === 'CLOSING' || status === 'REMOVED')) {
       void forgetAccountInterviews(a.userId).catch(()=>{})

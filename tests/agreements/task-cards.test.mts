@@ -93,7 +93,7 @@ function render(items:object[],props:Record<string,unknown>={},language:region.L
     '@/ui/icons':{CaretDownIcon:empty,CaretUpIcon:empty,ChatCircleIcon:empty,FlagIcon:cue('flag'),StarIcon:cue('review'),ListChecksIcon:cue('check'),ArrowBendUpLeftIcon:cue('reply'),
       CaretRightIcon:()=>{arrows++;return null},UserIcon:()=>{neutral++;return null}},
     '@/ui/loading':{Reveal:box},'@/ui/art':{Art:empty},'@/ui/search':{SearchBar:empty},
-    '@/account/shared':{Portrait:(p:{avatarId:string|null})=>{photos.push(p.avatarId);return null}},
+    '@/account/shared':{Portrait:(p:{avatarId:string|null;deferred?:boolean})=>{photos.push(p.deferred?null:p.avatarId);return null}},
     '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map([['thread-one',120],['thread-two',3]]))},'@/alerts/activity':activity,
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language})},'@/i18n/quantities':quantities,
     './capacity':capacity,'./format':format,'@/jobs/format':format,'./groups':groups,'./models':agreements,

@@ -8,6 +8,7 @@ import { StatusBar } from 'expo-status-bar'
 import { QueryClient, QueryClientProvider, focusManager, onlineManager } from '@tanstack/react-query'
 import NetInfo from '@react-native-community/netinfo'
 import { isAuthRetryableFetchError, type Session } from '@supabase/supabase-js'
+import { clearPortraitFiles } from '@/media/portrait'
 import { Intro, useIntroReady } from '@/entry/intro'
 import { useGuideOrigin } from '@/entry/guide-origin'
 import { useAlertRuntime, useNotificationEntry } from '@/alerts/runtime'
@@ -84,6 +85,7 @@ function Application() {
       if (!waiting && fresh && previous !== fresh.user.id) setStart(Date.now())
       waiting = false
       if (previous && previous !== fresh?.user.id) void forgetAccountInterviews(previous).catch(()=>{})
+      if (!fresh || (previous && previous !== fresh.user.id)) clearPortraitFiles()
       previous = fresh?.user.id
       setSession(fresh)
       setRetry(undefined)

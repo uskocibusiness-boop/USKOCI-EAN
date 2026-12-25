@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ActivityIndicator, AppState, Linking, Platform, StyleSheet, View, type ImageStyle, type StyleProp } from 'react-native'
 import { Image } from 'expo-image'
+import type { ImageRef } from 'expo-image-manipulator'
 import { randomUUID } from 'expo-crypto'
 import { useFocusEffect, useIsFocused } from 'expo-router'
 import {
@@ -114,29 +115,30 @@ export function PhotoButton(props: PhotoButtonProps) {
 // Only mounted failed readers wait for a successful peer. No file or URI is cached here.
 const failedPhotoReaders = new Set<(id:string, revision:number, owner?:string) => void>()
 
-export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', retryDownload, portraitOwner }: {
+export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', retryDownload, portraitViewer, ownPortrait, deferred }: {
   mediaId: string; label: string; style?: StyleProp<ImageStyle>; fallback?: ReactNode; fit?: 'cover' | 'contain'
-  retryDownload?:boolean; portraitOwner?:string
+  retryDownload?:boolean; portraitViewer?:string; ownPortrait?:boolean; deferred?:boolean
 }) {
   const t = useT()
   const focused = useIsFocused()
   const { active, revision } = usePhotoVisibility()
-  const [image, show] = useState<{ id: string; revision: number; owner?: string; uri?: string; failed?: boolean }>()
+  const [image, show] = useState<{ id: string; revision: number; owner?: string; uri?: string | ImageRef; failed?: boolean }>()
   const [attempt,reload] = useState(0)
-  const current = active && image?.id === mediaId && image.revision === revision && image.owner === portraitOwner
+  const current = active && image?.id === mediaId && image.revision === revision && image.owner === portraitViewer
     ? image : undefined
-  // Hold an already opened own portrait during tab transitions, including
-  // an in-flight request. A hidden tab never starts one on launch or resume.
-  const wanted = active && (focused || !!(portraitOwner && current && !current.failed))
+  // Keep the outgoing frame during navigation and claim any warm portrait
+  // immediately, even in a row that has not reported its visibility yet.
+  const warm = active && portraitViewer ? visiblePhotos.portrait(mediaId,portraitViewer) : undefined
+  const wanted = active && ((focused && !deferred) || !!warm)
   useEffect(() => {
     if (!wanted) { show(undefined);return }
     let live = true
-    const frame = { id:mediaId, revision, owner:portraitOwner }
+    const frame = { id:mediaId, revision, owner:portraitViewer }
     function attach() {
-      const lease = visiblePhotos.open(mediaId,portraitOwner)
+      const lease = visiblePhotos.open(mediaId,portraitViewer,ownPortrait)
       void lease.file.then(uri => {
         if (!lease.valid()) return
-        for (const recover of failedPhotoReaders) recover(mediaId,revision,portraitOwner)
+        for (const recover of failedPhotoReaders) recover(mediaId,revision,portraitViewer)
         show({ ...frame, uri })
       }, () => {
         if (!live) return
@@ -147,19 +149,18 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', ret
     }
     let currentLease = attach()
     function rejoin(id:string, generation:number, owner?:string) {
-      if (!live || id!==mediaId || generation!==revision || owner!==portraitOwner) return
+      if (!live || id!==mediaId || generation!==revision || owner!==portraitViewer) return
       failedPhotoReaders.delete(rejoin)
       currentLease.close()
       // Claim the same live file before the enlarged view can close.
       currentLease = attach()
     }
-    if (portraitOwner) show(frame)
     return () => {
       live = false
       failedPhotoReaders.delete(rejoin)
       currentLease.close()
     }
-  },[mediaId,wanted,revision,attempt,portraitOwner])
+  },[mediaId,wanted,revision,attempt,portraitViewer,ownPortrait])
   if (wanted && current?.failed) {
     if (fallback != null) return fallback
     // A failed download must not collapse the frame and clip its remove
@@ -175,24 +176,24 @@ export function MediaPhoto({ mediaId, label, style, fallback, fit = 'cover', ret
         ink={color.green} plain onPress={()=>{show(undefined);reload(n=>n+1)}} />}
     </View>
   }
-  const uri = wanted && (current?.uri ?? (portraitOwner && visiblePhotos.portrait(mediaId,portraitOwner)))
-  if (!uri) {
+  const source = (wanted && current?.uri) || warm
+  if (!source) {
+    if (portraitViewer && !deferred) {
+      // A known portrait is being decoded. Initials mean no picture or a
+      // failed request, never a frame in between two copies of the same face.
+      return <View style={[styles.placeholder,style]} accessible accessibilityLabel={label}/>
+    }
     return <View style={[styles.placeholder,style]}>
       {fallback ?? <ActivityIndicator color={color.green} />}
     </View>
   }
-  const photo = <Image source={{ uri }} style={style} accessible accessibilityLabel={label}
-    cachePolicy="none" contentFit={fit} recyclingKey={uri}
-    onError={() => show(value=>value?.uri===uri ? {...value,uri:undefined,failed:true} : value)} />
-  // A file URL can arrive before the native decoder paints the portrait.
-  // Keep initials behind the opaque JPEG without announcing them twice.
-  if (fallback == null || portraitOwner) return photo
-  return <View style={[styles.placeholder,style]}>
-    <View style={StyleSheet.absoluteFill} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      {fallback}
-    </View>
-    {photo}
-  </View>
+  return <Image source={typeof source === 'string' ? {uri:source} : source} style={style}
+    accessible accessibilityLabel={label} cachePolicy="none" contentFit={fit}
+    recyclingKey={typeof source === 'string' ? source : portraitViewer+':'+mediaId}
+    onError={() => {
+      if (portraitViewer) visiblePhotos.forget(mediaId,portraitViewer,source)
+      show(value=>value?.uri===source ? {...value,uri:undefined,failed:true} : value)
+    }}/>
 }
 
 const settings: RecordingOptions = {

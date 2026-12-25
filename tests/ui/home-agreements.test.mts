@@ -68,7 +68,8 @@ test('Home uses grouped agreements only when supplied, and loads only settled vi
     '@/ui/icons':{CaretRightIcon:empty,ArrowBendUpLeftIcon:empty,ListChecksIcon:empty,FlagIcon:empty,StarIcon:empty},'@/ui/art':{Art:empty},'@/ui/main-header':{MainHeader:empty},
     '@/ui/loading':{Reveal:(p:Frame)=>{feedBox=p;return box(p)}},
     '@/updates/play-notice':{PlayNotice:empty},'@/entry/guide':{GuideInvitation:empty},
-    '@/account/shared':{Portrait:({avatarId:id}:{avatarId:string|null})=>{
+    '@/account/shared':{Portrait:({avatarId,deferred}:{avatarId:string|null;deferred?:boolean})=>{
+      const id=deferred?null:avatarId
       React.useLayoutEffect(()=>{if(id){photos.add(id);return ()=>{photos.delete(id)}}},[id])
       return null
     }},

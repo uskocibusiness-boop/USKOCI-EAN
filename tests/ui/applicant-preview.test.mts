@@ -41,7 +41,7 @@ function render(props:Record<string,unknown>,width=360,fontScale=1){
     },IconButton:empty},
     '@/ui/theme':theme,'@/ui/home-layout':layout,'@/ui/page':{Rule:empty},
     '@/ui/icons':{CheckIcon:empty,CaretRightIcon:empty,UserIcon:()=>{neutral++;return null}},
-    '@/ui/art':{Art:empty},'@/account/shared':{Portrait:(p:{avatarId:string|null})=>{files.push(p.avatarId);return null}},
+    '@/ui/art':{Art:empty},'@/account/shared':{Portrait:(p:{avatarId:string|null;deferred?:boolean})=>{files.push(p.deferred?null:p.avatarId);return null}},
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':quantities,'@/region':region,
     './format':format,'./use-deadline':{useDeadline:(time?:string)=>deadlines.deadlinePassed(time)},
   }

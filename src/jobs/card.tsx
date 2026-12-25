@@ -201,7 +201,7 @@ export function AvatarStack({ people, total, photos, showRemainder }: {
   return <View style={s.faces} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
     {faces.map(({initial,avatarId},i) =>
       <View key={i} style={[s.ring,i > 0 && { marginLeft: -8 }]}>
-        {initial ? <Portrait name={initial} avatarId={photos ? avatarId : null} flat size={dimension} /> :
+        {initial ? <Portrait name={initial} avatarId={avatarId} deferred={!photos} flat size={dimension} /> :
           <View style={[s.unknown,{width:dimension,height:dimension}]}>
             <UserIcon size={16} color={color.secondary} />
           </View>}

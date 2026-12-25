@@ -39,6 +39,7 @@ test('a thumbnail joins one later successful transfer only within the same visib
       auth=cb
       return {data:{subscription:{unsubscribe:noop}}}
     }}})},
+    './portrait':{loadPortrait:()=> (modules['./client'] as {loadPrivateFile:()=>Promise<string>}).loadPrivateFile(),clearPortraitFiles:noop},
     './photo-pool':{photoPool},'./client':{
       loadPrivateFile:async()=>{
         const uri='temporary-'+(++reads)
@@ -70,7 +71,7 @@ test('a thumbnail joins one later successful transfer only within the same visib
   }
   const {MediaPhoto}=load('controls.tsx') as typeof import('../../src/media/controls.tsx')
   const show=(items:View[])=>act(async()=>root.render(h(React.Fragment,null,...items.map(v=>
-    h(view.Provider,{value:v,key:v.name},h(MediaPhoto,{mediaId:v.id??'same',label:v.name,portraitOwner:v.owner}))))))
+    h(view.Provider,{value:v,key:v.name},h(MediaPhoto,{mediaId:v.id??'same',label:v.name,portraitViewer:v.owner}))))))
   const state=(next:string)=>act(async()=>{app.currentState=next;notify(next)})
   const tiles:View[]=[{name:'tile'},{name:'editor'},{name:'previous',old:true},
     {name:'other account',owner:'different'},{name:'different photo',id:'other'}]

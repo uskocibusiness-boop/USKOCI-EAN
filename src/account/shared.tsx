@@ -10,6 +10,7 @@ import { useCommand } from '@/data/requests'
 import { explain } from '@/data/errors'
 import { useT } from '@/i18n'
 import { MediaPhoto } from '@/media'
+import { resetPrivatePhotos } from '@/media/visible-photos'
 import { Avatar } from '@/ui/avatar'
 import { Empty } from '@/ui/page'
 import { T } from '@/ui/controls'
@@ -45,16 +46,16 @@ export function Section({ title, children }: { title: string; children: ReactNod
   </View>
 }
 
-export function Portrait({ name, avatarId, size = 82, flat = false }: {
-  name: string; avatarId: string | null; size?: number; flat?:boolean
+export function Portrait({ name, avatarId, size = 82, flat = false, deferred }: {
+  name: string; avatarId: string | null; size?: number; flat?:boolean; deferred?:boolean
 }) {
   const t = useT()
   const { account, session } = useAccount()
-  const own = avatarId && avatarId === account.profile.avatarId && account.userId === session.user.id
-    ? account.userId : undefined
+  const viewer = account.userId === session.user.id ? account.userId : undefined
   const fallback = <Avatar name={name} size={size} />
   return <View style={[flat ? {alignSelf:'center'} : s.portrait, { borderRadius: size / 2 + 2 }]}>
-    {avatarId ? <MediaPhoto mediaId={avatarId} portraitOwner={own} label={t('Fotografija profila')} fallback={fallback}
+    {avatarId && viewer ? <MediaPhoto mediaId={avatarId} portraitViewer={viewer} deferred={deferred}
+      ownPortrait={avatarId === account.profile.avatarId} label={t('Fotografija profila')} fallback={fallback}
       style={{ width: size, height: size, borderRadius: size / 2 }} /> : fallback}
   </View>
 }
@@ -73,6 +74,7 @@ export function useContactChange() {
   const save = async (op: 'account.block' | 'account.unblock', id: string) => {
     const receipt = await action.run(op, { userId: id })
     if (receipt?.id !== id) return false
+    resetPrivatePhotos()
     void cache.resetQueries({
       predicate: query => {
         const key = String(query.queryKey[0])

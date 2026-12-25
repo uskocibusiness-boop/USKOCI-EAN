@@ -67,6 +67,7 @@ test('a slow launch stays neutral through both reads, a failed read offers recov
     }},
     '@/ui/controls':controls,'./controls':controls,'./art':{Logo:item('logo')},'./theme':{color:{}},'@/ui/theme':{color:{}},
     './registration':{clearAfterActivation:async()=>{}},'./changes':{Changes:noop},
+    '@/media/visible-photos':{usePortraitSession:noop},'@/media/portrait':{clearPortraitFiles:noop},
     './welcome':{
       AccessTitle:({title}:{title:string})=>h(controls.T,{label:title}),
       AccessHeader:({back}:{back:()=>void})=>h(backButton,{onPress:back}),
