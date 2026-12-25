@@ -129,7 +129,8 @@ test('the icon stays centered until the top or a tap and never appears on remote
 test('the fixed column keeps server order, loads another page and suspends actions behind a short preview',()=>{
   type Box={children?:React.ReactNode}
   type Sheet=Box&{snapPoints:unknown[];index:number}
-  type Rows={data:{id:string}[];keyExtractor:(item:{id:string})=>string;onEndReached():void;onScrollBeginDrag?():void}
+  type Rows={contentContainerStyle:{paddingTop:number;paddingBottom:number;minHeight?:number;paddingHorizontal:number}
+    data:{id:string}[];keyExtractor:(item:{id:string})=>string;onEndReached():void;onScrollBeginDrag?():void}
   let rows!:Rows,sheet!:Sheet,loads=0,level=0
   const noop=()=>null,view=({children}:Box)=>children
   const modules:Record<string,unknown>={
@@ -155,6 +156,9 @@ test('the fixed column keeps server order, loads another page and suspends actio
     }))
     assert.equal(sheet.index,0)
     assert.deepEqual(sheet.snapPoints,['100%'])
+    assert.equal(rows.contentContainerStyle.paddingTop,53)
+    assert.equal(rows.contentContainerStyle.paddingBottom,23)
+    assert.equal(rows.contentContainerStyle.paddingHorizontal,10)
     assert.deepEqual(rows.data.map(rows.keyExtractor),['b','a'])
     rows.onEndReached()
   }
@@ -167,4 +171,18 @@ test('the fixed column keeps server order, loads another page and suspends actio
   assert.equal(loads,1)
   render(false,true)
   assert.equal(loads,2)
+
+  // The top spacer must survive the sheet wrapper at every stop, including
+  // the first lift. Gorhom 5.2 composes only the first two entries of arrays.
+  for (const stop of [0,1,2,0,1]) {
+    renderToStaticMarkup(React.createElement(exported.ResultsList,{
+      results:{items,first:{total:2},result:{}},pane:0,compact:false,stops:[52,409,746],
+      rail:48,summary:52,safe:24,extra:71,level:stop,active:false,
+    }))
+    const style=rows.contentContainerStyle
+    assert.equal(style.paddingTop,105)
+    assert.equal(style.paddingBottom,71+navigation.mapShortcutSpace.footer)
+    assert.equal(style.minHeight,846)
+    assert.equal(style.paddingHorizontal,18)
+  }
 })

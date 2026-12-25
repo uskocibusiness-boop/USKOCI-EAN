@@ -155,10 +155,11 @@ export function ResultsList(props: Props) {
     // If the user read the column, keep the list open when folding the screen.
     onScrollBeginDrag: pane && level !== 2 ? () => setLevel(2) : undefined,
     showsVerticalScrollIndicator: false,
-    contentContainerStyle: [s.body, pane > 0 && s.column, {
+    // Gorhom 5.2 passes arrays to the two-argument StyleSheet.compose.
+    contentContainerStyle: { ...s.body, ...(pane > 0 ? s.column : {}),
       paddingTop, paddingBottom: remote || pane ? 23 : props.extra + (items.length ? shortcut.footer : 23),
       minHeight: !pane && items.length ? viewport + lead : undefined,
-    }],
+    },
     initialNumToRender: 4, maxToRenderPerBatch: 5, windowSize: 5,
     onEndReached: result.isError ? undefined : load, onEndReachedThreshold: .4,
     ListEmptyComponent: <NoResults {...props} />,
