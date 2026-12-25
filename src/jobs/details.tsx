@@ -107,7 +107,7 @@ function Overview({job,expired}: {job:Job;expired:boolean}) {
   </Reveal>
 }
 
-function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?:string;reload:()=>void}) {
+function Task({job,tab,applicationId,reload,offline}:{job:Job;tab?:string;applicationId?:string;reload:()=>void;offline?:ReactNode}) {
   const {t}=useLocale()
   const cache=useQueryClient()
   const initial=ownerTabs.find(key=>key===tab)??'overview'
@@ -137,7 +137,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   // A revision returns the applicant to the current task. Only an explicit
   // reopen in this visit may resume typing, never the prior consent to send.
   const timedOut=expired && availability==='closed' && job.state==='OPEN' && !job.restricted && job.free>0
-  const visible=focused && panel?.state==='open' && panel.version===job.version &&
+  const visible=!offline && focused && panel?.state==='open' && panel.version===job.version &&
     (panel.kind!=='apply'||availability==='available'||timedOut)
   const paused=!visible && focused && panel?.kind==='apply' && panel.state!=='closed' && availability==='available'
   useEffect(()=>{
@@ -168,7 +168,7 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
     counts={{applications:job.pending,agreements:job.agreementCount,messages:activity.byTask.get(job.id)}}/>:undefined
-  return <Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
+  const page=<Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} footer={footer}
     scrollFooterOnShortScreen={availability==='conflict' || availability==='unavailable'}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
     {current==='overview' ? <Overview job={job} expired={expired}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
@@ -178,9 +178,13 @@ function Task({job,tab,applicationId,reload}:{job:Job;tab?:string;applicationId?
       <Inbox taskId={job.id} hasGroup={job.hasGroup}/>}
     {panel?.kind==='menu' && <TaskOptions key={panel.key} job={job} visible={visible}
       close={close} reload={reload}/>}
+  </Screen>
+  // Keep the draft mounted across a network retry, but never expose a stale task.
+  return <>
+    {offline ?? page}
     {panel?.kind==='apply' && <Apply key={panel.key} job={job} visible={visible} paused={paused}
       close={close} reload={reload}/>}
-  </Screen>
+  </>
 }
 
 export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicationId?:string}) {
@@ -189,10 +193,15 @@ export function JobDetail({id,tab,applicationId}:{id:string;tab?:string;applicat
   const focused=useIsFocused()
   const result=useRead<Job>('tasks.get',{id},focused,20_000)
   const reload=()=>void result.refetch({cancelRefetch:false})
-  if (result.data?.id!==id || result.isError) return <Screen title={t('Zadatak')} onBack={back}>
+  const fallback=<Screen title={t('Zadatak')} onBack={back}>
     {result.isPending?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
-  return <Task key={account.userId+'-'+id} job={result.data} tab={tab} applicationId={applicationId} reload={reload}/>
+  if (result.data?.id!==id) return fallback
+  const interrupted=result.isError && result.error && typeof result.error==='object' &&
+    'code' in result.error && result.error.code==='NETWORK'
+  if (result.isError && (!interrupted || result.data.mine)) return fallback
+  return <Task key={account.userId+'-'+id} job={result.data} tab={tab} applicationId={applicationId}
+    reload={reload} offline={interrupted ? fallback : undefined}/>
 }
 
 const s=StyleSheet.create({

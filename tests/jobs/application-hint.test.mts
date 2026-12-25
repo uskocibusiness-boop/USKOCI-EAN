@@ -120,7 +120,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
     await show('invalid')
     assert.ok(control('apply-send')?.disabled,'an initially disallowed hint is not a valid choice after a refresh')
     assert.equal(calls.length,2)
-    await context.test('a revision requires a fresh look and resumes only my edits on this visit',async()=>{
+    await context.test('a revision requires a fresh look and resumes only my edits on this visit',async visit=>{
       let current:Job={...job,people:3,free:3,priceMode:'OFFERS'}
       let actor='first',focused=true
       Object.assign(mocks,{
@@ -130,7 +130,11 @@ test('a capacity suggestion stays visible and editable, while only sending decla
         './description':{Description:noop},'./stops':{ownerStops:noop},'@/questions':{PublicQuestions:noop},
         '@/ui/loading':{Reveal:widget},'@/auth/account':{useAccount:()=>({account:{userId:actor}})},
       })
-      Object.assign(mocks['@/data/requests'] as object,{useRead:()=>({data:current})})
+      let readError: {code:string}|undefined
+      Object.assign(mocks['@/account/shared'] as object,{Retry:()=>h(widget,{testID:'read-failed'})})
+      Object.assign(mocks['@/data/requests'] as object,{useRead:()=>({
+        data:current,isError:!!readError,error:readError,
+      })})
       Object.assign(mocks['@/ui/page'] as object,{Screen:widget,Rule:noop})
       Object.assign(mocks['expo-router'] as object,{useIsFocused:()=>focused})
       Object.assign(mocks['@/i18n/quantities'] as object,{timeAgo:noop})
@@ -192,6 +196,44 @@ test('a capacity suggestion stays visible and editable, while only sending decla
       await press('apply')
       assert.equal(control('apply-note')!.value,'')
       assert.equal(calls.length,3)
+      await visit.test('network interruption conceals the task but keeps my offer only for an explicit reopen',async()=>{
+        await type()
+        await press('apply-change-capacity')
+        await press('apply-PRIVATE')
+        const before=control('apply-send')!.onPress!
+        readError={code:'NETWORK'}
+        await refresh()
+        assert.ok(control('read-failed'))
+        assert.ok(!texts().includes(current.title) && !control('apply-send') && !control('apply'))
+        await act(async()=>{await before()})
+        readError=undefined
+        await refresh({capacityHint:'BUSINESS'})
+        assert.ok(!control('apply-send'))
+        await press('apply')
+        assert.equal(control('apply-note')!.value,'Sintetička poruka')
+        assert.equal(control('apply-offer')!.value,'1200')
+        assert.match(texts(),/Vaša izjava · Privatno/)
+        for (const reason of ['UNAVAILABLE','SESSION_EXPIRED','ACCOUNT_CHANGED']) {
+          await type()
+          readError={code:reason}
+          await refresh()
+          readError=undefined
+          await refresh()
+          await press('apply')
+          assert.equal(control('apply-note')!.value,'')
+          assert.equal(control('apply-offer')!.value,'')
+        }
+        await type()
+        readError={code:'NETWORK'}
+        await refresh()
+        readError=undefined
+        await refresh({applicationId:'already-sent'})
+        assert.ok(!control('apply') && !control('apply-send'))
+        await refresh({applicationId:null})
+        await press('apply')
+        assert.equal(control('apply-note')!.value,'')
+        assert.equal(calls.length,3)
+      })
     })
   } finally {await act(async()=>{root.unmount()})}
 })
