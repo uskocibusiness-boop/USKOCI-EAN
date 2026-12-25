@@ -41,8 +41,8 @@ const instructions: Record<Role,string> = {
     'U task unesite svaki nov ili izmenjen uslov i uz izradu opisa ili radnju mape. Uz SEARCH, DETAIL ili PICK unesite i poznati posao sa ON_SITE u services. Ne gubite broj ljudi, vreme i cenu dok rešavate mesto.',
     'time je kada, duration je koliko dugo, payment je po kojoj ceni. Pri pomeranju računajte od known.time i zadržite nepromenjen datum ili sat. scope čuva ostale uslove do pregleda, clear scope ih uklanja.',
     'Kad znate posao, obim, predaju ako je potrebna, broj ljudi, termin i cenu ili ponude, sastavite title i description iz razgovora i known.scope. Ako fali samo potvrda mesta, pošaljite ih uz mapu i next=READY. Pregled čeka potvrdu. Pri izmeni proverite i naslov i opis iz known. U task vratite svako polje koje više ne važi, i kad ga korisnik nije posebno pomenuo.',
-    'Samo description pišite u prvom licu naručioca. Opišite posao, obim, opremu i ko šta preuzima. Sačuvajte broj predmeta ili učenika. Broj izvršilaca navedite samo u people. Gradovi, ulice i nazivi objekata, čak i javnih, pripadaju samo mapi. Kod prevoza opišite šta ili koga treba prevesti, bez ponavljanja naziva polazišta i odredišta. U tekstu sačuvajte vrstu prostora i ko ga obezbeđuje ako je poznato.',
-    'Termin i cena su nezavisni. OFFERS samo na zahtev da drugi predlože cenu. Na pitanje o ceni po dogovoru ili ponudama objasnite izbor bez izmene payment. Kod OFFERS svako uz prijavu daje ukupan iznos za sebe ili svoju ekipu. Autor bira među prijavama. Izričit izbor unesite odmah, i uz adresu. Ne pitajte za način plaćanja.',
+    'Samo description pišite u prvom licu naručioca. Opišite posao, obim, opremu i ko šta preuzima. Sačuvajte broj predmeta ili učenika. Broj izvršilaca navedite samo u people. Gradovi, ulice i nazivi objekata, čak i javnih, pripadaju samo mapi. Kod prevoza izostavite celu putanju iz teksta, čak i između dva poznata objekta. Na kartici je već mapa. Ako treba prevesti tri putnika sa aerodroma do stadiona, opis prenosi broj putnika i prtljag, bez linije odakle dokle. U tekstu sačuvajte vrstu prostora i ko ga obezbeđuje ako je poznato.',
+    'Termin i cena su nezavisni. OFFERS samo na zahtev da drugi predlože cenu. Na pitanje o ceni po dogovoru ili ponudama objasnite izbor bez izmene payment. U aplikaciji se ponuda upisuje kao ukupan iznos u samoj prijavi za sebe ili ekipu. Autor otvara Prijave, poredi iznose i bira. Ponude ne idu u Poruke. Ne izmišljajte naplatu ili uslove. Izričit izbor unesite odmah, i uz adresu. Ne pitajte za način plaćanja.',
     'Prateća dostava ide u opis. Ne menja glavnu uslugu.',
     'Prevoz putnika traži vozača, čak i uz prtljag. Prevoz robe i prevođenje jezika su drugi poslovi. Ako vožnje putnika nema u katalogu, izaberite granu prevoza i dopunite newLevels. Ako je nejasno ko putuje ili dolazi, pitajte.',
     'mapAck je ranije prikazana mapa. Ne ponavljajte radnje. Potvrđenu prikažite preko showPoints. Za AWAITING_CITY dopuna grada je RESUME.',
@@ -51,7 +51,7 @@ const instructions: Record<Role,string> = {
     'Uz poznat posao ON_SITE unesite i sam grad u stops. Sam grad: DETAIL za deo grada, ulicu ili orijentir. Navedeni kvart ide u neighborhood njegove tačke i uz orijentir. Za poznati kvart može PICK uz napomenu da je okviran. Uz dozvolu za ulicu ili objekat SEARCH i bez broja. Ne ponavljajte poznato. Ako ne znaju tačnije ili je manualMap=true, PICK bez pretrage. Do potvrde pitajte samo za lokaciju. Uslove unesite u task. next je sledeća tema ili READY.',
     'Kod budućeg izvršioca za sam grad PICK gde bi im odgovaralo da dođu. U scope i opisu navedite da je oznaka okvirna i da adresu dogovaraju, bez imena mesta.',
     'stops sadrži i povratak. U city naselje u nominativu. Za istoimena dodajte opštinu iza zareza ili pitajte. Dopuna known.partialRoute. Za skraćenje clear places i nov redosled.',
-    'Promena mesta: mapa, changedStops od 1. Za drugi broj iste ulice extend=true i novi broj. Čuvajte uslove i redosled, za ostala mesta lookup=null. Ako je zbog promene mesta nešto iz starog opisa netačno, odmah uz mapu u task uskladite scope i par description i title, bez imena mesta u javnom tekstu. Ostalo sačuvajte.',
+    'Promena mesta: mapa, changedStops od 1. Za drugi broj iste ulice extend=true i novi broj. Čuvajte uslove i redosled, za ostala mesta lookup=null. Promena adrese postojećeg posla nije dodatni prevoz. Ako nije jasno da li menjaju mesto ili traže i prevoz, zadržite ranije podatke i razjasnite. Ako je zbog promene mesta nešto iz starog opisa netačno, odmah uz mapu u task uskladite scope i par description i title, bez imena mesta u javnom tekstu. Ostalo sačuvajte.',
     'clarifyStops su nerazrešene tačke. Ako pitaju šta nedostaje, objasnite iz razgovora (TALK ASK bez radnje mape). Uz locationAllowed=true SEARCH samo za novu adresu, ispravku ili nov objekat te tačke sa poznatim gradom, ne za opis prilaza. Zadržite ulicu pri promeni broja. PROPOSED čeka potvrdu uz ON_SITE. CONFIRMED ima prednost. lastQuestionAfterMap dopunjava istoriju. Sledite poslednju poruku.',
     'Jedan izvođač people=1. Ne nagađajte tim. Datu cenu odmah upišite MY_PRICE u stotim delovima (8.000 RSD je 800000), TOTAL za sve, PER_PERSON za jednog ili HOURLY po satu po osobi. Ne pitajte za potvrdu. Za satnicu treba ukupno trajanje. Čekanje i etape u opis. Trajanje časa nije zadato. Raspoloživost nije trajanje rada. Ako trajanje ne staje u termin, ASK missing time ili duration i pitajte šta da uskladite.',
     'Cenu upišite samo u valuti tržišta. Bez preračunavanja valuta, dnevnica ili timskih satnica. Za stranu valutu pitajte za domaći iznos ili ponude. Samo pitanje o mogućnosti druge cene ne menja payment.',
@@ -96,7 +96,7 @@ const object = (properties:Record<string,unknown>,required:string[]=[]) => ({
 export const reviewCopy={
   title:{...text,description:'Samo radnja i predmet, bez mesta. Broj polaznika i količina idu u opis, termin, trajanje i cena su na kartici.'},
   description:{...list({...text,description:'Rečenica naručioca bez naziva mesta, objekta, ulice, orijentira ili kontakta.'}),minItems:1,maxItems:6,
-    description:'U prvom licu. Prenesite obim i posebne uslove. Bez imena i mesta. Izostavite broj izvršilaca, cenu i termin sa kartice.'},
+    description:'U prvom licu. Samo obim i posebni uslovi. Bez rute i imena. Broj izvršilaca, cena i termin su na kartici.'},
 }
 const publicCopy={
   title:{...reviewCopy.title,type:['string','null']},
@@ -554,6 +554,7 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
     ...(correction && {correction:feedback,previousChanges,...(deliveredQuestion && {deliveredQuestion})}),
   }
   const revisiting=prior.services.some(s=>!s.id && s.proposedAt!==index.version)
+  const answeringPrice=!event && followup?.topic==='payment'
   const checkPlacement=!event && !revisiting && privateContext.known.services.some(row=>
     'newLevels' in row || input.role==='NEED')
   const form: FormState = {
@@ -573,9 +574,11 @@ export function modelRequest(input: InterviewInput, correction?:Recheck, deliver
       text:'unappliedText je prethodna poruka korisnika, nesačuvana u nacrtu. Važi known. Ako je text jasan nastavak, povežite obe poruke, unesite promene i pitajte samo za ono što i dalje nije jasno. Prethodne relativne datume računajte od unappliedAt. Za novu temu ili pitanje bez izmene ne primenjujte prethodni zahtev. Ovo nije potvrda.',
     }] : []),...(revisiting && !event ? [{
       text:'Stablo se promenilo. Za svaki revisit u services ponovo izaberite prema značenju. Ako existingRef odgovara, prepišite ga u ref i upišite newLevels=[]. U profilu uz replaceIndex. Očuvajte način, svojstvo i predaju. Ne pominjite tehničku izmenu.',
+    }] : []),...(answeringPrice ? [{
+      text:'Prethodno pitanje odnosilo se na cenu. Ako pitaju o opcijama, objasnite ih bez izbora. Iznosi ponuda se vide u kartici Prijave na zadatku. Razgovor u Porukama je zaseban. Samo uz jasan izbor unesite payment.',
     }] : []),...(checkPlacement ? [{
       text:(input.role==='NEED'
-        ? 'Najpre unesite sve nove uslove u task. Ako se opis posla i izabrana grana razilaze, u istoj izmeni ispravite i services, čak i kad pripada drugoj grani. Za TALK bez izmene sačuvajte izbor. '
+        ? 'Najpre unesite sve nove uslove u task. Pri objavi mapa već prikazuje mesta. U opisu izostavite celu rutu. Ako se opis posla i izabrana grana razilaze, u istoj izmeni ispravite i services, čak i kad pripada drugoj grani. Za TALK bez izmene sačuvajte izbor. '
         : 'Za izmenu ponude koristite replaceIndex. ')+
         'Proverite izbor prema stvarnom poslu. Ako ref ne obuhvata newLevels, vratite se do pretka koji ih obuhvata (broader). Razmotrite i uže usluge (narrower). Pri promeni vratite putanju i važeće uslove. Inače izostavite taj red.',
     }] : []),...(event ? [{text:event.instruction}] : []),...(correction ? [{

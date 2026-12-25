@@ -261,3 +261,23 @@ test('a route clarification distinguishes departure, an intermediate stop and th
     assert.equal(actual,reply)
   }
 })
+
+test('an area by itself is not an address hit and several supplies no count',async()=>{
+  for (const result of ['manual','several'] as const) {
+    const outcome={result,stop:1,count:1,townKnown:true}
+    const reply='Gde Vam odgovara?'
+    let calls=0
+    const actual=await afterSearch(input.language,outcome,
+      async phase=>phase==='reserve'?{state:'RESERVED',claim:'a'}:{state:'DONE'},
+      reserve=>async req=>{
+        calls++
+        assert.ok(await reserve('fixture',900))
+        assert.match(req.systemInstruction.parts[0]!.text,
+          result==='manual'?/tačna lokacija nije pronađena/u:/broj i nazivi nisu poznati/u)
+        assert.deepEqual(JSON.parse(req.contents[0]!.parts[0]!.text!),{language:input.language,...outcome})
+        return envelope({reply},'STOP',usage)
+      },result==='manual'?'district':undefined)
+    assert.equal(actual,reply)
+    assert.equal(calls,1)
+  }
+})

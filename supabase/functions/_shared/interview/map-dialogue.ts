@@ -45,15 +45,17 @@ function sentence(context:MapOutcome & {language:string},detail?:MapDetail):Gemi
     ? 'Za ovu tačku nedostaje grad. Razjasnite koji je u pitanju bez ponovnog traženja onoga što je već navedeno.'
     : context.result==='found'
     ? 'Postoji predlog na mapi koji korisnik može proveriti. Nije potvrđen.'
+    : detail==='district' && context.result==='manual'
+    ? 'Poznat je deo grada, tačna lokacija nije pronađena. Mapa prikazuje samo taj kraj. Pozovite osobu da na njoj označi položaj ili dopuni podatke o mestu. Bez tvrdnje da postoji pronađena tačka.'
     : 'Grad je poznat. Pouzdana tačka nije određena. '+
-      (context.result==='several'?'Postoji više mogućih mesta. ':
+      (context.result==='several'?'Postoji više mogućih mesta. Njihov broj i nazivi nisu poznati. Nikada ne navodite broj rezultata. ':
         context.result==='missing'?'Nema pouzdanog pogotka. ':
         context.result==='unavailable'?'Pretraga je nedostupna. ':'Nema rezultata na koji se možete osloniti. ')+
       (detail==='retried'?'I prethodna pretraga iste tačke bila je neodlučna. Korisnik je već dopunio mesto. Ne ponavljajte pitanje o ručnom izboru ili orijentiru. Objasnite ograničenje mape i ponudite drugi način da nastavi. ':
         detail==='district'?'Deo grada je već poznat. Na mapi je to okvir za izbor, ne tačna lokacija. ':
         detail==='refined'?'Korisnik je već dopunio mesto. Ne ponavljajte pitanje o ručnom izboru ili orijentiru. ':
         'Ako bi pomoglo, možete razjasniti deo grada. ')+
-      'Korisnik može i ručno označiti mesto. Ne tražite ponovo ono što je poznato, uključujući kućni broj. Kad je pretraga nedostupna, objasnite zastoj bez traženja nove adrese. Kod više rezultata razjasnite po čemu se mesto razlikuje.'
+      'Ne tražite ponovo ono što je poznato, uključujući kućni broj. Kad je pretraga nedostupna, objasnite zastoj bez traženja nove adrese. Kod više rezultata zatražite jedan detalj koji ih razlikuje. Korisnik može ručno označiti mesto ako to želi. Tu mogućnost pomenite samo kada pomaže.'
   const route=context.count===1 ? ' Reč je o jednom mestu, bez pretpostavke da se radi o prevozu.'
     : context.stop===1 ? ' Prva tačka je polazište.'
     : context.stop===context.count ? ' Poslednja tačka je odredište, ne pauza na putu.'

@@ -118,3 +118,20 @@ test('no topic transfer on expiry, revocation, pending edit, explicit change, st
     await aside(facts,'f',{}, {intent:'REQUEST',task:{time:{kind:'FLEXIBLE'}}}),
   ]) assert.equal(result.facts.mapNext,undefined)
 })
+
+test('a question after pinning gets the real offer workflow without changing price or making another call',async()=>{
+  const {facts}=await respond(task)
+  const {price,priceMode,priceBasis,...rest}=facts
+  const follow={...rest,locations:[city],afterMap:{turnId:'pin',topic:'payment' as const,reply:'Kako želite da odredite cenu?'}}
+  let calls=0
+  const result=await runInterview({...visit,confirmedPlaces:1,confirmedLocalities:[city],
+    facts:follow,text:'Šta tačno znači dogovor oko cene?'},async req=>{
+    calls++
+    assert.match(req.systemInstruction.parts.map(p=>p.text).join(' '),/Iznosi ponuda se vide u kartici Prijave/u)
+    return envelope(checkedDecision(req.generationConfig.responseJsonSchema,
+      {status:'ASK',intent:'TALK',task:null,reply}))
+  },undefined,noCall,()=>assert.fail('unexpected correction'),undefined,noCall)
+  assert.equal(result.reply,reply)
+  assert.equal(result.facts.priceMode,undefined)
+  assert.equal(calls,1)
+})
