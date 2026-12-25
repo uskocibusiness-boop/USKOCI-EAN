@@ -116,6 +116,13 @@ export default function Home() {
   const cache = useQueryClient()
   const [manual,refresh] = useState(false)
   const result = useRead<Feed>('home.feed',{},focused,45_000)
+  function reload() {
+    refresh(true)
+    void Promise.allSettled([
+      result.refetch(),
+      cache.refetchQueries({queryKey:['alerts.unread',{navigation:true}],exact:true,type:'active'}, {cancelRefetch:false}),
+    ]).finally(() => refresh(false))
+  }
   const feed=result.data
   const {visible,measure}=useTaskViewport()
   const suggestions=useOpenSuggestions(feed?.suggestions,focused)
@@ -126,13 +133,7 @@ export default function Home() {
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
       onLayout={e=>measure({height:e.nativeEvent.layout.height})}
       onScroll={e=>measure({scroll:e.nativeEvent.contentOffset.y})} scrollEventThrottle={100}
-      refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={() => {
-        refresh(true)
-        void Promise.allSettled([
-          result.refetch(),
-          cache.refetchQueries({queryKey:['alerts.unread',{navigation:true}],exact:true,type:'active'}, {cancelRefetch:false}),
-        ]).finally(() => refresh(false))
-      }}/>}>
+      refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={reload}/>}>
       <View style={[s.launch, {paddingHorizontal:margin,gap}, stack && { flexDirection: 'column' }]}>
         {(['publish', 'money'] as const).map(name => {
           const post = name === 'publish'
@@ -152,7 +153,7 @@ export default function Home() {
       <PlayNotice margin={margin} />
       <GuideInvitation margin={margin} />
       {result.isPending ? <View style={{paddingHorizontal:18}}><ListLoading count={1}/></View> :
-        !feed || result.isError ? <Retry error={result.error} reload={() => void result.refetch()}/> :
+        !feed || result.isError ? <Retry error={result.error} reload={reload}/> :
         <Reveal style={{gap:16}} onLayout={e=>measure({feed:e.nativeEvent.layout.y})}>
           <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
             render={(item,align) => <AgreementCard item={item} compact align={align}/>}/>

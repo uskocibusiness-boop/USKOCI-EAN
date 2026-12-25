@@ -52,6 +52,8 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     React.useEffect(()=>{cards.add(job.id);return ()=>{cards.delete(job.id)}},[job.id])
     return null
   }
+  let offline=false
+  let retry:(()=>void)|undefined
   let feedReads=0
   const activeReads:unknown[]=[]
   const bell=Promise.withResolvers<void>()
@@ -64,7 +66,8 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
       ScrollView:(p:Layout)=>{if(!p.horizontal)list=p;else if(p.onScroll)rowScroll=p;return box(p)},RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>({width:360,fontScale:1})},
     'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>key},'./deadline.ts':deadline,
     '@tanstack/react-query':{useQueryClient:()=>cache},
-    '@/data/requests':{useRead:()=>({data:feed,refetch:async()=>{feedReads++}})},'@/account/shared':{},'@/account/logic':{},
+    '@/data/requests':{useRead:()=>({data:feed,isError:offline,refetch:async()=>{feedReads++}})},
+    '@/account/shared':{Retry:({reload}:{reload:()=>void})=>{retry=reload;return null}},'@/account/logic':{},
     '@/ui/page':{Screen:box},'@/ui/art':{},'@/ui/icons':{},'@/ui/controls':{T:noop,Touch},
     '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':{homeLayout:()=>({interval:300})},
     '@/ui/loading':{Reveal:(p:Layout)=>{feedFrame=p;return box(p)}},'@/entry/guide':{GuideInvitation:noop},'@/updates/play-notice':{PlayNotice:noop},
@@ -155,6 +158,17 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
       await draw()
       await tick(180)
       assert.deepEqual([...photos],['own'])
+    })
+    await t.test('retry after disconnection refreshes the bell and feed together',async()=>{
+      offline=true
+      await draw()
+      assert.ok(retry)
+      const before=feedReads
+      const reads=activeReads.length
+      await act(async()=>{retry!()})
+      assert.equal(feedReads,before+1)
+      assert.deepEqual(activeReads.slice(reads),[{queryKey:['alerts.unread',{navigation:true}],exact:true,type:'active'}])
+      assert.equal(list.refreshControl!.props.refreshing,false)
     })
   } finally { await act(async()=>root.unmount()) }
 })
