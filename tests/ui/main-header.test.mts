@@ -82,7 +82,7 @@ test('home centers the original logo between bell and profile, section headers m
     assert.ok(button?.onPress,key)
     button.onPress()
   })
-  const devices=[[240,1.8,0,0],[280,1,0,0],[320,1,0,0],[320,1.65,0,0],[360,1,0,0],
+  const devices=[[240,1.8,0,0],[280,1,0,0],[320,1,0,0],[320,1.65,0,0],[320,2,0,0],[360,1,0,0],
     [390,1.15,0,0],[844,1,52,0],[1024,2,0,30]] as const
   try {
     for (const dimensions of devices) {
@@ -105,7 +105,9 @@ test('home centers the original logo between bell and profile, section headers m
         expectedSlot??=first.width
         assert.equal(first.width,expectedSlot)
         assert.ok(style(bell).width>=48 && style(bell).height>=48 && style(bell).width<=first.width)
-        assert.equal(first.paddingBottom,style(bell).paddingTop)
+        assert.equal(first.justifyContent,'center')
+        assert.ok(first.minHeight >= style(bell).height + 16)
+        assert.equal(style(bell).paddingTop ?? 0,0)
         assert.equal(bell.badge,unread)
         assert.equal(bell.label?.includes('Nepročitano'),unread>0)
         assert.ok(activeRead)

@@ -129,9 +129,8 @@ function HomeHeader() {
 
 const s = StyleSheet.create({
   homeBar:{alignSelf:'center',flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:4},
-  // Keep the bell level with the logo while reserving room above it for 99+.
-  start:{alignItems:'center',paddingBottom:14},
-  homeBell:{width:56,height:56,paddingTop:14},
+  start:{alignItems:'center',justifyContent:'center',minHeight:70},
+  homeBell:{width:52,height:52},
   homeAccount:{minHeight:48,flexDirection:'column',alignItems:'center',justifyContent:'center',gap:1},
   grow:{flex:1,minWidth:0},
   menuCompact:{paddingHorizontal:10},

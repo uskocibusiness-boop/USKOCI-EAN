@@ -65,7 +65,7 @@ export function IconButton({ label, onPress, icon: Mark, disabled, testID, style
   return <Touch testID={testID} onPress={onPress} disabled={disabled} style={[s.round, !plain && s.rim, style]}
     accessibilityLabel={badge ? label + ', ' + badge : label}>
     <Mark size={size} color={ink} />
-    {badge ? <View style={s.number}><T tone="label" ink={color.paper} maxFontSizeMultiplier={1.3}>{badge > 99 ? '99+' : badge}</T></View> : null}
+    {badge ? <View pointerEvents="none" style={[s.number,badge > 9 && s.wideNumber]}><T tone="label" ink={color.paper} maxFontSizeMultiplier={1.3}>{badge > 99 ? '99+' : badge}</T></View> : null}
   </Touch>
 }
 
@@ -158,7 +158,8 @@ const s = StyleSheet.create({
   link: { minWidth: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center', flexDirection: 'row', gap: 6, alignSelf: 'flex-start' },
   round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   rim: { borderWidth: 1, borderColor: color.line, backgroundColor: color.paper },
-  number: { position: 'absolute', top: -2, right: -3, paddingHorizontal: 5, borderRadius: 15,
+  wideNumber: { right: -7 },
+  number: { position: 'absolute', bottom: '68%', right: 1, paddingHorizontal: 5, borderRadius: 15,
     backgroundColor: color.green, minWidth: 20, minHeight: 20, alignItems: 'center', justifyContent: 'center' },
   chip: { maxWidth: '100%', minWidth: 48, minHeight: 48, paddingVertical: 8, paddingHorizontal: 14, borderRadius: 30, borderWidth: 1, borderColor: color.line,
     backgroundColor: color.paper, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 },
