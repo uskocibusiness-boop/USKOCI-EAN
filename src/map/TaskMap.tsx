@@ -153,7 +153,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
     const request: Move = { target, reason }
     pending.current = request
     manual.current = false
-    live.current.options.onMoving?.(true)
+    live.current.options.onMoving?.(true, reason)
     function failed() {
       if (pending.current !== request) return
       pending.current = null
@@ -242,7 +242,7 @@ function Canvas({ options, visible, seed, consumed, remember, retry }: CanvasPro
         pending.current = null
         manual.current = true
         if (options.mode === 'browse' && !browsed) setBrowsed(true)
-        options.onMoving?.(true)
+        options.onMoving?.(true, 'gesture')
       }}
       onRegionDidChange={event => {
         const snapshot = viewState(event.nativeEvent)

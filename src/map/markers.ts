@@ -152,6 +152,7 @@ export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unkn
   const scale = pinPixels(zoom, frame)
   let best: PinGroup | undefined
   let distance = Infinity
+  let bestCountDistance = Infinity
   for (const key of new Set(keys)) {
     const group = typeof key === 'string' ? byKey.get(key) : undefined
     if (!group) continue
@@ -163,9 +164,11 @@ export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unkn
     const tip = Math.hypot(dx, dy)
     const height = group.selected ? 192 * selectedScale : 168 * pinScale
     let score = Math.hypot(dx, dy + height / 2)
+    let countDistance = Infinity
     if (group.count > 1) {
       // The wide head covers both the original symbol and the count. Keep the tip tappable.
-      const { halfWidth, radius, headY } = clusterPin
+      const { halfWidth, radius, headY, labelX } = clusterPin
+      countDistance = Math.hypot(d.x + (offset?.x ?? 0) + labelX, dy + headY)
       const head = Math.hypot(Math.max(0, dx - (halfWidth - radius)), dy + headY)
       const tail = Math.hypot(Math.max(0, dx + dy, dx - 16), Math.max(0, dy, -headY - dy))
       score = offset ? Math.min(Math.max(0, head - radius), tail) : Math.min(tip, head)
@@ -177,9 +180,14 @@ export function pinHit(byKey: ReadonlyMap<string, PinGroup>, keys: readonly unkn
       score = Math.min(body, label)
     }
     if (tip < 4) score = tip - 4
-    if (score < distance || (score === distance && group.selected)) {
+    // Overlapping group heads can have identical scores across 22 dp. Within
+    // the centre of a count, prefer that count over a neighbouring group head.
+    const nearCount = best && best.count > 1 && group.count > 1 && distance >= 0 && score >= 0 &&
+      Math.min(countDistance, bestCountDistance) < 5 && countDistance !== bestCountDistance
+    if (nearCount ? countDistance < bestCountDistance : score < distance || (score === distance && group.selected)) {
       best = group
       distance = score
+      bestCountDistance = countDistance
     }
   }
   return best

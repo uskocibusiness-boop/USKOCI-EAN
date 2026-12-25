@@ -63,6 +63,9 @@ export function DiscoveryScreen() {
   const location = useLocationRequest()
   const camera = useRef<MapViewport | null>(null)
   const [savedCamera, saveCamera] = useState<MapCamera>()
+  // Only an explicit pin tap can own a return view. Keep it across pin changes
+  // and a trip to the task details, until the user chooses a different area.
+  const beforePin = useRef<MapCamera | null>(null)
   const sequence = useRef(0)
   const autoFrame = useRef(true)
   const fitRequest = useRef<Filters | null>(filters.area || selectedId ? null : filters)
@@ -123,7 +126,9 @@ export function DiscoveryScreen() {
   const move = useCallback((target: MapCamera) => {
     setCommand({ key: ++sequence.current, ...target })
   }, [])
-  const clearSelection = useCallback(() => { select(null); setPeek(0); centered.current = null }, [])
+  const clearSelection = useCallback(() => {
+    select(null); setPeek(0); centered.current = null; beforePin.current = null
+  }, [])
   const leaveGroup = useCallback(() => { setGroup(undefined); reset(n => n + 1) }, [])
   const browse = useCallback((bounds?: MapViewport['bounds']) => {
     if (!bounds) return false
@@ -135,9 +140,15 @@ export function DiscoveryScreen() {
     return true
   }, [filters, group, selectedId, anchor, clearSelection, leaveGroup])
   const dismiss = useCallback(() => {
-    browse(queue.take())
+    const previous = beforePin.current
+    const area = queue.take()
+    browse(area)
     clearSelection()
-  }, [browse, queue, clearSelection])
+    if (previous && !area && focused && ready && !incoming && !remote) {
+      autoFrame.current = false
+      move(previous)
+    }
+  }, [browse, queue, clearSelection, focused, ready, incoming, remote, move])
   const openFilters = () => {
     if (location.busy) location.clear()
     const latest = inFrame(filters, queue.take())
@@ -182,6 +193,7 @@ export function DiscoveryScreen() {
   // same list and map mounted, with no camera command or scroll reset.
   useEffect(() => {
     if (!focused || !incoming) return
+    beforePin.current = null
     setApplied(incoming)
     const city = incoming.filters.area
     autoFrame.current = true
@@ -265,8 +277,9 @@ export function DiscoveryScreen() {
           onCommandHandled={key => setCommand(current => current?.key === key ? undefined : current)}
           interactive={focused && !full && !panel} markers={markers} selectedId={selectedId} me={me}
           onStatus={status => { setMapState(status); if (status !== 'ready') setMoving(false) }}
-          onMoving={active => {
+          onMoving={(active, reason) => {
             if (active) {
+              if (reason !== 'command') beforePin.current = null
               fitRequest.current = null
               queue.take()
               if (location.busy) location.clear()
@@ -276,6 +289,7 @@ export function DiscoveryScreen() {
             camera.current = viewport
             const area = visibleArea(viewport.bounds, reason)
             if (area) {
+              beforePin.current = null
               if (location.busy) location.clear()
               autoFrame.current = false
               fitRequest.current = null
@@ -290,6 +304,10 @@ export function DiscoveryScreen() {
           onSelect={id => {
             browse(queue.take())
             if (location.busy) location.clear()
+            if (!selectedId && !moving && camera.current) {
+              const { center, zoom } = camera.current
+              beforePin.current = { center, zoom }
+            }
             if (selectedId !== id) { setPeek(0); centered.current = null; select(id) }
           }}
           onCluster={cluster} onClear={dismiss} />}

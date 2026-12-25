@@ -316,3 +316,60 @@ test('a press in a crowded grid centres and separates the requested pair in one 
     assert.deepEqual(after.flatMap(g=>g.ids).toSorted(),all.map(m=>m.id))
   }
 })
+
+test('a crowded pair already at detail zoom gets one higher stop when it will really split',()=>{
+  const frame={...square,width:360,height:550}
+  const all=Array.from({length:50},(_,i)=>{
+    const j=Math.floor(i/2)
+    return {...at((j%5-2)*80.5,(Math.floor(j/5)-2)*80.5),id:'p'+String(i).padStart(2,'0')}
+  })
+  for(const zoom of [15.9999999,16,16.2]){
+    const pair=browseGroups(all,zoom,null,frame).find(g=>g.ids.includes('p24'))!
+    assert.equal(pair.count,2)
+    const next=browseTarget(pair,zoom,frame,all)
+    assert.deepEqual(next,{center:pair.anchor,zoom:17})
+    const after=browseGroups(all,next!.zoom,null,{...frame,center:next!.center})
+    assert.equal(after.filter(g=>g.count===1 && pair.ids.includes(g.ids[0]!)).length,2)
+    assert.deepEqual(after.flatMap(g=>g.ids).toSorted(),all.map(m=>m.id))
+    assert.equal(browseTarget(pair,zoom,frame),null)
+    assert.equal(browseTarget(pair,zoom,frame,all.filter(p=>p.id!=='p25')),null)
+  }
+})
+
+test('a last useful stop can be 20, but blocked slots at the limit always open the list',()=>{
+  const frame={...square,width:360,height:550}
+  for(const blocked of [false,true]){
+    const all=Array.from({length:50},(_,i)=>{
+      const j=Math.floor(i/2)
+      return {...at((j%5-2)*80.5,(Math.floor(j/5)-2)*80.5,blocked?20:19),id:'p'+String(i).padStart(2,'0')}
+    })
+    const zoom=blocked ? 19.9 : 19
+    const pair=browseGroups(all,zoom,null,frame).find(g=>g.ids.includes('p24'))!
+    assert.equal(pair.count,2)
+    const actual=browseGroups(all,20,null,frame).find(g=>g.ids.includes('p24'))!
+    assert.equal(actual.count,blocked?2:1)
+    assert.deepEqual(browseTarget(pair,zoom,frame,all),blocked?null:{center:pair.anchor,zoom:20})
+    assert.equal(browseTarget(pair,19.9999999,frame,all),null)
+    assert.equal(browseTarget(pair,20,frame,all),null)
+    assert.equal(browseTarget(pair,zoom,{width:92,height:80},all),null)
+  }
+})
+
+test('crowded group counts and pin tips do not depend on the order of map hits',()=>{
+  const all=Array.from({length:50},(_,i)=>{
+    const j=Math.floor(i/2)
+    return {...at((j%5-2)*80.5,(Math.floor(j/5)-2)*80.5),id:'p'+String(i).padStart(2,'0')}
+  })
+  for(const zoom of [13.5,14,14.5,15,15.5]){
+    const groups=browseGroups(all,zoom,null,square)
+    assert.equal(groups.length,25)
+    const {byKey}=markerData(groups)
+    const keys=[...byKey.keys()]
+    for(const candidates of [keys,keys.toReversed()]) for(const g of groups){
+      for(const [x,y] of [[0,0],[10.5,-34],[7.5,-34],[13.5,-34],[10.5,-31],[10.5,-37]] as const){
+        const where=at(x,y,zoom,g.anchor)
+        assert.equal(pinHit(byKey,candidates,where,zoom,square),g,[zoom,g.ids[0],x,y].join('/'))
+      }
+    }
+  }
+})

@@ -1,6 +1,6 @@
 import { MAX_ZOOM, project, validPoint, type Frame } from './geometry.ts'
 import { clusterTarget, markerGroups, pinDelta, pinPixels, type LabelSize, type PinFrame, type PinGroup } from './markers.ts'
-import { clusterPin } from './symbols.ts'
+import { clusterPin, pinScale } from './symbols.ts'
 import type { MapCamera, MapMarker } from './types.ts'
 
 const DETAIL = 16
@@ -89,11 +89,34 @@ function priceSize(price: string): LabelSize | undefined {
   return { width: Math.ceil(em * 14 + 8), height: em <= 10 ? 27 : em <= 18 ? 44 : 64 }
 }
 
+// At overview zoom the wide artwork can cover a neighbouring task even
+// when their tips are distinct. Keep the existing cluster anchor and its
+// complete public ID/point pairs. Standalone tasks never pull in each other.
+function overview(groups: PinGroup[], zoom: number, frame?: PinFrame | null) {
+  const heads = groups.filter(g => g.count > 1).map(group => ({ group, at: project(group.anchor) }))
+  if (!heads.length || heads.length === groups.length) return groups
+  const scale = pinPixels(zoom, frame)
+  return groups.filter(pin => {
+    if (pin.count > 1) return true
+    const at = project(pin.anchor)
+    for (const head of heads) {
+      const dx = at.x - head.at.x, dy = (at.y - head.at.y) * scale.y
+      if (Math.abs(dx - Math.round(dx)) * scale.x >= clusterPin.halfWidth + 60 * pinScale ||
+          dy <= -clusterPin.height || dy >= 168 * pinScale) continue
+      head.group.ids.push(pin.ids[0]!)
+      head.group.points.push(pin.anchor)
+      head.group.count++
+      return false
+    }
+    return true
+  })
+}
+
 /** Public discovery only. Coordinates never leave their original anchors. */
 export function browseGroups(markers: readonly MapMarker[], zoom: number, selectedId: string | null,
   frame?: PinFrame | null): PinGroup[] {
   const detailed = detail(zoom)
-  if (!detailed && !selectedId) return markerGroups(markers, zoom, null)
+  if (!detailed && !selectedId) return overview(markerGroups(markers, zoom, null), zoom, frame)
   // A selected pin must not detach and cover the rest of its own group
   // while zooming out or when following a direct link.
   const eligible = (group: PinGroup) => individual(group) && (detailed || !!selectedId && group.ids.includes(selectedId))
@@ -162,16 +185,22 @@ export function browseGroups(markers: readonly MapMarker[], zoom: number, select
 /** A tap can expose a shared public point at detail zoom. Too little room,
  * very large groups and genuine server buckets retain the existing list. */
 export function browseTarget(group: PinGroup, zoom: number, frame: Frame, markers?: readonly MapMarker[]): MapCamera | null {
-  if (!detail(zoom) && individual(group) && group.points.every(p =>
+  if (individual(group) && group.points.every(p =>
     p.latitude === group.anchor.latitude && p.longitude === group.anchor.longitude) &&
     slots(group.count, { x: frame.width / 2, y: frame.height / 2 }, frame, [])) {
-    // Neighbouring sites can occupy the slots at 16. Check the tapped group
-    // before issuing one camera command, using only the available public pins.
+    // A crowded site can remain grouped even at detail zoom. Ask the camera
+    // only once, and only when the new view can expose the entire tapped group.
+    if (!markers) return detail(zoom) ? null : { center: group.anchor, zoom: DETAIL }
     const target = { width: frame.width, height: frame.height, center: group.anchor }
-    let next = DETAIL
-    while (markers && markers.length > group.ids.length && next < MAX_ZOOM &&
-      browseGroups(markers, next, null, target).some(g => g.count > 1 && g.ids.includes(group.ids[0]!))) next++
-    return { center: group.anchor, zoom: next }
+    const wanted = new Set(group.ids)
+    // Treat a native stop within sameCamera's tolerance as already reached.
+    const first = detail(zoom) ? Math.floor(zoom + .00001) + 1 : DETAIL
+    for (let next = first; next <= MAX_ZOOM; next++) {
+      const shown = browseGroups(markers, next, null, target)
+      if (shown.filter(g => g.count === 1 && wanted.has(g.ids[0]!)).length === wanted.size)
+        return { center: group.anchor, zoom: next }
+    }
+    return null
   }
   return clusterTarget(group, zoom, frame)
 }

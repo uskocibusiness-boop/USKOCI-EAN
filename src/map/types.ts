@@ -47,7 +47,8 @@ export type TaskMapProps = Readonly<{
   /** A local candidate, never a confirmation or a save. */
   onPick?: (point: MapPoint) => void
   onPinTouch?: (pressed: boolean) => void
-  onMoving?: (moving: boolean) => void
+  /** The start reason lets a browse gesture cancel pending programmatic movement. */
+  onMoving?: (moving: boolean, reason?: CameraReason) => void
   onCommandHandled?: (key: string | number) => void
   onStatus?: (status: 'loading' | 'ready' | 'error') => void
   testID?: string

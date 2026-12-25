@@ -5,7 +5,7 @@ export const locationSource = 'uskoci-me'
 export const pinScale = 33 / 120
 export const selectedScale = 40 / 138
 // Dimensions in dp. The 180 × 162 group pin ends exactly at the public point.
-export const clusterPin = { halfWidth: 30, height: 54, headY: 34, radius: 19 } as const
+export const clusterPin = { halfWidth: 30, height: 54, headY: 34, labelX: 10.5, radius: 19 } as const
 
 // Numeric pairs are precomputed per feature. Both layers still refer to the
 // original public point. The engine scales icon offsets by icon-size and
@@ -64,7 +64,7 @@ export function markerLayers(ink: string, paper: string): SymbolLayerSpecificati
         'text-allow-overlap': true, 'text-ignore-placement': true,
       },
       // Only clusters have a label here. A pixel translation is independent of digit count.
-      paint: { 'text-color': '#174F87', 'text-translate': [10.5, -clusterPin.headY] },
+      paint: { 'text-color': '#174F87', 'text-translate': [clusterPin.labelX, -clusterPin.headY] },
     },
     {
       id: 'uskoci-selected-price', type: 'symbol', source: markerSource,
