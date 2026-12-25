@@ -116,6 +116,13 @@ test('zaglavlje nudi izmenu, istu reputaciju i javni profil, a radovi se vide pr
     page.press('worker-ratings')
     assert.deepEqual(page.routes,['/ocene/'+owner])
   }
+  const beforeFirstSave=screen('work',{data:null},{data:[]},'sr-Latn',owner,{data:rated})
+  assert.match(beforeFirstSave.text,/4,67.*3 ocene.*create/)
+  assert.ok(!beforeFirstSave.buttons.has('worker-edit'))
+  assert.ok(!beforeFirstSave.buttons.has('work-photos-edit'))
+  beforeFirstSave.press('worker-ratings')
+  beforeFirstSave.press('work-public')
+  assert.deepEqual(beforeFirstSave.routes,['/ocene/'+owner,'/osoba/'+owner])
   const fresh=screen('work',{data:work},{data:[]},'sr-Latn',owner,{data:{person}})
   assert.match(fresh.text,/Još nema ocena/)
   assert.ok(fresh.buttons.has('work-photos-edit'))

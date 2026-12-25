@@ -116,9 +116,14 @@ export function WorkPhotoEditor({initial,current,refreshing,refresh,onClose}:Edi
     void cache.cancelQueries({queryKey:person})
     cache.setQueryData<WorkProfile|null>(profile,latest=>
       latest && sameWork(latest,base)?{...latest,photoIds}:latest)
-    cache.setQueryData<PersonView>(person,latest=>
-      latest?.person.id===base.userId && latest.work?.active && base.active && samePhotos(latest.work.photoIds,previous)
-        ? {...latest,work:{...latest.work,photoIds}}:latest)
+    cache.setQueryData<PersonView>(person,latest=>{
+      if (latest?.person.id!==base.userId || !latest.work?.active || !base.active) return latest
+      const visible=latest.work.photoIds??[]
+      // A public preview can be a subset. Keep unrelated photos, and never reintroduce a hidden one.
+      const next=samePhotos(visible,previous) ? photoIds :
+        visible.filter(id=>!previous.includes(id) || photoIds.includes(id))
+      return samePhotos(visible,next) ? latest : {...latest,work:{...latest.work,photoIds:next}}
+    })
     void cache.invalidateQueries({queryKey:profile})
     void cache.invalidateQueries({queryKey:person})
     onClose()

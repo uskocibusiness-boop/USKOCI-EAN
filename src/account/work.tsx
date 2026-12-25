@@ -230,22 +230,24 @@ export function WorkScreen() {
     disabled={!!confirm || editBusy || drafts.isPending} onPress={() => void edit()} />
   return <Screen title={t('Radni profil')} onBack={back} end={editControl} wash testID="worker-profile">
     {error ? <Retry error={error} reload={retry} /> : loading ? <ListLoading variant="messages" count={3} /> :
-      work ? <Reveal style={s.list}>
+      <Reveal style={s.list}>
         <WorkIdentity />
-        <Notice text={confirm ? undefined : explain(t, action.error)} />
-        {stale || drafts.isError || draft ? <LinkButton style={s.resume} disabled={editBusy || !!confirm}
-          onPress={() => void edit()} label={stale ? t('Učitajte sačuvane podatke') :
-            drafts.isError ? t('Pokušajte ponovo') : t('Nastavite razgovor')} /> : null}
-        <WorkGallery ids={work.photoIds} active={work.active} onEdit={() => setGallery(work)} disabled={busy || stale} />
-        <OfferSummary work={work} />
-        <Bio text={work.bio} published={work.active} />
-        <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
-      </Reveal> : draft ? <>
-        <DraftLink draft={draft} disabled={editBusy || stale} />
-        <T tone="detail" muted>{t('Nacrt vidite samo vi.')}</T>
-      </> : list && <Empty art="workProfile" title={t('Šta možete da radite?')}
-        detail={t('Opišite čime se bavite i gde radite da biste dobili preporuke zadataka.')}
-        action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
+        {work ? <>
+          <Notice text={confirm ? undefined : explain(t, action.error)} />
+          {stale || drafts.isError || draft ? <LinkButton style={s.resume} disabled={editBusy || !!confirm}
+            onPress={() => void edit()} label={stale ? t('Učitajte sačuvane podatke') :
+              drafts.isError ? t('Pokušajte ponovo') : t('Nastavite razgovor')} /> : null}
+          <WorkGallery ids={work.photoIds} active={work.active} onEdit={() => setGallery(work)} disabled={busy || stale} />
+          <OfferSummary work={work} />
+          <Bio text={work.bio} published={work.active} />
+          <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
+        </> : draft ? <>
+          <DraftLink draft={draft} disabled={editBusy || stale} />
+          <T tone="detail" muted>{t('Nacrt vidite samo vi.')}</T>
+        </> : list && <Empty art="workProfile" title={t('Šta možete da radite?')}
+          detail={t('Opišite čime se bavite i gde radite da biste dobili preporuke zadataka.')}
+          action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
+      </Reveal>}
     {!error && !loading && drafts.isError && <Group>
       <Row icon={ClockCounterClockwiseIcon} label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
       {!work && <LinkButton label={t('Pokušajte ponovo')} testID="worker-drafts-retry" disabled={drafts.isFetching}

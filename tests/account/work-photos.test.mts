@@ -264,6 +264,19 @@ test('work photos belong to an explicit selection and publication',async suite=>
       assert.deepEqual(current.photoIds,['1','2','3','4','5','b'])
       assert.deepEqual(discarded,[])
     })
+    await suite.test('a filtered public preview drops removed items without restoring a hidden file or overwriting a newer list',async()=>{
+      const stored=['visible','hidden']
+      for (const shown of [['visible'],['other','visible'],['other']]) {
+        await start(work(stored))
+        publicView.work.photoIds=[...shown]
+        await press('work-photo-remove')
+        await press('work-photo-remove')
+        await press('work-photos-save')
+        assert.deepEqual(current.photoIds,[])
+        assert.deepEqual(publicView.work.photoIds,shown.filter(id=>id==='other'))
+        assert.deepEqual(refreshes,['work.profile','work.person'])
+      }
+    })
     await suite.test('paused work can remove its last photo without sending an existing file to Gemini',async()=>{
       await start(work(['saved'],false))
       await press('work-photo-remove')
