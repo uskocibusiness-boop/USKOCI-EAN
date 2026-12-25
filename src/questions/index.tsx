@@ -42,7 +42,7 @@ function Questions({ job,focusId,scrollRef }: Props) {
   const focused = useIsFocused()
   const [limit,show] = useState(3)
   const [target,select] = useState<{id?:string;version:number}>()
-  const [posted,confirm] = useState<'question'|'answer'>()
+  const [posted,confirm] = useState<{answerTo?:string}>()
   const marker = useRef<ComponentRef<typeof View>>(null)
   const positioned = useRef<string | undefined>(undefined)
   const cursor = questionCursor(job.questions,limit)
@@ -77,7 +77,11 @@ function Questions({ job,focusId,scrollRef }: Props) {
 
   // Measure in the full overview, including any photos, description and map.
   function reveal() {
-    const key = seeking ? 'notice' : focusId
+    // Sending a reply can grow the last row below the fold. Anchor it once
+    // after the answer arrives, without jumping on the earlier receipt alone.
+    const answerKey = 'answer-'+focusId
+    const replied = posted?.answerTo === focusId && items[index]?.answer
+    const key = seeking ? 'notice' : (replied || positioned.current === answerKey) ? answerKey : focusId
     const row=marker.current, view=scrollRef?.current
     const content=view?.getInnerViewRef()
     if (positioned.current===key || !view || !row || !content) return
@@ -100,7 +104,7 @@ function Questions({ job,focusId,scrollRef }: Props) {
       <T tone="section" accessibilityRole="header" style={s.headingText}>{t('Pitanja i odgovori')}</T>
       {!denied && writable(job) && <LinkButton label={t('Postavite pitanje')} style={s.headingText} testID="ask-question" onPress={() => open()} />}
     </View>
-    {posted && <Notice kind="info" text={posted==='answer' ? t('Odgovor je objavljen.') : t('Pitanje je objavljeno.')} />}
+    {posted && <Notice kind="info" text={posted.answerTo ? t('Odgovor je objavljen.') : t('Pitanje je objavljeno.')} />}
     {(waiting || (enabled && page.isPending && !page.isPaused && !items.length)) && <ListLoading count={1} variant="messages"/>}
     {missing && <View {...anchor}><Notice kind="info" text={t('Ovaj sadržaj više nije dostupan.')}/></View>}
     {!waiting && !failed && !missing && (!enabled || (!page.isPending && !page.isError)) && !items.length && <T muted>{t('Još nema pitanja.')}</T>}
@@ -127,7 +131,7 @@ function Questions({ job,focusId,scrollRef }: Props) {
       t('Učitavanje') : t('Prikažite još')} onPress={more} disabled={enabled && page.isFetching} testID="more-questions"/>}
     {target && (!target.id || selected) && !denied && <QuestionEditor job={job} visible={focused}
       question={selected} key={target.id ?? 'ask'} version={target.version} close={success => {
-        if (success) confirm(target.id ? 'answer' : 'question')
+        if (success) confirm({answerTo:target.id})
         select(undefined)
       }}/>}
   </View>

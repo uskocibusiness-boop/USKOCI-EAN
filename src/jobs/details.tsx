@@ -182,7 +182,7 @@ function Task({job,tab,applicationId,questionId,reload,offline}:TaskParams & {jo
   }
   const header=job.mine?<Sections current={current} select={view} sections={ownerTabs} options={options}
     counts={{applications:job.pending,agreements:job.agreementCount,messages:activity.byTask.get(job.id)}}/>:undefined
-  const page=<Screen header={header} title={t('Zadatak')} onBack={back} scroll={current==='overview'} scrollRef={scrollRef} footer={footer}
+  const page=<Screen header={header} title="" onBack={back} scroll={current==='overview'} scrollRef={scrollRef} footer={footer}
     scrollFooterOnShortScreen={availability==='conflict' || availability==='unavailable'}
     testID="job-detail" end={<IconButton plain testID="detail-more" label={t('Opcije')} icon={DotsThreeIcon} onPress={options}/>}>
     {current==='overview' ? <Overview job={job} expired={expired} questionId={questionId} scrollRef={scrollRef}/> : current==='agreements' ? <ThreadCounts.Provider value={activity.byThread}>
@@ -202,14 +202,13 @@ function Task({job,tab,applicationId,questionId,reload,offline}:TaskParams & {jo
 }
 
 export function JobDetail({id,tab,applicationId,questionId}:TaskParams & {id:string}) {
-  const {t}=useLocale()
   const {account}=useAccount()
   const focused=useIsFocused()
   // An answer may have arrived while the task was still fresh in the cache.
   const result=useRead<Job>('tasks.get',{id},focused,questionId?0:20_000)
   const checking=!!questionId && !result.isFetchedAfterMount && !result.isError
   const reload=()=>void result.refetch({cancelRefetch:false})
-  const fallback=<Screen title={t('Zadatak')} onBack={back}>
+  const fallback=<Screen title="" onBack={back}>
     {(checking ? !result.isPaused : result.isPending)?<ListLoading variant="detail" count={1}/>:<Retry error={result.error} reload={reload}/>}
   </Screen>
   if (checking || result.data?.id!==id) return fallback

@@ -41,7 +41,7 @@ function Published({ id, role, fresh, draft }: { id:string; role:Role; fresh:boo
   useEffect(() => {
     if (!reduced && fresh) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
   }, [fresh,reduced])
-  return <Screen testID="published" onBack={back} title={work ? t('Radni profil') : t('Zadatak')}
+  return <Screen testID="published" onBack={back} title={work ? t('Radni profil') : ''}
     style={{ justifyContent:'center' }} footer={<>
       <Button label={work ? t('Pogledajte profil') : t('Pogledajte zadatak')} testID="visit-result" onPress={visit}/>
       <LinkButton label={t('Početna')} onPress={() => router.dismissTo('/')} style={{alignSelf:'center'}}/>
@@ -49,7 +49,7 @@ function Published({ id, role, fresh, draft }: { id:string; role:Role; fresh:boo
     <Animated.View entering={!fresh || reduced ? undefined : successEntry} style={s.celebrate}>
       {work ? <CheckCircleIcon weight="fill" color={color.green} size={74}/> :
         <Art name={draft?.points.length ? 'selected' : 'remote'} size={85} />}
-      <T tone="title" style={s.center} accessibilityLiveRegion="polite">
+      <T tone="title" style={s.center} accessibilityRole="header" accessibilityLiveRegion="polite">
         {work ? t('Radni profil je aktiviran') : t('Zadatak je objavljen')}
       </T>
       <T muted style={s.center}>{work ? t('Pogledajte poslove koji odgovaraju vašim uslugama.') :

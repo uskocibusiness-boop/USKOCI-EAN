@@ -46,7 +46,7 @@ export function Credits({ visible,browse,floor,browsed }: {
       accessibilityHint="OpenStreetMap, OpenMapTiles, OpenFreeMap"
       pointerEvents={covered ? 'none' : 'auto'} accessible={!covered}
       accessibilityElementsHidden={covered} importantForAccessibility={covered?'no-hide-descendants':'auto'}
-      style={[styles.target,{left:left+9,maxWidth:Math.max(46,width-76)},
+      style={[styles.target,covered && styles.hidden,{left:left+9,maxWidth:Math.max(46,width-76)},
         browse ? {bottom:(floor ?? bottom)+11,justifyContent:'center',paddingBottom:0} : {bottom:bottom+2}]}
       onPress={() => setOpen(true)} testID="map-credits">
       <View style={[styles.row,browse && styles.corner]}>
@@ -76,6 +76,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', paddingHorizontal: 6, paddingVertical: 3, gap: 4,
     borderRadius: 7, backgroundColor: 'rgba(255,255,255,0.91)',
   },
+  hidden:{ opacity:0 },
   corner:{ borderRadius:18, paddingHorizontal:7, gap:5, paddingVertical:7, marginLeft:6 },
   label: { fontFamily: font.medium, fontSize: 11, lineHeight: 15, color: color.secondary, flexShrink: 1 },
   link: { minHeight: 48, justifyContent: 'center' },

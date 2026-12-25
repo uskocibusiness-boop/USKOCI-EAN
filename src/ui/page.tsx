@@ -82,7 +82,7 @@ export function Screen({ children, title, onBack, header, end, footer, wash, sty
   </>
   return <KeyboardAvoidingView testID={testID} enabled={!!keyboard} behavior="padding"
     style={[s.fill, { paddingTop:insets.top, paddingHorizontal:side, backgroundColor:wash ? color.wash : color.paper }]}>
-    {header ?? (title && <Header title={title} back={onBack} end={end} />)}
+    {header ?? (title !== undefined && <Header title={title} back={onBack} end={end} />)}
     {form || onBodyLayout ? <View style={s.fill} onLayout={event => {
       const height = event.nativeEvent.layout.height
       if (form) setRoom(height)

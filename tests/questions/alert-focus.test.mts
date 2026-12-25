@@ -77,11 +77,12 @@ test('the task opened from a question alert finds a visible row once, even past 
       if(body.questionId) return legacy ? first : older.filter(r=>r.id===body.questionId)
       return older.filter(x=>x.at<body.before).slice(0,25)
     }},
-    '@/account/shared':{Retry:noop},
+    '@/account/shared':{Retry:noop,back:noop},
     '@/alerts/use-activity':{useActivity:()=>({byTask:new Map()})},
     '@/i18n':{useT:()=>String,useLocale:()=>({t:String,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop},
     '@/region':{formatDateTime:noop},'@/jobs/problem':{issue:noop},'@/ui/loading':{Reveal:View,ListLoading:noop},
-    './controls':{IconButton:noop,T:View},'@/ui/controls':{IconButton:noop,T:View,LinkButton:View,Notice:View},
+    './editor':{QuestionEditor:({close}:{close:(success:boolean)=>void})=>h(View,{testID:'test-answer',onPress:()=>close(true)})},
+    './controls':{IconButton:View,T:View},'@/ui/controls':{IconButton:View,T:View,LinkButton:View,Notice:View},
     './theme':{color:{}},'@/ui/theme':{color:{}},'./model':model,'./offer':{applyStatus:noop},
     './sections':{ownerTabs:['overview'],Sections:noop},'./use-deadline':{useDeadline:noop},
     './card':{JobFacts:noop,Slots:noop,PersonName:noop},'./stops':{ownerStops:noop},'./description':{Description:noop},
@@ -114,6 +115,7 @@ test('the task opened from a question alert finds a visible row once, even past 
     resume()
     await wait(()=>labels().includes('Pitanje 3'))
     assert.ok(lookup('answer-question-3'))
+    assert.ok(!labels().includes('Zadatak'))
     assert.ok(!labels().includes('Private'))
     const mark=linked()
     assert.deepEqual(mark.texts,['Pitanje 3'])
@@ -122,6 +124,21 @@ test('the task opened from a question alert finds a visible row once, even past 
     assert.equal(scroll.length,1)
     assert.ok(scroll[0]>=1400 && scroll[0]<=1460)
     assert.deepEqual(cursors,[])
+    await act(async()=>lookup('answer-question-3')!.onPress!())
+    await act(async()=>lookup('test-answer')!.onPress!())
+    // A receipt precedes the refresh. Repeating layout for the receipt alone
+    // must not consume the one scroll that reveals the actual answer.
+    linked().place()
+    assert.equal(scroll.length,1)
+    first=first.map(q=>q.id===id(3)?{...q,answer:'Odgovor 3',answeredAt:rows[0].at,canAnswer:false}:q)
+    await act(async()=>{cache.setQueryData(['tasks.get',{id:jobId}],job())})
+    await wait(()=>labels().includes('Odgovor 3'))
+    linked().place()
+    linked().place()
+    assert.equal(scroll.length,2)
+    await act(async()=>lookup('answer-question-1')!.onPress!())
+    linked().place()
+    assert.equal(scroll.length,2,'opening another editor must not return to the earlier answer')
     current=[id(3)]
     await render()
     assert.ok(!lookup('linked-question') && !labels().includes('Pitanje 3'))
@@ -142,11 +159,13 @@ test('the task opened from a question alert finds a visible row once, even past 
     await act(async()=>lookup('Pokušajte ponovo')!.onPress!())
     await wait(()=>labels().includes('Odgovor 52'))
     assert.deepEqual(cursors,[id(52),id(52)])
+    assert.ok(lookup('Nazad')?.onPress && lookup('detail-more')?.onPress)
+    assert.ok(labels().includes('Primer') && !labels().includes('Zadatak'))
     assert.ok(labels().includes('Vaše pitanje') && !lookup('answer-question-0'))
     assert.ok(!labels().includes('Pitanje 22'))
     assert.deepEqual(linked().texts,['Pitanje 52','Odgovor 52'])
     linked().place()
-    assert.equal(scroll.length,2)
+    assert.equal(scroll.length,3)
     await act(async()=>lookup('more-questions')!.onPress!())
     assert.ok(labels().includes('Pitanje 6'))
     assert.equal(labels().filter(t=>t==='Pitanje 52').length,1)
