@@ -32,7 +32,18 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
   const suggestions=[row('first',2000),row('second',4000),row('third',6000),row('flexible')]
   const feed={suggestions,tasks:[row('own',1000)],applications:[],agreements:[]}
   const links=new Map<string,()=>void>(),routes:string[]=[]
-  function Touch({accessibilityLabel,children,onPress}:{accessibilityLabel:string;children:React.ReactNode;onPress:()=>void}) {
+  let dimensions={width:360,fontScale:1}
+  let translations:Record<string,string>={}
+  type TextLabel={children:string;onLayout?:(e:{nativeEvent:{layout:{height:number}}})=>void}
+  type Frame={children:React.ReactElement<TextLabel>;style:{minHeight:number}}
+  const actions=new Map<string,{label:string;frame?:Frame;text:TextLabel;press:()=>void}>()
+  function Touch({accessibilityLabel,children,onPress,testID}:{accessibilityLabel:string;children:React.ReactNode;onPress:()=>void;testID?:string}) {
+    if(testID==='home-earn' || testID==='home-post') {
+      const element=React.Children.toArray(children)[1] as React.ReactElement<Frame|TextLabel>
+      const frame='style' in element.props && React.isValidElement(element.props.children) ? element.props as Frame : undefined
+      const text=frame?.children.props ?? element.props as TextLabel
+      actions.set(testID,{label:accessibilityLabel,frame,text,press:onPress})
+    }
     if (React.isValidElement<{children:string}>(children)) {
       assert.equal(accessibilityLabel,children.props.children)
       links.set(accessibilityLabel,onPress)
@@ -63,8 +74,8 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     'react-native':{AppState:{addEventListener:(_:string,cb:(s:string)=>void)=>{
       events.add(cb);return {remove:()=>events.delete(cb)}
     }},View:(p:Layout)=>{if(p.onLayout)taskFrame=p;return box(p)},
-      ScrollView:(p:Layout)=>{if(!p.horizontal)list=p;else if(p.onScroll)rowScroll=p;return box(p)},RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>({width:360,fontScale:1})},
-    'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>key},'./deadline.ts':deadline,
+      ScrollView:(p:Layout)=>{if(!p.horizontal)list=p;else if(p.onScroll)rowScroll=p;return box(p)},RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>dimensions},
+    'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>translations[key]??key},'./deadline.ts':deadline,
     '@tanstack/react-query':{useQueryClient:()=>cache},
     '@/data/requests':{useRead:()=>({data:feed,isError:offline,refetch:async()=>{feedReads++}})},
     '@/account/shared':{Retry:({reload}:{reload:()=>void})=>{retry=reload;return null}},'@/account/logic':{},
@@ -158,6 +169,32 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
       await draw()
       await tick(180)
       assert.deepEqual([...photos],['own'])
+    })
+    await t.test('stacked launch actions follow the taller label in either language and shrink again',async()=>{
+      const pair=()=>[actions.get('home-post')!,actions.get('home-earn')!]
+      const place=(heights:number[])=>act(async()=>pair().forEach(({text},i)=>
+        text.onLayout!({nativeEvent:{layout:{height:heights[i]!}}})))
+      const minima=()=>pair().map(action=>action.frame?.style.minHeight)
+      assert.deepEqual(pair().map(action=>action.text.children),['Objavi\nzadatak','Uskoči\ni zaradi'])
+      dimensions={width:320,fontScale:2}
+      await draw()
+      await place([74,37])
+      assert.deepEqual(minima(),[74,74])
+      translations={'Objavi zadatak':'Post a task','Uskoči i zaradi':'Help out and earn'}
+      await draw()
+      await place([37,111])
+      assert.deepEqual(minima(),[111,111])
+      for(const {text,label,press} of pair()) {
+        assert.equal(text.children,label)
+        press()
+      }
+      assert.deepEqual(routes.slice(-2),['/nova','/zadaci'])
+      await place([37,37])
+      assert.deepEqual(minima(),[37,37])
+      dimensions={width:360,fontScale:1}
+      translations={}
+      await draw()
+      assert.ok(pair().every(({text,frame})=>!frame&&!text.onLayout))
     })
     await t.test('retry after disconnection refreshes the bell and feed together',async()=>{
       offline=true

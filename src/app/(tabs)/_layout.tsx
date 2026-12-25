@@ -40,8 +40,7 @@ function TabBar({ state, emitter, navigateToTab, messages, decisions }: BarProps
   const { bottom, left, right } = useSafeAreaInsets()
   const { width,fontScale } = useWindowDimensions()
   const {t,language} = useLocale()
-  const sizing=navLayout(width-left-right,fontScale,language==='sr-Cyrl')
-  const measured=language==='sr-Latn' || language==='sr-Cyrl'
+  const sizing=navLayout(width-left-right,fontScale,language)
   const { hidden,height,measure } = useMapTabs()
   const focused=state.routes[state.index]
   const onMap = focused?.name === 'zadaci'
@@ -71,8 +70,7 @@ function TabBar({ state, emitter, navigateToTab, messages, decisions }: BarProps
         const dot=sizing.compact && badge.length>2
         const spoken=badge ? label+', '+(messageTab?t('Nepročitane poruke'):t('Vaš odgovor'))+' '+badge : label
         const ink = selected ? color.green : color.secondary
-        const weight = measured ? sizing.cells[route.name] : 0
-        return <Touch key={route.key} quiet style={[s.tab,weight?{flexGrow:weight,flexBasis:0}:s.fit]}
+        return <Touch key={route.key} quiet style={[s.tab,{flexGrow:sizing.cells[route.name],flexBasis:0}]}
           testID={'tab-' + route.name} accessibilityLabel={spoken}
           accessibilityRole="tab" accessibilityState={{ selected }}
           onPress={() => {
@@ -88,7 +86,7 @@ function TabBar({ state, emitter, navigateToTab, messages, decisions }: BarProps
             </Animated.View>}
           </View>
           <T tone={selected ? 'label' : 'small'} ink={ink} numberOfLines={1} adjustsFontSizeToFit
-            minimumFontScale={measured ? .94 : .82} maxFontSizeMultiplier={sizing.maxScale} style={[s.label,{fontSize:sizing.labelSize}]}>{label}</T>
+            minimumFontScale={.94} maxFontSizeMultiplier={sizing.maxScale} style={[s.label,{fontSize:sizing.labelSize}]}>{label}</T>
           <View style={s.indicator}>
             {selected && <Animated.View entering={reduce ? undefined : mark} style={s.current}/>}
           </View>
@@ -121,7 +119,6 @@ const s = StyleSheet.create({
   tight:{left:13},
   dot:{left:18,top:-2,minWidth:12,height:12,paddingHorizontal:0},
   number:{fontSize:10,lineHeight:15,fontVariant:['tabular-nums']},
-  fit:{flexGrow:1,flexShrink:1,flexBasis:'auto'},
   label:{textAlign:'center',maxWidth:'100%'},
   indicator:{width:20,height:3,marginTop:'auto',borderRadius:3},
   current:{flex:1,borderRadius:3,backgroundColor:color.green},

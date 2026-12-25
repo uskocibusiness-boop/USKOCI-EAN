@@ -10,7 +10,7 @@ import * as account from '../../src/data/account-action.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Widget={testID?:string;label?:string;text?:string;visible?:boolean;disabled?:boolean
+type Widget={testID?:string;keyboard?:boolean;scrollFooterOnShortScreen?:boolean;label?:string;text?:string;visible?:boolean;disabled?:boolean
   children?:React.ReactNode;footer?:React.ReactNode;onPress?():Promise<void>|void
   onChange?(value:boolean):void;onChangeText?(value:string):void}
 const source=ts.transpileModule(readFileSync(new URL('../../src/account/rights-actions.tsx',import.meta.url),'utf8'),{
@@ -50,7 +50,14 @@ async function fixture(action:'ExportAction'|'ClosureAction',access:'RS'|'OTHER'
     })
     return null
   }
-  const Screen=(p:Widget)=>p.visible===false?null:h(React.Fragment,null,p.children,p.footer)
+  const Screen=(p:Widget)=>{
+    if(p.testID==='account-export'||p.testID==='account-close')assert.equal(p.scrollFooterOnShortScreen,true)
+    return p.visible===false?null:h(React.Fragment,null,p.children,p.footer)
+  }
+  const Sheet=(p:Widget)=>{
+    if(p.visible)assert.equal(p.keyboard,true,'the confirmation field must stay in view above the keyboard')
+    return Screen(p)
+  }
   const directory={createFile(){
     const i=state.files.push('')-1
     return {
@@ -97,7 +104,7 @@ async function fixture(action:'ExportAction'|'ClosureAction',access:'RS'|'OTHER'
     'expo-crypto':{randomUUID:()=>String(++key)},'@tanstack/react-query':{useQueryClient:noop},
     '@/data/client':{backend:()=>({auth})},'@/data/rpc':rpc,'@/data/account-action.ts':account,
     '@/data/errors':{explain:(_:unknown,error?:Failure)=>error?.code},'@/i18n':{useT:()=>String},
-    '@/ui/art':{Art:noop},'@/ui/page':{Screen,Sheet:Screen},
+    '@/ui/art':{Art:noop},'@/ui/page':{Screen,Sheet},
     '@/ui/controls':{Button:Control,LinkButton:Control,Notice:Control,Check:Control,Field:Control,T:noop},
     './archive.ts':archive,'./closure.ts':{markClosing:noop},
   }

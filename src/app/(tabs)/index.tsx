@@ -109,6 +109,34 @@ function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onL
   </View>
 }
 
+function LaunchActions({margin,gap}:{margin:number;gap:number}) {
+  const t=useT()
+  const {width,fontScale}=useWindowDimensions()
+  const narrow = width < 355
+  const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
+  const [postHeight,measurePost]=useState(0)
+  const [earnHeight,measureEarn]=useState(0)
+  // Measure only the unconstrained text so the pair can shrink after a locale or size change.
+  const minHeight=Math.max(postHeight,earnHeight)
+  return <View style={[s.launch, {paddingHorizontal:margin,gap}, stack && { flexDirection: 'column' }]}>
+    {(['publish', 'money'] as const).map(name => {
+      const post = name === 'publish'
+      const label = post ? t('Objavi zadatak') : t('Uskoči i zaradi')
+      const text=<T tone="section"
+        onLayout={stack ? e=>(post ? measurePost : measureEarn)(e.nativeEvent.layout.height) : undefined}
+        style={[{ textAlign: 'center', flexShrink: 1 }, narrow && { fontSize: 18, lineHeight: 28 }]}>
+        {stack ? label : label.replace(' ', '\n')}
+      </T>
+      return <Touch key={name} accessibilityLabel={label} testID={post ? 'home-post' : 'home-earn'}
+        style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, paddingVertical: 9, minHeight: narrow ? 132 : 148 }]}
+        onPress={() => router.push(post ? '/nova' : '/zadaci')}>
+        <Art name={name} size={narrow || stack ? 48 : 55} />
+        {stack ? <View style={{flex:1,minHeight,justifyContent:'center'}}>{text}</View> : text}
+      </Touch>
+    })}
+  </View>
+}
+
 export default function Home() {
   const t = useT()
   const { width, fontScale } = useWindowDimensions()
@@ -126,28 +154,13 @@ export default function Home() {
   const feed=result.data
   const {visible,measure}=useTaskViewport()
   const suggestions=useOpenSuggestions(feed?.suggestions,focused)
-  const narrow = width < 355
-  const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
   const { margin,gap } = homeLayout(width,fontScale,2)
   return <Screen tab scroll={false} header={<MainHeader />}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
       onLayout={e=>measure({height:e.nativeEvent.layout.height})}
       onScroll={e=>measure({scroll:e.nativeEvent.contentOffset.y})} scrollEventThrottle={100}
       refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={reload}/>}>
-      <View style={[s.launch, {paddingHorizontal:margin,gap}, stack && { flexDirection: 'column' }]}>
-        {(['publish', 'money'] as const).map(name => {
-          const post = name === 'publish'
-          const label = post ? t('Objavi zadatak') : t('Uskoči i zaradi')
-          return <Touch key={name} accessibilityLabel={label} testID={post ? 'home-post' : 'home-earn'}
-            style={[s.door, stack ? { flexDirection: 'row' } : { flex: 1, paddingVertical: 9, minHeight: narrow ? 132 : 148 }]}
-            onPress={() => router.push(post ? '/nova' : '/zadaci')}>
-            <Art name={name} size={narrow || stack ? 48 : 55} />
-            <T tone="section" style={[{ textAlign: 'center', flexShrink: 1 }, narrow && { fontSize: 18, lineHeight: 28 }]}>
-              {stack ? label : label.replace(' ', '\n')}
-            </T>
-          </Touch>
-        })}
-      </View>
+      <LaunchActions margin={margin} gap={gap} />
       {feed?.resume && !result.isError && (!result.isRefetching || manual) &&
         <ResumeLine draft={feed.resume} margin={margin} />}
       <PlayNotice margin={margin} />

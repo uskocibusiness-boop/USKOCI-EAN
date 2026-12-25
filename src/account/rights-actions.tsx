@@ -145,7 +145,7 @@ export function ExportAction({userId,back,focused=true}: RightsProps) {
     }
   }
   return <Screen key={result ? 'result' : 'export'} title={t('Izvoz podataka')} onBack={pending ? () => active.current?.abort() : back}
-    testID="account-export" footer={<>
+    testID="account-export" scrollFooterOnShortScreen footer={<>
       <Button label={t('Sačuvajte kopiju')} onPress={start} loading={pending} testID="export-start" />
       {pending && <LinkButton label={t('Prekinite izvoz')} onPress={() => active.current?.abort()} style={s.center} />}
     </>}>
@@ -253,7 +253,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
       <Button label={t('Zatražite brisanje naloga')} variant="destructive" testID="close-request"
         disabled={!agreed} loading={pending} onPress={() => { fail(undefined); show(true) }} />
 
-  return <Screen key={problem ? 'problem' : phase} title={t('Brisanje naloga')} onBack={back} testID="account-close" footer={action}>
+  return <Screen key={problem ? 'problem' : phase} title={t('Brisanje naloga')} onBack={back} testID="account-close" scrollFooterOnShortScreen footer={action}>
     {!blocked && !uncertain && <Notice text={problem instanceof Failure && problem.code === 'STILL_ACTIVE'
       ? t('Nalog je još aktivan. Pokušajte ponovo.') : explain(t, problem)} />}
     {phase === 'CLOSING' ? <Notice kind="info" text={t('Zatražili ste brisanje naloga.')} /> :
@@ -273,7 +273,7 @@ export function ClosureAction({userId,email:ownerEmail,back,focused=true,openExp
           disabled={pending} testID="close-check" />
         {openSupport && <LinkButton label={t('Privatnost i moja prava')} onPress={openSupport} />}
       </>}
-    <Sheet title={t('Potvrdite zahtev za brisanje')} visible={confirm && phase==='READY'} onClose={() => { if (!pending) dismiss() }}>
+    <Sheet keyboard title={t('Potvrdite zahtev za brisanje')} visible={confirm && phase==='READY'} onClose={() => { if (!pending) dismiss() }}>
       <T>{t('Zahtev se odnosi na ceo nalog i obe uloge.')}</T>
       <T muted tone="detail">{t('Podaci o dogovorima i otvorenim prigovorima mogu ostati sačuvani.')}</T>
       <Field label={t('E-pošta za prijavu')} value={email} testID="close-email"
