@@ -48,6 +48,7 @@ for (const people of [undefined,4,1,2]) {
     assert.equal(rows.find(row=>row.art==='people')?.label,'Broj izvršilaca')
     assert.equal(rows.find(row=>row.art==='people')?.text,expected===1?'1 osoba':expected+' osobe')
     assert.equal(!!page.snapshot().unchangedDraft,expected===2)
+    assert.deepEqual(page.snapshot().changedFields,expected===2?undefined:['Broj osoba'])
     const cyrl=draftSummary(after,'sr-Cyrl',key=>catalog[key]?.['sr-Cyrl']??key)
     assert.equal(cyrl.facts.find(row=>row.art==='people')?.label,'Број извршилаца')
     assert.match(cyrl.facts.find(row=>row.art==='people')?.text??'',/^\d особ[ае]$/u)
@@ -55,12 +56,13 @@ for (const people of [undefined,4,1,2]) {
     const history=await app.open('NEED',draft.id)
     assert.equal(history.snapshot().draft?.facts.people,expected)
     assert.equal(!!history.snapshot().unchangedDraft,false)
+    assert.equal(history.snapshot().changedFields,undefined)
     history.close()
   })
 }
 
 test('only consecutive confirmed reviews may label a draft unchanged, including a repeated request for review',async()=>{
-  for (const change of ['none','version','proposal','price','photo','role','time','title','pin','bio','newer']) {
+  for (const change of ['none','version','proposal','price','photo','role','time','title','pin','bio','newer','pair','many','other','same-instant','ambiguous','location']) {
     const app=fixture()
     const work=change==='role' || change==='bio'
     const role=work?'WORKER':'NEED'
@@ -69,14 +71,19 @@ test('only consecutive confirmed reviews may label a draft unchanged, including 
     draft.facts=work?{services:[{id:'s',label:'Prevod',capacity:'PRIVATE',modes:['REMOTE']}],bio:'Prevodim.'}:
       {services:[{id:'s',label:'Prevod',modes:['REMOTE']}],people:2,schedule:{kind:'FLEXIBLE'},priceMode:'OFFERS',
         title:'Prevod',description:'Prevod teksta.'}
+    if(change==='same-instant') draft.facts.schedule={kind:'FIXED_WINDOW',startsAt:'2027-05-01T20:00:00+02:00'}
     app.io.send=async packet=>{
       const saved=app.success(packet)
       const next=saved.draft!
       next.stage='READY'
       next.facts=structuredClone(draft.facts)
       if (change==='version') next.version++
-      if (change==='price') Object.assign(next.facts,{priceMode:'MY_PRICE',price:{currency:'RSD',minor:480000},priceBasis:'TOTAL'})
-      if (change==='time') next.facts.schedule={kind:'FIXED_WINDOW',startsAt:'2027-05-01T18:00:00Z'}
+      if (['pair','many','ambiguous','location'].includes(change)) next.facts.people=4
+      if (change==='many') next.facts.durationMinutes=120
+      if (change==='other' || change==='ambiguous') next.facts.services[0]!.id='other'
+      if (change==='location') next.facts.locations=['Novi Sad']
+      if (['price','pair','many'].includes(change)) Object.assign(next.facts,{priceMode:'MY_PRICE',price:{currency:'RSD',minor:480000},priceBasis:'TOTAL'})
+      if (change==='time' || change==='same-instant') next.facts.schedule={kind:'FIXED_WINDOW',startsAt:'2027-05-01T18:00:00Z'}
       if (change==='title') next.facts.title='Novi naslov'
       if (change==='bio') next.facts.bio='Prevodim knjige.'
       if (change==='photo') next.mediaIds=['other']
@@ -87,6 +94,8 @@ test('only consecutive confirmed reviews may label a draft unchanged, including 
     const page=await app.open(role,draft.id)
     await page.send('Može još jednom pregled?')
     assert.equal(!!page.snapshot().unchangedDraft,change==='none' || change==='role',change)
+    const labels:Record<string,string[]>={price:['Cena'],time:['Termin'],title:['Naslov'],pair:['Cena','Broj osoba']}
+    assert.deepEqual(page.snapshot().changedFields,labels[change],change)
     assert.deepEqual([app.sent.length,app.commits.length],[1,0])
     page.close()
   }

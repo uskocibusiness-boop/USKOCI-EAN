@@ -1,6 +1,16 @@
 import type { FeatureStrings } from './types.ts'
 
 export const interview = {
+  'Izmene': {
+    'sr-Cyrl': 'Измене', bs: 'Izmjene', hr: 'Izmjene', sl: 'Spremembe', mk: 'Измени', sq: 'Ndryshimet', en: 'Changes',
+  },
+  'Broj osoba': {
+    'sr-Cyrl': 'Број особа', bs: 'Broj osoba', hr: 'Broj osoba', sl: 'Število oseb', mk: 'Број лица',
+    sq: 'Numri i personave', en: 'People',
+  },
+  'Opis': {
+    'sr-Cyrl': 'Опис', bs: 'Opis', hr: 'Opis', sl: 'Opis', mk: 'Опис', sq: 'Përshkrimi', en: 'Description',
+  },
   'Nacrt je ostao isti': {
     'sr-Cyrl': 'Нацрт је остао исти', bs: 'Nacrt je ostao isti', hr: 'Nacrt je ostao isti',
     sl: 'Osnutek je ostal enak', mk: 'Нацртот остана ист', sq: 'Drafti mbeti i njëjtë', en: 'Draft unchanged',

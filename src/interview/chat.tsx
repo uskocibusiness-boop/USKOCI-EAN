@@ -570,7 +570,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         {d && step==='points' && !placeTurn && <ChooseCentres key={d.id+'-'+d.version}
           draft={d} disabled={locked} assist={mapChoice.enabled} save={savePoints}/>}
         {d && step==='ready' && <DraftCard key={d.id} draft={d} enter={arriving} disabled={locked}
-          unchanged={session.unchangedDraft}
+          unchanged={session.unchangedDraft} changedFields={session.changedFields}
           open={()=>{Keyboard.dismiss();follow.current=true;review({id:d.id,turnId:d.turns.at(-1)?.requestId})}}/>}
       </>}
       {scrollNotes && <View style={{gap:5}}>{notes}</View>}

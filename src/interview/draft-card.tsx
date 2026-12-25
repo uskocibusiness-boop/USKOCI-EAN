@@ -6,6 +6,7 @@ import { Art } from '@/ui/art'
 import { Button, T } from '@/ui/controls'
 import { CheckCircleIcon, InfoIcon } from '@/ui/icons'
 import { card, color } from '@/ui/theme'
+import type { ReviewField } from './recovery'
 import { draftSummary } from './draft-summary'
 import { selectedPoints, type Confirmed, type Draft } from './models'
 import { PointEditor } from './point-editor'
@@ -13,8 +14,8 @@ import { PointEditor } from './point-editor'
 const arrival=FadeInDown.duration(240).easing(Easing.bezier(.2,.78,.24,1))
 
 /** Part of the scrollable transcript, above the fixed message controls. */
-export function DraftCard({draft,enter,disabled,unchanged,open}:{
-  draft:Draft;enter:boolean;disabled:boolean;unchanged?:boolean;open:()=>void
+export function DraftCard({draft,enter,disabled,unchanged,changedFields,open}:{
+  draft:Draft;enter:boolean;disabled:boolean;unchanged?:boolean;changedFields?:ReviewField[];open:()=>void
 }) {
   const {t,language}=useLocale()
   const {fontScale}=useWindowDimensions()
@@ -25,7 +26,8 @@ export function DraftCard({draft,enter,disabled,unchanged,open}:{
       <View style={s.status}>
         {unchanged?<InfoIcon color={color.secondary} size={18}/>:<CheckCircleIcon color={color.green} weight="fill" size={18}/>}
         <T tone="label" ink={unchanged?color.secondary:color.green} style={s.shrink} accessibilityLiveRegion="polite">
-          {unchanged?t('Nacrt je ostao isti'):t('Spremno za pregled')}
+          {unchanged ? t('Nacrt je ostao isti') : changedFields?.length ?
+            t('Izmene')+' · '+changedFields.map(field=>t(field)).join(', ') : t('Spremno za pregled')}
         </T>
       </View>
       <T tone="card" accessibilityRole="header" numberOfLines={fontScale>1.25?undefined:2}>{summary.title}</T>

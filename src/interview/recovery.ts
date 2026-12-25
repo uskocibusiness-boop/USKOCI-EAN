@@ -120,17 +120,44 @@ function sameData(a:unknown,b:unknown):boolean {
     Object.hasOwn(b,key) && sameData(value,(b as Record<string,unknown>)[key]))
 }
 
-/** A plain outcome for two consecutive, confirmed reviews on this screen.
- * Neither a user's words nor an assistant's reply proves a saved change. */
-export function unchangedReview(before:Draft|undefined,after:Draft,packet:PendingTurn) {
+export type ReviewField='Cena'|'Broj osoba'|'Termin'|'Trajanje'|'Naslov'|'Opis'
+
+function fieldsOf({priceMode,price,priceBasis,people,schedule,durationMinutes,title,description,...other}:Draft['facts']) {
+  return {payment:[priceMode,price,priceBasis],people,schedule,durationMinutes,title,description,other}
+}
+
+function sameInstant(a?:string,b?:string) {
+  return a===b || (!!a && !!b && Date.parse(a)===Date.parse(b))
+}
+
+/** Compare only consecutive, confirmed reviews on this screen. An empty
+ * list means unchanged. When we cannot name every edit, keep the usual
+ * heading. Neither the prompt nor the assistant's prose is evidence. */
+export function reviewChanges(before:Draft|undefined,after:Draft,packet:PendingTurn):ReviewField[]|undefined {
   const last=after.turns.at(-1)
-  return before?.stage==='READY' && after.stage==='READY' && before.id===after.id && before.role===after.role &&
-    packet.draftId===before.id && packet.role===before.role &&
-    before.market===after.market && before.baseProfileVersion===after.baseProfileVersion &&
-    before.version===packet.version && after.version===packet.version+1 &&
-    last?.requestId===packet.requestId && last.state==='DONE' &&
-    sameData(before.facts,after.facts) && sameData(before.points,after.points) &&
-    sameData(before.mediaIds,after.mediaIds) && sameData(before.publicMediaIds,after.publicMediaIds)
+  if (!before || before.stage!=='READY' || after.stage!=='READY' || before.id!==after.id || before.role!==after.role ||
+    packet.draftId!==before.id || packet.role!==before.role ||
+    before.market!==after.market || before.baseProfileVersion!==after.baseProfileVersion ||
+    before.version!==packet.version || after.version!==packet.version+1 ||
+    last?.requestId!==packet.requestId || last.state!=='DONE' ||
+    !sameData(before.points,after.points) || !sameData(before.mediaIds,after.mediaIds) ||
+    !sameData(before.publicMediaIds,after.publicMediaIds)) return
+  if (sameData(before.facts,after.facts)) return []
+  if (before.role!=='NEED' || before.missing.length || after.missing.length) return
+  const a=fieldsOf(before.facts),b=fieldsOf(after.facts)
+  if (!sameData(a.other,b.other)) return
+  const changes:ReviewField[]=[]
+  if (!sameData(a.payment,b.payment)) changes.push('Cena')
+  if (a.people!==b.people) changes.push('Broj osoba')
+  if (!sameData(a.schedule,b.schedule)) {
+    if (a.schedule?.kind===b.schedule?.kind && sameInstant(a.schedule?.startsAt,b.schedule?.startsAt) &&
+      sameInstant(a.schedule?.endsAt,b.schedule?.endsAt)) return
+    changes.push('Termin')
+  }
+  if (a.durationMinutes!==b.durationMinutes) changes.push('Trajanje')
+  if (a.title!==b.title) changes.push('Naslov')
+  if (a.description!==b.description) changes.push('Opis')
+  if (changes.length && changes.length<=2) return changes
 }
 
 /** A separate status receipt can refer to an older turn if the draft was

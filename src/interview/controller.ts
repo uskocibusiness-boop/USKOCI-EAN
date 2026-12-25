@@ -3,7 +3,7 @@ import { sessionIdentity } from '../data/session-identity.ts'
 import { pendingPhotos } from '../media/photo-decisions.ts'
 import { activeTurn, outdatedProfile, readyPoints, unansweredReview, type Draft, type InterviewFocus, type Outcome, type PendingTurn, type Role } from './models.ts'
 import { acknowledgedRoute, samePin } from './point-flow.ts'
-import { answeredRetry, editableFields, interruptedEdit, restoredOutcome, retryFields, unchangedReview } from './recovery.ts'
+import { answeredRetry, editableFields, interruptedEdit, restoredOutcome, retryFields, reviewChanges, type ReviewField } from './recovery.ts'
 import { beforePost, fault, prepareUntil, turnReceipt, type Transport } from './submit.ts'
 import { signalMatches, type MatchSignal } from './dispatch.ts'
 import { waitForReceipt, type Connectivity } from './receipt.ts'
@@ -42,6 +42,7 @@ type State = Fields & {
   mapNoReply?:string
   mapRead?:{turnId:string;at:number;last:number}
   unchangedDraft?:boolean
+  changedFields?:ReviewField[]
   heldPhotos?:{source:Input;ids:string[]}
 }
 const initial:State = {text:'',progress:'loading',preview:null,unreceived:false,removed:false,loadFailed:false,delayMs:1400}
@@ -185,8 +186,9 @@ export function createDraftController(userId:string, role:Role, existing:string|
       ? last.requestId : undefined
     const mapRead=continuing && !last.mapFollowupFailed && state.mapRead?.turnId===last.requestId
       ? state.mapRead : undefined
+    const changes=packet && reviewChanges(state.draft,value,packet)
     set({draft:value,preview:null,published:value.stage==='PUBLISHED' ? value.resultId ?? undefined : undefined,
-      mapNoReply,mapRead,unchangedDraft:packet && unchangedReview(state.draft,value,packet),
+      mapNoReply,mapRead,unchangedDraft:changes?.length===0,changedFields:changes?.length ? changes : undefined,
       restoredRequestId:state.draft?.version===value.version ? state.restoredRequestId : undefined})
     return value
   }
