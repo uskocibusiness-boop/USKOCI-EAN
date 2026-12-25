@@ -7,7 +7,7 @@ import { Button, T } from '@/ui/controls'
 import { CheckCircleIcon, InfoIcon } from '@/ui/icons'
 import { card, color } from '@/ui/theme'
 import type { ReviewField } from './recovery'
-import { draftSummary } from './draft-summary'
+import { draftSummary, reviewFieldLabel } from './draft-summary'
 import { selectedPoints, type Confirmed, type Draft } from './models'
 import { PointEditor } from './point-editor'
 
@@ -27,7 +27,7 @@ export function DraftCard({draft,enter,disabled,unchanged,changedFields,open}:{
         {unchanged?<InfoIcon color={color.secondary} size={18}/>:<CheckCircleIcon color={color.green} weight="fill" size={18}/>}
         <T tone="label" ink={unchanged?color.secondary:color.green} style={s.shrink} accessibilityLiveRegion="polite">
           {unchanged ? t('Nacrt je ostao isti') : changedFields?.length ?
-            t('Izmene')+' · '+changedFields.map(field=>t(field)).join(', ') : t('Spremno za pregled')}
+            t('Izmene')+' · '+changedFields.map(field=>reviewFieldLabel(field,t)).join(', ') : t('Spremno za pregled')}
         </T>
       </View>
       <T tone="card" accessibilityRole="header" numberOfLines={fontScale>1.25?undefined:2}>{summary.title}</T>

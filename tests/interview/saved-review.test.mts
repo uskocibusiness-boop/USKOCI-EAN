@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {draftSummary,reviewStep} from '../../src/interview/draft-summary.ts'
+import {draftSummary,reviewStep,reviewFieldLabel} from '../../src/interview/draft-summary.ts'
 import {catalog} from '../../src/i18n/catalog.ts'
 import {runInterview} from '../../supabase/functions/_shared/interview/index.ts'
 import {base,envelope,ref} from './dialogue.mts'
@@ -13,19 +13,21 @@ const offer={services:[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:[
   description:['Časovi engleskog jezika preko interneta.']}
 const complete=(task:unknown,reply:string)=>({intent:'REQUEST',status:'READY',task,reply})
 
-for (const people of [undefined,4,1,2]) {
+for (const people of [undefined,4,1,2,'price-only'] as const) {
   test('the saved card follows the structured edit even when the reply says four, people='+people,async()=>{
     const app=fixture()
     const original=await runInterview({...base,text:user},async()=>envelope(complete(offer,'Pogledajte zadatak.')))
     const draft=app.record({draftId:'first',requestId:'original',role:'NEED',text:user,version:0})
     Object.assign(draft,{facts:original.facts,stage:'READY'})
-    const text=people===1?'Потребна је само једна особа.':'Promenite broj ljudi na četiri.'
+    const priceOnly=people==='price-only'
+    const text=priceOnly?'Četiri osobe, ukupno 4800 dinara.':people===1?'Потребна је само једна особа.':'Promenite broj ljudi na četiri.'
     const reply='Sada su upisane četiri osobe. Pogledajte zadatak.'
     let calls=0
     app.io.send=async packet=>{
       const result=await runInterview({...base,text:packet.text,facts:draft.facts},async req=>{
         calls++
-        const answer=complete(people==null?null:[{people}],reply)
+        const answer=complete(priceOnly?[{payment:{mode:'MY_PRICE',currency:'RSD',minor:480000,basis:'TOTAL'}}]:
+          people==null?null:[{people}],reply)
         assertSchema(req.generationConfig.responseJsonSchema,answer)
         return envelope(answer)
       })
@@ -39,7 +41,7 @@ for (const people of [undefined,4,1,2]) {
     assert.equal(!!page.snapshot().unchangedDraft,false)
     await page.send(text)
     const after=page.snapshot().draft!
-    const expected=people??2
+    const expected=priceOnly ? 2 : people??2
     assert.equal(calls,1)
     assert.equal(reviewStep(after),'ready')
     assert.equal(after.turns.at(-1)?.reply,reply)
@@ -47,8 +49,15 @@ for (const people of [undefined,4,1,2]) {
     const rows=draftSummary(after,'sr-Latn',key=>key).facts
     assert.equal(rows.find(row=>row.art==='people')?.label,'Broj izvršilaca')
     assert.equal(rows.find(row=>row.art==='people')?.text,expected===1?'1 osoba':expected+' osobe')
-    assert.equal(!!page.snapshot().unchangedDraft,expected===2)
-    assert.deepEqual(page.snapshot().changedFields,expected===2?undefined:['Broj osoba'])
+    assert.equal(!!page.snapshot().unchangedDraft,!priceOnly && expected===2)
+    const changed=page.snapshot().changedFields
+    assert.deepEqual(changed,priceOnly?['Cena']:expected===2?undefined:['Broj osoba'])
+    assert.deepEqual(changed?.map(field=>reviewFieldLabel(field,key=>catalog[key]?.['sr-Cyrl']??key)),
+      priceOnly?['Цена']:expected===2?undefined:['Број извршилаца'])
+    if (priceOnly) {
+      assert.equal(after.facts.price?.minor,480000)
+      assert.match(rows.find(row=>row.art==='money')!.text,/4[.\s]?800\s*RSD/u)
+    }
     const cyrl=draftSummary(after,'sr-Cyrl',key=>catalog[key]?.['sr-Cyrl']??key)
     assert.equal(cyrl.facts.find(row=>row.art==='people')?.label,'Број извршилаца')
     assert.match(cyrl.facts.find(row=>row.art==='people')?.text??'',/^\d особ[ае]$/u)

@@ -6,6 +6,18 @@ import { namedAreas, separateAreas } from '../places/territories.ts'
 import { markets, type Language } from '../region/index.ts'
 import { activeTurn, outdatedProfile, stops, unansweredReview, type Draft } from './models.ts'
 import { pointName, usablePin } from './point-flow.ts'
+import type { ReviewField } from './recovery.ts'
+
+export function reviewFieldLabel(field:ReviewField,t:Translator):string {
+  switch (field) {
+    case 'Cena': return t('Cena')
+    case 'Broj osoba': return t('Broj izvršilaca')
+    case 'Termin': return t('Termin')
+    case 'Trajanje': return t('Trajanje')
+    case 'Naslov': return t('Naslov')
+    case 'Opis': return t('Opis')
+  }
+}
 
 // Matches the publish check. A flexible start may be in the past. Only
 // a stated end can expire it. Neither boundary is the age of a draft.
