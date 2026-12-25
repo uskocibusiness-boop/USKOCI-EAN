@@ -75,7 +75,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
     await show('known')
     assert.equal(control('apply-form')?.keyboard,true)
     assert.doesNotMatch(texts(),/Kako nudite ovu uslugu/)
-    assert.match(texts(),/Vaša izjava · Trgovac/)
+    assert.match(texts(),/Vi · Trgovac/)
     assert.doesNotMatch(texts(),/Pre nego što se potrošač obaveže/)
     assert.match(texts(),/Slanjem potvrđujete da uslugu nudite kao trgovac/)
     await press('provider-info')
@@ -93,7 +93,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
     assert.equal(control('apply-BUSINESS')?.selected,true)
     await press('apply-PRIVATE')
     assert.equal(control('apply-note')?.value,'Primer')
-    assert.match(texts(),/Vaša izjava · Privatno/)
+    assert.match(texts(),/Vi · Privatno/)
     assert.doesNotMatch(texts(),/Pre nego što se potrošač obaveže/)
     assert.equal(calls.length,1)
     await press('apply-send')
@@ -216,7 +216,7 @@ test('a capacity suggestion stays visible and editable, while only sending decla
         await press('apply')
         assert.equal(control('apply-note')!.value,'Sintetička poruka')
         assert.equal(control('apply-offer')!.value,'1200')
-        assert.match(texts(),/Vaša izjava · Privatno/)
+        assert.match(texts(),/Vi · Privatno/)
         for (const reason of ['UNAVAILABLE','SESSION_EXPIRED','ACCOUNT_CHANGED']) {
           await type()
           readError={code:reason}

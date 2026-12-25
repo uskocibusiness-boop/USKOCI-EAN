@@ -529,7 +529,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', flexWrap: 'wrap', minHeight: 54, alignItems: 'center', justifyContent: 'center',
     gap: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: color.tint, borderRadius: 16,
   },
-  plus: { width: 48, height: 48, minHeight: 48, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: color.paper },
+  plus: { flexWrap: 'nowrap', width: 48, height: 48, minHeight: 48, paddingHorizontal: 0, paddingVertical: 0, backgroundColor: color.paper },
   addTile: { flexWrap: 'nowrap', borderWidth: 1, borderColor: color.strongLine, backgroundColor: color.paper, borderStyle: 'dashed' },
   compact: { minHeight: 46, width: 46, paddingHorizontal: 0, borderRadius: 23 },
   label: { maxWidth: '100%', flexShrink: 1, textAlign: 'center' },

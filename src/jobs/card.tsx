@@ -19,10 +19,8 @@ import { amountText, applicationBadge, jobState, jobTimeLabel, ownerSummary, pla
 export function Tag({ label, tone = 'green', tick }: {
   label: string; tone?: keyof typeof statusFrame; tick?: boolean
 }) {
-  const [backgroundColor, ink] = tone === 'amber' ? [color.warm,color.amber] :
-    tone === 'red' ? [color.blush,color.danger] :
-    tone === 'gray' ? [color.wash,color.secondary] : [color.tint,color.green]
-  return <View style={[s.tag, { backgroundColor }]}>
+  const ink = tone==='amber' ? color.amber : tone==='red' ? color.danger : tone==='gray' ? color.secondary : color.green
+  return <View style={s.tag}>
     {tick && <CheckIcon color={ink} weight="bold" size={14} />}
     <T tone="label" style={{ flexShrink: 1 }} ink={ink}>{label}</T>
   </View>
@@ -253,6 +251,5 @@ const s = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 11, minHeight: 45 },
   personDetail: { flexShrink: 1, maxWidth: '100%' },
   slots: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  tag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5,
-    paddingHorizontal: 11, paddingVertical: 4, borderRadius: 15, maxWidth: '100%' },
+  tag: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '100%' },
 })

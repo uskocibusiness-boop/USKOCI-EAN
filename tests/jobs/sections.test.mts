@@ -65,11 +65,11 @@ test('task handshake is taller without moving the neighboring labels or hiding a
   assert.deepEqual(tabs.map(n=>n.props.accessibilityLabel),['Pregled','Poruke'])
 })
 
-test('task name, back and menu stay above the icons even in wide portrait and landscape',()=>{
+test('back and menu stay above the icons without repeating a generic title even in wide portrait and landscape',()=>{
   for(const width of [320,368,393,411,600,840])for(const fontScale of [1,1.6,2]) {
     const {nav,tabs}=header(width,fontScale,'sr-Latn',0)
-    assert.deepEqual(nav.map(item=>item.props.accessibilityRole ?? item.type),['button','header','button'])
-    assert.equal(nav[1]!.props.children,'Zadatak')
+    assert.deepEqual(nav.map(item=>item.props.accessibilityRole ?? item.type),['button','button'])
+    assert.ok(!nav.some(n=>n.props.children==='Zadatak'))
     assert.equal(tabs.length,4)
     assert.equal(header(width,fontScale,'sr-Latn',0,false).wide,false)
   }

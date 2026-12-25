@@ -36,7 +36,6 @@ export function Sections({current,select,sections,options,counts}: {
   return <View style={s.header}>
     {wideTabs && <View style={s.nav}>
       {previous}
-      <T tone="action" accessibilityRole="header" style={s.heading}>{t('Zadatak')}</T>
       {menu ?? <View style={{width:44}}/>}
     </View>}
     <View style={s.row}>
@@ -68,8 +67,7 @@ export function Sections({current,select,sections,options,counts}: {
 
 const s=StyleSheet.create({
   header:{borderBottomWidth:StyleSheet.hairlineWidth,borderColor:color.line},
-  nav:{flexDirection:'row',alignItems:'center',paddingHorizontal:5},
-  heading:{flex:1,textAlign:'center'},
+  nav:{flexDirection:'row',alignItems:'center',paddingHorizontal:5,justifyContent:'space-between'},
   row:{flexDirection:'row',alignItems:'center',paddingHorizontal:4},
   tabs:{flexDirection:'row',flex:1,minWidth:0},
   item:{flex:1,minWidth:0,minHeight:56,paddingTop:7,paddingBottom:6,gap:2,justifyContent:'center',

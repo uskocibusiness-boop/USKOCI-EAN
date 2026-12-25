@@ -1215,13 +1215,13 @@ export const jobs = {
     sq: 'Aplikimi është mbyllur',
     en: 'Application closed',
   },
-  'Pitajte u porukama': {
-    'sr-Cyrl': 'Питајте у порукама',
-    bs: 'Pitajte u porukama',
-    hr: 'Pitajte u porukama',
-    sl: 'Vprašajte v sporočilih',
-    mk: 'Прашајте во порака',
-    sq: 'Pyetni me mesazh',
-    en: 'Ask in chat',
+  'Pošaljite poruku': {
+    'sr-Cyrl': 'Пошаљите поруку',
+    bs: 'Pošaljite poruku',
+    hr: 'Pošaljite poruku',
+    sl: 'Pošljite sporočilo',
+    mk: 'Испратете порака',
+    sq: 'Dërgoni mesazh',
+    en: 'Send a message',
   },
 } as const satisfies FeatureStrings

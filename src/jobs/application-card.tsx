@@ -3,7 +3,6 @@ import { View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale } from '@/i18n'
 import { countText } from '@/i18n/quantities'
-import { capacityLabel } from '@/account/service-capacity'
 import { T, Touch } from '@/ui/controls'
 import { card, statusFrame } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
@@ -22,7 +21,7 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
   const { width, fontScale }=useWindowDimensions()
   const job=item.task
   const title=job?.title || t('Zadatak nije dostupan')
-  const detail=!compact && [submittedLabel(item,language,t),capacityLabel(item.capacity,t)].filter(Boolean).join(' · ')
+  const detail=!compact && submittedLabel(item,language,t)
   const agreed={currency:item.currency,basis:item.basis,amount:item.agreementId ? item.selectionAmount : item.amount}
   const minimum=item.agreementId?undefined:item.minimum
   const padding=compact?15:width<360?14:18

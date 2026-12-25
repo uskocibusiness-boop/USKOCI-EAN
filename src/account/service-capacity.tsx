@@ -16,7 +16,7 @@ export function CapacityDeclaration({services}: {services: readonly DeclaredServ
 
 export function CapacityBadge({capacity,own=false}: {capacity:unknown;own?:boolean}) {
   const t = useT()
-  return <T tone="detail" style={[s.badge,!knownCapacity(capacity) && s.unknown]}>
+  return <T tone="small" style={s.shrink} ink={knownCapacity(capacity) ? color.secondary : color.amber}>
     {own && capacity==='PRIVATE' ? t('Privatno lice') : capacityLabel(capacity,t,own)}
   </T>
 }
@@ -54,10 +54,9 @@ type AgreementPerson = { person: ReactNode; named: boolean }
 
 // The profile and declaration are separate targets. An expanded explanation
 // uses the full width and never becomes part of the profile link.
-function AgreementDisclosure({agreement,mine,label,value,children}: {
-  agreement:AgreementPerson;mine:boolean;label:string;value:string;children:ReactNode
+function AgreementDisclosure({agreement,label,value,children}: {
+  agreement:AgreementPerson;label:string;value:string;children:ReactNode
 }) {
-  const t=useT()
   const [open,expand]=useState(false)
   const {width,fontScale}=useWindowDimensions()
   const stacked=!agreement.named || width/Math.max(1,fontScale)<340
@@ -66,12 +65,9 @@ function AgreementDisclosure({agreement,mine,label,value,children}: {
     <View style={!stacked && s.pair}>
       <View style={!stacked && s.person}>{agreement.person}</View>
       <Touch quiet testID="provider-info" accessibilityLabel={label} accessibilityState={{expanded:open}}
-        onPress={()=>expand(!open)} style={[s.toggle,s.entry,!stacked && s.aside,!stacked && !mine && s.byName]}>
-        <View style={s.shrink}>
-          {mine && <T tone="small" muted style={s.right}>{t('Vaša izjava')}</T>}
-          <T tone="small" ink={color.green} style={s.right}>{agreement.named || mine ? value : label}</T>
-        </View>
-        <Arrow size={16} color={color.green}/>
+        onPress={()=>expand(!open)} style={[s.toggle,s.entry,!stacked && s.aside,!stacked && s.byName]}>
+        <T tone="small" ink={color.destructive} style={s.right}>{value}</T>
+        <Arrow size={15} color={color.destructive}/>
       </Touch>
     </View>
     {open && <View style={s.help}>{children}</View>}
@@ -85,11 +81,11 @@ export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=
 }) {
   const t = useT()
   const trader=capacity==='BUSINESS'
-  const status=agreement && !selecting && capacity==='PRIVATE' ? t('Privatno lice') : capacityLabel(capacity,t,mine)
-  const label=t(mine?'Vaša izjava · {status}':'Izjava izvršioca · {status}',{status})
+  const status=capacity==='PRIVATE' ? t('Privatno lice') : capacityLabel(capacity,t)
+  const label=mine ? t('Vi')+' · '+status : t('Nastupa kao')+' · '+status
   if (!knownCapacity(capacity)) return agreement ? <View style={{gap:6}}>
     {agreement.person}
-    <T tone="small" ink={color.amber}>{label}</T>
+    <T tone="small" ink={color.amber}>{mine?label:status}</T>
   </View> : <CapacityBadge capacity={capacity}/>
   const rights=!mine && <T tone="detail">{trader ?
     t('Ako uslugu naručujete za lične potrebe, imate prava potrošača prema trgovcu.') :
@@ -104,25 +100,22 @@ export function ProviderDisclosure({capacity,selecting=false,mine=false,compact=
     {trader && <TraderDetails/>}
     <T tone="detail" muted>{t('USKOČI omogućava povezivanje i razgovor. Izvršilac pruža uslugu i odgovara za svoj rad.')}</T>
   </>
-  if (agreement && !selecting) return <AgreementDisclosure agreement={agreement} mine={mine}
-    label={label} value={status}>{info}</AgreementDisclosure>
+  if (agreement && !selecting) return <AgreementDisclosure agreement={agreement}
+    label={label} value={mine || !agreement.named ? label : status}>{info}</AgreementDisclosure>
   return <View style={!compact && s.status} testID="provider-disclosure">
-    <Explanation label={label} testID="provider-info" summary={selecting && rights}>{info}</Explanation>
+    <Explanation label={mine?label:status} testID="provider-info" summary={selecting && rights}>{info}</Explanation>
   </View>
 }
 
 const s=StyleSheet.create({
-  badge:{alignSelf:'flex-start',flexShrink:1,color:color.green,backgroundColor:color.tint,
-    paddingHorizontal:10,paddingVertical:4,borderRadius:12,overflow:'hidden'},
-  unknown:{backgroundColor:color.warm,color:color.amber},
-  toggle:{alignSelf:'flex-start',minHeight:44,flexDirection:'row',alignItems:'center',gap:6},
+  toggle:{alignSelf:'flex-start',minHeight:48,flexDirection:'row',alignItems:'center',gap:6},
   pair:{flexDirection:'row',alignItems:'center',gap:10},
   person:{flex:1,minWidth:0},
-  entry:{alignSelf:'flex-end',minWidth:44,maxWidth:'100%'},
+  entry:{alignSelf:'flex-end',minWidth:48,maxWidth:'100%'},
   aside:{alignSelf:'flex-start',maxWidth:'38%'},
   byName:{paddingBottom:10},
-  right:{textAlign:'right'},
+  right:{textAlign:'right',flexShrink:1},
   shrink:{flexShrink:1},
   help:{paddingTop:5,paddingBottom:8,gap:7},
-  status:{paddingHorizontal:14,paddingVertical:6,borderRadius:16,backgroundColor:color.wash},
+  status:{paddingBottom:6},
 })

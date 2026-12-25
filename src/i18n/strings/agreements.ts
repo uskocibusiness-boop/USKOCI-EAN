@@ -14,10 +14,6 @@ export const agreements = {
     'sr-Cyrl': 'Обришите датуме', bs: 'Obrišite datume', hr: 'Obrišite datume', sl: 'Počisti datume',
     mk: 'Избришете ги датумите', sq: 'Pastroni datat', en: 'Clear dates',
   },
-  'Vaša izjava': {
-    'sr-Cyrl': 'Ваша изјава', bs: 'Vaša izjava', hr: 'Vaša izjava', sl: 'Vaša izjava',
-    mk: 'Ваша изјава', sq: 'Deklarata juaj', en: 'Your declaration',
-  },
   'Poslali ste predlog prekida': {
     'sr-Cyrl': 'Послали сте предлог прекида',
     bs: 'Poslali ste prijedlog prekida',

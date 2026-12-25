@@ -198,12 +198,12 @@ test('ratings keep a readable number and show a gold star only for a rated perso
   }
 })
 
-test('declarations stay secondary in lists and detail retains its status',()=>{
+test('my application never labels its author with my own role and agreement retains trader information',()=>{
   const {application,agreement,check,detail}=preview(411,1)
   for (const compact of [false,true]) {
     const submission=check(application,{item:{...item,state:'PENDING'},compact},'amber','Čeka se izbor','/prijava/a')
     const active=check(agreement,{item:{...item,state:'ACTIVE',owner:true},compact},'green','Dogovoreno','/dogovor/a')
-    assert.equal(submission.includes('Trgovac'),!compact)
+    assert.doesNotMatch(submission,/Trgovac|Privatno lice|Izjava izvršioca/)
     assert.equal(active.includes('Trgovac'),!compact)
   }
   assert.match(renderToStaticMarkup(React.createElement(detail,{detail:true,item:{...item,state:'ACTIVE'}})),/Dogovoreno/)

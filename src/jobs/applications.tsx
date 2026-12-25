@@ -35,24 +35,36 @@ function notePreview(note:string|null) {
 const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
   const amount=item.selectionAmount??item.amount
-  const badge=candidateBadge(item,job.state,expired,t) ?? applicationBadge(item,t)
+  const status=candidateBadge(item,job.state,expired,t)
+  const badge=status ?? applicationBadge(item,t)
   const note=!item.blocked && notePreview(item.note)
+  const open=()=>router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)
+  const worker=!item.blocked && item.worker
+  const chosen=item.state==='SELECTED' && (!item.agreementState || item.agreementState==='ACTIVE')
+  const person=worker ? <Touch quiet onPress={open} testID={'candidate-person-'+item.id}>
+    <PersonName person={worker} spokenStatus={badge.label} detail={timeAgo(item.appliedAt,language,job.zone)}/>
+  </Touch> : <T muted>{t('Kontakt nije dostupan')}</T>
   return <View style={[card,statusFrame[badge.tone],linked && s.linked]}>
-    <Touch testID={'candidate-'+item.id} style={s.item} onPress={()=>
-      router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)}>
-      {!item.blocked && item.worker?<PersonName prominent person={item.worker} detail={timeAgo(item.appliedAt,language,job.zone)}
-        more={<CaretRightIcon size={19} color={color.secondary}/>}/>:
-        <T muted>{t('Kontakt nije dostupan')}</T>}
+    <View style={s.person}>
+      {item.blocked ? person : <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity}
+        agreement={{person,named:!!worker && !!worker.name}}/>}
+    </View>
+    <Touch testID={'candidate-'+item.id} style={s.item} onPress={open}>
       {!item.blocked && <>
-        <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
-          suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
+        <View style={s.amount}>
+          <View style={s.value}>
+            <PriceLine price={{...item,amount}} minimum={item.selectionAmount==null?item.minimum:undefined}
+              suffix={job.people>1?<T tone="detail" muted>· {countText('person',item.covers,language)}</T>:undefined}/>
+          </View>
+          {chosen ? <CheckCircleIcon size={21} weight="fill" color={color.green}/> :
+            <CaretRightIcon size={18} color={color.secondary}/>}
+        </View>
         {!!note && <Fact art="chat" small>
           <T tone="detail" numberOfLines={3} accessibilityLabel={t('Poruka uz prijavu')+', '+note}>{note}</T>
         </Fact>}
       </>}
-      <Tag {...badge}/>
+      {status && !chosen && <Tag {...status}/>}
     </Touch>
-    {!item.blocked && <View style={s.declaration}><ProviderDisclosure capacity={item.capacity} compact/></View>}
   </View>
 })
 
@@ -207,7 +219,7 @@ function ConfirmOffer({item,action,visible,close,reload,visit}: PanelProps & {ac
       </View>
       {!!item.note && <T selectable>{item.note}</T>}
       <ProviderDisclosure capacity={item.capacity} selecting/>
-      {item.capacity==='BUSINESS' && <LinkButton testID="ask-trader" label={t('Pitajte trgovca u porukama')}
+      {item.capacity==='BUSINESS' && <LinkButton testID="ask-trader" label={t('Pošaljite poruku')}
         disabled={pending} onPress={()=>{if (visible && !pending) { close();router.push('/razgovor/'+item.id) }}}/>}
       {job?.mode==='ON_SITE' && <Fact art="pin" small>
         <T muted tone="detail">{t('Izabrana osoba će videti označeno mesto na mapi.')}</T>
@@ -258,6 +270,11 @@ export function ApplicationDetail({id}: {id:string}) {
   }
   const seats=job && job.people>1?countText('person',item.covers,language):undefined
   const agreed={...item,amount:item.selectionAmount??item.amount}
+  const status=job ? candidateBadge(item,job.state,expired,t) : applicationBadge(item,t)
+  const showStatus=status && !(item.state==='SELECTED' && item.agreementId &&
+    (!item.agreementState || item.agreementState==='ACTIVE'))
+  const identity=person ? <PersonName person={person} prominent link detail={seats}
+    spokenStatus={!showStatus ? applicationBadge(item,t).label : undefined}/> : <T muted>{t('Kontakt nije dostupan')}</T>
   const current=action && sameOffer(action.item,item) && available.includes(action.name)
   const chat=()=>router.push('/razgovor/'+id)
   return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" scrollFooterOnShortScreen
@@ -272,8 +289,9 @@ export function ApplicationDetail({id}: {id:string}) {
           onPress={()=>present(item,'decline')}/>}
       </>:undefined}>
     <Reveal style={{gap:16}}>
-      {person ? <PersonName person={person} prominent link detail={seats}/> : <T muted>{t('Kontakt nije dostupan')}</T>}
-      <Tag {...applicationBadge(item,t)}/>
+      {contact ? <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity} mine={item.mine}
+        agreement={{person:identity,named:!!person?.name}}/> : identity}
+      {showStatus && <Tag {...status}/>}
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
         <JobFacts job={job} agreed={agreed} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
@@ -284,10 +302,9 @@ export function ApplicationDetail({id}: {id:string}) {
         <T selectable>{note}</T>
       </View>}
       {!!submitted && <T tone="small" muted>{submitted}</T>}
-      {!!history?.capacity && <T tone="detail">{t('Vaša izjava · {status}',{status:capacityLabel(history.capacity,t,true)})}</T>}
-      {contact && <ProviderDisclosure key={item.id+item.capacity} capacity={item.capacity} mine={item.mine} compact/>}
+      {!!history?.capacity && <T tone="detail">{t('Vi')} · {history.capacity==='PRIVATE'?t('Privatno lice'):capacityLabel(history.capacity,t,true)}</T>}
       {contact && available.includes('select') &&
-        <Button variant="soft" icon={ChatCircleIcon} label={t('Pitajte u porukama')} testID="application-ask" onPress={chat}/>}
+        <Button variant="soft" icon={ChatCircleIcon} label={t('Pošaljite poruku')} testID="application-ask" onPress={chat}/>}
       {job && <>
         <Rule/>
         {suggestion && <Row art="workProfile" label={t('Dopunite radni profil')} detail={suggestion}
@@ -301,8 +318,10 @@ export function ApplicationDetail({id}: {id:string}) {
   </Screen>
 }
 const s=StyleSheet.create({
-  item:{paddingHorizontal:17,paddingTop:17,paddingBottom:13,gap:12},
-  declaration:{marginHorizontal:17,paddingVertical:3,borderTopWidth:StyleSheet.hairlineWidth,borderColor:color.line},
+  person:{paddingHorizontal:15,paddingTop:15},
+  item:{paddingHorizontal:15,paddingTop:13,paddingBottom:16,gap:10,minHeight:48},
+  amount:{flexDirection:'row',alignItems:'center',gap:6},
+  value:{flex:1,minWidth:0},
   linked:{borderColor:color.green},
   tools:{flexDirection:'row',alignItems:'center',justifyContent:'flex-end',flexWrap:'wrap',columnGap:12,
     maxWidth:760,width:'100%',alignSelf:'center',paddingHorizontal:19,paddingTop:5},
