@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { StyleSheet, View, useWindowDimensions } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { BellIcon, CaretRightIcon, ClockCounterClockwiseIcon, ListChecksIcon, MapPinIcon, PauseIcon,
-  PencilSimpleIcon, PlayIcon, StarIcon, WalletIcon } from '@/ui/icons'
+  PencilSimpleIcon, PlayIcon, WalletIcon } from '@/ui/icons'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
 import { Failure } from '@/data/rpc'
@@ -21,7 +21,7 @@ import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import type { PersonView, WorkerDraft, WorkProfile } from './models.ts'
 import { serviceHandoff } from './logic.ts'
-import { back, Group, Portrait, Retry, Section, useVisit } from './shared.tsx'
+import { back, Portrait, Retry, Section, useVisit } from './shared.tsx'
 import { changedWork, editableDraft, sameWork, workerRoute, workLinks, workPlaces, type WorkPlace } from './worker.ts'
 import { CapacityBadge, CapacityDeclaration, CapacityHelp, capacityConfirmed } from './service-capacity'
 import { WorkGallery, WorkPhotoEditor } from './work-photos'
@@ -74,12 +74,6 @@ function Places({ items }: { items: WorkPlace[] }) {
     detail={item.radiusKm ? t('Do {n} km', { n: item.radiusKm }) : undefined} />)
 }
 
-export function Bio({ text, published = false }: { text: string | null; published?: boolean }) {
-  const t = useT()
-  if (!text) return null
-  return <Section title={published ? t('Javni opis „O meni“') : t('O meni')}><T style={s.bio} selectable>{text}</T></Section>
-}
-
 function WorkIdentity() {
   const { t, language } = useLocale()
   const { account } = useAccount()
@@ -90,26 +84,23 @@ function WorkIdentity() {
   const detail = useRead<PersonView>('work.person', { userId: account.userId }, focused, 15_000)
   const person = !detail.isError && detail.data?.person?.id === account.userId ? detail.data.person : undefined
   const score = person?.rating?.toLocaleString(localeTags[language], { maximumFractionDigits: 2 })
-  const reviews = !person ? t('Ocene') : person.reviews ? countText('review',person.reviews,language) : t('Još nema ocena')
+  const reviews = person?.reviews ? countText('review',person.reviews,language) : undefined
   const id = encodeURIComponent(account.userId)
-  return <Group>
-    <View style={[s.owner, compact && s.column]}>
-      <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 70 : 84} flat/>
-      <View style={compact ? s.center : s.copy}>
-        <T tone="section" style={compact && s.centerText}>{account.profile.name}</T>
-        <Touch accessibilityRole="link" testID="worker-ratings" style={s.link}
-          accessibilityLabel={[score, reviews].filter(Boolean).join(', ')} onPress={() => router.push('/ocene/' + id)}>
-          {score ? <Art name="rating" size={20} /> : <StarIcon size={19} color={color.secondary}/>}
-          <T tone="detail" style={s.shrink}>{score && <T tone="action">{score} · </T>}{reviews}</T>
-        </Touch>
-        <Touch testID="work-public" style={s.link} onPress={() => router.push('/osoba/' + id)}
-          accessibilityLabel={t('Pogledajte javni profil')} accessibilityRole="link">
-          <T tone="action" ink={color.green} style={s.shrink}>{t('Javni profil')}</T>
-          <CaretRightIcon size={16} color={color.green}/>
-        </Touch>
-      </View>
+  return <View style={[s.owner, compact && s.column]}>
+    <Portrait name={account.profile.name} avatarId={account.profile.avatarId} size={compact ? 70 : 84} flat/>
+    <View style={compact ? s.center : s.copy}>
+      <Touch testID="work-public" style={s.link} onPress={() => router.push('/osoba/' + id)}
+        accessibilityLabel={account.profile.name+', '+t('Pogledajte javni profil')} accessibilityRole="link">
+        <T tone="title" style={[s.shrink,compact && s.centerText]}>{account.profile.name}</T>
+        <CaretRightIcon size={17} color={color.secondary}/>
+      </Touch>
+      {score && reviews && <Touch accessibilityRole="link" testID="worker-ratings" style={s.link}
+        accessibilityLabel={score+', '+reviews} onPress={() => router.push('/ocene/' + id)}>
+        <Art name="rating" size={20} />
+        <T tone="detail" style={s.shrink}><T tone="action">{score} · </T>{reviews}</T>
+      </Touch>}
     </View>
-  </Group>
+  </View>
 }
 
 function OfferSummary({ work }: { work: WorkProfile }) {
@@ -119,7 +110,7 @@ function OfferSummary({ work }: { work: WorkProfile }) {
   const { services } = work
   return <>
     <Section title={t('Usluge koje nudite')}>
-      <T tone="detail" muted style={s.private}>{t('Ovaj spisak vidite samo vi.')}</T>
+      <T tone="detail" muted>{t('Ovaj spisak vidite samo vi.')}</T>
       <Services items={services.slice(0, 2)} shared={places} prominent />
       {services.length > 2 && <LinkButton testID="worker-services" onPress={() => show('services')}
         label={t('Sve usluge ({n})', { n: services.length })} />}
@@ -143,7 +134,7 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
   const setting = alerts === 'OFF' ? t('Obaveštenja su isključena') :
     alerts === 'PAUSED' ? t('Obaveštenja su na pauzi') : t('Obaveštenja su uključena')
   return <>
-    <Group>
+    <View>
       <Touch quiet style={s.control} onPress={toggle} disabled={disabled} testID="worker-toggle"
         accessibilityLabel={visibility + '. ' + action}>
         <View style={s.controlIcon}><Toggle size={23} color={color.green}/></View>
@@ -156,22 +147,21 @@ function WorkAccess({ work, disabled, toggle }: { work: WorkProfile; disabled: b
       <Row label={t('Preporuke zadataka')} icon={BellIcon} testID="worker-notifications"
         detail={quiet ? setting + ' · ' + t('Tihi period') + ' ' + quiet : setting}
         onPress={() => router.push('/podesavanja/obavestenja')} />
-    </Group>
-    <Group>
+      <Rule />
       <Row icon={ListChecksIcon} testID="worker-jobs" label={work.active ? t('Zadaci za mene') : t('Pogledajte zadatke')}
         onPress={() => router.navigate(jobs)} />
       <Rule />
       <Row icon={WalletIcon} testID="worker-earnings" label={t('Moja zarada')} onPress={() => router.push('/zarada')} />
-    </Group>
+    </View>
   </>
 }
 
 function DraftLink({ draft, disabled }: { draft: WorkerDraft; disabled: boolean }) {
   const t = useT()
-  return <Group>
+  return <View>
     <Row icon={ClockCounterClockwiseIcon} label={t('Nastavite nacrt')} testID="worker-continue"
       disabled={disabled} onPress={() => openWorker(draft.id)} />
-  </Group>
+  </View>
 }
 
 export function WorkScreen() {
@@ -225,10 +215,10 @@ export function WorkScreen() {
   const update = <LinkButton label={t('Učitajte sačuvane podatke')} onPress={retry} disabled={busy} />
   const loading = result.isPending || (!work && drafts.isPending)
   const editControl = !error && work && <IconButton plain icon={PencilSimpleIcon} ink={color.green}
-    style={s.edit} label={t('Izmenite radni profil')}
+    label={t('Izmenite radni profil')}
     testID={drafts.isError ? 'worker-drafts-retry' : draft ? 'worker-continue' : list ? 'worker-edit' : 'worker-edit-loading'}
     disabled={!!confirm || editBusy || drafts.isPending} onPress={() => void edit()} />
-  return <Screen title={t('Radni profil')} onBack={back} end={editControl} wash testID="worker-profile">
+  return <Screen title={t('Radni profil')} onBack={back} end={editControl} testID="worker-profile">
     {error ? <Retry error={error} reload={retry} /> : loading ? <ListLoading variant="messages" count={3} /> :
       <Reveal style={s.list}>
         <WorkIdentity />
@@ -237,9 +227,11 @@ export function WorkScreen() {
           {stale || drafts.isError || draft ? <LinkButton style={s.resume} disabled={editBusy || !!confirm}
             onPress={() => void edit()} label={stale ? t('Učitajte sačuvane podatke') :
               drafts.isError ? t('Pokušajte ponovo') : t('Nastavite razgovor')} /> : null}
+          {work.bio && <T selectable>{work.bio}</T>}
           <WorkGallery ids={work.photoIds} active={work.active} onEdit={() => setGallery(work)} disabled={busy || stale} />
+          <Rule />
           <OfferSummary work={work} />
-          <Bio text={work.bio} published={work.active} />
+          <Rule />
           <WorkAccess work={work} disabled={busy || stale} toggle={() => { action.clear(); setConfirm(work) }} />
         </> : draft ? <>
           <DraftLink draft={draft} disabled={editBusy || stale} />
@@ -248,11 +240,11 @@ export function WorkScreen() {
           detail={t('Opišite čime se bavite i gde radite da biste dobili preporuke zadataka.')}
           action={t('Napravite radni profil')} onPress={() => { if (!editBusy) openWorker() }} />}
       </Reveal>}
-    {!error && !loading && drafts.isError && <Group>
+    {!error && !loading && drafts.isError && <View>
       <Row icon={ClockCounterClockwiseIcon} label={t('Svi nacrti')} detail={t('Podaci nisu učitani')} onPress={() => router.push('/nacrti')} />
       {!work && <LinkButton label={t('Pokušajte ponovo')} testID="worker-drafts-retry" disabled={drafts.isFetching}
         onPress={() => void drafts.refetch({ cancelRefetch: false })} />}
-    </Group>}
+    </View>}
     {!!list && list.length > (draft ? 1 : 0) && <LinkButton label={t('Svi nacrti')} onPress={() => router.push('/nacrti')} />}
     {gallery?.userId === account.userId && <WorkPhotoEditor initial={gallery} current={error ? undefined : work}
       refreshing={result.isFetching} onClose={() => setGallery(undefined)}
@@ -281,16 +273,14 @@ export function WorkScreen() {
 }
 
 const s = StyleSheet.create({
-  list: { gap: 17 },
-  owner: {flexDirection:'row',alignItems:'center',gap:18,paddingTop:15,paddingBottom:8},
+  list: { gap: 16 },
+  owner: {flexDirection:'row',alignItems:'center',gap:16,paddingVertical:4},
   column:{flexDirection:'column',gap:10},
   center:{alignItems:'center',maxWidth:'100%'},
   centerText:{textAlign:'center'},
-  link:{flexDirection:'row',alignItems:'center',gap:6,minHeight:44,maxWidth:'100%'},
+  link:{flexDirection:'row',alignItems:'center',gap:7,minHeight:48,maxWidth:'100%'},
   shrink:{flexShrink:1},
-  edit:{backgroundColor:color.tint},
   resume:{alignSelf:'flex-start'},
-  private:{paddingTop:13},
   copy: { flex: 1, minWidth: 0 },
   offer: { gap:4, paddingVertical:14 },
   offerTitle: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between',
@@ -298,5 +288,4 @@ const s = StyleSheet.create({
   serviceLabel: { maxWidth: '100%' },
   controlIcon:{width:32,alignItems:'center'},
   control: { flexDirection: 'row', alignItems: 'center', gap: 13, minHeight: 60, paddingVertical: 13 },
-  bio: { paddingVertical: 13 },
 })

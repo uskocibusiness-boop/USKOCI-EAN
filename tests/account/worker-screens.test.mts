@@ -92,7 +92,7 @@ test('only active work samples appear between the public bio and ratings, includ
       assert.deepEqual(view(other,viewer).photos,[])
   }
   const paused=screen('work',{data:{...profile,active:false}},{data:[]})
-  assert.match(paused.text,/gallery.*Radovi će biti vidljivi.*Profil je sačuvan.*Profil je na pauzi/)
+  assert.match(paused.text,/Profil je sačuvan.*gallery.*Radovi će biti vidljivi.*Profil je na pauzi/)
   assert.ok(paused.buttons.has('work-photos-edit'))
   assert.deepEqual(paused.photos,[photoIds])
   assert.ok(!screen('work',{data:null},{data:[]}).buttons.has('work-photos-edit'))
@@ -113,8 +113,9 @@ test('zaglavlje nudi izmenu, istu reputaciju i javni profil, a radovi se vide pr
   for(const missing of [loading,failed,{data:{person:{...rated.person,id:empty.id}}}]) {
     const page=screen('work',{data},{data:[]},'sr-Latn',owner,missing)
     assert.doesNotMatch(page.text,/4,67|3 ocene|Još nema ocena/)
-    page.press('worker-ratings')
-    assert.deepEqual(page.routes,['/ocene/'+owner])
+    assert.ok(!page.buttons.has('worker-ratings'))
+    page.press('work-public')
+    assert.deepEqual(page.routes,['/osoba/'+owner])
   }
   const beforeFirstSave=screen('work',{data:null},{data:[]},'sr-Latn',owner,{data:rated})
   assert.match(beforeFirstSave.text,/4,67.*3 ocene.*create/)
@@ -124,7 +125,8 @@ test('zaglavlje nudi izmenu, istu reputaciju i javni profil, a radovi se vide pr
   beforeFirstSave.press('work-public')
   assert.deepEqual(beforeFirstSave.routes,['/ocene/'+owner,'/osoba/'+owner])
   const fresh=screen('work',{data:work},{data:[]},'sr-Latn',owner,{data:{person}})
-  assert.match(fresh.text,/Još nema ocena/)
+  assert.doesNotMatch(fresh.text,/Još nema ocena/)
+  assert.ok(!fresh.buttons.has('worker-ratings'))
   assert.ok(fresh.buttons.has('work-photos-edit'))
 })
 

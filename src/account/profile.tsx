@@ -19,9 +19,9 @@ import { Art } from '@/ui/art'
 import { color } from '@/ui/theme'
 import { accountId, visibleWork } from './logic.ts'
 import type { PersonView } from './models.ts'
-import { back, Group, Portrait, Retry, Section, useContactChange } from './shared.tsx'
+import { back, Portrait, Retry, Section, useContactChange } from './shared.tsx'
 import { PersonDialog } from './person-dialog'
-import { Bio, useWorkDrafts } from './work.tsx'
+import { useWorkDrafts } from './work.tsx'
 import { WorkGallery } from './work-photos'
 import { editableDraft } from './worker.ts'
 
@@ -67,10 +67,10 @@ export function ProfileScreen() {
   const work = data?.work
   const status = work ? (work.active ? t('Aktivan profil') : t('Profil je na pauzi')) :
     work === null && !drafts.isPending && !drafts.isError && editableDraft(drafts.data ?? [], null) ? t('Nacrt') : undefined
-  return <Screen title={t('Moj profil')} onBack={back} wash testID="my-profile"
+  return <Screen title={t('Moj profil')} onBack={back} testID="my-profile"
     end={<IconButton label={t('Izmenite lične podatke')} icon={PencilSimpleIcon} plain testID="profile-edit"
       onPress={() => router.push('/profil/podaci')} />}>
-    <Group>
+    <View>
       <View style={[s.intro, stack && s.column]}>
         <Touch onPress={photo} accessibilityLabel={t('Fotografija profila')} testID="profile-photo">
           <Portrait flat size={86} name={name} avatarId={avatarId} />
@@ -87,7 +87,8 @@ export function ProfileScreen() {
         data ? <Stats data={data} personal /> : <ListLoading variant="messages" count={1} />}
       <Rule />
       <Row icon={BriefcaseIcon} label={t('Radni profil')} detail={status} onPress={() => router.push('/radni-profil')} />
-    </Group>
+    </View>
+    <Rule />
     <Section title={t('Moje aktivnosti')}>
       <Row icon={ListChecksIcon} label={t('Moji zadaci')} onPress={() => router.push('/moji-zadaci')} />
       <Row icon={PaperPlaneTiltIcon} label={t('Moje prijave')} onPress={() => router.push('/moje-prijave')} />
@@ -95,11 +96,12 @@ export function ProfileScreen() {
       <Row icon={StarIcon} label={t('Ocene')} testID="profile-ratings" onPress={() => ratings(account.userId)} />
       <Row icon={WalletIcon} label={t('Moja zarada')} testID="my-earnings" onPress={() => router.push('/zarada')} />
     </Section>
-    <Group>
+    <Rule />
+    <View>
       <Row icon={ChatCircleIcon} label={t('AI razgovori')} onPress={() => router.push('/nacrti')} />
       <Rule />
       <Row icon={GearSixIcon} label={t('Podešavanja')} onPress={() => router.push('/podesavanja')} />
-    </Group>
+    </View>
   </Screen>
 }
 
@@ -135,21 +137,22 @@ function PublicProfile({ target }: { target: string }) {
     dismiss()
     router.push('/podrska?personId=' + target)
   }
-  return <Screen onBack={back} title={t('Javni profil')} wash testID="public-profile"
+  return <Screen onBack={back} title={t('Javni profil')} testID="public-profile"
     end={!own && !!person && mode !== 'blocked' ? <IconButton label={t('Opcije profila')}
       icon={DotsThreeIcon} plain onPress={() => show('menu')} testID="public-profile-actions" /> : undefined}>
     {mode === 'blocked' ? <Empty title={t('Osoba je blokirana.')} action={t('Nazad')} onPress={back} /> :
       result.isPending ? <ListLoading variant="messages" count={1} /> :
       !data || !person?.name ? <Retry error={result.error} reload={() => void result.refetch()} /> : <>
-        <Group>
+        <View>
           <View style={[s.intro, stack && s.column]}>
             <Portrait flat size={86} name={person.name} avatarId={person.avatarId} />
             <T tone="title" style={stack ? s.center : s.stretch}>{person.name}</T>
           </View>
           <Stats data={data} />
-        </Group>
-        {work && <Bio text={work.bio} />}
+        </View>
+        {work?.bio && <Section title={t('O meni')}><T selectable>{work.bio}</T></Section>}
         {!!work?.photoIds?.length && <WorkGallery ids={work.photoIds} active />}
+        <Rule />
         <Section title={t('Komentari')}>
           {comments.length ? comments.map(review => <View key={review.id} style={s.comment}>
             <View style={s.rating}>

@@ -64,7 +64,7 @@ export function PreferencesScreen() {
     const current = visit()
     if (await action.save('account.preferences', values) && current()) back()
   }
-  return <Screen title={t('Obaveštenja')} wash onBack={back} keyboard testID="notification-preferences"
+  return <Screen title={t('Obaveštenja')} onBack={back} keyboard testID="notification-preferences"
     footer={showFooter && <>
       <Notice text={conflict ? t('Podaci su se promenili. Osvežite prikaz pre potvrde.') : explain(t, action.error)} />
       {conflict ? <Button variant="secondary" label={t('Učitajte sačuvane podatke')} loading={action.pending}
@@ -73,11 +73,8 @@ export function PreferencesScreen() {
           disabled={!valid || !changed} />}
     </>}>
     <Section title={t('Nalog')}>
-      {categories.map(([key, label], index) => <View key={key}>
-        {index > 0 && <Rule />}
-        <PreferenceRow checked={values[key]} label={label} onChange={value => change({ [key]: value })}
-          disabled={locked} testID={'preference-' + key} />
-      </View>)}
+      {categories.map(([key, label]) => <PreferenceRow key={key} checked={values[key]} label={label}
+        onChange={value => change({ [key]: value })} disabled={locked} testID={'preference-' + key} />)}
       <Rule />
       <PreferenceRow checked={quiet} label={t('Tihi period')} hint={t('Pauzirajte slanje u određeno vreme')}
         testID="preferences-quiet" disabled={locked} onChange={enabled => change({
@@ -99,6 +96,7 @@ export function PreferencesScreen() {
         <T muted tone="small">{t('Lokalno vreme')} · {marketName(account.profile.market, language)}</T>
         {!valid && <Notice text={t('Upišite dva različita vremena od 00:00 do 23:59.')} />}
       </View>}
+      <Rule />
     </Section>
     <DeviceAlerts />
   </Screen>

@@ -41,7 +41,7 @@ export function Group({ children }: { children: ReactNode }) {
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return <View style={s.section}>
     <T tone="card" accessibilityRole="header">{title}</T>
-    <Group>{children}</Group>
+    <View>{children}</View>
   </View>
 }
 

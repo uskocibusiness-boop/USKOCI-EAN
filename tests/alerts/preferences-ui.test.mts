@@ -13,7 +13,7 @@ type Control = {
   children?: React.ReactNode; footer?: React.ReactNode; trailing?: React.ReactNode
   testID?: string; label?: string; title?: string; text?: string; value?: string
   accessibilityLabel?: string; accessibilityRole?: string; accessibilityState?: { checked?: boolean }
-  disabled?: boolean; editable?: boolean; loading?: boolean
+  disabled?: boolean; editable?: boolean; loading?: boolean; wash?: boolean
   onPress?(): void | Promise<void>; onChangeText?(text: string): void
 }
 
@@ -124,6 +124,7 @@ test('account toggles keep their draft and field instances across validation, ph
   const { account, state, action, saves, get, find, mounts, press, render, close } = mount()
   try {
     await render()
+    assert.ok(!get('notification-preferences').wash)
     assert.ok(!find('preferences-save'))
     for (const key of ['messages', 'tasks', 'agreements', 'reminders'] as const) {
       const id = 'preference-' + key
@@ -161,6 +162,8 @@ test('account toggles keep their draft and field instances across validation, ph
     assert.ok(!find('preferences-save'))
     assert.ok(get('preference-tasks').disabled)
     assert.equal(mounts.get('preferences-from'), 1)
+    assert.equal(mounts.get('preference-agreements'), 1)
+    assert.equal(mounts.get('preferences-quiet'), 1)
     await press('Učitajte sačuvane podatke')
     assert.ok(!find('preferences-quiet')?.accessibilityState?.checked)
     assert.ok(!find('preferences-from'))

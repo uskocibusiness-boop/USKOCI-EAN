@@ -24,7 +24,7 @@ import { color } from '@/ui/theme'
 import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading } from '@/ui/loading'
 import type { Acceptance, BlockedPerson } from './models.ts'
-import { back, Group, Retry, Section, useContactChange } from './shared.tsx'
+import { back, Retry, Section, useContactChange } from './shared.tsx'
 
 function Disclosure({ label, detail, icon, testID, children }: {
   label: string; detail?: string; icon: Icon; testID: string; children: ReactNode
@@ -47,18 +47,14 @@ function Documents({ support = false }: { support?: boolean }) {
   const market = account.markets.find(item => item.id === account.profile.market)
   // Opening settings should not transfer the full agreement and privacy texts.
   const trial=previewMarket(market)
-  return <Group>
+  return <>
     <Row icon={FileTextIcon} testID="open-terms" label={t('Uslovi korišćenja')}
       detail={trial ? undefined : market?.termsVersion} onPress={() => show('terms')} />
-    <Rule />
     <Row icon={FingerprintSimpleIcon} testID="open-privacy" label={t('Politika privatnosti')} detail={trial ? undefined : market?.privacyVersion}
       onPress={() => show('privacy')} />
-    {support && <>
-      <Rule />
-      <Row icon={LifebuoyIcon} label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />
-    </>}
+    {support && <Row icon={LifebuoyIcon} label={t('Pomoć i podrška')} onPress={() => router.push('/podrska')} />}
     <Document kind={doc} market={market} onClose={() => show(null)} />
-  </Group>
+  </>
 }
 
 function Acceptances() {
@@ -119,32 +115,27 @@ function AiPermissions() {
 export function PrivacyScreen() {
   const t = useT()
   const { account } = useAccount()
-  return <Screen title={t('Privatnost i bezbednost')} wash onBack={back} testID="privacy">
-    <Group>
+  return <Screen title={t('Privatnost i bezbednost')} onBack={back} testID="privacy">
+    <View>
       <Row icon={UserCircleIcon} label={t('Javni profil')} testID="privacy-profile"
         onPress={() => router.push('/osoba/' + account.userId)} />
-      <Rule />
       <Disclosure icon={EyeIcon} label={t('Ko vidi vaše podatke')} testID="privacy-visibility">
         <T tone="detail" style={s.visibility}>{t('Vaša adresa e-pošte služi za pristup. Drugi korisnici mogu videti ime, sliku, objave i objavljene ocene. Tačnu oznaku na mapi vide samo izabrani izvršioci dok traje dogovor.')}</T>
       </Disclosure>
-    </Group>
-    <Group>
+      <Rule />
       <AiPermissions />
-      <Rule />
       <MapPrivacy />
-    </Group>
-    <Group>
+      <Rule />
       <Row icon={ProhibitIcon} label={t('Blokirane osobe')} onPress={() => router.push('/podesavanja/blokirani')} />
-      <Rule />
       <Row icon={DownloadSimpleIcon} label={t('Izvoz podataka')} onPress={() => router.push('/podesavanja/izvoz')} />
-      <Rule />
       <Row icon={LifebuoyIcon} label={t('Privatnost i moja prava')} testID="privacy-request"
         onPress={() => router.push('/podrska?topic=PRIVACY')} />
-    </Group>
-    <Group>
+      <Rule />
       <Row icon={TrashIcon} label={t('Brisanje naloga')} danger onPress={() => router.push('/podesavanja/brisanje')} />
-    </Group>
-    <Documents />
+      <Rule />
+      <Documents />
+      <Rule />
+    </View>
     <Acceptances />
   </Screen>
 }
@@ -160,15 +151,15 @@ export function BlockedScreen() {
     if (!selected) return
     if (await action.save('account.unblock', selected.id)) select(undefined)
   }
-  return <Screen title={t('Blokirane osobe')} wash onBack={back} testID="blocked-people">
+  return <Screen title={t('Blokirane osobe')} onBack={back} testID="blocked-people">
     {result.isError ? <Retry error={result.error} reload={() => void result.refetch()} /> :
-      result.isPending ? <ListLoading variant="messages" count={2} /> : result.data.length ? <Group>
+      result.isPending ? <ListLoading variant="messages" count={2} /> : result.data.length ? <View>
         {result.data.map((person, index) => <View key={person.id}>
           {index > 0 && <Rule />}
           <Row label={person.name || t('Korisnik')} detail={formatDateTime(person.since,
             markets[account.profile.market].timeZone, language)} onPress={() => select(person)} />
         </View>)}
-      </Group> : <Empty title={t('Nema blokiranih osoba.')} />}
+      </View> : <Empty title={t('Nema blokiranih osoba.')} />}
     <Sheet visible={!!selected} title={t('Odblokirajte osobu')}
       onClose={() => { if (!action.pending) { action.clear(); select(undefined) } }}>
       <T tone="card">{selected?.name || t('Korisnik')}</T>
@@ -195,7 +186,7 @@ export function AboutScreen() {
     setUrl(undefined)
     void Linking.openURL(link).catch(() => setUrl(link))
   }
-  return <Screen title={t('O aplikaciji')} wash onBack={back} testID="about">
+  return <Screen title={t('O aplikaciji')} onBack={back} testID="about">
     <View style={s.logo}>
       <Logo width={155} />
       <T muted tone="small" style={{textAlign:'center'}} selectable>
@@ -203,11 +194,14 @@ export function AboutScreen() {
       </T>
     </View>
     <PlayNotice about />
-    <Documents support />
+    <View>
+      <Rule />
+      <Documents support />
+      <Rule />
+    </View>
     <Section title={t('Izvori podataka')}>
       <SourceLink label={placeAttribution.source} detail={t('Prilagođeni nazivi i položaji mesta')}
         onPress={() => follow(placeAttribution.url)} />
-      <Rule />
       <SourceLink label={placeAttribution.license} onPress={() => follow(placeAttribution.licenseUrl)} />
       {!!url && <T selectable style={s.record}>{url}</T>}
     </Section>
@@ -221,5 +215,5 @@ const s = StyleSheet.create({
   record: { paddingVertical: 13 },
   visibility: { paddingBottom: 13 },
   proof: { marginTop: 5 },
-  logo: { alignItems: 'center', gap: 12, paddingVertical: 20 },
+  logo: { alignItems: 'center', gap: 12, paddingVertical: 12 },
 })

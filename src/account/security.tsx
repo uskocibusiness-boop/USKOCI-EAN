@@ -13,7 +13,7 @@ import { Empty, Rule, Screen, Sheet } from '@/ui/page'
 import { ListLoading } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import type { AccountSession } from './models.ts'
-import { back, Group, Retry, useVisit } from './shared.tsx'
+import { back, Retry, useVisit } from './shared.tsx'
 
 export function SessionsScreen() {
   const { t, language } = useLocale()
@@ -40,10 +40,10 @@ export function SessionsScreen() {
     } catch (e) { fail(e) }
     finally { locked.current = false; wait(false) }
   }
-  return <Screen title={t('Aktivne sesije')} onBack={back} wash testID="sessions">
+  return <Screen title={t('Aktivne sesije')} onBack={back} testID="sessions">
     {sessions.isError ? <Retry error={sessions.error} reload={() => void sessions.refetch()} /> :
       sessions.isPending ? <ListLoading variant="messages" count={2} /> : <>
-        <Group>
+        <View>
           {sessions.data.map(({ current, startedAt, lastSeen }, index) => {
             const Icon = current ? DeviceMobileIcon : DevicesIcon
             return <View key={startedAt + '-' + index}>
@@ -58,7 +58,7 @@ export function SessionsScreen() {
               </View>
             </View>
           })}
-        </Group>
+        </View>
         {others ? <Button variant="secondary" label={t('Završite ostale sesije')}
           onPress={() => setConfirm(true)} disabled={pending} testID="sessions-others" /> :
           <Notice kind="info" text={done ? t('Ostale sesije su završene.') : t('Nema drugih aktivnih sesija.')} />}
