@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
+import * as photoPages from '../../src/media/use-photo-pages.ts'
 import * as photos from '../../src/media/photo-decisions.ts'
 import * as worker from '../../src/account/worker.ts'
 import type {WorkProfile} from '../../src/account/models.ts'
@@ -73,6 +74,7 @@ test('work photos belong to an explicit selection and publication',async suite=>
   const t=(text:string,values?:{n:number})=>text.replace('{n}',String(values?.n))
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    '@/media/use-photo-pages':photoPages,
     'react-native':{View:widget,Modal:widget,ScrollView:widget,StyleSheet:{create:(v:object)=>v},
       useWindowDimensions:()=>({width:320,height:568,fontScale:1.6}),
       AppState:{currentState:'active',addEventListener:()=>({remove:noop})}},

@@ -115,9 +115,11 @@ test('inline maps preserve pending input and only offer a saved route for review
   const savedWork:{data?:WorkProfile|null;isFetching:boolean;refetch:()=>void}={isFetching:false,refetch:noop}
   let compareProfile=false
   let voiceBusy:(active:boolean)=>void=noop
+  const nativeMap={TaskMap:Control,readDeviceLocation:async(_purpose:string):Promise<unknown>=>assert.fail('unexpected GPS')}
+  const Linking={openSettings:async():Promise<void>=>assert.fail('unexpected settings')}
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View:Screen,ScrollView,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
+    'react-native':{Linking,View:Screen,ScrollView,Modal:Screen,TextInput:Control,ActivityIndicator:noop,Keyboard:{dismiss:noop},
       BackHandler:{addEventListener:(event:string,fn:()=>boolean)=>{
         assert.equal(event,'hardwareBackPress')
         backListeners.add(fn)
@@ -128,7 +130,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     'expo-router':{useIsFocused:()=>true,useFocusEffect:(callback:()=>void|(()=>void))=>React.useEffect(callback,[callback]),
       router:{dismissTo:(url:string)=>destinations.push(url),push:(url:string)=>destinations.push(url)}},
     'react-native-reanimated':{__esModule:true,default:{View:Screen},FadeIn:anim,FadeInDown:anim,Easing:{out:noop,bezier:noop},useReducedMotion:()=>true},
-    '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':{TaskMap:Control},
+    '@/auth/account':{useAccount:()=>({account:{userId:'local'}})},'@/map':nativeMap,
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},'@/ui/art':{Art:noop},
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end,Rule:noop},'@/ui/controls':{IconButton:Control,Button:Control,Field:Control,
       LinkButton:Control,Touch:Control,Row:Control,T:Text,
@@ -174,6 +176,54 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
   try {
+    for(const role of ['NEED','WORKER'] as const)await t.test(role+' location failures keep manual control',async t=>{
+      const {PointEditor}=modules['./point-editor'] as typeof import('../../src/interview/point-editor.tsx')
+      const draft:Draft={id:'gps',market:'RS',role,stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,
+        points:[],pointHints:[],resultId:null,mediaIds:[],missing:['pin'],turns:[],
+        facts:{services:[{id:'test',label:'Primer',modes:['ON_SITE']}],locations:['Novi Sad'],areas:['Novi Sad']}}
+      const initial=geo.startingPin('Novi Sad','RS',role==='WORKER',null)!
+      const open=(version:number)=>actOn(()=>root.render(h(PointEditor,{draft:{...draft,version},index:0,previous:null,
+        assist:false,initial,onSave:()=>assert.fail('automatic save'),onClose:()=>assert.fail('automatic close')})))
+      const gps='Koristite moju lokaciju',link='Otvorite podešavanja telefona'
+      let result:unknown,settings=0
+      const read=t.mock.method(nativeMap,'readDeviceLocation',async(purpose:string)=>{
+        assert.equal(purpose,role==='NEED'?'pin':'nearby')
+        return result
+      })
+      t.mock.method(Linking,'openSettings',async()=>{if(++settings===1)throw Error('unavailable')})
+      await open(1)
+      assert.equal(read.mock.callCount(),0)
+      for(const [status,message] of [['disabled','Lokacija je isključena na telefonu.'],['unavailable','Lokacija nije dostupna.'],
+        ['denied','Dozvola za lokaciju nije data. Možete ručno izabrati mesto.']]){
+        result={status}
+        await press(gps)
+        assert.equal(find('notice').value,message)
+        assert.equal(widgets.has(link),status==='denied')
+        assert.deepEqual(find('map-pick').initialCamera?.center,initial.pin)
+      }
+      await press(link)
+      assert.ok(widgets.has('notice') && widgets.has(link))
+      await press(link)
+      assert.ok(!widgets.has('notice') && !widgets.has(link))
+      assert.deepEqual([settings,read.mock.callCount()],[2,3])
+      await press(gps)
+      const point={latitude:reading.latitude,longitude:reading.longitude}
+      await actOn(()=>find('map-pick').onPick!(point))
+      assert.ok(!widgets.has('notice') && !widgets.has(link))
+      assert.deepEqual(find('map-pick').initialCamera?.center,point)
+      let finish!:()=>void
+      result=new Promise(resolve=>{finish=()=>resolve({status:'denied'})})
+      await press(gps)
+      assert.equal(find('confirm-pin').disabled,true)
+      await open(2)
+      await actOn(finish)
+      assert.ok(!widgets.has('notice') && !widgets.has(link))
+      result={status:'ok',point,reduced:true,accuracy:null}
+      await press(gps)
+      assert.deepEqual(find('map-pick').initialCamera,{center:point,zoom:12})
+      assert.equal(find('confirm-pin').disabled,true)
+      await actOn(()=>root.render(null))
+    })
     await t.test('the direct new conversation action stays distinct from history and locks during work',async()=>{
       const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:'new-chat'})))
       let starts=0

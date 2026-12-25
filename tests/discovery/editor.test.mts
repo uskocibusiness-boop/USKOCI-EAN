@@ -40,9 +40,9 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
   let size={width:320,fontScale:1.6}, submitted:filters.Filters|undefined
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View:widget,Keyboard:{dismiss:noop},StyleSheet:{create:(o:unknown)=>o},useWindowDimensions:()=>size},
+    'react-native':{View:widget,ScrollView:widget,Keyboard:{dismiss:noop},StyleSheet:{create:(o:unknown)=>o},useWindowDimensions:()=>size},
     'react-native-reanimated':{__esModule:true,default:{View:widget},useAnimatedStyle:noop,useReducedMotion:()=>true,
-      useSharedValue:()=>({set:noop})},
+      useSharedValue:()=>({set:noop}),useAnimatedReaction:noop},
     '@/ui/controls':{T:widget,Touch:widget,Field:widget,Button:widget,LinkButton:widget,IconButton:widget,Chip:widget,Notice:widget},
     '@/ui/page':{Sheet:widget,Rule:noop},'@/ui/art':{Art:noop},'@/ui/loading':{Reveal:widget},'@/ui/theme':theme,
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/region':region,
@@ -144,5 +144,27 @@ test('filter rows expose the selection once, retain a spoken summary and submit 
     assert.equal(visible('Pretraga je sačuvana'),1)
     assert.equal(get('filter-save'),undefined)
     assert.ok(get('Uklonite sačuvanu pretragu'))
+
+    // The low layout puts modes and chips in a single horizontal strip.
+    // All actions, including the separate filter button, remain available.
+    const Toolbar=(modules['./toolbar.tsx'] as {Toolbar: React.ComponentType<Record<string,unknown>>}).Toolbar
+    let opened=0
+    const current={...filters.defaults,query:'probni upit'}
+    for(const width of [640,280,960,390]) {
+      size={width,fontScale:2}
+      await act(async()=>root.render(h(Toolbar,{width,compact:width<=640 && width!==390,
+        constrained:width===280,filters:current,search:()=>{opened++},apply:(next:filters.Filters)=>{submitted=next}})))
+      for(const id of ['open-filters','mode-site','mode-remote','chip-for-me','chip-all','chip-today','chip-weekend','chip-query','chip-priced']) {
+        assert.equal([...controls].filter(item=>item.testID===id).length,1,id)
+      }
+      await press('chip-query')
+      assert.deepEqual(submitted,{...current,query:''})
+      await press('mode-remote')
+      assert.deepEqual(submitted,filters.chooseMode(current,'ALL'))
+      await press('chip-for-me')
+      assert.deepEqual(submitted,filters.chooseAudience(current,true))
+      await press('open-filters')
+    }
+    assert.equal(opened,4)
   } finally {await act(async()=>root.unmount())}
 })

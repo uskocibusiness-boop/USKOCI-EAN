@@ -77,7 +77,7 @@ const config: ExpoConfig = {
   platforms: play ? ['android'] : appStore ? ['ios'] : ['android', 'ios'],
   locales: play ? undefined : locales,
   icon: './assets/brand/icon.png',
-  orientation: 'portrait',
+  orientation: appStore ? 'portrait' : 'default',
   userInterfaceStyle: 'light',
   updates: { enabled: false },
   ios: play ? undefined : {

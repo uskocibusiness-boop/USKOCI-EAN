@@ -10,6 +10,7 @@ import { card } from '@/ui/theme'
 
 type Props = {
   job?: JobCardData; waiting: boolean; failed: boolean; height: number; bottom: number
+  pane: number; top: number
   dismiss: () => void; retry: () => void; measure: (height: number) => void
 }
 
@@ -23,11 +24,11 @@ export function RemoteSelection({ job, dismiss }: Pick<Props, 'job' | 'dismiss'>
   </Sheet>
 }
 
-export function SelectedCard({ job, waiting, failed, height, bottom, dismiss, retry, measure }: Props) {
+export function SelectedCard({ job, waiting, failed, height, bottom, pane, top, dismiss, retry, measure }: Props) {
   const t = useT()
-  return <View style={[s.peek, { bottom, maxHeight: Math.max(128, height) }]}
+  return <View style={[s.peek, pane ? { left: 0, top, width: pane } : { bottom }, { maxHeight: height }]}
     testID="map-selection" onLayout={e => { if (job) measure(Math.ceil(e.nativeEvent.layout.height)) }}>
-    <ScrollView contentContainerStyle={s.padding} showsVerticalScrollIndicator={false}>
+    <ScrollView contentContainerStyle={[s.padding, pane > 0 && s.side]} showsVerticalScrollIndicator={false}>
       {job ? <Reveal><JobCard job={job} selected compact onDismiss={dismiss} /></Reveal> :
         <View style={s.problem}>
           {waiting ? <ListLoading count={1} variant="tasks" /> : <>
@@ -43,5 +44,6 @@ export function SelectedCard({ job, waiting, failed, height, bottom, dismiss, re
 const s = StyleSheet.create({
   peek: { position: 'absolute', width: '100%', alignSelf: 'center', maxWidth: 640 },
   padding: { paddingHorizontal: 15, paddingBottom: 14, paddingTop: 8 },
+  side: { paddingHorizontal: 10, paddingVertical: 6 },
   problem: { ...card, padding: 18, alignItems: 'center', gap: 8 },
 })

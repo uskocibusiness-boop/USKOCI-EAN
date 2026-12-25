@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, BackHandler, Keyboard, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, View } from 'react-native'
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router'
 import Animated, {
   Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming,
@@ -19,7 +19,7 @@ import { chooseAudience, fromRoute, mapSurface, modeCounts, type Filters, type R
 import { applyInFrame, areaQueue, inFrame, visibleArea, visiblePin } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
-import { quickLayout, tabOffset, tabSpace } from './navigation.ts'
+import { discoveryLayout, quickLayout, tabOffset, tabSpace } from './navigation.ts'
 import { RemoteSelection, SelectedCard } from './peek.tsx'
 import { useResults, useSelected } from './queries.ts'
 import { matchesRoute } from './search-cache.ts'
@@ -50,7 +50,6 @@ export function DiscoveryScreen() {
   const [size, resize] = useState<Frame>({ width: 0, height: 0 })
   const [top, header] = useState(0)
   const [railHeight, measureRail] = useState(0)
-  const rail = selectedId ? 0 : railHeight
   const [summary, measure] = useState(52)
   const [firstCard, measureCard] = useState(258)
   const [peek, setPeek] = useState(0)
@@ -85,21 +84,30 @@ export function DiscoveryScreen() {
   const insets = useSafeAreaInsets()
   const { height: barHeight, hidden } = useMapTabs()
   const { safe, bar, extra } = tabSpace(insets.bottom, barHeight)
+  const { compact, pane, toolsWidth, mapTop, peekHeight, overlay } = discoveryLayout(size, bar, top, remote)
+  const rail = compact || pane || selectedId ? 0 : railHeight
+  const split = pane > 0
+  const mapWidth = size.width - pane
+  const listLevel = compact && !split && level === 1 ? 2 : level
   const sheetHeight = size.height - safe
   const cardHeight = items.length ? firstCard : 0
   const stops = useMemo(() => heights(sheetHeight, top, summary, extra, cardHeight, rail),
     [sheetHeight, top, summary, extra, cardHeight, rail])
-  const full = remote || (level === 2 && !selectedId)
+  const full = remote || (!split && listLevel === 2 && !selectedId)
   const anchor = selectedId ? pins?.find(pin => pin.id === selectedId) ?? job?.places[0] : undefined
   const markers = useMemo(() => (pins ?? []).map(pin => markerFor(pin, language, t)), [pins, language, t])
-  const bottom = selectedId ? bar + (peek || Math.min(sheetHeight * .5, 290)) : safe + stops[level]
+  const cardLimit = split && peekHeight >= 420 ? Math.floor(peekHeight / 2) : peekHeight
+  const cardSize = Math.min(cardLimit, peek || Math.min(sheetHeight * .5, 290))
+  const keepList = split && !!job && cardLimit < peekHeight
+  const bottom = split ? bar : selectedId ? bar + (overlay ? 0 : cardSize) : safe + stops[listLevel]
+  const mapRoom = size.height - mapTop - bottom
   const position = useSharedValue(-1)
   const offset = useSharedValue(0)
-  const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote, summary))
+  const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote || split, summary))
   const reduce = useReducedMotion()
   const floor = sheetHeight - stops[0]
-  const half = sheetHeight - stops[1]
-  const showTabs = !focused || remote || !!selectedId
+  const half = sheetHeight - stops[compact ? 2 : 1]
+  const showTabs = !focused || remote || split || !!selectedId
   const height = size.height
 
   // Never resize the map while dragging. Position is the top edge of the
@@ -117,10 +125,10 @@ export function DiscoveryScreen() {
   })
 
   const phone = useAnimatedStyle(() => ({
-    transform: [{ translateY: selectedId || position.get() < 0 ? -bottom : Math.min(0, position.get() - height) }],
+    transform: [{ translateY: split || selectedId || position.get() < 0 ? -bottom : Math.min(0, position.get() - height) }],
   }))
-  const frame = useMemo(() => ({ width: size.width, height: sheetHeight - top - stops[0] }),
-    [size.width, sheetHeight, top, stops])
+  const frame = useMemo(() => ({ width: mapWidth, height: height - mapTop - (split ? bar : safe + stops[0]) }),
+    [mapWidth, height, mapTop, split, bar, safe, stops])
   const seed = useMemo(() => savedCamera ?? initialCamera(account.profile.market, filters.area, frame),
     [savedCamera, account.profile.market, filters.area, frame])
   const move = useCallback((target: MapCamera) => {
@@ -216,12 +224,12 @@ export function DiscoveryScreen() {
   // undo a camera a person has already moved. A selected task takes priority.
   useEffect(() => {
     if (fitRequest.current !== filters || !first || !ready || !focused || remote || full ||
-      selectedId || group || panel || !top || size.height - top - bottom < 120) return
+      selectedId || group || panel || !top || mapRoom < 120) return
     fitRequest.current = null
     const fit = firstPinTargets(first)
     if (!fit.length) return
     setCommand({ key: ++sequence.current, fit, maxZoom: 12.5 })
-  }, [filters, first, ready, focused, remote, full, selectedId, group, panel, top, size.height, bottom])
+  }, [filters, first, ready, focused, remote, full, selectedId, group, panel, top, mapRoom])
 
   useEffect(() => {
     if (!focused || moving || !job || !peek || job.mode === 'REMOTE' || centered.current === job.id || !anchor) return
@@ -233,11 +241,11 @@ export function DiscoveryScreen() {
     const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
       if (selectedId) { dismiss(); return true }
       if (group) { leaveGroup(); return true }
-      if (!remote && level > 0) { setLevel(0); return true }
+      if (!remote && !split && level > 0) { setLevel(0); return true }
       return false
     })
     return () => subscription.remove()
-  }, [selectedId, group, remote, level, dismiss, leaveGroup]))
+  }, [selectedId, group, remote, split, level, dismiss, leaveGroup]))
 
   function cluster(ids: string[]) {
     queue.take()
@@ -261,7 +269,7 @@ export function DiscoveryScreen() {
     setMapState(undefined)
     setMoving(false)
   },[remote])
-  const hasRoom = size.height - top - bottom > 80
+  const hasRoom = mapRoom > 80
   const showError = location.status && location.status !== 'waiting' && location.status !== 'ok'
   const mapControls = focused && !remote && !full && ready && hasRoom && !selectedId
   return <Screen tab scroll={false} testID="discover">
@@ -272,10 +280,14 @@ export function DiscoveryScreen() {
       {size.height > 0 && top > 0 && <>
         {surface === 'waiting' && focused && !full && hasRoom &&
           <ActivityIndicator color={color.green} accessibilityLabel={t('Učitavanje')}
-            style={[StyleSheet.absoluteFill, { top, bottom }]} />}
-        {surface === 'map' && <TaskMap mode="browse" creditsBottom={safe + stops[0]} initialCamera={seed} command={command} insets={{ top, bottom }}
+            style={[StyleSheet.absoluteFill, { left: pane, top: mapTop, bottom }]} />}
+        {/* Keep one native map. Give it the measured width next to the list so
+            resizing never needs a camera command to correct a lateral offset. */}
+        {surface === 'map' && <View testID="discover-map-pane" style={[StyleSheet.absoluteFill, { left: pane }]}>
+          <TaskMap mode="browse" creditsBottom={split ? bar : safe + stops[0]} initialCamera={seed} command={command}
+          insets={{ top: mapTop, bottom }}
           onCommandHandled={key => setCommand(current => current?.key === key ? undefined : current)}
-          interactive={focused && !full && !panel} markers={markers} selectedId={selectedId} me={me}
+          interactive={focused && !full && !panel && !(overlay && selectedId)} markers={markers} selectedId={selectedId} me={me}
           onStatus={status => { setMapState(status); if (status !== 'ready') setMoving(false) }}
           onMoving={(active, reason) => {
             if (active) {
@@ -295,9 +307,9 @@ export function DiscoveryScreen() {
               fitRequest.current = null
               centered.current = selectedId
               if (reading) queue.settle(area, panel ? undefined : browse)
-            } else if (reason === 'layout' && level === 1 && autoFrame.current && !fitRequest.current &&
+            } else if (reason === 'layout' && !split && listLevel === 1 && autoFrame.current && !fitRequest.current &&
               !moving && !group && !selectedId && focused && (!filters.area || filters.area.kind === 'city')) {
-              const target = revealPin(viewport, first?.pins ?? null, { width: size.width, height: size.height - top - bottom })
+              const target = revealPin(viewport, first?.pins ?? null, { width: mapWidth, height: mapRoom })
               if (target) move(target)
             }
           }}
@@ -310,10 +322,11 @@ export function DiscoveryScreen() {
             }
             if (selectedId !== id) { setPeek(0); centered.current = null; select(id) }
           }}
-          onCluster={cluster} onClear={dismiss} />}
+          onCluster={cluster} onClear={dismiss} />
+        </View>}
         {mapControls && <>
-          {showError && <View style={[s.warning, { top: top + 6 }]}>
-            <View style={{ flex: 1 }}><LocationWarning request={location} /></View>
+          {showError && <View style={[s.warning, { left: pane + 14, top: mapTop + 6, maxHeight: mapRoom - 12 }]}>
+            <ScrollView style={{ flex: 1 }}><LocationWarning request={location} /></ScrollView>
             <IconButton icon={XIcon} label={t('Zatvorite')} onPress={location.clear} />
           </View>}
           <Animated.View style={[s.phone, phone]}>
@@ -329,22 +342,24 @@ export function DiscoveryScreen() {
               }} />
           </Animated.View>
         </>}
-        <ResultsList listOnly={remote} results={results} filters={filters} level={level} setLevel={setLevel} stops={stops}
+        <ResultsList listOnly={remote} results={results} filters={filters} level={listLevel} setLevel={setLevel} stops={stops}
+          compact={compact} pane={pane} paneTop={top + (keepList ? cardSize : 0)}
           rail={rail} layout={layout} offset={offset} summary={summary}
-          safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId} revision={revision} active={reading}
+          safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId && !keepList} revision={revision} active={reading}
           edit={openFilters} exitGroup={group ? leaveGroup : undefined}
           clearMatch={() => apply(chooseAudience(filters,false))} />
         <RemoteSelection job={focused && selectedId && job?.mode === 'REMOTE' ? job : undefined} dismiss={dismiss} />
-        {selectedId && job?.mode !== 'REMOTE' && <SelectedCard job={job}
+        {selectedId && job?.mode !== 'REMOTE' && <SelectedCard key={selectedId} job={job}
           waiting={results.pending || (missingCard && (lookup.isFetching || results.result.isFetching))}
           failed={(missingCard && lookup.isError) || results.result.isError}
-          height={size.height - top - bar - 125} bottom={bar} dismiss={dismiss}
+          height={cardLimit} bottom={bar} pane={pane} top={top} dismiss={dismiss}
           measure={setPeek} retry={() => {
             if (missingCard) void lookup.refetch({cancelRefetch:false})
             else void results.result.refetch({cancelRefetch:false})
           }} />}
       </>}
-      <Toolbar counts={counts} filters={filters} full={full} selected={!!selectedId} apply={apply} search={openFilters}
+      <Toolbar counts={counts} filters={filters} full={full || split} selected={!!selectedId && !split} apply={apply} search={openFilters}
+        width={toolsWidth || size.width} compact={compact} constrained={!!toolsWidth}
         measure={header} measureRail={measureRail} layout={layout} />
     </View>
     {opening > 0 && <FilterEditor key={opening} visible={focused && panel} initial={filters} close={closeFilters} apply={apply}
@@ -357,6 +372,6 @@ export function DiscoveryScreen() {
 const s = StyleSheet.create({
   frame: { flex: 1, backgroundColor: color.paper, overflow: 'hidden' },
   phone: { position: 'absolute', bottom: 11, right: 15, ...card, borderRadius: 26 },
-  warning: { position: 'absolute', left: 14, right: 14, gap: 7, alignItems: 'flex-start', flexDirection: 'row',
+  warning: { position: 'absolute', right: 14, gap: 7, alignItems: 'flex-start', flexDirection: 'row',
     backgroundColor: color.paper, padding: 8, borderRadius: 22 },
 })

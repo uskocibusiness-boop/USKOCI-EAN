@@ -1,6 +1,7 @@
 import { useEffect, useState, type ComponentProps } from 'react'
 import { AccessibilityInfo, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { Tabs, useIsFocused } from 'expo-router'
+import { PlayFrame } from '@/updates/play-notice'
 import { ThreadCounts, useActivity } from '@/alerts/use-activity'
 import { countMark } from '@/alerts/activity'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
@@ -100,13 +101,13 @@ export default function MainTabs() {
   const active=useIsFocused()
   const {byThread,messages,decisions}=useActivity(active)
   return <ThreadCounts.Provider value={byThread}>
-    <MapTabsProvider><Tabs tabBar={props => <TabBar {...props} messages={messages} decisions={decisions}/>} backBehavior="history"
+    <PlayFrame><MapTabsProvider><Tabs tabBar={props => <TabBar {...props} messages={messages} decisions={decisions}/>} backBehavior="history"
     screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: color.paper } }}>
     <Tabs.Screen name="index" />
     <Tabs.Screen name="zadaci" />
     <Tabs.Screen name="dogovori" />
     <Tabs.Screen name="poruke" />
-    </Tabs></MapTabsProvider>
+    </Tabs></MapTabsProvider></PlayFrame>
   </ThreadCounts.Provider>
 }
 const s = StyleSheet.create({

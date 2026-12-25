@@ -1,5 +1,5 @@
-import { type ReactNode,useEffect,useRef,useState } from 'react'
-import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native'
+import { type ComponentRef,type ReactNode,useEffect,useLayoutEffect,useRef,useState } from 'react'
+import { RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent, type ScrollViewProps } from 'react-native'
 import { router, useIsFocused } from 'expo-router'
 import { useQueryClient } from '@tanstack/react-query'
 import { useT } from '@/i18n'
@@ -11,7 +11,7 @@ import { PlayNotice } from '@/updates/play-notice'
 import { GuideInvitation } from '@/entry/guide'
 import { T, Touch } from '@/ui/controls'
 import { lift, color } from '@/ui/theme'
-import { homeLayout } from '@/ui/home-layout'
+import { homeLayout, homePosition } from '@/ui/home-layout'
 import { useRead } from '@/data/requests'
 import { Retry } from '@/account/shared'
 import { accountId } from '@/account/logic'
@@ -26,9 +26,9 @@ import type { JobCardData, Application } from '@/jobs/models'
 type Resume={id:string;role:'NEED'|'WORKER';stage:'ASK'|'READY'}
 type Feed={ agreements:AgreementListItem[]; suggestions:JobCardData[]; tasks:JobCardData[]; applications:Application[]; resume?:Resume }
 
-function ResumeLine({draft,margin}:{draft:Resume;margin:number}) {
+function ResumeLine({draft,margin,width}:{draft:Resume;margin:number;width:number}) {
   const t=useT()
-  const { width,fontScale }=useWindowDimensions()
+  const { fontScale }=useWindowDimensions()
   const id=accountId(draft.id)
   if (!id || (draft.role!=='NEED' && draft.role!=='WORKER') ||
       (draft.stage!=='ASK' && draft.stage!=='READY')) return null
@@ -67,18 +67,23 @@ function useTaskViewport() {
   return {visible,measure}
 }
 
-function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onLayout }: {
-  heading:string; link:string; to:string; items:T[]; previews?:boolean
+function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onLayout,width }: {
+  heading:string; link:string; to:string; items:T[]; previews?:boolean; width:number
   onLayout?:(event:LayoutChangeEvent)=>void
   render:(item:T,align:boolean,visible:boolean)=>ReactNode
 }) {
-  const { width,fontScale }=useWindowDimensions()
-  const [position,setPosition]=useState(0)
-  const {size,gap,margin,interval}=homeLayout(width,fontScale,items.length)
-  const shown=width>=660 && fontScale<=1.25 ? 2 : 1
-  const first=Math.max(0,Math.min(position,items.length-shown))
-  // A remounted or shortened native list cannot keep its old offset.
-  useEffect(()=>{if (position!==first) setPosition(first)},[position,first])
+  const { fontScale }=useWindowDimensions()
+  const scroll=useRef<ComponentRef<typeof ScrollView>>(null)
+  const layout=homeLayout(width,fontScale,items.length)
+  const {size,gap,margin,interval,shown}=layout
+  const [position,setPosition]=useState(()=>homePosition(items,layout,{index:0}))
+  const {id,index,first,x}=homePosition(items,layout,position)
+  // Compensate for reflow and list edits, never for a user's own swipe.
+  useLayoutEffect(()=>{
+    if (x!==position.x) scroll.current?.scrollTo({x,animated:false})
+    if (position.id!==id || position.index!==index || position.x!==x || position.first!==first)
+      setPosition({id,index,first,x})
+  },[position,id,index,first,x])
   const [settled,allow]=useState<string[]>([])
   const left=previews ? items[first]?.id : undefined
   const right=previews && shown===2 ? items[first+1]?.id : undefined
@@ -92,6 +97,13 @@ function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onL
     return ()=>clearTimeout(timer)
   },[left,right])
   if (!items.length) return null
+  const track:ScrollViewProps['onScroll']=items.length>shown ? ({nativeEvent:e})=>{
+    // Ignore a delayed scroll event from the previous viewport or list.
+    if (e.layoutMeasurement && Math.abs(e.layoutMeasurement.width-width)>1) return
+    if (e.contentSize && Math.abs(e.contentSize.width-width-layout.maxOffset)>1) return
+    const next=Math.max(0,Math.min(Math.round(e.contentOffset.x/interval),items.length-shown))
+    if (next!==first) setPosition(homePosition(items,layout,{index:next}))
+  } : undefined
   return <View onLayout={onLayout}>
     <View style={[s.line,{paddingHorizontal:margin}]}>
       <T tone="section" style={{flexShrink:1}} accessibilityRole="header">{heading}</T>
@@ -99,8 +111,8 @@ function Rail<T extends {id:string}>({ heading,link,to,items,render,previews,onL
         <T tone="action" ink={color.green} style={{fontSize:fontScale>1.2?14:15}}>{link}</T>
       </Touch>
     </View>
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.rail,{paddingHorizontal:margin,gap}]} scrollEnabled={items.length>1}
-      onScroll={onLayout && items.length>shown ? e=>setPosition(Math.round(e.nativeEvent.contentOffset.x/interval)) : undefined}
+    <ScrollView ref={scroll} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[s.rail,{paddingHorizontal:margin,gap}]} scrollEnabled={items.length>1}
+      onScroll={track} onMomentumScrollEnd={track}
       scrollEventThrottle={100} snapToInterval={interval} decelerationRate="fast" disableIntervalMomentum directionalLockEnabled>
       {items.map(item => <View key={item.id} style={{width:size}}>
         {render(item,items.length>1,(item.id===left || item.id===right) && settled.includes(item.id))}
@@ -115,9 +127,9 @@ function pairedLabel(label:string) {
   return cut ? words.slice(0,cut).join(' ')+'\n'+words.slice(cut).join(' ') : label
 }
 
-function LaunchActions({margin,gap}:{margin:number;gap:number}) {
+function LaunchActions({margin,gap,width}:{margin:number;gap:number;width:number}) {
   const t=useT()
-  const {width,fontScale}=useWindowDimensions()
+  const {fontScale}=useWindowDimensions()
   const narrow = width < 355
   const stack = fontScale > 1.4 || (width < 360 && fontScale > 1.15)
   const tight = fontScale > 1.5 && width / fontScale < 175
@@ -146,7 +158,8 @@ function LaunchActions({margin,gap}:{margin:number;gap:number}) {
 
 export default function Home() {
   const t = useT()
-  const { width, fontScale } = useWindowDimensions()
+  const { width:windowWidth, fontScale } = useWindowDimensions()
+  const [measured,setMeasured]=useState<number>()
   const focused=useIsFocused()
   const cache = useQueryClient()
   const [manual,refresh] = useState(false)
@@ -166,32 +179,36 @@ export default function Home() {
     agreements.measure(change)
   }
   const suggestions=useOpenSuggestions(feed?.suggestions,focused)
-  const { margin,gap } = homeLayout(width,fontScale,2)
+  // Screen has already applied both side insets before this viewport.
+  const { width,margin,gap } = homeLayout(measured ?? windowWidth,fontScale,2)
   return <Screen tab scroll={false} header={<MainHeader />}>
     <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={s.content}
-      onLayout={e=>measure({height:e.nativeEvent.layout.height})}
+      onLayout={({nativeEvent:{layout}})=>{
+        if (layout.width>0) setMeasured(layout.width)
+        measure({height:layout.height})
+      }}
       onScroll={e=>measure({scroll:e.nativeEvent.contentOffset.y})} scrollEventThrottle={100}
       refreshControl={<RefreshControl refreshing={manual} colors={[color.green]} onRefresh={reload}/>}>
-      <LaunchActions margin={margin} gap={gap} />
+      <LaunchActions width={width} margin={margin} gap={gap} />
       {feed?.resume && !result.isError && (!result.isRefetching || manual) &&
-        <ResumeLine draft={feed.resume} margin={margin} />}
-      <PlayNotice margin={margin} />
+        <ResumeLine width={width} draft={feed.resume} margin={margin} />}
+      <PlayNotice margin={margin} quiet={!!feed && !manual && !result.isError && !result.isRefetching} />
       <GuideInvitation margin={margin} />
       {result.isPending ? <View style={{paddingHorizontal:18}}><ListLoading count={1}/></View> :
         !feed || result.isError ? <Retry error={result.error} reload={reload}/> :
         <Reveal style={{gap:16}} onLayout={e=>measure({feed:e.nativeEvent.layout.y})}>
-          <Rail heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
+          <Rail width={width} heading={t('Dogovoreno')} link={t('Svi dogovori')} to="/dogovori" items={feed.agreements}
             onLayout={({nativeEvent:{layout}})=>agreements.measure({y:layout.y,size:layout.height})}
             previews={focused && agreements.visible && feed.agreements.some(item=>'ownerSummary' in item)}
             render={(item,align,visible) => 'ownerSummary' in item ?
               <TaskAgreementsCard item={item} active compact align={align} photos={visible}/> :
               <AgreementCard item={item} compact align={align}/>}/>
-          <Rail heading={t('Za mene')} link={t('Sve preporuke')} to="/zadaci?forMe=1" items={suggestions}
+          <Rail width={width} heading={t('Za mene')} link={t('Sve preporuke')} to="/zadaci?forMe=1" items={suggestions}
             render={(job,align) => <JobCard job={job} compact align={align}/>}/>
-          <Rail heading={t('Moji zadaci')} link={t('Svi moji zadaci')} to="/moji-zadaci" items={feed.tasks}
+          <Rail width={width} heading={t('Moji zadaci')} link={t('Svi moji zadaci')} to="/moji-zadaci" items={feed.tasks}
             onLayout={({nativeEvent:{layout}})=>tasks.measure({y:layout.y,size:layout.height})} previews={focused && tasks.visible}
             render={(job,align,visible) => <JobCard job={job} own compact align={align} showApplicantPhotos={visible}/>}/>
-          <Rail heading={t('Moje prijave')} link={t('Sve prijave')} to="/moje-prijave" items={feed.applications}
+          <Rail width={width} heading={t('Moje prijave')} link={t('Sve prijave')} to="/moje-prijave" items={feed.applications}
             render={(item,align) => <ApplicationCard item={item} compact align={align}/>}/>
         </Reveal>}
     </ScrollView>

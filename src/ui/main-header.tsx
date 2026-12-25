@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { AccessibilityInfo, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { router, useIsFocused } from 'expo-router'
 import {
@@ -12,6 +12,8 @@ import { useAccount } from '@/auth/account'
 import { useT } from '@/i18n'
 import { Logout } from '@/account/logout'
 import { Portrait } from '@/account/shared'
+import { focusManager } from '@tanstack/react-query'
+import { countMark } from '@/alerts/activity'
 import { useRead } from '@/data/requests'
 import { Logo } from './art'
 import { IconButton, Row, T, Touch } from './controls'
@@ -25,6 +27,41 @@ export function MainHeader({ title, actions }: { title?:string; actions?:ReactNo
       adjustsFontSizeToFit minimumFontScale={.7} maxFontSizeMultiplier={1.6}>{title}</T>
     {actions}
   </View>
+}
+
+const black = '#000000'
+
+// The API counts unread groups up to 100. The first settled
+// value on each visit is a baseline, including when Android resumes.
+function useArrival(owner:string, visible:boolean, ready:boolean, unread:number) {
+  const foreground = useSyncExternalStore(focusManager.subscribe, () => focusManager.isFocused())
+  const seen = useRef<number | undefined>(undefined)
+  const lift = useSharedValue(0)
+  useEffect(() => {
+    seen.current = undefined
+    lift.set(0)
+  },[owner,visible,foreground,lift])
+  useEffect(() => {
+    if (!visible || !foreground || !ready) return
+    const before = seen.current
+    seen.current = unread
+    if (before == null || unread === before) return
+    if (unread < before) { lift.set(0); return }
+    // Read the current OS preference, even if it changed after launch.
+    let live = true
+    void AccessibilityInfo.isReduceMotionEnabled().then(reduced => {
+      if (!live || reduced) return
+      lift.set(withSequence(
+        withTiming(1,{duration:62,easing:Easing.out(Easing.quad)}),
+        withTiming(0,{duration:194,easing:Easing.out(Easing.cubic)}),
+      ))
+    },()=>{})
+    return () => { live = false }
+  },[owner,visible,foreground,ready,unread,lift])
+  return useAnimatedStyle(() => {
+    const part = lift.get()
+    return {transform:[{translateX:-3*part},{translateY:4*part},{scale:1-.14*part}]}
+  })
 }
 
 function HomeHeader() {
@@ -75,18 +112,30 @@ function HomeHeader() {
   const compactMenu = bar / fontScale < 220
   const menuInset = (width-bar)/2 + (compactMenu ? 6 : 14)
   const unread = inbox.data?.unread ?? 0
+  const mark = countMark(unread)
+  const arrival = useArrival(account.userId, active && !visible && inbox.isSuccess,
+    inbox.fetchStatus === 'idle' && !inbox.isStale, unread)
+  const diameter = fontScale > 1.1 ? 26 : 22
   return <>
     <View testID="home-header" style={[s.homeBar,{width:bar,paddingHorizontal:margin}]}>
       <View style={[s.start,slot]}>
-        <IconButton label={unread ? t('Obaveštenja')+', '+t('Nepročitano') : t('Obaveštenja')}
-          testID="alerts" icon={BellIcon} plain size={26} style={s.homeBell} ink={color.green}
-          onPress={() => go('/obavestenja')} badge={unread} />
+        <Touch testID="alerts" style={s.homeBell} onPress={() => go('/obavestenja')}
+          accessibilityLabel={mark ? t('Obaveštenja')+', '+t('Nepročitano')+' '+mark : t('Obaveštenja')}>
+          <BellIcon size={26} color={black}/>
+          {!!mark && <Animated.View testID="alerts-count" pointerEvents="none" accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants" style={[s.count,arrival,
+              {minWidth:diameter,height:diameter,right:mark.length===1 ? 8 : mark.length===2 ? 3 : 0}]}>
+            <T tone="label" ink={color.paper} numberOfLines={1} maxFontSizeMultiplier={1.2} style={s.digits}>{mark}</T>
+          </Animated.View>}
+        </Touch>
       </View>
       <Logo target width={logo} />
       <Touch accessibilityLabel={[t('Meni profila'),name].filter(Boolean).join(', ')}
         accessibilityState={{expanded:visible}} testID="account-menu"
         onPress={() => open(true)} style={[s.homeAccount,slot]}>
-        <Portrait flat size={46} avatarId={account.profile.avatarId} name={name} />
+        <View style={s.frame}>
+          <Portrait flat size={46} avatarId={account.profile.avatarId} name={name} />
+        </View>
         {!!shortName && <T tone="label" ink={color.green} testID="account-name" numberOfLines={1}
           adjustsFontSizeToFit minimumFontScale={.8} maxFontSizeMultiplier={bar<270 ? 1.1 : 1.25}
           ellipsizeMode="tail" style={s.shortName}>{shortName}</T>}
@@ -130,7 +179,11 @@ function HomeHeader() {
 const s = StyleSheet.create({
   homeBar:{alignSelf:'center',flexDirection:'row',alignItems:'center',justifyContent:'space-between',paddingVertical:4},
   start:{alignItems:'center',justifyContent:'center',minHeight:70},
-  homeBell:{width:52,height:52},
+  homeBell:{width:70,height:70,maxWidth:'100%',alignItems:'center',justifyContent:'center'},
+  count:{position:'absolute',bottom:44,alignItems:'center',justifyContent:'center',paddingHorizontal:4,
+    borderWidth:1.5,borderRadius:16,borderColor:color.paper,backgroundColor:color.destructive},
+  digits:{fontSize:12,lineHeight:16,fontVariant:['tabular-nums']},
+  frame:{borderWidth:1,borderRadius:24,borderColor:black},
   homeAccount:{minHeight:48,flexDirection:'column',alignItems:'center',justifyContent:'center',gap:1},
   grow:{flex:1,minWidth:0},
   menuCompact:{paddingHorizontal:10},

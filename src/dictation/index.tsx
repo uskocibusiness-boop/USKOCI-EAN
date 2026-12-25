@@ -56,6 +56,12 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
   const focused = useRef(false)
   const [phase, setPhase] = useState<Phase>()
   const [empty, showEmpty] = useState(false)
+  const [firstRefusal, showFirstRefusal] = useState<'denied'|'settings'>()
+  const permissionVisit = useRef(0)
+  const clearFirstRefusal = useCallback(() => {
+    permissionVisit.current++
+    showFirstRefusal(undefined)
+  },[])
   const [seconds, setSeconds] = useState(0)
   const job = useRef<Session | null>(null)
   const wave = useRef<((level: number) => void) | null>(null)
@@ -123,7 +129,11 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     const timer = setTimeout(() => showEmpty(false),2500)
     return () => clearTimeout(timer)
   },[empty])
-  const cancel = useCallback(() => { showEmpty(false); job.current?.cancel() },[])
+  const cancel = useCallback(() => {
+    clearFirstRefusal()
+    showEmpty(false)
+    job.current?.cancel()
+  },[clearFirstRefusal])
   const interrupt = useCallback(() => {
     showEmpty(false)
     const current = job.current
@@ -148,27 +158,33 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     }) : undefined
     return () => {
       focused.current = false
+      clearFirstRefusal()
       state.remove()
       blur?.remove()
       interrupt()
     }
-  },[interrupt]))
+  },[interrupt,clearFirstRefusal]))
 
   function begin() {
     if (disabled || !focused.current || job.current || AppState.currentState !== 'active') return
+    clearFirstRefusal()
     showEmpty(false)
     Keyboard.dismiss()
     // A disclosure choice cannot double as a recording command.
     if (hosted && !voiceAllowed()) {
       // The disclosure is accepted first. Ask the OS in the same visit,
       // without turning a permission tap into a fresh recording gesture.
-      const valid=()=>focused.current && context===scope.current && !job.current &&
-        AppState.currentState==='active' && voiceAllowed()
-      requestVoice(()=>{
-        if (!valid()) return
-        void getRecordingPermissionsAsync().then(async status=>{
-          if (!status.granted && status.canAskAgain && valid()) await requestRecordingPermissionsAsync()
-        }).catch(()=>{}) // The next explicit press can retry or open settings.
+      const visit = permissionVisit.current
+      const current = () => visit === permissionVisit.current && focused.current &&
+        context === scope.current && !job.current && voiceAllowed()
+      requestVoice(() => {
+        if (!current() || AppState.currentState !== 'active') return
+        void getRecordingPermissionsAsync().then(async prior => {
+          if (!current() || AppState.currentState !== 'active' || prior.granted) return
+          const answer = prior.canAskAgain ? await requestRecordingPermissionsAsync() : prior
+          // The OS may still cover the app. Only publish a hint for this visit.
+          if (!answer.granted && current()) showFirstRefusal(answer.canAskAgain ? 'denied' : 'settings')
+        }).catch(() => {}) // A later explicit tap can check again.
       })
       return
     }
@@ -232,7 +248,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
   const busy = phase === 'checking' || phase === 'permission' || phase === 'speechPermission' ||
     phase === 'starting' || (phase === 'device' && !ready)
   const confirmed = phase === 'confirmed'
-  const denied = phase === 'denied' || phase === 'speechDenied'
+  const denied = phase === 'denied' || phase === 'speechDenied' || firstRefusal === 'settings'
   const waiting = phase === 'waiting'
   const take = job.current
   const dismiss = () => { if (job.current === take) cancel() }
@@ -242,7 +258,7 @@ export function Dictation({ work, conversationKey, disabled, voiceAllowed, reque
     reviewVoice(take, phase, ready)
   }
   const hint = phase === 'speechDenied' ? t('Za diktiranje dozvolite prepoznavanje govora.') :
-    phase === 'denied' ? t('Za diktiranje dozvolite pristup mikrofonu.') :
+    (phase === 'denied' || firstRefusal) ? t('Za diktiranje dozvolite pristup mikrofonu.') :
     phase === 'unavailable' ? t('Telefon ne podržava diktiranje na ovom jeziku. Možete kucati ili koristiti mikrofon na tastaturi ako ga imate.') :
     phase === 'incomplete' ? t('Nismo dobili jasan prepis. Pokušajte ponovo ili unesite tekst.') :
     phase === 'partial' ? t('Prepis nije potpun. Proverite tekst pre slanja.') :

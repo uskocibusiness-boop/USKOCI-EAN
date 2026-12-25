@@ -20,7 +20,7 @@ type Attachment = Exclude<Outgoing,{kind:'TEXT'}>
 
 type ComposerProps = {
   id:string; sent:(position:number)=>void; input:RefObject<ComponentRef<typeof TextInput>|null>; ready:(value:boolean)=>void
-  reply?:Reply; partner:string|null; clearReply:()=>void; short?:boolean
+  reply?:Reply; partner:string|null; clearReply:()=>void; short?:boolean; low?:boolean; wide?:boolean
 }
 
 function useDraft() {
@@ -38,7 +38,7 @@ export function Composer({paused,...props}:ComposerProps & {paused:boolean}) {
   return paused ? null : <ActiveComposer {...props} draft={draft}/>
 }
 
-function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,short }:ComposerProps & {
+function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,short,low,wide }:ComposerProps & {
   draft:ReturnType<typeof useDraft>
 }) {
   const { t,language }=useLocale()
@@ -106,25 +106,27 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
     }
   }
   const hint=t('Napišite poruku')
-  // The open keyboard already covers the navigation inset.
-  return <View style={short ? {gap:3,marginTop:-4,marginBottom:-bottom} : {gap:7}}>
+  const compact=short||low
+  const beside=wide && !!reply && !error && !file && !recording && !choosing
+  // Only the open keyboard covers the navigation inset.
+  return <View style={[compact ? {gap:3,marginTop:-4,marginBottom:short?-bottom:0} : {gap:7},beside&&s.pair]}>
     {!rejected && <Notice text={uncertain ? t('Slanje nije potvrđeno. Pokušajte ponovo sa istom porukom.') : issue(error,t,language)} />}
-    {reply && <View style={s.response}>
-      <View style={s.grow}><Quote testID="reply-preview" partner={partner} short={short}
+    {reply && <View style={[s.response,beside&&s.half]}>
+      <View style={s.grow}><Quote testID="reply-preview" partner={partner} short={compact}
         reply={blocked?{available:false}:reply}/></View>
       <IconButton label={t('Uklonite citat')} testID="cancel-reply" plain icon={XIcon} size={20}
         disabled={pending} onPress={cancelReply}/>
     </View>}
-    <View style={[s.composer,reviewVoice && s.review]}>
+    <View style={[s.composer,reviewVoice && s.review,beside&&s.half]}>
       {!recording && !file && !text.trim() && <PhotoButton kind="MESSAGE_PHOTO" compact disabled={pending}
         onBusyChange={upload} onReady={mediaId => { Keyboard.dismiss();attach({kind:'MESSAGE_PHOTO',mediaId}) }} />}
       {file ? <View style={reviewVoice?s.voicePreview:s.preview}>
         <IconButton label={t('Uklonite prilog')} testID="remove-attachment" disabled={pending} plain size={20} icon={XIcon} onPress={remove}/>
         {file.kind==='MESSAGE_PHOTO' ? <MediaPhoto mediaId={file.mediaId} label={t('Fotografija')}
           style={{ width:72,height:72,borderRadius:12 }} /> : <VoicePlayer mediaId={file.mediaId} durationMs={draft.duration}/>}
-      </View> : !recording && <TextInput ref={input} style={[s.input,short && {maxHeight:58,paddingVertical:5}]} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
+      </View> : !recording && <TextInput ref={input} style={[s.input,compact && {maxHeight:58,paddingVertical:5}]} value={text} onChangeText={value => {revision.current++;change(value);if (error && !rejected) clear()}}
         testID="message-input" multiline autoCapitalize="sentences" textAlignVertical="center"
-        editable={!choosing && !recording} accessibilityLabel={hint} placeholder={short?t('Poruka'):hint}
+        editable={!choosing && !recording} accessibilityLabel={hint} placeholder={short||beside?t('Poruka'):hint}
         maxLength={4000} placeholderTextColor={color.secondary} selectionColor={color.green}/>}
       {pending ? <View style={s.spinner} accessible accessibilityLabel={t('Slanje…')}
         accessibilityRole="progressbar" accessibilityState={{busy:true}}>
@@ -144,6 +146,8 @@ function ActiveComposer({ id,sent,input,ready,reply,partner,clearReply,draft,sho
   </View>
 }
 const s=StyleSheet.create({
+  pair:{flexDirection:'row',alignItems:'center',gap:8},
+  half:{flex:1,marginHorizontal:0},
   response:{flexDirection:'row',alignItems:'center',gap:6,marginHorizontal:-6},
   grow:{flex:1},
   composer:{ flexDirection:'row',alignItems:'flex-end',gap:7,justifyContent:'center',marginHorizontal:-7 },

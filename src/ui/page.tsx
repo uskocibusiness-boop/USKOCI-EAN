@@ -132,6 +132,8 @@ export function Sheet(props: SheetProps) {
   return view ? <OpenSheet {...view} request={request} exit={exit} finish={finish} leaving={!props.visible || !!exit?.view.unmountOnClose} /> : null
 }
 
+const sheetWidth = 720
+
 type OpenProps = SheetProps & {
   request: (position?: number, velocity?: number) => void
   finish: (ticket: number) => void
@@ -141,7 +143,9 @@ type OpenProps = SheetProps & {
 
 function OpenSheet({ title, request, exit, leaving, finish, children, footer, testID, dismissLabel, keyboard, scrollFooterOnShortScreen }: OpenProps) {
   const { top, bottom, left, right } = useSafeAreaInsets()
-  const { height, width, fontScale } = useWindowDimensions()
+  const { height, width: windowWidth, fontScale } = useWindowDimensions()
+  const side = Math.max(left, right)
+  const width = Math.min(sheetWidth, windowWidth - 2 * side)
   const reduced = useReducedMotion()
   const t = useT()
   const position = useSharedValue(reduced ? 0 : 1)
@@ -156,12 +160,14 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
   const [room, setRoom] = useState<number>()
   const [bar, setBar] = useState(62)
   const [actions, setActions] = useState(0)
-  const space = (room ?? height - top - 12) - bottom - 12 - 15 // sheet inset and drag handle
+  // Short panels need room for content even when there is no keyboard.
+  const short = shortForm(height - top - bottom, fontScale)
+  const measureBars = !!keyboard || short
+  const space = (keyboard && room !== undefined ? room : height - top - 12) - bottom - 12 - 15
   const reserve = Math.max(112, 110 * fontScale)
-  const scrollTitle = !!keyboard && space - bar < reserve
+  const scrollTitle = measureBars && space - bar < reserve
   // Keep the declaration and decision together from the first frame, before onLayout.
-  const scrollActions = (scrollFooterOnShortScreen && shortForm(height - top - bottom, fontScale)) ||
-    (!!keyboard && space - bar - actions < reserve)
+  const scrollActions = (scrollFooterOnShortScreen && short) || (measureBars && space - bar - actions < reserve)
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null)
   const offset = useRef(0)
   const sequence = useRef(0)
@@ -249,13 +255,13 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
   }))
   const outside = () => { if (Keyboard.isVisible()) Keyboard.dismiss(); else request() }
   const heading = <View style={[s.header, width / fontScale < 240 && s.compact]}
-    onLayout={keyboard ? e => setBar(e.nativeEvent.layout.height) : undefined}>
+    onLayout={measureBars ? e => setBar(e.nativeEvent.layout.height) : undefined}>
     <T tone="section" style={[s.fill, width / fontScale < 210 && s.smallTitle]}
       maxFontSizeMultiplier={Math.max(1.6, width / 190)} accessibilityRole="header">{title}</T>
     <IconButton label={t('Zatvorite')} icon={XIcon} plain onPress={() => request()} />
   </View>
   const buttons = (footer || dismissLabel) && <View style={{ paddingHorizontal: scrollActions ? 0 : 21, paddingTop: 9 }}
-    onLayout={keyboard ? e => setActions(e.nativeEvent.layout.height) : undefined}>
+    onLayout={measureBars ? e => setActions(e.nativeEvent.layout.height) : undefined}>
     {footer}
     {dismissLabel && <Button label={dismissLabel} onPress={() => request()} />}
   </View>
@@ -293,7 +299,7 @@ function OpenSheet({ title, request, exit, leaving, finish, children, footer, te
     <GestureHandlerRootView style={s.fill} pointerEvents={leaving ? 'none' : 'auto'}
       accessibilityElementsHidden={leaving} importantForAccessibility={leaving ? 'no-hide-descendants' : 'auto'}>
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: color.veil }, scrim]} />
-      <KeyboardAvoidingView behavior="padding" style={[s.veil, { paddingTop: top + 12, paddingHorizontal: Math.max(left,right) }]}>
+      <KeyboardAvoidingView behavior="padding" style={[s.veil, { paddingTop: top + 12, paddingHorizontal: side }]}>
         <Pressable accessible={false} style={StyleSheet.absoluteFill} onPress={outside} />
         {keyboard ? <View pointerEvents="box-none" style={s.veil} onLayout={e => setRoom(e.nativeEvent.layout.height)}>
           {panel}
@@ -337,7 +343,7 @@ const s = StyleSheet.create({
     borderColor: color.line, width: '100%', maxWidth: 720, alignSelf: 'center', gap: 5 },
   veil: { flex: 1, justifyContent: 'flex-end' },
   sheet: { backgroundColor: color.paper, borderTopLeftRadius: 28, borderTopRightRadius: 28, alignSelf: 'center',
-    width: '100%', maxWidth: 720, flexShrink: 1 },
+    width: '100%', maxWidth: sheetWidth, flexShrink: 1 },
   handle: { alignSelf: 'center', width: 40, height: 4, marginTop: 11, backgroundColor: '#BDC9C1', borderRadius: 3 },
   center: { alignItems: 'center', justifyContent: 'center', gap: 14, paddingHorizontal: 22, paddingVertical: 38 },
   rule: { width: '100%', height: StyleSheet.hairlineWidth, backgroundColor: color.line },

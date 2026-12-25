@@ -12,10 +12,12 @@ const require=createRequire(import.meta.url)
 const noop=()=>null
 type NodeProps={testID?:string;children?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode
   visible?:boolean;style?:object[];name?:string;avatarId?:string|null;size?:number;label?:string;selectable?:boolean
-  accessibilityLabel?:string;detail?:string;mediaId?:string;onPress?():void;onLongPress?():void;onClose?():void}
+  value?:string;onChangeText?(s:string):void;accessibilityLabel?:string;detail?:string;mediaId?:string;onPress?():void;onLongPress?():void;onClose?():void}
 
 // Real Room, useThread and bubbles. Supply the query snapshot directly and keep presence offline.
-function mountRoom(width=320,fontScale=1.6,keyboardY?:number) {
+function mountRoom(width=320,fontScale=1.6,keyboardY?:number,compose=false) {
+  const viewport={width,height:568,fontScale}
+  const insets={top:24,bottom:16,left:0,right:0}
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true})
@@ -35,7 +37,7 @@ function mountRoom(width=320,fontScale=1.6,keyboardY?:number) {
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'expo-router':{useIsFocused:()=>true,router:{push:(path:string)=>routes.push(path)}},
     'react-native':{View:widget,ScrollView:widget,StyleSheet:{create:(x:object)=>x},Platform:{OS:'android'},
-      useWindowDimensions:()=>({width,height:568,fontScale}),
+      useWindowDimensions:()=>viewport,
       Keyboard:{metrics:()=>({screenY:keyboardY}),addListener:listener,dismiss:noop},
       AppState:{currentState:'active',addEventListener:listener},
       FlatList:({data,inverted,renderItem,ListFooterComponent}:import('react-native').FlatListProps<models.Post>)=>{
@@ -44,6 +46,7 @@ function mountRoom(width=320,fontScale=1.6,keyboardY?:number) {
         const separators={highlight:noop,unhighlight:noop,updateProps:noop}
         return h(React.Fragment,null,renderItem!({item:data![0],index:0,separators}),ListFooterComponent as React.ReactNode)
       }},
+    'react-native-safe-area-context':{useSafeAreaInsets:()=>insets},
     '@tanstack/react-query':{useQuery:()=>({}),useQueryClient:noop,useInfiniteQuery:()=>({data:{pages:[page]}})},
     '@/auth/account':{useAccount:()=>({account:{userId:page.owner?'owner':'worker'}})},
     '@/data/client':{backend:()=>({auth:{getSession:async()=>({error:true})}})},'expo-crypto':{randomUUID:()=>'fixture'},
@@ -62,16 +65,33 @@ function mountRoom(width=320,fontScale=1.6,keyboardY?:number) {
     new Function('exports','require',code)(out,(id:string)=>mocks[id]??{})
     return out
   }
+  if (compose) {
+    Object.assign(mocks['react-native']!,{TextInput:widget})
+    Object.assign(mocks['@/account/shared']!,{useVisit:noop})
+    Object.assign(mocks['@/ui/theme']!,{type:{body:{}}})
+    Object.assign(mocks['@/ui/controls']!,{Notice:noop})
+    Object.assign(mocks['@/media']!,{PhotoButton:noop,VoiceRecorder:noop})
+    mocks['@/data/requests']={useCommand:()=>({pending:false,clear:noop})}
+    mocks['@/data/rpc']={Failure:Error}
+    mocks['@/jobs/problem']={issue:noop}
+    mocks['./quote']=load('quote.tsx')
+    mocks['./composer']=load('composer.tsx')
+  }
   mocks['./bubble']=load('bubble.tsx')
   mocks['./use-thread']=load('use-thread.ts')
   const {Room}=load('room.tsx') as typeof import('../../src/messages/room.tsx')
   const note={text:'Mogu sutra.',at:'2026-12-22T12:00:00Z'}
-  const show=(next:models.Thread,id=next.id)=>act(async()=>{page=next;root.render(h(Room,{id}))})
+  const {Sections}=load('../jobs/sections.tsx') as typeof import('../../src/jobs/sections.tsx')
+  const navigation=(options?:()=>void)=>h(Sections,{current:'messages',sections:['overview','messages'],select:noop,options})
+  const show=(next:models.Thread,id=next.id,embedded=false)=>act(async()=>{
+    page=next
+    root.render(h(Room,embedded?{id,navigation,groupId:page.taskId}:{id}))
+  })
   const close=async()=>{
     await act(async()=>root.unmount())
     for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT'])Reflect.deleteProperty(globalThis,key)
   }
-  return {find,text,mounted,show,note,routes,close}
+  return {find,text,mounted,show,note,routes,close,viewport,insets}
 }
 
 test('the private introduction survives the first post without becoming a post or unlocking a reply',async()=>{
@@ -141,6 +161,130 @@ test('a group with posts stays visibly identified above a short keyboard viewpor
       assert.equal(text(group.title).length,y?0:1)
       assert.ok([...mounted].some(p=>p.accessibilityLabel==='Selidba, Zajednički razgovor, Opcije razgovora'))
     } finally { await close() }
+  }
+})
+
+test('a photo and its room header fit the same safe column after resizing',async()=>{
+  const {show,mounted,find,viewport,insets,close}=mountRoom(390,1)
+  const post:models.Post={...voice,kind:'MESSAGE_PHOTO',mediaId:'photo',durationMs:null}
+  const thread={...group,posts:[post],last:post,members:['Ana','Una','Luka'].map((name,i)=>({...author,name,id:String(i),owner:i===0}))}
+  const photo=()=>[...mounted].find(p=>p.mediaId==='photo')!
+  const style=(p:NodeProps)=>Object.assign({},...[p.style].flat())
+  const title=()=>[...mounted].find(p=>p.accessibilityLabel==='Selidba, Zajednički razgovor, Opcije razgovora')!
+  try{
+    await show(thread)
+    assert.equal(style(photo()).width,251)
+    insets.left=40
+    await show(thread)
+    const inner=(390-2*40-24)*.84-8 // column, list padding, bubble limit and photo padding
+    assert.ok(style(photo()).width<=inner,'the image must fit inside the bubble')
+    assert.equal([...mounted].filter(p=>p.size===22).length,3)
+    await act(async()=>title().onPress!())
+    assert.equal([...mounted].some(p=>p.label==='Učesnici razgovora'||p.children==='Učesnici razgovora'),true)
+    await act(async()=>[...mounted].find(p=>p.onClose)!.onClose!())
+    insets.left=0
+    viewport.width=1280
+    await show(thread)
+    const room=find('room')[0]!
+    const header=(room.header as React.ReactElement<NodeProps>).props
+    for(const node of [room,header]){
+      assert.equal(style(node).maxWidth,750)
+      assert.equal(style(node).alignSelf,'center')
+    }
+    assert.equal(style(photo()).width,275)
+    assert.ok(title().onPress)
+    viewport.width=390
+    await show(thread)
+    assert.equal(style(photo()).width,251)
+  } finally {await close()}
+})
+
+test('a low split window keeps a multiline draft, the bottom inset and access to group options',async()=>{
+  for(const keyboardY of [undefined,260]){
+    const {show,find,mounted,viewport,close}=mountRoom(640,1,keyboardY,true)
+    const input=()=>find('message-input')[0]!
+    const draft='Jedan\nDva\nTri\nČetiri\nPet\nŠest'
+    try{
+      await show(group)
+      await act(async()=>input().onChangeText!(draft))
+      viewport.height=240
+      await show(group)
+      assert.equal(Object.assign({},...input().style!).maxHeight,58)
+      const bar=[...mounted].map(p=>Object.assign({},...[p.style].flat())).find(s=>s.marginTop===-4)!
+      assert.equal(bar.marginBottom,keyboardY?-16:0)
+      assert.equal(input().value,draft)
+      assert.equal(find('message-send').length,1)
+      assert.ok([...mounted].some(p=>p.accessibilityLabel==='Selidba, Zajednički razgovor, Opcije razgovora' && p.onPress))
+      Object.assign(viewport,{width:320,height:568,fontScale:2})
+      await show(group)
+      assert.equal(Object.assign({},...input().style!).maxHeight,keyboardY?58:128)
+      assert.equal(input().value,draft)
+    } finally {await close()}
+  }
+})
+
+test('the compact private header keeps the partner menu separate from the authorized group',async()=>{
+  const {show,find,mounted,viewport,insets,routes,close}=mountRoom(390,1)
+  const thread:models.Thread={...group,id:'direct',applicationId:'direct',kind:'AGREEMENT',agreementId:'job',
+    owner:false,partner:author,posts:[],last:null}
+  const contact=()=>[...mounted].find(p=>p.accessibilityLabel==='Primer, Privatan razgovor, Opcije razgovora')!
+  try{
+    viewport.height=320
+    insets.right=48
+    await show(thread,thread.id,true)
+    const groupButton=find('thread-group')[0]!
+    const target=Object.assign({},...[groupButton.style].flat())
+    assert.ok(target.minHeight>=48 && target.minWidth>=48)
+    await act(async()=>contact().onPress!())
+    await act(async()=>[...mounted].find(p=>p.label===author.name)!.onPress!())
+    assert.deepEqual(routes,['/osoba/sender'])
+    viewport.width=1280
+    await show(thread,thread.id,true)
+    await act(async()=>find('thread-group')[0].onPress!())
+    assert.deepEqual(routes,['/osoba/sender','/razgovor/group'])
+    await show({...thread,restricted:true},thread.id,true)
+    assert.equal(find('thread-group').length,0)
+    assert.equal(contact(),undefined)
+  } finally {await close()}
+})
+
+test('when two 320 dp columns fit, keep the agreement tabs and a reply on screen with the draft',async()=>{
+  const {show,find,mounted,viewport,insets,text,close}=mountRoom(640,1,undefined,true)
+  const post:models.Post={...voice,id:'regular',kind:'TEXT',text:'Termin?',mediaId:null,durationMs:null}
+  const thread:models.Thread={...group,id:'direct',applicationId:'direct',kind:'AGREEMENT',agreementId:'job',
+    owner:false,partner:author,posts:[post],last:post}
+  const frame=Object.getOwnPropertyDescriptor(globalThis,'requestAnimationFrame')
+  const snap=()=>{
+    const header=(find('room')[0]!.header as React.ReactElement<NodeProps>).props
+    const bar=[...mounted].map(p=>Object.assign({},...[p.style].flat())).find(s=>s.marginTop===-4)!
+    return [Object.assign({},...[header.style].flat()).flexDirection,bar?.flexDirection]
+  }
+  try{
+    globalThis.requestAnimationFrame=()=>0
+    viewport.height=240
+    await show(thread,thread.id,true)
+    await act(async()=>text('Termin?')[0].onPress!())
+    await act(async()=>find('message-reply')[0].onPress!())
+    await act(async()=>find('message-input')[0].onChangeText!('Može sutra.'))
+    assert.deepEqual(snap(),['row','row'])
+    assert.equal(find('detail-messages').length,1)
+    assert.equal(find('reply-preview').length,1)
+    Object.assign(viewport,{width:740,fontScale:2})
+    insets.right=50
+    await show(thread,thread.id,true)
+    assert.deepEqual(snap(),['row','row'])
+    insets.right=51
+    await show(thread,thread.id,true)
+    assert.deepEqual(snap(),[undefined,undefined])
+    assert.equal(find('message-input')[0].value,'Može sutra.')
+    assert.equal(find('reply-preview').length,1)
+    await act(async()=>find('cancel-reply')[0].onPress!())
+    assert.equal(find('reply-preview').length,0)
+    assert.equal(find('message-input')[0].value,'Može sutra.')
+  } finally {
+    if(frame)Object.defineProperty(globalThis,'requestAnimationFrame',frame)
+    else Reflect.deleteProperty(globalThis,'requestAnimationFrame')
+    await close()
   }
 })
 

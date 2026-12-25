@@ -5,6 +5,7 @@ import test from 'node:test'
 import React, { act, createElement as h } from 'react'
 import ts from 'typescript'
 import * as deadline from '../../src/jobs/deadline.ts'
+import * as layout from '../../src/ui/home-layout.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
@@ -51,9 +52,19 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     return null
   }
   type Pull={refreshing:boolean;onRefresh:()=>void}
-  type Layout={refreshControl?:React.ReactElement<Pull>;onLayout?:(e:{nativeEvent:{layout:{y:number;height:number}}})=>void;
-    onScroll?:(e:{nativeEvent:{contentOffset:{x:number;y:number}}})=>void;horizontal?:boolean;children?:React.ReactNode}
+  type Shift={x:number;animated:boolean}
+  type Move=(e:{nativeEvent:{contentOffset:{x:number;y:number};layoutMeasurement?:{width:number};contentSize?:{width:number}}})=>void
+  type Layout={refreshControl?:React.ReactElement<Pull>;onLayout?:(e:{nativeEvent:{layout:{y:number;height:number;width?:number}}})=>void;
+    ref?:React.Ref<{scrollTo:(change:Shift)=>void}>;snapToInterval?:number
+    onScroll?:Move;onMomentumScrollEnd?:Move;horizontal?:boolean;children?:React.ReactNode}
   let list:Layout={},feedFrame:Layout={},taskFrame:Layout={},rowScroll:Layout={}
+  const shifts:Shift[]=[]
+  function ScrollView(p:Layout) {
+    if(!p.horizontal)list=p
+    else if(p.onScroll)rowScroll=p
+    React.useImperativeHandle(p.ref,()=>({scrollTo:(change:Shift)=>{shifts.push(change)}}))
+    return box(p)
+  }
   const photos=new Set<string>()
   function Card({job,showApplicantPhotos}:{job:{id:string};showApplicantPhotos:boolean}) {
     React.useEffect(()=>{
@@ -74,13 +85,13 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     'react-native':{AppState:{addEventListener:(_:string,cb:(s:string)=>void)=>{
       events.add(cb);return {remove:()=>events.delete(cb)}
     }},View:(p:Layout)=>{if(p.onLayout)taskFrame=p;return box(p)},
-      ScrollView:(p:Layout)=>{if(!p.horizontal)list=p;else if(p.onScroll)rowScroll=p;return box(p)},RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>dimensions},
+      ScrollView,RefreshControl:noop,StyleSheet:{create:(a:unknown)=>a},useWindowDimensions:()=>dimensions},
     'expo-router':{useIsFocused:()=>focused,router:{push:(target:string)=>routes.push(target)}},'@/i18n':{useT:()=>(key:string)=>translations[key]??key},'./deadline.ts':deadline,
     '@tanstack/react-query':{useQueryClient:()=>cache},
     '@/data/requests':{useRead:()=>({data:feed,isError:offline,refetch:async()=>{feedReads++}})},
     '@/account/shared':{Retry:({reload}:{reload:()=>void})=>{retry=reload;return null}},'@/account/logic':{},
     '@/ui/page':{Screen:box},'@/ui/art':{},'@/ui/icons':{},'@/ui/controls':{T:noop,Touch},
-    '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':{homeLayout:()=>({interval:300})},
+    '@/ui/main-header':{MainHeader:noop},'@/ui/theme':{color:{},lift:{}},'@/ui/home-layout':layout,
     '@/ui/loading':{Reveal:(p:Layout)=>{feedFrame=p;return box(p)}},'@/entry/guide':{GuideInvitation:noop},'@/updates/play-notice':{PlayNotice:noop},
     '@/agreements/card':{},'@/jobs/card':{JobCard:Card},'@/jobs/application-card':{},
   }
@@ -96,8 +107,13 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
     links.get('Svi moji zadaci')!()
     assert.deepEqual(routes,['/zadaci?forMe=1','/moji-zadaci'])
     assert.deepEqual([...cards],['first','second','third','flexible','own'])
+    const step=layout.homeLayout(360,1,4).interval
+    await act(async()=>rowScroll.onScroll?.({nativeEvent:{contentOffset:{x:2*step,y:0}}}))
     await tick(2000)
     assert.deepEqual([...cards],['second','third','flexible','own'])
+    await t.test('the same suggestion stays first when the one before it expires',()=>{
+      assert.deepEqual(shifts.splice(0),[{x:step,animated:false}])
+    })
     assert.equal(events.size,1)
     await state('background')
     await tick(2001)
@@ -203,6 +219,75 @@ test('Home retires only expired suggestions in the foreground, on wake and on ta
       translations={}
       await draw()
       assert.ok(pair().every(({text,frame})=>!frame&&!text.onLayout))
+    })
+    await t.test('the measured screen inside side insets governs the rail, actions and photos after changes',async()=>{
+      dimensions={width:840,fontScale:1}
+      await draw()
+      const measure=(width:number)=>act(async()=>list.onLayout!({nativeEvent:{layout:{y:0,height:600,width}}}))
+      const swipe=(x:number,width:number)=>act(async()=>rowScroll.onScroll!({
+        nativeEvent:{contentOffset:{x,y:0},layoutMeasurement:{width}}}))
+      const moved=(x:number)=>assert.deepEqual(shifts.splice(0),[{x,animated:false}])
+      await measure(600)
+      assert.equal(rowScroll.snapToInterval,527)
+      await tick(150)
+      assert.deepEqual([...photos],['own'])
+      shifts.length=0
+      await swipe(527,600)
+      await tick(150)
+      assert.deepEqual([...photos],['next'])
+      assert.deepEqual(shifts,[])
+
+      await measure(840)
+      moved(347.5)
+      await swipe(0,600) // delayed native event from the narrower layout
+      await tick(149)
+      assert.deepEqual([...photos],['next'])
+      await tick(1)
+      assert.deepEqual([...photos].sort(),['last','next'])
+      feed.tasks.unshift(row('arrival'))
+      await draw()
+      moved(695)
+      assert.deepEqual([...photos].sort(),['last','next'])
+      await measure(1060)
+      await draw()
+      assert.deepEqual(shifts,[])
+      feed.tasks.shift()
+      await draw()
+      moved(347.5)
+      await measure(0)
+      assert.equal(rowScroll.snapToInterval,347.5)
+      await measure(320)
+      dimensions={width:400,fontScale:1.2}
+      await draw()
+      assert.ok(actions.get('home-post')!.frame && actions.get('home-earn')!.frame)
+      assert.deepEqual([...photos],['next'])
+      await measure(400)
+      assert.equal(actions.get('home-post')!.frame,undefined)
+
+      const tail=layout.homeLayout(400,1.2,3)
+      shifts.length=0
+      await act(async()=>rowScroll.onMomentumScrollEnd!({nativeEvent:{
+        contentOffset:{x:tail.maxOffset,y:0},layoutMeasurement:{width:400},contentSize:{width:400+tail.maxOffset}}}))
+      await tick(150)
+      assert.deepEqual([...photos],['last'])
+      assert.deepEqual(shifts,[])
+      await measure(840)
+      moved(347.5)
+      await swipe(347.5,720)
+      await measure(400)
+      moved(tail.maxOffset)
+      assert.deepEqual([...photos],['last'])
+      feed.tasks.push(row('after'))
+      await draw()
+      moved(2*tail.interval)
+      await act(async()=>rowScroll.onScroll!({nativeEvent:{
+        contentOffset:{x:0,y:0},layoutMeasurement:{width:400},contentSize:{width:400+tail.maxOffset}}}))
+      await tick(150)
+      assert.deepEqual([...photos],['last'])
+      await swipe(0,400)
+      await tick(150)
+      assert.deepEqual([...photos],['own'])
+      assert.deepEqual(shifts,[])
     })
     await t.test('retry after disconnection refreshes the bell and feed together',async()=>{
       offline=true

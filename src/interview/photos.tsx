@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native'
 import { CheckCircleIcon, XIcon } from '@/ui/icons'
 import { useT } from '@/i18n'
@@ -6,6 +6,7 @@ import { discardMedia, MediaPhoto, PhotoButton } from '@/media'
 import { blocked, chosenPhotos, messagePhotoBudget, photoPayload, publicationBatch, selectionPlan, type Checks } from '@/media/photo-decisions'
 import { PhotoNotice, useRetryTime } from '@/media/photo-notice'
 import { usePhotoCheck } from '@/media/use-photo-check'
+import { usePhotoPages } from '@/media/use-photo-pages'
 import { useAiChoice } from '@/privacy/ai'
 import { LinkButton, Notice, T, Touch } from '@/ui/controls'
 import { Sheet } from '@/ui/page'
@@ -239,24 +240,23 @@ function ReviewStatus({photos,disabled,id,index,visible}:Props & {id:string;inde
 export function ReviewPhotos({ photos, disabled }: Props) {
   const t=useT()
   const {ids,checks,busy,jump}=photos
-  const list=useRef<ComponentRef<typeof ScrollView>>(null)
-  const [width,measure]=useState(0)
-  const [selected,select]=useState(0)
-  const index=Math.max(0,Math.min(selected,ids.length-1))
+  const [selected,show]=useState(()=>({id:ids[0],page:0}))
+  const current=ids.indexOf(selected.id)
+  const index=current>=0 ? current : Math.max(0,Math.min(selected.page,ids.length-1))
+  const select=(page:number)=>show({id:ids[page],page})
   const lastJump=useRef<typeof jump>(undefined)
-  useEffect(()=>{
-    if (!width || !ids.length) { select(0);return }
+  useLayoutEffect(()=>{
     const next=jump && jump!==lastJump.current ? ids.indexOf(jump.id) : -1
-    if (next>=0) lastJump.current=jump
-    const page=next>=0?next:Math.min(selected,ids.length-1)
-    select(page)
-    list.current?.scrollTo({x:width*page,animated:false})
-  },[width,ids.length,jump])
+    if (next>=0) {
+      lastJump.current=jump
+      select(next)
+    } else if (selected.id!==ids[index] || selected.page!==index) select(index)
+  },[ids,index,jump,selected])
+  const {width,onLayout,pages}=usePhotoPages(ids.length,index,select)
   return <View style={s.gallery} testID="review-photos"
-    onLayout={e=>measure(e.nativeEvent.layout.width)}>
+    onLayout={onLayout}>
     {ids.length>0 && width>0 && <>
-      <ScrollView horizontal pagingEnabled ref={list} directionalLockEnabled style={s.pager}
-        onMomentumScrollEnd={e=>select(Math.round(e.nativeEvent.contentOffset.x/width))}
+      <ScrollView horizontal pagingEnabled {...pages} directionalLockEnabled style={s.pager}
         showsHorizontalScrollIndicator={false} testID="review-photo-strip">
         {ids.map((id,i)=>{
           const name=t('Fotografija {n}',{n:i+1})
@@ -279,7 +279,6 @@ export function ReviewPhotos({ photos, disabled }: Props) {
           const next=index+(actionName==='increment'?1:actionName==='decrement'?-1:0)
           if (next===index || next<0 || next>=ids.length) return
           select(next)
-          list.current?.scrollTo({x:width*next,animated:false})
         }}>
         {ids.map((id,i)=><View key={id} style={[s.dot,index===i && s.active,
           blocked(checks.known[id]?.result) && {backgroundColor:color.amber}]}/>)}

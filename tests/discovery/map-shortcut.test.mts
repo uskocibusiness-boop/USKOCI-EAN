@@ -57,6 +57,19 @@ test('the collapsed handle names the list even with zero results and one tap res
     }))
     assert.equal(fallback,isError?'Zadaci':'Učitavanje')
   }
+  handles.length=0
+  const compact=(pane:number)=>renderToStaticMarkup(React.createElement(exported.Summary,{
+    results:{first:{total:3},result:{}},level,compact:true,pane,setLevel:(next:number)=>{level=next},
+  }))
+  assert.equal(compact(320),quantities.countText('task',3,'sr-Latn'))
+  assert.equal(handles.length,0)
+  assert.equal(compact(0),'Lista · 3')
+  assert.match(handles[0]!.accessibilityLabel,/Prikažite celu listu/)
+  handles[0]!.onPress()
+  assert.equal(level,2)
+  compact(0)
+  handles[1]!.onPress()
+  assert.equal(level,0)
 })
 
 test('the icon stays centered until the top or a tap and never appears on remote or lowered lists',()=>{
@@ -111,4 +124,47 @@ test('the icon stays centered until the top or a tap and never appears on remote
   assert.deepEqual(commands,[])
   tap.onPress()
   assert.deepEqual(commands,[0])
+})
+
+test('the fixed column keeps server order, loads another page and suspends actions behind a short preview',()=>{
+  type Box={children?:React.ReactNode}
+  type Sheet=Box&{snapPoints:unknown[];index:number}
+  type Rows={data:{id:string}[];keyExtractor:(item:{id:string})=>string;onEndReached():void;onScrollBeginDrag?():void}
+  let rows!:Rows,sheet!:Sheet,loads=0,level=0
+  const noop=()=>null,view=({children}:Box)=>children
+  const modules:Record<string,unknown>={
+    react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    'react-native':{View:view,StyleSheet:{create:(s:unknown)=>s}},
+    'react-native-reanimated':{__esModule:true,default:{View:view},useAnimatedStyle:noop,useReducedMotion:()=>false,
+      useAnimatedScrollHandler:noop},
+    '@gorhom/bottom-sheet':{__esModule:true,default:(p:Sheet)=>{sheet=p;return p.children},
+      BottomSheetFlatList:(p:Rows)=>{rows=p;return null}},
+    './gestures.ts':{ListMotion:{Provider:view}},'./navigation.ts':navigation,'./results.ts':results,
+    '@/ui/theme':{color:{}},'@/ui/controls':{T:view,Touch:view},'@/ui/loading':{Reveal:view},
+    '@/ui/icons':{CaretUpIcon:noop},'@/region':region,
+    '@/i18n':{useT:()=>String,useLocale:()=>({t:String,language:'sr-Latn'})},'@/i18n/quantities':quantities,
+  }
+  const exported={} as {ResultsList:React.ComponentType<Record<string,unknown>>}
+  new Function('exports','require',source)(exported,(name:string)=>modules[name]??{})
+  const items=[{id:'b'},{id:'a'}]
+  function render(hidden:boolean,active:boolean) {
+    renderToStaticMarkup(React.createElement(exported.ResultsList,{
+      results:{items,first:{total:3},result:{hasNextPage:true,fetchNextPage:()=>{loads++}}},
+      pane:320,paneTop:56,compact:true,stops:[52,140,216],rail:0,summary:48,safe:24,extra:71,
+      level,hidden,active,setLevel:(next:number)=>{level=next},
+    }))
+    assert.equal(sheet.index,0)
+    assert.deepEqual(sheet.snapPoints,['100%'])
+    assert.deepEqual(rows.data.map(rows.keyExtractor),['b','a'])
+    rows.onEndReached()
+  }
+  render(false,true)
+  assert.equal(loads,1)
+  rows.onScrollBeginDrag?.()
+  assert.equal(level,2)
+  render(true,true)
+  render(false,false)
+  assert.equal(loads,1)
+  render(false,true)
+  assert.equal(loads,2)
 })

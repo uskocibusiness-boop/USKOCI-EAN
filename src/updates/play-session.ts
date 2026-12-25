@@ -1,8 +1,10 @@
 type Phase = 'unavailable' | 'available' | 'downloading' | 'downloaded' | 'cancelled' | 'failed'
-export type PlayStatus = { state: Phase; versionCode: number }
+export type PlayStatus = { state: Phase; versionCode: number; homeOnly?:boolean }
 export type PlayUpdates = {
   check(): Promise<PlayStatus>
   start(): Promise<PlayStatus>
+  startHome?(): Promise<PlayStatus>
+  leaveHome?(): void
   complete(): Promise<PlayStatus>
   addListener(event: 'onState', callback: (result: PlayStatus) => void): {remove():void}
 }
@@ -16,6 +18,8 @@ export function playSession(play: PlayUpdates | null, now = Date.now) {
   let value = initial
   let lastCheck = -Infinity
   let pending = false
+  let choosing = false
+  let checkAfterChoice = false
   let generation = 0
   let skip = 0
   const listeners = new Set<() => void>()
@@ -32,24 +36,32 @@ export function playSession(play: PlayUpdates | null, now = Date.now) {
       return
     }
     if (state === 'cancelled') skip = versionCode
-    publish({state:state==='cancelled'?'available':state,versionCode,busy:false,later:skip===versionCode})
+    publish({...(result.homeOnly?{homeOnly:true}:{}),state:state==='cancelled'?'available':state,versionCode,busy:false,later:skip===versionCode})
   }
-  async function request(op:'check'|'start'|'complete') {
+  async function request(op:'check'|'start'|'complete',home=false) {
     if (!play || pending) return
     pending = true
+    choosing = op==='start' && home && !!play.startHome && !!play.leaveHome
     lastCheck = now()
     const start = generation
     if (op!=='check') skip = 0
     if (value.versionCode) publish({...value,busy:true,later:op==='check' && value.later})
     try {
-      const result = await play[op]()
-      if (generation===start) receive(result)
+      const result = choosing && play.startHome ? await play.startHome() : await play[op]()
+      // Play can report progress before the user backs out of its full-screen flow.
+      const cancelled=choosing && result.state==='cancelled' && value.state==='downloading'
+        && value.versionCode===result.versionCode
+      if (generation===start || cancelled) receive(result)
     } catch {
       // A Play outage must never block the rest of the app.
       if (generation===start && value.busy)
         publish({...value,busy:false,state:op==='check'?value.state:'failed'})
     } finally {
       pending = false
+      choosing = false
+      const refresh = checkAfterChoice && value.state==='downloading' && value.homeOnly
+      checkAfterChoice = false
+      if (refresh) void request('check')
     }
   }
   return {
@@ -73,14 +85,19 @@ export function playSession(play: PlayUpdates | null, now = Date.now) {
         }
       }
     },
-    check() {
+    check(resumed=false) {
+      // Returning from Play may precede the dialog result. Reconcile once,
+      // only if the operation actually progressed. Declining stays deferred.
+      if (resumed && choosing) { checkAfterChoice=true;return }
+      if (resumed && value.state==='downloading' && value.homeOnly) return request('check')
       const elapsed = now()-lastCheck
       if (elapsed >= 0 && elapsed < (value.state==='downloading' ? 10_000 : 30*60_000)) return
       return request('check')
     },
-    activate() {
+    installing() { return choosing || (value.state==='downloading' && !!value.homeOnly) },
+    activate(home=false) {
       if (value.state==='downloaded') return request('complete')
-      if (value.state==='available' || value.state==='failed') return request('start')
+      if (value.state==='available' || value.state==='failed') return request('start',home)
     },
     defer() {
       if (value.busy || !value.versionCode) return

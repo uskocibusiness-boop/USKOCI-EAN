@@ -135,3 +135,61 @@ test('a transient Play service failure keeps the existing action usable',async()
   assert.deepEqual(actions,['check','start'])
   stop()
 })
+
+test('older native builds keep flexible even when the new screen requests Home mode',async()=>{
+  const {updates,actions}=session()
+  await updates.check()
+  await updates.activate(true)
+  assert.deepEqual(actions,['check','start'])
+})
+
+test('returning to the app rechecks managed progress before the normal throttle',async()=>{
+  const {updates,bridge,actions}=session()
+  bridge.startHome=async()=>({...available,state:'downloading',homeOnly:true})
+  bridge.leaveHome=()=>{}
+  await updates.check()
+  await updates.activate(true)
+  assert.equal(updates.installing(),true)
+  await updates.check()
+  assert.deepEqual(actions,['check'])
+  await updates.check(true)
+  assert.deepEqual(actions,['check','check'])
+  assert.equal(updates.installing(),false)
+})
+
+test('a cancellation after progress is final while a completed flexible download wins',async()=>{
+  for(const done of [false,true]){
+    const {updates,bridge,actions,listener}=session()
+    const stop=updates.subscribe(()=>{})
+    let finish!:(status:PlayStatus)=>void
+    bridge.startHome=()=>new Promise(resolve=>{finish=resolve})
+    bridge.leaveHome=()=>{}
+    await updates.check()
+    const pending=updates.activate(true)
+    listener()!(done?downloaded:{...available,state:'downloading',homeOnly:true})
+    await updates.check(true)
+    finish({...available,state:'cancelled'})
+    await pending
+    assert.deepEqual(actions,['check'])
+    assert.equal(updates.current().later,!done)
+    assert.equal(updates.current().state,done?'downloaded':'available')
+    stop()
+  }
+})
+
+test('foreground while starting a flexible fallback preserves the ten-second limit',async()=>{
+  const {updates,bridge,actions,tick}=session()
+  let finish!:(status:PlayStatus)=>void
+  bridge.startHome=()=>new Promise(resolve=>{finish=resolve})
+  bridge.leaveHome=()=>{}
+  await updates.check()
+  const pending=updates.activate(true)
+  await updates.check(true)
+  finish({...available,state:'downloading'})
+  await pending
+  await updates.check(true)
+  assert.deepEqual(actions,['check'])
+  tick(10_000)
+  await updates.check()
+  assert.deepEqual(actions,['check','check'])
+})

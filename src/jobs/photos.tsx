@@ -1,9 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useIsFocused } from 'expo-router'
 import { useReducedMotion } from 'react-native-reanimated'
 import { useLocale } from '@/i18n'
 import { MediaPhoto } from '@/media'
+import { usePhotoPages } from '@/media/use-photo-pages'
 import { Touch } from '@/ui/controls'
 import { ArrowsOutSimpleIcon } from '@/ui/icons'
 import { Screen } from '@/ui/page'
@@ -19,29 +20,18 @@ function PhotoPages({ids,index,label,select,open}:Pages) {
   const {height,fontScale}=useWindowDimensions()
   // Leave space for the title and fixed action on a short text-scaled screen.
   const maxHeight=Math.max(128,Math.min(290,height*.38/Math.max(1,fontScale)))
-  const [width,measure]=useState(0)
-  const list=useRef<ComponentRef<typeof ScrollView>>(null)
+  const {width,onLayout,pages}=usePhotoPages(ids.length,index,i=>select(ids[i]))
   const name=open?'job-photo':'job-photo-viewer'
-  // The inline frame is inside the page margins. The modal has a separate
-  // safe area. Reposition both by photo after resizing or using the picker.
-  useLayoutEffect(()=>{
-    if (width) list.current?.scrollTo({x:width*index,animated:false})
-  },[width,index])
   function page(id:string,i:number) {
     const image=<MediaPhoto mediaId={id} label={label(i)} fit="contain" style={s.image} retryDownload={!open}/>
     return open ? <Touch quiet testID={'job-photo-'+i} onPress={()=>open(id)} style={s.fill}
       accessibilityLabel={label(i)} accessibilityHint={t('Uvećajte fotografiju')}>{image}</Touch> : image
   }
   return <View style={open?[s.inline,{maxHeight}]:s.fill} testID={name+'-viewport'}
-    onLayout={e=>measure(e.nativeEvent.layout.width)}>
-    {ids.length===1 ? page(ids[0],0) : width>0 && <ScrollView ref={list} style={s.fill} horizontal pagingEnabled
+    onLayout={onLayout}>
+    {ids.length===1 ? page(ids[0],0) : width>0 && <ScrollView {...pages} style={s.fill} horizontal pagingEnabled
       directionalLockEnabled bounces={false} overScrollMode="never" showsHorizontalScrollIndicator={false}
-      testID={name+'-pages'} contentContainerStyle={s.track} contentOffset={{x:width*index,y:0}}
-      onMomentumScrollEnd={({nativeEvent:{contentOffset,layoutMeasurement}})=>{
-        if (Math.abs(layoutMeasurement.width-width)>1 || !Number.isFinite(contentOffset.x)) return
-        const next=Math.max(0,Math.min(ids.length-1,Math.round(contentOffset.x/width)))
-        select(ids[next])
-      }}>
+      testID={name+'-pages'} contentContainerStyle={s.track} contentOffset={{x:width*index,y:0}}>
       {ids.map((id,i)=><View key={id} style={{width,height:'100%'}} accessibilityElementsHidden={i!==index}
         importantForAccessibility={i===index?'auto':'no-hide-descendants'}>
         {Math.abs(i-index)<=1 && page(id,i)}

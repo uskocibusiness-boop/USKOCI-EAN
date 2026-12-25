@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import * as navigation from '../../src/discovery/navigation.ts'
 import { audienceSize, audienceThumb, mapShortcutOpacity, mapShortcutSpace, pullDestination,
   quickLayout, settledLevel, startsOnGrip, tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
 import { heights } from '../../src/discovery/results.ts'
@@ -12,6 +13,47 @@ test('the toolbar stacks for compact devices and large text, long filters remain
     assert.ok(toolbarSize(width, 1.5).chipLimit <= width - 60)
     assert.ok(toolbarSize(width, 1.5).chipLimit <= 360)
   }
+})
+
+test('a measured column leaves room for both the map and scrollable selection without changing the phone layout', () => {
+  const { discoveryLayout } = navigation
+  assert.equal(typeof discoveryLayout,'function')
+  for (const width of [390, 539, 540, 552, 640, 779, 780, 960, 1280]) {
+    for (const height of [216, 296, 336, 375, 576, 696, 820]) for (const scale of [1, 2]) {
+      const bar = scale === 1 ? 95 : 104
+      const top = (height - bar < 330 ? [56,63] : [105,128])[scale-1]
+      const size = {width,height}
+      const {pane,compact,peekHeight,mapTop,toolsWidth,overlay} = discoveryLayout(size,bar,top,false)
+      assert.equal(!!pane,width>=780 || (compact && width>=540))
+      assert.equal(pane,discoveryLayout(size,bar,0,false).pane)
+      assert.equal(discoveryLayout(size,bar,top,true).pane,0)
+      assert.ok(peekHeight >= 48 && peekHeight+top+bar <= height)
+      if (pane) {
+        assert.ok(pane>=280 && pane<=480)
+        assert.ok(width-pane >= (width>=780 ? 420 : 260))
+        assert.equal(mapTop,toolsWidth?0:top)
+        assert.ok(height-bar-mapTop >= 112)
+        assert.equal(overlay,false)
+      } else if (!overlay) {
+        assert.ok(height-bar-mapTop-peekHeight >= 48)
+      }
+    }
+  }
+  const phone = discoveryLayout({width:390,height:820},95,57,false)
+  assert.equal(phone.compact,false)
+  assert.equal(phone.peekHeight,820-95-57-125)
+})
+
+test('the column is fixed and a narrow low window has only a map and a full list', () => {
+  assert.equal(settledLevel(0,[0],false),-1)
+  for (const busy of [false,true]) {
+    assert.equal(settledLevel(197,[197,56],busy), busy ? -1 : 0)
+    assert.equal(settledLevel(56,[197,56],busy), busy ? -1 : 2)
+    assert.equal(settledLevel(115,[197,56],busy),-1)
+  }
+  assert.equal(mapShortcutOpacity(quickLayout(56,0,56,0,false,52)),0)
+  assert.equal(mapShortcutOpacity(quickLayout(56,0,56,40,false,52)),1)
+  assert.equal(mapShortcutOpacity(quickLayout(56,0,197,40,false,52)),0)
 })
 
 test('very large Serbian labels keep whole words on narrow screens without widening the audience rail', () => {

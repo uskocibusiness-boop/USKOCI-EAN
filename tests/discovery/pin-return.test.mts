@@ -8,6 +8,7 @@ import * as filters from '../../src/discovery/filters.ts'
 import * as focus from '../../src/discovery/focus.ts'
 import * as navigation from '../../src/discovery/navigation.ts'
 import * as results from '../../src/discovery/results.ts'
+import {visibleFrame} from '../../src/map/geometry.ts'
 import type { MapCamera, TaskMapProps } from '../../src/map/types.ts'
 
 const require=createRequire(import.meta.url)
@@ -32,24 +33,36 @@ test('closing a map selection restores the first view except for a direct link o
   const first={pins,items,total:2,onSite:2}
   const requests=new Set<string>(),moves:MapCamera[]=[]
   let map!:TaskMapProps,dismiss!:()=>void,link:string|undefined,focused=true
-  type Box={children?:React.ReactNode;onLayout?(event:unknown):void}
-  type Card={job?:{id:string};dismiss():void;measure(height:number):void}
+  type Box={children?:React.ReactNode;testID?:string;style?:object[];onLayout?(event:unknown):void}
+  type Card={job?:{id:string};dismiss():void;measure(height:number):void;height:number;pane:number}
+  type List={pane:number;hidden:boolean;level:number;setLevel(n:number):void;revision:number}
+  let size={width:360,height:710},bar=64,safe=12,mounts=0
+  const preview={} as {SelectedCard:React.ComponentType<Card>}
+  let card!:Card,list!:List
+  const resize=async(width:number,height:number)=>{
+    size={width,height};bar=95;safe=24
+    await render()
+  }
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View:(p:Box)=>{
-      React.useLayoutEffect(()=>p.onLayout?.({nativeEvent:{layout:{width:360,height:710}}}),[])
+    'react-native':{ScrollView:(p:Box)=>p.children,View:(p:Box)=>{
+      const selected=p.testID==='map-selection'
+      const height=selected?Math.min(200,Object.assign({},...p.style!).maxHeight):size.height
+      React.useLayoutEffect(()=>p.onLayout?.({nativeEvent:{layout:{width:size.width,height}}}),[height,size.width])
       return p.children
     },StyleSheet:{create:(s:unknown)=>s}},
     'react-native-reanimated':{__esModule:true,default:{View:noop},useReducedMotion:noop,useAnimatedStyle:noop,
       useAnimatedReaction:noop,useSharedValue:noop,useDerivedValue:noop},
-    'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:12})},
+    'react-native-safe-area-context':{useSafeAreaInsets:()=>({bottom:safe})},
     'expo-router':{useIsFocused:()=>focused,useFocusEffect:noop,useLocalSearchParams:()=>({selectedId:link}),
       useNavigation:()=>({setParams:noop})},
-    '@/ui/theme':{color:{}},'@/ui/page':{Screen:(p:Box)=>p.children},'@/ui/map-tabs':{useMapTabs:()=>({height:64})},
-    '@/auth/account':{useAccount:()=>({account:{profile:{market:'RS'}}})},'@/i18n':{useLocale:()=>({language:'sr-Latn',t:String})},
+    '@/ui/theme':{color:{}},'@/ui/page':{Screen:(p:Box)=>p.children},'@/ui/map-tabs':{useMapTabs:()=>({height:bar})},
+    '@/auth/account':{useAccount:()=>({account:{profile:{market:'RS'}}})},'@/i18n':{useT:()=>String,useLocale:()=>({language:'sr-Latn',t:String})},
+    '@/ui/loading':{Reveal:(p:Box)=>p.children},'@/jobs/card':{JobCard:noop},
     '@/map':{TaskMap:(p:TaskMapProps)=>{
       map=p
       React.useLayoutEffect(()=>{
+        mounts++
         p.onStatus?.('ready')
         p.onCamera?.({...initial,bounds,frame:bounds},'initial')
       },[])
@@ -74,17 +87,21 @@ test('closing a map selection restores the first view except for a direct link o
       requests.add(JSON.stringify(filters.searchBody(f)))
       return {first,items,pins,body:{},result:{}}
     },useSelected:()=>({})},
-    './location.tsx':{useLocationRequest:()=>({busy:false})},'./list.tsx':{ResultsList:noop},
+    './location.tsx':{useLocationRequest:()=>({busy:false})},'./list.tsx':{ResultsList:(p:List)=>{list=p;return null}},
     './peek.tsx':{RemoteSelection:noop,SelectedCard:(p:Card)=>{
-      dismiss=p.dismiss
-      React.useLayoutEffect(()=>p.measure(200),[p.job?.id])
-      return null
+      card=p;dismiss=p.dismiss
+      return h(preview.SelectedCard,p)
     }},
-    './toolbar.tsx':{Toolbar:(p:{measure(height:number):void})=>{
-      React.useLayoutEffect(()=>p.measure(96),[])
+    './toolbar.tsx':{Toolbar:(p:{compact:boolean;selected:boolean;measure(height:number):void})=>{
+      const height=p.compact?56:p.selected?57:105
+      React.useLayoutEffect(()=>p.measure(height),[height])
       return null
     }},
   }
+  const peek=ts.transpileModule(readFileSync(new URL('../../src/discovery/peek.tsx',import.meta.url),'utf8'),{
+    fileName:'peek.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
+  }).outputText
+  new Function('exports','require',peek)(preview,(key:string)=>modules[key]??{})
   const source=ts.transpileModule(readFileSync(new URL('../../src/discovery/screen.tsx',import.meta.url),'utf8'),{
     fileName:'screen.tsx',compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2022},
   }).outputText
@@ -93,6 +110,25 @@ test('closing a map selection restores the first view except for a direct link o
   const render=()=>run(()=>root.render(h(exported.DiscoveryScreen,{key:link??'map'})))
   await render()
   await run(()=>map.onSelect?.('a'))
+  assert.equal(moves.length,1)
+  // A landscape phone, a cutout, a low freeform window and an unfolded device.
+  // Layout alone must not refetch the area, remount the map or issue another move.
+  const revision=list.revision
+  for (const [width,height] of [[640,296],[552,296],[640,216],[960,576],[960,696],[390,820]]) {
+    await resize(width,height)
+    const frame=visibleFrame({width:width-(card.pane||0),height},map.insets)
+    assert.ok(frame && frame.height>=120,`missing map at ${width} × ${height}`)
+    assert.equal(card.pane,list.pane)
+    assert.equal(!!card.pane,width>=540)
+    assert.equal(card.job?.id,'a')
+    assert.equal(map.selectedId,'a')
+    assert.equal(map.interactive,true)
+    assert.equal(list.revision,revision)
+    assert.equal(list.hidden,height!==696)
+    await run(()=>map.onCamera?.({...initial,bounds,frame:bounds},'layout'))
+    assert.deepEqual([mounts,moves.length,requests.size],[1,1,1])
+  }
+  // Equal-height cards still need one first measurement for each selection.
   await run(()=>map.onSelect?.('b'))
   focused=false;await render()
   focused=true;await render()
@@ -101,9 +137,22 @@ test('closing a map selection restores the first view except for a direct link o
   await run(()=>dismiss())
   assert.deepEqual(moves,[...pins.map(p=>({center:{longitude:p.longitude,latitude:p.latitude},zoom:15})),initial])
   assert.equal(map.selectedId,null)
+  await run(()=>list.setLevel(2))
+  assert.equal(map.interactive,false)
+  await resize(960,576)
+  assert.equal(map.interactive,true)
+  assert.equal(list.level,2)
+  await resize(390,820)
+  assert.equal(map.interactive,false)
+  await run(()=>list.setLevel(0))
 
   await run(()=>map.onSelect?.('a'))
   await run(()=>map.onMoving?.(true,'gesture'))
+  await run(()=>map.onMoving?.(false))
+  await run(()=>map.onCamera?.({...initial,bounds,frame:bounds},'gesture'))
+  await resize(640,296)
+  assert.equal(map.selectedId,'a')
+  assert.deepEqual([mounts,moves.length,requests.size],[1,4,1])
   await run(()=>map.onClear?.())
   assert.equal(moves.length,4)
   link='b'

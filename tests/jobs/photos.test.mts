@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 import React, { act, createElement as h } from 'react'
 import ts from 'typescript'
+import * as photoPages from '../../src/media/use-photo-pages.ts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
@@ -16,6 +17,8 @@ type Control={
   accessibilityLabel?:string;accessibilityState?:{selected:boolean};accessibilityValue?:{now:number}
   onPress?():void;onBack?():void;onRequestClose?():void
   onLayout?(e:{nativeEvent:{layout:{width:number}}}):void
+  onContentSizeChange?(width:number,height:number):void
+  onScrollBeginDrag?():void
   onMomentumScrollEnd?(e:{nativeEvent:{contentOffset:{x:number};layoutMeasurement:{width:number}}}):void
   onAccessibilityAction?(e:{nativeEvent:{actionName:string}}):void
 }
@@ -29,9 +32,22 @@ test('job photos in the task and shared agreement description',async suite=>{
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
   const mounted=new Set<Control>()
   const scroll=new Map<string,Position>()
+  let opened=0
+  function media(p:Control) {
+    React.useLayoutEffect(()=>{opened++},[p.mediaId,p.retryDownload])
+    return h(widget,p)
+  }
+  let native:{width:number;content:number;x:number;commands:number}|undefined
   function widget(p:Control) {
     React.useLayoutEffect(()=>{mounted.add(p);return ()=>{mounted.delete(p)}})
-    React.useImperativeHandle(p.ref,()=>({scrollTo:position=>scroll.set(p.testID??'picker',position)}))
+    React.useImperativeHandle(p.ref,()=>({scrollTo:position=>{
+      scroll.set(p.testID??'picker',position)
+      if (native && p.testID==='job-photo-viewer-pages') {
+        // An Android scroll cannot go past the old content's right edge.
+        native.x=Math.min(position.x,Math.max(0,native.content-native.width))
+        native.commands++
+      }
+    }}))
     if (p.visible===false || typeof p.children==='string') return null
     return h(React.Fragment,null,p.children,p.footer)
   }
@@ -54,10 +70,11 @@ test('job photos in the task and shared agreement description',async suite=>{
   const mocks:Record<string,unknown>={
     '@tanstack/react-query':{useQueryClient:noop},
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    '@/media/use-photo-pages':photoPages,
     'react-native':{View:widget,Modal:widget,ScrollView:widget,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>dimensions},
     'react-native-reanimated':{useReducedMotion:()=>true},'expo-router':{useIsFocused:()=>focused},
     '@/auth/account':{useAccount:()=>({account:{userId:'viewer'}})},'@/data/requests':{useRead:()=>({data:job})},
-    '@/alerts/use-activity':{useActivity:()=>({})},'@/media':{MediaPhoto:widget},
+    '@/alerts/use-activity':{useActivity:()=>({})},'@/media':{MediaPhoto:media},
     '@/ui/controls':{T:widget,Touch:widget,Button:widget},'@/ui/page':{Screen:widget,Rule:noop},
     '@/ui/theme':{color:{}},'@/ui/loading':{Reveal:widget},'@/ui/icons':new Proxy({},{get:()=>noop}),
     '@/i18n':{useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':{timeAgo:noop},
@@ -134,6 +151,63 @@ test('job photos in the task and shared agreement description',async suite=>{
       assert.equal(current(),6)
       await swipe(frame,292,-3)
       assert.equal(current(),1)
+    })
+    await suite.test('the expanded last photo realigns after Android lays out the wider track',async()=>{
+      await show(['blue','red'])
+      await layout(frame,300)
+      await press('job-photo-1')
+      const pane={width:960,content:1920,x:0,commands:0}
+      native=pane
+      const pages=()=>control(viewer+'-pages')
+      const resize=async(width:number)=>{
+        pane.width=width
+        await layout(viewer,width)
+      }
+      const content=(width:number,height=480)=>fire(()=>{
+        pane.content=width
+        pages().onContentSizeChange?.(width,height)
+      })
+      await resize(960)
+      await content(1920)
+      assert.equal(pane.x,960)
+      const initialReaders=opened
+      await resize(1080/1.75)
+      await content(pane.width*2)
+      assert.equal(pane.x,pane.width)
+      await resize(960)
+      await content(2*1080/1.75)
+      await content(1920)
+      assert.equal(pane.x,960,'the second image must fill the viewport after widening')
+      assert.equal(current(),2)
+      const commands=pane.commands
+      await content(1920,300)
+      assert.equal(pane.commands,commands,'a height-only change must not interrupt a swipe')
+      await fire(()=>pages().onScrollBeginDrag?.())
+      await resize(620)
+      await content(1240)
+      await resize(960)
+      await content(1920)
+      await swipe(viewer,960,0)
+      assert.equal(current(),2,'a drag started before the resize must not replace the selected ID')
+      assert.equal(pane.x,960)
+      await resize(620)
+      await content(1240)
+      assert.equal(pane.x,620)
+      await fire(()=>pages().onScrollBeginDrag?.())
+      await swipe(viewer,620,0)
+      assert.equal(current(),1)
+      assert.equal(pane.x,0)
+      await press('choose-job-photo-1')
+      await resize(0)
+      assert.ok(find(viewer+'-pages'),'transient zero width keeps mounted readers')
+      await resize(960)
+      await content(1920)
+      assert.equal(pane.x,960)
+      assert.equal(control('choose-job-photo-1').accessibilityState?.selected,true)
+      assert.equal(opened,initialReaders,'resizing the same two images must not reopen readers')
+      native=undefined
+      await fire(()=>control(viewer).onBack!())
+      await fire(()=>root.render(null))
     })
     await suite.test('the agreement keeps the selected ID on refresh and drops a removed image or a hidden viewer',async()=>{
       await agreement(['a','b','c'])

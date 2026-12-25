@@ -10,10 +10,10 @@ import React, {act,createElement as h} from 'react'
 const require = createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const no=()=>null, clean=()=>({remove:no})
-type Control = {testID?:string; children?:React.ReactNode}
+type Control = {testID?:string; label?:string; children?:React.ReactNode}
 const controls=new Map()
 function capture(p:Control){
- React.useLayoutEffect(()=>{const key=p.testID;if(key){controls.set(key,p);return ()=>{controls.delete(key)}}})
+ React.useLayoutEffect(()=>{const key=p.testID??p.label??(typeof p.children==='string'?p.children:undefined);if(key){controls.set(key,p);return ()=>{controls.delete(key)}}})
 }
 function View(p:Control){capture(p);return p.children??null}
 function T(p:Control){capture(p);return null}
@@ -23,7 +23,9 @@ const code=(path:string)=>ts.transpileModule(fs.readFileSync(new URL('../../src/
 const panel=code('index.tsx'),microphone=code('capture.ts')
 
 type Root = {render(element: React.ReactNode):void; unmount():void}
-async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='staging',work=false){
+const firstAnswers=['existing','blocked','retry','granted','stale'] as const
+async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='staging',work=false,first?:typeof firstAnswers[number]){
+ let authorize!:()=>void,settings=0,checks=0
  let grants=0,allowed=false,sessionReads=0,nativeSpeech=0,streams=0,uuid=0
  let stream!:Stream,socket!:Socket,authChange!:(event:string,user:null)=>void
  let modal=false,delay=false,wake!:()=>void,granted=false
@@ -72,7 +74,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  }
  const mods:Record<string,unknown>={
   react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-  'react-native':{Platform:{OS:os,Version:target==='local'?34:26},AppState:state,View,ScrollView:View,ActivityIndicator:no,Keyboard:{dismiss:no},
+  'react-native':{Linking:{openSettings:async()=>{settings++}},Platform:{OS:os,Version:target==='local'?34:26},AppState:state,View,ScrollView:View,ActivityIndicator:no,Keyboard:{dismiss:no},
     useWindowDimensions:()=>({height:720,width:360}),StyleSheet:{create:(s:unknown)=>s},AccessibilityInfo:{isScreenReaderEnabled:async()=>false,addEventListener:clean}},
   'react-native-reanimated':{__esModule:true,default:{View},withSequence:(a:number)=>a,withTiming:(a:number)=>a,withDelay:no,useAnimatedStyle:(fn:()=>unknown)=>fn(),useReducedMotion:()=>false,
    useSharedValue:(a:number)=>React.useMemo(()=>({get:()=>a,set:no}),[])},
@@ -80,12 +82,14 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
   'expo-audio':{AudioModule:{AudioStream:Stream},setAudioModeAsync:async({allowsRecording}:{allowsRecording:boolean})=>{
     if(delayedReset && !allowsRecording)await new Promise<void>(resolve=>{reset=resolve})
   },
-    getRecordingPermissionsAsync:async()=>({granted,canAskAgain:true}),
+    getRecordingPermissionsAsync:async()=>{checks++;return {granted,canAskAgain:first!=='existing'}},
     requestRecordingPermissionsAsync:async()=>{
       grants++
+      if(first)status(os==='ios'?'inactive':'background')
+      if(first==='stale')await new Promise<void>(resolve=>{wake=resolve})
       if(modal)status('inactive')
       granted=allowed
-      return {granted}
+      return {granted,canAskAgain:first==='retry'}
     }},
   'expo-crypto':{randomUUID:()=>String(++uuid)},'expo-router':{useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
   '@/ui/icons':new Proxy({},{get:()=>no}),'@/ui/theme':{color:{}},'@/ui/page':{useBack:no},
@@ -108,13 +112,41 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  const {Dictation}=load(panel) as typeof import('../../src/dictation/index.tsx')
  let voiceAllowed=false,requests=0,keyboards=0
  const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,onKeyboard:()=>{keyboards++},conversationKey:key,voiceAllowed:()=>voiceAllowed,
-   requestVoice:()=>{requests++},onText:(...args)=>{assert.equal(args.length,1);received.push(args[0])},onBusy:v=>busy.push(v)})))
+   requestVoice:cb=>{requests++;authorize=cb},onText:(...args)=>{assert.equal(args.length,1);received.push(args[0])},onBusy:v=>busy.push(v)})))
  const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
  const click=(id:string)=>act(async()=>{get(id).onPress()})
  const press=()=>click('begin')
  await render('one')
  assert.deepEqual([grants,sessionReads,streams,calls.length],[0,0,0,0])
  await press()
+ if(first){
+   assert.equal(requests,1)
+   assert.equal(checks,0)
+   voiceAllowed=true
+   allowed=first==='granted'
+   await render('one')
+   await act(async()=>authorize())
+   if(first==='stale'){
+     await render('two')
+     await act(async()=>wake())
+   }
+   await act(async()=>status('active'))
+   const hint='Za diktiranje dozvolite pristup mikrofonu.',link='Otvorite podešavanja telefona'
+   const blocked=first==='blocked' || first==='existing'
+   assert.equal(controls.has(hint),blocked || first==='retry')
+   assert.equal(controls.has(link),blocked)
+   assert.equal(settings,0)
+   assert.ok(!get('begin').disabled && controls.has('interview-keyboard'))
+   if(blocked){
+     await act(async()=>controls.get(link).onPress())
+     assert.equal(settings,1)
+     assert.ok(!controls.has(link) && !controls.has(hint))
+   }
+   assert.deepEqual([checks,grants],[1,first==='existing'?0:1])
+   assert.deepEqual([nativeSpeech,sessionReads,streams,calls.length,busy.length,received.length],[0,0,0,0,0,0])
+   await act(async()=>root.render(null))
+   return
+ }
  if(target==='local'){
    assert.equal(requests,0,'local recognition sends no voice to an external service')
    assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[1,0,0,0,0])
@@ -299,6 +331,11 @@ test('tap to dictate, metering, denial, silence, delayed ready, editable text, i
   await exercise(root,tick,'android')
   await exercise(root,tick,'ios','staging',true)
   await exercise(root,tick,'android','local')
+  for(const os of ['ios','android'])for(const first of firstAnswers){
+    await t.test(os+' microphone after voice consent: '+first,async()=>{
+      await exercise(root,tick,os,os==='ios'?'appstore':'play',false,first)
+    })
+  }
  } finally {
   await act(async()=>root.unmount())
   for(const key of ['window','document','IS_REACT_ACT_ENVIRONMENT']) Reflect.deleteProperty(globalThis,key)

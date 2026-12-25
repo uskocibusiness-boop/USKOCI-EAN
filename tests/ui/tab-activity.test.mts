@@ -18,7 +18,7 @@ const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const empty=()=>null
 type Props={
-  children?:React.ReactNode;testID?:string;badge?:number;visible?:boolean;accessibilityRole?:string
+  children?:React.ReactNode;testID?:string;visible?:boolean;accessibilityRole?:string
   accessibilityLabel?:string;accessibilityState?:{selected?:boolean};onPress?:()=>void
   pointerEvents?:string;accessibilityElementsHidden?:boolean;importantForAccessibility?:string
   entering?:unknown;style?:unknown;numberOfLines?:number;maxFontSizeMultiplier?:number
@@ -74,12 +74,13 @@ test('the four tabs, bell and conversation cards share one read but count differ
         React.useEffect(()=>apply(value),[value])
       }},
     'react-native-worklets':{scheduleOnRN:(fn:(v:boolean)=>void,v:boolean)=>fn(v)},
+    '@/updates/play-notice':{PlayFrame:capture},
     '@/ui/map-tabs':{MapTabsProvider:capture,useMapTabs:()=>({height:70,hidden:{get:()=>hidden}})},
     '@/ui/nav-layout':layout,'@/ui/nav-icon':{NavIcon:empty},'@/ui/controls':ui,'./controls':ui,
     '@/ui/theme':theme,'./theme':theme,'@/ui/page':{Rule:empty},'./art':{Logo:empty},
     '@/i18n':{useLocale:()=>({language:cyrl?'sr-Cyrl':'sr-Latn',t}),useT:()=>t},
     '@/auth/account':{useAccount:()=>({account:{profile:{name:'Test'}}})},'@/account/shared':{Portrait:empty},
-    '@/ui/icons':{ChatCircleIcon:empty,ArrowBendUpLeftIcon:empty},'@/ui/home-layout':{cardTitleLayout:empty},
+    '@/ui/icons':{BellIcon:empty,ChatCircleIcon:empty,ArrowBendUpLeftIcon:empty},'@/ui/home-layout':{cardTitleLayout:empty},
     '@/jobs/card':{JobFacts:empty,PriceLine:empty,Tag:empty},'@/jobs/format':format,'@/account/service-capacity':capacity,
     './models':agreements,'./deadline.ts':deadlines,'@/jobs/deadline':deadlines,
     './activity':counters,'@/alerts/activity':counters,
@@ -119,7 +120,8 @@ test('the four tabs, bell and conversation cards share one read but count differ
     assert.equal(reads,1)
     assert.equal(client.getQueryCache().find({queryKey:key})?.getObserversCount(),2)
     assert.equal(clocks,1)
-    assert.equal(inputs.get('alerts')?.badge,22)
+    assert.equal(inputs.get('alerts')?.accessibilityLabel,'Obaveštenja, Nepročitano 22')
+    assert.equal(badge('alerts-count'),'22')
     assert.equal(badge('activity-poruke'),'7')
     assert.equal(badge('activity-dogovori'),'1')
     assert.equal(badge('unread-a'),'4')
@@ -129,7 +131,8 @@ test('the four tabs, bell and conversation cards share one read but count differ
     await act(async()=>{change!(true);initial(false)})
     assert.equal(inputs.get('activity-poruke')?.entering,undefined)
     await render({...data,unread:0})
-    assert.equal(inputs.get('alerts')?.badge,0)
+    assert.equal(inputs.get('alerts')?.accessibilityLabel,'Obaveštenja')
+    assert.ok(!inputs.has('alerts-count'))
     assert.equal(badge('activity-poruke'),'7')
     await render({...data,threads:threads.slice(1),decisions:[]})
     assert.equal(clocks,0)

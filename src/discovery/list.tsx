@@ -25,6 +25,9 @@ import { nextLevel, type Level } from './results.ts'
 type Props = {
   filters: Filters
   listOnly: boolean
+  pane: number
+  paneTop: number
+  compact: boolean
   results: ReturnType<typeof useResults>
   level: Level
   setLevel: (level: Level) => void
@@ -46,17 +49,17 @@ type Props = {
   revision: number
 }
 
-function Summary({ listOnly: remote, level, setLevel, measure, results }: Props) {
+function Summary({ listOnly: remote, pane, compact, level, setLevel, measure, results }: Props) {
   const { t, language } = useLocale()
   const { first, result } = results
   const count = first ? countText('task', first.total, language) : result.isError ? t('Zadaci') : t('Učitavanje')
-  const action = level === 2 ? t('Prikažite mapu') : level === 0 ? t('Podignite listu do pola') : t('Prikažite celu listu')
-  const list = !remote && level === 0 && first ? t('Lista') : undefined
+  const action = level === 2 ? t('Prikažite mapu') : level === 0 && !compact ? t('Podignite listu do pola') : t('Prikažite celu listu')
+  const list = !remote && !pane && level === 0 && first ? t('Lista') : undefined
   const title = list && first ? list + ' · ' + first.total.toLocaleString(localeTags[language]) : count
   const label = <T tone="action" style={s.count} accessibilityLiveRegion="polite">{title}</T>
-  if (remote) return <View style={s.remoteHeader} onLayout={e => measure(e.nativeEvent.layout.height)}>{label}</View>
+  if (remote || pane) return <View style={s.remoteHeader} onLayout={e => measure(e.nativeEvent.layout.height)}>{label}</View>
   return <Touch quiet style={s.header} onLayout={e => measure(e.nativeEvent.layout.height)}
-    onPress={() => setLevel(nextLevel(level))} testID="results-handle"
+    onPress={() => setLevel(compact && level === 0 ? 2 : nextLevel(level))} testID="results-handle"
     accessibilityLabel={(list ? list + '. ' : '') + count + '. ' + action}
     accessibilityHint={level === 0 ? t('Podignite listu da vratite donju navigaciju.') : undefined}>
     <View style={s.notch} testID="sheet-grip" />
@@ -101,11 +104,15 @@ function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
 }
 
 function key(item: JobCardData) { return item.id }
+const preserve = { minIndexForVisible: 0 }
+const fixed = ['100%']
 
 export function ResultsList(props: Props) {
   const t = useT()
   const reduced = useReducedMotion()
-  const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel, rail, layout, offset } = props
+  const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel, rail, layout, offset, pane, compact } = props
+  const points = useMemo(() => pane ? fixed : compact ? [stops[0], stops[2]] : stops, [pane, compact, stops])
+  const index = pane ? 0 : compact && level === 2 ? 1 : level
   const list = useRef<{ scrollToOffset(options: { offset: number; animated: boolean }): void } | null>(null)
   const barMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().summary }] }))
   const listMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().list }] }))
@@ -116,6 +123,7 @@ export function ResultsList(props: Props) {
     offset.set(0)
   }, [offset, props.revision, remote])
   const settled = useCallback((index: Level) => {
+    if (pane) return
     // A map shortcut can be pressed deep in the list. Wait until it has
     // folded away before resetting the cards, avoiding a visible jump.
     if (index !== 2 && offset.get() > 0) {
@@ -123,11 +131,11 @@ export function ResultsList(props: Props) {
       offset.set(0)
     }
     setLevel(index)
-  }, [offset, setLevel])
+  }, [offset, setLevel, pane])
   const motion = useMemo(() => ({ layout, offset, height: props.summary, settled }),
     [layout, offset, props.summary, settled])
   const load = () => {
-    if (props.active && !hidden && (level === 2 || remote) && result.hasNextPage && !result.isFetching) {
+    if (props.active && !hidden && (level === 2 || remote || pane) && result.hasNextPage && !result.isFetching) {
       void result.fetchNextPage({ cancelRefetch: false })
     }
   }
@@ -143,11 +151,13 @@ export function ResultsList(props: Props) {
   const paddingTop = lead + 5
   const viewport = remote ? Math.max(1, stops[2] - props.extra) : stops[2]
   const cards = {
-    data: items, renderItem: renderCard, keyExtractor: key,
+    data: items, renderItem: renderCard, keyExtractor: key, maintainVisibleContentPosition: preserve,
+    // If the user read the column, keep the list open when folding the screen.
+    onScrollBeginDrag: pane && level !== 2 ? () => setLevel(2) : undefined,
     showsVerticalScrollIndicator: false,
-    contentContainerStyle: [s.body, {
-      paddingTop, paddingBottom: remote ? 23 : props.extra + (items.length ? shortcut.footer : 23),
-      minHeight: items.length ? viewport + lead : undefined,
+    contentContainerStyle: [s.body, pane > 0 && s.column, {
+      paddingTop, paddingBottom: remote || pane ? 23 : props.extra + (items.length ? shortcut.footer : 23),
+      minHeight: !pane && items.length ? viewport + lead : undefined,
     }],
     initialNumToRender: 4, maxToRenderPerBatch: 5, windowSize: 5,
     onEndReached: result.isError ? undefined : load, onEndReachedThreshold: .4,
@@ -172,12 +182,12 @@ export function ResultsList(props: Props) {
   }
   const loading = props.results.pending && !items.length
   const content = <>
-    <Animated.View pointerEvents={remote ? 'none' : 'auto'} style={[s.bar, !remote && level !== 2 && s.rounded, barMotion]}>
+    <Animated.View pointerEvents={remote || pane ? 'none' : 'auto'} style={[s.bar, !remote && !pane && level !== 2 && s.rounded, barMotion]}>
       <Summary {...props} />
     </Animated.View>
     <Animated.View style={[s.fill, listMotion]}>
       {loading ? <View style={[s.initial, { paddingTop }]}>
-        {props.active && !hidden && (remote || level > 0) && <ListLoading count={2} variant="tasks" />}
+        {props.active && !hidden && (remote || !!pane || level > 0) && <ListLoading count={2} variant="tasks" />}
       </View> : <Reveal key={props.revision} style={s.fill}>
         {remote ? <Animated.FlatList<JobCardData> {...cards} onScroll={scroll} scrollEventThrottle={16} /> :
           <BottomSheetFlatList<JobCardData> {...cards} ref={node => { list.current = node }}
@@ -195,17 +205,21 @@ export function ResultsList(props: Props) {
       transitionProperty: 'opacity', transitionDuration: reduced ? 0 : 120, opacity: hidden ? 0 : 1,
     }]} pointerEvents={hidden ? 'none' : 'box-none'}
       accessibilityElementsHidden={hidden} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}>
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, { bottom: props.safe }]}>
-        <BottomSheet index={level} snapPoints={stops} enableDynamicSizing={false} enablePanDownToClose={false}
+      {/* Keep the scrollable mounted across a fold. One fixed detent makes
+          the column scroll normally without switching gesture containers. */}
+      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, pane ? {
+        top: props.paneTop, right: undefined, width: pane, bottom: props.safe + props.extra, overflow: 'hidden',
+      } : { bottom: props.safe }]}>
+        <BottomSheet index={index} snapPoints={points} enableDynamicSizing={false} enablePanDownToClose={false}
           animatedPosition={props.position} enableOverDrag={false} animateOnMount={false}
           handleComponent={null} gestureEventsHandlersHook={useSheetPan} accessible={false}
-          backgroundStyle={level === 2 ? s.flat : s.lift}
-          animationConfigs={reduced ? { duration: 0 } : { overshootClamping: true, dampingRatio: .8 }}>
+          backgroundStyle={pane || level === 2 ? s.flat : s.lift}
+          animationConfigs={reduced || pane ? { duration: 0 } : { overshootClamping: true, dampingRatio: .8 }}>
           {content}
         </BottomSheet>
       </View>
       <View pointerEvents="none" style={[s.systemBar, { height: props.safe }]} />
-      {level === 2 && !hidden && props.active && items.length > 0 &&
+      {!pane && level === 2 && !hidden && props.active && items.length > 0 &&
         <MapShortcut layout={layout} setLevel={setLevel} bottom={props.safe+props.extra} />}
     </Animated.View>
   </ListMotion.Provider>
@@ -232,6 +246,7 @@ const s = StyleSheet.create({
   fill: { flex: 1 },
   initial: { flex: 1, paddingHorizontal: 18 },
   body: { gap: 14, paddingHorizontal: 18, maxWidth: 720, width: '100%', alignSelf: 'center' },
+  column: { paddingHorizontal: 10 },
   more: { paddingTop: 13 },
   flat: { borderRadius: 0, backgroundColor: color.paper },
   lift: { borderTopLeftRadius: 26, borderTopRightRadius: 26, borderRadius: 0, backgroundColor: color.paper,

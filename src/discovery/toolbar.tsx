@@ -35,13 +35,14 @@ function ModeArt({ value, on, n }: {value:'ON_SITE'|'REMOTE'; on:boolean; n?:num
   </Animated.View>
 }
 
-export function ModeChoice({ mode, onChange, counts, inEditor }: {
+export function ModeChoice({ mode, onChange, counts, inEditor, inline, available }: {
   mode: Mode; counts?:ReturnType<typeof modeCounts>; onChange: (mode: Mode) => void; inEditor?:boolean
+  inline?: boolean; available?: number
 }) {
   const { t } = useLocale()
   const { width, fontScale } = useWindowDimensions()
-  const { stacked,rows } = toolbarSize(width,fontScale)
-  return <View style={[s.modes,inEditor && s.editorModes,rows && s.modeRows]} accessibilityLabel={t('Možete uključiti oba načina rada.')}>
+  const { stacked,rows } = toolbarSize(available || width,fontScale)
+  return <View style={[s.modes,inEditor && s.editorModes,inline ? s.wholeRow : rows && s.modeRows]} accessibilityLabel={t('Možete uključiti oba načina rada.')}>
     {(['ON_SITE', 'REMOTE'] as const).map(value => {
       const on = mode === value || mode === 'ALL'
       const label = value === 'ON_SITE' ? t('Na lokaciji') : t('Na daljinu')
@@ -49,7 +50,7 @@ export function ModeChoice({ mode, onChange, counts, inEditor }: {
       return <Touch key={value} accessibilityLabel={n == null ? label : label+' · '+n} accessibilityState={{ selected: on }}
         accessibilityHint={mode === value ? t('Bar jedan način rada ostaje uključen.') : t('Možete uključiti oba načina rada.')}
         testID={value === 'ON_SITE' ? 'mode-site' : 'mode-remote'}
-        style={[s.mode, rows ? s.wholeRow : stacked && s.vertical, on && s.selected]}
+        style={[s.mode, inline ? s.inlineMode : rows ? s.wholeRow : stacked && s.vertical, on && s.selected]}
         onPress={() => { if (mode !== value) onChange(toggleMode(mode, value)) }}>
         <ModeArt value={value} on={on} n={n} />
         <T tone="detail" ink={on ? color.green : color.secondary} style={[s.label,s.strong]}>{label}</T>
@@ -58,8 +59,8 @@ export function ModeChoice({ mode, onChange, counts, inEditor }: {
   </View>
 }
 
-export function AudienceChoice({ forMe,change,inEditor = false }: {
-  forMe: boolean; change: (selected: boolean) => void; inEditor?: boolean
+export function AudienceChoice({ forMe,change,inEditor = false, inline }: {
+  forMe: boolean; change: (selected: boolean) => void; inEditor?: boolean; inline?: boolean
 }) {
   const { t } = useLocale()
   const {width,fontScale} = useWindowDimensions()
@@ -81,6 +82,7 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
   const counter = useAnimatedStyle(()=>({ transform:[{translateX:-all*position.get()}] }),[all])
   const title = (label:string, ink:string) =>
     <T tone="detail" ink={ink} style={[s.label,s.chipText]}>{label}</T>
+  const segment = (index:number) => [s.segment, inline && s.inlineSegment, {width:index===1 ? mine : all}]
   return <View style={s.audience} accessibilityRole="radiogroup" accessibilityLabel={t('Zadaci')}>
     <View pointerEvents="none" style={[s.track,{borderRadius:radius+4}]} />
     {labels.map((label,i) => {
@@ -88,7 +90,7 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
       const selected = personal === forMe
       return <Touch key={i} quiet accessibilityRole="radio" accessibilityLabel={label}
         accessibilityState={{checked:selected}} testID={(inEditor ? 'filter-' : 'chip-') + (personal ? 'for-me' : 'all')}
-        onPress={() => { if (!selected) change(personal) }} style={[s.segment,{width:personal ? mine : all}]}>
+        onPress={() => { if (!selected) change(personal) }} style={segment(i)}>
         {title(label,color.ink)}
       </Touch>
     })}
@@ -98,7 +100,7 @@ export function AudienceChoice({ forMe,change,inEditor = false }: {
       style={[s.thumb,{borderRadius:radius},slide]}>
       <View style={[StyleSheet.absoluteFill, {backgroundColor:color.green,borderRadius:radius}]} />
       <Animated.View style={[s.reverse,{width:all+mine},counter]}>
-        {labels.map((label,i)=><View key={i} style={[s.segment,{width:i===1 ? mine : all}]}>{title(label,color.paper)}</View>)}
+        {labels.map((label,i)=><View key={i} style={segment(i)}>{title(label,color.paper)}</View>)}
       </Animated.View>
     </Animated.View>
   </View>
@@ -119,16 +121,17 @@ function Capsule({ label, onPress, active, testID }: {
   </Touch>
 }
 
-export function Toolbar({ filters, counts, apply, search, selected, full, measure, measureRail, layout }: {
+export function Toolbar({ filters, counts, apply, search, selected, full, measure, measureRail, layout, width, compact, constrained }: {
   counts?:ReturnType<typeof modeCounts>
+  width: number; compact: boolean; constrained: boolean
   filters: Filters; apply: (f: Filters) => void; search: () => void
   selected: boolean; full: boolean; measure: (height: number) => void
   measureRail: (height: number) => void
   layout: DerivedValue<ReturnType<typeof quickLayout>>
 }) {
   const { t, language } = useLocale()
-  const {width,fontScale}=useWindowDimensions()
-  const {rows}=toolbarSize(width,fontScale)
+  const {width: windowWidth,fontScale}=useWindowDimensions()
+  const {rows}=toolbarSize(width || windowWidth,fontScale)
   const [collapsed, setCollapsed] = useState(false)
   useAnimatedReaction(() => layout.get().collapsed, (next, previous) => {
     if (next !== previous) scheduleOnRN(setCollapsed, next)
@@ -147,11 +150,32 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
   const area = filters.mode === 'REMOTE' || filters.area?.kind === 'bounds' ? undefined : filters.area
   const city = pickedCity(area)
   const areaLabel = city ? placeName(city, language) : t('U blizini')
-  return <View style={s.root} pointerEvents="box-none"
+  const modes = <ModeChoice counts={counts} mode={filters.mode} inline={compact} available={width}
+    onChange={mode => apply(chooseMode(filters, mode))} />
+  const quick = !selected && <>
+    <AudienceChoice forMe={filters.forMe} inline={compact} change={forMe => apply(chooseAudience(filters,forMe))} />
+    {area && <Capsule testID="chip-place" label={area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
+      active onPress={() => apply(chooseArea(filters))} />}
+    {filters.query && <Capsule testID="chip-query" label={filters.query} active onPress={() => apply({ ...filters, query: '' })} />}
+    {filters.market && <Capsule testID="chip-market" label={marketName(filters.market, language)} active
+      onPress={() => apply({ ...filters, market: undefined })} />}
+    {(filters.dates || filters.day === 'TOMORROW') && <Capsule testID="chip-dates" active label={when(filters, language, t)}
+      onPress={() => apply({ ...filters, dates: undefined, day: undefined })} />}
+    {customPrice && priceChip}
+    <Capsule testID="chip-today" label={t('Danas')} active={filters.day === 'TODAY'}
+      onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'TODAY' ? undefined : 'TODAY' })} />
+    <Capsule testID="chip-weekend" label={t('Ovaj vikend')} active={filters.day === 'WEEKEND'}
+      onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'WEEKEND' ? undefined : 'WEEKEND' })} />
+    {!customPrice && priceChip}
+  </>
+  return <View style={[s.root, constrained && { width, right: undefined }]} pointerEvents="box-none"
     onLayout={event => measure(event.nativeEvent.layout.height)}>
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, s.backing, backing]} />
-    <View style={[s.line, rows && s.wideModes, full && s.full]}>
-      <ModeChoice counts={counts} mode={filters.mode} onChange={mode => apply(chooseMode(filters, mode))} />
+    <View style={[s.line, rows && s.wideModes, full && s.full, compact && s.singleLine]}>
+      {compact ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.strip}
+        accessibilityLabel={t('Brzi filteri')} contentContainerStyle={[s.chips, s.inlineChips]}>
+        {modes}{quick}
+      </ScrollView> : modes}
       <Touch style={[s.filter,count > 0 && s.filterOn]} accessibilityLabel={count ? t('Pretraga i filteri · {n}', { n: count }) :
         t('Pretraga i filteri')} onPress={search} testID="open-filters">
         <SlidersHorizontalIcon size={23} color={count ? color.green : color.ink} />
@@ -160,26 +184,13 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
         </View>}
       </Touch>
     </View>
-    {!selected && <View pointerEvents={collapsed ? 'none' : 'box-none'} style={s.clip}
+    {!compact && !selected && <View pointerEvents={collapsed ? 'none' : 'box-none'} style={s.clip}
       accessibilityElementsHidden={collapsed} importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
       onLayout={event => measureRail(event.nativeEvent.layout.height)}>
       <Animated.View style={[full && s.full, motion]}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={s.rail}
           accessibilityLabel={t('Brzi filteri')} contentContainerStyle={s.chips}>
-          <AudienceChoice forMe={filters.forMe} change={forMe => apply(chooseAudience(filters,forMe))} />
-          {area && <Capsule testID="chip-place" label={area.radiusKm ? areaLabel + ' · ' + area.radiusKm + ' km' : areaLabel}
-            active onPress={() => apply(chooseArea(filters))} />}
-          {filters.query && <Capsule testID="chip-query" label={filters.query} active onPress={() => apply({ ...filters, query: '' })} />}
-          {filters.market && <Capsule testID="chip-market" label={marketName(filters.market, language)} active
-            onPress={() => apply({ ...filters, market: undefined })} />}
-          {(filters.dates || filters.day === 'TOMORROW') && <Capsule testID="chip-dates" active label={when(filters, language, t)}
-            onPress={() => apply({ ...filters, dates: undefined, day: undefined })} />}
-          {customPrice && priceChip}
-          <Capsule testID="chip-today" label={t('Danas')} active={filters.day === 'TODAY'}
-            onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'TODAY' ? undefined : 'TODAY' })} />
-          <Capsule testID="chip-weekend" label={t('Ovaj vikend')} active={filters.day === 'WEEKEND'}
-            onPress={() => apply({ ...filters, dates: undefined, day: filters.day === 'WEEKEND' ? undefined : 'WEEKEND' })} />
-          {!customPrice && priceChip}
+          {quick}
         </ScrollView>
       </Animated.View>
     </View>}
@@ -188,10 +199,16 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
 
 const s = StyleSheet.create({
   root: { position: 'absolute', top: 0, left: 0, right: 0 },
-  clip: { overflow: 'hidden' },
+  clip: { overflow: 'hidden', maxWidth: 760, width: '100%', alignSelf: 'center' },
   full: { backgroundColor: color.paper },
   backing: { bottom: -1, backgroundColor: color.paper },
-  line: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingHorizontal: 15, paddingTop: 7, paddingBottom: 2 },
+  line: { flexDirection: 'row', gap: 9, alignItems: 'center', paddingHorizontal: 15, paddingTop: 7, paddingBottom: 2,
+    maxWidth: 760, width: '100%', alignSelf: 'center' },
+  singleLine: { gap: 6, paddingHorizontal: 9, paddingTop: 0, paddingBottom: 0 },
+  strip: { flex: 1 },
+  inlineChips: { paddingHorizontal: 3, paddingVertical: 4 },
+  inlineSegment: { paddingVertical: 8 },
+  inlineMode: { flex: 0, flexBasis: 'auto', flexShrink: 0, paddingHorizontal: 12 },
   wideModes: { paddingHorizontal: 10, gap: 6 },
   modes: { flex: 1, flexDirection: 'row', gap: 8, alignItems: 'stretch', minWidth: 0 },
   modeRows: { flexDirection: 'column', gap: 5 },

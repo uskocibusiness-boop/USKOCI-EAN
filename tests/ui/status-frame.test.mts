@@ -20,7 +20,7 @@ const {color,statusFrame}=theme
 const job={id:'t',state:'OPEN',title:'Primer',owner:{name:'Probno ime učesnika'},mode:'REMOTE',people:1,free:1,
   currency:'RSD',amount:null,publishedAt:'2026-01-01T10:00:00Z',zone:'Europe/Belgrade'}
 const item={id:'a',mine:true,task:job,person:job.owner,currency:'RSD',amount:10000,capacity:'BUSINESS'}
-type Props={style?:unknown;children?:React.ReactNode;tone?:string;onPress?:()=>void;numberOfLines?:number;accessibilityLabel?:string}
+type Props={ink?:string;muted?:boolean;style?:unknown;children?:React.ReactNode;tone?:string;onPress?:()=>void;numberOfLines?:number;accessibilityLabel?:string}
 type Card=React.ComponentType<Record<string,unknown>>
 const empty=()=>null,t=(s:string)=>s
 
@@ -106,7 +106,7 @@ function preview(width:number,fontScale:number) {
     assert.equal(route,destination)
     return visible
   }
-  return {presses,destination:()=>route,unread,task:cards.JobCard!,person:cards.PersonName!,images,application,agreement,check,texts,cues,close,detail:agreementsView.AgreementTag!}
+  return {presses,destination:()=>route,unread,task:cards.JobCard!,tag:cards.Tag!,person:cards.PersonName!,images,application,agreement,check,texts,cues,close,detail:agreementsView.AgreementTag!}
 }
 
 for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
@@ -230,4 +230,38 @@ test('my application never labels its author with my own role and agreement reta
     assert.equal(active.includes('Trgovac'),!compact)
   }
   assert.match(renderToStaticMarkup(React.createElement(detail,{detail:true,item:{...item,state:'ACTIVE'}})),/Dogovoreno/)
+})
+
+test('my team size is prominent by the amount instead of read as the customer information',()=>{
+  for (const [width,scale] of [[411,1],[320,2]] as const) {
+    const {application,check,texts,images}=preview(width,scale)
+    for (const compact of [false,true]) {
+      const offer={...item,state:'PENDING',task:{...job,people:6},amount:666667,basis:'TOTAL'}
+      for (const [covers,label] of [[1,'1 osoba'],[2,'2 osobe'],[3,'3 osobe'],[5,'5 osoba'],[6,'6 osoba']] as const) {
+        images.length=0
+        const visible=check(application,{item:{...offer,covers},compact},'amber','Čeka se izbor','/prijava/a')
+        const team=texts.filter(p=>p.children===label)
+        assert.equal(team.length,1)
+        assert.equal(team[0]?.tone,'action')
+        assert.ok(!team[0]?.muted)
+        assert.equal(images.filter(p=>p.name==='people').length,1)
+        assert.ok(visible.indexOf('RSD')>=0 && visible.indexOf('RSD')<visible.indexOf(label))
+        assert.ok(visible.indexOf(label)<visible.indexOf('Na daljinu'))
+      }
+      images.length=0
+      const solo=check(application,{item:{...offer,task:job,covers:1},compact},'amber','Čeka se izbor','/prijava/a')
+      assert.doesNotMatch(solo,/1 osoba/)
+      assert.ok(!images.some(p=>p.name==='people'))
+    }
+  }
+})
+
+test('pending decisions keep the exact outcome in dark ink on applications',()=>{
+  const {tag,texts}=preview(360,1)
+  for (const [agreementState,label] of [['CANCEL_PENDING','Predlog prekida'],['AWAITING','Proverite završetak']] as const) {
+    const status=format.candidateBadge({state:'SELECTED',mine:false,agreementState},'FILLED',false,t)
+    assert.ok(status)
+    assert.equal(renderToStaticMarkup(React.createElement(tag,{...status})),label)
+    assert.equal(texts.at(-1)?.ink,color.ink)
+  }
 })

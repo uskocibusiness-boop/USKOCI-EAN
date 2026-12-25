@@ -4,6 +4,7 @@ import { createRequire } from 'node:module'
 import test from 'node:test'
 import React, { act,createElement as h } from 'react'
 import ts from 'typescript'
+import * as photoPages from '../../src/media/use-photo-pages.ts'
 import * as decisions from '../../src/media/photo-decisions.ts'
 import { aiChoices } from '../../src/privacy/ai-state.ts'
 import type { DraftPhotos } from '../../src/interview/photos.tsx'
@@ -67,6 +68,8 @@ async function fixture(granted=true,held?:string[]) {
   const buttons=new Map<string,()=>void>()
   type Widget={testID?:string;children?:React.ReactNode;onLayout?:(event:unknown)=>void
     accessibilityElementsHidden?:boolean;importantForAccessibility?:string;accessibilityValue?:{now:number}
+    onContentSizeChange?(width:number,height:number):void
+    onMomentumScrollEnd?(e:{nativeEvent:{contentOffset:{x:number};layoutMeasurement:{width:number}}}):void
     onAccessibilityAction?(event:{nativeEvent:{actionName:string}}):void
     ref?:React.Ref<{scrollTo:(position:{x:number})=>void}>}
   const galleryViews=new Map<string,Widget>()
@@ -75,7 +78,7 @@ async function fixture(granted=true,held?:string[]) {
     React.useImperativeHandle(p.ref,()=>({scrollTo:({x}:{x:number})=>{offset=x}}),[])
     React.useLayoutEffect(()=>{
       const key=p.testID
-      if (!key?.startsWith('review-photo-')) return
+      if (!key?.startsWith('review-photo-') && key!=='review-photos') return
       galleryViews.set(key,p)
       return ()=>{galleryViews.delete(key)}
     })
@@ -107,6 +110,7 @@ async function fixture(granted=true,held?:string[]) {
   let uuid=0
   const mods:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
+    '@/media/use-photo-pages':photoPages,
     'react-native':{AppState:app,ActivityIndicator:empty,Keyboard:{dismiss:empty},View,ScrollView:View,StyleSheet:{create:(s:unknown)=>s}},
     'expo-router':{useIsFocused:()=>true,useFocusEffect:(fn:()=>()=>void)=>React.useEffect(fn,[fn])},
     'expo-crypto':{randomUUID:()=>String(++uuid)},'expo-audio':{RecordingPresets:{HIGH_QUALITY:{}}},
@@ -353,6 +357,38 @@ test('a screen reader reaches the visible gallery page only and can move without
   await move('increment');check(2)
   await move('increment');check(2)
   await move('decrement');check(1)
+  assert.deepEqual(app.writes,[])
+  assert.deepEqual(app.calls,[])
+})
+
+test('the same draft photo survives a resized strip, old scroll events and reordering',async t=>{
+  const app=await fixture()
+  t.after(app.close)
+  await app.open('A',2,['one','two','three'])
+  const pages=()=>app.galleryViews.get('review-photo-pages')!
+  const resize=(width:number)=>act(async()=>{
+    app.galleryViews.get('review-photos')!.onLayout!({nativeEvent:{layout:{width}}})
+  })
+  const content=(width:number)=>act(async()=>{
+    app.galleryViews.get('review-photo-strip')!.onContentSizeChange?.(width,300)
+  })
+  await act(async()=>pages().onAccessibilityAction!({nativeEvent:{actionName:'increment'}}))
+  await resize(640)
+  await content(1920)
+  await resize(320)
+  await content(960)
+  await act(async()=>app.galleryViews.get('review-photo-strip')!.onMomentumScrollEnd!({
+    nativeEvent:{contentOffset:{x:640},layoutMeasurement:{width:640}},
+  }))
+  assert.equal(pages().accessibilityValue?.now,2)
+  assert.equal(app.offset,320)
+  await resize(0)
+  await resize(400)
+  await content(1200)
+  assert.equal(app.offset,400)
+  await app.open('A',3,['three','one','two'])
+  assert.equal(pages().accessibilityValue?.now,3)
+  assert.equal(app.offset,800)
   assert.deepEqual(app.writes,[])
   assert.deepEqual(app.calls,[])
 })

@@ -19,7 +19,7 @@ import { amountText, applicationBadge, jobState, jobTimeLabel, ownerSummary, pla
 export function Tag({ label, tone = 'green', tick }: {
   label: string; tone?: keyof typeof statusFrame; tick?: boolean
 }) {
-  const ink = tone==='amber' ? color.amber : tone==='red' ? color.danger : tone==='gray' ? color.secondary : color.green
+  const ink = tone==='amber' ? color.ink : tone==='red' ? color.danger : tone==='gray' ? color.secondary : color.green
   return <View style={s.tag}>
     {tick && <CheckIcon color={ink} weight="bold" size={14} />}
     <T tone="label" style={{ flexShrink: 1 }} ink={ink}>{label}</T>

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { FlatList, Keyboard, ScrollView, StyleSheet, TextInput, View, useWindowDimensions, type ListRenderItem } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
 import {
   ArrowDownIcon, ArrowLeftIcon, ArrowBendUpLeftIcon, ChatTextIcon, DotsThreeIcon, FlagIcon,
@@ -22,6 +23,7 @@ import { useThread } from './use-thread'
 import { pauseComposer } from './refresh'
 import { originalPost, resolveReply, sameOriginal, targetFor, voiceTime, type Original, type ReplyTarget } from './reply'
 
+const roomWidth=750
 const readView = { viewAreaCoveragePercentThreshold:20, minimumViewTime:90 }
 type Faces = NonNullable<Thread['members']>
 
@@ -43,16 +45,18 @@ const positions=[{left:0,top:1},{right:0,top:1},{left:10,top:19}].map(offset=>({
   position:'absolute' as const,...offset,
 }))
 
-function RoomTitle({ thread, menu, short, faces }: { thread:Thread; menu:()=>void; short:boolean; faces:Faces }) {
+function RoomTitle({ thread, menu, short, faces, textWidth, low }: {
+  thread:Thread; menu:()=>void; short:boolean; faces:Faces; textWidth:number; low:boolean
+}) {
   const t=useT()
-  const {width,fontScale}=useWindowDimensions()
-  const narrow=width/fontScale<330
+  const narrow=textWidth<330
   const group=thread.kind==='GROUP'
   const person=thread.restricted?null:thread.partner
   const name=group?t('Zajednički razgovor'):thread.restricted?t('Kontakt nije dostupan'):person?.name || t('Bivši korisnik')
   const topic=!thread.restricted && thread.title!==name?thread.title:''
   const primary=group && topic?topic:name
   const secondary=group && topic?name:topic
+  const heading=group && low && topic?t('Grupa')+' · '+topic:primary
   return <View style={s.header}>
     <IconButton icon={ArrowLeftIcon} label={t('Nazad')} plain onPress={back}/>
     <Touch style={[s.headline,narrow&&s.tight]} onPress={menu} quiet
@@ -60,18 +64,19 @@ function RoomTitle({ thread, menu, short, faces }: { thread:Thread; menu:()=>voi
       {group ? <GroupPortraits faces={faces} narrow={narrow}/> :
         <Portrait name={name} avatarId={person?.avatarId??null} size={narrow?38:42} flat/>}
       <View style={{flex:1,gap:2}}>
-        <T tone="action" numberOfLines={narrow&&!short?2:1}>{group && short?t('Grupa'):primary}</T>
-        {!short && !!secondary && <T tone="small" numberOfLines={1} muted>{group && width/fontScale<280?t('Grupa'):secondary}</T>}
+        <T tone="action" numberOfLines={narrow&&!short&&!low?2:1}>{group && short?t('Grupa'):heading}</T>
+        {!short && !low && !!secondary && <T tone="small" numberOfLines={1} muted>{group && textWidth<280?t('Grupa'):secondary}</T>}
       </View>
     </Touch>
     <IconButton testID="thread-menu" icon={DotsThreeIcon} size={27} label={t('Opcije razgovora')} plain onPress={menu}/>
   </View>
 }
 
-function AgreementTitle({thread,menu,groupPath,short}:{thread:Thread;menu:()=>void;groupPath?:string;short:boolean}) {
+function AgreementTitle({thread,menu,groupPath,short,textWidth}:{
+  thread:Thread;menu:()=>void;groupPath?:string;short:boolean;textWidth:number
+}) {
   const t=useT()
-  const {width,fontScale}=useWindowDimensions()
-  const compact=width/fontScale<310
+  const compact=textWidth<310
   const person=thread.restricted?null:thread.partner
   const name=thread.restricted?t('Kontakt nije dostupan'):person?.name || t('Bivši korisnik')
   return <View style={[s.header,s.channels]}>
@@ -110,7 +115,10 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const [canWrite,ready]=useState(true)
   const input=useRef<ComponentRef<typeof TextInput>>(null)
   const list=useRef<FlatList<Post>>(null)
-  const {width,height,fontScale}=useWindowDimensions()
+  const {width:windowWidth,height,fontScale}=useWindowDimensions()
+  const {top,bottom,left,right}=useSafeAreaInsets()
+  const width=Math.min(roomWidth,windowWidth-2*Math.max(left,right))
+  const textWidth=width/fontScale
   const photoWidth=Math.min(275,Math.max(112,Math.floor((width-68)*.78)))
   const result=useThread(id,menu || !!selected || !!originalOf || reporting,!!replyTarget || !!jump)
   const {thread,posts,near,reach,sent,unreadId}=result
@@ -124,6 +132,9 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     return ()=>{show.remove();resize.remove();hide.remove()}
   },[result.active])
   const short=keyboardY!==undefined && Math.min(height,keyboardY)<390+180*(Math.min(fontScale,2)-1)
+  // A short split window may have a hardware keyboard. Keep its bottom inset.
+  const low=keyboardY===undefined && height-top-bottom<320*Math.max(1,Math.min(1.25,fontScale))
+  const wide=(short||low) && width>=640
   const group=thread?.kind==='GROUP'
   const through=thread?.otherReadThrough ?? null
   // Resolve the current authorized row on each revision. Never keep a copy
@@ -194,7 +205,7 @@ function Conversation({id,navigation,groupId}:RoomProps) {
     if (result.active && result.hasNextPage && !result.isFetching && !result.isError && !near)
       void result.fetchNextPage({ cancelRefetch:false })
   }
-  const composer=(writable || paused) ? <Composer id={id} paused={paused} short={short} sent={afterSend} input={input} ready={ready}
+  const composer=(writable || paused) ? <Composer id={id} paused={paused} short={short} low={low} wide={wide} sent={afterSend} input={input} ready={ready}
     reply={answer} partner={partner} clearReply={()=>replyTo(undefined)}/> : undefined
   if (!thread) {
     return <Screen header={navigation?.()} title={t('Poruke')} onBack={back} footer={composer}>
@@ -213,10 +224,14 @@ function Conversation({id,navigation,groupId}:RoomProps) {
   const reportAction=target && !target.mine ?
     <Row danger icon={FlagIcon} label={t('Prijavite poruku')} onPress={()=>open('/podrska?messageId='+target.id)}/> : null
   return <Screen testID="room" keyboard scroll={false} style={s.surface}
-    header={navigation ? <>
-      {navigation(showMenu)}
-      <AgreementTitle short={short} thread={thread} menu={showMenu} groupPath={groupPath}/>
-    </> : <RoomTitle short={short} thread={thread} faces={faces} menu={showMenu}/>}
+    header={navigation ? <View style={[s.surface,wide&&s.pair]}>
+      <View style={wide&&s.half}>{navigation(showMenu)}</View>
+      <View style={wide&&s.half}>
+        <AgreementTitle short={short||low} textWidth={wide?textWidth/2:textWidth} thread={thread} menu={showMenu} groupPath={groupPath}/>
+      </View>
+    </View> : <View style={s.surface}>
+      <RoomTitle short={short} low={low} textWidth={textWidth} thread={thread} faces={faces} menu={showMenu}/>
+    </View>}
     footer={composer ??
       <T muted tone="detail" style={{textAlign:'center'}}>{waiting ? t('Možete odgovoriti kada vam se javi osoba koja je objavila zadatak.') :
         t('Ovaj razgovor je zatvoren.')}</T>}>
@@ -294,10 +309,12 @@ const s=StyleSheet.create({
   cluster:{width:46,height:46},
   ring:{padding:2,backgroundColor:color.paper,borderRadius:24},
   groupLink:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:5,
-    minWidth:44,minHeight:44,paddingHorizontal:9,borderRadius:24,backgroundColor:color.tint},
+    minWidth:48,minHeight:48,paddingHorizontal:9,borderRadius:24,backgroundColor:color.tint},
   tight:{gap:7},
-  surface:{backgroundColor:color.paper},
-  list:{paddingHorizontal:12,paddingTop:12,paddingBottom:18,maxWidth:750,width:'100%',alignSelf:'center'},
+  pair:{flexDirection:'row',alignItems:'flex-end'},
+  half:{flex:1},
+  surface:{backgroundColor:color.paper,maxWidth:roomWidth,width:'100%',alignSelf:'center'},
+  list:{paddingHorizontal:12,paddingTop:12,paddingBottom:18,width:'100%',alignSelf:'center'},
   noteOnly:{flexGrow:1,justifyContent:'flex-end'},
   groupPrivacy:{textAlign:'center',alignSelf:'center',maxWidth:440,paddingHorizontal:28,paddingVertical:24},
   jump:{...lift,position:'absolute',bottom:14,right:17},

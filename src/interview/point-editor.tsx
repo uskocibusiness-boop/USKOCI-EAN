@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
+import { Linking, Modal, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useReducedMotion } from 'react-native-reanimated'
 import { CrosshairIcon, PencilSimpleIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
@@ -57,7 +57,11 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const [typing,openNote] = useState(false)
   const [note,setNote] = useState(memo)
   const [command,fly] = useState<MapCommand>()
-  const [problem,notify] = useState<string>()
+  const [failure,notify] = useState<'denied'|'disabled'|'unavailable'|'far'>()
+  const problem = failure === 'denied' ? t('Dozvola za lokaciju nije data. Možete ručno izabrati mesto.') :
+    failure === 'disabled' ? t('Lokacija je isključena na telefonu.') :
+    failure === 'unavailable' ? t('Lokacija nije dostupna.') :
+    failure === 'far' ? t('Pin je daleko od izabranog mesta. Pronađite bliži grad ili opštinu.') : undefined
   const [ready,status] = useState<'loading'|'ready'|'error'>('loading')
   const positioned=!!choice && (choice.provided || (work && !!choice.place && !choice.settlement && ready==='ready'))
   const select = (next: PinChoice) => {
@@ -85,7 +89,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
     try {
       const device = await readDeviceLocation(work ? 'nearby' : 'pin')
       if (!active.current) return
-      if (device.status !== 'ok') { notify(t('Izaberite mesto ručno ili dozvolite pristup lokaciji.')); return }
+      if (device.status !== 'ok') { notify(device.status); return }
       // Reduced accuracy is a starting view, never a confirmed street or a reverse lookup.
       if (device.reduced) {
         lookup.stop()
@@ -116,7 +120,7 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
       return
     }
     if (pin === 'CITY' || pin === 'FAR') {
-      if (pin === 'FAR') notify(t('Pin je daleko od izabranog mesta. Pronađite bliži grad ili opštinu.'))
+      if (pin === 'FAR') notify('far')
       edit('assign')
       return
     }
@@ -172,6 +176,10 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
           </View>
           <ScrollView testID="pin-details" style={s.details} contentContainerStyle={{gap:8,paddingBottom:8}}>
             <Notice text={problem ?? lookup.problem} />
+            {failure === 'denied' && <LinkButton label={t('Otvorite podešavanja telefona')} disabled={locating}
+              onPress={() => { void Linking.openSettings().then(() => {
+                if (active.current) notify(current => current === 'denied' ? undefined : current)
+              }).catch(() => {}) }} />}
             <T muted tone="small">{work ? t('Područje rada služi za pronalaženje zadataka. Drugi ga ne vide na profilu.') :
               t('Tačnu oznaku na mapi vide samo izabrani izvršioci dok dogovor traje.')}</T>
             <T tone="detail" muted>{work ? t('Pomerite mapu do centra područja na kojem radite.') :

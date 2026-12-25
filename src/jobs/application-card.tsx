@@ -2,7 +2,6 @@ import { memo } from 'react'
 import { View, useWindowDimensions } from 'react-native'
 import { router } from 'expo-router'
 import { useLocale } from '@/i18n'
-import { countText } from '@/i18n/quantities'
 import { T, Touch } from '@/ui/controls'
 import { card, statusFrame } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
@@ -35,11 +34,10 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
         {...cardTitleLayout(fontScale,compact?2:3,compact && align)}>{title}</T>
       {!!detail && <T muted tone="small">{detail}</T>}
     </View>
-    {job ? <JobFacts job={job} agreed={agreed} compact={compact} minimum={minimum}/> :
+    {job ? <JobFacts job={job} agreed={agreed} compact={compact} minimum={minimum} covers={job.people>1?item.covers:undefined}/> :
       <PriceLine price={agreed} minimum={minimum} small={compact}/>}
     {!!job && <View style={{marginTop:'auto',gap:11}}>
-      <Rule/><PersonName person={job.owner} small={compact} prominent={!compact}
-        detail={job.people>1?countText('person',item.covers,language):undefined}/>
+      <Rule/><PersonName person={job.owner} small={compact} prominent={!compact}/>
     </View>}
   </Touch>
 })

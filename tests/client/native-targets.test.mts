@@ -56,6 +56,46 @@ function plugin(app: ExpoConfig, name: string) {
   return value[1] as Record<string,unknown>
 }
 
+for (const [target,input] of [['local',{}],['staging',example],['play',play]] as const) {
+  test(target+' lets Android choose the orientation without changing intent filters',async()=>{
+    const require = createRequire(import.meta.url)
+    const { AndroidConfig } = require('expo/config-plugins')
+    const policy = require('../../scripts/android-policy.cjs')
+    const app = config(target,input)
+    const plugins = AndroidConfig.Orientation.withOrientation(policy(app,plugin(app,'./scripts/android-policy.cjs')))
+    const filters = [{action:[{$:{'android:name':'android.intent.action.MAIN'}}]}]
+    const activity = { $:{'android:name':'.MainActivity','android:screenOrientation':'portrait'},
+      'intent-filter':structuredClone(filters) }
+    const application = { $:{'android:name':'.MainApplication'}, activity:[activity] }
+    const result = await plugins.mods.android.manifest({
+      ...plugins, modRequest:{platform:'android',modName:'manifest'},
+      modResults:{manifest:{application:[application]}},
+    })
+    const main = AndroidConfig.Manifest.getMainActivityOrThrow(result.modResults)
+    assert.equal(main.$['android:screenOrientation'],'unspecified')
+    assert.deepEqual(main['intent-filter'],filters)
+    assert.equal(app.orientation,'default')
+  })
+}
+
+for (const [target,input] of [['local',{}],['staging',example],['appstore',appstore]] as const) {
+  test(target+' keeps both portrait orientations on iOS',async()=>{
+    const require = createRequire(import.meta.url)
+    const { IOSConfig } = require('expo/config-plugins')
+    const policy = require('../../scripts/ios-policy.cjs')
+    const app = config(target,input)
+    const plugins = IOSConfig.Orientation.withOrientation(policy(app,plugin(app,'./scripts/ios-policy.cjs')))
+    const {modResults} = await plugins.mods.ios.infoPlist({
+      ...plugins, modRequest:{platform:'ios',modName:'infoPlist'}, modRawConfig:app,
+      modResults:{...app.ios?.infoPlist},
+    })
+    assert.deepEqual(modResults.UISupportedInterfaceOrientations,[
+      'UIInterfaceOrientationPortrait','UIInterfaceOrientationPortraitUpsideDown',
+    ])
+    assert.equal(app.ios?.supportsTablet,false)
+  })
+}
+
 test('Android leaves Back dispatch to the system version supported by ReactActivity', async () => {
   const require = createRequire(import.meta.url)
   const policy = require('../../scripts/android-policy.cjs')

@@ -26,7 +26,7 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
   const field={measureLayout:(ref:unknown,done:typeof measured[number])=>{assert.equal(ref,content);measured.push(done)}}
   const handle={getInnerViewRef:()=>content,scrollTo:({y}:{y:number})=>moves.push(y)}
   let focus:typeof field|null=field,scroll:Props,viewport={width:320,height:568,fontScale:1}
-  let mounts=0,value='',input:(s:string)=>void,titleInside=false,actionInside=false
+  let left=0,mounts=0,value='',input:(s:string)=>void,titleInside=false,actionInside=false
   function Form(){
     const [text,type]=React.useState('')
     React.useLayoutEffect(()=>{mounts++},[])
@@ -52,7 +52,7 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
       Keyboard:{dismiss:noop},TextInput:{State:{currentlyFocusedInput:()=>focus}},
       StyleSheet:{create:(s:unknown)=>s},useWindowDimensions:()=>viewport},
     'react-native-gesture-handler':{GestureDetector:View,GestureHandlerRootView:View,usePanGesture:noop},
-    'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:24,bottom:16,left:0,right:0})},
+    'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:24,bottom:16,left,right:0})},
     'react-native-reanimated':{__esModule:true,default:{View},useReducedMotion:()=>true,useAnimatedStyle:noop,
       useSharedValue:()=>({set:noop})},'@/i18n':{useT:()=>String},'./theme':{color:{}},
     './controls':{T:Title,IconButton:noop},
@@ -147,6 +147,45 @@ test('a sheet keeps the same form and focused field when the keyboard or rotatio
     assert.equal(scroll!.onScroll,undefined)
     assert.equal(minViewport(),0)
     assert.equal(titleInside || actionInside,false)
+    // A read-only panel has no keyboard listeners. Keep the same body on resize.
+    const initial=mounts
+    await act(async()=>input('Sačuvano'))
+    function passive(title:boolean,action:boolean){
+      assert.deepEqual([titleInside,actionInside],[title,action])
+      assert.deepEqual([headings.size,buttons.size,mounts,value],[1,1,initial,'Sačuvano'])
+      assert.equal(scroll!.onLayout,undefined)
+      assert.equal(scroll!.onScroll,undefined)
+      assert.equal(scroll!.onScrollBeginDrag,undefined)
+    }
+    await layout(532,103,88)
+    passive(false,false)
+    viewport={width:640,height:320,fontScale:1}
+    await render(false)
+    await layout(284,62,67) // Exactly 112 dp remain for the body.
+    passive(false,false)
+    await layout(284,62,88)
+    passive(false,true)
+    viewport={width:640,height:240,fontScale:1}
+    await render(false)
+    await layout(204,62,62)
+    passive(true,true)
+    viewport={width:390,height:844,fontScale:1}
+    await render(false)
+    passive(false,false)
+    left=40
+    viewport={width:460,height:568,fontScale:2}
+    await render(false)
+    await layout(532,103,225)
+    passive(false,true)
+    const heading=[...headings][0]!
+    assert.equal(Object.assign({},...[heading.style].flat()).fontSize,18)
+    await layout(532,278,88)
+    passive(true,true)
+    left=0
+    viewport={width:320,height:568,fontScale:2}
+    await render(false)
+    await layout(532,103,88)
+    passive(false,false)
     const screen=(adaptive:boolean)=>act(async()=>root.render(h(page.Screen,{
       scrollFooterOnShortScreen:adaptive,children:h(Form),footer:h(Action),
     })))
