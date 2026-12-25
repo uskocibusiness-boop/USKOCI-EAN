@@ -35,13 +35,17 @@ export function Fact({ art, children, small = false }: { art: Subject; children:
   </View>
 }
 
-export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal, showIcon = true }: {
+export function PriceLine({ price, minimum, small, offersLabel, suffix, proposal, showIcon = true, alignEnd }: {
   price: Price; minimum?: number; small?: boolean; offersLabel?: string; suffix?: ReactNode; proposal?:boolean
-  showIcon?: boolean
+  showIcon?: boolean; alignEnd?: boolean
 }) {
   const { language, t } = useLocale()
   const amount = price.amount == null ? offersLabel || t('Prikuplja ponude') : amountText(price,language,t,minimum)
   const basis = priceUnit(price.basis,t)
+  if (alignEnd) return <View style={{ alignItems:'flex-end', gap:1 }}>
+    <T tone="action" style={{textAlign:'right'}}>{amount}</T>
+    <T tone="small" muted style={{textAlign:'right'}}>{[basis,proposal && t('predlog')].filter(Boolean).join(' · ')}</T>
+  </View>
   const value = <View style={s.flex}>
     <T tone={price.amount == null ? 'action' : 'price'} style={[s.personDetail, small && { fontSize: 17 }]}>{amount}</T>
     {basis ? <T tone={small ? 'small' : 'detail'} muted style={s.personDetail}>{basis}</T> : null}

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FlatList, Keyboard, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router, useLocalSearchParams } from 'expo-router'
@@ -18,6 +18,7 @@ import { SearchBar } from '@/ui/search'
 import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import { AgreementCard } from './card'
+import { agreementRows } from './groups'
 import type { AgreementState } from '@/jobs/models'
 import type { Agreement } from './models'
 
@@ -111,6 +112,7 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
   const short=!!taskId || Math.min(760,width-2*Math.max(left,right))<190+165*fontScale
   const result=usePages<Agreement>('agreements.list',{ taskId,role,state,active,...dates,query:query||undefined },
     row=>({ before:row.updatedAt,beforeId:row.id }),{enabled:!searching})
+  const rows=useMemo(()=>agreementRows(result.items,taskId),[result.items,taskId])
   const filterKey=JSON.stringify([taskId,active,query,role,state,dates?.fromDate,dates?.toDate])
   const list=useResults(result,filterKey,result.items.length,searching)
   const t=useT()
@@ -142,7 +144,7 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
       <Reveal style={s.fill}>
         <FlatList testID="agreements-list" keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
           key={filterKey}
-          data={result.items} keyExtractor={row => row.id} contentContainerStyle={[s.list,width<360&&s.narrow]}
+          data={rows} keyExtractor={row => row.item.id} contentContainerStyle={[s.list,width<360&&s.narrow]}
           onRefresh={list.refresh} refreshing={list.refreshing}
           onEndReached={list.more} onEndReachedThreshold={.4}
           ListFooterComponent={result.isFetchingNextPage ? <Loading /> : result.isFetchNextPageError ?
@@ -153,7 +155,9 @@ export function AgreementList({ taskId, active=true, selection, update, switchTa
               active ? t('Nemate aktivnih dogovora.') : t('Još nema prethodnih dogovora')}
             action={filtered ? t('Obrišite izbor') : undefined}
             onPress={filtered ? ()=>{ Keyboard.dismiss(); update ? update({}) : change('') } : undefined} />}
-          renderItem={({item}) => <AgreementCard item={item} sameJob={!!taskId}/>}/>
+          renderItem={({item:{item,part},index}) => <View style={index>0 && (!part || part==='first') && {marginTop:width<360?10:12}}>
+            <AgreementCard item={item} sameJob={!!taskId} part={part} roleKnown={!!role} showDate={!!dates}/>
+          </View>}/>
       </Reveal>}
   </>
 }
@@ -182,6 +186,6 @@ const s = StyleSheet.create({
   dateRow:{flexDirection:'row',alignItems:'center',minHeight:48,gap:10},
   options:{flexDirection:'row',flexWrap:'wrap',gap:8},
   tabs:{paddingHorizontal:12,paddingBottom:1,alignSelf:'center',width:'100%',maxWidth:760},
-  list:{ flexGrow:1,paddingHorizontal:16,paddingTop:13,paddingBottom:18,gap:12,maxWidth:760,width:'100%',alignSelf:'center' },
-  narrow:{paddingHorizontal:12,gap:10,paddingTop:10},
+  list:{ flexGrow:1,paddingHorizontal:16,paddingTop:13,paddingBottom:18,maxWidth:760,width:'100%',alignSelf:'center' },
+  narrow:{paddingHorizontal:12,paddingTop:10},
 })

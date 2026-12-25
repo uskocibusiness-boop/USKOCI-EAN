@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import test from 'node:test'
 import React from 'react'
 import ts from 'typescript'
+import * as groups from '../../src/agreements/groups.ts'
 import {catalog} from '../../src/i18n/catalog.ts'
 import {pageState,type PageState} from '../../src/messages/refresh.ts'
 
@@ -18,6 +19,7 @@ type List={data:object[];ListEmptyComponent:React.ReactNode;renderItem:(row:{ite
 
 function render(props:Props,state:'empty'|'loading'|'typing'|'failed'|'populated'='empty',language?:'sr-Cyrl'|'en') {
   const mocks:Record<string,unknown>={
+    './groups':groups,
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:({children}:{children:React.ReactNode})=>children,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>({width:320}),
       FlatList:({data,ListEmptyComponent,renderItem}:List)=>data.length?renderItem({item:data[0]!}):ListEmptyComponent},

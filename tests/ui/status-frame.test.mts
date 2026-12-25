@@ -27,6 +27,7 @@ const empty=()=>null,t=(s:string)=>s
 // Exercise the actual cards, labels and route handlers at single-column and compact sizes.
 function preview(width:number,fontScale:number) {
   let frame:Record<string,unknown>,route:string
+  const unread=new Map<string,number>()
   const presses:(()=>void)[]=[]
   const texts:Props[]=[]
   const cues:string[]=[]
@@ -46,11 +47,11 @@ function preview(width:number,fontScale:number) {
     '@/ui/controls':{T:(p:Props)=>{texts.push(p);return box(p)},Touch:box,
       IconButton:(p:Props&{label:string})=>{close.push(p);return null}},
     '@/ui/theme':theme,'@/ui/home-layout':layout,'@/ui/page':{Rule:empty},
-    '@/ui/icons':{CheckIcon:empty,ArrowBendUpLeftIcon:mark('reply'),PaperPlaneTiltIcon:mark('sent'),
+    '@/ui/icons':{CheckIcon:empty,CaretRightIcon:empty,ChatCircleIcon:empty,ArrowBendUpLeftIcon:mark('reply'),PaperPlaneTiltIcon:mark('sent'),
       ClockIcon:mark('waiting'),ListChecksIcon:mark('inspect')},
     '@/ui/art':{Art:(p:typeof images[number])=>{images.push(p);return null}},'@/account/shared':{Portrait:empty},
     '@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},'@/i18n/quantities':quantities,'@/region':region,
-    '@/alerts/use-activity':{ThreadCounts:React.createContext(new Map())},'@/alerts/activity':activity,
+    '@/alerts/use-activity':{ThreadCounts:React.createContext(unread)},'@/alerts/activity':activity,
     '@/account/service-capacity':capacity,'./models':agreements,'@/jobs/use-deadline':{useDeadline:(time?:string)=>deadlines.deadlinePassed(time)},
     './format':format,'@/jobs/format':format,
   }
@@ -91,7 +92,7 @@ function preview(width:number,fontScale:number) {
     assert.equal(route,destination)
     return visible
   }
-  return {task:cards.JobCard!,person:cards.PersonName!,images,application,agreement,check,texts,cues,close,detail:agreementsView.AgreementTag!}
+  return {presses,destination:()=>route,unread,task:cards.JobCard!,person:cards.PersonName!,images,application,agreement,check,texts,cues,close,detail:agreementsView.AgreementTag!}
 }
 
 for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
@@ -154,6 +155,34 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
     assert.equal(dismissed,true)
   })
 }
+
+test('one job heading preserves each active agreement price, rating, private thread and destination',()=>{
+  for (const [width,scale] of [[411,1],[320,1],[320,2]] as const) {
+    const {agreement,presses,destination,unread}=preview(width,scale)
+    unread.set('u2',3)
+    const show=(id:string,name:string,amount:number,part:string,covers=1)=>renderToStaticMarkup(
+      React.createElement(agreement,{part,item:{...item,id,owner:true,applicationId:'u'+id,state:'ACTIVE',amount,
+        task:{...job,people:3,free:0},person:{name,rating:id==='1'?4.5:null,reviews:id==='1'?2:0},
+        capacity:id==='1'?'PRIVATE':'BUSINESS',covers,basis:'TOTAL'}}))
+    const first=show('1','Bojan',333333,'first')
+    const last=show('2','Vuk',666667,'last',2)
+    assert.match(first,/Primer/)
+    assert.match(first,/Bojan/)
+    assert.match(first,/4,5 \(2\)/)
+    assert.match(first,/3\.333,33/)
+    assert.doesNotMatch(first,/Vuk|6\.666|Privatno|1 osoba|Trgovac/)
+    assert.match(last,/Vuk/)
+    assert.match(last,/6\.666,67/)
+    assert.match(last,/2 osobe/)
+    assert.match(last,/Trgovac/)
+    assert.doesNotMatch(last,/Primer|Bojan|3\.333/)
+    assert.equal(presses.length,2)
+    presses[0]!()
+    assert.equal(destination(),'/dogovor/1')
+    presses[1]!()
+    assert.equal(destination(),'/dogovor/2')
+  }
+})
 
 test('ratings keep a readable number and show a gold star only for a rated person',()=>{
   const {person,images}=preview(360,1)

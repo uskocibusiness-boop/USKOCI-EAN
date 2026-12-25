@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import test from 'node:test'
 import React,{act,createElement as h} from 'react'
 import ts from 'typescript'
+import * as groups from '../../src/agreements/groups.ts'
 import * as dates from '../../src/discovery/dates.ts'
 
 const require=createRequire(import.meta.url)
@@ -48,6 +49,7 @@ test('agreement screens use the real header, tabs and persistent search input',a
     return h(control,p)
   }
   const modules:Record<string,unknown>={
+    './groups':groups,
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:view,TextInput:Input,Keyboard:{dismiss:noop},FlatList:noop,useWindowDimensions:()=>display,StyleSheet:{create:(s:object)=>s}},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({left:0,right:0})},
