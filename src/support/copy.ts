@@ -14,13 +14,13 @@ export function publicReasonLabel(code: PublicReason,t: Translator) {
 export function effectLabel(kind: TargetKind,t: Translator) {
   switch (kind) {
     case 'ASSISTANT': return t('Ova odluka ne menja vidljivost tuđeg sadržaja.')
-    case 'PERSON': return t('Javni profil i fotografija se skrivaju. Pristup nalogu ostaje.')
+    case 'PERSON': return t('Javni profil i fotografija se skrivaju.')
     case 'TASK': return t('Zadatak se uklanja iz pretrage i ne prima nove prijave.')
     case 'MESSAGE': return t('Poruka i njen prilog se skrivaju.')
     case 'QUESTION': return t('Pitanje se skriva zajedno sa odgovorom.')
     case 'ANSWER': return t('Odgovor se skriva. Pitanje ostaje vidljivo.')
     case 'REVIEW': return t('Ocena se skriva i izuzima iz proseka.')
-    case 'AGREEMENT': return t('Kontakt se ograničava. Završetak, prigovor i prekid ostaju dostupni.')
+    case 'AGREEMENT': return t('Kontakt se ograničava.')
   }
 }
 

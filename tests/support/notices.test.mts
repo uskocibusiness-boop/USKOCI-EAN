@@ -82,6 +82,17 @@ test('a separate decision without a body has a public explanation and independen
   assert.deepEqual(actions({...options,canReply:false}),[])
 })
 
+test('a content measure describes only its own effect alongside an account restriction',()=>{
+  const suspended={...pending,initialNotice:{kind:'SUSPEND',version:1}} as const
+  assert.equal(eventTitle(suspended,{...entry,position:1},web),web.SUSPEND)
+  for (const [targetKind,text] of [['PERSON','Javni profil i fotografija se skrivaju.'],
+    ['AGREEMENT','Kontakt se ograničava.']] as const) {
+    const notice={...active,targetKind}
+    assert.equal(effectLabel(targetKind,title),text)
+    assert.deepEqual(decisionLines(notice,web),[text,web.SPAM])
+  }
+})
+
 test('the standalone portal matches all public consequences and reasons in all eight languages',()=>{
   for (const lang of Object.keys(languages)) {
     const t=labels(lang)
