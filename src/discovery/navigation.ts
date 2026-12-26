@@ -120,12 +120,14 @@ export function pullDestination(start: number, end: number, speed: number, stops
 // to complete in that case, so onChange alone can miss the whole move.
 export function settledLevel(y: number, detents: readonly number[] | undefined, busy: boolean) {
   'worklet'
-  if (busy || !detents || !(detents[0]! > detents[1]!)) return -1
-  if (detents.length === 2) {
-    const low = Math.abs(y - detents[0]!), high = Math.abs(y - detents[1]!)
+  if (busy || !detents) return -1
+  if (detents.length === 2 || (detents.length === 3 && detents[0] === detents[1])) {
+    const top = detents[detents.length - 1]!
+    if (!(detents[0]! > top)) return -1
+    const low = Math.abs(y - detents[0]!), high = Math.abs(y - top)
     return Math.min(low, high) > joinedTolerance ? -1 : high < low ? 2 : 0
   }
-  if (detents.length !== 3 || !(detents[1]! > detents[2]!)) return -1
+  if (detents.length !== 3 || !(detents[0]! > detents[1]! && detents[1]! > detents[2]!)) return -1
   const upper=Math.abs(y-detents[2]!), middle=Math.abs(y-detents[1]!), lower=Math.abs(y-detents[0]!)
   const distance=Math.min(upper,middle,lower)
   if (distance>joinedTolerance) return -1

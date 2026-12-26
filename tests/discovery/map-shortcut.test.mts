@@ -148,7 +148,7 @@ test('the fixed column keeps server order, loads another page and suspends actio
       BottomSheetFlatList:(p:Rows)=>{rows=p;return null}},
     './gestures.ts':{ListMotion:{Provider:view}},'./navigation.ts':navigation,'./results.ts':results,
     '@/ui/theme':{color:{}},'@/ui/controls':{T:view,Touch:view},'@/ui/loading':{Reveal:view},
-    '@/ui/icons':{CaretUpIcon:noop},'@/region':region,
+    '@/ui/icons':{CaretUpIcon:noop,MapTrifoldIcon:noop},'@/region':region,
     '@/i18n':{useT:()=>String,useLocale:()=>({t:String,language:'sr-Latn'})},'@/i18n/quantities':quantities,
   }
   const exported={} as {ResultsList:React.ComponentType<Record<string,unknown>>}
@@ -160,8 +160,9 @@ test('the fixed column keeps server order, loads another page and suspends actio
       pane,paneTop,compact:pane<360,stops:[52,140,216],rail:0,summary:48,safe:24,extra:71,
       level,hidden,active,setLevel:(next:number)=>{level=next},
     }))
-    assert.equal(sheet.index,0)
-    assert.equal(sheet.snapPoints.length,1)
+    assert.equal(sheet.index,level)
+    assert.equal(sheet.snapPoints.length,3)
+    assert.equal(new Set(sheet.snapPoints).size,1)
     const point=sheet.snapPoints[sheet.index]
     assert.ok(typeof point==='string' && point.endsWith('%'))
     // Gorhom 5.2.14 ignores a zero position when the container height changes.
@@ -186,6 +187,20 @@ test('the fixed column keeps server order, loads another page and suspends actio
   assert.equal(loads,1)
   render(false,true)
   assert.equal(loads,2)
+
+  // A fold may deliver the next index before the previous detents are replaced.
+  for (const compact of [false,true,false]) {
+    const previous=sheet
+    renderToStaticMarkup(React.createElement(exported.ResultsList,{
+      results:{items,first:{total:2},result:{}},pane:0,compact,stops:[52,140,216],
+      rail:0,summary:48,safe:24,extra:71,level,active:true,
+    }))
+    assert.ok(sheet.index<previous.snapPoints.length)
+    assert.ok(previous.index<sheet.snapPoints.length)
+    assert.equal(sheet.index,2)
+    assert.equal(sheet.snapPoints[sheet.index],216)
+    assert.deepEqual([...new Set(sheet.snapPoints)],compact?[52,216]:[52,140,216])
+  }
 
   // The top spacer must survive the sheet wrapper at every stop, including
   // the first lift. Gorhom 5.2 composes only the first two entries of arrays.

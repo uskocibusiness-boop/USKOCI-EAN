@@ -239,6 +239,13 @@ test('a pan clamped exactly at either endpoint reports the visible level even wi
   assert.equal(settledLevel(321,stops,false),-1)
   assert.equal(settledLevel(0,undefined,false),-1)
   assert.equal(settledLevel(0,[0,0,0],false),-1)
+  assert.equal(settledLevel(.00582,[.00582,.00582,.00582],false),-1)
+  const short=[360,360,58]
+  assert.equal(settledLevel(360,short,false),0)
+  assert.equal(settledLevel(58,short,false),2)
+  assert.equal(settledLevel(207,short,false),-1)
+  assert.equal(settledLevel(58,short,true),-1)
+  assert.equal(pullDestination(58,109,170,short),undefined)
   const frame=quickLayout(104.75,48,56.75,202,false,52)
   assert.equal(mapShortcutOpacity(frame),1)
   assert.equal(mapShortcutOpacity(quickLayout(104.75,48,56.75,0,false,52)),0)

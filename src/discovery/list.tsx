@@ -107,14 +107,15 @@ function key(item: JobCardData) { return item.id }
 const preserve = { minIndexForVisible: 0 }
 // Gorhom 5.2.14 skips setToPosition(0) on first layout and resize.
 // A subpixel inset keeps the same list mounted and its scroll unlocked.
-const fixed = ['99.999%']
+const fixed = ['99.999%', '99.999%', '99.999%']
 
 export function ResultsList(props: Props) {
   const t = useT()
   const reduced = useReducedMotion()
   const { results: { items, result }, level, hidden, stops, listOnly: remote, setLevel, rail, layout, offset, pane, compact } = props
-  const points = useMemo(() => pane ? fixed : compact ? [stops[0], stops[2]] : stops, [pane, compact, stops])
-  const index = pane ? 0 : compact && level === 2 ? 1 : level
+  // Gorhom's index effect may still see the previous native snap points.
+  // Keep all three slots across resizes. A short phone has no middle stop.
+  const points = useMemo(() => pane ? fixed : compact ? [stops[0], stops[0], stops[2]] : stops, [pane, compact, stops])
   const list = useRef<{ scrollToOffset(options: { offset: number; animated: boolean }): void } | null>(null)
   const barMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().summary }] }))
   const listMotion = useAnimatedStyle(() => ({ transform: [{ translateY: layout.get().list }] }))
@@ -214,7 +215,7 @@ export function ResultsList(props: Props) {
         position: 'absolute', left: 0, width: pane || '100%', top: pane ? props.paneTop : 0,
         bottom: props.safe + (pane ? props.extra : 0), overflow: pane ? 'hidden' : 'visible',
       }}>
-        <BottomSheet index={index} snapPoints={points} enableDynamicSizing={false} enablePanDownToClose={false}
+        <BottomSheet index={level} snapPoints={points} enableDynamicSizing={false} enablePanDownToClose={false}
           animatedPosition={props.position} enableOverDrag={false} animateOnMount={false}
           handleComponent={null} gestureEventsHandlersHook={useSheetPan} accessible={false}
           backgroundStyle={pane || level === 2 ? s.flat : s.lift}
