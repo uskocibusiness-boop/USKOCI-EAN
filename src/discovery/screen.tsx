@@ -88,11 +88,16 @@ export function DiscoveryScreen() {
   const rail = compact || pane || selectedId ? 0 : railHeight
   const split = pane > 0
   const mapWidth = size.width - pane
-  const listLevel = compact && !split && level === 1 ? 2 : level
   const sheetHeight = size.height - safe
   const cardHeight = items.length ? firstCard : 0
   const stops = useMemo(() => heights(sheetHeight, top, summary, extra, cardHeight, rail),
     [sheetHeight, top, summary, extra, cardHeight, rail])
+  // Keep the toolbar stable. The split must expose the task facts, but the
+  // person row and its gaps can sit behind the tabs. A group has a button above the card.
+  const footer = group ? 0 : 45 + 10 + 14
+  const compactList = compact || (!split && !remote && cardHeight > 0 &&
+    stops[1] - summary - 5 - extra < cardHeight - footer)
+  const listLevel = compactList && !split && level === 1 ? 2 : level
   const full = remote || (!split && listLevel === 2 && !selectedId)
   const anchor = selectedId ? pins?.find(pin => pin.id === selectedId) ?? job?.places[0] : undefined
   const markers = useMemo(() => (pins ?? []).map(pin => markerFor(pin, language, t)), [pins, language, t])
@@ -106,7 +111,7 @@ export function DiscoveryScreen() {
   const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote || split, summary))
   const reduce = useReducedMotion()
   const floor = sheetHeight - stops[0]
-  const half = sheetHeight - stops[compact ? 2 : 1]
+  const half = sheetHeight - stops[compactList ? 2 : 1]
   const showTabs = !focused || remote || split || !!selectedId
   const height = size.height
 
@@ -344,7 +349,7 @@ export function DiscoveryScreen() {
           </Animated.View>
         </>}
         <ResultsList listOnly={remote} results={results} filters={filters} level={listLevel} setLevel={setLevel} stops={stops}
-          compact={compact} pane={pane} paneTop={top + (keepList ? cardSize : 0)}
+          compact={compactList} pane={pane} paneTop={top + (keepList ? cardSize : 0)}
           rail={rail} layout={layout} offset={offset} summary={summary}
           safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId && !keepList} revision={revision} active={reading}
           edit={openFilters} exitGroup={group ? leaveGroup : undefined}

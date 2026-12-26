@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import ts from 'typescript'
-import { amountText, applicationBadge } from '../../src/jobs/format.ts'
+import { amountText, applicationBadge, applicationPrice } from '../../src/jobs/format.ts'
 import * as theme from '../../src/ui/theme.ts'
 import * as capacity from '../../src/account/capacity.ts'
 import type { Price } from '../../src/jobs/models.ts'
@@ -23,7 +23,7 @@ test('a hidden task keeps the selected amount, not the range offered before sele
     '@/i18n':{useLocale:()=>({language:'sr-Latn',t:(text:string)=>text})},
     './use-deadline':{useDeadline:(until:unknown)=>{limits.push(until);return false}},
     '@/ui/home-layout':{cardTitleLayout:()=>({})},'./card':{PriceLine:'PriceLine'},
-    '@/ui/theme':theme,'@/account/service-capacity':capacity,'./format':{applicationBadge,submittedLabel:()=>''},
+    '@/ui/theme':theme,'@/account/service-capacity':capacity,'./format':{applicationBadge,applicationPrice,submittedLabel:()=>''},
   }
   const output={} as {ApplicationCard:(props:unknown)=>void}
   Function('exports','require',js)(output,(name:string)=>modules[name]??{})
@@ -31,7 +31,7 @@ test('a hidden task keeps the selected amount, not the range offered before sele
   const item={id:'a',mine:true,task:null,blocked:true,currency:'RSD',basis:'TOTAL',amount:33334,minimum:33333}
   output.ApplicationCard({item:{...item,state:'SELECTED',agreementId:'g',selectionAmount:33334}})
   output.ApplicationCard({item:{...item,state:'EXPIRED',agreementId:null,selectionAmount:null}})
-  assert.deepEqual(amounts,['333,34 RSD','333,33 RSD – 333,34 RSD'])
+  assert.deepEqual(amounts,['333,34 RSD','333,33 – 333,34 RSD'])
   assert.deepEqual(limits,[null,null])
 
   // Only a pending, available application needs a wake-up. The hidden
@@ -42,4 +42,9 @@ test('a hidden task keeps the selected amount, not the range offered before sele
     output.ApplicationCard({item:{...pending,...change}})
   }
   assert.deepEqual(limits.slice(2),[closesAt,null,null,null,null])
+  const same={...pending,agreementId:null,task:null,amount:333334,minimum:333333}
+  output.ApplicationCard({item:{...same,selectionAmount:333334}})
+  output.ApplicationCard({item:{...same,selectionAmount:333333}})
+  output.ApplicationCard({item:{...same,agreementId:'g',state:'SELECTED',selectionAmount:333334}})
+  assert.deepEqual(amounts.slice(-3),['3.333,33 – 3.333,34 RSD','3.333,33 RSD','3.333,34 RSD'])
 })

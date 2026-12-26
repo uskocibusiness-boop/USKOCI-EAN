@@ -45,7 +45,7 @@ function assistantNotice() {
   const copy=permissionText()
   assert.match(copy,/Google Gemini/)
   assert.match(copy,/(?:zadatka ili radnog profila|zadatak ili radni profil)/)
-  assert.match(copy,/poruku.*deo razgovora.*priložene slike.*potrebne podatke iz nacrta/)
+  assert.match(copy,/poruku.*priložene slike.*potrebne podatke iz nacrta.*vaših dozvola.*ceo dosadašnji tekst ovog razgovora/)
   return copy
 }
 
@@ -173,7 +173,7 @@ test('interview consent gates an actual send or replay, never status, history or
     assert.ok(!access.isAllowed('voice') && access.isAllowed('assistant'))
     await act(async()=>control('voice').requestVoice!())
     assert.match(permissionText(),/Google Gemini prima i prepisuje vaš glas/)
-    assert.doesNotMatch(permissionText(),/AI pomoćnika|deo razgovora/)
+    assert.doesNotMatch(permissionText(),/AI pomoćnika|tekst ovog razgovora|deo razgovora/)
     await grant()
     assert.ok(control('voice').voiceAllowed!())
     await act(async()=>control('voice').onText!('Prepis'))

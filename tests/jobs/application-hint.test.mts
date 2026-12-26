@@ -72,7 +72,10 @@ test('a capacity suggestion stays visible and editable, while only sending decla
     root.render(h(Apply,{key,job:{...job,...changes},visible:true,close:noop,reload:noop}))
   })
   try {
+    await show('split',{people:3,free:3,slotPrices:[333334,666667,1000000],minimumPrices:[333333,666666,1000000]})
+    assert.match(texts(),/Zaokruživanje zavisi od redosleda izbora/)
     await show('known')
+    assert.doesNotMatch(texts(),/Zaokruživanje/)
     assert.equal(control('apply-form')?.keyboard,true)
     assert.doesNotMatch(texts(),/Kako nudite ovu uslugu/)
     assert.match(texts(),/Vi · Trgovac/)

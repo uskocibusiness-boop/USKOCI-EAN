@@ -156,7 +156,7 @@ export function AddPhotos({ photos, disabled, compact, chat }: Props & { compact
     disabled={disabled || photos.busy || (!chat && !photos.choiceReady)} />
 }
 
-export function ChatPhotosComposer({ photos, disabled }: Props) {
+export function ChatPhotosComposer({ photos, disabled, addMore }: Props & {addMore?:boolean}) {
   const t = useT()
   const ids=photos.held ?? photos.pendingChatIds
   if (!ids.length) return photos.chatError ? <Notice text={photos.chatError}/> : null
@@ -164,6 +164,7 @@ export function ChatPhotosComposer({ photos, disabled }: Props) {
     <Notice text={photos.chatError}/>
     <ScrollView horizontal keyboardShouldPersistTaps="handled" showsHorizontalScrollIndicator={false}
       style={s.pending} contentContainerStyle={s.strip}>
+      {addMore && !photos.held && <AddPhotos photos={photos} chat compact disabled={disabled}/>}
       {ids.map((id,index) => {
         const label = t('Fotografija {n}',{n:index+1})
         return <View key={id} style={s.pendingThumb}>

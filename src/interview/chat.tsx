@@ -211,6 +211,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const pins=useRef<PointSubmission|undefined>(undefined)
   const follow=useRef(true)
   const manualScroll=useRef(false)
+  const movingFromEnd=useRef<{y:number;height:number}|undefined>(undefined)
   const step=!view && !editing && !saving && !pending && !session.loadFailed &&
     !session.removed && !session.published &&
     (progress==='idle' || (progress==='loading' && shown.current===d?.id)) ? proposal : undefined
@@ -251,7 +252,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     // A programmatic scroll may end at the old height while the recovered
     // card is mounting. Only a reader's gesture can opt out of following.
     if (!manualScroll.current) return
-    follow.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<60
+    // A visible line above the end is still a deliberate reading position.
+    // Allow only the rounding of native scroll coordinates.
+    follow.current=e.contentSize.height-e.layoutMeasurement.height-e.contentOffset.y<=1
   }, [])
   useFocusEffect(useCallback(() => {
     if (!viewing) return
@@ -344,7 +347,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     stopTyping()
     withAssistant(allow=>{
       const result = session.send(content,focus,allow ?? mapChoice.enabled,
-        allow===undefined && mapChoice.state==='choose')
+        allow===undefined && mapChoice.state==='choose',session)
       if (!result) return
       focusPending.current=false
       showKeyboard(false)
@@ -364,7 +367,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const reply = d?.turns.at(-1)
   // Subscribe before the compact row expands. The map can finish laying
   // out after the first scroll, while the draft is still waiting for a pin.
-  const tailMap=!!placeTurn && placeTurn===reply?.requestId && !panning && !speech && !hasInput
+  const afterMap=visibleAfterMap(d,locationEditing,pending)
+  // A side question can keep the map in an earlier row while the reply
+  // to the confirmed point arrives in the latest row, on the same revision.
+  const tailMap=!!placeTurn && !!reply && !panning && !speech && !hasInput &&
+    (placeTurn===reply.requestId || (!locationEditing && !!d?.points.length &&
+      (d.facts.mapNext?.turnId===reply.requestId || afterMap?.turnId===reply.requestId)))
   const interrupted = !previousProfile && !focus && !hasInput && !text && !pending && !locationEditing
     ? interruptedEdit(d) : undefined
   // This is a transport status, never a generated assistant sentence. Keep
@@ -380,7 +388,6 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     ? reply : undefined
   const failedLoad = session.loadFailed
   const intent = d?.stage==='ASK' ? d.facts.intent : undefined
-  const afterMap=visibleAfterMap(d,locationEditing,pending)
   const redirect = intent==='FIND' ? {to:'/zadaci',label:t('Zadaci')} as const :
     !work && intent==='OFFER' ? {to:'/radni-profil',label:t('Otvorite radni profil')} as const :
     work && intent==='REQUEST' ? {to:'/nova',label:t('Objavi zadatak')} as const : undefined
@@ -417,7 +424,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       <T tone="detail" ink={color.green} style={{flex:1}}>{fieldName(focus.field,t)}</T>
       <IconButton icon={XIcon} label={t('Odustanite')} onPress={() => {correct(undefined);write('')}} plain />
     </View>}
-    {details && !work && <ChatPhotosComposer photos={photos} disabled={locked}/>}
+    {details && !work && <ChatPhotosComposer photos={photos} disabled={locked} addMore={!writing}/>}
     {compose && inlineSearch && searchOption && <>
       <Check label={searchOption.label} testID="interview-map-option" checked={checked} disabled={locked}
         onChange={enabled=>checkSearch(enabled?turn:undefined)}/>
@@ -435,6 +442,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       if (lockNew || !session.newConversation) return
       Keyboard.dismiss()
       if (!await session.newConversation()) return
+      photos.reportChatError(undefined)
       focusPending.current=false
       showKeyboard(false)
       follow.current=true
@@ -496,8 +504,34 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
       onLayout={() => {if (tailMap || ((!initial || scrollNotes) && !locationEditing && !speech)) toBottom()}}
       onContentSizeChange={step==='ready' || tailMap || scrollNotes ? ()=>{if (follow.current) toBottom(arriving || fresh || locationEditing)} : undefined}
-      onScrollBeginDrag={()=>{awaitingHistory.current=false;manualScroll.current=true;follow.current=false;cancelScroll()}}
-      onScrollEndDrag={trackEnd} onMomentumScrollEnd={e=>{trackEnd(e);manualScroll.current=false}}>
+      onScrollBeginDrag={()=>{
+        awaitingHistory.current=false
+        movingFromEnd.current=undefined
+        manualScroll.current=true
+        follow.current=false
+        cancelScroll()
+      }}
+      onScrollEndDrag={trackEnd}
+      onMomentumScrollBegin={e=>{
+        if (!manualScroll.current || !follow.current) return
+        // The finger can lift near the end before the fling reaches history.
+        movingFromEnd.current={y:e.nativeEvent.contentOffset.y,height:e.nativeEvent.contentSize.height}
+        follow.current=false
+        cancelScroll()
+      }}
+      onMomentumScrollEnd={e=>{
+        const start=movingFromEnd.current
+        movingFromEnd.current=undefined
+        trackEnd(e)
+        // If only the answer grew and the reader never moved toward older rows,
+        // keep following after the native scroll has stopped.
+        if (manualScroll.current && start && Math.abs(e.nativeEvent.contentOffset.y-start.y)<=1 &&
+            e.nativeEvent.contentSize.height>start.height) {
+          follow.current=true
+          toBottom()
+        }
+        manualScroll.current=false
+      }}>
       {staleInput && <T selectable testID="stale-map-input">{text}</T>}
       {initial && !failedLoad ? <Reveal style={[s.greeting,compact && s.compactGreeting]}>
         {speech && level ? <Assistant work={work} height={faceSize} level={level}/> :

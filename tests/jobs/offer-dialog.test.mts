@@ -195,6 +195,35 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       await list('MY_PRICE',{blocked:true})
       assert.ok(!get('candidate-a') && !text().includes('Mogu danas'))
     })
+    await context.test('neparna podela prikazuje raspon do izbora i tačan iznos u potvrdi',async check=>{
+      check.after(()=>{data=row})
+      const job={...task,id:'task',mine:true,currency:'RSD',free:3,people:3,priceMode:'MY_PRICE'}
+      const list=async (changes:object)=>{
+        data={...row,taskId:'task',task:null,mine:false,...changes}
+        await act(async()=>root.render(h(Applications,{job,expired:false})))
+      }
+      const team={covers:2,minimum:666666,amount:666667,selectionAmount:666667}
+      const solo={covers:1,minimum:333333,amount:333334,selectionAmount:333334}
+      await list(team)
+      assert.match(text(),/6\.666,66 – 6\.666,67 RSD/)
+      await list(solo)
+      assert.match(text(),/3\.333,33 – 3\.333,34 RSD/)
+      data={...row,...solo,task:job,mine:false}
+      await show()
+      assert.match(text(),/3\.333,33 – 3\.333,34 RSD/)
+      await press('offer-select')
+      assert.equal(text().match(/3\.333,33/g)?.length,1)
+      assert.equal(text().match(/3\.333,34 RSD/g)?.length,2)
+      await list({...solo,selectionAmount:333333})
+      assert.match(text(),/3\.333,33 RSD/)
+      assert.doesNotMatch(text(),/3\.333,34/)
+      await list({...team,selectionAmount:666666})
+      assert.match(text(),/6\.666,66 RSD/)
+      assert.doesNotMatch(text(),/6\.666,67/)
+      await list({...team,agreementId:'g',state:'SELECTED'})
+      assert.match(text(),/6\.666,67 RSD/)
+      assert.doesNotMatch(text(),/6\.666,66/)
+    })
     await context.test('ponuda i izbor prikazuju istu cenu, uslove, svojstvo i javno mesto',async()=>{
       await show()
       assert.equal(get('application')?.scrollFooterOnShortScreen,true)

@@ -145,7 +145,12 @@ export function agreementGroup(thread:Conversation,id:string,groupId?:string) {
 
 export function contextLink(item: Conversation) {
   if (item.agreementId) return '/dogovor/' + item.agreementId
-  if (item.canOpenTask && item.owner && item.applicationId) return '/zadatak/' + item.taskId + '?tab=applications&applicationId='+item.applicationId
+  // A closed application thread can outlive a withdrawal and a new submission.
+  // The owner's current queue omits withdrawn rows. Read the applicant's current task afresh.
+  if (item.canOpenTask && item.applicationId) {
+    if (item.owner && item.writable) return '/zadatak/' + item.taskId + '?tab=applications&applicationId='+item.applicationId
+    if (!item.owner && !item.writable && !item.waitingForOwner) return '/zadatak/' + item.taskId + '?from=application'
+  }
   if (item.canOpenTask) return '/zadatak/' + item.taskId
 }
 

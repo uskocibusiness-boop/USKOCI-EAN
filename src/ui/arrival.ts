@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { AppState } from 'react-native'
+import { AppState, Platform } from 'react-native'
 import { useIsFocused, useLocalSearchParams, usePathname } from 'expo-router'
 import { randomUUID } from 'expo-crypto'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
@@ -30,13 +30,15 @@ export function Arrival() {
     if (!focused || !matches || !item) return
     // The route can remain focused while the app goes into the background.
     // Recheck on the next visible frame and retire any earlier session check.
+    // On Android the notification shade can cover an otherwise active route.
+    let uncovered=true
     let generation=0
     let frame:number|undefined
     const schedule=()=>{
       const pass=++generation
       if (frame!==undefined) cancelAnimationFrame(frame)
       frame=undefined
-      const current=()=>pass===generation && expected.get(cache)===item && AppState.currentState==='active'
+      const current=()=>uncovered && pass===generation && expected.get(cache)===item && AppState.currentState==='active'
       if (!current()) return
       frame=requestAnimationFrame(()=>{
         frame=undefined
@@ -48,10 +50,14 @@ export function Arrival() {
       })
     }
     const state=AppState.addEventListener('change',schedule)
+    const blur=Platform.OS==='android' ? AppState.addEventListener('blur',()=>{uncovered=false;schedule()}) : null
+    const focus=Platform.OS==='android' ? AppState.addEventListener('focus',()=>{uncovered=true;schedule()}) : null
     schedule()
     return ()=>{
       ++generation
       state.remove()
+      blur?.remove()
+      focus?.remove()
       if (frame!==undefined) cancelAnimationFrame(frame)
     }
   },[cache,focused,matches,item])

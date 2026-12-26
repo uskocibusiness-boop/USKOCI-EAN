@@ -74,7 +74,8 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   type Position={nativeEvent:{contentSize:{height:number};layoutMeasurement:{height:number};contentOffset:{y:number}}}
   type Thread=Widget & {ref?:React.Ref<{scrollToEnd:()=>void}>;onContentSizeChange?(w:number,h:number):void
-    onScrollBeginDrag?():void;onScrollEndDrag?(e:Position):void;onMomentumScrollEnd?(e:Position):void}
+    onScrollBeginDrag?():void;onScrollEndDrag?(e:Position):void
+    onMomentumScrollBegin?(e:Position):void;onMomentumScrollEnd?(e:Position):void}
   let thread:Thread|undefined,scrolls=0
   function ScrollView(props:Thread) {
     React.useImperativeHandle(props.ref,()=>({scrollToEnd:()=>{scrolls++}}),[])
@@ -159,7 +160,7 @@ test('inline maps preserve pending input and only offer a saved route for review
     './draft-summary':summaryModule,'./models':models,'./recovery':recovery,
     '@/places/territories':require('../../src/places/territories.ts'),
     './photos':{AddPhotos:noop,ChatPhotosComposer:()=>session.heldPhotos?h(Control,{testID:'held'}):null,ReviewPhotos:noop,PrivateChatPhoto:noop,
-      useDraftPhotos:(current:typeof session)=>({pendingChatIds:current.chatMediaIds,busy:current.busy,unresolved:[]})},
+      useDraftPhotos:(current:typeof session)=>({pendingChatIds:current.chatMediaIds,busy:current.busy,unresolved:[],reportChatError:noop})},
     '@/account/service-capacity':{...require('../../src/account/capacity.ts'),CapacityDeclaration:noop,CapacityHelp:noop},
     '@/ui/icons':{CheckCircleIcon:noop,ArrowRightIcon:Control,PencilSimpleIcon:noop,CaretDownIcon:noop,CaretUpIcon:noop},
     '@/jobs/card':{PriceLine:noop},'@/jobs/format':require('../../src/jobs/format.ts'),
@@ -176,6 +177,94 @@ test('inline maps preserve pending input and only offer a saved route for review
   }
   const {Interview}=modules['./chat'] as typeof import('../../src/interview/chat.tsx')
   try {
+    const position=(y:number,height=1460)=>({nativeEvent:{contentSize:{height},layoutMeasurement:{height:460},contentOffset:{y}}})
+    function captureFrames(ctx:typeof t) {
+      const frames=new Map<number,FrameRequestCallback>()
+      let next=0
+      ctx.mock.method(globalThis,'requestAnimationFrame',(cb:FrameRequestCallback)=>{frames.set(++next,cb);return next})
+      ctx.mock.method(globalThis,'cancelAnimationFrame',(id:number)=>{frames.delete(id)})
+      return ()=>{const batch=[...frames.values()];frames.clear();for (const cb of batch) cb(16)}
+    }
+    for(const role of ['NEED','WORKER'] as const)await t.test(role+' a growing preview respects a fling toward history',async t=>{
+      const flush=captureFrames(t)
+      const packet={draftId:session.draft.id,requestId:'next',version:session.draft.version,role,text:'Pitanje'}
+      const ui=modules['./session'] as {useDraftSession:()=>object}
+      t.mock.method(ui,'useDraftSession',()=>({...session,draft:{...session.draft,role},busy:true,progress:'sending',
+        pending:{kind:'interview',packet},sentId:packet.requestId,preview:'Odgovor'}))
+      let grow:((animated:boolean)=>void)|undefined
+      type Preview={preview?:string;onGrow?:(animated:boolean)=>void}
+      const pending=modules['./pending'] as {PendingAnswer:(p:Preview)=>null}
+      t.mock.method(pending,'PendingAnswer',(p:Preview)=>{if (p.preview) grow=p.onGrow;return null})
+      await actOn(()=>root.render(h(Interview,{role,key:'stream-'+role})))
+      flush()
+      const current=thread
+      assert.ok(current && grow)
+      const start=(y:number)=>{
+        current.onScrollBeginDrag!()
+        current.onScrollEndDrag!(position(y))
+        current.onMomentumScrollBegin?.(position(y))
+      }
+      const before=scrolls
+      start(978)
+      grow(false);flush()
+      assert.equal(scrolls,before,'a finger can lift near the end before the fling reaches history')
+      current.onMomentumScrollEnd!(position(120,1484))
+      grow(false);flush()
+      assert.equal(scrolls,before)
+      start(978)
+      current.onMomentumScrollEnd!(position(978))
+      grow(false);flush()
+      assert.equal(scrolls,before,'a line away from the bottom is still history')
+      start(1000)
+      grow(false);flush()
+      assert.equal(scrolls,before,'even a fling that begins at the very end must settle first')
+      current.onMomentumScrollEnd!(position(978,1484))
+      grow(false);flush()
+      assert.equal(scrolls,before,'growth must not undo an actual movement away')
+      start(1000)
+      grow(false);flush()
+      current.onMomentumScrollEnd!(position(1000,1484))
+      flush()
+      assert.equal(scrolls,before+1,'catch up when only the content grew')
+      current.onMomentumScrollBegin?.(position(500))
+      current.onMomentumScrollEnd!(position(510))
+      grow(false);flush()
+      assert.equal(scrolls,before+2,'an automatic scroll does not opt out')
+    })
+    await t.test('a late question follows an earlier accepted map only while reading the end',async t=>{
+      const flush=captureFrames(t)
+      const ui=modules['./session'] as {useDraftSession:()=>object}
+      const draft:Draft={id:'late-map',role:'NEED',market:'RS',stage:'ASK',version:3,updatedAt:'',baseProfileVersion:null,
+        points:[{...reading,confirmed:true}],pointHints:[],resultId:null,mediaIds:[],missing:['time'],
+        turns:[{requestId:'a',text:reading.label,state:'DONE',reply:'',mapAck:true,placesChanged:true,at:''},
+          {requestId:'b',text:'Pitanje',reply:'Objašnjenje',state:'DONE',at:''}],
+        facts:{services:[{id:'service',label:'Primer',modes:['ON_SITE']}],locations:[reading.city],
+          showPointsAt:'a',mapNext:{turnId:'b',topic:'time'}}}
+      const afterMap={turnId:'b',reply:'Kada Vam odgovara?'}
+      let waiting=true
+      t.mock.method(ui,'useDraftSession',()=>({...session,online:true,mapRead:waiting?{turnId:'b'}:undefined,
+        draft:waiting?draft:{...draft,facts:{...draft.facts,mapNext:undefined,afterMap}}}))
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'NEED',key:draft.id})))
+      await show()
+      flush()
+      const before=scrolls
+      waiting=false
+      await show()
+      const current=thread
+      assert.ok(current)
+      assert.equal(occurrences(afterMap.reply),1)
+      current.onContentSizeChange?.(360,1484)
+      flush()
+      assert.equal(scrolls,before+1,'a status read may add a question without advancing the revision')
+      current.onScrollBeginDrag!()
+      current.onScrollEndDrag!(position(978))
+      current.onMomentumScrollBegin?.(position(978))
+      current.onMomentumScrollEnd!(position(978))
+      await show()
+      thread?.onContentSizeChange?.(360,1508)
+      flush()
+      assert.equal(scrolls,before+1,'re-reading the receipt does not pull the reader back')
+    })
     for(const role of ['NEED','WORKER'] as const)await t.test(role+' location failures keep manual control',async t=>{
       const {PointEditor}=modules['./point-editor'] as typeof import('../../src/interview/point-editor.tsx')
       const draft:Draft={id:'gps',market:'RS',role,stage:'ASK',version:1,updatedAt:'',baseProfileVersion:null,

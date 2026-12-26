@@ -17,7 +17,7 @@ type Props = {
   children?:React.ReactNode; footer?:React.ReactNode; onPress?():void
 }
 
-test('povučena prijava ostaje u istoriji dok se posle prekida ne učita svež zadatak', async () => {
+for (const from of ['withdrawal','application']) test('svež zadatak posle povlačenja i prekida veze · '+from, async () => {
   const id='11111111-1111-4111-8111-111111111111'
   const key=['tasks.get',{id}] as const
   const task={id,title:'Primer',state:'OPEN',mode:'REMOTE',zone:'Europe/Belgrade',currency:'RSD',
@@ -60,7 +60,7 @@ test('povučena prijava ostaje u istoriji dok se posle prekida ne učita svež z
   const mocks:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),'@tanstack/react-query':query,
     'react-native':{View:view,StyleSheet:{create:(s:object)=>s},useWindowDimensions:()=>({width:360,fontScale:1})},
-    'expo-router':{useIsFocused:()=>true,useLocalSearchParams:()=>({id,from:'withdrawal'})},
+    'expo-router':{useIsFocused:()=>true,useLocalSearchParams:()=>({id,from})},
     './rpc':{Failure,read:(op:string,body:object,signal:AbortSignal)=>{
       assert.deepEqual([op,body],key)
       reads.push(signal)

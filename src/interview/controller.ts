@@ -776,7 +776,13 @@ export function createDraftController(userId:string, role:Role, existing:string|
       }
     })
   }
-  function send(text:string,focus?:InterviewFocus,locationAllowed=false,offerAddress=false) {
+  function send(text:string,focus?:InterviewFocus,locationAllowed=false,offerAddress=false,
+    shown?:Pick<State,'text'|'focus'|'chatMediaIds'|'draft'>) {
+    // Native input and a tap may arrive in the same render. A tap on the
+    // previous editor must neither submit a prefix nor attach newer photos.
+    if (shown && (shown.text!==state.text || shown.focus!==state.focus ||
+        shown.chatMediaIds!==state.chatMediaIds || shown.draft?.version!==state.draft?.version ||
+        shown.draft?.id!==state.draft?.id)) return
     const chatMediaIds=state.chatMediaIds ?? []
     const withPhotos = role==='NEED' && chatMediaIds.length>0
     if (!active() || running || state.pending || state.loadFailed || state.published || state.progress!=='idle' ||

@@ -99,6 +99,16 @@ test('conversation navigation keeps the correct application, agreement or restri
   assert.equal(contextLink({...row,canOpenTask:false,agreementId:'contract'}),'/dogovor/contract')
 })
 
+test('a closed application chat cannot point to a withdrawn queue row or reuse an old application',()=>{
+  const old={...row,writable:false,waitingForOwner:false}
+  assert.equal(contextLink(old),'/zadatak/job')
+  assert.equal(contextLink({...old,owner:false}),'/zadatak/job?from=application')
+  assert.equal(contextLink({...old,owner:false,waitingForOwner:true}),'/zadatak/job')
+  assert.equal(contextLink({...old,owner:false,canOpenTask:false}),undefined)
+  assert.equal(contextLink({...old,kind:'GROUP',owner:false,applicationId:null}),'/zadatak/job')
+  assert.equal(contextLink({...old,kind:'AGREEMENT',agreementId:'deal'}),'/dogovor/deal')
+})
+
 test('only the oldest authorized page provides the application note, never a first post',()=>{
   const note={text:'Termini pre podne.',at:at(0)}
   const empty:Thread={...row,applicationId:'room',posts:[],members:null,last:null,

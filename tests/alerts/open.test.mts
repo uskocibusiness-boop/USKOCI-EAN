@@ -29,6 +29,10 @@ function fixture() {
   const session=async()=>{await controls.duringSession;return {data:{session:current()}}}
   const stop=()=>({remove(){}})
   const listeners=new Set<(state:string)=>void>()
+  const pane=new Map<string,Set<(state:string)=>void>>()
+  function shade(value:boolean){
+    for(const fn of pane.get(value?'blur':'focus')??[])fn(value?'blur':'focus')
+  }
   function foreground(active:boolean) {
     controls.foreground=active
     for(const fn of listeners) fn(active?'active':'background')
@@ -39,8 +43,14 @@ function fixture() {
   function effect(run:()=>undefined|(()=>void)) {cleanup=run()}
   const mocks:Record<string,unknown>={
     react:{useRef:(current:unknown)=>({current}),useEffect:effect},
-    'react-native':{AppState:{get currentState(){return controls.foreground?'active':'background'},
-      addEventListener:(_:string,fn:(state:string)=>void)=>{listeners.add(fn);return {remove:()=>listeners.delete(fn)}}}},
+    'react-native':{Platform:{OS:'android'},AppState:{get currentState(){return controls.foreground?'active':'background'},
+      addEventListener:(type:string,fn:(state:string)=>void)=>{
+        if(type==='change'){listeners.add(fn);return {remove:()=>listeners.delete(fn)}}
+        if(!pane.has(type))pane.set(type,new Set())
+        const group=pane.get(type)!
+        group.add(fn)
+        return {remove:()=>group.delete(fn)}
+      }}},
     'expo-crypto':{randomUUID:()=>String(++stamp)},
     'expo-router':{router:{push:(url:string)=>paths.push(url)},usePathname:()=>route.pathname,
       useLocalSearchParams:()=>Object.fromEntries(route.searchParams),useIsFocused:()=>controls.focused},
@@ -84,8 +94,31 @@ function fixture() {
     api.useAlertRuntime(false)
     response({actionIdentifier:'tap',notification:{request:{identifier:'local',content:{data:{eventId:event}}}}})
   }
-  return {api,start,paths,writes,reads,invalidations,controls,mount,push,cache,foreground}
+  return {api,start,paths,writes,reads,invalidations,controls,mount,push,cache,foreground,shade}
 }
+for(const when of ['before frame','during session'] as const) test('Android shade '+when+' must defer receipt until uncovered',async()=>{
+  const app=fixture(),delay=deferred()
+  app.controls.kind='SUPPORT'
+  app.controls.data={caseId:task}
+  await app.start()
+  const view=app.mount()
+  if(when==='during session'){
+    app.controls.duringSession=delay.promise
+    view.show()
+  }
+  app.shade(true)
+  if(when==='before frame')view.show()
+  delay.release()
+  await setImmediate()
+  assert.equal(app.controls.focused,true)
+  assert.equal(app.controls.foreground,true)
+  assert.deepEqual(app.writes,[],'covered in an active window')
+  app.shade(false)
+  view.show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[['alerts.read',{id:event}]])
+  view.leave()
+})
 
 test('leaving during a slow write cannot consume an alert without opening its target',async()=>{
   const app=fixture(),delay=deferred()

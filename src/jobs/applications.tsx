@@ -19,7 +19,7 @@ import { color } from '@/ui/theme'
 import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './applicant-order'
 import { ownSubmission } from './application-history'
 import { Fact, JobFacts, OfferNote, OfferTerms, PersonName, PriceLine, Tag, TeamSize, offerColumns } from './card'
-import { applicationBadge, candidateBadge, submittedLabel } from './format'
+import { applicationBadge, applicationPrice, candidateBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
 import { useDeadline } from './use-deadline'
@@ -27,10 +27,9 @@ import type { Application, Job } from './models'
 
 const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Application;job:Job;linked:boolean;expired:boolean}) {
   const {t,language}=useLocale()
-  const amount=item.selectionAmount??item.amount
-  const minimum=item.selectionAmount==null?item.minimum:undefined
+  const {price,minimum}=applicationPrice(item)
   const {width,fontScale}=useWindowDimensions()
-  const columns=offerColumns(width,fontScale,amount,minimum)
+  const columns=offerColumns(width,fontScale,price.amount??item.amount,minimum)
   const status=candidateBadge(item,job.state,expired,t)
   const badge=status ?? applicationBadge(item,t)
   const open=()=>router.push(item.agreementId?'/dogovor/'+item.agreementId:'/prijava/'+item.id)
@@ -40,7 +39,7 @@ const Candidate=memo(function Candidate({item,job,linked,expired}: {item:Applica
     <PersonName person={worker} spokenStatus={badge.label} centered={columns}/>
   </Touch> : <T muted>{t('Kontakt nije dostupan')}</T>
   const terms=!item.blocked && <Touch quiet testID={'candidate-'+item.id} onPress={open}>
-    <OfferTerms price={{...item,amount}} minimum={minimum} covers={item.covers} columns={columns}
+    <OfferTerms price={price} minimum={minimum} covers={item.covers} columns={columns}
       mark={chosen ? <CheckCircleIcon size={21} weight="fill" color={color.green}/> :
         <CaretRightIcon size={18} color={color.secondary}/>}/>
   </Touch>
@@ -259,7 +258,7 @@ export function ApplicationDetail({id}: {id:string}) {
     void cache.invalidateQueries({queryKey:['applications.get',{id}],exact:true,refetchType:'none'})
     router.push('/radni-profil')
   }
-  const agreed={...item,amount:item.selectionAmount??item.amount}
+  const {price:agreed,minimum}=applicationPrice(item)
   const status=job ? candidateBadge(item,job.state,expired,t) : applicationBadge(item,t)
   const showStatus=status && !(item.state==='SELECTED' && item.agreementId &&
     (!item.agreementState || item.agreementState==='ACTIVE'))
@@ -288,7 +287,7 @@ export function ApplicationDetail({id}: {id:string}) {
       {showStatus && <Tag {...status}/>}
       {job && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
-        <JobFacts job={job} agreed={agreed} covers={item.covers} minimum={item.selectionAmount==null ? item.minimum : undefined}/>
+        <JobFacts job={job} agreed={agreed} covers={item.covers} minimum={minimum}/>
       </View>}
       {!!history?.price && <PriceLine price={history.price} minimum={history.minimum}/>}
       {!!note && <View style={s.message}>

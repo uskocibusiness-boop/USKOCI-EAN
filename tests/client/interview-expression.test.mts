@@ -68,7 +68,8 @@ async function streamCase(role:models.Role,mode:'ordinary'|'lost'|'map') {
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 type Props={testID?:string;visible?:boolean;accessibilityRole?:string;children?:React.ReactNode
-  header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onBlur?():void
+  end?:React.ReactNode;header?:React.ReactNode;footer?:React.ReactNode;
+  limit?:number;onPhotoError?(text?:string):void;onPress?():void;onBlur?():void
   style?:Record<string,number> | Record<string,number>[];placeholder?:string;accessibilityLabel?:string;disabled?:boolean
   onBodyLayout?(height:number):void;onFocus?():void;onScrollBeginDrag?():void;onLayout?():void;onContentSizeChange?():void
   onChangeText?(value:string):void;onAccessibilityAction?(event:{nativeEvent:{actionName:string}}):void}
@@ -111,7 +112,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   }
   function View(p:Props) {
     React.useLayoutEffect(()=>{nodes.add(p);return ()=>{nodes.delete(p)}})
-    return p.visible===false?null:h(React.Fragment,null,p.header,p.children,p.footer)
+    return p.visible===false?null:h(React.Fragment,null,p.header,p.end,p.children,p.footer)
   }
   let focuses=0
   function Input({ref,...p}:Props & {ref?:React.Ref<{focus():void}>}) {
@@ -119,6 +120,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     return h(View,p)
   }
   const get=(id:string)=>{const node=[...nodes].find(p=>p.testID===id); assert.ok(node,id); return node}
+  const cameras=()=>[...nodes].filter(p=>p.testID==='media-pick-photo')
   const poses=()=>[...nodes].map(p=>p.testID).filter(id=>/^assistant-(normal|attention|wink|smile|task|work)$/.test(id??'')).sort()
   const ask=(...which:string[])=>assert.deepEqual(poses(),which.map(name=>'assistant-'+name).sort())
   const timers=new Map<()=>void,number>()
@@ -149,8 +151,8 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       Easing:{out:noop,bezier:noop},useReducedMotion:()=>reduced,useSharedValue:(n:number)=>React.useMemo(()=>({get:()=>n,set:noop}),[]),
       withRepeat:noop,withTiming:noop,cancelAnimation:noop,useAnimatedProps:noop,useAnimatedStyle:(fn:()=>unknown)=>fn()},
     'expo-router':{useIsFocused:()=>true,useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
-    'expo-image':{Image:noop},'expo-crypto':{randomUUID:()=> 'sample'},'@/ui/page':{Screen:View,Sheet:noop,Header:noop,useBack:noop},
-    '@/ui/controls':{T:Text,IconButton:View,LinkButton:View,Button:View,Notice:noop,Touch:View},
+    'expo-image':{Image:noop},'expo-crypto':{randomUUID:()=> 'sample'},'@/ui/page':{Screen:View,Sheet:noop,Header:View,useBack:noop},
+    '@/ui/controls':{T:Text,IconButton:View,LinkButton:View,Button:View,Notice:({text}:{text?:string})=>text?h(Text,null,text):null,Touch:View},
     'react-native-svg':{__esModule:true,default:View,Path:noop},
     '@/ui/icons':new Proxy({},{get:()=>noop}),'@/ui/loading':{Reveal:View},
     '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'}),useT:()=>String},
@@ -162,12 +164,13 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     './models':models,'./draft-summary':{reviewStep:noop},'./recovery':recovery,'./map-choice':{useMapChoice:()=>({state:mapState})},
     './point-flow':{inlinePointTurn:noop,shouldPresentPoint:noop,mapQuestionAt:()=>question?'Kada?':undefined,
       visibleAfterMap:()=>question?{turnId:'before'}:undefined},
-    './photos':{AddPhotos:noop,PrivateChatPhoto:noop,ChatPhotosComposer:()=>h(View,{testID:'pending-photos'}),
-      useDraftPhotos:()=>({pendingChatIds:session.chatMediaIds,reportChatError:noop})},
+    '@/media':{PhotoButton:(p:Props)=>h(View,{...p,testID:'media-pick-photo'}),MediaPhoto:noop},
+    '@/media/use-photo-check':{usePhotoCheck:()=>({known:{}})},
+    '@/media/photo-decisions':{chosenPhotos:()=>[],messagePhotoBudget:noop},
   }
   for(const [name,path] of Object.entries({'@/ui/revealed-text':'ui/revealed-text.ts','@/ui/theme':'ui/theme.ts','@/ui/assistant':'ui/assistant.tsx',
     './pending':'interview/pending.tsx','@/ui/recording':'ui/recording.tsx',
-    '@/dictation':'dictation/index.tsx','./chat':'interview/chat.tsx'})){
+    '@/dictation':'dictation/index.tsx','./photos':'interview/photos.tsx','./chat':'interview/chat.tsx'})){
     const result={}
     new Function('exports','require','setTimeout','clearTimeout',source(path))(result,(key:string)=>modules[key]??{},later,
       (cb:()=>void)=>timers.delete(cb))
@@ -217,7 +220,8 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       assert.ok(size('assistant-normal').height<=40)
       if(role==='NEED') {
         await render(()=>{session.chatMediaIds=['pending'];mapState='loading'})
-        get('pending-photos')
+        get('chat-remove-pending-0')
+        assert.equal(cameras().length,1,'only one picker next to the keyboard')
         assert.equal(get('interview-send').disabled,true)
         assert.equal(typeof thread().onContentSizeChange,'function')
         await render(()=>{mapState='manual'})
@@ -230,10 +234,20 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       get('dictation-begin');ask(role==='NEED'?'task':'work')
       assert.ok([...nodes].some(n=>n.accessibilityRole==='header' && n.children===(role==='NEED'?'Šta vam treba?':'Čime se bavite?')))
       if(role==='NEED') {
-        session.chatMediaIds=['photo']
-        await render();ask('normal');get('interview-send')
-        session.chatMediaIds=[]
-      }
+        // In voice mode the send arrow replaces the camera. Keep adding
+        // from the private strip without requiring the keyboard.
+        for(const n of [1,5,6]){
+          session.chatMediaIds=Array.from({length:n},(_,i)=>'photo'+i)
+          await render();ask('normal');get('interview-send');get('dictation-begin')
+          assert.equal(cameras().length,n===6?0:1)
+          if(n<6)assert.equal(get('media-pick-photo').limit,6-n)
+        }
+        await render(()=>Object.assign(session,{chatMediaIds:['photo'],busy:true}))
+        assert.ok(get('media-pick-photo').disabled)
+        await render(()=>Object.assign(session,{busy:false,heldPhotos:{ids:['photo']}}))
+        get('chat-photos-keep');assert.equal(cameras().length,0)
+        await render(()=>Object.assign(session,{heldPhotos:undefined,chatMediaIds:[]}))
+      }else assert.equal(cameras().length,0)
       await render(()=>get('interview-keyboard').onPress!())
       await render(()=>changes.forEach(f=>f('background')))
       await render(()=>get('interview-input').onLayout!())
@@ -357,6 +371,34 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       }
     }
 
+    // An upload error belongs to the original conversation, even if
+    // archiving fails once before a successful switch to a blank draft.
+    role='NEED'
+    const app=fixture(),page=await app.open(role)
+    try{
+      assert.ok(page.write('Tekst'))
+      Object.assign(modules['./session'] as object,{useDraftSession:()=>({...page.snapshot(),write:page.write,mutate:page.mutate,
+        newConversation:()=>page.newConversation(),busy:false})})
+      const warning='Greška fotografije'
+      const warned=()=>[...nodes].some(p=>p.children===warning)
+      const nextChat=()=>act(async()=>{
+        await get('interview-new-chat').onPress!()
+        root.render(h(Interview,{role,key:role}))
+      })
+      await render()
+      await render(()=>get('media-pick-photo').onPhotoError!(warning))
+      assert.ok(warned())
+      app.lockWrites(true)
+      await nextChat()
+      assert.equal(page.snapshot().text,'Tekst')
+      assert.ok(warned())
+      app.lockWrites(false)
+      await nextChat()
+      ask('task')
+      assert.equal(page.snapshot().text,'')
+      assert.ok(!warned())
+      assert.equal(app.sent.length,0)
+    }finally{page.close()}
   }finally{
     await act(async()=>root.unmount())
     assert.equal(timers.size,0)

@@ -1,6 +1,6 @@
 import { countText } from '../i18n/quantities.ts'
 import type { Translator } from '../i18n/index.tsx'
-import { formatDate, formatDateTime, formatMoney, localDateTime, type Language } from '../region/index.ts'
+import { formatDate, formatDateTime, formatAmount, formatMoney, localDateTime, type Language } from '../region/index.ts'
 import { localityName } from '../places/locality.ts'
 import { placeById, placeName } from '../places/index.ts'
 import { deadlinePassed } from './deadline.ts'
@@ -17,7 +17,17 @@ export function amountText(price: Price, language: Language, t: Translator, mini
   const { currency, amount } = price
   const main = formatMoney({ minor: amount, currency }, language, 'code')
   if (minimum == null || minimum === amount) return main
-  return formatMoney({ minor: minimum, currency }, language, 'code') + ' – ' + main
+  return formatAmount({ minor: minimum, currency }, language) + ' – ' + main
+}
+
+// Pending applications compete for the same free slots. The next selection
+// is the most this person can get now, not an amount reserved for them.
+export function applicationPrice(item: Application) {
+  const { currency, basis, agreementId, selectionAmount } = item
+  const amount = agreementId ? selectionAmount : selectionAmount ?? item.amount
+  const minimum = !agreementId && basis === 'TOTAL' && amount != null && item.minimum < amount
+    ? item.minimum : undefined
+  return { price: { currency, basis, amount }, minimum }
 }
 
 export function placeText(job: Pick<JobCardData,'places' | 'mode'>, language: Language, t: Translator) {

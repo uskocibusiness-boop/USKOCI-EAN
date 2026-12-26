@@ -747,6 +747,15 @@ export const jobs = {
     sq: 'Zmadhoni hartën',
     en: 'Enlarge map',
   },
+  'Zaokruživanje zavisi od redosleda izbora. Konačnu cenu i uslove usaglašavate u Dogovoru.': {
+    'sr-Cyrl': 'Заокруживање зависи од редоследа избора. Коначну цену и услове усаглашавате у Договору.',
+    bs: 'Zaokruživanje zavisi od redoslijeda izbora. Konačnu cijenu i uslove usaglašavate u Dogovoru.',
+    hr: 'Zaokruživanje ovisi o redoslijedu odabira. Konačnu cijenu i uvjete usklađujete u Dogovoru.',
+    sl: 'Zaokroževanje je odvisno od vrstnega reda izbire. Končno ceno in pogoje uskladita v Dogovoru.',
+    mk: 'Заокружувањето зависи од редоследот на избор. Конечната цена и условите ги усогласувате во Договорот.',
+    sq: 'Rrumbullakimi varet nga radha e përzgjedhjes. Te Marrëveshja bini dakord për çmimin përfundimtar dhe kushtet.',
+    en: 'Rounding depends on the order in which people are selected. Agree on the final price and terms together in the agreement.',
+  },
   'Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.': {
     'sr-Cyrl': 'Износ је предлог. Коначну цену и услове усаглашавате у Договору.',
     bs: 'Iznos je prijedlog. Konačnu cijenu i uslove usaglašavate u Dogovoru.',

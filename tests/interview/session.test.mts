@@ -9,6 +9,28 @@ const previous:PendingTurn = {draftId:'draft',requestId:'earlier',role:'WORKER',
 const taskId='180f693a-b075-4024-8715-b48947bb1e19'
 
 for (const role of ['NEED','WORKER'] as const) {
+  test(role+' refuses an obsolete send snapshot and retains the newest input for one send',async()=>{
+    for (const earlier of ['Jedan','Jedan dan']) {
+      const app=fixture(),page=await app.open(role)
+      app.io.send=async packet=>app.success(packet)
+      page.write(earlier)
+      const shown=page.snapshot()
+      page.write('Jedan sat')
+      assert.equal(page.send(earlier,undefined,false,false,shown),undefined)
+      assert.equal(page.snapshot().text,'Jedan sat')
+      if (role==='NEED') {
+        const beforePhoto=page.snapshot()
+        assert.ok(page.addChatPhotos(['photo']))
+        assert.equal(page.send('Jedan sat',undefined,false,false,beforePhoto),undefined)
+        assert.deepEqual(page.snapshot().chatMediaIds,['photo'])
+      }
+      assert.equal(app.sent.length,0)
+      await page.send('Jedan sat',undefined,false,false,page.snapshot())
+      assert.equal(app.sent.length,1)
+      assert.equal(app.sent[0].text,'Jedan sat')
+      assert.deepEqual(app.sent[0].chatMediaIds,role==='NEED'?['photo']:undefined)
+    }
+  })
   test(role+' shows an in-memory preview for one foreground send, then only the confirmed reply',async()=>{
     const app=fixture(), page=await app.open(role)
     let later!:(text:string)=>void

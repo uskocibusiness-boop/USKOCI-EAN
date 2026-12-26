@@ -85,7 +85,9 @@ export function Apply({job,visible,paused,close,reload}: {job:Job;visible:boolea
     {price && <View style={[s.quotation,narrow && s.tightQuote]} accessibilityLiveRegion="polite">
       <PriceLine price={price} showIcon={!narrow || fontScale < 1.5} minimum={price.minimum} suffix={job.people>1?
         <T tone="detail" muted>· {countText('person',covers,language)}</T>:undefined}/>
-      <T tone="detail" muted>{t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
+      <T tone="detail" muted>{price.minimum<price.amount
+        ? t('Zaokruživanje zavisi od redosleda izbora. Konačnu cenu i uslove usaglašavate u Dogovoru.')
+        : t('Iznos je predlog. Konačnu cenu i uslove usaglašavate u Dogovoru.')}</T>
       {covers>1 && <T tone="detail" muted>{t('Jedan dogovor važi za celu ekipu. Prekid oslobađa sva mesta iz ove prijave.')}</T>}
     </View>}
     <CapacityChoice available={job.capacities} value={capacity} disabled={pending||expired} choose={key=>{choose(key);clear()}}/>

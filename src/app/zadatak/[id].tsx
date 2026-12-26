@@ -26,6 +26,6 @@ export default function TaskRoute() {
     id:string;tab?:string;applicationId?:string;questionId?:string;from?:string
   }>()
   const question=questionId && tab==='overview' && isUuid(questionId) ? questionId : undefined
-  if (question || from==='withdrawal') return <FreshTask key={id+'-'+(question??'withdrawal')} id={id} questionId={question}/>
+  if (question || from==='withdrawal' || from==='application') return <FreshTask key={id+'-'+(question??from)} id={id} questionId={question}/>
   return <JobDetail key={id} id={id} tab={tab} applicationId={applicationId}/>
 }

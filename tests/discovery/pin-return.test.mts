@@ -35,7 +35,9 @@ test('closing a map selection restores the first view except for a direct link o
   let map!:TaskMapProps,dismiss!:()=>void,link:string|undefined,focused=true
   type Box={children?:React.ReactNode;testID?:string;style?:object[];onLayout?(event:unknown):void}
   type Card={job?:{id:string};dismiss():void;measure(height:number):void;height:number;pane:number}
-  type List={pane:number;hidden:boolean;level:number;setLevel(n:number):void;revision:number}
+  type List={pane:number;hidden:boolean;level:number;setLevel(n:number):void;revision:number
+    compact:boolean;measure(n:number):void;measureCard(n:number):void;stops:[number,number,number];extra:number}
+  let toolbar=105,compactTools=false
   let size={width:360,height:710},bar=64,safe=12,mounts=0
   const preview={} as {SelectedCard:React.ComponentType<Card>}
   let card!:Card,list!:List
@@ -93,7 +95,8 @@ test('closing a map selection restores the first view except for a direct link o
       return h(preview.SelectedCard,p)
     }},
     './toolbar.tsx':{Toolbar:(p:{compact:boolean;selected:boolean;measure(height:number):void})=>{
-      const height=p.compact?56:p.selected?57:105
+      compactTools=p.compact
+      const height=p.compact?56:p.selected?57:toolbar
       React.useLayoutEffect(()=>p.measure(height),[height])
       return null
     }},
@@ -109,6 +112,33 @@ test('closing a map selection restores the first view except for a direct link o
   new Function('exports','require',source)(exported,(key:string)=>modules[key]??{})
   const render=()=>run(()=>root.render(h(exported.DiscoveryScreen,{key:link??'map'})))
   await render()
+  await t.test('a short card viewport skips the middle stop without changing the toolbar or map',async()=>{
+    // 320 × 568 dp, 33 dp status bar, large text and a two-row toolbar.
+    toolbar=167;bar=107;safe=24;size={width:320,height:535}
+    await render()
+    await run(()=>{list.measure(56);list.measureCard(426)})
+    assert.equal(list.stops[1]-56-5-list.extra,80)
+    assert.equal(compactTools,false)
+    assert.equal(list.compact,true)
+    assert.equal(list.level,0)
+    await run(()=>list.setLevel(1))
+    assert.equal(list.level,2)
+    assert.equal(map.interactive,false)
+    await run(()=>list.setLevel(0))
+    assert.equal(map.interactive,true)
+    toolbar=105
+    await resize(390,820)
+    await run(()=>{list.measure(52);list.measureCard(258)})
+    assert.equal(list.compact,false)
+    await run(()=>list.setLevel(1))
+    assert.equal(list.level,1)
+    assert.equal(map.interactive,true)
+    // A long title can leave the person row partly below the bar.
+    await run(()=>list.measureCard(477))
+    assert.equal(list.level,1)
+    await run(()=>list.setLevel(0))
+    assert.deepEqual([mounts,moves.length,requests.size],[1,0,1])
+  })
   await run(()=>map.onSelect?.('a'))
   assert.equal(moves.length,1)
   // A landscape phone, a cutout, a low freeform window and an unfolded device.

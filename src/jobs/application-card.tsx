@@ -7,7 +7,7 @@ import { card, statusFrame } from '@/ui/theme'
 import { cardTitleLayout } from '@/ui/home-layout'
 import { Rule } from '@/ui/page'
 import { JobFacts, PersonName, PriceLine } from './card'
-import { applicationBadge, submittedLabel } from './format'
+import { applicationBadge, applicationPrice, submittedLabel } from './format'
 import { useDeadline } from './use-deadline'
 import type { Application } from './models'
 
@@ -21,8 +21,7 @@ export const ApplicationCard = memo(function ApplicationCard({item,compact,align
   const job=item.task
   const title=job?.title || t('Zadatak nije dostupan')
   const detail=!compact && submittedLabel(item,language,t)
-  const agreed={currency:item.currency,basis:item.basis,amount:item.agreementId ? item.selectionAmount : item.amount}
-  const minimum=item.agreementId?undefined:item.minimum
+  const {price:agreed,minimum}=applicationPrice(item)
   const padding=compact?15:width<360?14:18
   const waiting=item.state==='PENDING' && !item.blocked && (!item.selectionStatus || item.selectionStatus==='ELIGIBLE')
   useDeadline(waiting?job?.closesAt:null,true)
