@@ -34,7 +34,7 @@ for(const scenario of ['direct','repair','withdraw'] as const) {
         const current=contextOf(r)
         assert.equal(current.text,before.text)
         assert.deepEqual(current.known.time,slot(16))
-        assert.deepEqual(current.previousChanges,Object.entries(change).map(([k,v])=>({[k]:v})))
+        assert.deepEqual(current.previousChanges,change)
         assert.equal('reply' in current.previousChanges,false)
         return envelope(checkedDecision(r.generationConfig.responseJsonSchema,turn(scenario==='withdraw'?null:change,lookup)))
       }
@@ -63,7 +63,7 @@ test('a single revised stop keeps its own ordinal and accepts the matching publi
     const title='Krečenje kod Srebrnog trga'
     const description='Potrebno je okrečiti hodnik u zgradi kod Srebrnog trga.'
     const text=(stop===2?'Druga':'Prva')+' stanica je Srebrni trg u Novom Sadu, ostalo je isto.'
-    const changes={intent:'REQUEST',status:'READY',task:[{title,description:[description]}],
+    const changes={intent:'REQUEST',status:'READY',task:{copy:{title,description:[description]}},
       reply:{action:'SEARCH',next:'READY',changedStops:[stop],
         stops:facts.locations.map((city,i)=>({city,lookup:i===stop-1?{phrase}:null}))}}
     let decisions=0,answers=0

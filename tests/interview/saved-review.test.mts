@@ -26,8 +26,8 @@ for (const people of [undefined,4,1,2,'price-only'] as const) {
     app.io.send=async packet=>{
       const result=await runInterview({...base,text:packet.text,facts:draft.facts},async req=>{
         calls++
-        const answer=complete(priceOnly?[{payment:{mode:'MY_PRICE',currency:'RSD',minor:480000,basis:'TOTAL'}}]:
-          people==null?null:[{people}],reply)
+        const answer=complete(priceOnly?{payment:{mode:'MY_PRICE',currency:'RSD',minor:480000,basis:'TOTAL'}}:
+          people==null?null:{people},reply)
         assertSchema(req.generationConfig.responseJsonSchema,answer)
         return envelope(answer)
       })

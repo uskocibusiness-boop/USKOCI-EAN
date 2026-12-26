@@ -1,5 +1,5 @@
 import { failure, inputObject, json, privilegedRpc, PublicFault, uuidPattern, verifiedSession } from '../_shared/edge.ts'
-import { runInterview, lookupResult, interviewFetch, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
+import { runInterview, readHistory, lookupResult, interviewFetch, validFocus, confirmedMap, afterSearch as afterSearchAnswer, type MapTransport, InterviewCatalog, type Correction, type Usage, type InterviewInput } from '../_shared/interview/index.ts'
 import { InvalidModelResponse } from '../_shared/interview/services.ts'
 import { IncompleteDraft } from '../_shared/interview/response.ts'
 import { processGeo } from '../_shared/places/geo.ts'
@@ -12,10 +12,11 @@ import type { MapOutcome } from '../_shared/interview/map-dialogue.ts'
 import { refreshServices } from '../_shared/interview/refresh-services.ts'
 
 const cache = new InterviewCatalog()
-type Turn = InterviewInput & {
+type Turn = Omit<InterviewInput,'history'> & {
   state: string
   turnLimit?: number
-  history: NonNullable<InterviewInput['history']>
+  sharedTurnBudget?: boolean
+  history: NonNullable<InterviewInput['history']>[]
   chatFiles?: {mediaId:string;bytes:number;sha256:string}[]
   draft?: unknown
 }
@@ -30,10 +31,10 @@ Deno.serve(async req => {
     const data = await inputObject(req)
     const { requestId, draftId, role, version, text, focus } = data
     const sendModel=interviewFetch(fetch,req.signal,()=>retryUntil-performance.now()-8_500)
-    const smallRequest:MapTransport=reserve=>{
+    const smallRequest:MapTransport=(reserve,permitted)=>{
       const remaining=()=>Math.max(1,Math.floor(Math.min(12_000, retryUntil-performance.now()-1_500)))
       if(!hostedProject(Deno.env.get('SUPABASE_URL')) || remaining()<500) return
-      return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,sendModel,[],remaining)
+      return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),reserve,sendModel,[],remaining,undefined,permitted)
     }
     if (data.operation==='refreshService' || data.operation==='confirmedMap') {
       if (Object.keys(data).some(k=>!['operation','requestId','draftId','version'].includes(k)) ||
@@ -122,6 +123,10 @@ Deno.serve(async req => {
         const windowMs=()=>generationWindow(performance.now()-received,inline)
         const generate=(feedback?:Correction,initial?:Usage)=>{
           if (!hosted || (feedback && (windowMs()<10_000 || req.signal.aborted))) return
+          // A correction settles the first usage. An inline map answer
+          // needs a separate grant while the current reservation is live.
+          const historyLimit=started.sharedTurnBudget===true && started.turnLimit
+            ? started.turnLimit-(initial?.totalTokenCount??0)-(inline?4096:0) : undefined
           return modelTransport(Deno.env.get('GEMINI_API_KEY'),Deno.env.get('USKOCI_INTERVIEW_MODEL'),
             async (model,reserve)=>{
               if (!feedback) {
@@ -144,17 +149,16 @@ Deno.serve(async req => {
               corrected=feedback
               return true
             },sendModel,images,
-            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify,started.turnLimit)
+            ()=>Math.max(feedback?1:23_000,windowMs()),feedback?undefined:notify,started.turnLimit,historyLimit)
         }
         let searchSignal: AbortSignal | undefined
         result = await runInterview({
           requestId, locationAllowed:mapEnabled, mapAck, offerAddress:role==='NEED' && data.offerAddress===true,
           role: started.role, text: started.text, market: started.market, language: started.language,
           timeZone: started.timeZone, currency: started.currency, now: started.now, facts: started.facts,
-          history: started.history.flat(), catalog, focus: started.focus,
+          ...readHistory(started), catalog, focus: started.focus,
           unappliedText:started.unappliedText,unappliedAt:started.unappliedAt,
           onUnapplied:error=>{ordinaryRejection=error},
-          canRepeatMapQuestion:started.canRepeatMapQuestion===true,
           businessEnabled: started.businessEnabled, confirmedPlaces: started.confirmedPlaces,
           confirmedLocalities:started.confirmedLocalities,
           chatImageCount:images.length, previewQuestion:!!preview,
@@ -174,12 +178,12 @@ Deno.serve(async req => {
             return (error instanceof GeoFault || error instanceof PublicFault) && error.code==='GEO_UNRESOLVED'
               ? 'missing' : 'unavailable'
           }
-        } : undefined,generate,preview?.delivered,async (outcome,detail,followup)=>{
+        } : undefined,generate,preview?.delivered,async (outcome,detail,followup,language)=>{
           afterSearch=performance.now()
           searchOutcome=outcome
           return await afterSearchAnswer(started.language,outcome,(phase,extra)=>privilegedRpc('uskoci_map_answer',{
             ...session,step:phase,args:{requestId,draftId,...extra},
-          }),smallRequest,detail,followup)
+          }),smallRequest,detail,followup,language)
         })
       } catch (error) {
         // Expose only a finite diagnostic code, never provider text or stack traces.

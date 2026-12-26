@@ -154,7 +154,7 @@ test('separate private lookup from public job edits without repeating the full i
       const keys=Object.keys(schema.properties)
       assert.ok(!keys.includes('map') && keys.includes('task') && keys.indexOf('task')<keys.indexOf('reply'))
       const proposal={intent:'REQUEST',status:'ASK',missing:['time'],
-        task:updated ? [{description:[updated],title:decision.title}] : null,
+        task:updated ? {copy:{description:[updated],title:decision.title}} : null,
         reply:{action:'SEARCH',stops:[{city,lookup:{phrase:'glavna pošta'}}],next:'time'}}
       assertSchema(schema,proposal)
       return envelope(proposal)

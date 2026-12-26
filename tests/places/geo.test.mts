@@ -325,14 +325,14 @@ test('private shop and building names stay out of public neighborhoods, full lab
   }
 })
 
-test('an explicit unambiguous town in a manual landmark search rules out a different city, never a moved pin',async()=>{
+test('an explicit town in a manual landmark search rules out a disjoint city, never a moved pin',async()=>{
   const poi={...hit,class:'shop',type:'mall',display_name:'Primer galerije, Beograd, Srbija',
     lat:44.81,lon:20.46,address:{country_code:'rs',city:'Beograd',shop:'Primer galerije'}}
   for (const [text,rejected] of [
     ['Primer galerije, Novi Sad',true],['Primer galerije, Нови Сад, Србија',true],
     ['Primer galerije, 21000 Novi Sad',true],['Primer galerije, Beograd',false],
     ['Primer galerije',false],['Primer galerije, Novi Beograd',false],
-    ['Primer galerije, Subotica',false],['Primer galerije, Zaseok',false],
+    ['Primer galerije, Subotica',true],['Primer galerije, Zaseok',false],
   ] as const){
     const ref=harness(async()=>Response.json([poi]),account,{...receipt,placeId:'gn:792680'})
     const found=await ref.run({...search,inline:true,text})
@@ -345,6 +345,69 @@ test('an explicit unambiguous town in a manual landmark search rules out a diffe
   assert.ok('resolutionId' in chosen)
   assert.equal(chosen.latitude,44.82)
   assert.equal(chosen.longitude,20.47)
+})
+
+test('landmarks use administrative evidence without guessing which namesake was meant',async()=>{
+  for (const [town,fields,accepted] of [
+    ['Subotica',{city:'Novi Sad'},false],
+    ['Суботица',{city:'Ниш'},false],
+    ['Subotica',{city:'Subotica',state_district:'Severnobački okrug'},true],
+    ['Subotica',{city:'Grad Subotica',town:'Palić'},true],
+    ['Subotica',{city:'Koceljeva'},true],
+    ['Novi Sad',{city:'Subotica'},false],
+    ['Leskovac',{city:'Zaječar'},true],
+    ['Loznica',{city:'Valjevo'},true],
+    ['Palilula',{city:'Niš'},true],
+    ['Zemun',{city:'Niš'},false],
+    ['Zemun',{city:'Beograd'},true],
+    ['Čukarica',{city:'Novi Sad'},false],
+    ['Temerin',{city:'Niš'},false],
+    ['Vlasotince',{city:'Novi Sad'},false],
+    ['Temerin',{village:'Bački Jarak',municipality:'Opština Temerin'},true],
+    ['Stari Grad',{city:'Novi Sad',suburb:'Стари град'},true],
+    ['Zemunu',{city:'Niš',neighbourhood:'Земун'},true],
+    ['Zemun',{city:'Niš',quarter:'Drugi kvart'},false],
+    ['Zemun',{city:'Niš',road:'Zemun'},false],
+    ['Koceljeva',{city:'Niš',neighbourhood:'Drugi kraj',quarter:'Koceljeva'},true],
+    ['Duvanište',{city:'Niš'},true], // Also a village in a different municipality.
+    ['Banjica',{city:'Beograd',neighbourhood:'Banjica'},true],
+    ['Bukovac',{city:'Novi Sad'},true],
+    ['Bela Crkva',{city:'Novi Sad'},false], // Neither registered branch nor an explicit district.
+    ['Bela Crkva',{city:'Novi Sad',suburb:'Бела Црква'},true],
+    ['Bela Crkva',{city:'Krupanj'},true],
+    ['Bela Crkva',{city:'Bela Crkva',municipality:'Opština Bela Crkva'},true],
+    ['Aleksandrovac',{city:'Požarevac'},false],
+    ['Aleksandrovac',{city:'Požarevac',road:'Aleksandrovac'},false],
+    ['Александровац',{city:'Požarevac',quarter:'Aleksandrovac'},true],
+    ['Aleksandrovac',{city:'Vranje'},true],
+    ['Aleksandrovac',{city:'Negotin'},true],
+    ['Aleksandrovac',{city:'Babušnica'},true],
+    ['Aleksandrovac',{city:'Žabari'},true],
+    ['Aleksandrovac',{town:'Aleksandrovac',municipality:'Opština Aleksandrovac'},true],
+    ['Kula',{city:'Malo Crniće'},true],
+    ['Kula',{town:'Crvenka',municipality:'Opština Kula'},true],
+    ['Kula',{village:'Salakovac',municipality:'Opština Malo Crniće'},false],
+    ['Kula',{city:'Kovin'},false],
+    ['Palilula',{city:'Beograd'},true],
+    ['Palilula',{city:'Svrljig'},true],
+    ['Palilula',{city:'Sombor'},false],
+    ['Sopot',{city:'Pirot'},true],
+    ['Zaseok',{city:'Beograd'},true],
+    ['Subotica',{town:'Zamišljeni zaseok',municipality:'Grad Subotica'},true],
+    ['Subotica',{town:'Zamišljeni zaseok',municipality:'Grad Novi Sad'},false],
+    ['Leskovac',{city:'Beograd'},true],
+    ['Leskovac',{city:'Beograd',city_district:'Lazarevac'},true],
+    ['Leskovac',{city:'Beograd',city_district:'Čukarica'},false],
+    ['Leskovac',{town:'Zamišljeni zaseok',region:'Vojvodina'},false],
+  ] as const) {
+    const address={country_code:'rs',amenity:'Pozornica Jaspis',...fields}
+    const ref=harness(async()=>Response.json([{...hit,class:'amenity',address}]))
+    const found=await ref.run({...search,text:'Pozornica Jaspis, '+town,inline:true})
+    assert.ok('candidates' in found)
+    assert.equal(!!found.verified,accepted,JSON.stringify(fields))
+    assert.equal(ref.calls.length,accepted?2:1)
+    assert.equal(ref.requests.length,1)
+  }
 })
 
 test('a named landmark stays a single automatically marked point, without a second provider lookup',async()=>{

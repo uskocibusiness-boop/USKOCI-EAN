@@ -12,7 +12,8 @@ begin
 exception when raise_exception then if sqlerrm<>reason then raise; end if;
 end $$;
 
--- 1,000.00 RSD and the exactly divisible 999.99 control, in minor units.
+-- A new 1,000 RSD job uses whole dinars. The 999.99 RSD control keeps its exact shares.
+-- All amounts in the contract are in minor units.
 do $$
 declare
   host uuid:=pg_temp.person('Autor');
@@ -21,10 +22,11 @@ declare
   team uuid:=pg_temp.person('Tim','RS',true);
   total bigint;
   task uuid; first_deal uuid; app uuid; second_deal uuid;
-  prior jsonb; expected jsonb; first_price bigint;
+  prior jsonb; expected jsonb; lower_price bigint; first_price bigint;
 begin
   foreach total in array array[100000,99999] loop
-    first_price:=total-66666;
+    lower_price:=case when total=100000 then 33300 else 33333 end;
+    first_price:=total-2*lower_price;
     task:=pg_temp.task(host,3,jsonb_build_object('price',jsonb_build_object('minor',total,'currency','RSD')));
     first_deal:=pg_temp.pick(host,pg_temp.apply_for(first_worker,task));
     perform pg_temp.expect((select assigned_slots=array[1] and amount=first_price
@@ -32,8 +34,8 @@ begin
     app:=pg_temp.apply_for(next_worker,task);
     prior:=private.read_domain(host,'applications.get',jsonb_build_object('id',app));
     expected:=jsonb_build_object('id',app,'state','PENDING','selectionStatus','ELIGIBLE',
-      'selectionAmount',33333,'amount',33333,'minimum',33333);
-    perform pg_temp.expect(prior @> expected,'places 2 and 3 each cost 333.33');
+      'selectionAmount',lower_price,'amount',lower_price,'minimum',lower_price);
+    perform pg_temp.expect(prior @> expected,'places 2 and 3 have the same exact price');
 
     perform pg_temp.cancel_selected(first_worker,first_deal);
     perform pg_temp.expect((select state='OPEN' and free_slots=array[1,2,3] from private.jobs where id=task),
@@ -44,10 +46,10 @@ begin
       and private.read_domain(next_worker,'applications.mine','{}') @> jsonb_build_array(expected),
       'restored place 1 cannot hide matching places from either list or detail');
     perform pg_temp.reject_choice(host,app,jsonb_build_object('taskVersion',prior->'taskVersion'),'STALE');
-    perform pg_temp.reject_choice(host,app,'{"amount":33334}','PRICE_CHANGED');
+    perform pg_temp.reject_choice(host,app,jsonb_build_object('amount',greatest(first_price,lower_price+1)),'PRICE_CHANGED');
     perform pg_temp.reject_choice(host,app,'{"confirm":false}','CONFIRM_REQUIRED');
     second_deal:=pg_temp.pick(host,app);
-    perform pg_temp.expect((select amount=33333 and assigned_slots=case total
+    perform pg_temp.expect((select amount=lower_price and assigned_slots=case total
       when 100000 then array[2] else array[1] end from private.agreements where id=second_deal),
       'the first compatible place is assigned at the confirmed price');
     perform pg_temp.expect((select free_slots=case total when 100000 then array[1,3] else array[2,3] end
@@ -81,40 +83,40 @@ declare
 begin
   perform pg_temp.cancel_selected(first_worker,first_deal);
   perform pg_temp.expect(private.read_domain(host,'applications.get',jsonb_build_object('id',paired))
-    @> '{"selectionAmount":66666,"selectionStatus":"ELIGIBLE"}','a team can take places 2 and 3');
+    @> '{"selectionAmount":66600,"selectionStatus":"ELIGIBLE"}','a team can take places 2 and 3');
   one_deal:=pg_temp.pick(host,single_app);
   perform pg_temp.expect(private.read_domain(host,'applications.get',jsonb_build_object('id',paired))
-    @> '{"selectionAmount":null,"selectionStatus":"UNAVAILABLE","state":"PENDING","minimum":66666,"amount":66666}',
+    @> '{"selectionAmount":null,"selectionStatus":"UNAVAILABLE","state":"PENDING","minimum":66600,"amount":66600}',
     'two free places but no pair within the accepted price');
-  perform pg_temp.reject_choice(host,paired,'{"amount":66666}','PRICE_CHANGED');
-  perform pg_temp.reject_choice(host,paired,'{"amount":66667}','PRICE_CHANGED');
+  perform pg_temp.reject_choice(host,paired,'{"amount":66600}','PRICE_CHANGED');
+  perform pg_temp.reject_choice(host,paired,'{"amount":66700}','PRICE_CHANGED');
   perform pg_temp.expect((select free_slots=array[1,3] from private.jobs where id=task)
     and not exists(select from private.agreements where application_id=paired),'failed choices reserve nothing');
 
   perform pg_temp.cancel_selected(solo,one_deal);
   two_deal:=pg_temp.pick(host,paired);
-  perform pg_temp.expect((select amount=66666 and assigned_slots=array[2,3]
+  perform pg_temp.expect((select amount=66600 and assigned_slots=array[2,3]
     from private.agreements where id=two_deal) and (select free_slots=array[1] from private.jobs where id=task),
     'an exact two-place choice leaves the expensive place free');
   perform pg_temp.expect(private.read_domain(host,'applications.get',jsonb_build_object('id',reserve))
     @> '{"selectionAmount":null,"selectionStatus":"NOT_ENOUGH_PLACES","state":"EXPIRED"}',
     'a second team really no longer fits');
-  perform pg_temp.reject_choice(host,reserve,'{"amount":66666}','CLOSED');
+  perform pg_temp.reject_choice(host,reserve,'{"amount":66600}','CLOSED');
 
   high_app:=pg_temp.apply_for(exact_high,task);
   perform pg_temp.cancel_selected(two,two_deal);
   range_app:=pg_temp.apply_for(flexible,task);
   perform pg_temp.expect(private.read_domain(host,'applications.get',jsonb_build_object('id',range_app))
-    @> '{"amount":33334,"minimum":33333,"selectionAmount":33334,"selectionStatus":"ELIGIBLE"}',
+    @> '{"amount":33400,"minimum":33300,"selectionAmount":33400,"selectionStatus":"ELIGIBLE"}',
     'a new applicant accepts both bounds but the owner sees a single exact price');
-  perform pg_temp.reject_choice(host,range_app,'{"amount":33333}','PRICE_CHANGED');
+  perform pg_temp.reject_choice(host,range_app,'{"amount":33300}','PRICE_CHANGED');
   perform pg_temp.pick(host,range_app);
   perform pg_temp.expect(private.read_domain(host,'applications.get',jsonb_build_object('id',high_app))
-    @> '{"selectionAmount":null,"selectionStatus":"UNAVAILABLE","minimum":33334,"amount":33334}',
+    @> '{"selectionAmount":null,"selectionStatus":"UNAVAILABLE","minimum":33400,"amount":33400}',
     'a lower price is not implied consent');
-  perform pg_temp.reject_choice(host,high_app,'{"amount":33333}','PRICE_CHANGED');
-  perform pg_temp.reject_choice(host,high_app,'{"amount":33334}','PRICE_CHANGED');
-  perform pg_temp.reject_choice(host,reserve,'{"amount":66666}','CLOSED');
+  perform pg_temp.reject_choice(host,high_app,'{"amount":33300}','PRICE_CHANGED');
+  perform pg_temp.reject_choice(host,high_app,'{"amount":33400}','PRICE_CHANGED');
+  perform pg_temp.reject_choice(host,reserve,'{"amount":66600}','CLOSED');
 end $$;
 
 -- Maximal IDs and prices, minimum total and the three other payment routes.

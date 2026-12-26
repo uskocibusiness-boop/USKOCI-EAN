@@ -315,7 +315,7 @@ test('no-town fallback asks for the missing town, never for an entrance inferred
   assert.deepEqual(p.calls,['tc promenada, '+city])
 })
 
-test('only a contradiction between unambiguous registered cities can veto an automatic suggestion',async()=>{
+test('only disjoint registered cities can veto an automatic suggestion, including namesakes',async()=>{
   for (const [asked,returned,placeId,rejected] of [
     ['Novi Sad','Beograd','gn:792680',true],
     ['Београд','Нови Сад','gn:3194360',true],
@@ -326,8 +326,11 @@ test('only a contradiction between unambiguous registered cities can veto an aut
     ['Grbavica','Novi Sad','gn:3194360',false],
     ['Beograd','Novi Beograd','gn:787607',false],
     ['Zemun','Beograd','gn:792680',false],
-    ['Subotica','Novi Sad','gn:3194360',false], // Multiple settlements share this name.
-    ['Novi Sad','Subotica','gn:3189595',false],
+    ['Subotica','Novi Sad','gn:3194360',true],
+    ['Novi Sad','Subotica','gn:3189595',true],
+    ['Leskovac','Niš','gn:787657',true],
+    ['Leskovac','Beograd','gn:792680',false], // The Lazarevac branch is still possible.
+    ['Subotica','Palić','gn:3189595',false],
     ['Novi Sad','Nepoznati zaseok','gn:3194360',false],
   ] as const){
     let requests=0

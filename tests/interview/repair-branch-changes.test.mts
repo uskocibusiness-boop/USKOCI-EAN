@@ -21,7 +21,7 @@ test('a correction of the wrong service keeps a decision about changes to known 
   const price={...payment,minor:310000}
   const input={...base,facts,text:'I dalje engleski, ali nudim 3100 za čas. Može pregled.'}
   const result=await runInterview(input,async req=>{
-    const out={...ready,task:[{payment:price},{services:[wrong]}]}
+    const out={...ready,task:{payment:price,services:[wrong]}}
     assertSchema(req.generationConfig.responseJsonSchema,out)
     return envelope(out)
   },undefined,undefined,feedback=>async req=>{

@@ -6,7 +6,7 @@ import {assertSchema} from './schema.mts'
 
 const parent='Servis računara',child='Servis laptopova',name='Zamena šarki laptopa'
 const input={...base,role:'WORKER' as const,businessEnabled:true}
-const wire=(services:object[])=>({intent:'OFFER',status:'READY',profile:{services},reply:'Pregledajte izmene.'})
+const wire=(services:object[])=>({intent:'OFFER',status:'READY',profile:{services,removeIndices:[]},reply:'Pregledajte izmene.'})
 const catalogAfter=(label:string,anchor:string)=>{
   const catalog=base.catalog!
   const node={id:'214bf73f-16c9-4d82-852b-18565e1680db',kind:'SERVICE' as const,label,

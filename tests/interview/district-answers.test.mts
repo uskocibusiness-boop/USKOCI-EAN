@@ -81,7 +81,7 @@ test('a missed, ambiguous or unavailable search retains a grounded district as o
     assert.deepEqual(output.facts.locations,[district+', '+city])
     const pin=startingPin(output.facts.locations![0]!,'RS',false,null)
     assert.ok(pin?.district && !pin.provided)
-    assert.equal(detail,'district')
+    assert.deepEqual(detail,state==='several'?{cue:'district',form:'number'}:'district')
     assert.match(guide,/Deo grada je već poznat/u)
   }
   const {output,sent,detail}=await attempt(point)
@@ -101,7 +101,24 @@ test('no invented district, unverified approach note or wrong city becomes a loc
     const {output,detail,sent}=await attempt('missing',{text,stops:[{...stop,neighborhood,city:town}]})
     assert.deepEqual(output.facts.locations,[town])
     assert.deepEqual(sent,[street+', '+town])
-    assert.equal(detail,undefined)
+    assert.deepEqual(detail,{cue:undefined,form:'number'})
+  }
+})
+
+test('a first unsuccessful search is not a service outage and does not require a manual pin',async()=>{
+  const named='Ulica Pozorišna'
+  const first=await attempt('missing',{text:named+', '+city,stops:[{city,lookup:{phrase:named}}]})
+  assert.deepEqual(first.detail,{cue:undefined,form:'street'})
+  assert.match(first.guide,/Pretraga je radila.*bez završnog broja/u)
+  const numbered=await attempt('missing',{text:street+', '+city,stops:[{city,lookup:{phrase:street}}]})
+  assert.match(numbered.guide,/Broj je već naveden/u)
+  const unavailable=await attempt('unavailable',{text:street+', '+city,stops:[{city,lookup:{phrase:street}}]})
+  assert.equal(unavailable.detail,undefined)
+  assert.match(unavailable.guide,/Pretraga je nedostupna/u)
+  for(const row of [first,numbered,unavailable]){
+    assert.equal(row.sent.length,1)
+    assert.equal(row.output.mapAck,undefined)
+    assert.doesNotMatch(row.guide,/Pozorišna|Ogledna|Novi Sad/u)
   }
 })
 
@@ -132,7 +149,8 @@ test('a city-only clarification and a later unsuccessful landmark use different 
   const follow=await attempt('several',{facts:first.facts,text:'Kod SPENS-a.',stops:[{city,lookup:{phrase:'SPENS'}}]})
   assert.equal(follow.detail,'refined')
   assert.deepEqual(follow.sent,['SPENS, '+city])
-  assert.match(follow.guide,/Ne ponavljajte pitanje o ručnom izboru/u)
+  assert.match(follow.guide,/Nadovežite se na dopunu/u)
+  assert.doesNotMatch(follow.guide,/ponudite|ručno označi/u)
 })
 
 test('Serbian district inflections and both alphabets preserve only registry labels',async()=>{
@@ -223,14 +241,18 @@ test('reset and changed route size do not inherit a district from a different st
 })
 
 test('both a named area and a followup answer leave the wording to the model',async()=>{
-  for (const cue of ['district','refined','retried'] as const) {
-    const text='Proverite predloženi deo mape kada Vam odgovara.'
+  for (const cue of ['district','refined','retried','choices',undefined] as const) {
+    const text='Po čemu se prepoznaje željeno mesto?'
     const actual=await afterSearch(input.language,{result:'several',stop:1,count:1,townKnown:true},
       async phase=>phase==='reserve'?{state:'RESERVED',claim:'r'}:{state:'DONE'},
       reserve=>async req=>{
         assert.ok(await reserve('fixture',900))
         assert.match(req.systemInstruction.parts[0]!.text,/procenite šta osobi najviše pomaže/u)
-        assert.doesNotMatch(req.systemInstruction.parts[0]!.text,/Postavite jedno|Pitajte samo za obližnji/u)
+        const guide=req.systemInstruction.parts[0]!.text
+        assert.match(guide,/Jednim prirodnim pitanjem.*detalj koji razlikuje/u)
+        assert.match(guide,/Ne ponavljajte već rešeno pitanje/u)
+        assert.doesNotMatch(guide,/vidi predloge|ponudite|ručno označi|Pitajte samo za obližnji/u)
+        if (cue==='retried') assert.match(guide,/bez ponavljanja istog pitanja drugim rečima/u)
         assert.deepEqual(JSON.parse(req.contents[0]!.parts[0]!.text!),{
           language:input.language,result:'several',stop:1,count:1,townKnown:true})
         return envelope({reply:text},'STOP',usage)

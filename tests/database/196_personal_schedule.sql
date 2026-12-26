@@ -80,10 +80,10 @@ begin
     'a released appointment restores recommendations on the next read');
   withdrawn:=pg_temp.apply_for(worker,exact_id);
   perform private.write_domain(worker,'applications.withdraw',jsonb_build_object('id',withdrawn,'version',1));
-  perform pg_temp.expect(private.discover(worker,personal)->>'total'='3'
+  perform pg_temp.expect(private.discover(worker,personal)->>'total'='4'
     and not private.read_domain(worker,'home.feed','{}')->'suggestions' @> hit
     and private.discover(worker,search)->'items' @> hit,
-    'an intentional withdrawal stays out of suggestions but remains available in general discovery');
+    'a withdrawal stays out of home suggestions but allows a fresh manual search in either audience');
   perform pg_temp.expect(pg_temp.apply_for(worker,exact_id)<>withdrawn,
     'a new explicit application still works after withdrawal on an open job');
 end $$;

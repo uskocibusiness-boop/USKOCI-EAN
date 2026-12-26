@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'
 // provider envelope to runInterview, including explicit unknowns only for
 // the parts the draft does not have yet.
 export function checkedDecision(schema:unknown, value:object) {
-  const properties=(schema as {properties:{task?:{required?:string[];items?:{anyOf:{required:string[]}[]}};profile?:object}}).properties
+  const properties=(schema as {properties:{task?:{properties?:{copy?:unknown};required?:string[];items?:unknown};profile?:{required?:string[]}}}).properties
   const spec=properties.task
   const wire:Record<string,unknown>={...value}
   // Place an edit on the selected tool, not on a prose answer. Fixtures
@@ -27,13 +27,13 @@ export function checkedDecision(schema:unknown, value:object) {
       if (!(key in changes)) changes[key]=key==='services'?[]:null
     }
   }
+  if (spec?.properties?.copy && wire.task && typeof wire.task==='object' && !Array.isArray(wire.task) &&
+      ('title' in wire.task || 'description' in wire.task) && !('copy' in wire.task)) {
+    const {description,title,...rest}=wire.task as Record<string,unknown>
+    wire.task={...rest,copy:{...(description!==undefined && {description}),title}}
+  }
   if (spec?.items && wire.task && typeof wire.task==='object' && !Array.isArray(wire.task)) {
-    const values=wire.task as Record<string,unknown>
-    const pair=spec.items.anyOf.some(item=>item.required.includes('description') && item.required.includes('title'))
-    if (pair && 'description' in values) {
-      const {description,title,...rest}=values
-      wire.task=[...Object.entries(rest).map(([field,next])=>({[field]:next})),{description,title}]
-    } else wire.task=Object.entries(values).map(([field,next])=>({[field]:next}))
+    wire.task=Object.entries(wire.task).map(([field,next])=>({[field]:next}))
   }
   if (properties.profile && !('profile' in wire)) {
     const changes:Record<string,unknown>={}
@@ -44,6 +44,11 @@ export function checkedDecision(schema:unknown, value:object) {
     }
     wire.profile=Object.keys(changes).length?changes:null
   }
+  // As for task fields above, fill only the explicit empty choice in the
+  // fixture builder. Raw assertSchema calls still check the full wire contract.
+  if (properties.profile?.required?.includes('removeIndices') && wire.profile &&
+      typeof wire.profile==='object' && !Array.isArray(wire.profile) && !('removeIndices' in wire.profile))
+    wire.profile={removeIndices:[],...wire.profile}
   assertSchema(schema,wire)
   return wire
 }

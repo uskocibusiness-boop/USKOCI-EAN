@@ -1,16 +1,18 @@
+import { explicitStreetLookup } from '../moderation/privacy.ts'
 import { responsePayload } from '../moderation/provider.ts'
 import { isCurrencyCode, isLanguage, isMarketCode, markets } from '../region/markets.ts'
-import { qualifiedSettlement } from '../places/territories.ts'
+import { qualifiedSettlement, territoryChoices } from '../places/territories.ts'
 import { neighborhoodFor } from '../places/anchor.ts'
 import { AreaGap } from './coverage.ts'
 import { validFocus } from './focus.ts'
 import { indexCatalog, type Index } from './catalog.ts'
-import { afterMapTopics, groundedStops, pendingStreet, sameLocality } from './map-request.ts'
+import { afterMapTopics, groundedStops, numberedStreet, pendingStreet, sameLocality } from './map-request.ts'
 import { mapOutcome, resolveMap, type SearchMap } from './map-search.ts'
-import { modelRequest, type Recheck } from './gemini.ts'
+import { languageHint, modelRequest, type Recheck } from './gemini.ts'
+export { readHistory } from './gemini.ts'
 import { noteUnapplied } from './unapplied.ts'
 import { metering } from './metering.ts'
-import type { MapAnswer, MapDetail, MapFollowup } from './map-dialogue.ts'
+import type { MapAnswer, MapCue, MapFollowup } from './map-dialogue.ts'
 import { decodeTurn, descriptionValue, IncompleteDraft } from './response.ts'
 import { InvalidModelResponse, fields, requireValue as check, serviceFromModel, serviceIdentity, storedService } from './services.ts'
 import { clean, isPlain } from './text.ts'
@@ -57,8 +59,8 @@ function unpackAction(input:InterviewInput,decision:Record<string,unknown>):Reco
   const resume=action.action==='RESUME'
   check(input.role==='NEED' && decision.intent==='REQUEST' && (decision.status==='ASK'||decision.status==='READY') &&
     (manual || ((resume || action.action==='SEARCH') && input.locationAllowed && !!input.requestId)),'mapAction')
-  fields(action,['action','next',...(resume?['city']:['stops','changedStops','mode']),...(manual?['question']:action.action==='SEARCH'?['askWork']:[])])
-  const {next,question,askWork,changedStops,...map}=action
+  fields(action,['action','next',...(resume?['city']:['stops','changedStops','mode']),...(manual?['question']:action.action==='SEARCH'?['askWork','replyLanguage']:[])])
+  const {next,question,askWork,changedStops,replyLanguage:_,...map}=action
   if (changedStops!==undefined) {
     const stops=action.stops
     if ('changedStops' in decision || !Array.isArray(changedStops) || !Array.isArray(stops) ||
@@ -95,11 +97,22 @@ function taskTerms(items:unknown[],limit:number) {
     check(isPlain(item),'shape')
     const fields=Object.entries(item)
     check(fields.length===1 || (fields.length===2 && Object.hasOwn(item,'description') && Object.hasOwn(item,'title')),'shape')
+    // A paired title is required. Optional-field cleanup would hide a blank.
+    if (fields.length===2) check(typeof item.title==='string' && item.title.trim(),'title')
     return fields
   })
   const changes=Object.fromEntries(entries)
   check(Object.keys(changes).length===entries.length,'shape')
   return changes
+}
+
+// Validate the wire object before expanding its unique public fields.
+// The correction sees the same flat names as the stored draft.
+function expandCopy(task:Record<string,unknown>) {
+  const {copy,...terms}=task
+  if (!isPlain(copy)) return task
+  check(typeof copy.title==='string' && copy.title.trim(),'title')
+  return {...terms,...copy}
 }
 
 // Profile and task deltas have disjoint allowlists. In particular a
@@ -132,13 +145,34 @@ function unpackChanges(index:Index, input:InterviewInput, decision:Record<string
     // addition with null. Legacy rows keep their original index contract.
     const previous=input.facts?.services
     if (previous?.length) {
-      // A separate new offer must not mask an explicit correction on an existing one.
-      // Never infer indices for removals, mixed indexed edits or repeated identities.
-      const fullRows=envelope.intent==='OFFER' && !(Array.isArray(delta.removeIndices) && delta.removeIndices.length) &&
-        delta.services.every(row=>isPlain(row) && row.replaceIndex===null &&
-          'ref' in row && 'capacity' in row && Array.isArray(row.path) && Array.isArray(row.modes))
-      const targets=fullRows ? delta.services.map(({ref,path,modes})=>serviceFromModel(index,input,{ref,path,modes})) : []
-      const independent=new Set(targets.map(serviceIdentity)).size===targets.length
+      // Count claims by service AND mode across the whole turn. A partial edit
+      // reserves its original slot. A replacement also reserves the new one.
+      const seen=new Set<string>(), overlap=new Set<string>()
+      const claim=(id:string,modes:readonly string[])=>{
+        for (const mode of modes.length ? modes : ['ON_SITE','REMOTE']) {
+          const slot=id+':'+mode
+          if (seen.has(slot)) overlap.add(slot)
+          seen.add(slot)
+        }
+      }
+      const targets=envelope.intent==='OFFER' && delta.services.some(row=>isPlain(row) && row.replaceIndex===null)
+        ? delta.services.map(row=>{
+          if (!isPlain(row)) return
+          const prior=typeof row.replaceIndex==='number' ? previous[row.replaceIndex] : undefined
+          if (prior) claim(serviceIdentity(prior),prior.modes)
+          const {ref,path,modes}=row
+          if (!('ref' in row && 'capacity' in row && Array.isArray(path) && Array.isArray(modes))) {
+            if (prior && Array.isArray(modes) && modes.length) claim(serviceIdentity(prior),modes)
+            return
+          }
+          const target=serviceFromModel(index,input,{ref,path,modes})
+          claim(serviceIdentity(target),target.modes)
+          if (row.replaceIndex===null) return target
+        }) : []
+      if (Array.isArray(delta.removeIndices)) for (const i of delta.removeIndices) {
+        const removed=typeof i==='number' ? previous[i] : undefined
+        if (removed) claim(serviceIdentity(removed),removed.modes)
+      }
       const services=delta.services.map((row,i)=>{
         check(isPlain(row) && 'replaceIndex' in row,'offerIndex')
         if (row.replaceIndex!==null) return row
@@ -146,7 +180,8 @@ function unpackChanges(index:Index, input:InterviewInput, decision:Record<string
         check('ref' in addition && 'path' in addition && 'modes' in addition && 'capacity' in addition,'offerIndex')
         // Compare with the catalog snapshot shown to the model. An identical
         // pending path may now have an ID. Never match on a leaf label alone.
-        const target=independent && targets[i]
+        const target=targets[i]
+        if (target?.modes.some(mode=>overlap.has(serviceIdentity(target)+':'+mode))) return addition
         if (target && target.modes.length && (addition.capacity==='PRIVATE' || addition.capacity==='BUSINESS')) {
           const matches=previous.filter(s=>(target.id ? s.id===target.id :
             s.parentId===target.parentId && JSON.stringify(s.path)===JSON.stringify(target.path)) &&
@@ -161,6 +196,16 @@ function unpackChanges(index:Index, input:InterviewInput, decision:Record<string
     }
   }
   return {...envelope,...delta}
+}
+
+// A registered urban municipality and its parent city can label the
+// same retained pin. Never equate siblings, ambiguous names or villages.
+function urbanParent(first:string,second:string) {
+  const a=territoryChoices(first,'RS'), b=territoryChoices(second,'RS')
+  if (a.length!==1 || b.length!==1) return false
+  const x=a[0]!, y=b[0]!
+  return (x.kind==='MUNICIPALITY' && y.kind==='PLACE' && x.parentId===y.id) ||
+    (y.kind==='MUNICIPALITY' && x.kind==='PLACE' && y.parentId===x.id)
 }
 
 // A map and the next conversational step are one decision from Gemini.
@@ -199,6 +244,12 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
   const lookup:Record<string,unknown>[]=[]
   const places:({city:string;area?:unknown}|null)[]=[]
   const changed=new Set(Array.isArray(turn.changedStops)?turn.changedStops:[])
+  // A complete route may have a different registry label after a pin was
+  // moved. Preserve the original key only for a neighbour of a named edit.
+  const editing=action==='SEARCH' && input.market==='RS' && !input.facts?.partialRoute &&
+    input.confirmedPlaces===map.stops.length && input.facts?.locations?.length===map.stops.length &&
+    !(Array.isArray(turn.clear) && turn.clear.includes('places')) &&
+    map.stops.some((stop,i)=>changed.has(i+1) && stop?.lookup!=null)
   for (const [index,stop] of map.stops.entries()) {
     fields(stop,input.locationAllowed?['city','neighborhood','lookup']:['city','neighborhood'])
     // A geocoded address already has a town. A tentative district should
@@ -206,9 +257,11 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     const search=action==='SEARCH'
     if (search && stop.lookup!=null) {
       const hint=stop.lookup
-      fields(hint,['phrase','extend'])
+      fields(hint,['phrase','extend','landmark'])
       check(clean(hint.phrase,240) && (hint.extend===undefined || typeof hint.extend==='boolean'),'resumeLookup')
-      lookup.push({...hint,stop:index+1})
+      // Only the selected phrase and its extension can become a search.
+      const {landmark:_,...query}=hint
+      lookup.push({...query,stop:index+1})
     }
     if (stop.city==null || (typeof stop.city==='string' && !stop.city.trim())) {
       places.push(null)
@@ -223,6 +276,14 @@ function unpackMap(input:InterviewInput, payload:Record<string,unknown>) {
     // equal the earlier suggestion and Gemini omitted the stop number.
     const pair=typeof stop.neighborhood==='string' && stop.neighborhood
       ? stop.neighborhood+', '+stop.city : stop.city
+    // SQL omits confirmedLocalities when its labels already match. A new
+    // city, district, lookup or explicit change always needs a fresh pin.
+    if (editing && saved && !changed.has(index+1) && stop.lookup===null && !stop.neighborhood &&
+        sameLocality(saved,stop.city,true) &&
+        (!input.confirmedLocalities || (confirmed && urbanParent(confirmed,saved)))) {
+      places.push({city:saved})
+      continue
+    }
     const settlement=input.market==='RS' ? qualifiedSettlement(pair) : undefined
     // SQL may shorten the registered label to its public settlement. Keep
     // an unchanged neighbouring stop only for this exact registered pair.
@@ -326,12 +387,15 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
   const lookup=search && ((query:string)=>{searched=true;return search(query)})
   const decide = async (send:GeminiTransport,feedback?:Recheck,deliveredQuestion?:string) => {
     const {request,questionOnTrim}=modelRequest(context,feedback,deliveredQuestion)
-    const raw=await send(request,feedback?.previousChanges ? ()=>
-      modelRequest(context,{...feedback,previousChanges:undefined},deliveredQuestion).request : undefined,questionOnTrim)
+    const raw=await send(request,feedback?.previousChanges || feedback?.previousClear ? ()=>
+      modelRequest(context,{...feedback,previousChanges:undefined,previousClear:undefined},deliveredQuestion).request : undefined,questionOnTrim)
     const usage=metering(raw)
     account?.(usage)
     try {
-      return {decision:responsePayload(raw),usage,fields:request.generationConfig.responseJsonSchema.properties}
+      const decision=responsePayload(raw)
+      const fields=request.generationConfig.responseJsonSchema.properties
+      const shapeRepair=feedback?.section==='shape' && context.role==='NEED' && context.facts.services.length>0
+      return {decision,usage,fields,shapeRepair}
     } catch (error) {
       const truncated=truncationStats(raw)
       if (truncated) console.info(JSON.stringify({event:'interview_truncated',retry:!!feedback,...truncated}))
@@ -345,9 +409,19 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
       throw error
     }
   }
-  const accept = async ({decision:proposal,usage}:Awaited<ReturnType<typeof decide>>) => {
+  const accept = async ({decision:proposal,usage,fields,shapeRepair}:Awaited<ReturnType<typeof decide>>) => {
     if (!proposal) throw Error('INCOMPLETE_RESPONSE')
-    const decision=unpackAction(input,proposal)
+    const task=proposal.task
+    const grouped=input.role==='NEED' && isPlain(task) && 'copy' in task
+    if (shapeRepair && task!==undefined) check(isPlain(fields) && proposalShape(task,fields.task),'shape')
+    else if (grouped) {
+      // Validate only the new group here. Existing validators identify
+      // unrelated issues such as conflicting handoff and map instructions.
+      const spec=isPlain(fields) ? fields.task : undefined
+      check(!('title' in task || 'description' in task) && isPlain(spec) && isPlain(spec.properties) &&
+        proposalShape(task.copy,spec.properties.copy),'shape')
+    }
+    const decision=unpackAction(input,grouped ? {...proposal,task:expandCopy(task)} : proposal)
     const payload = unpackMap(input,unpackChanges(index,context,decision))
     // A provider safety stop is an interface state, never a replacement assistant message.
     if (payload.decision==='REVIEW' && !('reply' in payload)) throw Error('CONTENT_REVIEW')
@@ -370,6 +444,10 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     }
     if (changeSearch && !result.facts.partialRoute && result.facts.mapRequest?.turnId!==input.requestId)
       throw new InvalidModelResponse('mapStops',Array.isArray(payload.lookup) && payload.lookup.length ? 'UNBOUND_LOOKUP' : 'MISSING_LOOKUP')
+    // Capture this turn only. resolveMap can fill nulls from unchanged neighbours.
+    const fresh=input.market==='RS' && input.locationAllowed && input.requestId &&
+      result.facts.mapRequest?.turnId===input.requestId && !result.facts.mapRequest.suggestions
+      ? result.facts.mapRequest.queries.slice() : undefined
     await resolveMap(input,result,payload.lookup,lookup,decision.map)
     if (isPlain(decision.map) && (decision.map.action==='SEARCH' || decision.map.action==='RESUME')) {
       // Even a missing town or unavailable service is a real outcome.
@@ -398,16 +476,19 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
         if (!answerMap) throw Error('MODEL_UNAVAILABLE')
         // Search permission can precede a clear job. The phone cannot
         // show or confirm the stored proposal until it has an on-site row.
-        let detail:MapDetail|undefined, followup:MapFollowup|undefined
+        let detail:MapCue|undefined, followup:MapFollowup|undefined, form:'number'|'street'|undefined
+        let landmark=false
         if (!onSite && outcome.townKnown) outcome.waitingFor=services.length?'modes':'service'
         else if (onSite && outcome.townKnown && outcome.result!=='found') {
           const i=outcome.stop-1, prior=input.facts
           const city=locations?.[i], before=prior?.locations?.[i]
           const old=prior?.mapRequest?.suggestions?.[i]
           const previews=proposals?.turnId===input.requestId && proposals?.previews?.[i]
+          const district=!!city && input.market==='RS' && !!neighborhoodFor(city,'RS')
+          let again=false
           if (previews && previews.length>1 && outcome.result==='several') detail='choices'
           else if (previews && previews.length===1 && outcome.result==='missing') detail='district'
-          else if (city && input.market==='RS' && neighborhoodFor(city,'RS')) detail='district'
+          else if (district) detail='district'
           if (city && before && sameLocality(city,before,input.market==='RS') &&
             (prior?.awaitingAddress || typeof old==='string')) {
             const last=prior?.mapRequest
@@ -423,15 +504,34 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
             // Use the same two-turn consent rule as the main conversation.
             // No older user message, other stop, pin, tool output or draft fields.
             const user=input.history?.at(-2),reply=input.history?.at(-1)
-            if (input.locationAllowed && count===1 && prior.locations?.length===1 && !prior.partialRoute &&
+            const origin=last?.turnId ?? prior?.locationChange?.turnId
+            if (prior?.mapNext && (!origin || prior.mapNext.turnId===origin) &&
+                input.locationAllowed && !prior.partialRoute &&
                 (retried || prior.awaitingAddress) && proposals?.turnId===input.requestId && proposals?.queries[i] &&
                 (outcome.result==='missing' || outcome.result==='several') && input.text.trim() &&
                 user?.role==='user' && user.sharedLocation && !user.privateMap &&
-                reply?.role==='assistant' && !reply.privateMap && reply.text.trim())
-              followup={previousReply:reply.text,clarification:input.text}
+                reply?.role==='assistant' && !reply.privateMap && reply.text.trim()) {
+              if (count===1 && prior.locations?.length===1)
+                followup={previousReply:reply.text,clarification:input.text}
+              else if (count>1 && prior.locations?.length===count && retried) again=true
+            }
+          }
+          // The search status can mask a known district or a repeated route stop.
+          // A route never supplies either message to the helper.
+          if (outcome.result==='several' && (detail==='choices'||detail==='district') &&
+              (again || (detail==='choices' && district))) detail={kind:detail,district,again}
+          // No raw conversation, old route or provider label goes to the helper.
+          const distinct=outcome.result==='several' || (outcome.result==='missing' && !detail && !followup)
+          const line=distinct && proposals?.suggestions?.[i]===outcome.result && fresh?.[i]?.split(',',1)[0]
+          if (line) form=numberedStreet(line)?'number':explicitStreetLookup(line)?'street':undefined
+          if (form && outcome.result==='several' && !followup && Array.isArray(decision.map.stops)) {
+            const stop=decision.map.stops[i]
+            landmark=isPlain(stop) && isPlain(stop.lookup) && stop.lookup.landmark===true
           }
         }
-        result.reply=await answerMap(outcome,detail,followup)
+        // Only the approved code travels to the helper. Neither the draft nor the search stores it.
+        const chosen=isPlain(proposal.reply) && proposal.reply.action==='SEARCH' ? proposal.reply.replyLanguage : undefined
+        result.reply=await answerMap(outcome,form?{cue:detail,form,...(landmark && {landmark:true as const})}:detail,followup,isLanguage(chosen)?chosen:languageHint(input))
       }
     }
     if (!result.mapAck && !clean(result.reply.replace(/\r?\n/g,' '),4000)) throw Error('INVALID_REPLY')
@@ -477,7 +577,8 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     // available for reconsideration, never the rejected action or pin.
     const stop=input.role==='NEED' && input.locationAllowed && isPlain(previous?.reply) &&
       error instanceof InvalidModelResponse && (error.section==='mapStops' || error.section==='remoteMap')
-    const reuse=(incomplete || branch || coverage || stop) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER') &&
+    const revisit=(incomplete || branch || coverage || stop) && previous?.intent===(input.role==='NEED'?'REQUEST':'OFFER')
+    const reuse=revisit &&
       (isPlain(changes) || (group==='task' && Array.isArray(changes))) && isPlain(first.fields) && proposalShape(changes,first.fields[group])
     // All service edits share one items schema. Restrict an ambiguous
     // name only if no other offer in this turn needs its own new names.
@@ -487,8 +588,14 @@ export async function runInterview(input: InterviewInput, transport?: GeminiTran
     // A service or readiness error follows taskTerms. Show its changes
     // in the same named slots the correction will use, separate from known.
     const previousChanges=!reuse ? undefined : (branch || feedback.absent?.length) && Array.isArray(changes)
-      ? taskTerms(changes,changes.length) : changes
-    const repairContext={...feedback,previousChanges,
+      ? taskTerms(changes,changes.length) : group==='task' && isPlain(changes) ? expandCopy(changes) : changes
+    // Task removals sit outside task. Pass only schema-approved names as
+    // uncommitted hints. A corrected decision must specify its own removals.
+    const clear=previous?.clear
+    const previousClear=revisit && group==='task' && (changes===null || reuse) &&
+      Array.isArray(clear) && clear.length && new Set(clear).size===clear.length &&
+      isPlain(first.fields) && proposalShape(clear,first.fields.clear) ? clear : undefined
+    const repairContext={...feedback,previousChanges,previousClear,
       ...(oneArea && {oneArea:true})}
     const repaired=await decide(retry,repairContext,asked)
     try { return await accept(repaired) }

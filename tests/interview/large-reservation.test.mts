@@ -15,7 +15,7 @@ function large(text='љ'.repeat(8192)) {
     facts:{services:[],description:'Радимо увече. '.repeat(285)},chatImageCount:6}).request
 }
 
-test('only a mandatory overflow can expand. Restore complete exchanges and preserve every character',async()=>{
+test('mandatory overflow can expand. Restore complete exchanges and preserve every character',async()=>{
   for(const request of [large(),large('"'.repeat(8192))]) {
     const before=JSON.stringify(request)
     const calls:string[]=[]
@@ -40,20 +40,33 @@ test('only a mandatory overflow can expand. Restore complete exchanges and prese
   }
 })
 
-test('ordinary turns retain exactly the same history and charge at either policy',async()=>{
-  const history=Array.from({length:500},()=>exchange).flat()
-  const request=modelRequest({...base,history}).request
-  const expected=fitHistory(request)
-  assert.ok(expected.request.contents.length<request.contents.length)
-  for(const policy of [undefined,65536]) {
-    await modelTransport('fixture','gemini-ordinary',async(_,amount)=>{
-      assert.equal(amount,expected.ceiling)
-      return true
-    },async(url,init)=>{
-      assert.ok(String(url).endsWith(':generateContent'))
-      assert.equal(init?.body,expected.text)
-      return Response.json({})
-    },[],undefined,undefined,policy)!(request)
+test('restore whole exchanges as allowed, preserving the ordinary charge when no more history fits',async()=>{
+  for (const count of [1,30,80,500]) {
+    const history=Array.from({length:count},(_,n)=>exchange.map(m=>({...m,text:n+' '+m.text}))).flat()
+    const request=modelRequest({...base,history}).request
+    const ordinary=fitHistory(request)
+    for (const policy of [undefined,42000,51000,65536]) {
+      const larger=fitHistory(request,0,0,policy)
+      const expected=larger.request.contents.length>ordinary.request.contents.length?larger:ordinary
+      const calls:string[]=[]
+      await modelTransport('fixture','gemini-ordinary',async(_,amount)=>{
+        assert.equal(amount,expected.ceiling)
+        assert.ok(amount<=(policy??turnCeiling))
+        calls.push('reserve')
+        return true
+      },async(url,init)=>{
+        assert.ok(String(url).endsWith(':generateContent'))
+        assert.equal(init?.body,expected.text)
+        const sent=contextOf(JSON.parse(String(init?.body))).history
+        assert.equal(sent.length%2,0)
+        assert.deepEqual(sent,history.slice(history.length-sent.length))
+        if(count===500 && policy===65536) assert.ok(sent.length+1>ordinary.request.contents.length)
+        if(count===1) assert.deepEqual(sent,history)
+        calls.push('generate')
+        return Response.json({})
+      },[],undefined,undefined,policy)!(request)
+      assert.deepEqual(calls,['reserve','generate'])
+    }
   }
 })
 

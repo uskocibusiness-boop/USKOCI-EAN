@@ -217,7 +217,7 @@ test('compact references never enter a saved draft or its matching keys',async()
 test('the model writes one coherent paragraph. Check every sentence together before storing it',async()=>{
   const {facts}=await runInterview(base,async()=>envelope(task))
   const parts=['Treba mi krečenje četiri zida u hodniku.','Boju imam.','Plafon ostaje kakav jeste.']
-  const wire=(description:unknown)=>({status:'READY',intent:'REQUEST',reply:'Pogledajte opis.',task:[{description,title:facts.title}]})
+  const wire=(description:unknown)=>({status:'READY',intent:'REQUEST',reply:'Pogledajte opis.',task:{copy:{description,title:facts.title}}})
   const decision=wire(parts)
   const input={...base,text:'Dodaj da se plafon ne dira.',facts}
   const schema=modelRequest(input).request.generationConfig.responseJsonSchema
@@ -227,7 +227,9 @@ test('the model writes one coherent paragraph. Check every sentence together bef
   assert.equal(result.facts.description,parts.join(' '))
   for(const invalid of [[],[{},'Posao.'],Array(7).fill('Ista stvar.')]){
     assert.throws(()=>assertSchema(schema,wire(invalid)))
-    await assert.rejects(runInterview(input,async()=>envelope(wire(invalid))),{section:'description'})
+    await assert.rejects(runInterview(input,async()=>envelope(wire(invalid))),{section:'shape'})
+    const legacy={...wire(invalid),task:[{description:invalid,title:facts.title}]}
+    await assert.rejects(runInterview(input,async()=>envelope(legacy)),{section:'description'})
   }
   const privateDraft=await runInterview(input,async()=>envelope(wire(['Kontakt 064','123 45 67'])))
   assert.equal(privateDraft.facts.description,'Kontakt 064 123 45 67')

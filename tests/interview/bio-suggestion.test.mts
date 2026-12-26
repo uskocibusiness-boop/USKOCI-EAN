@@ -77,7 +77,7 @@ test('an aside retains a proposal, explicit decisions replace or dismiss it inde
   const changed=await offer('Dodajte da radim na daljinu.',{services:[],bio:{action:'WRITE',text:replacement}})
   assert.equal(changed.facts.bio,replacement)
   assert.equal(changed.facts.bioSuggestion,undefined)
-  const removed=await offer('Uklonite opis.',{services:[],clear:['bio']})
+  const removed=await offer('Uklonite opis.',{services:[],bio:null,clear:['bio']})
   assert.equal(removed.facts.bio,undefined)
   assert.equal(removed.facts.bioSuggestion,undefined)
   assert.equal(saved.bioSuggestion,suggestion)
@@ -107,7 +107,7 @@ test('narrowing an offer retires only an unaccepted suggestion, including after 
     envelope(checkedDecision(req.generationConfig.responseJsonSchema,{...accepted,profile})))
   const start=await send(user,{services:[broad],places:['Novi Sad'],bio:{action:'SUGGEST',text:old}})
   const before={...user,text:'Ipak samo krečim zidove.',facts:{...start.facts,bio:'Radim u Novom Sadu.'}}
-  const edit={services:[narrow]}
+  const edit={services:[narrow],bio:null}
   const changed=await send(before,edit)
   assert.equal(changed.status,'READY')
   assert.equal(changed.facts.services[0]!.label,'Krečenje zidova')
@@ -123,20 +123,20 @@ test('narrowing an offer retires only an unaccepted suggestion, including after 
   assert.equal(updated.facts.bio,before.facts.bio)
   const ok=await send({...reopened,facts:updated.facts},{services:[],bio:{action:'ACCEPT'}})
   assert.equal(ok.facts.bio,current)
-  const same=await send(before,{services:[{...broad,replaceIndex:0}]})
+  const same=await send(before,{services:[{...broad,replaceIndex:0}],bio:null})
   assert.equal(same.facts.bioSuggestion,old)
-  const excluded=await send(before,{services:[],excludedRefs:[ref('Gletovanje zidova')]})
+  const excluded=await send(before,{services:[],excludedRefs:[ref('Gletovanje zidova')],bio:null})
   assert.equal(excluded.facts.bioSuggestion,undefined)
-  const moved=await send(before,{services:[],places:['Kikinda']})
+  const moved=await send(before,{services:[],places:['Kikinda'],bio:null})
   assert.equal(moved.facts.bioSuggestion,undefined)
   assert.equal(moved.facts.bio,before.facts.bio)
   assert.deepEqual(moved.facts.areas,['Kikinda'])
-  const capacity=await send({...before,businessEnabled:true},{services:[{replaceIndex:0,capacity:'BUSINESS'}]})
+  const capacity=await send({...before,businessEnabled:true},{services:[{replaceIndex:0,capacity:'BUSINESS'}],bio:null})
   assert.equal(capacity.facts.bioSuggestion,undefined)
   assert.equal(capacity.facts.bio,before.facts.bio)
   const refreshed=await send(before,{services:[],places:['Kikinda'],bio:{action:'SUGGEST',text:'Radim u Kikindi.'}})
   assert.equal(refreshed.facts.bioSuggestion,'Radim u Kikindi.')
-  const equivalent=await send(before,{services:[],places:['Novi Sad']})
+  const equivalent=await send(before,{services:[],places:['Novi Sad'],bio:null})
   assert.equal(equivalent.facts.bioSuggestion,old)
 })
 
@@ -228,7 +228,7 @@ test('adding an independent offer keeps a pending bio private without forcing an
   for(const status of ['ASK','READY']) {
     const more=await runInterview({...actor,facts:structuredClone(start.facts),text:'Držim i engleski privatno na daljinu.'},async req=>
       envelope(checkedDecision(req.generationConfig.responseJsonSchema,{
-        ...accepted,status,profile:{services:[{...service,replaceIndex:null}]},
+        ...accepted,status,profile:{services:[{...service,replaceIndex:null}],bio:null},
         ...(status==='ASK' && {missing:['details'],reply:question}),
       })))
     assert.equal(more.facts.services.length,2)

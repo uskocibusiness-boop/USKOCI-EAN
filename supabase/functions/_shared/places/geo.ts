@@ -5,7 +5,7 @@ import { anchorFor } from './anchor.ts'
 import { sources } from './data.ts'
 import { GeoFault, locationIQ, resultLimit, type GeoInput, type GeoTransport } from './geo-provider.ts'
 import { searchKey } from './names.ts'
-import { fullLocalName, qualifiedSettlement, resolveTerritory, settlementFields, territoryById, territoryChoices, territoryContains } from './territories.ts'
+import { fullLocalName, municipalityChoices, qualifiedSettlement, resolveTerritory, settlementFields, territoryById, territoryChoices, territoryContains } from './territories.ts'
 
 type Row = Record<string,unknown>
 type Position = { latitude: number; longitude: number }
@@ -140,23 +140,55 @@ function closeEnough(a:Position,b:Position) {
 
 const houseNumber=/^\d{1,5}\p{L}?(?:[-/]\d{1,4}\p{L}?)?$/u
 
-function cityArea(label:string) {
+function cityAreas(label:string) {
   const anchor=anchorFor(label,'RS')
-  if (anchor?.kind!=='city') return
-  const [place,other]=territoryChoices(label,'RS')
-  if (!place || other || place.kind!=='PLACE' || place.id!==anchor.placeId) return
-  const parent=place.parentId ? territoryById(place.parentId,'RS') : null
-  return parent?.kind==='MUNICIPALITY' ? parent.id : place.id
+  if (anchor?.kind!=='city') return []
+  return territoryChoices(label,'RS').map(place=>{
+    if (place.id!==anchor.placeId || !place.parentId) return place.id
+    const parent=territoryById(place.parentId,'RS')
+    return parent?.kind==='MUNICIPALITY' ? parent.id : place.id
+  })
 }
 
-// A verified provider hit can belong to a different city. Veto only a
-// definite contradiction, never infer the intended town from a distance,
-// a neighborhood, a village, an ambiguous name or a user's own moved pin.
+// A municipal name may also denote a settlement in another municipality.
+// Keep every such branch, without widening that settlement to nearby villages.
+function requestedAreas(label:string,address:Row) {
+  const cities=cityAreas(label)
+  if (cities.length) return cities
+  const units=municipalityChoices(label,'RS')
+  if (!units.length || !fullLocalName(searchKey(label))) return []
+  // An explicit local district can share the municipal name elsewhere.
+  const districts=['neighbourhood','neighborhood','quarter','suburb','city_district','borough','district','locality']
+  if (districts.some(k=>{
+    const name=address[k]
+    return typeof name==='string' && name.length<=160 &&
+      municipalityChoices(name,'RS').some(t=>units.some(unit=>unit.id===t.id))
+  })) return []
+  const places=territoryChoices(label,'RS').filter(t=>t.kind==='PLACE')
+  return [...units,...places].map(t=>t.id)
+}
+
+// With no finer locality, the seat may name its whole municipality. Only
+// widen to its own registered parent, never a different village's parent.
+function providerAreas(label:string,id:string) {
+  const place=territoryById(id,'RS')
+  if (place?.kind==='COUNTRY') return cityAreas(label)
+  if (place?.kind==='PLACE' && place.parentId &&
+    municipalityChoices(label,'RS').some(unit=>unit.id===place.parentId)) return [place.parentId]
+  return [id]
+}
+
+// Never pick a namesake. Reject only if every possible branch is disjoint.
+function disjoint(expected:string[],found:string[]) {
+  return expected.length>0 && found.length>0 &&
+    !expected.some(a=>found.some(b=>territoryContains(a,b) || territoryContains(b,a)))
+}
+
+// A receipt has only a public label and a place id, not the provider's full
+// administrative hierarchy. Use only branches supported by both fields.
 export function conflictingCities(expected:string|undefined, hit:{city:string;placeId:string}) {
   if (!expected || expected===hit.city) return false
-  const before=cityArea(expected), found=cityArea(hit.city)
-  return !!before && !!found && before!==found && territoryContains(found,hit.placeId)
-    && !territoryContains(before,found) && !territoryContains(found,before)
+  return disjoint(cityAreas(expected),cityAreas(hit.city).filter(id=>territoryContains(id,hit.placeId)))
 }
 
 // Parse the authorized lookup, never the chat. A final administrative
@@ -211,7 +243,7 @@ function matchesPlace(hit:Hit,scope:NonNullable<ReturnType<typeof target>>,token
   const options=territoryChoices(town,'RS')
   if (searchKey(local.city)===searchKey(town))
     return options.length<2 || options.some(option=>option.id===actual)
-  if (!requireCity) return !!actual && !conflictingCities(town,{city:local.city,placeId:actual})
+  if (!requireCity) return !!actual && !disjoint(requestedAreas(town,a),providerAreas(local.city,actual))
   const [expected,other]=options
   return fullLocalName(searchKey(town)) && !!expected && !other && expected.kind==='PLACE' && expected.id===actual
 }

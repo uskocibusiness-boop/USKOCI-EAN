@@ -123,10 +123,10 @@ test('editing the class size lets Gemini replace both public fields while retain
     const schema=req.generationConfig.responseJsonSchema
     const fields={intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',missing:['time']}
     const description=['Želimo da nas četvoro zajedno učimo ples.']
-    assert.throws(()=>assertSchema(schema,{...fields,task:[{description}]}))
-    assertSchema(schema,{...fields,task:[{description,title:'Čas plesa'}]})
-    assertSchema(schema,{...fields,task:[{title:'Čas plesa'}]})
-    assertSchema(schema,{...fields,task:[{people:1}]})
+    assert.throws(()=>assertSchema(schema,{...fields,task:{copy:{description}}}))
+    assertSchema(schema,{...fields,task:{copy:{description,title:'Čas plesa'}}})
+    assertSchema(schema,{...fields,task:{copy:{title:'Čas plesa'}}})
+    assertSchema(schema,{...fields,task:{people:1}})
     assertSchema(schema,{...fields,task:null})
     return envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',reply:'Kada vam odgovara čas?',
       title:'Čas plesa na daljinu',description:'Želimo da nas četvoro zajedno učimo ples.',missing:['time']}))

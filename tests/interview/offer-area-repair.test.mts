@@ -130,7 +130,7 @@ test('conflicting scopes keep the uncommitted proposal in one model retry, witho
       retries++
       const {correction,previousChanges,known}=contextOf(req)
       assert.equal(correction.reason,'AREA_CONFLICT')
-      assert.deepEqual(previousChanges,{services,replaceAllPlaces:mixed.replaceAllPlaces})
+      assert.deepEqual(previousChanges,{removeIndices:[],services,replaceAllPlaces:mixed.replaceAllPlaces})
       assert.equal(known.services.length,2)
       assert.deepEqual(known.services[0].places,['Novi Sad'])
       const schema=req.generationConfig.responseJsonSchema

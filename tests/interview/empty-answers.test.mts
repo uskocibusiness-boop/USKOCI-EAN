@@ -65,3 +65,34 @@ test('a partial amount remains open when requested, its basis answers and an exp
   assert.equal(reset.facts.price,undefined)
   assert.equal(reset.facts.priceBasis,undefined)
 })
+
+test('an open price question keeps offers until a quote is chosen, including edits to other terms',async()=>{
+  const first=await turn({...base,text:'Tri predavača engleskog na daljinu. Termin je fleksibilan, želim ponude.'},{
+    status:'READY',services:[{ref:ref('Časovi engleskog jezika'),newLevels:[],modes:['REMOTE']}],
+    title:'Časovi engleskog',description:'Treba mi pomoć u pripremi za ispit.',people:3,
+    time:{kind:'FLEXIBLE'},payment:{mode:'OFFERS'},reply:'Pogledajte zadatak.',
+  })
+  const fixed={...quote,minor:800000,basis:'TOTAL'}
+  const open=await turn({...base,facts:first.facts,text:'Ipak dvoje. Osam hiljada ukupno ili da ostavim ponude?'},{
+    people:2,payment:fixed,missing:['payment'],reply:'Da li želite da odredite iznos ili da primate ponude?',
+  })
+  assert.deepEqual(open.missing,['payment'])
+  assert.deepEqual(open.facts,{...first.facts,people:2})
+  const next={...base,facts:open.facts}
+  const chosen=await turn({...next,text:'Nudim osam hiljada ukupno. Trajanje 90 minuta.'},{
+    status:'READY',payment:fixed,duration:{minutes:90},reply:'Pogledajte izmenjenu cenu.',
+  })
+  assert.deepEqual(chosen.facts.price,{currency:'RSD',minor:800000})
+  assert.equal(chosen.facts.priceBasis,'TOTAL')
+  assert.equal(chosen.facts.durationMinutes,90)
+  const part=await turn({...next,text:'Osam hiljada dinara.'},{
+    payment:{...quote,minor:800000},missing:['payment'],reply:'Ukupno ili po osobi?',
+  })
+  assert.equal(part.facts.price?.minor,800000)
+  assert.equal(part.facts.priceBasis,undefined)
+  const done=await turn({...next,facts:part.facts,text:'Po osobi.'},{
+    status:'READY',payment:{...quote,basis:'PER_PERSON'},reply:'Pogledajte cenu po osobi.',
+  })
+  assert.equal(done.facts.price?.minor,800000)
+  assert.equal(done.facts.priceBasis,'PER_PERSON')
+})

@@ -15,7 +15,7 @@ const input={...base,role:'WORKER' as const,businessEnabled:true,
 const broad={ref:ref(dance),modes:['ON_SITE'],capacity:'BUSINESS',places:['Subotica'],newLevels:[]}
 const italian={ref:ref(language),modes:['ON_SITE','REMOTE'],capacity:'PRIVATE',places:['Kikinda'],newLevels:[]}
 const salsa={ref:catalogRef(latin),modes:['ON_SITE'],capacity:'BUSINESS',newLevels:[specialty]}
-const wire=(row:object)=>({intent:'OFFER',status:'READY',profile:{services:[row]},reply:'Pregledajte izmene.'})
+const wire=(row:object)=>({intent:'OFFER',status:'READY',profile:{removeIndices:[],services:[row]},reply:'Pregledajte izmene.'})
 const start=async()=>{
   const before=await respond({status:'READY',services:[broad,italian]},input)
   return {...input,facts:before.facts,text:'Od plesova samo salsa za početnike.'}

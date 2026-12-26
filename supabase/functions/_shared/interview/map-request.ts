@@ -230,7 +230,7 @@ function previousTown(input:InterviewInput,i:number) {
     previous?.queries[i]?.endsWith(', '+city) ? city : place
 }
 
-function numberedStreet(value:string) {
+export function numberedStreet(value:string) {
   const space=value.lastIndexOf(' ')
   return space>0 && houseNumber.test(value.slice(space+1)) ? value.slice(0,space) : undefined
 }
@@ -296,12 +296,14 @@ function correctedNumber(input:InterviewInput,facts:InterviewFacts,i:number,sour
 
 // For irregular town cases, require a complete registered variant in the
 // current text. Never use accent-folded search results as authority.
-function townVariant(source:string,city:string) {
+function townVariant(source:string,city:string,whole=false) {
   const town=anchorFor(city,'RS')
   if (town?.kind!=='city' || cyrillic(normalize(town.label))!==cyrillic(normalize(city))) return false
   const text=cyrillic(source)
-  return names[Number(town.placeId.slice(3))]?.aliases?.some(alias=>
-    alias.length>=3 && literalSpan(text,cyrillic(normalize(alias))))
+  return names[Number(town.placeId.slice(3))]?.aliases?.some(alias=>{
+    const key=cyrillic(normalize(alias))
+    return alias.length>=3 && (whole ? text===key : literalSpan(text,key))
+  })
 }
 
 // Bind just one complete, newly spoken address. A prior turn can supply the
@@ -350,6 +352,18 @@ function originalAddress(input:InterviewInput,facts:InterviewFacts,phrase:string
   }
   const street=names.join(' '), query=street+' '+number
   if (explicitStreetLookup(query) && !accessNumberPrefix(street) && !mapReplyReason(query,'')) return query
+}
+
+// Only the same complete name with its own town can be a repeat.
+// Never remove an extra qualifier, street number or a neighbouring stop.
+function repeatedLocalName(previous:string,name:string,town:string) {
+  if (/\p{N}/u.test(previous)) return false
+  const head=nameSpan(previous,name,'compare')
+  if (head?.start!==0 || previous[head.size]!==' ') return false
+  const suffix=previous.slice(head.size+1)
+  if (suffix===town) return true
+  const tail=suffix.replace(/^(?:у|на) /u,'')
+  return tail!==suffix && (tail===town || townVariant(tail,town,true))
 }
 
 /** A lookup must be a fragment Gemini identified in an authorized user turn.
@@ -416,7 +430,9 @@ export function newMapRequest(input: InterviewInput, facts: InterviewFacts, hint
       // newly supplied numbered address stands on its own.
       if (townOnly) street=original
       else if (priorStreet && houseNumber.test(phrase)) street=priorStreet+' '+phrase
-      else if (!(priorStreet && numberedStreet(phrase)) && !literalSpan(full,oldName) && !nameSpan(full,oldName,'compare'))
+      else if (!(priorStreet && numberedStreet(phrase)) && !literalSpan(full,oldName) && !nameSpan(full,oldName,'compare')
+        && !(input.market==='RS' && localityKey(city)===localityKey(locality) &&
+          repeatedLocalName(oldName,full,localityKey(city))))
         street=original+' '+phrase
     }
     if (street.length < 3 || houseNumber.test(street) || !/\p{L}/u.test(street)) continue

@@ -58,7 +58,7 @@ async function run({live=false,supplement,newTitle=false,correct=false,phases=fa
       if(phases) now=1540
       const schema=JSON.parse(String(init.body)).generationConfig.responseJsonSchema
       const order=Object.keys(schema.properties)
-      assert.deepEqual(order.slice(0,4),['intent','task','status','reply'])
+      assert.deepEqual(order.slice(0,5),['intent','task','clear','status','reply'])
       assert.ok(!order.includes('map'))
       steps.push('model')
       const result=envelope(checkedDecision(schema,{intent:'REQUEST',status:'ASK',reply:map?search:decision.reply,

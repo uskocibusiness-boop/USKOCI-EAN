@@ -767,14 +767,15 @@ test('the follow-up belongs to the confirmed place, not an unused Gemini alterna
   assert.equal(await confirmedMap(async()=>({state:'DONE'}),()=>{throw Error('duplicate generation')},new InterviewCatalog()),'CURRENT')
 })
 
-test('a route with several departure matches offers a deliberate pin instead of another address loop',async()=>{
+test('an ambiguous departure needs a distinction while a missing result can still offer a pin',async()=>{
   for(const result of ['several','missing'] as const){
-    const phrase='Želite li da označite polazište na mapi?'
+    const phrase=result==='several'?'Po čemu se razlikuje Vaše polazište?':'Želite li da označite polazište na mapi?'
     const answer=await afterSearch(input.language,{result,townKnown:true,stop:1,count:2},
       async phase=>phase==='reserve'?{state:'RESERVED',claim:'answer'}:{state:'DONE'},reserve=>async req=>{
         assert.ok(await reserve('fixture',900))
-        assert.match(req.systemInstruction.parts[0]!.text,/polazišt/iu)
-        assert.match(req.systemInstruction.parts[0]!.text,/ručno/iu)
+        const guide=req.systemInstruction.parts[0]!.text
+        assert.match(guide,/polazišt/iu)
+        assert.match(guide,result==='several'?/detalj koji razlikuje/u:/ručno/iu)
         assert.ok(!JSON.stringify(req).includes(street))
         return envelope({reply:phrase},'STOP',smallUsage)
       })
@@ -782,8 +783,24 @@ test('a route with several departure matches offers a deliberate pin instead of 
   }
 })
 
+test('an unknown town is the only question even when another stop could have suggestions',async()=>{
+  const outcome={result:'town' as const,townKnown:false,stop:2,count:2}
+  const phrase='U kom gradu je odredište?'
+  const reply=await afterSearch(input.language,outcome,
+    async phase=>phase==='reserve'?{state:'RESERVED',claim:'answer'}:{state:'DONE'},reserve=>async req=>{
+      const size=reservationSize(JSON.stringify(req),req.generationConfig.maxOutputTokens)
+      assert.ok(size<=4096 && await reserve('fixture',size))
+      const guide=req.systemInstruction.parts[0]!.text
+      assert.match(guide,/Pitajte samo u kojem se gradu.*odredište/u)
+      assert.doesNotMatch(guide,/detalj koji razlikuje|ručno označi|predloge/u)
+      assert.deepEqual(JSON.parse(req.contents[0]!.parts[0]!.text!),{language:input.language,...outcome})
+      return envelope({reply:phrase},'STOP',smallUsage)
+    })
+  assert.equal(reply,phrase)
+})
+
 test('a known area allows a manual pin without forcing a street number or rewriting the assistant',async()=>{
-  for(const result of ['clarify','missing','several','manual','unavailable'] as const){
+  for(const result of ['clarify','missing','manual','unavailable'] as const){
     const reply='Da li možete da pokažete mesto na mapi?'
     const actual=await afterSearch(input.language,{result,townKnown:true,stop:1,count:1},
       async phase=>phase==='reserve'?{state:'RESERVED',claim:'answer'}:{state:'DONE'},reserve=>async req=>{

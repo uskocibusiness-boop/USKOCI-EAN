@@ -57,3 +57,83 @@ test('declining a new version keeps an existing bio, later explicit choices supe
   assert.equal(cleared.facts.bio,undefined)
   for(const result of [suggestion,accepted,written,cleared]) assert.equal('bioSkipped' in result.facts,false)
 })
+
+test('after replacing a service distinguish declining wording from removing the saved bio',async()=>{
+  const previous=await update(actor,{services:[offer],bio:{action:'WRITE',text}})
+  const service={...offer,replaceIndex:0,ref:ref('Časovi gitare')}
+  const nextText='Držim individualne časove gitare.'
+  const proposed=await update({...actor,text:'Umesto engleskog sada samo gitara. Predložite novi opis.',
+    facts:previous.facts},{services:[service],bio:{action:'SUGGEST',text:nextText}})
+  assert.equal(proposed.status,'ASK')
+  assert.equal(proposed.facts.bio,text)
+  assert.equal(proposed.facts.bioSuggestion,nextText)
+  const reopened={...actor,text:'Ovaj predlog mi ne odgovara.',facts:structuredClone(proposed.facts)}
+  const decision=await runInterview(reopened,async req=>{
+    const known=contextOf(req).known
+    assert.equal(known.bio,text)
+    assert.equal(known.bioSuggestion,nextText)
+    const schema=req.generationConfig.responseJsonSchema
+    assert.match(JSON.stringify(schema),/SKIP i null čuvaju raniji opis/)
+    return envelope(checkedDecision(schema,{intent:'OFFER',status:'ASK',missing:['details'],
+      profile:{services:[],bio:{action:'SKIP'}},
+      reply:'Ostaje raniji opis o engleskom. Da li ga zadržavate, menjate ili uklanjate?'}))
+  })
+  assert.equal(decision.status,'ASK')
+  assert.equal(decision.facts.bio,text)
+  assert.equal(decision.facts.bioSuggestion,undefined)
+  assert.equal(decision.facts.bioSkipped,true)
+  const kept=await update({...reopened,text:'Zadržite raniji opis.'},{services:[],bio:{action:'SKIP'}})
+  const cleared=await update({...reopened,text:'Obrišite opis.'},{services:[],bio:null,clear:['bio']})
+  const empty=await update({...reopened,text:'Uklonite prethodni tekst, ne želim nikakav opis.'},
+    {services:[],clear:['bio'],bio:{action:'SKIP'}})
+  assert.equal(kept.facts.bio,text)
+  assert.equal(cleared.facts.bio,undefined)
+  assert.equal(cleared.facts.bioSkipped,undefined)
+  assert.equal(empty.facts.bio,undefined)
+  assert.equal(empty.facts.bioSkipped,true)
+  for(const end of [kept,cleared,empty]){
+    assert.equal(end.status,'READY')
+    assert.equal(end.facts.bioSuggestion,undefined)
+    assert.deepEqual(end.facts.services,proposed.facts.services)
+  }
+})
+
+test('an unresolved replacement cannot send the old biography to review on the next turn',async()=>{
+  const saved=await update(actor,{services:[offer],bio:{action:'WRITE',text}})
+  const service={...offer,replaceIndex:0,ref:ref('Časovi gitare')}
+  const replacement='Držim časove gitare.'
+  const next=await update({...actor,text:'Umesto engleskog gitara. Predložite novi opis.',
+    facts:saved.facts},{services:[service],bio:{action:'SUGGEST',text:replacement}})
+  const reopened={...actor,text:'Šta sada nudim?',facts:structuredClone(next.facts)}
+  const reply='Nudite časove gitare.'
+  const schema=modelRequest(reopened).request.generationConfig.responseJsonSchema
+  const omitted={intent:'OFFER',status:'READY',profile:{services:[]},reply}
+  assert.throws(()=>checkedDecision(schema,omitted),/missing bio/)
+  const legacy=await runInterview(reopened,async()=>envelope(omitted))
+  assert.equal(legacy.status,'ASK')
+  assert.equal(legacy.facts.bio,text)
+  assert.equal(legacy.facts.bioSuggestion,replacement)
+  for(const profile of [null,{services:[],bio:null}]){
+    const result=await runInterview(reopened,async req=>envelope(checkedDecision(
+      req.generationConfig.responseJsonSchema,{intent:'OFFER',status:'READY',profile,reply})))
+    assert.equal(result.status,'ASK')
+    assert.equal(result.reply,reply)
+    assert.equal(result.facts.bio,text)
+    assert.equal(result.facts.bioSuggestion,replacement)
+    assert.deepEqual(result.facts.services,next.facts.services)
+    const again={...actor,facts:structuredClone(result.facts)}
+    const keep=await update({...again,text:'Ostavite prethodni tekst.'},{services:[],bio:{action:'SKIP'}})
+    const accept=await update({...again,text:'Prihvatam predloženi opis.'},{services:[],bio:{action:'ACCEPT'}})
+    const clear=await update({...again,text:'Ne želim nijedan opis.'},{services:[],clear:['bio'],bio:{action:'SKIP'}})
+    const own='Sviram i podučavam gitaru.'
+    const write=await update({...again,text:'Upišite moj tekst.'},{services:[],bio:{action:'WRITE',text:own}})
+    assert.equal(keep.facts.bio,text)
+    assert.equal(accept.facts.bio,replacement)
+    assert.equal(clear.facts.bio,undefined)
+    assert.equal(write.facts.bio,own)
+    for(const row of [keep,accept,clear,write]){
+      assert.equal(row.status,'READY')
+      assert.equal(row.facts.bioSuggestion,undefined)
+    }
+  }
+})

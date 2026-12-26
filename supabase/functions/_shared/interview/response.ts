@@ -658,9 +658,9 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
       const offer=changes.payment
       if (isPlain(offer)) {
         const amount='minor' in offer, unit='basis' in offer
-        // The initial, complete guess is still unconfirmed. Once there is a
-        // price, keep a concrete edit even when another detail is pending.
-        const guess=!initial.priceMode && amount && unit
+        // An open question cannot switch from offers to a complete quote.
+        // Keep edits to a saved quote and answers that supply just one part.
+        const guess=initial.priceMode!=='MY_PRICE' && amount && unit
         if (offer.mode==='OFFERS' || (offer.mode==='MY_PRICE' && (guess || (!amount && !unit))))
           delete changes.payment
       }
@@ -754,10 +754,11 @@ export function decodeTurn(index: Index, input: InterviewInput, initial: Intervi
     if (facts.bioSuggestion && !('bio' in patch) && invalidatesBioSuggestion(initial,facts))
       delete facts.bioSuggestion
   }
-  // Only a new suggestion invites a choice. A pending draft never
-  // substitutes for approved text or prevents review of the other changes.
+  // A first optional suggestion can remain private while other offers change.
+  // A replacement is different: review would present the old text as chosen.
   const proposal=!need && isPlain(patch.bio) && patch.bio.action==='SUGGEST' && facts.bioSuggestion
-  const stage=proposal ? 'ASK' : status
+  const pendingReplacement=!need && facts.bio && facts.bioSuggestion
+  const stage=proposal || pendingReplacement ? 'ASK' : status
   if (stage === 'READY') {
     if (missing.length) throw Error('CONFLICTING_STATUS')
     ready(index,input,facts)

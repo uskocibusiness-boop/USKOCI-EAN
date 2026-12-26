@@ -115,3 +115,37 @@ test('returning to the previous town must not silently accept the moved pin, eve
     assert.equal(result.facts.locationChange?.turnId,input.requestId)
   }
 })
+
+test('a confirmed neighbour keeps its exact key across scripts only when unchanged',async()=>{
+  const {facts}=await respond({...task,places:['Beograd','Beograd']})
+  const input={...base,facts,requestId:'move',locationAllowed:true,mapAck:true,confirmedPlaces:2,
+    text:'Samo odredište menjam na SPENS u Novom Sadu.'}
+  const point={city:'Novi Sad',area:null,placeId:'gn:3194360',latitude:45.25,longitude:19.84,resolutionId:'new'}
+  for (const [city,changedStops,keep] of [
+    ['Београд',[2],true],['BEOGRAD',[2],true],['Београд',[1,2],false],['Zemun',[2],false],
+  ] as const) {
+    const calls:string[]=[]
+    const result=await runInterview(input,async r=>{
+      assert.deepEqual(contextOf(r).known.places,['Beograd','Beograd'])
+      return envelope(checkedDecision(r.generationConfig.responseJsonSchema,{
+        intent:'REQUEST',status:'READY',task:null,
+        reply:{action:'SEARCH',next:'READY',changedStops,
+          stops:[{city,lookup:null},{city:'Novi Sad',lookup:{phrase:'SPENS'}}]},
+      }))
+    },undefined,async q=>{calls.push(q);return point},undefined,undefined,async outcome=>{
+      assert.equal(outcome.result,keep?'found':'clarify')
+      assert.equal(outcome.stop,keep?2:1)
+      return 'Proverite mesto.'
+    })
+    assert.deepEqual(calls,['SPENS, Novi Sad'])
+    assert.deepEqual(result.facts.mapRequest?.queries,[null,calls[0]])
+    assert.equal(result.facts.mapRequest?.suggestions?.[0],null)
+    assert.equal(!!result.facts.awaitingAddress,!keep)
+    assert.equal(result.missing.includes('address'),!keep)
+    assert.equal(result.facts.locationChange?.stops.includes(1),!keep)
+    if (keep) {
+      assert.deepEqual(result.facts.locationChange?.stops,[2])
+      assert.deepEqual(result.facts.locations,['Beograd','Novi Sad'])
+    }
+  }
+})

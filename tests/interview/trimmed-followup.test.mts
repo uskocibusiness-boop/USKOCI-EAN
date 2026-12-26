@@ -61,7 +61,7 @@ test('an optional question can use the last available space but cannot enlarge t
 
 test('a rejected proposal can fill spare space but must not replace a permitted follow-up after the map',async()=>{
   async function retry(padding:number,allowed=true,short=false) {
-    const text='Dvoje. '+'x'.repeat(padding)
+    const text='Dvoje. '+'љ'.repeat(Math.floor(padding/2))+'x'.repeat(padding%2)
     assert.ok(text.length<=8192)
     const input:InterviewInput={...confirmed,text,confirmedPlaces:2,canRepeatMapQuestion:allowed,
       facts:{...confirmed.facts!,locations:['Novi Sad','Zemun']},

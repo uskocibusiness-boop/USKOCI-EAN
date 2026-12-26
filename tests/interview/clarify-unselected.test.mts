@@ -51,7 +51,7 @@ test('a shared area is valid before any offer, then a different area belongs to 
   const d=await offer({...worker,facts:c.facts},'Samo košenje, privatno.',{services:[other]})
   assert.deepEqual(d.facts.services.map(s=>s.areas),[['Subotica'],['Novi Sad']])
   const e=await offer({...worker,facts:d.facts},'Ispravka, umesto drugog posla su časovi engleskog u Novom Sadu.',
-    {services:[{...other,replaceIndex:1,ref:online.ref}]})
+    {removeIndices:[],services:[{...other,replaceIndex:1,ref:online.ref}]})
   assert.deepEqual(e.facts.services.map(s=>[s.label,s.areas]),[
     ['Krečenje zidova',['Subotica']],['Časovi engleskog jezika',['Novi Sad']],
   ])
