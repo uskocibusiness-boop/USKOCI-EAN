@@ -57,14 +57,15 @@ function plugin(app: ExpoConfig, name: string) {
 }
 
 for (const [target,input] of [['local',{}],['staging',example],['play',play]] as const) {
-  test(target+' lets Android choose the orientation without changing intent filters',async()=>{
+  test(target+' handles font scaling and orientation without changing intent filters',async()=>{
     const require = createRequire(import.meta.url)
     const { AndroidConfig } = require('expo/config-plugins')
     const policy = require('../../scripts/android-policy.cjs')
     const app = config(target,input)
     const plugins = AndroidConfig.Orientation.withOrientation(policy(app,plugin(app,'./scripts/android-policy.cjs')))
     const filters = [{action:[{$:{'android:name':'android.intent.action.MAIN'}}]}]
-    const activity = { $:{'android:name':'.MainActivity','android:screenOrientation':'portrait'},
+    const changes = target==='staging' ? 'fontScale|orientation|screenSize' : 'keyboard|orientation|screenSize|uiMode'
+    const activity = { $:{'android:name':'.MainActivity','android:screenOrientation':'portrait','android:configChanges':changes},
       'intent-filter':structuredClone(filters) }
     const application = { $:{'android:name':'.MainApplication'}, activity:[activity] }
     const result = await plugins.mods.android.manifest({
@@ -73,6 +74,7 @@ for (const [target,input] of [['local',{}],['staging',example],['play',play]] as
     })
     const main = AndroidConfig.Manifest.getMainActivityOrThrow(result.modResults)
     assert.equal(main.$['android:screenOrientation'],'unspecified')
+    assert.equal(main.$['android:configChanges'],target==='staging' ? changes : changes+'|fontScale')
     assert.deepEqual(main['intent-filter'],filters)
     assert.equal(app.orientation,'default')
   })
@@ -106,10 +108,12 @@ test('Android leaves Back dispatch to the system version supported by ReactActiv
     const plugins = AndroidConfig.PredictiveBackGesture.withPredictiveBackGesture(
       policy(app, { local, play: !local }))
     const attrs = { 'android:name': '.MainApplication' }
-    await plugins.mods.android.manifest({
+    const activity = [{ $: { 'android:name': '.MainActivity' } }]
+    const result = await plugins.mods.android.manifest({
       ...plugins, modRequest: { platform: 'android', modName: 'manifest' },
-      modResults: { manifest: { application: [{ $: attrs }] } },
+      modResults: { manifest: { application: [{ $: attrs, activity }] } },
     })
+    assert.equal(AndroidConfig.Manifest.getMainActivityOrThrow(result.modResults).$['android:configChanges'],'fontScale')
     assert.ok('android:networkSecurityConfig' in attrs)
     assert.ok(!('android:enableOnBackInvokedCallback' in attrs))
   }

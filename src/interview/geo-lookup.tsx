@@ -30,8 +30,15 @@ export function GeoCredit({compact=false}:{compact?:boolean}) {
 export function PreviewRows({items,onPick,prefix,disabled=false}:{
   items:GeoCandidate[]; onPick:(item:GeoCandidate)=>void; prefix:string; disabled?:boolean
 }) {
+  // Some providers put the same house number and street first. Keep the
+  // first distinguishing part in the heading, in the original order.
+  const rows=items.map(item=>item.label.split(',').map(part=>part.trim()))
+  const keys=rows.map(parts=>parts.map(searchKey))
   return items.map((item,index)=>{
-    const [name,...details]=item.label.split(',').map(part=>part.trim())
+    const parts=rows[index]!, own=keys[index]!
+    let end=1
+    while (end<parts.length && keys.some((other,i)=>i!==index && own.slice(0,end).every((part,j)=>part===other[j]))) end++
+    const name=parts.slice(0,end).join(', '), details=parts.slice(end)
     return <Row key={index} testID={prefix+index} art="pin" label={name || item.label} disabled={disabled}
       detail={name ? details.join(', ') : undefined} onPress={()=>{
         if (!disabled && AppState.currentState==='active') onPick(item)

@@ -7,6 +7,11 @@ const path = require('node:path');
 module.exports = function androidPolicy(config, { local, play }) {
   config = withAndroidManifest(config, mod => {
     const app = AndroidConfig.Manifest.getMainApplicationOrThrow(mod.modResults);
+    // React Native refreshes text layout on a font scale change. Keep the
+    // current route mounted while Android delivers the new configuration.
+    const main = AndroidConfig.Manifest.getMainActivityOrThrow(mod.modResults).$;
+    const changes = (main['android:configChanges'] ?? '').split('|').filter(Boolean);
+    if (!changes.includes('fontScale')) main['android:configChanges'] = [...changes, 'fontScale'].join('|');
     // ReactActivity registers its AndroidX back callback on API 36+ for targets 36+.
     // Let Android use that same cutoff. Expo forces false even on Android 16,
     // where Back can then disappear after the keyboard closes.

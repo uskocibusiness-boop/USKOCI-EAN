@@ -805,6 +805,33 @@ test('inline maps preserve pending input and only offer a saved route for review
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
       return actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist,suggestMap:true,onPan:noop,onSave})))
     }
+    await t.test('five addresses sharing a number and street keep their first differences visible and require a fresh pin',async t=>{
+      await actOn(()=>root.render(null))
+      t.mock.timers.enable({apis:['setTimeout']})
+      const from=lookups.length,saved:Confirmed[][]=[]
+      const areas=['Sever','Jug','Исток','Zapad','Centar']
+      const labels=areas.map(area=>'32a, Probna ulica, '+area)
+      const views=labels.map((label,i)=>({...previewB,label:label+', Novi Sad, Srbija',latitude:45.23+i/100}))
+      const draft=previewDraft('same-road',{queries:['Probna ulica 32a, Novi Sad'],previews:[views]})
+      await displayPreviews(draft,true,value=>saved.push(value))
+      const rows=views.map((_,i)=>find('inline-preview-0-'+i) as Widget & {detail?:string})
+      assert.deepEqual(rows.map(row=>[row.label,row.detail].filter(Boolean).join(', ')),views.map(x=>x.label))
+      assert.deepEqual(rows.map(row=>row.label),labels)
+      await press('inline-preview-0-4')
+      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(views[4]!).pin)
+      assert.ok(find('confirm-inline-pin').disabled)
+      await press('inline-collapse')
+      await press('inline-preview-0-2')
+      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(views[2]!).pin)
+      assert.equal(lookups.length,from)
+      assert.equal(saved.length,0)
+      await actOn(()=>find('map-inline').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
+      await actOn(()=>{t.mock.timers.tick(500)})
+      assert.equal(lookups.length,from+1)
+      assert.equal(saved.length,0)
+      await press('confirm-inline-pin')
+      assert.deepEqual(saved.map(row=>row.map(pin=>pin.resolutionId)),[['proof']])
+    })
     await t.test('a manual edit of stop two keeps only the original live views of the other stops',async t=>{
       await actOn(()=>root.render(null))
       t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()})
