@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { AppState } from 'react-native'
 import { router } from 'expo-router'
-import { onArrival } from '@/ui/arrival'
+import { onArrival, watchArrivalWindow } from '@/ui/arrival'
 import * as Notifications from 'expo-notifications'
 import { onlineManager, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useAccount } from '@/auth/account'
@@ -126,6 +126,7 @@ export function useAlertRuntime(permissionReady:boolean) {
     synchronize()
     return ()=>{ live=false;network();rotated.remove();state.remove() }
   },[permissionReady,owner,cache,binding])
+  useEffect(()=>watchArrivalWindow(cache),[cache])
   useEffect(() => {
     if (!supportsPush) return
     let live = true

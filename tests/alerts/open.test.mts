@@ -16,7 +16,7 @@ function deferred(){
   const promise=new Promise<void>(r=>{release=r})
   return {promise,release}
 }
-function fixture() {
+function fixture(platform='android') {
   const paths:string[]=[], writes:unknown[]=[], reads:unknown[]=[], invalidations:unknown[]=[]
   const controls={
     foreground:true, source:true, focused:true, owner, sessionId:'first', issue:'', writeError:false,
@@ -40,10 +40,15 @@ function fixture() {
   let route=new URL('https://example.invalid/')
   let stamp=0, frame:(()=>void)|undefined, response:(value:unknown)=>void=()=>{}
   let cleanup:(()=>void)|undefined
-  function effect(run:()=>undefined|(()=>void)) {cleanup=run()}
+  const releases=new Set<()=>void>()
+  let mounting=false
+  function effect(run:()=>undefined|(()=>void)) {
+    cleanup=run()
+    if (mounting && cleanup) releases.add(cleanup)
+  }
   const mocks:Record<string,unknown>={
     react:{useRef:(current:unknown)=>({current}),useEffect:effect},
-    'react-native':{Platform:{OS:'android'},AppState:{get currentState(){return controls.foreground?'active':'background'},
+    'react-native':{Platform:{OS:platform},AppState:{get currentState(){return controls.foreground?'active':'background'},
       addEventListener:(type:string,fn:(state:string)=>void)=>{
         if(type==='change'){listeners.add(fn);return {remove:()=>listeners.delete(fn)}}
         if(!pane.has(type))pane.set(type,new Set())
@@ -90,12 +95,92 @@ function fixture() {
     destination.Arrival()
     return {show:()=>{const fn=frame;frame=undefined;fn?.()},leave:()=>cleanup?.()}
   }
-  function push() {
+  function root(){
+    mounting=true
     api.useAlertRuntime(false)
+    mounting=false
+  }
+  function release(){
+    for (const stop of releases) stop()
+    releases.clear()
+  }
+  root()
+  function push() {
     response({actionIdentifier:'tap',notification:{request:{identifier:'local',content:{data:{eventId:event}}}}})
   }
-  return {api,start,paths,writes,reads,invalidations,controls,mount,push,cache,foreground,shade}
+  const watches=()=>[pane.get('blur')?.size??0,pane.get('focus')?.size??0]
+  return {api,start,paths,writes,reads,invalidations,controls,mount,push,cache,foreground,shade,root,release,watches}
 }
+for(const when of ['before request','during lookup','before mount','remount'] as const) test('Android shade '+when+' does not consume an unseen notification',async()=>{
+  const app=fixture(),delay=deferred()
+  app.controls.kind='SUPPORT'
+  app.controls.data={caseId:task}
+  if(when==='before request') app.shade(true)
+  app.controls.afterRead=delay.promise
+  const opening=app.start()
+  await setImmediate()
+  if(when==='during lookup') app.shade(true)
+  delay.release()
+  await opening
+  if(when==='before mount') app.shade(true)
+  if(when==='remount'){
+    const first=app.mount()
+    app.shade(true)
+    first.leave()
+  }
+  assert.equal(app.paths.length,1)
+  const view=app.mount()
+  view.show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[])
+  app.shade(false)
+  view.show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[['alerts.read',{id:event}]])
+  view.leave()
+  app.release()
+  assert.deepEqual(app.watches(),[0,0])
+})
+
+test('a replacement navigator has no pending notification or covered state from its predecessor',async()=>{
+  const app=fixture()
+  await app.start()
+  const old=app.mount()
+  app.shade(true)
+  app.release()
+  assert.deepEqual(app.watches(),[0,0])
+  app.root()
+  app.shade(false)
+  old.show()
+  await setImmediate()
+  old.leave()
+  app.mount().show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[])
+  await app.start()
+  app.mount().show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[['alerts.read',{id:event}]])
+  app.release()
+})
+
+test('iOS waits for an active foreground frame without an Android focus event',async()=>{
+  const app=fixture('ios')
+  await app.start()
+  app.foreground(false)
+  const view=app.mount()
+  assert.deepEqual(app.watches(),[0,0])
+  view.show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[])
+  app.foreground(true)
+  view.show()
+  await setImmediate()
+  assert.deepEqual(app.writes,[['alerts.read',{id:event}]])
+  view.leave()
+  app.release()
+})
+
 for(const when of ['before frame','during session'] as const) test('Android shade '+when+' must defer receipt until uncovered',async()=>{
   const app=fixture(),delay=deferred()
   app.controls.kind='SUPPORT'
