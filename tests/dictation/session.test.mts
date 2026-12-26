@@ -279,3 +279,23 @@ test('navigation while listening invalidates late local results and cancels the 
   assert.deepEqual(actions,['stop:' + id,'cancel:' + id])
   assert.deepEqual(texts,[undefined])
 })
+
+test('granting the microphone is not a recording gesture on local devices',async()=>{
+  let starts=0
+  const {session,texts}=harness({
+    permission:async()=> 'prompted',
+    local:apple({listen:async()=>{starts++;return {state:'OK',text:'unwanted'}}}),
+  })
+  await session.begin()
+  assert.equal(starts,0)
+  assert.deepEqual(texts,[undefined])
+})
+test('a late release after an early native final can only return editable text',async t=>{
+  const now=t.mock.method(performance,'now',()=>100)
+  const close:Array<[string|undefined,boolean|undefined]>=[]
+  const {session}=harness({confirmed:()=>{},close:(text,auto)=>close.push([text,auto])})
+  await session.begin()
+  now.mock.mockImplementation(()=>100+maxSeconds*1000)
+  session.stop(true)
+  assert.deepEqual(close,[['Treba mi krečenje.',false]])
+})

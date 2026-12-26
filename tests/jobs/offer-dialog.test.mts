@@ -12,6 +12,8 @@ import * as format from '../../src/jobs/format.ts'
 import * as offer from '../../src/jobs/offer.ts'
 import {deadlinePassed} from '../../src/jobs/deadline.ts'
 import * as applicantOrder from '../../src/jobs/applicant-order.ts'
+import * as applicationHistory from '../../src/jobs/application-history.ts'
+import {catalog} from '../../src/i18n/catalog.ts'
 import {applications} from '../../src/i18n/strings/applications.ts'
 import * as region from '../../src/region/index.ts'
 import {countText} from '../../src/i18n/quantities.ts'
@@ -19,7 +21,7 @@ import {countText} from '../../src/i18n/quantities.ts'
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 const noop=()=>null
-type Control={tone?:string;muted?:boolean;scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;detail?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;
+type Control={tone?:string;muted?:boolean;scrollFooterOnShortScreen?:boolean;testID?:string;label?:string;detail?:string;children?:React.ReactNode;numberOfLines?:number;footer?:React.ReactNode;keyboard?:boolean;accessibilityLabel?:string;end?:React.ReactNode;
   onPress?():void;onChangeText?(v:string):void;onChange?(v:boolean):void;disabled?:boolean;checked?:boolean;visible?:boolean}
 
 test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',async context=>{
@@ -38,7 +40,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       if (inside) declared.add(p)
       return ()=>{active.delete(p);declared.delete(p)}
     })
-    const body=p.visible===false ? null : h(React.Fragment,null,...React.Children.toArray([p.children,p.footer]).filter(React.isValidElement))
+    const body=p.visible===false ? null : h(React.Fragment,null,...React.Children.toArray([p.end,p.children,p.footer]).filter(React.isValidElement))
     return p.testID==='provider-disclosure' ? h(inDeclaration.Provider,{value:true},body) : body
   }
   const get=(id:string)=>[...active].find(p=>p.testID===id)
@@ -49,7 +51,7 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
     await item.onPress()
   })
   let language='sr-Latn',route=''
-  const t=(key:string,args?:Record<string,string>)=>(language==='en' && Object.hasOwn(applications,key)
+  const t=(key:string,args?:Record<string,string>)=>(language==='sr-Cyrl'?catalog[key]?.['sr-Cyrl']??key:language==='en' && Object.hasOwn(applications,key)
     ? applications[key as keyof typeof applications].en : key).replace(/\{(\w+)\}/g,(_,v:string)=>args?.[v]??'')
   const person={id:'worker',name:'Osoba iz prijave',rating:4.8,reviews:3,avatarId:null}
   const task={title:'Usluga po dogovoru',state:'OPEN',timeKind:'FLEXIBLE',durationMinutes:75,
@@ -70,12 +72,12 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       useWindowDimensions:()=>display},
     'react-native-safe-area-context':{useSafeAreaInsets:()=>({top:20,bottom:10,left:0,right:0})},
     'react-native-reanimated':{useReducedMotion:()=>true},
-    'expo-router':{useIsFocused:()=>true,router:{replace:noop,push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:()=>cache},
+    'expo-router':{useIsFocused:()=>true,router:{replace:(path:string)=>{route=path},push:(path:string)=>{route=path}}},'@tanstack/react-query':{useQueryClient:()=>cache},
     '@/data/pages':{usePages:(_:string,args:Record<string,unknown>)=>{
       listRequest=args
       return {data,items:[data]}
     }},'./applicant-order':applicantOrder,'@/account/logic':{accountId:noop},
-    '@/auth/account':{useAccount:()=>({account:{userId:'me'}})},
+    '@/auth/account':{useAccount:()=>({account:{userId:'me',profile:{market:'RS'}}})},'./application-history':applicationHistory,
     '@/account/shared':{useVisit:()=>()=>()=>true,Portrait:noop},'./shared':{Portrait:noop},'./capacity':status,
     '@/ui/controls':{T:widget,Touch:widget,Button:widget,IconButton:widget,Field:widget,Check:widget,
       LinkButton:widget,Row:widget,Notice:widget},
@@ -310,6 +312,61 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.equal(calls.length,before)
       data=row
     })
+    await context.test('moji uslovi, iznos pri izboru i dogovor ostaju odvojeni od javne cene',async check=>{
+      const previous={...display},before=calls.length
+      check.after(()=>{data=row;language='sr-Latn';Object.assign(display,previous)})
+      const job={...task,id:'task',owner:{...person,id:'owner',name:'Lea'},currency:'RSD',zone:'Europe/Belgrade',
+        basis:'TOTAL',priceMode:'MY_PRICE',amount:1000000}
+      const mine={...row,task:job,mine:true,worker:{...person,id:'me'},amount:666667,minimum:666666,selectionAmount:666667}
+      for(const [width,fontScale] of [[390,1],[320,1.5],[320,2]] as const) {
+        Object.assign(display,{width,fontScale})
+        data=mine
+        await show()
+        assert.match(text(),/Ceo zadatak.*Zadatak · 3 osobe.*10\.000 RSD.*Vaša prijava.*6\.666,66 – 6\.666,67 RSD.*2 osobe.*Lea/)
+        await press('application-chat')
+        assert.equal(route,'/razgovor/a')
+        await press('application-open-job')
+        assert.equal(route,'/zadatak/task')
+        data={...mine,selectionAmount:666666}
+        await show()
+        assert.match(text(),/Ako vas sada izaberu.*6\.666,66 RSD.*Poslata prijava.*6\.666,66 – 6\.666,67 RSD/)
+        // TOTAL 1,000,002 / 5 gives slots [200001,200001,200000,200000,200000].
+        // The first slot went to someone else. Selection now takes slots 2 and 3.
+        data={...mine,task:{...job,amount:1000002,people:5,free:4,applied:'PENDING'},
+          amount:400002,minimum:400000,selectionAmount:400001,selectionStatus:'ELIGIBLE'}
+        await show()
+        assert.match(text(),/Ako vas sada izaberu\s+4\.000,01 RSD.*2 osobe.*Poslata prijava\s+4\.000 – 4\.000,02 RSD/)
+        data={...mine,agreementId:'g',agreementState:'ACTIVE',state:'SELECTED',selectionAmount:666666}
+        await show()
+        assert.match(text(),/Dogovor.*6\.666,66 RSD.*Poslata prijava.*6\.666,66 – 6\.666,67 RSD/)
+        assert.ok(!get('offer-withdraw') && get('application-chat'))
+        await press('application-agreement')
+        assert.equal(route,'/dogovor/g')
+      }
+      const single={...mine,covers:1,amount:500000,minimum:500000,selectionAmount:500000}
+      data={...single,task:{...job,amount:500000,people:1}}
+      await show()
+      assert.match(text(),/Zadatak i vaša prijava.*5\.000 RSD.*1 osoba/)
+      assert.equal(text().match(/5\.000 RSD/g)?.length,1)
+      data={...single,task:{...job,priceMode:'OFFERS',basis:null,amount:null,people:1}}
+      language='sr-Cyrl'
+      await show()
+      assert.match(text(),/Цео задатак.*Траже се понуде.*Ваша понуда.*5\.000 RSD.*1 особа/)
+      language='sr-Latn'
+      data={...mine,task:{...job,basis:'PER_PERSON',amount:250000},amount:500000,minimum:500000,selectionAmount:500000}
+      await show()
+      assert.match(text(),/2\.500 RSD.*po osobi.*Vaša prijava.*5\.000 RSD.*ukupno.*2 osobe/)
+      data={...mine,task:{...job,basis:'HOURLY',amount:250000},amount:250000,minimum:250000,selectionAmount:250000,basis:'HOURLY'}
+      await show()
+      assert.match(text(),/2\.500 RSD.*po satu po osobi.*Vaša prijava.*2\.500 RSD.*po satu po osobi.*2 osobe/)
+      assert.doesNotMatch(text(),/ukupno|5\.000 RSD/)
+      data={...mine,task:{...job,restricted:true},suggestedService:'Izvan profila'}
+      await show()
+      assert.match(text(),/Zadatak nije dostupan.*6\.666,66 – 6\.666,67 RSD.*2 osobe.*Sav materijal/)
+      assert.doesNotMatch(text(),/Lea|Kikinda|Usluga po dogovoru|10\.000 RSD|Izvan profila/)
+      assert.ok(!get('application-open-job') && !get('application-chat'))
+      assert.equal(calls.length,before)
+    })
     await context.test('moja povučena prijava vodi na proveru zadatka bez ponovnog slanja',async check=>{
       check.after(()=>{data=row})
       const start=calls.length
@@ -326,7 +383,8 @@ test('prijava, izbor i odluke o saradnji koriste podatke konkretne prijave',asyn
       assert.equal(get('offer-withdraw'),undefined)
       assert.equal(get('confirm-offer'),undefined)
       async function openTask(expected:string) {
-        assert.equal(get('application-open-job')?.label,'Pogledajte zadatak')
+        const button=get('application-open-job')
+        assert.equal(button?.accessibilityLabel??button?.label,button?.accessibilityLabel?task.title+', Pogledajte zadatak':'Pogledajte zadatak')
         assert.equal(get('application-open-job')?.detail,undefined)
         route=''
         await press('application-open-job')

@@ -520,3 +520,13 @@ test('full startup buffer and 120 seconds of PCM arrive once in order and timeou
   assert.deepEqual(f.results,[['Izmena',false]])
   assert.deepEqual(f.counts(),{start:1,stop:1,connects:1,permission:1})
 })
+
+test('a new microphone grant alone never opens the hosted stream',async()=>{
+  let opened=0
+  const {session,results}=fixture({permission:async()=> 'prompted',
+    microphone:()=>{opened++;throw Error('unexpected start')},
+    connect:async()=>{opened++;throw Error('unexpected connection')}})
+  await session.begin()
+  assert.equal(opened,0)
+  assert.deepEqual(results,[[undefined,false]])
+})

@@ -1,14 +1,14 @@
 import type { FeatureStrings } from './types.ts'
 
 export const dictation = {
-  'Dodirnite mikrofon za početak. Zaustavite diktiranje i proverite tekst pre slanja.': {
-    'sr-Cyrl': 'Додирните микрофон за почетак. Зауставите диктирање и проверите текст пре слања.',
-    bs: 'Dodirnite mikrofon za početak. Zaustavite diktiranje i provjerite tekst prije slanja.',
-    hr: 'Dodirnite mikrofon za početak. Zaustavite diktiranje i provjerite tekst prije slanja.',
-    sl: 'Za začetek tapnite mikrofon. Ustavite narekovanje in pred pošiljanjem preverite besedilo.',
-    mk: 'Допрете го микрофонот за да започнете. Запрете го диктирањето и проверете го текстот пред да го испратите.',
-    sq: 'Prekni mikrofonin për të filluar. Ndaloni diktimin dhe kontrolloni tekstin para dërgimit.',
-    en: 'Tap the microphone to start. Stop dictation and review the text before sending.',
+  'Držite mikrofon dok govorite, pa pustite. Možete i da dodirnete dugme jednom za početak i još jednom za kraj. Strelica šalje tekst, a kvačica i tastatura otvaraju ga za izmenu.': {
+    'sr-Cyrl': 'Држите микрофон док говорите, па пустите. Можете и да додирнете дугме једном за почетак и још једном за крај. Стрелица шаље текст, а квачица и тастатура отварају га за измену.',
+    bs: 'Držite mikrofon dok govorite, pa ga pustite. Možete i dodirnuti dugme jednom za početak i još jednom za kraj. Strelica šalje tekst, a kvačica i tastatura otvaraju ga za izmjenu.',
+    hr: 'Držite mikrofon dok govorite, pa ga otpustite. Možete i dodirnuti gumb jednom za početak i još jednom za kraj. Strelica šalje tekst, a kvačica i tipkovnica otvaraju ga za uređivanje.',
+    sl: 'Med govorom držite gumb mikrofona in ga na koncu spustite. Lahko se ga tudi dotaknete enkrat za začetek in še enkrat za konec. Puščica pošlje besedilo, kljukica in tipkovnica pa ga odpreta za urejanje.',
+    mk: 'Држете го копчето за микрофон додека зборувате, па отпуштете го. Може и да го допрете еднаш за почеток и уште еднаш за крај. Стрелката го испраќа текстот, а знакот за потврда и тастатурата го отвораат за уредување.',
+    sq: 'Mbajeni shtypur mikrofonin kur flisni dhe lëshojeni në fund. Mund edhe ta prekni butonin një herë për të filluar dhe përsëri për të mbaruar. Shigjeta e dërgon tekstin, ndërsa shenja e konfirmimit dhe tastiera e hapin për redaktim.',
+    en: 'Hold the microphone while you speak, then release it. You can also tap once to start and again to finish. The arrow sends the text. The checkmark and keyboard let you edit it first.',
   },
   'Diktirajte tekst': {
     'sr-Cyrl': 'Диктирајте текст',

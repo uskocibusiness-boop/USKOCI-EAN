@@ -1,6 +1,26 @@
 import type { FeatureStrings } from './types.ts'
 
 export const applications = {
+  'Ceo zadatak': {
+    'sr-Cyrl': 'Цео задатак', bs: 'Cijeli zadatak', hr: 'Cijeli zadatak', sl: 'Celotna naloga',
+    mk: 'Цела задача', sq: 'Detyra e plotë', en: 'Full task',
+  },
+  'Zadatak i vaša prijava': {
+    'sr-Cyrl': 'Задатак и ваша пријава', bs: 'Zadatak i vaša prijava', hr: 'Zadatak i vaša prijava',
+    sl: 'Naloga in vaša prijava', mk: 'Задачата и вашата пријава', sq: 'Detyra dhe aplikimi juaj', en: 'Task and your application',
+  },
+  'Vaša prijava': {
+    'sr-Cyrl': 'Ваша пријава', bs: 'Vaša prijava', hr: 'Vaša prijava', sl: 'Vaša prijava',
+    mk: 'Вашата пријава', sq: 'Aplikimi juaj', en: 'Your application',
+  },
+  'Traže se ponude': {
+    'sr-Cyrl': 'Траже се понуде', bs: 'Traže se ponude', hr: 'Traže se ponude', sl: 'Zbiranje ponudb',
+    mk: 'Се бараат понуди', sq: 'Kërkohen oferta', en: 'Open to offers',
+  },
+  'Ako vas sada izaberu': {
+    'sr-Cyrl': 'Ако вас сада изаберу', bs: 'Ako vas sada izaberu', hr: 'Ako vas sada odaberu',
+    sl: 'Če vas izberejo zdaj', mk: 'Ако ве изберат сега', sq: 'Nëse ju zgjedhin tani', en: 'If selected now',
+  },
   'Na čekanju': {
     'sr-Cyrl': 'На чекању', bs: 'Na čekanju', hr: 'Na čekanju',
     sl: 'V čakanju', mk: 'На чекање', sq: 'Në pritje', en: 'Pending',

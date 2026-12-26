@@ -9,7 +9,7 @@ import { Button, Field, IconButton, LinkButton, Notice, T, Touch } from '@/ui/co
 import { Screen, Sheet } from '@/ui/page'
 import { color } from '@/ui/theme'
 import { associateCity, confirmPin, localPin, movedPin, pinTitle, startingPin,
-  type PinChoice, type PlaceSearchMode } from './geo'
+  type GeoCandidate, type PinChoice, type PlaceSearchMode } from './geo'
 import { GeoCredit, GeoSearch, usePinLabel, usePinPosition } from './geo-lookup'
 import { expiredProof } from './map-suggestions'
 import { stops, type Confirmed, type Draft } from './models'
@@ -17,6 +17,7 @@ import { stops, type Confirmed, type Draft } from './models'
 type EditorProps = {
   assist:boolean
   initialSearch?:PlaceSearchMode
+  alternatives?:GeoCandidate[]
   draft: Draft; index: number; previous: Confirmed | null; more?: boolean; initial?: PinChoice
   onClose: () => void; onSave: (pin: Confirmed) => void
 }
@@ -32,7 +33,7 @@ export function PointEditor(props: EditorProps) {
   </Modal>
 }
 
-function StopEditor({ assist, draft, index, previous, initial, more, onClose, onSave, close, initialSearch }: EditorProps & {
+function StopEditor({ assist, draft, index, previous, initial, more, onClose, onSave, close, initialSearch, alternatives }: EditorProps & {
   close: { current: () => void }
 }) {
   const { t,language } = useLocale()
@@ -48,8 +49,9 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
   const title = work ? t('Područje rada') : anchors.length === 1 ? t('Mesto zadatka') :
     index === 0 ? t('Polazište') : index === anchors.length-1 ? t('Odredište') : t('Stanica {n}',{n:index+1})
   const hint = anchors[index] ?? ''
+  const query=assist && !work && alternatives?.length ? draft.facts.mapRequest?.queries[index] : undefined
   const {choice,setChoice,onPinTouch,moving,setMoving,locating,locate,claim} = usePinPosition(() =>
-    initial ?? startingPin(hint,draft.market,work,previous))
+    initial ?? (query ? null : startingPin(hint,draft.market,work,previous)))
   const [editing,edit] = useState<PlaceSearchMode|undefined>(choice ? initialSearch : 'find')
   const lookup = usePinLabel(assist && !work && !editing,draft.market,setChoice)
   const [offline,manualCity] = useState(false)
@@ -148,7 +150,8 @@ function StopEditor({ assist, draft, index, previous, initial, more, onClose, on
         : undefined}>
       {!shown ? <>
         <Notice text={expired ? t('Predlog je istekao. Ponovo odredite mesto.') : problem} />
-        <GeoSearch initial={choice && !expired ? '' : hint} market={draft.market} manual={work || !assist || editing === 'assign'}
+        <GeoSearch initial={choice && !expired ? '' : query || hint} market={draft.market} manual={work || !assist || editing === 'assign'}
+          cached={query && !choice ? alternatives : undefined}
           assign={editing === 'assign'} suggested={editing==='assign' && !work ? choice?.suggested : undefined}
           onLocal={p => select(editing === 'assign' && choice ? associateCity(choice,p.place,work ? undefined : p.settlement) : localPin(p,work))}
           onCandidate={select} />

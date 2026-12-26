@@ -10,11 +10,13 @@ import * as models from '../../src/interview/models.ts'
 import * as recovery from '../../src/interview/recovery.ts'
 import { offerSearch } from '../../src/interview/map-disclosure.ts'
 import * as choiceState from '../../src/privacy/ai-state.ts'
+import { fixture } from '../interview/session-fixture.mts'
 
 const require=createRequire(import.meta.url)
 const {createRoot}=require('react-dom/client')
 type Control={testID?:string;label?:string;disabled?:boolean;visible?:boolean;children?:React.ReactNode
-  header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onText?(text:string):void
+  header?:React.ReactNode;footer?:React.ReactNode;onPress?():void;onText?(text:string,sendNow?:boolean):void
+  canSend?:boolean;turnKey?:object;onBusy?(active:boolean):void;onKeyboard?():void
   checked?:boolean;onChange?(checked:boolean):void;requestVoice?():void;voiceAllowed?():boolean}
 const nodes=new Map<string,Control>()
 function capture(props:Control) {
@@ -178,7 +180,7 @@ test('interview consent gates an actual send or replay, never status, history or
     assert.ok(control('voice').voiceAllowed!())
     await act(async()=>control('voice').onText!('Prepis'))
     await render()
-    assert.equal(sent.length,2,'voice text is never sent automatically')
+    assert.equal(sent.length,2,'a transcript intended for review is never submitted')
     assert.equal(session.text,'Prepis')
     await click('interview-send')
     assert.deepEqual(sent.at(-1),['Prepis',undefined,false])
@@ -285,6 +287,86 @@ test('interview consent gates an actual send or replay, never status, history or
     await act(async()=>release!(true))
     assert.equal(sent.length,5,'a late permission cannot send the new text')
     assert.equal(session.text,'Dopuna dok se čuva.')
+    // Intent is supplied only by a successful release or second tap.
+    slow=false
+    session.text=''
+    choice='choose'
+    await render('WORKER')
+    const firstVoice=control('voice')
+    assert.ok(firstVoice.turnKey && firstVoice.canSend)
+    await act(async()=>firstVoice.onBusy!(true))
+    assert.equal(control('voice').turnKey,firstVoice.turnKey,'recording does not replace the editor')
+    await act(async()=>{
+      control('voice').onBusy!(false)
+      control('voice').onText!('  Držim časove  ',true)
+    })
+    assert.deepEqual(sent.slice(5),[['Držim časove',undefined,false]])
+    assert.equal(session.text,'')
+    await render()
+    const beforePhoto=control('voice')
+    session.chatMediaIds=['prepared']
+    await render()
+    assert.ok(!control('voice').canSend)
+    await act(async()=>beforePhoto.onText!('Zakasneli prepis',true))
+    assert.equal(session.text,'')
+    await act(async()=>control('voice').onText!('Opis fotografije',true))
+    assert.equal(session.text,'Opis fotografije')
+    assert.equal(sent.length,6)
+    await render()
+    session.text=''
+    session.chatMediaIds=undefined
+    await render('WORKER')
+    await render()
+    await act(async()=>control('voice').onText!('Skerlićeva 1, Beograd',true))
+    await render()
+    assert.equal(session.text,'Skerlićeva 1, Beograd')
+    assert.ok(nodes.has('interview-map-option'))
+    assert.equal(sent.length,6,'an address with no map decision stays editable')
+    session.text=''
+    choice='assist'
+    await render('WORKER')
+    await render()
+    await act(async()=>control('voice').onText!('Treba mi fotograf',true))
+    assert.deepEqual(sent.slice(6),[['Treba mi fotograf',undefined,true]])
+
+    // A native editor update and a tap or a final transcript can land in
+    // the same render. The real controller already knows the newer input.
+    const hooks=modules['./session'] as {useDraftSession:()=>unknown}
+    const prior=hooks.useDraftSession
+    for (const role of ['WORKER','NEED'] as const) {
+      const probe=fixture()
+      const page=await probe.open(role)
+      try {
+        hooks.useDraftSession=()=>({...page.snapshot(),busy:false,write:page.write,send:page.send})
+        await render(role)
+        const phrase=control('voice').onText!
+        await act(async()=>{page.write('Ručni unos');phrase('Prepis',true)})
+        assert.equal(page.snapshot().text,'Ručni unos')
+        page.write('')
+        if (role==='NEED') {
+          await render(role)
+          const late=control('voice').onText!
+          await act(async()=>{page.addChatPhotos(['pending']);late('Prepis',true)})
+          assert.deepEqual(page.snapshot().chatMediaIds,['pending'])
+          assert.equal(page.snapshot().text,'')
+          page.removeChatPhoto('pending')
+        }
+        await render(role)
+        await act(async()=>control('voice').onKeyboard!())
+        const mic=control('interview-voice-mode').onPress!
+        await act(async()=>{page.write('Poslednje slovo');mic()})
+        assert.equal(page.snapshot().text,'Poslednje slovo')
+        assert.equal(probe.sent.length,0)
+      } finally { page.close();hooks.useDraftSession=prior }
+    }
+    await render('WORKER')
+    await render()
+    await act(async()=>access.revoke('assistant'))
+    await render()
+    assert.ok(!control('voice').canSend)
+    await act(async()=>control('voice').onText!('Pitanje za pregled',true))
+    assert.equal(sent.length,7)
+    assert.equal(session.text,'Pitanje za pregled')
   } finally {
     await act(async()=>root.unmount())
     for (const key of ['window','document','IS_REACT_ACT_ENVIRONMENT','requestAnimationFrame','cancelAnimationFrame'])

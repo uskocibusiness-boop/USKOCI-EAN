@@ -137,8 +137,8 @@ export function usePinLabel(enabled:boolean,market:MarketCode,apply:(point:PinCh
 
 /** Optional direct address correction. The interview itself uses Gemini's
  * question for ambiguity. Never expose provider coordinates or pick a random hit. */
-export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCandidate }: {
-  initial: string; market: MarketCode; manual: boolean; assign: boolean; suggested?: Settlement
+export function GeoSearch({ initial,market,manual,assign,suggested,cached,onLocal,onCandidate }: {
+  initial: string; market: MarketCode; manual: boolean; assign: boolean; suggested?: Settlement; cached?:GeoCandidate[]
   onLocal: (item: LocalChoice) => void; onCandidate: (item: PinChoice) => void
 }) {
   const { t,language } = useLocale()
@@ -172,6 +172,12 @@ export function GeoSearch({ initial,market,manual,assign,suggested,onLocal,onCan
     report(undefined)
     offer(undefined)
     try {
+      // Reuse this stop's live, checked previews only on an explicit search.
+      // Editing the query still goes through the ordinary geocoder.
+      if (cached && text.trim()===initial.trim()) {
+        offer({ticket,items:cached})
+        return
+      }
       const found=await invoke<{candidates:GeoCandidate[];areaOnly?:boolean;verified?:GeoReading}>('geo',{
         mode:'SEARCH',confirm:true,inline:true,text:text.trim(),
       })

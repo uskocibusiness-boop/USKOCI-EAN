@@ -32,7 +32,9 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  let delayedReset=false,reset!:()=>void
  type Listener=(value:string)=>void
  const callbacks=new Map<string,Set<Listener>>(),received:string[]=[],busy:boolean[]=[],calls:string[]=[]
- let path=''
+ const levels:number[]=[];const intentions:boolean[]=[]
+ let reduced=false
+ let reader=(value:boolean)=>{void value}
  const state={currentState:'active',addEventListener:(name:string,callback:(value:string)=>void)=>{
   const listeners=callbacks.get(name)??new Set<Listener>()
   callbacks.set(name,listeners)
@@ -75,9 +77,9 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  const mods:Record<string,unknown>={
   react:React,'react/jsx-runtime':require('react/jsx-runtime'),
   'react-native':{Linking:{openSettings:async()=>{settings++}},Platform:{OS:os,Version:target==='local'?34:26},AppState:state,View,ScrollView:View,ActivityIndicator:no,Keyboard:{dismiss:no},
-    useWindowDimensions:()=>({height:720,width:360}),StyleSheet:{create:(s:unknown)=>s},AccessibilityInfo:{isScreenReaderEnabled:async()=>false,addEventListener:clean}},
-  'react-native-reanimated':{__esModule:true,default:{View},withSequence:(a:number)=>a,withTiming:(a:number)=>a,withDelay:no,useAnimatedStyle:(fn:()=>unknown)=>fn(),useReducedMotion:()=>false,
-   useSharedValue:(a:number)=>React.useMemo(()=>({get:()=>a,set:no}),[])},
+    useWindowDimensions:()=>({height:720,width:360}),StyleSheet:{create:(s:unknown)=>s},AccessibilityInfo:{isScreenReaderEnabled:async()=>false,addEventListener:(_:string,cb:typeof reader)=>{reader=cb;return clean()}}},
+  'react-native-reanimated':{__esModule:true,default:{View},withSequence:(a:number)=>a,withTiming:(a:number)=>a,withDelay:no,useAnimatedStyle:(fn:()=>unknown)=>fn(),useReducedMotion:()=>reduced,
+   useSharedValue:(a:number)=>React.useMemo(()=>({get:()=>a,set:(value:number)=>{levels.push(value)}}),[])},
   'expo':{requireOptionalNativeModule:()=>{nativeSpeech++;return null}},
   'expo-audio':{AudioModule:{AudioStream:Stream},setAudioModeAsync:async({allowsRecording}:{allowsRecording:boolean})=>{
     if(delayedReset && !allowsRecording)await new Promise<void>(resolve=>{reset=resolve})
@@ -93,7 +95,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
     }},
   'expo-crypto':{randomUUID:()=>String(++uuid)},'expo-router':{useFocusEffect:(cb:React.EffectCallback)=>React.useEffect(cb,[cb])},
   '@/ui/icons':new Proxy({},{get:()=>no}),'@/ui/theme':{color:{}},'@/ui/page':{useBack:no},
-  'react-native-svg':{__esModule:true,default:View,Path:({d}:{d:string})=>{path=d;return null}},
+  'react-native-svg':{__esModule:true,default:View,Path:View},
   '@/ui/controls':{Button:T,LinkButton:T,IconButton:T,Touch:View,T},'@/ui/assistant':{Assistant:no},
   '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'@/i18n':{useT:()=>String,useLocale:()=>({language:'sr-Latn',t:(s:string)=>s})},
   '@/data/client':{build:{target,url:'https://fixture.supabase.co',publishableKey:'fixture'},backend:()=>({auth:{
@@ -111,10 +113,19 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  mods['./capture']=load(microphone)
  const {Dictation}=load(panel) as typeof import('../../src/dictation/index.tsx')
  let voiceAllowed=false,requests=0,keyboards=0
- const render=(key:string)=>act(async()=>root.render(h(Dictation,{work,onKeyboard:()=>{keyboards++},conversationKey:key,voiceAllowed:()=>voiceAllowed,
-   requestVoice:cb=>{requests++;authorize=cb},onText:(...args)=>{assert.equal(args.length,1);received.push(args[0])},onBusy:v=>busy.push(v)})))
+ const turn={}
+ const render=(key:string,turnKey=turn,canSend=true)=>act(async()=>root.render(h(Dictation,{work,turnKey,canSend,onKeyboard:()=>{keyboards++},conversationKey:key,voiceAllowed:()=>voiceAllowed,
+   requestVoice:cb=>{requests++;authorize=cb},onText:(text,send)=>{intentions.push(send);received.push(text)},onBusy:v=>busy.push(v)})))
  const get=(id:string)=>{const p=controls.get('dictation-'+id);assert.ok(p,id+' missing '+[...controls.keys()]);return p}
- const click=(id:string)=>act(async()=>{get(id).onPress()})
+ let at=0
+ const point=(timestamp:number,down=false,y=320)=>({nativeEvent:{identifier:7,timestamp,pageX:150,pageY:y,touches:down?[{}]:[]}})
+ const click=(id:string)=>act(async()=>{
+   const target=get(id)
+   if (target.onPress) return target.onPress()
+   at+=500
+   target.onResponderGrant(point(at,true))
+   target.onResponderRelease(point(at+60))
+ })
  const press=()=>click('begin')
  await render('one')
  assert.deepEqual([grants,sessionReads,streams,calls.length],[0,0,0,0])
@@ -150,7 +161,8 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
  if(target==='local'){
    assert.equal(requests,0,'local recognition sends no voice to an external service')
    assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[1,0,0,0,0])
-   await click('cancel')
+   get('begin');assert.ok(controls.has('interview-keyboard'))
+   assert.equal(controls.has('dictation-cancel'),false)
  }else{
    assert.equal(requests,1)
    assert.deepEqual([grants,sessionReads,streams,calls.length,busy.length],[0,0,0,0,0])
@@ -159,12 +171,12 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    assert.equal(requests,2,'a dismissal needs a new explicit action')
    voiceAllowed=true
    await render('one')
-   assert.equal(get('begin').onResponderRelease,undefined)
+   assert.equal(typeof get('begin').onResponderRelease,'function')
    assert.deepEqual([grants,sessionReads,streams,calls.length,busy.length],[0,0,0,0,0])
    await press()
    assert.deepEqual([nativeSpeech,grants,sessionReads,streams,calls.length],[0,1,0,0,0])
-   await click('cancel')
-   allowed=true
+   assert.equal(controls.has('dictation-cancel'),false)
+   get('begin');allowed=true
    delay=true
    modal=os==='ios'
    await press()
@@ -173,6 +185,9 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
      await act(async()=>status('active'))
      modal=false
    }
+   assert.deepEqual([sessionReads,streams,calls.length],[0,0,0],'grant never starts recording')
+   get('begin')
+   await press()
    get('waiting')
    assert.ok(!controls.has('dictation-stop'))
    await click('cancel')
@@ -230,27 +245,43 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    assert.deepEqual(received,[])
    await act(async()=>stream.buffer())
    assert.equal(socket.sent.length,0)
-   const staleStop=get('stop').onPress,staleCancel=get('cancel').onPress
+   const staleStop=get('stop').onResponderRelease,staleCancel=get('cancel').onPress
    await click('cancel')
    assert.equal(socket.sent.length,1)
    assert.equal(socket.sent[0],'cancel')
    assert.ok(stream.released)
    await press()
-   await act(async()=>{staleStop();staleCancel()})
+   await act(async()=>{staleStop(point(at-300));staleCancel()})
    assert.ok(stream.isStreaming,'the previous take cannot stop a fresh microphone')
-   const silence=path
-   assert.equal((silence.match(/M/g)??[]).length,28)
+   get('meter')
+   assert.equal(get('stop').accessibilityLabel,'Pošaljite')
+   assert.equal(get('review').label,'Izmenite tekst')
+   assert.equal(get('cancel').label,'Otkažite snimanje')
+   assert.equal(get('meter').importantForAccessibility,'no-hide-descendants')
+   assert.equal(controls.has('dictation-trace'),false,'no level means no invented signal')
+   const silence=levels.length
    assert.match(get('time').children,/^0:00 \/ /)
    await act(async()=>{stream.buffer();socket.event('ready');socket.event('preview','Prvi');socket.event('preview','Други')})
-   assert.notEqual(path,silence,'a measured input changes the waveform')
+   assert.ok(levels.slice(silence).some(value=>value>0),'only measured PCM drives the level')
    assert.equal(get('preview').children,'Drugi')
+   await act(async()=>tick(80))
+   const firstBar=get('trace').d
+   assert.ok(firstBar.startsWith('M157 '))
+   assert.equal(get('time').maxFontSizeMultiplier,undefined)
+   assert.match(firstBar,/^M[\d.]+ [\d.]+v[\d.]+$/)
+   await act(async()=>tick(80))
+   assert.equal(get('trace').d,firstBar.replace('M157 ','M152 '),'the last peak moves left without inventing the next one')
    await click('stop')
-   assert.equal(get('waiting').children,'Pripremamo tekst…')
+   get('waiting')
+   assert.equal(get('begin').accessibilityLabel,'Pripremamo tekst…')
+   assert.ok(!controls.has('dictation-trace') && !controls.has('dictation-time'))
+   assert.ok(!controls.has('dictation-review'),'no dead edit target while waiting')
+   get('cancel')
    assert.equal(controls.has('dictation-stop'),false)
    assert.equal(socket.sent.at(-1),'release')
    assert.equal(socket.sent.filter(v=>typeof v!=='string').reduce((sum,v)=>sum+v.byteLength,0),6400)
    await act(async()=>socket.event('final','Порука'))
-   assert.deepEqual(received,['Poruka'])
+   assert.deepEqual(received,['Poruka']);assert.deepEqual(intentions,[true])
    await press()
    await act(async()=>stream.buffer())
    await click('stop')
@@ -270,7 +301,7 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    await act(async()=>status('active'))
    assert.equal(received.length,3)
    await click('edit')
-   assert.equal(received.at(-1),'Delimicno')
+   assert.equal(received.at(-1),'Delimicno');assert.deepEqual(intentions,[true,true,true,false])
    if(os==='android'){
      await press()
      await act(async()=>{
@@ -317,7 +348,92 @@ async function exercise(root:Root,tick:(ms:number)=>void,os:string,target='stagi
    assert.equal(requests,3,'revocation gates the next recording')
    assert.deepEqual([grants,sessionReads,streams,calls.length],before)
  }
- if(target!=='local')assert.deepEqual(received,['Poruka','Pustio','Ispravka','Delimicno'])
+ if(target!=='local'){
+   assert.deepEqual(received,['Poruka','Pustio','Ispravka','Delimicno'])
+   voiceAllowed=true
+   await render('three')
+   const down=async()=>{
+     at+=1000
+     await act(async()=>get('begin').onResponderGrant(point(at,true)))
+     await act(async()=>{socket.event('ready');stream.buffer()})
+   }
+   await down()
+   await act(async()=>get('stop').onResponderRelease(point(at+650)))
+   assert.equal(socket.sent.at(-1),'release')
+   const last=socket.onmessage!
+   await act(async()=>{last({data:'{"kind":"final","text":"Dugo"}'});last({data:'{"kind":"final","text":"Duplikat"}'})})
+   assert.equal(received.at(-1),'Dugo');assert.equal(intentions.at(-1),true)
+   for(const action of ['move','terminate','blur','multitouch','changedTurn']){
+     await down()
+     const old=socket.onmessage!
+     if(action==='move')await act(async()=>get('stop').onResponderMove(point(at+420,true,180)))
+     if(action==='terminate')await act(async()=>get('stop').onResponderTerminate())
+     if(action==='blur')await act(async()=>status('background'))
+     if(action==='multitouch')await act(async()=>get('stop').onResponderStart({nativeEvent:{touches:[{},{}]}}))
+     if(action==='changedTurn')await render('three',{})
+     assert.equal(socket.sent.at(-1),'cancel',action)
+     await act(async()=>{status('active');old({data:'{"kind":"final","text":"Zakasnelo"}'})})
+     await render('three')
+     assert.equal(received.length,5,action)
+   }
+   await down()
+   await act(async()=>get('stop').onResponderRelease(point(at+500)))
+   await render('three',turn,false)
+   await act(async()=>socket.event('final','Provera'))
+   assert.equal(intentions.at(-1),false,'latest restrictions still apply after release')
+   await render('three')
+   reduced=true
+   await act(async()=>reader(true))
+   const activate=(name:string)=>act(async()=>get(name).onAccessibilityAction({nativeEvent:{actionName:'activate'}}))
+   await activate('begin')
+   get('time')
+   assert.equal(get('stop').accessibilityLabel,'Završite snimanje')
+   assert.ok(!controls.has('dictation-meter'),'no waveform with reduced motion')
+   await act(async()=>{socket.event('ready');stream.buffer()})
+   await activate('stop')
+   await act(async()=>socket.event('final','Ručni pregled'))
+   assert.equal(received.at(-1),'Ručni pregled');assert.equal(intentions.at(-1),false)
+   reduced=false
+   await act(async()=>reader(false))
+   // Switch activation may arrive without a running screen reader.
+   await activate('begin')
+   assert.equal(get('stop').accessibilityLabel,'Završite snimanje','accessible activation always offers review')
+   await click('cancel')
+   await render('three',turn,false)
+   await down()
+   await render('three',turn,true)
+   assert.equal(get('stop').accessibilityLabel,'Završite snimanje','removing a restriction cannot upgrade a review')
+   await click('cancel')
+   await down()
+   assert.equal(get('stop').accessibilityLabel,'Pošaljite')
+   await act(async()=>{
+     tick(80)
+     for(let i=0;i<31;i++)tick(80)
+   })
+   assert.ok(get('trace').d.startsWith('M2 '),'oldest peak remains inside the 160 point window')
+   await act(async()=>tick(80))
+   assert.equal(controls.has('dictation-trace'),false,'retire the last peak even when the meter goes quiet')
+   get('time');get('cancel')
+   await act(async()=>get('review').onPress())
+   await act(async()=>socket.event('final','Ručna izmena'))
+   assert.equal(received.at(-1),'Ručna izmena');assert.equal(intentions.at(-1),false)
+   await down()
+   await act(async()=>{socket.event('preview','Samo deo');socket.event('error')})
+   assert.equal(get('partial').accessible,false)
+   assert.equal(get('partial').accessibilityLabel,undefined)
+   assert.equal(get('edit').label,'Izmenite tekst')
+   assert.ok(!controls.has('dictation-stop'))
+   await act(async()=>get('partial').onResponderRelease(point(at+600)))
+   assert.equal(received.at(-1),'Ručna izmena','a previous touch cannot choose edit after an interruption')
+   await click('edit')
+   assert.equal(received.at(-1),'Samo deo');assert.equal(intentions.at(-1),false)
+   await press()
+   await act(async()=>{socket.event('ready');stream.buffer();socket.event('error')})
+   assert.equal(controls.has('dictation-cancel'),false)
+   get('begin');assert.ok(controls.has('interview-keyboard'))
+   assert.equal(busy.at(-1),false)
+   assert.equal(intentions.filter(Boolean).length,4)
+ }
  await act(async()=>root.render(null))
 }
 test('tap to dictate, metering, denial, silence, delayed ready, editable text, interruption and logout',async t=>{

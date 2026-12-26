@@ -12,9 +12,9 @@ import { card, color, statusFrame } from '@/ui/theme'
 import { cardTitleLayout, stackCardSlots } from '@/ui/home-layout'
 import { Portrait } from '@/account/shared'
 import type { Person } from '@/account/models'
-import type { JobCardData, Price } from './models'
+import type { Application, JobCardData, Price } from './models'
 import { useDeadline } from './use-deadline'
-import { amountText, applicationBadge, jobState, jobTimeLabel, ownerSummary, placeText, priceUnit } from './format'
+import { amountText, applicationBadge, applicationPrice, jobState, jobTimeLabel, ownerSummary, placeText, priceUnit } from './format'
 
 export function Tag({ label, tone = 'green', tick }: {
   label: string; tone?: keyof typeof statusFrame; tick?: boolean
@@ -54,6 +54,41 @@ export function PriceLine({ price, minimum, small, offersLabel, suffix, showIcon
     {suffix}
   </View>
   return showIcon ? <Fact art="money" small={small}>{value}</Fact> : value
+}
+
+// Public terms, a submitted quote and a concrete agreement have different owners.
+// A team may have accepted a wider range than the slots that remain available.
+export function MyApplicationTerms({item,job,compact,detail,expired}:{
+  item:Application; job:JobCardData; compact?:boolean; detail?:boolean; expired:boolean
+}) {
+  const {language,t}=useLocale()
+  const active=job.state==='OPEN' && !expired
+  const {price,minimum}=applicationPrice(!active && !item.agreementId && item.selectionAmount!=null ?
+    {...item,selectionAmount:null} : item)
+  const offers=job.priceMode==='OFFERS'
+  const shared=item.state==='PENDING' && !item.agreementId && job.priceMode==='MY_PRICE' &&
+    job.people===1 && item.covers===1 && job.currency===item.currency && job.basis===item.basis &&
+    job.amount===item.amount && item.minimum===item.amount && price.amount===item.amount
+  const changed=item.basis==='TOTAL' && item.minimum<item.amount && price.amount!=null &&
+    (price.amount!==item.amount || minimum!==item.minimum)
+  const team=(detail || job.people>1) ? <TeamSize covers={item.covers}/> : undefined
+  return <View style={{gap:compact?8:12}}>
+    {(offers || job.amount!=null) && <View style={{gap:2}}>
+      <T tone="detail" muted>{shared?t('Zadatak i vaša prijava'):t('Zadatak')}
+        {job.people>1?' · '+countText('person',job.people,language):''}</T>
+      <PriceLine price={job} small={compact} showIcon={false}
+        suffix={shared?team:undefined}
+        offersLabel={active?t('Traže se ponude'):t('Po dogovoru')}/>
+    </View>}
+    {!shared && price.amount!=null && <View style={{gap:2}}>
+      <T tone="detail" muted>{item.agreementId?t('Dogovor'):changed?t('Ako vas sada izaberu'):offers?t('Vaša ponuda'):t('Vaša prijava')}</T>
+      <PriceLine price={price} minimum={changed?undefined:minimum} small={compact} showIcon={false} suffix={team}/>
+    </View>}
+    {detail && changed && <View style={{gap:2}}>
+      <T tone="detail" muted>{t('Poslata prijava')}</T>
+      <PriceLine price={item} minimum={item.minimum} showIcon={false}/>
+    </View>}
+  </View>
 }
 
 // The left column is reserved for the person, never for a price or team size.
@@ -236,18 +271,31 @@ function ApplicantRow({ job, compact, photos }: {
   </View>
 }
 
+export function CardTitle({sent,title,status,align,lines,dismissible}:{
+  sent:boolean; title:string; status:string; align?:boolean; lines:2|3; dismissible?:boolean
+}) {
+  const {fontScale}=useWindowDimensions()
+  return <View style={[s.cardTitle,dismissible && s.dismissible]}>
+    {sent && <Art name="applications" size={24}/>}
+    <View style={{flex:1}}>
+      <T tone="card" accessibilityLabel={title+', '+status}
+        {...(dismissible?{}:cardTitleLayout(fontScale,lines,align))}>{title}</T>
+    </View>
+  </View>
+}
+
 export const JobCard = memo(function JobCard({ job, selected, compact, align, own, showApplicantPhotos = false, onPress, onDismiss }: {
   job: JobCardData; selected?: boolean; compact?: boolean; align?: boolean; own?: boolean; showApplicantPhotos?: boolean
   onPress?: () => void; onDismiss?: () => void
 }) {
   const t = useT()
-  const { width, fontScale } = useWindowDimensions()
+  const { width } = useWindowDimensions()
   const open = onPress ?? (() => router.push('/zadatak/' + job.id))
   const paired = compact && align && !selected
   // Search and suggestions already drop elapsed results together. An owner
   // card can stay mounted with zero applications or after the last one leaves.
   const watch = job.state === 'OPEN' && (own || selected)
-  const expired = useDeadline(watch ? job.closesAt : null,true)
+  const expired = useDeadline(job.state==='OPEN' ? job.closesAt : null,!!watch)
   const queue = own && job.mine && !selected && job.state === 'OPEN' && !expired && !job.restricted &&
     job.free > 0 && (job.pending ?? 0) > 0
   const badge = !own && !job.mine && job.applied ?
@@ -257,10 +305,8 @@ export const JobCard = memo(function JobCard({ job, selected, compact, align, ow
     } as const
   return <View style={[card, statusFrame[badge.tone], compact && !selected && { flexGrow: 1 }, selected && s.selected]}>
     <Touch onPress={open} style={[s.body, compact && { gap: 12, padding: 16 }, width < 360 && {padding:14}, queue && {paddingBottom:10}]} testID={'task-' + job.id}>
-      <View style={onDismiss && s.dismissible}>
-        <T tone="card" accessibilityLabel={job.title + ', ' + badge.label}
-          {...(onDismiss ? {} : cardTitleLayout(fontScale, paired ? 2 : 3, paired))}>{job.title}</T>
-      </View>
+      <CardTitle title={job.title} status={badge.label} lines={paired?2:3} align={paired} dismissible={!!onDismiss}
+        sent={!own && !job.mine && !job.restricted && job.state==='OPEN' && !expired && job.applied==='PENDING'}/>
       <JobFacts job={job} compact={compact} />
       {!selected && !queue && <View style={{ gap: 10, marginTop: 'auto' }}>
         <Rule />
@@ -282,6 +328,7 @@ const s = StyleSheet.create({
   ring: { padding: 2, backgroundColor: color.paper, borderRadius: 24 },
   unknown: { borderRadius: 20, backgroundColor: color.wash, alignItems: 'center', justifyContent: 'center' },
   count: { flexDirection: 'row', alignItems: 'center', gap: 3, maxWidth: '100%' },
+  cardTitle: { flexDirection:'row', gap:7, alignItems:'flex-start' },
   dismissible: { paddingRight: 40 },
   selected: { borderColor: color.green, boxShadow: '0px 5px 20px rgba(18,55,36,.15)' },
   timeAction: { minWidth: 44, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8 },

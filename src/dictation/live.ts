@@ -1,14 +1,14 @@
 import { liveEvent, type VoiceSocket } from './network.ts'
 import { livePCM, liveRate, liveSeconds, type Frame } from './pcm.ts'
 import { liveScript } from './script.ts'
-import type { Phase, Session } from './session.ts'
+import type { MicrophoneGrant, Phase, Session } from './session.ts'
 import type { Language } from '../../supabase/functions/_shared/region/markets.ts'
 
 type Mic = {start(): Promise<void>; stop(): void}
 type Ports = {
   language: Language
   active(): boolean
-  permission(): Promise<boolean>
+  permission(): Promise<MicrophoneGrant>
   foreground(signal: AbortSignal): Promise<boolean>
   microphone(buffer: (frame: Frame) => void, interrupted: () => void): Mic
   connect(signal: AbortSignal): Promise<VoiceSocket>
@@ -183,6 +183,7 @@ export function liveDictation(ports: Ports): Session {
     render('permission')
     const granted = await ports.permission().catch(()=>false)
     if (signal.aborted) return
+    if (granted === 'prompted') return close()
     if (!granted) return render('denied')
     if (!await ports.foreground(signal).catch(()=>false) || signal.aborted || !ports.active()) return close()
     render('starting')

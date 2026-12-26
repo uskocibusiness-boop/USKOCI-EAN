@@ -83,7 +83,9 @@ function preview(width:number,fontScale:number) {
     assert.equal(texts[0]?.accessibilityLabel,title+', '+label)
     const state=(props.item as {state?:string}|undefined)?.state
     // Once the frame goes away a decision in one row must remain apparent.
-    const inline=props.sameJob && state!=='ACTIVE' && state!=='CANCELLED'
+    const agreementId=(props.item as {agreementId?:string}|undefined)?.agreementId
+    const inline=view===application ? label!=='Čeka se izbor' && label!=='Dogovoreno'
+      : props.sameJob && state!=='ACTIVE' && state!=='CANCELLED'
     assert.equal(visible.includes(label),!!inline,label)
     assert.equal(close.length,props.onDismiss?1:0)
     if (props.sameJob) {
@@ -101,6 +103,10 @@ function preview(width:number,fontScale:number) {
       assert.equal(presses.length,3)
       assert.notEqual(presses[1],presses[0]) // Declaration only.
       assert.equal(presses[2],presses[0]) // Same destination from the price.
+    } else if(view===application && agreementId) {
+      assert.equal(presses.length,2)
+      presses[1]!()
+      assert.equal(route,'/dogovor/'+agreementId)
     } else assert.equal(presses.length,1)
     presses[0]!()
     assert.equal(route,destination)
@@ -124,7 +130,7 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
     for (const [state,tone,label] of [['ACTIVE','green','Dogovoreno'],['PROBLEM','red','Nije završeno'],
       ['AWAITING','amber','Čeka se potvrda'],['CANCELLED','gray','Prekinuto'],['DONE','green','Završeno']] as const) {
       check(agreement,{item:{...item,state}},tone,label,'/dogovor/a')
-      check(application,{item:{...item,state:'SELECTED',agreementId:'a',agreementState:state}},tone,label,'/dogovor/a')
+      check(application,{item:{...item,state:'SELECTED',agreementId:'g',agreementState:state}},tone,label,'/prijava/a')
     }
     check(agreement,{item:{...item,state:'AWAITING',owner:true},sameJob:true},'amber','Proverite završetak','/dogovor/a')
     for(const owner of [true,false]){
@@ -175,6 +181,38 @@ for (const [width,scale] of [[411,1],[360,1],[320,1.6],[320,2]] as const) {
     assert.equal(dismissed,true)
   })
 }
+
+test('poslata prijava je oznaka samo konkretnog aktivnog reda i ostavlja X na mapi dostupan',()=>{
+  for (const [width,scale] of [[390,1],[320,2]] as const) {
+    const {task,application,images,close,check}=preview(width,scale)
+    const sent={...job,applied:'PENDING'}
+    const count=()=>images.filter(image=>image.name==='applications').length
+    for(const props of [{},{compact:true},{compact:true,selected:true,onDismiss:empty}]) {
+      images.length=0
+      check(task,{job:sent,...props},'amber','Čeka se izbor','/zadatak/t')
+      assert.equal(count(),1)
+      assert.equal(close.length,'onDismiss' in props?1:0)
+    }
+    for(const [props,tone,label] of [[{mine:true},'green','Moj oglas'],[{applied:'WITHDRAWN'},'gray','Povučena'],
+      [{applied:'DECLINED'},'gray','Niste izabrani'],[{applied:'SELECTED'},'green','Izabrana'],
+      [{closesAt:'2020-01-01T00:00:00Z'},'gray','Istekao rok']] as const) {
+      images.length=0
+      check(task,{job:{...sent,...props}},tone,label,'/zadatak/t')
+      assert.equal(count(),0)
+    }
+    for(const compact of [false,true]) {
+      images.length=0
+      const mine={...item,task:{...sent,priceMode:'OFFERS'},state:'PENDING',basis:'TOTAL',covers:1}
+      const visible=check(application,{item:mine,compact},'amber','Čeka se izbor','/prijava/a')
+      assert.match(visible,/Traže se ponude.*Vaša ponuda.*100 RSD/)
+      assert.equal(count(),1)
+      images.length=0
+      const old=check(application,{item:{...mine,id:'old',state:'WITHDRAWN'},compact},'gray','Povučena','/prijava/old')
+      assert.match(old,/Povučena/)
+      assert.equal(count(),0)
+    }
+  }
+})
 
 test('one job heading preserves each active agreement price, rating, private thread and destination',()=>{
   for (const [width,scale] of [[411,1],[320,1],[320,2]] as const) {

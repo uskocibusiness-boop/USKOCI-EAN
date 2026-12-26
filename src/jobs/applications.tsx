@@ -18,7 +18,7 @@ import { ListLoading, Reveal } from '@/ui/loading'
 import { color } from '@/ui/theme'
 import { applicantShortcut, orderedApplicants, type ApplicantOrder } from './applicant-order'
 import { ownSubmission } from './application-history'
-import { Fact, JobFacts, OfferNote, OfferTerms, PersonName, PriceLine, Tag, TeamSize, offerColumns } from './card'
+import { Fact, JobFacts, MyApplicationTerms, OfferNote, OfferTerms, PersonName, PriceLine, Tag, TeamSize, offerColumns } from './card'
 import { applicationBadge, applicationPrice, candidateBadge, submittedLabel } from './format'
 import { issue } from './problem'
 import { agreementReads, offerActions, offerSnapshot, sameOffer, selectionBody, taskReads, type OfferAction } from './offer'
@@ -271,40 +271,59 @@ export function ApplicationDetail({id}: {id:string}) {
     agreement={item.mine ? {person:sent,named:!!submitted} : {person:identity,named:!!person?.name}}/>
   const current=action && sameOffer(action.item,item) && available.includes(action.name)
   const chat=()=>router.push('/razgovor/'+id)
+  const openJob=()=>job && router.push('/zadatak/'+job.id+(withdrawn?'?from=withdrawal':''))
   return <Screen title={item.mine?t('Moja prijava'):t('Prijava')} onBack={back} testID="application" arrived={!result.isFetching} scrollFooterOnShortScreen
     end={contact && !available.includes('select')?<IconButton testID="application-chat" plain icon={ChatCircleIcon} onPress={chat} label={t('Poruke')}/>:undefined}
-    footer={item.agreementId ? <Button label={t('Pogledajte dogovor')} onPress={()=>router.replace('/dogovor/'+item.agreementId)}/>:
-      available.length ? <>
+    footer={item.agreementId ? <Button testID="application-agreement" label={t('Pogledajte dogovor')} onPress={()=>router.replace('/dogovor/'+item.agreementId)}/>:
+      !item.mine && available.length ? <>
         {available.includes('select') && <Button testID="offer-select" icon={CheckIcon} label={item.covers>1?t('Izaberite ekipu'):t('Izaberite osobu')}
           onPress={()=>present(item,'select')}/>}
-        {available.includes('withdraw') && <LinkButton testID="offer-withdraw" style={{alignSelf:'center'}} danger label={t('Povucite prijavu')}
-          onPress={()=>present(item,'withdraw')}/>}
         {available.includes('decline') && <LinkButton testID="offer-decline" style={{alignSelf:'center'}} danger label={t('Odbijte prijavu')}
           onPress={()=>present(item,'decline')}/>}
       </>:undefined}>
     <Reveal style={{gap:16}}>
-      {!item.mine && statement ? statement : identity}
+      {!item.mine && (statement || identity)}
       {showStatus && <Tag {...status}/>}
-      {job && <View style={s.offer}>
+      {job && item.mine && <>
+        <Touch quiet testID="application-open-job" onPress={openJob} accessibilityLabel={job.title+', '+t('Pogledajte zadatak')}>
+          <T tone="card" accessibilityRole="header">{job.title}</T>
+          <View style={{minHeight:48,flexDirection:'row',alignItems:'center',gap:8}}>
+            <T tone="action" ink={color.green} style={{flex:1}}>{t('Ceo zadatak')}</T>
+            <CaretRightIcon size={18} color={color.green}/>
+          </View>
+        </Touch>
+        <MyApplicationTerms item={item} job={job} expired={expired} detail/>
+        <Rule/>
+        <JobFacts job={job} hidePrice/>
+        {identity}
+        <Rule/>
+      </>}
+      {job && !item.mine && <View style={s.offer}>
         <T tone="card" accessibilityRole="header">{job.title}</T>
         <JobFacts job={job} agreed={agreed} covers={item.covers} minimum={minimum}/>
       </View>}
-      {!!history?.price && <PriceLine price={history.price} minimum={history.minimum}/>}
-      {!!note && <View style={s.message}>
-        <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>
+      {history && <T muted>{t('Zadatak nije dostupan')}</T>}
+      {!!history?.price && <>
+        <PriceLine price={history.price} minimum={history.minimum}/>
+        <TeamSize covers={item.covers}/>
+      </>}
+      {!!note && <View style={item.mine ? {gap:6} : s.message}>
+        {item.mine ? <T tone="action">{t('Poruka uz prijavu')}</T> :
+          <Fact art="chat" small><T tone="action">{t('Poruka uz prijavu')}</T></Fact>}
         <T selectable>{note}</T>
       </View>}
       {item.mine && statement ? statement : sent}
       {!!history?.capacity && <T tone="detail">{t('Vi')} · {history.capacity==='PRIVATE'?t('Privatno lice'):capacityLabel(history.capacity,t,true)}</T>}
       {contact && available.includes('select') &&
         <Button variant="soft" icon={ChatCircleIcon} label={t('Pošaljite poruku')} testID="application-ask" onPress={chat}/>}
-      {job && <>
+      {job && (!item.mine || suggestion) && <>
         <Rule/>
         {suggestion && <Row art="workProfile" label={t('Dopunite radni profil')} detail={suggestion}
           testID="application-suggest-service" onPress={openWork}/>}
-        <Row art="overview" label={t('Pogledajte zadatak')} testID="application-open-job"
-          onPress={()=>router.push('/zadatak/'+job.id+(withdrawn?'?from=withdrawal':''))}/>
+        {!item.mine && <Row art="overview" label={t('Pogledajte zadatak')} testID="application-open-job" onPress={openJob}/>}
       </>}
+      {available.includes('withdraw') && <LinkButton testID="offer-withdraw" style={s.middle} danger label={t('Povucite prijavu')}
+        onPress={()=>present(item,'withdraw')}/>}
       {action?.visible && !current && !expired && <Notice kind="warning" text={t('Podaci su se promenili. Proverite prijavu.')}/>}
     </Reveal>
     {action && current && <ConfirmOffer key={action.key} item={item} action={action.name}

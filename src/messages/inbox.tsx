@@ -2,13 +2,13 @@ import { memo, useCallback, useContext, useMemo, useState } from 'react'
 import { FlatList, StyleSheet, View, useWindowDimensions, type ListRenderItem } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { router } from 'expo-router'
-import { CheckIcon, EnvelopeSimpleIcon, ImageIcon, MicrophoneIcon } from '@/ui/icons'
+import { EnvelopeSimpleIcon, ImageIcon, MicrophoneIcon } from '@/ui/icons'
 import { ThreadCounts } from '@/alerts/use-activity'
 import { useLocale, useT, type Translator } from '@/i18n'
 import { usePages, useTerm } from '@/data/pages'
 import { Portrait, Retry } from '@/account/shared'
 import { Art } from '@/ui/art'
-import { Row, T, Touch } from '@/ui/controls'
+import { LinkButton, Row, T, Touch } from '@/ui/controls'
 import { MainHeader } from '@/ui/main-header'
 import { ListLoading } from '@/ui/loading'
 import { SearchBar } from '@/ui/search'
@@ -82,10 +82,13 @@ export function Inbox({ taskId, hasGroup=false }: { taskId?:string; hasGroup?:bo
   const { width,fontScale } = useWindowDimensions()
   const {left,right}=useSafeAreaInsets()
   const bar=Math.min(760,width-2*Math.max(left,right))
-  // Keep the full field beside a 48 dp control. Leave room for its longer label on tablets.
-  const wide=bar>=260+175*fontScale
+  // Row insets and gap (44), search icon and padding (49), rounding (4).
+  // Reserve the clear button (48 + 9) before typing so the filter never jumps.
+  const room=bar-97
+  const labelSpace=16+105*fontScale
+  const wide=room-labelSpace>=57+54*fontScale
   const hint=t('Ime ili zadatak')
-  const short=!!taskId || bar<145+155*fontScale
+  const short=!!taskId || room-(wide?labelSpace:48)<155*fontScale
   const narrow=width<360 || fontScale>1.25
   const stacked=width/fontScale<295
   const term=text.slice(0,120)
@@ -127,8 +130,12 @@ export function Inbox({ taskId, hasGroup=false }: { taskId?:string; hasGroup?:bo
         onEndReached={list.more} onEndReachedThreshold={.45} ItemSeparatorComponent={divider}
         ListHeaderComponent={starter && !searching ? <Row testID="task-group" label={t('Zajednički razgovor')}
           art="people" onPress={()=>router.push('/razgovor/'+taskId)}/> : undefined}
-        ListEmptyComponent={searching?undefined:<Empty title={empty} detail={explanation} art={filtered?undefined:'chat'}
-          action={broaden?t('Uključite i pročitane razgovore'):filtered?t('Svi razgovori'):undefined} onPress={reset}/>}
+        ListEmptyComponent={searching?undefined:filtered?<View style={s.noMatches}>
+          <T testID="messages-no-match" muted style={s.center} accessibilityLiveRegion="polite">{empty}</T>
+          {explanation && <T tone="detail" muted style={s.center}>{explanation}</T>}
+          <LinkButton testID="messages-reset" style={s.reset} textStyle={s.center}
+            label={broaden?t('Uključite i pročitane razgovore'):t('Svi razgovori')} onPress={reset}/>
+        </View>:<Empty title={empty} detail={explanation} art="chat"/>}
         ListFooterComponent={result.isFetchingNextPage?<Loading/>:result.isFetchNextPageError?
           <Retry error={result.error} reload={list.next}/>:undefined}
         renderItem={renderRow}/>}
@@ -144,18 +151,16 @@ function UnreadFilter({active,wide,filtered,toggle,localUnread}:{
   const counts=useContext(ThreadCounts)
   // An unread message elsewhere must not light up this task's filter.
   const hasUnread=localUnread ?? counts.size>0
-  const ink=active?color.paper:color.green
+  const ink=active?color.green:color.secondary
   return <Touch testID="unread-only" accessibilityLabel={t('Nepročitane poruke')}
     accessibilityState={{selected:active}} accessibilityLiveRegion="polite"
     accessibilityHint={active?t('Uključite i pročitane razgovore'):t('Prikažite samo nepročitane poruke')}
     style={s.filterTarget} onPress={toggle}>
-    <View style={[s.filter,!wide && s.compact,active && s.active]}>
-      <View>
-        <EnvelopeSimpleIcon size={23} color={ink} weight={active?'fill':'regular'}/>
-        {active ? <View style={s.selectedMark}><CheckIcon size={11} weight="bold" color={color.green}/></View> :
-          hasUnread && !filtered && <View testID="messages-unread-mark" style={s.unreadMark}/>}
-      </View>
-      {wide && <T tone="label" ink={ink} numberOfLines={1} maxFontSizeMultiplier={1.35}>{t('Nepročitane')}</T>}
+    <View style={s.filter}>
+      {wide ? <T tone="label" ink={ink}>{t('Nepročitane')}</T> :
+        <EnvelopeSimpleIcon size={24} color={ink} weight={active?'bold':'regular'}/>}
+      {active ? <View style={s.selectedMark}/> :
+        hasUnread && !filtered && <View testID="messages-unread-mark" style={s.unreadMark}/>}
     </View>
   </Touch>
 }
@@ -169,15 +174,14 @@ export function Messages() {
 
 const s=StyleSheet.create({
   fill:{flex:1},
-  filterTarget:{minHeight:48,minWidth:48,alignItems:'center',justifyContent:'center'},
-  filter:{flexDirection:'row',alignItems:'center',justifyContent:'center',gap:8,minHeight:44,
-    borderRadius:22,paddingHorizontal:12,paddingVertical:6,backgroundColor:color.tint},
-  compact:{width:44,height:44,paddingHorizontal:0},
-  active:{backgroundColor:color.green},
-  selectedMark:{position:'absolute',right:-4,bottom:-4,width:16,height:16,alignItems:'center',justifyContent:'center',
-    borderRadius:8,backgroundColor:color.paper,borderWidth:1.5,borderColor:color.green},
-  unreadMark:{position:'absolute',right:-3,top:-2,width:9,height:9,borderRadius:5,
-    backgroundColor:color.orange,borderWidth:1.5,borderColor:color.tint},
+  filterTarget:{minHeight:48,minWidth:48,padding:8,alignItems:'center',justifyContent:'center'},
+  filter:{alignItems:'center'},
+  selectedMark:{position:'absolute',bottom:-6,width:20,height:3,borderRadius:2,backgroundColor:color.green},
+  unreadMark:{position:'absolute',right:-8,top:-3,width:9,height:9,borderRadius:5,
+    backgroundColor:color.orange,borderWidth:1.5,borderColor:color.paper},
+  noMatches:{paddingTop:28,gap:4},
+  center:{textAlign:'center'},
+  reset:{alignSelf:'center',maxWidth:'100%'},
   tools:{paddingHorizontal:18,paddingTop:5,paddingBottom:7,flexDirection:'row',alignItems:'center',
     gap:8,maxWidth:760,alignSelf:'center',width:'100%'},
   list:{flexGrow:1,paddingHorizontal:18,paddingBottom:20,maxWidth:760,width:'100%',alignSelf:'center'},

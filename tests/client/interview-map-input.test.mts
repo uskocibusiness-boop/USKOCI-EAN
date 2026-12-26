@@ -142,7 +142,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       return leading??null
     }},
     '@/ui/loading':{Reveal:Screen},'@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
-    '@/privacy/ai':{useAiChoice:()=>({ready:true,serviceApproval:noop})},'@/jobs/problem':{issue:noop},
+    '@/privacy/ai':{useAiChoice:()=>({ready:true,isAllowed:()=>true,serviceApproval:noop})},'@/jobs/problem':{issue:noop},
     '@/data/requests':{useRead:(op:string,_body:object,enabled:boolean)=>{
       assert.equal(op,'work.profile');compareProfile=enabled;return savedWork
     }},
@@ -546,6 +546,10 @@ test('inline maps preserve pending input and only offer a saved route for review
         const show=(suggestMap=true)=>actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist:true,
           suggestMap,onPan:noop,onSave:points=>saved.push(points)})))
         await show()
+        if (issue==='several') {
+          assert.ok(!widgets.has('map-inline') && !widgets.has('find-place'))
+          await press('inline-point-0')
+        }
         assert.equal(find('map-inline').pinRole,'start')
         assert.equal(step(),'Polazište · 1/2')
         assert.deepEqual(find('map-inline').initialCamera?.center,{latitude:departure.latitude,longitude:departure.longitude})
@@ -805,7 +809,18 @@ test('inline maps preserve pending input and only offer a saved route for review
       const {InlinePoint}=modules['./inline-point'] as typeof import('../../src/interview/inline-point.tsx')
       return actOn(()=>root.render(h(InlinePoint,{key:draft.id,draft,active:true,assist,suggestMap:true,onPan:noop,onSave})))
     }
-    await t.test('five addresses sharing a number and street keep their first differences visible and require a fresh pin',async t=>{
+    const checkQuiet=()=>{
+      assert.equal(occurrences('Izaberite mesto'),0)
+      assert.ok(!widgets.has('map-inline') && !widgets.has('map-pick') && !widgets.has('find-place'))
+      assert.ok(![...widgets.keys()].some(k=>/^(inline-preview-|preview-place-)/.test(k)))
+    }
+    const searchStop=async(i:number)=>{
+      checkQuiet()
+      await press('inline-point-'+i)
+      assert.ok(widgets.has('find-place') && !widgets.has('preview-place-0'))
+      await press('search-address')
+    }
+    await t.test('five similar addresses stay out of chat and are distinct after an explicit map search',async t=>{
       await actOn(()=>root.render(null))
       t.mock.timers.enable({apis:['setTimeout']})
       const from=lookups.length,saved:Confirmed[][]=[]
@@ -814,22 +829,24 @@ test('inline maps preserve pending input and only offer a saved route for review
       const views=labels.map((label,i)=>({...previewB,label:label+', Novi Sad, Srbija',latitude:45.23+i/100}))
       const draft=previewDraft('same-road',{queries:['Probna ulica 32a, Novi Sad'],previews:[views]})
       await displayPreviews(draft,true,value=>saved.push(value))
-      const rows=views.map((_,i)=>find('inline-preview-0-'+i) as Widget & {detail?:string})
+      await searchStop(0)
+      const rows=views.map((_,i)=>find('preview-place-'+i) as Widget & {detail?:string})
       assert.deepEqual(rows.map(row=>[row.label,row.detail].filter(Boolean).join(', ')),views.map(x=>x.label))
       assert.deepEqual(rows.map(row=>row.label),labels)
-      await press('inline-preview-0-4')
-      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(views[4]!).pin)
-      assert.ok(find('confirm-inline-pin').disabled)
-      await press('inline-collapse')
-      await press('inline-preview-0-2')
-      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(views[2]!).pin)
+      await press('preview-place-4')
+      assert.deepEqual(find('map-pick').initialCamera?.center,geo.areaView(views[4]!).pin)
+      assert.ok(find('confirm-pin').disabled)
+      await actOn(()=>closeEditor!())
+      await searchStop(0)
+      await press('preview-place-2')
+      assert.deepEqual(find('map-pick').initialCamera?.center,geo.areaView(views[2]!).pin)
       assert.equal(lookups.length,from)
       assert.equal(saved.length,0)
-      await actOn(()=>find('map-inline').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
+      await actOn(()=>find('map-pick').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
       await actOn(()=>{t.mock.timers.tick(500)})
       assert.equal(lookups.length,from+1)
       assert.equal(saved.length,0)
-      await press('confirm-inline-pin')
+      await press('confirm-pin')
       assert.deepEqual(saved.map(row=>row.map(pin=>pin.resolutionId)),[['proof']])
     })
     await t.test('a manual edit of stop two keeps only the original live views of the other stops',async t=>{
@@ -848,16 +865,18 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(suggestions.previewPlaces(draft,1),undefined)
       assert.deepEqual(suggestions.previewPlaces(draft,2),[c])
       await displayPreviews(draft)
-      const key='inline-preview-0-0'
+      await searchStop(0)
+      const key='preview-place-0'
       assert.equal(find(key).label,'Плави круг А')
       const prior=find(key).onPress!
       await displayPreviews(draft,false)
       await actOn(prior)
-      assert.ok(!widgets.has(key) && !widgets.has('map-inline'))
+      assert.ok(!widgets.has(key) && !widgets.has('map-pick'))
       await displayPreviews(draft)
+      await searchStop(0)
       const late=find(key).onPress!
       await actOn(()=>{t.mock.timers.tick(60_000);late()})
-      assert.ok(!widgets.has(key) && !widgets.has('map-inline'))
+      assert.ok(!widgets.has(key) && !widgets.has('map-pick'))
       assert.equal(suggestions.previewPlaces(draft,2),undefined)
       assert.equal(lookups.length,from)
     })
@@ -909,35 +928,38 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(find('confirm-inline-pin').disabled)
       assert.equal(lookups.length,from)
     })
-    await t.test('inline alternatives replace the row and a tap opens just that view until consent or the query expires',async t=>{
+    await t.test('manual alternatives cannot be chosen after closing the search, expiry or loss of consent',async t=>{
       await actOn(()=>root.render(null))
       t.mock.timers.enable({apis:['Date','setTimeout'],now:Date.now()})
       const from=lookups.length
       const draft=previewDraft('several-inline')
-      const a='inline-preview-0-0',b='inline-preview-0-1'
+      const a='preview-place-0',b='preview-place-1'
       await displayPreviews(draft)
+      await searchStop(0)
       assert.equal(find(a).label,'Probni trg')
       assert.equal(find(b).label,'Probni park')
-      assert.ok(!widgets.has('map-inline') && !widgets.has('find-place'))
+      assert.ok(!widgets.has('map-inline') && widgets.has('find-place'))
       const old=find(a).onPress!
       await actOn(()=>{find(b).onPress!();old()})
-      assert.deepEqual(find('map-inline').initialCamera,{center:geo.areaView(previewB).pin,zoom:14})
-      assert.ok(!widgets.has(a) && !widgets.has(b) && find('confirm-inline-pin').disabled)
-      await press('inline-collapse')
-      assert.ok(widgets.has(a) && !widgets.has('map-inline'))
+      assert.deepEqual(find('map-pick').initialCamera,{center:geo.areaView(previewB).pin,zoom:14})
+      assert.ok(!widgets.has(a) && !widgets.has(b) && find('confirm-pin').disabled)
+      await actOn(()=>closeEditor!())
+      checkQuiet()
       await displayPreviews(draft,false)
       await actOn(old)
-      assert.ok(!widgets.has(a) && !widgets.has('map-inline'))
+      checkQuiet()
       await displayPreviews(draft)
+      await searchStop(0)
       const late=find(b).onPress!
       await actOn(()=>{t.mock.timers.tick(60_000);late()})
-      assert.ok(!widgets.has(a) && !widgets.has(b) && !widgets.has('map-inline'))
+      assert.ok(!widgets.has(a) && !widgets.has(b) && !widgets.has('map-pick'))
       assert.equal(lookups.length,from)
     })
     await t.test('a correction in the same city retires the list and callbacks of the earlier revision',async()=>{
       const draft=previewDraft('correction'),from=lookups.length
       await displayPreviews(draft)
-      const old=find('inline-preview-0-0').onPress!
+      await searchStop(0)
+      const old=find('preview-place-0').onPress!
       const newer=previewDraft(draft.id,{turnId:'newer',queries:[previewB.label],
         suggestions:['missing'],previews:[[previewB]]})
       newer.version=2
@@ -952,7 +974,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.ok(find('confirm-inline-pin').disabled)
       assert.equal(lookups.length,from)
     })
-    await t.test('the next stop gets choices only after the first pin and only one reverse check follows a gesture',async t=>{
+    await t.test('an ambiguous stop waits for a reply, and a manual route advances one pin at a time',async t=>{
       await actOn(()=>root.render(null))
       t.mock.timers.enable({apis:['setTimeout']})
       const from=lookups.length,saved:Confirmed[][]=[]
@@ -963,19 +985,21 @@ test('inline maps preserve pending input and only offer a saved route for review
       draft.facts.locations=['Novi Sad','Novi Sad','Novi Sad']
       draft.pointHints=[null,null,end]
       await displayPreviews(draft,true,value=>saved.push(value))
+      checkQuiet()
+      await press('inline-point-0')
       assert.equal(find('map-address').children,start.privateLabel)
       assert.ok(!widgets.has('inline-preview-1-0'))
       await press('confirm-inline-pin')
-      assert.ok(!widgets.has('map-inline') && !widgets.has('inline-preview-0-0'))
-      await press('inline-preview-1-1')
-      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(previewB).pin)
-      assert.ok(find('confirm-inline-pin').disabled)
+      await searchStop(1)
+      await press('preview-place-1')
+      assert.deepEqual(find('map-pick').initialCamera?.center,geo.areaView(previewB).pin)
+      assert.ok(find('confirm-pin').disabled)
       assert.equal(lookups.length,from)
-      await actOn(()=>find('map-inline').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
+      await actOn(()=>find('map-pick').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
       await actOn(()=>{t.mock.timers.tick(500)})
       assert.equal(lookups.length,from+1)
       assert.equal(saved.length,0)
-      await press('confirm-inline-pin')
+      await press('confirm-pin')
       assert.deepEqual(saved.map(row=>row.map(p=>p.resolutionId)),[['first','proof','last']])
       assert.deepEqual(saved[0]![2],end)
     })
@@ -987,18 +1011,19 @@ test('inline maps preserve pending input and only offer a saved route for review
         suggestions:['several','several'],previews:[[previewA,previewB],[previewA,previewB]]})
       draft.facts.locations=['Novi Sad','Novi Sad']
       await displayPreviews(draft)
-      const late=find('inline-preview-0-0').onPress!
-      assert.ok(!widgets.has('inline-preview-1-0'))
-      await press('inline-preview-0-1')
-      await actOn(()=>find('map-inline').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
+      await searchStop(0)
+      const late=find('preview-place-0').onPress!
+      await press('preview-place-1')
+      await actOn(()=>find('map-pick').onPick!({latitude:reading.latitude,longitude:reading.longitude}))
       await actOn(()=>{t.mock.timers.tick(500)})
-      await press('confirm-inline-pin')
-      assert.ok(widgets.has('inline-preview-1-0'))
+      await press('confirm-pin')
+      checkQuiet()
       await actOn(late)
-      assert.ok(!widgets.has('map-inline') && widgets.has('inline-preview-1-0'))
-      await press('inline-preview-1-0')
-      assert.equal(find('map-inline').pinRole,'end')
-      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(previewA).pin)
+      checkQuiet()
+      await searchStop(1)
+      await press('preview-place-0')
+      assert.equal(find('map-pick').pinRole,'end')
+      assert.deepEqual(find('map-pick').initialCamera?.center,geo.areaView(previewA).pin)
       assert.equal(lookups.length,from+1)
     })
     await t.test('unknown, malformed, out-of-order or stale search results do not expose any public candidates',async()=>{
@@ -1523,6 +1548,45 @@ test('inline maps preserve pending input and only offer a saved route for review
       } finally {
         Reflect.deleteProperty(session,'published')
       }
+    })
+    await t.test('a new edit keeps the saved work bio readable while composing, without exposing a stale action',async()=>{
+      const bio='Isključivo probni tekst za proveru prikaza.'
+      const draft:Draft={id:'current-work',market:'RS',role:'WORKER',stage:'READY',version:1,points:[],pointHints:[],
+        updatedAt:'',mediaIds:[],baseProfileVersion:3,resultId:null,missing:[],turns:[],
+        facts:{services:[{id:'x',label:'Montaža videa',modes:['REMOTE'],capacity:'PRIVATE'}],bio}}
+      const show=()=>actOn(()=>root.render(h(Interview,{role:'WORKER',key:draft.id})))
+      const saved=savedWork.data, before=writes.length, from=lookups.length
+      Object.assign(session,{draft,text:'',busy:false,loadFailed:false,issue:undefined,chatMediaIds:[],
+        pending:undefined,sentId:undefined,restoredRequestId:undefined})
+      savedWork.data={userId:'local',active:true,version:3,bio,radiusKm:null,areas:[],
+        services:[{id:'x',label:'Montaža videa',modes:['REMOTE'],capacity:'PRIVATE'}]}
+      await show()
+      assert.ok(widgets.has('review-draft'))
+      await press('review-draft')
+      assert.equal(occurrences(bio),1)
+      await press('edit-draft')
+      await actOn(()=>find('interview-input').onChangeText!('Izmene u mom opisu'))
+      await show()
+      assert.equal(find('interview-input').value,'Izmene u mom opisu')
+      assert.ok(!widgets.has('review-draft') && !widgets.has('accept-draft'))
+      assert.equal(occurrences(bio),1,'first correction needs the old text')
+      for(const patch of [
+        {profileChanged:true},
+        {baseProfileVersion:0},
+        {turns:[{requestId:'chat',state:'DONE',text:'Moj novi opis',reply:'Spremno.',at:''}]},
+        {facts:{...draft.facts,bio:undefined,bioSuggestion:bio}},
+      ]) {
+        Object.assign(session,{draft:{...draft,...patch}})
+        await show()
+        assert.equal(occurrences(bio),0)
+      }
+      Object.assign(session,{draft,text:'',loadFailed:true})
+      await show()
+      assert.equal(occurrences(bio),0)
+      assert.equal(writes.length,before)
+      assert.equal(lookups.length,from)
+      Object.assign(session,{loadFailed:false})
+      savedWork.data=saved
     })
     await t.test('the first profile needs no comparison, an edit compares only the matching owner and version',async()=>{
       const draft:Draft={id:'compare-work',market:'RS',role:'WORKER',stage:'READY',version:3,points:[],pointHints:[],
@@ -2123,7 +2187,7 @@ test('inline maps preserve pending input and only offer a saved route for review
       assert.equal(lookups.length,from)
       assert.equal(writes.length,0)
     })
-    await t.test('a ready conversation offers the five candidates once without a second card or an extra search',async()=>{
+    await t.test('a ready draft with several results leaves room for a reply, even on reopen',async()=>{
       const from=lookups.length
       const views=Array.from({length:5},(_,i)=>({...previewB,latitude:45.245+i/100,label:'Primer '+i+', Novi Sad'}))
       const draft=previewDraft('five-previews',{queries:['Primer, Novi Sad'],previews:[views]})
@@ -2138,17 +2202,19 @@ test('inline maps preserve pending input and only offer a saved route for review
       mapEnabled=true
       writes.length=0
       await show()
-      assert.equal([...widgets.keys()].filter(k=>k.startsWith('inline-preview-')).length,5)
-      assert.equal(occurrences('Izaberite mesto'),1)
-      assert.ok(!widgets.has('map-inline') && !widgets.has('review-draft') && !widgets.has('find-place'))
-      await press('inline-preview-0-4')
-      assert.deepEqual(find('map-inline').initialCamera?.center,geo.areaView(views[4]!).pin)
-      assert.ok(!widgets.has('inline-preview-0-4') && find('confirm-inline-pin').disabled)
+      checkQuiet()
+      assert.ok(!widgets.has('review-draft'))
+      await actOn(()=>root.render(null))
+      await show()
+      await searchStop(0)
+      await press('preview-place-4')
+      assert.deepEqual(find('map-pick').initialCamera?.center,geo.areaView(views[4]!).pin)
+      assert.ok(!widgets.has('preview-place-4') && find('confirm-pin').disabled)
       assert.equal(lookups.length,from)
       assert.equal(writes.length,0)
       mapEnabled=false
       await show()
-      assert.ok(!widgets.has('map-inline') && !widgets.has('inline-preview-0-4'))
+      checkQuiet()
     })
     await t.test('a proposal held for job clarification stays private until explicit confirmation, including on reopen',async()=>{
       const id='held-point'
@@ -2192,6 +2258,62 @@ test('inline maps preserve pending input and only offer a saved route for review
       await show({...ready,version:3,points:pins,facts:{...ready.facts,mapRequest:undefined}})
       assert.ok(widgets.has('review-draft') && !widgets.has('map-inline'))
       assert.equal(lookups.length,from)
+      mapEnabled=false
+    })
+    await t.test('two spoken clarifications wait for both results, then confirm each stop once and review once',async()=>{
+      const draft=previewDraft('doubly-ambiguous',{queries:['Probni, Novi Sad','Probni, Novi Sad'],
+        suggestions:['several','several'],previews:[[previewA,previewB],[previewA,previewB]]})
+      draft.facts.locations=['Novi Sad','Novi Sad']
+      draft.turns[0]!.reply='Koji deo grada je polazište?'
+      const hit={...reading,privateLabel:'Probno polazište',resolutionId:'a1'}
+      const end={...reading,privateLabel:'Probno odredište',resolutionId:'a2',latitude:45.258}
+      const half:Draft={...draft,version:2,turns:[...draft.turns,{requestId:'two',version:1,text:'Prvi kraj',
+        state:'DONE',reply:'U kom delu je odredište?',placesChanged:true,at:''}],
+        facts:{...draft.facts,mapRequest:{turnId:'two',queries:['Prvi, Novi Sad','Probni, Novi Sad'],
+          suggestions:[hit,'several'],expiresAt:Date.now()+60000},locationChange:{turnId:'two',stops:[1]}}}
+      const done:Draft={...half,version:3,missing:[],stage:'READY',turns:[...half.turns,
+        {requestId:'three',version:2,text:'Drugi kraj',state:'DONE',mapAck:true,reply:'',placesChanged:true,at:''}],
+        facts:{...half.facts,mapRequest:{turnId:'three',queries:['Prvi, Novi Sad','Drugi, Novi Sad'],
+          suggestions:[hit,end],expiresAt:Date.now()+60_000},locationChange:{turnId:'three',stops:[2]},
+          title:'Dostava',description:'Dostava probne pošiljke.',schedule:{kind:'FLEXIBLE'},priceMode:'OFFERS',people:1}}
+      const show=(d:Draft,key=d.id)=>actOn(()=>{
+        Object.assign(session,{draft:d,pending:undefined,sentId:d.turns.at(-1)?.requestId,progress:'idle',
+          text:'',loadFailed:false,issue:undefined,chatMediaIds:[],heldPhotos:undefined,busy:false})
+        root.render(h(Interview,{role:'NEED',key}))
+      })
+      await actOn(()=>root.render(null))
+      mapEnabled=true
+      writes.length=0
+      const from=lookups.length
+      await show(draft)
+      checkQuiet()
+      assert.equal(occurrences(draft.turns[0]!.reply!),1)
+      await show(half)
+      checkQuiet()
+      assert.equal(occurrences(half.turns[1]!.reply!),1)
+      await show(done)
+      assert.equal(find('map-address').children,hit.privateLabel)
+      await press('confirm-inline-pin')
+      assert.equal(find('map-address').children,end.privateLabel)
+      assert.equal(writes.length,0)
+      assert.ok(!widgets.has('review-draft'))
+      await press('inline-collapse')
+      await show(done)
+      checkQuiet()
+      await show(done,'restart')
+      assert.equal(find('map-address').children,end.privateLabel)
+      await press('confirm-inline-pin')
+      assert.equal(writes.length,1)
+      const pins=(writes[0]![1] as {points:Confirmed[]}).points
+      assert.deepEqual(pins.map(p=>p.resolutionId),['a1','a2'])
+      await show({...done,points:pins,version:4,facts:{...done.facts,mapRequest:undefined,locationChange:undefined}},'restart')
+      assert.ok(widgets.has('review-draft') && !widgets.has('map-inline'))
+      await press('review-draft')
+      assert.ok(widgets.has('accept-draft'))
+      await press('edit-draft')
+      assert.ok(!widgets.has('map-inline') && !widgets.has('accept-draft'))
+      assert.equal(lookups.length,from)
+      assert.equal(writes.length,1)
       mapEnabled=false
     })
   } finally {

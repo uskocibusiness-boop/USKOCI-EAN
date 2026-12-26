@@ -776,13 +776,16 @@ export function createDraftController(userId:string, role:Role, existing:string|
       }
     })
   }
-  function send(text:string,focus?:InterviewFocus,locationAllowed=false,offerAddress=false,
-    shown?:Pick<State,'text'|'focus'|'chatMediaIds'|'draft'>) {
-    // Native input and a tap may arrive in the same render. A tap on the
-    // previous editor must neither submit a prefix nor attach newer photos.
-    if (shown && (shown.text!==state.text || shown.focus!==state.focus ||
-        shown.chatMediaIds!==state.chatMediaIds || shown.draft?.version!==state.draft?.version ||
-        shown.draft?.id!==state.draft?.id)) return
+  // A native edit, a tap or a transcript can arrive in the same render.
+  // Both dispatch and its editable fallback belong to the displayed input.
+  type Editor = Pick<State,'text'|'focus'|'chatMediaIds'|'draft'>
+  function currentEditor(shown:Editor) {
+    return shown.text===state.text && shown.focus===state.focus &&
+      shown.chatMediaIds===state.chatMediaIds && shown.draft?.version===state.draft?.version &&
+      shown.draft?.id===state.draft?.id
+  }
+  function send(text:string,focus?:InterviewFocus,locationAllowed=false,offerAddress=false,shown?:Editor) {
+    if (shown && !currentEditor(shown)) return
     const chatMediaIds=state.chatMediaIds ?? []
     const withPhotos = role==='NEED' && chatMediaIds.length>0
     if (!active() || running || state.pending || state.loadFailed || state.published || state.progress!=='idle' ||
@@ -922,7 +925,8 @@ export function createDraftController(userId:string, role:Role, existing:string|
     flush,hidePreview,
     refocus:()=>run(load),
     uncertain,checkAgain,watchReceipt,resumeConfirmedMap,retry,startNew,canStartConversation,newConversation,send,mutate,resolvePhotos,
-    write:(next:string|((previous:string)=>string),restoredRequestId?:string) => {
+    write:(next:string|((previous:string)=>string),restoredRequestId?:string,shown?:Editor) => {
+      if (shown && !currentEditor(shown)) return false
       const text=typeof next==='function' ? next(state.text) : next
       if (restoredRequestId) {
         const failed=interruptedEdit(state.draft)

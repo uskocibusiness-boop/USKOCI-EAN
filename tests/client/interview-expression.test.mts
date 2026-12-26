@@ -1,3 +1,4 @@
+import * as voiceControls from '../../src/dictation/gesture.ts'
 // Actual composer, face, waiting row and voice panel with an in-memory draft,
 // synthetic mic states and a local clock. No native permissions or network.
 import assert from 'node:assert/strict'
@@ -167,6 +168,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
     '@/privacy/ai':{useAiChoice:()=>({ready:true,isAllowed:()=>true,request:(_:string,run:()=>void)=>run()})},
     '@/data/client':{build:{target:'staging'},backend:()=>({auth:{onAuthStateChange:()=>({data:{subscription:{unsubscribe:noop}}})}})},
     '@/auth/account':{useAccount:()=>({account:{userId:'fixture'}})},'./network':{liveEndpoint:()=>true},
+    './gesture':voiceControls,
     './live':{liveDictation:(ports:typeof voice)=>{voice=ports;return {begin:async()=>ports.render('permission'),cancel:noop}}},
     './session':{useDraftSession:()=>session},'./submit':{fault:noop},'@/jobs/problem':{issue:noop},
     './models':models,'./draft-summary':{reviewStep:noop},'./recovery':recovery,'./map-choice':{useMapChoice:()=>({state:mapState})},
@@ -301,7 +303,8 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await render(()=>get('interview-input').onBlur!());ask('normal')
       await edit('Još nešto');await render(()=>changes.forEach(f=>f('background')));ask('normal')
       await edit('');ask(role==='NEED'?'task':'work')
-      await render(()=>get('dictation-begin').onPress!());ask('normal')
+      const mic=get('dictation-begin') as unknown as {onAccessibilityAction(e:{nativeEvent:{actionName:string}}):void}
+      await render(()=>mic.onAccessibilityAction({nativeEvent:{actionName:'activate'}}));ask('normal')
       get('dictation-waiting')
       await render(()=>voice.render('capture'));ask('attention')
       get('dictation-time');get('dictation-stop');get('dictation-cancel')

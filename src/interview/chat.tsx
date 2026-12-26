@@ -352,24 +352,45 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     // original packet on retry and keeps the same receipt identifier.
     withAssistant(()=>void session.retry(!!retryMap && mapChoice.enabled))
   }
+  const submit = (content:string,allow?:boolean) => {
+    const result = session.send(content,focus,allow ?? mapChoice.enabled,
+      allow===undefined && mapChoice.state==='choose',session)
+    if (!result) return false
+    cancelFocus()
+    showKeyboard(false)
+    follow.current=true
+    saveInput(true)
+    photos.reportChatError(undefined)
+    void result.finally(()=>saveInput(false))
+    return true
+  }
   const send = () => {
     const content = text.trim()
     if (photos.busy || saving || session.busy || session.heldPhotos || mapChoice.saving || speech
       || (!content && !hasInput) || mapChoice.state==='loading') return
     stopTyping()
-    withAssistant(allow=>{
-      const result = session.send(content,focus,allow ?? mapChoice.enabled,
-        allow===undefined && mapChoice.state==='choose',session)
-      if (!result) return
-      cancelFocus()
-      showKeyboard(false)
-      follow.current=true
-      saveInput(true)
-      photos.reportChatError(undefined)
-      void result.finally(()=>saveInput(false))
-    // A greeting or remote task must not register a silent manual choice.
-    // Ask once at the first relevant turn, alongside AI consent if needed.
-    },offer)
+    // Ask only at the first relevant turn, alongside AI consent if needed.
+    withAssistant(allow=>submit(content,allow),offer)
+  }
+  // A finished recording is a new message only from a clean, unchanged
+  // composer. The controller journals the packet before posting it, just
+  // as for typing. Never add a pending attachment or decide map consent.
+  const directVoice=ai.ready && ai.isAllowed('assistant') && !ai.dialog && !menu && !reportLink &&
+    !view && !pending && !session.issue && session.online!==false && progress==='idle' &&
+    !hasInput && !text && !focus && !placeTurn && !locationEditing && proposal!=='points' &&
+    !photos.busy && !saving && !session.busy && !mapChoice.saving && !mapChoice.failed && mapChoice.state!=='loading'
+  const transcribed = (phrase:string,sendNow:boolean) => {
+    if (latest.current!==turn || AppState.currentState!=='active') return
+    const content=phrase.trim()
+    if (!content) return
+    if (sendNow && directVoice && content.length<=8192 && ai.isAllowed('assistant') &&
+        !(undecided && offerSearch(content,d,focus))) {
+      let sent=false
+      withAssistant(allow=>{sent=submit(content,allow)})
+      if (sent) return
+    }
+    if (write(content.slice(0,8192),undefined,session)===false) return
+    openKeyboard()
   }
   if (session.published && !completed) return <Published id={session.published} fresh draft={d} role={role}/>
   if (progress === 'loading' && !d && draftId)
@@ -494,8 +515,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               onFocus={() => {cancelFocus();showKeyboard(true);follow.current=true;if (!initial || scrollNotes) toBottom()}} placeholder={placeholder} />
             {sendButton || (!focus && <IconButton icon={MicrophoneIcon} label={t('Diktirajte tekst')} plain
               testID="interview-voice-mode" style={s.go} ink={color.paper} disabled={locked} onPress={()=>{
+                if (write('',undefined,session)===false) return
                 cancelFocus()
-                Keyboard.dismiss();stopTyping();showKeyboard(false);write('')
+                Keyboard.dismiss();stopTyping();showKeyboard(false)
               }}/>)}
           </View> : <Dictation key="voice" work={work} conversationKey={d?.id ?? draftId ?? 'new'}
             leading={sendButton || attach} onKeyboard={openKeyboard} onLevel={meter}
@@ -506,12 +528,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
               else meter(undefined)
               listening(active)
             }}
-            onText={phrase => {
-              const content=phrase.trim().slice(0,8192)
-              if (!content) return
-              write(content)
-              openKeyboard()
-            }} />}
+            turnKey={turn} canSend={directVoice} onText={transcribed} />}
         </>}
     </>}>
     <ScrollView ref={list} scrollEnabled={!panning} style={{flex:1}} contentContainerStyle={[s.conversation,initial && compact && s.intro]}
@@ -562,6 +579,12 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         </Touch>}
       </Reveal> : null}
       {!failedLoad && <>
+        {work && d?.role==='WORKER' && !d.turns.length && (d.baseProfileVersion ?? 0)>0 &&
+          proposal==='ready' && !pending && progress==='idle' && !saving && !session.removed &&
+          editing && !!d.facts.bio && <View style={{gap:6}}>
+            <T tone="label" muted>{t('O meni')}</T>
+            <T selectable>{d.facts.bio}</T>
+          </View>}
         {d && messages?.map(turn => {
           const streamed=previewed.current===turn.requestId
           const question=mapQuestionAt(d,turn,afterMap)
@@ -652,7 +675,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
         <T>{work ? t('Pomoćnik može da pogreši. Pre aktivacije profila proverite šta nudite, gde i u kom svojstvu.') :
           t('Pomoćnik sastavlja predlog iz vaših poruka. Može da pogreši. Pregledajte podatke i sami potvrdite objavu.')}</T>
         <T>{t('Pre objave proverite da u tekstu nema kontakta, tačne adrese ili podataka za ulazak.')}</T>
-        <T>{t('Dodirnite mikrofon za početak. Zaustavite diktiranje i proverite tekst pre slanja.')}</T>
+        <T>{t('Držite mikrofon dok govorite, pa pustite. Možete i da dodirnete dugme jednom za početak i još jednom za kraj. Strelica šalje tekst, a kvačica i tastatura otvaraju ga za izmenu.')}</T>
     </Sheet>
     {ai.dialog}
   </Screen>

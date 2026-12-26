@@ -25,11 +25,13 @@ export type Session = {
   interrupt?(): void
   phase(): Phase
 }
+// A prompt completed successfully. Recording still needs a fresh gesture.
+export type MicrophoneGrant = boolean | 'prompted'
 type Ports = {
   id: string
   language: Language
   local?: LocalSpeech
-  permission(): Promise<boolean>
+  permission(): Promise<MicrophoneGrant>
   foreground?(signal: AbortSignal): Promise<boolean>
   render(phase: Phase): void
   // Native recognition can finish on a pause before the finger is lifted.
@@ -49,6 +51,7 @@ export function dictationSession(ports: Ports) {
   let started = false
   let finalText: string | undefined
   let submit = false
+  let expires = 0
   let timer: ReturnType<typeof setTimeout> | undefined
 
   function render(next: Phase) {
@@ -71,6 +74,7 @@ export function dictationSession(ports: Ports) {
   async function permission() {
     render('permission')
     const granted = await ports.permission().catch(() => false)
+    if (granted === 'prompted') { close(); return false }
     if (!granted) render('denied')
     return granted && await foreground()
   }
@@ -100,7 +104,8 @@ export function dictationSession(ports: Ports) {
     if (!await permission() || signal.aborted) return
     listening = true
     render('device')
-    timer = setTimeout(stop,maxSeconds * 1000)
+    expires = performance.now() + maxSeconds * 1000
+    timer = setTimeout(() => stop(false),maxSeconds * 1000)
     const result = await local.listen(id,tag).catch(() => undefined)
     clearTimeout(timer)
     listening = false
@@ -117,10 +122,10 @@ export function dictationSession(ports: Ports) {
   function stop(sendNow = false) {
     if (signal.aborted) return
     if (phase === 'confirmed') {
-      submit = sendNow
+      submit = sendNow && performance.now() < expires
       close(finalText)
     } else if (phase === 'device') {
-      submit = sendNow
+      submit = sendNow && performance.now() < expires
       clearTimeout(timer)
       render('waiting')
       void local?.stop(id).catch(() => close())
