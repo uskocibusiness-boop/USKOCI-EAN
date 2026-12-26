@@ -25,6 +25,9 @@ export function PhotoNotice({value,brief = false}:{value?:Check;brief?:boolean})
   if (row.state === 'PENDING') return <T tone="detail" muted accessibilityLiveRegion="polite">{t('Provera fotografije je u toku.')}</T>
   if (!row.reason) return null
   if (canAttach(row) && brief) return null
+  // A temporary failure already has a separate countdown or retry action.
+  if (row.state === 'RETRY' && row.reason === 'UNCONFIRMED')
+    return <T tone="detail" muted accessibilityLiveRegion="polite">{t('Provera fotografije nije uspela.')}</T>
   const { reply } = photoLabels(language,row.reason,null,row.state==='REVIEW')
   return <T tone="detail" accessibilityLiveRegion="polite" ink={canAttach(row)?color.secondary:color.amber}>
     {blocked(row) && !brief ? t('Ova fotografija neće biti objavljena.')+' ' : ''}{reply}

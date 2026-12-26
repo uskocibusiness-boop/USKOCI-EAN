@@ -101,9 +101,17 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   const doc={nodeType:9,addEventListener:noop,removeEventListener:noop,activeElement:null,body:null,defaultView:{}}
   doc.defaultView={document:doc,HTMLIFrameElement:class{}}
   let frames=0
+  const queue=new Map<number,()=>void>()
+  const platform={OS:'android'}
+  const nextFrame=()=>{
+    const tasks=[...queue.values()]
+    queue.clear()
+    tasks.forEach(task=>task())
+  }
   const display={width:320,height:568,fontScale:1.6}
   Object.assign(globalThis,{window:doc.defaultView,document:doc,IS_REACT_ACT_ENVIRONMENT:true,
-    requestAnimationFrame:()=>++frames,cancelAnimationFrame:noop})
+    requestAnimationFrame:(task:()=>void)=>{queue.set(++frames,task);return frames},
+    cancelAnimationFrame:(id:number)=>queue.delete(id)})
   const root=createRoot({nodeType:1,nodeName:'DIV',tagName:'DIV',ownerDocument:doc,addEventListener:noop,removeEventListener:noop})
   const nodes=new Set<Props>()
   function Text(p:Props) {
@@ -142,7 +150,7 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View,ScrollView:View,TextInput:Input,ActivityIndicator:noop,StyleSheet:{create:(s:unknown)=>s},
-      Keyboard:{dismiss:noop},Platform:{OS:'android'},AccessibilityInfo:{addEventListener:removable,isScreenReaderEnabled:async()=>false},
+      Keyboard:{dismiss:noop},Platform:platform,AccessibilityInfo:{addEventListener:removable,isScreenReaderEnabled:async()=>false},
       AppState:{currentState:'active',addEventListener:(type:string,fn:(state:string)=>void)=>{
         if(type==='change')changes.add(fn)
         return {remove:()=>changes.delete(fn)}
@@ -210,9 +218,13 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       get('interview-input');ask('normal')
       assert.equal(focuses,initialFocus,'wait for the new native editor')
       await render(()=>get('interview-input').onLayout!())
-      assert.equal(focuses,initialFocus+1,'first tap focuses the laid out field')
+      assert.equal(focuses,initialFocus,'Android waits one frame after the field appears')
+      await render(()=>get('interview-input').onLayout!())
+      await render(nextFrame)
+      assert.equal(focuses,initialFocus+1,'one deliberate tap issues a single focus')
       await layout(170)
       await render(()=>get('interview-input').onLayout!())
+      await render(nextFrame)
       assert.equal(focuses,initialFocus+1,'keyboard resize must not refocus')
       assert.equal(size('interview-input').maxHeight,47)
       assert.equal(get('interview-input').placeholder,'Poruka')
@@ -252,12 +264,36 @@ test('only a real edit or live microphone looks down, send smiles then winks onc
       await render(()=>changes.forEach(f=>f('background')))
       await render(()=>get('interview-input').onLayout!())
       await render(()=>changes.forEach(f=>f('active')))
+      await render(nextFrame)
       assert.equal(focuses,initialFocus+1,'leaving before layout cancels the request')
+      for(const action of ['background','voice','tap']){
+        await render(()=>get('interview-voice-mode').onPress!())
+        await render(()=>get('interview-keyboard').onPress!())
+        await render(()=>get('interview-input').onLayout!())
+        if(action==='background'){
+          await render(()=>changes.forEach(f=>f('background')))
+          await render(()=>changes.forEach(f=>f('active')))
+        }else if(action==='voice'){
+          await render(()=>get('interview-voice-mode').onPress!())
+          await render(()=>get('interview-keyboard').onPress!())
+        }else await render(()=>get('interview-input').onFocus!())
+        await render(nextFrame)
+        assert.equal(focuses,initialFocus+1,'no deferred focus after '+action)
+      }
+      await render(()=>get('interview-voice-mode').onPress!())
+      platform.OS='ios'
+      await render(()=>get('interview-keyboard').onPress!())
+      await render(()=>get('interview-input').onLayout!())
+      assert.equal(focuses,initialFocus+2,'iOS keeps direct focus on layout')
+      await render(nextFrame)
+      assert.equal(focuses,initialFocus+2)
+      platform.OS='android'
       await render(()=>get('interview-voice-mode').onPress!())
       session.text='Sačuvano'
       await render();ask('normal')
       await render(()=>get('interview-input').onLayout!())
-      assert.equal(focuses,initialFocus+1,'restoring text does not open the keyboard')
+      await render(nextFrame)
+      assert.equal(focuses,initialFocus+2,'restoring text does not open the keyboard')
       await edit('Pišem');ask('attention')
       await advance(1100);await edit('Pišem još');await advance(600);ask('attention')
       await advance(900);ask('normal');get('interview-send')

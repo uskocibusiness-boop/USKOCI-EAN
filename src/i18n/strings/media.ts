@@ -213,6 +213,15 @@ export const media = {
     sq: 'Fotografia po kontrollohet.',
     en: 'Photo check in progress.',
   },
+  'Provera fotografije nije uspela.': {
+    'sr-Cyrl': 'Провера фотографије није успела.',
+    bs: 'Provjera fotografije nije uspjela.',
+    hr: 'Provjera fotografije nije uspjela.',
+    sl: 'Preverjanje fotografije ni uspelo.',
+    mk: 'Проверката на фотографијата не успеа.',
+    sq: 'Kontrolli i fotografisë dështoi.',
+    en: 'The photo check failed.',
+  },
   'Provera fotografije nije završena. Pokušajte ponovo.': {
     'sr-Cyrl': 'Провера фотографије није завршена. Покушајте поново.',
     bs: 'Provjera fotografije nije završena. Pokušajte ponovo.',
