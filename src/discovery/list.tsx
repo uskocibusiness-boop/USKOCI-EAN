@@ -18,7 +18,7 @@ import { Empty, Loading } from '@/ui/page'
 import { color } from '@/ui/theme'
 import type { Filters } from './filters.ts'
 import { ListMotion, useListScroll, useSheetPan } from './gestures.ts'
-import { mapShortcutOpacity, mapShortcutSpace as shortcut, type quickLayout } from './navigation.ts'
+import { listEndSpace, type quickLayout } from './navigation.ts'
 import type { useResults } from './queries.ts'
 import { nextLevel, type Level } from './results.ts'
 
@@ -28,6 +28,7 @@ type Props = {
   pane: number
   paneTop: number
   compact: boolean
+  pinCount: boolean
   results: ReturnType<typeof useResults>
   level: Level
   setLevel: (level: Level) => void
@@ -49,7 +50,7 @@ type Props = {
   revision: number
 }
 
-function Summary({ listOnly: remote, pane, compact, level, setLevel, measure, results }: Props) {
+function Summary({ listOnly: remote, pane, compact, pinCount, level, setLevel, measure, results }: Props) {
   const { t, language } = useLocale()
   const { first, result } = results
   const count = first ? countText('task', first.total, language) : result.isError ? t('Zadaci') : t('Učitavanje')
@@ -64,23 +65,12 @@ function Summary({ listOnly: remote, pane, compact, level, setLevel, measure, re
     accessibilityHint={level === 0 ? t('Podignite listu da vratite donju navigaciju.') : undefined}>
     <View style={s.notch} testID="sheet-grip" />
     <View style={s.summary}>
-      {level !== 2 && <View style={s.balance} />}
+      {(level !== 2 || pinCount) && <View style={s.balance} />}
       {label}
-      {level !== 2 && <CaretUpIcon weight="bold" color={color.green} size={16} />}
+      {level !== 2 ? <CaretUpIcon weight="bold" color={color.green} size={16} /> :
+        pinCount && <MapTrifoldIcon weight="bold" color={color.green} size={16} />}
     </View>
   </Touch>
-}
-
-function MapShortcut({ layout, setLevel, bottom }: Pick<Props,'layout'|'setLevel'> & { bottom:number }) {
-  const t = useT()
-  const visibility = useAnimatedStyle(() => ({ display: mapShortcutOpacity(layout.get()) ? 'flex' : 'none' }))
-  return <Animated.View pointerEvents="box-none" style={[s.shortcut,{bottom:bottom+shortcut.gap},visibility]}>
-    <Touch quiet testID="results-map" accessibilityLabel={t('Prikažite mapu')} style={s.mapTarget} onPress={() => setLevel(0)}>
-      <View style={s.map}>
-        <MapTrifoldIcon color={color.paper} size={23} weight="bold" />
-      </View>
-    </Touch>
-  </Animated.View>
 }
 
 function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
@@ -160,7 +150,7 @@ export function ResultsList(props: Props) {
     showsVerticalScrollIndicator: false,
     // Gorhom 5.2 passes arrays to the two-argument StyleSheet.compose.
     contentContainerStyle: { ...s.body, ...(pane > 0 ? s.column : {}),
-      paddingTop, paddingBottom: remote || pane ? 23 : props.extra + (items.length ? shortcut.footer : 23),
+      paddingTop, paddingBottom: remote || pane ? 23 : props.extra + (items.length ? listEndSpace : 23),
       minHeight: !pane && items.length ? viewport + lead : undefined,
     },
     initialNumToRender: 4, maxToRenderPerBatch: 5, windowSize: 5,
@@ -224,8 +214,6 @@ export function ResultsList(props: Props) {
         </BottomSheet>
       </View>
       <View pointerEvents="none" style={[s.systemBar, { height: props.safe }]} />
-      {!pane && level === 2 && !hidden && props.active && items.length > 0 &&
-        <MapShortcut layout={layout} setLevel={setLevel} bottom={props.safe+props.extra} />}
     </Animated.View>
   </ListMotion.Provider>
 }
@@ -235,10 +223,6 @@ const s = StyleSheet.create({
   rounded: { borderTopLeftRadius: 26, borderTopRightRadius: 26 },
   header: { minHeight: 52, alignItems: 'center', justifyContent: 'center', paddingTop: 6,
     paddingBottom: 5, paddingHorizontal: 16, gap: 6 },
-  shortcut: { position:'absolute', left:'50%', marginLeft:-shortcut.target/2, width:shortcut.target, height:shortcut.target },
-  mapTarget: { width:shortcut.target, height:shortcut.target, alignItems:'center', justifyContent:'center' },
-  map: { width:40, height:40, borderRadius:20, alignItems:'center', justifyContent:'center',
-    backgroundColor:color.green, boxShadow:'0px 3px 9px rgba(9,53,38,.2)' },
   remoteHeader: { minHeight: 48, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 17 },
   systemBar: { position: 'absolute', bottom: 0, left: 0, right: 0, backgroundColor: color.paper },
   notch: { width: 37, height: 4, backgroundColor: color.strongLine, borderRadius: 5 },

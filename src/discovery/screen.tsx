@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, View } from 'react-native'
+import { ActivityIndicator, BackHandler, Keyboard, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import { useFocusEffect, useIsFocused, useLocalSearchParams, useNavigation } from 'expo-router'
 import Animated, {
   Easing, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useReducedMotion, useSharedValue, withTiming,
@@ -19,7 +19,7 @@ import { chooseAudience, fromRoute, mapSurface, modeCounts, type Filters, type R
 import { applyInFrame, areaQueue, inFrame, visibleArea, visiblePin } from './focus.ts'
 import { ResultsList } from './list.tsx'
 import { LocationWarning, useLocationRequest } from './location.tsx'
-import { discoveryLayout, quickLayout, tabOffset, tabSpace } from './navigation.ts'
+import { discoveryLayout, quickLayout, tabOffset, tabSpace, toolbarSize } from './navigation.ts'
 import { RemoteSelection, SelectedCard } from './peek.tsx'
 import { useResults, useSelected } from './queries.ts'
 import { matchesRoute } from './search-cache.ts'
@@ -108,7 +108,9 @@ export function DiscoveryScreen() {
   const mapRoom = size.height - mapTop - bottom
   const position = useSharedValue(-1)
   const offset = useSharedValue(0)
-  const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote || split, summary))
+  const { fontScale } = useWindowDimensions()
+  const pinCount = !remote && !split && !compact && !toolbarSize(size.width,fontScale).rows
+  const layout = useDerivedValue(() => quickLayout(top, rail, position.get(), offset.get(), remote || split, summary, pinCount))
   const reduce = useReducedMotion()
   const floor = sheetHeight - stops[0]
   const half = sheetHeight - stops[compactList ? 2 : 1]
@@ -188,7 +190,11 @@ export function DiscoveryScreen() {
     fitRequest.current = next.mode !== 'REMOTE' && !next.area && !device && (
       next.query !== filters.query || next.market !== filters.market
     ) ? next : null
-    autoFrame.current = !!fitRequest.current || center
+    // Switching work modes alone can hide and restore the same map. It
+    // must neither forget an automatic frame nor reclaim a manual one.
+    const sameView = next.mode !== filters.mode && next.area === filters.area && next.query === filters.query &&
+      next.market === filters.market && !pickedArea && !device
+    autoFrame.current = !!fitRequest.current || center || (autoFrame.current && sameView)
     if (next.mode === 'REMOTE' && filters.mode !== 'REMOTE') {
       if (camera.current) saveCamera({ center: camera.current.center, zoom: camera.current.zoom })
       setMapState(undefined)
@@ -297,7 +303,10 @@ export function DiscoveryScreen() {
           onStatus={status => { setMapState(status); if (status !== 'ready') setMoving(false) }}
           onMoving={(active, reason) => {
             if (active) {
-              if (reason !== 'command') beforePin.current = null
+              if (reason !== 'command') {
+                beforePin.current = null
+                autoFrame.current = false
+              }
               fitRequest.current = null
               queue.take()
               if (location.busy) location.clear()
@@ -314,8 +323,8 @@ export function DiscoveryScreen() {
               centered.current = selectedId
               if (reading) queue.settle(area, panel ? undefined : browse)
             } else if (reason === 'layout' && !split && listLevel === 1 && autoFrame.current && !fitRequest.current &&
-              !moving && !group && !selectedId && focused && (!filters.area || filters.area.kind === 'city')) {
-              const target = revealPin(viewport, first?.pins ?? null, { width: mapWidth, height: mapRoom })
+              !moving && !command && !panel && !group && !selectedId && focused && (!filters.area || filters.area.kind === 'city')) {
+              const target = revealPin(viewport, first?.pins ?? null, { width: mapWidth, height: mapRoom }, frame.height)
               if (target) move(target)
             }
           }}
@@ -349,7 +358,7 @@ export function DiscoveryScreen() {
           </Animated.View>
         </>}
         <ResultsList listOnly={remote} results={results} filters={filters} level={listLevel} setLevel={setLevel} stops={stops}
-          compact={compactList} pane={pane} paneTop={top + (keepList ? cardSize : 0)}
+          compact={compactList} pinCount={pinCount} pane={pane} paneTop={top + (keepList ? cardSize : 0)}
           rail={rail} layout={layout} offset={offset} summary={summary}
           safe={safe} extra={extra} position={position} measure={measure} measureCard={measureCard} hidden={!!selectedId && !keepList} revision={revision} active={reading}
           edit={openFilters} exitGroup={group ? leaveGroup : undefined}
@@ -365,6 +374,7 @@ export function DiscoveryScreen() {
           }} />}
       </>}
       <Toolbar counts={counts} filters={filters} full={full || split} selected={!!selectedId && !split} apply={apply} search={openFilters}
+        showMap={!pinCount && !remote && full && reading && items.length > 0 ? () => setLevel(0) : undefined}
         width={toolsWidth || size.width} compact={compact} constrained={!!toolsWidth}
         measure={header} measureRail={measureRail} layout={layout} />
     </View>

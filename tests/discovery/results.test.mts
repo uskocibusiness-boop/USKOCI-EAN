@@ -4,6 +4,8 @@ import { areaCamera, firstPinTargets, initialCamera, revealPin } from '../../src
 import { chooseMode, defaults, listOnlyFor, modeCounts, searchBody, toggleMode, type Pin, type SearchPage } from '../../src/discovery/filters.ts'
 import { groupScope, heights, markerFor, needsTaskLookup, nextClosing, nextLevel, uniqueItems } from '../../src/discovery/results.ts'
 import { nativeCamera, viewport, visibleFrame } from '../../src/map/geometry.ts'
+import { browseGroups, browseTarget } from '../../src/map/spread.ts'
+import { clusterPin } from '../../src/map/symbols.ts'
 import { searchPlaces } from '../../src/places/index.ts'
 import type { JobCardData } from '../../src/jobs/models.ts'
 import type { Translator } from '../../src/i18n/index.tsx'
@@ -143,4 +145,40 @@ test('lifting a list only reframes a clipped single pin, preserving the previous
   assert.equal(revealPin(cropped, [pin, { ...pin, id: id(2) }], half), null)
   assert.equal(revealPin(cropped, [{ ...pin, count: 2 }], half), null)
   assert.equal(revealPin(cropped, null, half), null)
+})
+
+test('a newly covered count follows the actual grouping, keeping scale and horizontal position', () => {
+  const size = { width: 412, height: 845 }
+  const low = visibleFrame(size, { top: 123, bottom: 84 })!
+  const half = visibleFrame(size, { top: 123, bottom: 441 })!
+  const initial = { center: { ...point, longitude: point.longitude - .003 }, zoom: 12.5 }
+  const camera = nativeCamera(initial, low)!
+  const cropped = viewport(camera, half)!
+  const nearby = { ...pin, id: id(2), longitude: pin.longitude + .0003 }
+  const pins = [{ ...pin, count: 9 }, nearby, { ...pin, id: id(3) }]
+  const group = browseGroups(pins, cropped.zoom, null, { ...half, ...cropped })[0]!
+  assert.equal(group.count, 11)
+  const target = browseTarget(group, cropped.zoom, half, pins)
+  assert.ok(target && target.zoom > cropped.zoom)
+  for (const same of [pins, [nearby, pin], [{ ...pin, count: 11 }]]) {
+    const next = revealPin(cropped, same, half, low.height)
+    assert.deepEqual(next, { center: { latitude: point.latitude, longitude: cropped.center.longitude }, zoom: cropped.zoom })
+    const native = nativeCamera(next!, half)!
+    const adjusted = viewport(native, half)!
+    const shown = browseGroups(same, adjusted.zoom, null, { ...half, ...adjusted })
+    assert.equal(shown.length, 1)
+    assert.ok(half.height / 2 > clusterPin.height)
+    assert.equal(revealPin(adjusted, same, half, low.height), null)
+    assert.equal(revealPin(viewport(native, low)!, same, low, low.height), null)
+  }
+  assert.deepEqual(browseTarget(group, cropped.zoom, half, pins), target)
+  assert.equal(revealPin(cropped, [pin, { ...nearby, longitude: pin.longitude + .008 }], half, low.height), null)
+  assert.equal(revealPin(cropped, pins, half, half.height), null)
+  assert.equal(revealPin(cropped, pins, { ...half, height: 110 }, low.height), null)
+  assert.equal(revealPin(cropped, [{ ...pin, count: 5, latitude: 0 }], half, low.height), null)
+  assert.equal(revealPin(cropped, [{ ...pin, count: 5, longitude: 0 }], half, low.height), null)
+  assert.equal(revealPin(cropped, [pin, pin], half, low.height), null)
+  const detail = viewport(nativeCamera({ center: point, zoom: 16 }, low)!, half)!
+  assert.equal(revealPin(detail, [pin, { ...pin, id: id(2) }], half, low.height), null)
+  assert.equal(revealPin(cropped, pins, half, NaN), null)
 })

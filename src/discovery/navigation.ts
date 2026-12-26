@@ -70,7 +70,7 @@ const joinedTolerance=1.5
 
 // One continuous coordinate system: at the last few pixels of the lift
 // the sheet slides under the quick filters. Then the list takes over.
-export function quickLayout(top: number, rail: number, y: number, offset: number, listOnly: boolean, summaryHeight: number) {
+export function quickLayout(top: number, rail: number, y: number, offset: number, listOnly: boolean, summaryHeight: number, pinCount = false) {
   'worklet'
   const overlap = listOnly ? rail : y < 0 ? 0 : Math.min(rail, Math.max(0, top - y))
   // Preserve the fractional position, even inside the tolerance. Rounding the
@@ -78,16 +78,14 @@ export function quickLayout(top: number, rail: number, y: number, offset: number
   const joined = rail > 0 ? (rail - overlap <= joinedTolerance ? 1 : overlap / rail) :
     Number(listOnly || (y >= 0 && y <= top + joinedTolerance))
   const hidden = Math.max(0, Math.min(joined===1 ? rail : overlap, offset))
-  // The grip travels with the first card, even after the quick filters are
-  // gone. Stop it just outside the viewport so it cannot steal a card drag.
-  const summary = Math.max(-summaryHeight, overlap - Math.max(0, offset))
+  // With a single row of modes, keep the existing return handle at the
+  // edge once the rail clears it. Card offsets and detents stay unchanged.
+  const summary = Math.max(pinCount && !listOnly ? 0 : -summaryHeight, overlap - Math.max(0, offset))
   return { hidden, joined, summary, list: overlap - rail, collapsed: rail > 0 && hidden >= rail }
 }
 
-// The icon has a fixed tap target. Reserve it once at the end of the list,
-// independently of font size, scroll distance or current visibility.
-const target = 48, gap = 6
-export const mapShortcutSpace = { target, gap, footer: target + gap + 12 } as const
+// Keep the existing last-card clearance and scroll extent at every detent.
+export const listEndSpace = 66
 
 export function mapShortcutOpacity(frame:ReturnType<typeof quickLayout>) {
   'worklet'

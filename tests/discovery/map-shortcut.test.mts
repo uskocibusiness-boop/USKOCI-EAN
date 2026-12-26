@@ -4,6 +4,7 @@ import {createRequire} from 'node:module'
 import test from 'node:test'
 import React from 'react'
 import ts from 'typescript'
+import * as filters from '../../src/discovery/filters.ts'
 import * as navigation from '../../src/discovery/navigation.ts'
 import * as results from '../../src/discovery/results.ts'
 import * as quantities from '../../src/i18n/quantities.ts'
@@ -24,7 +25,7 @@ test('the collapsed handle names the list even with zero results and one tap res
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:view,StyleSheet:{create:(s:unknown)=>s}},'@/ui/theme':{color:{}},
-    '@/ui/icons':{CaretUpIcon:()=>null},'@/ui/controls':{Touch:(p:Handle)=>{handles.push(p);return p.children},T:view},
+    '@/ui/icons':{CaretUpIcon:()=>null,MapTrifoldIcon:()=>'[map]'},'@/ui/controls':{Touch:(p:Handle)=>{handles.push(p);return p.children},T:view},
     '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},'@/i18n/quantities':quantities,
     '@/region':region,'./results.ts':results,'./navigation.ts':navigation,
   }
@@ -33,7 +34,7 @@ test('the collapsed handle names the list even with zero results and one tap res
   for (const total of [0,3,10000]) {
     const count=quantities.countText('task',total,'sr-Latn')
     const render=(listOnly=false)=>renderToStaticMarkup(React.createElement(exported.Summary,{
-      results:{first:{total},result:{}},level,listOnly,setLevel:(next:number)=>{level=next},
+      results:{first:{total},result:{}},level,listOnly,pinCount:true,setLevel:(next:number)=>{level=next},
     }))
     handles.length=0
     assert.equal(render(),'Lista · '+total.toLocaleString(region.localeTags['sr-Latn']))
@@ -45,7 +46,8 @@ test('the collapsed handle names the list even with zero results and one tap res
     assert.equal(handles[1]!.accessibilityHint,undefined)
     handles[1]!.onPress()
     assert.equal(level,2)
-    assert.equal(render(),count)
+    assert.equal(render(),count+'[map]')
+    assert.ok(handles[2]!.accessibilityLabel?.endsWith('Prikažite mapu'))
     handles[2]!.onPress()
     assert.equal(level,0)
     assert.equal(render(true),count)
@@ -72,58 +74,64 @@ test('the collapsed handle names the list even with zero results and one tap res
   assert.equal(level,0)
 })
 
-test('the icon stays centered until the top or a tap and never appears on remote or lowered lists',()=>{
-  type Box={children?:React.ReactNode;style?:Record<string,unknown>[]}
+test('the map target keeps its slot next to filters without any overlay on the cards',()=>{
+  type Box={children?:React.ReactNode;style?:Record<string,unknown>|Record<string,unknown>[]}
   type Button={children:React.ReactNode;testID:string;quiet:boolean;accessibilityLabel:string;
     style:{width:number;height:number};onPress():void}
-  const commands:number[]=[]
-  let button:Button|undefined
+  const buttons=new Map<string,Button>()
   const noop=()=>null
-  const view=({children}:Box)=>children
-  function overlay({style,children}:Box) {
-    const frame=Object.assign({},...style??[])
-    if(frame.display==='none')return null
-    if(frame.display==='flex')assert.deepEqual(frame,{position:'absolute',left:'50%',marginLeft:-24,
-      width:48,height:48,bottom:103,display:'flex'})
+  let size={width:320,fontScale:1.6}
+  let slots=0,column=false,taps=0,opens=0,strips=0
+  function view({style,children}:Box) {
+    const frame=Array.isArray(style)?Object.assign({},...style):style
+    if(frame?.display==='none')return null
+    if(frame?.width===48 && frame.height===48)slots++
+    if(frame?.gap===5 && React.Children.toArray(children).some(c=>
+        React.isValidElement<Button>(c) && c.props.testID==='open-filters'))column=true
     return children
   }
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{View:view,StyleSheet:{create:(s:unknown)=>s}},
-    'react-native-reanimated':{__esModule:true,default:{View:overlay,FlatList:noop},useAnimatedStyle:(fn:()=>unknown)=>fn(),
-      useReducedMotion:()=>false,useAnimatedScrollHandler:noop},
-    '@gorhom/bottom-sheet':{__esModule:true,default:noop,BottomSheetFlatList:noop},
-    './gestures.ts':{ListMotion:{Provider:view}},'./navigation.ts':navigation,
-    '@/ui/theme':{color:{}},'@/ui/icons':{MapTrifoldIcon:()=>'[map]'},
-    '@/ui/controls':{Touch:(p:Button)=>{button=p;return p.children},T:view},
-    '@/i18n':{useT:()=>String,useLocale:()=>({t:String})},'@/i18n/quantities':{countText:()=>''},
-    '@/ui/loading':{Reveal:noop},
+    'react-native':{View:view,ScrollView:(p:Box)=>{strips++;return p.children},useWindowDimensions:()=>size,StyleSheet:{create:(s:unknown)=>s}},
+    'react-native-reanimated':{__esModule:true,default:{View:view},useAnimatedStyle:(fn:()=>unknown)=>fn(),
+      useSharedValue:(v:number)=>({get:()=>v}),useAnimatedReaction:noop,useReducedMotion:()=>true},
+    './filters.ts':filters,'./navigation.ts':navigation,
+    '@/ui/theme':{color:{},font:{}},'@/ui/art':{Art:noop},'@/ui/icons':new Proxy({},{get:()=>noop}),
+    '@/ui/controls':{Touch:(p:Button)=>{buttons.set(p.testID,p);return p.children},T:noop},
+    '@/i18n':{useLocale:()=>({t:String,language:'sr-Latn'})},
   }
-  const exported={} as {ResultsList:React.ComponentType<Record<string,unknown>>}
-  new Function('exports','require',source)(exported,(name:string)=>modules[name]??{})
-  function render(offset:number,listOnly=false,level=2):Button|undefined {
-    button=undefined
-    const text=renderToStaticMarkup(React.createElement(exported.ResultsList,{
-      results:{items:[{}],first:{total:1},result:{}},level,listOnly,active:true,stops:[50,300,680],rail:48,summary:52,safe:24,extra:73,
-      layout:{get:()=>navigation.quickLayout(105,48,57,offset,listOnly,52)},setLevel:(next:number)=>commands.push(next),
-    }))
-    assert.equal(text,button?'[map]':'')
-    return button
+  const code=ts.transpileModule(readFileSync(new URL('../../src/discovery/toolbar.tsx',import.meta.url),'utf8'),{
+    fileName:'toolbar.tsx',compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX},
+  }).outputText
+  const exported={} as typeof import('../../src/discovery/toolbar.tsx')
+  new Function('exports','require',code)(exported,(name:string)=>modules[name]??{})
+  for(const [width,fontScale,compact,vertical] of [[320,1.6,false,true],[360,1,false,false],
+      [390,1.5,false,false],[280,2,true,false],[480,1,false,false]] as const) {
+    size={width,fontScale}
+    for(const offset of [0,.5,130,1500,12,.5,0,-1]) {
+      buttons.clear();slots=0;column=false;strips=0
+      const shortcut=vertical || compact
+      const rail=compact?0:48
+      renderToStaticMarkup(React.createElement(exported.Toolbar as React.ComponentType<Record<string,unknown>>,{
+        width,compact,full:true,filters:filters.defaults,showMap:shortcut?()=>{taps++}:undefined,search:()=>{opens++},
+        layout:{get:()=>navigation.quickLayout(57+rail,rail,57,Math.max(0,offset),false,52)},
+      }))
+      assert.equal(column,vertical)
+      assert.equal(slots,Number(shortcut))
+      assert.equal(strips,1,'no additional horizontal scrolling for the mode buttons')
+      for(const id of ['open-filters','mode-site','mode-remote','chip-for-me','chip-today'])assert.ok(buttons.has(id),id)
+      const button=buttons.get('results-map')
+      assert.equal(!!button,shortcut && offset>0)
+      if(offset!==1500)continue
+      buttons.get('open-filters')!.onPress()
+      if(!shortcut)continue
+      assert.ok(button?.quiet)
+      assert.equal(button.accessibilityLabel,'Prikažite mapu')
+      assert.deepEqual([button.style.width,button.style.height],[48,48])
+      button.onPress()
+    }
   }
-  for (const offset of [0,.5,130,1500,1500,12,.5,0]) {
-    assert.equal(!!render(offset),offset>0)
-    assert.equal(render(offset,true),undefined)
-    assert.equal(render(offset,false,1),undefined)
-    assert.equal(render(offset,false,0),undefined)
-  }
-  const tap=render(1200)
-  assert.ok(tap?.quiet)
-  assert.equal(tap.testID,'results-map')
-  assert.equal(tap.accessibilityLabel,'Prikažite mapu')
-  assert.deepEqual([tap.style.width,tap.style.height],[48,48])
-  assert.deepEqual(commands,[])
-  tap.onPress()
-  assert.deepEqual(commands,[0])
+  assert.deepEqual([taps,opens],[2,5])
 })
 
 test('the fixed column keeps server order, loads another page and suspends actions behind a short preview',()=>{
@@ -213,7 +221,7 @@ test('the fixed column keeps server order, loads another page and suspends actio
     assert.deepEqual([frame?.left,frame?.width,frame?.top,frame?.bottom],[0,'100%',0,24])
     const style=rows.contentContainerStyle
     assert.equal(style.paddingTop,105)
-    assert.equal(style.paddingBottom,71+navigation.mapShortcutSpace.footer)
+    assert.equal(style.paddingBottom,71+navigation.listEndSpace)
     assert.equal(style.minHeight,846)
     assert.equal(style.paddingHorizontal,18)
   }

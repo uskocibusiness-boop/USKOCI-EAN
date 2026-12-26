@@ -35,9 +35,10 @@ test('closing a map selection restores the first view except for a direct link o
   let map!:TaskMapProps,dismiss!:()=>void,link:string|undefined,focused=true
   type Box={children?:React.ReactNode;testID?:string;style?:object[];onLayout?(event:unknown):void}
   type Card={job?:{id:string};dismiss():void;measure(height:number):void;height:number;pane:number}
-  type List={pane:number;hidden:boolean;level:number;setLevel(n:number):void;revision:number
+  type List={pinCount:boolean;pane:number;hidden:boolean;level:number;setLevel(n:number):void;revision:number
     compact:boolean;measure(n:number):void;measureCard(n:number):void;stops:[number,number,number];extra:number}
-  let toolbar=105,compactTools=false
+  let showMap:(()=>void)|undefined
+  let fontScale=1,toolbar=105,compactTools=false
   let size={width:360,height:710},bar=64,safe=12,mounts=0
   const preview={} as {SelectedCard:React.ComponentType<Card>}
   let card!:Card,list!:List
@@ -47,7 +48,7 @@ test('closing a map selection restores the first view except for a direct link o
   }
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
-    'react-native':{ScrollView:(p:Box)=>p.children,View:(p:Box)=>{
+    'react-native':{useWindowDimensions:()=>({...size,fontScale}),ScrollView:(p:Box)=>p.children,View:(p:Box)=>{
       const selected=p.testID==='map-selection'
       const height=selected?Math.min(200,Object.assign({},...p.style!).maxHeight):size.height
       React.useLayoutEffect(()=>p.onLayout?.({nativeEvent:{layout:{width:size.width,height}}}),[height,size.width])
@@ -94,7 +95,8 @@ test('closing a map selection restores the first view except for a direct link o
       card=p;dismiss=p.dismiss
       return h(preview.SelectedCard,p)
     }},
-    './toolbar.tsx':{Toolbar:(p:{compact:boolean;selected:boolean;measure(height:number):void})=>{
+    './toolbar.tsx':{Toolbar:(p:{compact:boolean;selected:boolean;showMap?:()=>void;measure(height:number):void})=>{
+      showMap=p.showMap
       compactTools=p.compact
       const height=p.compact?56:p.selected?57:toolbar
       React.useLayoutEffect(()=>p.measure(height),[height])
@@ -114,7 +116,7 @@ test('closing a map selection restores the first view except for a direct link o
   await render()
   await t.test('a short card viewport skips the middle stop without changing the toolbar or map',async()=>{
     // 320 × 568 dp, 33 dp status bar, large text and a two-row toolbar.
-    toolbar=167;bar=107;safe=24;size={width:320,height:535}
+    fontScale=1.6;toolbar=167;bar=107;safe=24;size={width:320,height:535}
     await render()
     await run(()=>{list.measure(56);list.measureCard(426)})
     assert.equal(list.stops[1]-56-5-list.extra,80)
@@ -124,9 +126,12 @@ test('closing a map selection restores the first view except for a direct link o
     await run(()=>list.setLevel(1))
     assert.equal(list.level,2)
     assert.equal(map.interactive,false)
-    await run(()=>list.setLevel(0))
+    assert.equal(list.pinCount,false)
+    assert.ok(showMap)
+    await run(()=>showMap!())
+    assert.equal(showMap,undefined)
     assert.equal(map.interactive,true)
-    toolbar=105
+    fontScale=1;toolbar=105
     await resize(390,820)
     await run(()=>{list.measure(52);list.measureCard(258)})
     assert.equal(list.compact,false)
@@ -169,7 +174,15 @@ test('closing a map selection restores the first view except for a direct link o
   assert.equal(map.selectedId,null)
   await run(()=>list.setLevel(2))
   assert.equal(map.interactive,false)
+  for(const width of [360,390]) {
+    await resize(width,820)
+    assert.equal(list.level,2)
+    assert.equal(list.pinCount,true)
+    assert.equal(showMap,undefined)
+  }
   await resize(960,576)
+  assert.equal(list.pinCount,false)
+  assert.equal(showMap,undefined)
   assert.equal(map.interactive,true)
   assert.equal(list.level,2)
   await resize(390,820)

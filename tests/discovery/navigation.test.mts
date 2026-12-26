@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import * as navigation from '../../src/discovery/navigation.ts'
-import { audienceSize, audienceThumb, mapShortcutOpacity, mapShortcutSpace, pullDestination,
+import { audienceSize, audienceThumb, listEndSpace, mapShortcutOpacity, pullDestination,
   quickLayout, settledLevel, startsOnGrip, tabOffset, tabSpace, toolbarSize } from '../../src/discovery/navigation.ts'
 import { heights } from '../../src/discovery/results.ts'
 
@@ -86,15 +86,26 @@ test('a paused scroll never leaves a translucent map control or a dead button at
   }
 })
 
-test('the fixed map target stays above navigation and clear of the last card at every inset', () => {
-  for (const inset of [0,4,24,47]) {
-    const {safe,bar,extra}=tabSpace(inset,73+inset)
-    const {target,gap,footer}=mapShortcutSpace
-    assert.equal(target,48)
-    assert.equal(gap,6)
-    const buttonTop=768-bar-gap-target
-    const lastCardEnd=768-safe-extra-footer
-    assert.equal(buttonTop-lastCardEnd,12)
+test('the map count docks where the quick rail ends, preserving every card position and hit boundary', () => {
+  assert.equal(listEndSpace,66)
+  for(const [width,scale] of [[360,1],[390,1],[360,1.5],[390,1.6]]) {
+    assert.equal(toolbarSize(width,scale).rows,false)
+    for(const [rail,summary] of [[48,52],[56,65],[71.5,83.5]]) {
+      const top=57+rail
+      for(const y of [57,57.25,58.49,top,372]) for(const offset of
+        [0,.25,rail-.25,rail,rail+.25,rail+summary,800,89,30,0]) {
+        const old=quickLayout(top,rail,y,offset,false,summary)
+        const frame=quickLayout(top,rail,y,offset,false,summary,true)
+        assert.deepEqual(frame,{...old,summary:Math.max(0,old.summary)})
+        const first=frame.list+rail+summary+5-offset
+        assert.equal(first,old.list+rail+summary+5-offset)
+        if(old.summary>=0)assert.ok(Math.abs(first-frame.summary-summary-5)<.001)
+        assert.ok(startsOnGrip(frame.summary+.5,0,frame.summary,summary))
+        assert.ok(!startsOnGrip(frame.summary+summary,0,frame.summary,summary))
+        assert.deepEqual(quickLayout(top,rail,y,offset,true,summary,true),
+          quickLayout(top,rail,y,offset,true,summary))
+      }
+    }
   }
 })
 

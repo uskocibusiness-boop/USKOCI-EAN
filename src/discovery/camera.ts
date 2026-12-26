@@ -1,4 +1,6 @@
 import { fitPoints, project, validPoint, type Frame } from '../map/geometry.ts'
+import { browseGroups } from '../map/spread.ts'
+import { clusterPin } from '../map/symbols.ts'
 import type { MapCamera, MapPoint, MapViewport } from '../map/types.ts'
 import { sources } from '../places/data.ts'
 import type { MarketCode } from '../region/index.ts'
@@ -48,12 +50,20 @@ export function firstPinTargets(page: Pick<SearchPage, 'items' | 'pins'>): MapPo
   return (matches.length ? matches : pins).map(pointOf)
 }
 
-/** Bring one clipped marker above the sheet without changing the zoom.
- * Do nothing if its icon and price already fit above the attribution.
- */
-export function revealPin(view: MapViewport, pins: SearchPage['pins'], frame: Frame): MapCamera | null {
-  const pin = pins?.[0]
-  if (pins?.length !== 1 || !pin || pin.count !== 1 || !validPoint(pin) || frame.height < 100) return null
+/** Keep a single marker visible without changing the zoom. A count can
+ * represent a server bucket or several public points drawn as one pin. */
+export function revealPin(view: MapViewport, pins: SearchPage['pins'], frame: Frame, collapsedHeight = 0): MapCamera | null {
+  const first = pins?.[0]
+  if (!pins || !first || !validPoint(first) || frame.height < 100) return null
+  const single = pins.length === 1 && first.count === 1
+  let pin: MapPoint = first
+  if (!single) {
+    if (!(collapsedHeight > frame.height && frame.height >= 2 * (clusterPin.height + 6))) return null
+    const groups = browseGroups(pins, view.zoom, null, { ...frame, center: view.center, bounds: view.bounds })
+    const group = groups[0]
+    if (groups.length !== 1 || !group || group.count < 2 || group.ids.length !== pins.length) return null
+    pin = group.anchor
+  }
   const { west, east, north, south } = view.bounds
   const nw = project({ longitude: west, latitude: north })
   const se = project({ longitude: east, latitude: south })
@@ -61,6 +71,16 @@ export function revealPin(view: MapViewport, pins: SearchPage['pins'], frame: Fr
   const p = project(pin)
   const x = frame.width * (p.x - nw.x) / (se.x - nw.x)
   const y = frame.height * (p.y - nw.y) / (se.y - nw.y)
+  if (!single) {
+    // Only the strip just covered by the list. Keep the horizontal position
+    // and leave off-screen groups, panning and detail views alone.
+    if (!(x >= clusterPin.halfWidth && x <= frame.width - clusterPin.halfWidth &&
+        y > frame.height && y <= collapsedHeight)) return null
+    const center = { longitude: view.center.longitude, latitude: pin.latitude }
+    // At detail zoom, points outside the frame can split once brought inside.
+    if (pins.length > 1 && browseGroups(pins, view.zoom, null, { ...frame, center, bounds: view.bounds }).length !== 1) return null
+    return { center, zoom: view.zoom }
+  }
   const vertical = Math.min(65, frame.height / 2 - 1)
   const side = Math.min(69, frame.width / 2 - 1)
   if (x >= side && x <= frame.width - side && y >= vertical && y <= frame.height - vertical) return null

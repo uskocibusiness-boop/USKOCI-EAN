@@ -2,7 +2,7 @@ import { useLayoutEffect, useState } from 'react'
 import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native'
 import Animated, { Easing, useAnimatedReaction, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming, type DerivedValue } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
-import { CheckIcon, SlidersHorizontalIcon, XIcon } from '@/ui/icons'
+import { CheckIcon, MapTrifoldIcon, SlidersHorizontalIcon, XIcon } from '@/ui/icons'
 import { useLocale } from '@/i18n'
 import { placeName } from '@/places'
 import { marketName } from '@/region'
@@ -10,7 +10,7 @@ import { Art } from '@/ui/art'
 import { T, Touch } from '@/ui/controls'
 import { card, color, font } from '@/ui/theme'
 import { when } from './calendar.tsx'
-import { audienceSize, audienceThumb, toolbarSize, type quickLayout } from './navigation.ts'
+import { audienceSize, audienceThumb, mapShortcutOpacity, toolbarSize, type quickLayout } from './navigation.ts'
 import { priceLabel } from './price.tsx'
 import { chooseArea, chooseAudience, chooseMode, filterCount, pickedCity, priceChoice, toggleMode, type Filters, type Mode, type modeCounts } from './filters.ts'
 
@@ -121,7 +121,23 @@ function Capsule({ label, onPress, active, testID }: {
   </Touch>
 }
 
-export function Toolbar({ filters, counts, apply, search, selected, full, measure, measureRail, layout, width, compact, constrained }: {
+function MapShortcut({ layout, showMap }: { layout:DerivedValue<ReturnType<typeof quickLayout>>; showMap:()=>void }) {
+  const { t } = useLocale()
+  const visibility = useAnimatedStyle(() => ({ display: mapShortcutOpacity(layout.get()) ? 'flex' : 'none' }))
+  // Only the contents disappear. Scrolling cannot resize the toolbar or leave a hidden button.
+  return <View pointerEvents="box-none" style={s.mapTarget}>
+    <Animated.View style={visibility}>
+      <Touch quiet testID="results-map" accessibilityLabel={t('Prikažite mapu')} style={s.mapTarget} onPress={showMap}>
+        <View style={s.map}>
+          <MapTrifoldIcon color={color.paper} size={23} weight="bold" />
+        </View>
+      </Touch>
+    </Animated.View>
+  </View>
+}
+
+export function Toolbar({ filters, counts, apply, search, selected, full, measure, measureRail, layout, width, compact, constrained, showMap }: {
+  showMap?: () => void
   counts?:ReturnType<typeof modeCounts>
   width: number; compact: boolean; constrained: boolean
   filters: Filters; apply: (f: Filters) => void; search: () => void
@@ -176,13 +192,16 @@ export function Toolbar({ filters, counts, apply, search, selected, full, measur
         accessibilityLabel={t('Brzi filteri')} contentContainerStyle={[s.chips, s.inlineChips]}>
         {modes}{quick}
       </ScrollView> : modes}
-      <Touch style={[s.filter,count > 0 && s.filterOn]} accessibilityLabel={count ? t('Pretraga i filteri · {n}', { n: count }) :
-        t('Pretraga i filteri')} onPress={search} testID="open-filters">
-        <SlidersHorizontalIcon size={23} color={count ? color.green : color.ink} />
-        {count > 0 && <View style={s.badge}>
-          <T tone="label" ink={color.paper} maxFontSizeMultiplier={1.35}>{count}</T>
-        </View>}
-      </Touch>
+      <View style={rows && !compact ? s.actionColumn : s.actions}>
+        <Touch style={[s.filter,count > 0 && s.filterOn]} accessibilityLabel={count ? t('Pretraga i filteri · {n}', { n: count }) :
+          t('Pretraga i filteri')} onPress={search} testID="open-filters">
+          <SlidersHorizontalIcon size={23} color={count ? color.green : color.ink} />
+          {count > 0 && <View style={s.badge}>
+            <T tone="label" ink={color.paper} maxFontSizeMultiplier={1.35}>{count}</T>
+          </View>}
+        </Touch>
+        {showMap && <MapShortcut layout={layout} showMap={showMap} />}
+      </View>
     </View>
     {!compact && !selected && <View pointerEvents={collapsed ? 'none' : 'box-none'} style={s.clip}
       accessibilityElementsHidden={collapsed} importantForAccessibility={collapsed ? 'no-hide-descendants' : 'auto'}
@@ -227,6 +246,11 @@ const s = StyleSheet.create({
   check: { position: 'absolute', right: -1, bottom: -1, alignItems: 'center', justifyContent: 'center',
     height: 15, width: 15, borderWidth: 1.5, borderRadius: 9, borderColor: color.paper, backgroundColor: color.green },
   total: { minWidth:18, width:undefined, height:18, paddingHorizontal:3, right:-3, bottom:-3, borderRadius:11 },
+  actions: { flexDirection: 'row-reverse', gap: 6 },
+  actionColumn: { gap: 5 },
+  mapTarget: { width:48, height:48, alignItems:'center', justifyContent:'center' },
+  map: { width:40, height:40, borderRadius:20, alignItems:'center', justifyContent:'center',
+    backgroundColor:color.green, boxShadow:'0px 3px 9px rgba(9,53,38,.2)' },
   filter: { ...card, width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: -3, right: -2, minWidth: 21, minHeight: 21, paddingHorizontal: 5,
     borderRadius: 15, borderWidth:1.5, borderColor:color.paper, backgroundColor: color.green, alignItems: 'center', justifyContent: 'center' },
