@@ -321,7 +321,7 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
   const offer=useMemo(()=>undecided && !pending && !speech && offerSearch(text,d,focus),
     [undecided,pending,speech,text,d,focus])
   const searchOption=offer ? {label:t('Želim predlog mesta na mapi'),
-    detail:t('LocationIQ dobija naziv mesta, adresu ili pin. Izbor možete promeniti u podešavanjima privatnosti.')} : undefined
+    detail:t('LocationIQ dobija naziv mesta, adresu ili pin.')} : undefined
   // An inline check belongs to the visible message, never to a different draft or account.
   const [checkedTurn,checkSearch]=useState<typeof turn>()
   const inlineSearch=searchOption && ai.isAllowed('assistant') && !ai.dialog
@@ -440,7 +440,9 @@ export function Interview({ role, draftId }: { role:Role; draftId?:string }) {
     {compose && inlineSearch && searchOption && <>
       <Check label={searchOption.label} testID="interview-map-option" checked={checked} disabled={locked}
         onChange={enabled=>checkSearch(enabled?turn:undefined)}/>
-      {checked && <T tone="detail" muted testID="interview-map-disclosure">{searchOption.detail}</T>}
+      {checked && <T tone="detail" muted testID="interview-map-disclosure">
+        {searchOption.detail} {t('Izbor možete promeniti u podešavanjima privatnosti.')}
+      </T>}
     </>}
   </> : null
   const scrollNotes=short && !!notes

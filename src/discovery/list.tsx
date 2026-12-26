@@ -105,7 +105,9 @@ function NoResults({ results, filters, edit, clearMatch, exitGroup }: Props) {
 
 function key(item: JobCardData) { return item.id }
 const preserve = { minIndexForVisible: 0 }
-const fixed = ['100%']
+// Gorhom 5.2.14 skips setToPosition(0) on first layout and resize.
+// A subpixel inset keeps the same list mounted and its scroll unlocked.
+const fixed = ['99.999%']
 
 export function ResultsList(props: Props) {
   const t = useT()
@@ -208,9 +210,10 @@ export function ResultsList(props: Props) {
       accessibilityElementsHidden={hidden} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}>
       {/* Keep the scrollable mounted across a fold. One fixed detent makes
           the column scroll normally without switching gesture containers. */}
-      <View pointerEvents="box-none" style={[StyleSheet.absoluteFill, pane ? {
-        top: props.paneTop, right: undefined, width: pane, bottom: props.safe + props.extra, overflow: 'hidden',
-      } : { bottom: props.safe }]}>
+      <View pointerEvents="box-none" style={{
+        position: 'absolute', left: 0, width: pane || '100%', top: pane ? props.paneTop : 0,
+        bottom: props.safe + (pane ? props.extra : 0), overflow: pane ? 'hidden' : 'visible',
+      }}>
         <BottomSheet index={index} snapPoints={points} enableDynamicSizing={false} enablePanDownToClose={false}
           animatedPosition={props.position} enableOverDrag={false} animateOnMount={false}
           handleComponent={null} gestureEventsHandlersHook={useSheetPan} accessible={false}

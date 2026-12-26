@@ -100,14 +100,14 @@ export const geo = {
     sq: 'Dua një sugjerim për vendin në hartë',
     en: 'Suggest a place on the map',
   },
-  'LocationIQ dobija naziv mesta, adresu ili pin. Izbor možete promeniti u podešavanjima privatnosti.': {
-    'sr-Cyrl': 'LocationIQ добија назив места, адресу или пин. Избор можете променити у подешавањима приватности.',
-    bs: 'LocationIQ dobija naziv mjesta, adresu ili oznaku. Izbor možete promijeniti u postavkama privatnosti.',
-    hr: 'LocationIQ dobiva naziv mjesta, adresu ili oznaku. Izbor možete promijeniti u postavkama privatnosti.',
-    sl: 'LocationIQ prejme ime kraja, naslov ali oznako. Izbiro lahko spremenite v nastavitvah zasebnosti.',
-    mk: 'LocationIQ го добива името на местото, адресата или ознаката. Изборот може да го промените во поставките за приватност.',
-    sq: 'LocationIQ merr emrin e vendit, adresën ose shenjën në hartë. Mund ta ndryshosh zgjedhjen te cilësimet e privatësisë.',
-    en: 'LocationIQ receives the place name, address or pin. You can change this in privacy settings.',
+  'LocationIQ dobija naziv mesta, adresu ili pin.': {
+    'sr-Cyrl': 'LocationIQ добија назив места, адресу или пин.',
+    bs: 'LocationIQ dobija naziv mjesta, adresu ili oznaku.',
+    hr: 'LocationIQ dobiva naziv mjesta, adresu ili oznaku.',
+    sl: 'LocationIQ prejme ime kraja, naslov ali oznako.',
+    mk: 'LocationIQ го добива името на местото, адресата или ознаката.',
+    sq: 'LocationIQ merr emrin e vendit, adresën ose shenjën në hartë.',
+    en: 'LocationIQ receives the place name, address or pin.',
   },
   'Proširite mapu': {
     'sr-Cyrl': 'Проширите мапу',

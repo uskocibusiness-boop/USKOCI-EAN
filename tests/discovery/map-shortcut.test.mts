@@ -132,13 +132,19 @@ test('the fixed column keeps server order, loads another page and suspends actio
   type Rows={contentContainerStyle:{paddingTop:number;paddingBottom:number;minHeight?:number;paddingHorizontal:number}
     data:{id:string}[];keyExtractor:(item:{id:string})=>string;onEndReached():void;onScrollBeginDrag?():void}
   let rows!:Rows,sheet!:Sheet,loads=0,level=0
-  const noop=()=>null,view=({children}:Box)=>children
+  type Frame={left:number;width:number|string;top:number;bottom:number}
+  let frame:Frame|undefined
+  const sheetRoot=(p:Sheet)=>{sheet=p;return p.children}
+  const noop=()=>null,view=({children,style}:Box&{style?:Frame})=>{
+    if(React.isValidElement(children)&&children.type===sheetRoot)frame=style
+    return children
+  }
   const modules:Record<string,unknown>={
     react:React,'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{View:view,StyleSheet:{create:(s:unknown)=>s}},
     'react-native-reanimated':{__esModule:true,default:{View:view},useAnimatedStyle:noop,useReducedMotion:()=>false,
       useAnimatedScrollHandler:noop},
-    '@gorhom/bottom-sheet':{__esModule:true,default:(p:Sheet)=>{sheet=p;return p.children},
+    '@gorhom/bottom-sheet':{__esModule:true,default:sheetRoot,
       BottomSheetFlatList:(p:Rows)=>{rows=p;return null}},
     './gestures.ts':{ListMotion:{Provider:view}},'./navigation.ts':navigation,'./results.ts':results,
     '@/ui/theme':{color:{}},'@/ui/controls':{T:view,Touch:view},'@/ui/loading':{Reveal:view},
@@ -148,25 +154,34 @@ test('the fixed column keeps server order, loads another page and suspends actio
   const exported={} as {ResultsList:React.ComponentType<Record<string,unknown>>}
   new Function('exports','require',source)(exported,(name:string)=>modules[name]??{})
   const items=[{id:'b'},{id:'a'}]
-  function render(hidden:boolean,active:boolean) {
+  function render(hidden:boolean,active:boolean,pane=320,paneTop=56) {
     renderToStaticMarkup(React.createElement(exported.ResultsList,{
       results:{items,first:{total:3},result:{hasNextPage:true,fetchNextPage:()=>{loads++}}},
-      pane:320,paneTop:56,compact:true,stops:[52,140,216],rail:0,summary:48,safe:24,extra:71,
+      pane,paneTop,compact:pane<360,stops:[52,140,216],rail:0,summary:48,safe:24,extra:71,
       level,hidden,active,setLevel:(next:number)=>{level=next},
     }))
     assert.equal(sheet.index,0)
-    assert.deepEqual(sheet.snapPoints,['100%'])
+    assert.equal(sheet.snapPoints.length,1)
+    const point=sheet.snapPoints[sheet.index]
+    assert.ok(typeof point==='string' && point.endsWith('%'))
+    // Gorhom 5.2.14 ignores a zero position when the container height changes.
+    // The same detent must work on mount, when resizing and beside a preview.
+    for (const height of [216,582,291,581.714,1024,2400]) {
+      const y=Math.max(0,height-Number.parseFloat(point)*height/100)
+      assert.ok(y>0 && y*4<.5,'column must open within half a physical pixel of the top')
+    }
+    assert.deepEqual([frame?.left,frame?.width,frame?.top,frame?.bottom],[0,pane,paneTop,95])
     assert.equal(rows.contentContainerStyle.paddingTop,53)
     assert.equal(rows.contentContainerStyle.paddingBottom,23)
     assert.equal(rows.contentContainerStyle.paddingHorizontal,10)
     assert.deepEqual(rows.data.map(rows.keyExtractor),['b','a'])
     rows.onEndReached()
   }
-  render(false,true)
+  render(false,true,403,113)
   assert.equal(loads,1)
   rows.onScrollBeginDrag?.()
   assert.equal(level,2)
-  render(true,true)
+  render(true,true,403,404)
   render(false,false)
   assert.equal(loads,1)
   render(false,true)
@@ -179,6 +194,8 @@ test('the fixed column keeps server order, loads another page and suspends actio
       results:{items,first:{total:2},result:{}},pane:0,compact:false,stops:[52,409,746],
       rail:48,summary:52,safe:24,extra:71,level:stop,active:false,
     }))
+    // A pane mounted first must actively restore the whole phone width.
+    assert.deepEqual([frame?.left,frame?.width,frame?.top,frame?.bottom],[0,'100%',0,24])
     const style=rows.contentContainerStyle
     assert.equal(style.paddingTop,105)
     assert.equal(style.paddingBottom,71+navigation.mapShortcutSpace.footer)

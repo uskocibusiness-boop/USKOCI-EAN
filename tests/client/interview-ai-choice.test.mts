@@ -84,7 +84,7 @@ test('interview consent gates an actual send or replay, never status, history or
       removeItem:async(k:string)=>memory.delete(k)}},
     '@/ui/theme':{type:{},color:{}},'@/ui/assistant':{Assistant:noop,AssistantFace:noop},
     '@/ui/page':{Screen,Sheet:Screen,Header:({end}:{end:React.ReactNode})=>end},
-    '@/ui/controls':{IconButton:Button,Button,Check:Button,LinkButton:Button,Notice:noop,T:noop,Touch:Button,Row:noop},
+    '@/ui/controls':{IconButton:Button,Button,Check:Button,LinkButton:Button,Notice:noop,T:Button,Touch:Button,Row:noop},
     '@/ui/loading':{Reveal:View},'@/i18n':{useT:()=>t,useLocale:()=>({t,language:'sr-Latn'})},
     '@/jobs/problem':{issue:noop},'@/dictation':{Dictation:(p:Control & {leading?:React.ReactNode})=>h(View,{...p,testID:'voice'},p.leading)},
     './ai-state.ts':choiceState,'./session':{useDraftSession:()=>session},'./submit':{fault:noop},
@@ -191,7 +191,13 @@ test('interview consent gates an actual send or replay, never status, history or
     await render()
     await click('interview-send')
     assert.ok(!nodes.has('interview-map-option'))
+    const hint='Izbor možete promeniti u podešavanjima privatnosti.'
+    const disclosure='LocationIQ dobija naziv mesta, adresu ili pin.'
+    assert.equal(permissionText().split(hint).length-1,1)
+    assert.doesNotMatch(permissionText(),/LocationIQ/)
     await act(async()=>control('ai-optional').onChange!(true))
+    assert.equal(permissionText().split(hint).length-1,1,'one settings hint with the map selected')
+    assert.equal(permissionText().split(disclosure).length-1,1)
     await click('ai-cancel')
     assert.deepEqual(maps,[],'cancel does not enable the search')
     await click('interview-send')
@@ -210,6 +216,7 @@ test('interview consent gates an actual send or replay, never status, history or
     assert.ok(!nodes.has('ai-allow'))
     await act(async()=>control('interview-map-option').onChange!(true))
     assert.equal(control('interview-map-option').checked,true)
+    assert.equal(React.Children.toArray(control('interview-map-disclosure').children).join(''),disclosure+' '+hint)
     assert.equal(sent.length,4,'checking the inline option never submits')
     session.text='Temerinska 41, Novi Sad'
     await render()
